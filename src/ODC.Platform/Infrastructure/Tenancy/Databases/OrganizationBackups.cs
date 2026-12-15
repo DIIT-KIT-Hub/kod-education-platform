@@ -19,9 +19,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// with this installation's Data Protection keys (backed up with the master database) — also after the organization was
 /// deleted. A restore writes a durable marker (<see cref="RestoringSuffix"/>, beside the organization's files folder)
 /// before the restored database and files take the place of the old ones and removes it once both did (review
-/// R5-N08): a process ended in between (a signal, a crash) leaves the marker, and the start, the next restore and the
-/// resumption finish the replacement first (<see cref="SettleInterruptedRestoreAsync"/>), so the organization never serves
-/// a database of one moment with the files of another.
+/// R5-N08): a process ended in between (a signal, a crash) leaves the marker, and the start, the next backup (review
+/// R5-Z01), the next restore and the resumption finish the replacement first
+/// (<see cref="SettleInterruptedRestoreAsync"/>), so the organization never serves — and no backup ever holds — a
+/// database of one moment with the files of another.
 /// </summary>
 /// <param name="databases">Where the databases are.</param>
 /// <param name="admin">Creates and drops databases.</param>
@@ -153,7 +154,9 @@ public sealed partial class OrganizationBackups(
     /// Backs up an organization into a new folder. Everything is written into <c>&lt;folder&gt;.tmp</c> first and the
     /// folder gets its name only when the backup is complete, so a folder without the suffix is always a whole backup
     /// (a <c>.tmp</c> one is an interrupted backup and may be deleted). The folder gets its name only while the
-    /// organization's lifecycle lock is still held (review R5-W02).
+    /// organization's lifecycle lock is still held (review R5-W02). A restore an ended process left between the database
+    /// and the files is finished first, as the next restore does (review R5-Z01): a copy of the restored database with the
+    /// old files would look whole. One that cannot be finished fails the backup with the reason.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
@@ -162,6 +165,7 @@ public sealed partial class OrganizationBackups(
     public async Task<string> BackupAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
@@ -177,7 +181,7 @@ public sealed partial class OrganizationBackups(
             Directory.Delete(temporary, recursive: true);
         }
 
-        CreatePrivateFolder(temporary);
+        DurableMoves.CreatePrivateFolder(temporary);
         try
         {
             var key = keys.Of(organization);
@@ -251,7 +255,13 @@ public sealed partial class OrganizationBackups(
         }
         catch
         {
-            Directory.Delete(temporary, recursive: true);
+            // Gone when only the synchronization after the rename failed: the backup is whole under its name then, but the
+            // disk gave no word that the name survives a power failure, so the command still reports the failure.
+            if (Directory.Exists(temporary))
+            {
+                Directory.Delete(temporary, recursive: true);
+            }
+
             throw;
         }
     }
@@ -328,7 +338,7 @@ public sealed partial class OrganizationBackups(
                 Directory.Delete(staged, recursive: true);
             }
 
-            CreatePrivateFolder(staged);
+            DurableMoves.CreatePrivateFolder(staged);
             await ZipFile.ExtractToDirectoryAsync(Path.Combine(folder, FilesFile), staged, cancellationToken);
         }
         catch
@@ -343,8 +353,9 @@ public sealed partial class OrganizationBackups(
         }
 
         // From here on the replacement is finished whatever happens to this process: the marker says so to the next start,
-        // restore or resumption (review R5-N08). The staged folder's entries are on the disk before it.
-        DurableMoves.Sync(staged);
+        // restore or resumption (review R5-N08). The staged files — unpacking flushes none of them — and the entries of
+        // their folders are on the disk before it, and so before the old files are deleted (review R5-Y07).
+        DurableMoves.SyncTree(staged);
         await EnsureHeldAsync(held, cancellationToken);
         await WriteMarkerAsync(organization, folder, cancellationToken);
         await ReplaceAsync(organization, held, cancellationToken);
@@ -413,22 +424,6 @@ public sealed partial class OrganizationBackups(
     /// <param name="marker">The marker found.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "A restore of the organization {Code} was interrupted while its database and files replaced the old ones ({Marker}); the replacement is finished now")]
     private static partial void LogFinishingRestore(ILogger logger, string code, string marker);
-
-    /// <summary>
-    /// Creates a folder only the server's account may enter (<c>0700</c> on Unix; on Windows the folder inherits the
-    /// access rules of the backup root, which the operator restricts).
-    /// </summary>
-    /// <param name="folder">The folder.</param>
-    private static void CreatePrivateFolder(string folder)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(folder);
-            return;
-        }
-
-        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
 
     /// <summary>
     /// Runs the work of a tool's process and kills the process with its children when the work fails or is cancelled,

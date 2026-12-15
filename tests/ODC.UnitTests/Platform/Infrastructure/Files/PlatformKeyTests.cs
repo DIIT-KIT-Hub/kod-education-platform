@@ -220,7 +220,7 @@ public sealed class PlatformKeyTests : IDisposable
         Assert.Equal(4, traces.Count);
         Assert.True(File.Exists(deleted));
 
-        var report = await loss.DeclareLostAsync(Token);
+        var report = await loss.DeclareLostAsync(null, Token);
 
         // Moved aside, never deleted; the rows forgotten; the loss audited before the new key.
         Assert.False(Directory.Exists(PlatformFolder));
@@ -240,7 +240,7 @@ public sealed class PlatformKeyTests : IDisposable
 
         // With the new key in place, the command changes nothing more.
         Assert.True((await loss.DescribeAsync(Token)).KeyExists);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => loss.DeclareLostAsync(Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => loss.DeclareLostAsync(null, Token));
         Assert.Equal(2, _audit.Entries.Count);
     }
 

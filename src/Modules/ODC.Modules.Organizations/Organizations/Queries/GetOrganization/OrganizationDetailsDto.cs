@@ -13,6 +13,9 @@ namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 /// <param name="State">The state.</param>
 /// <param name="CreationStep">How far its creation has come while it is being created (the page asks again until it
 /// is active, or gone when the creation failed).</param>
+/// <param name="DeletionError">Why the last attempt to finish its deletion failed, without secrets; nothing while none
+/// failed.</param>
+/// <param name="DeletionFailedAt">When that attempt failed (the server tries again on its own).</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When the registry entry last changed (a rename, a suspension, new passwords).</param>
 /// <param name="Storage">Its database and files.</param>
@@ -30,6 +33,8 @@ public sealed record OrganizationDetailsDto(
     string? ShortName,
     OrganizationState State,
     OrganizationCreationStep? CreationStep,
+    string? DeletionError,
+    DateTimeOffset? DeletionFailedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
     OrganizationStorageDto Storage,

@@ -124,6 +124,23 @@ public sealed class AdministrationAccountTests
             await admin.CreateAsync(organization, cancellationToken);
             await admin.MigrateAsync(organization, cancellationToken);
 
+            // Which passwords the roles accept (review R4-X07: an interrupted rotation is settled by it, so only a refused
+            // password answers no). A locked role accepted its password; a server without a free connection for the role
+            // says nothing, and nothing is decided on its answer.
+            var (ownerPassword, appPassword) = (
+                new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization)).Password!,
+                new NpgsqlConnectionStringBuilder(databases.ConnectionStringOf(organization)).Password!);
+            var role = OrganizationDatabases.AppRole(organization.DatabaseName);
+            organization.Activate();
+            Assert.True(await admin.SignInWithAsync(organization, ownerPassword, appPassword, cancellationToken));
+            Assert.False(await admin.SignInWithAsync(organization, ownerPassword + "x", appPassword, cancellationToken));
+            Assert.False(await admin.SignInWithAsync(organization, ownerPassword, appPassword + "x", cancellationToken));
+            await setup.ExecuteAsync($"ALTER ROLE \"{role}\" NOLOGIN", cancellationToken);
+            Assert.True(await admin.SignInWithAsync(organization, ownerPassword, appPassword, cancellationToken));
+            await setup.ExecuteAsync($"ALTER ROLE \"{role}\" LOGIN CONNECTION LIMIT 0", cancellationToken);
+            var undecided = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.SignInWithAsync(organization, ownerPassword, appPassword, cancellationToken));
+            Assert.Contains("53300", undecided.Message, StringComparison.Ordinal);
+
             // Every start repairs the privileges of a database that has its tables: the grants and the revocations at once
             // (review R5-07), so the history and the trail are never writable in between.
             await admin.RepairAsync(organization, cancellationToken);

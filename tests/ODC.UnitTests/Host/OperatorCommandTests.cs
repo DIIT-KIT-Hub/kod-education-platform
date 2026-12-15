@@ -240,6 +240,52 @@ public sealed class OperatorCommandTests
     }
 
     [Fact]
+    public async Task A_terminal_that_is_gone_neither_keeps_a_command_running_nor_changes_its_exit_code()
+    {
+        // Review R4-Z05 = R5-Z04: SIGHUP says that the terminal closed, so the notice failed with EIO in the signal's handler
+        // before the cancellation, and that ended the process in the middle of a step.
+        using var stop = new CancellationTokenSource();
+        await using var closed = new ClosedTerminal(() => Assert.True(stop.IsCancellationRequested));
+        var signal = new PosixSignalContext(PosixSignal.SIGHUP);
+
+        OperatorCommands.Stop(stop, signal, closed);
+
+        Assert.True(stop.IsCancellationRequested);
+        Assert.True(signal.Cancel);
+        Assert.Equal(1, closed.Writes);
+
+        // The cancelled command, and one that failed, end with their exit code though nobody reads why.
+        await using var services = new ServiceCollection().AddSingleton<ITrustListApproval>(new HeldList()).BuildServiceProvider();
+        Assert.Equal(1, await OperatorCommands.RunAsync(services, ["trust-list"], TextWriter.Null, closed, stop.Token));
+        await using var empty = new ServiceCollection().AddLogging().BuildServiceProvider();
+        Assert.Equal(1, await OperatorCommands.RunAsync(empty, ["trust-list"], TextWriter.Null, closed, TestContext.Current.CancellationToken));
+        Assert.Equal(3, closed.Writes);
+    }
+
+    [Fact]
+    public async Task A_command_with_wrong_settings_names_them_instead_of_failing_with_a_stack_trace()
+    {
+        // Review R4-W05.
+        using var error = new StringWriter();
+        var services = new ServiceCollection();
+        services.AddOptions<HostOptions>().Validate(static _ => false, "Email:SiteUrl must be an https address.").ValidateOnStart();
+        services.AddOptions<ConsoleLifetimeOptions>().Validate(static _ => false, "Seed:DemoData must be off.").ValidateOnStart();
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.False(await OperatorCommands.CheckSettingsAsync(provider, error, TestContext.Current.CancellationToken));
+
+        Assert.StartsWith("The settings do not allow the command to run:", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\n  Email:SiteUrl must be an https address.", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\n  Seed:DemoData must be off.", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", error.ToString(), StringComparison.Ordinal);
+
+        error.GetStringBuilder().Clear();
+        await using var right = new ServiceCollection().BuildServiceProvider();
+        Assert.True(await OperatorCommands.CheckSettingsAsync(right, error, TestContext.Current.CancellationToken));
+        Assert.Empty(error.ToString());
+    }
+
+    [Fact]
     public void The_stopping_signals_are_registered_for_the_command_and_given_back()
     {
         using var stop = new CancellationTokenSource();
@@ -247,6 +293,36 @@ public sealed class OperatorCommandTests
 
         Assert.False(stop.IsCancellationRequested);
         Assert.Equal(["--yes"], OperatorCommands.Parse(["platform-key", "lost", "--yes"]).Command![2..]);
+    }
+
+    /// <summary>
+    /// The error stream of a terminal that closed: every write fails like <c>EIO</c>.
+    /// </summary>
+    /// <param name="writing">Runs at the first write.</param>
+    private sealed class ClosedTerminal(Action writing) : TextWriter
+    {
+        /// <summary>
+        /// Gets how many writes were tried.
+        /// </summary>
+        public int Writes { get; private set; }
+
+        /// <inheritdoc />
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+        /// <inheritdoc />
+        public override void WriteLine(string? value)
+        {
+            Writes++;
+            writing();
+            throw new IOException("Input/output error");
+        }
+
+        /// <inheritdoc />
+        public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
+        {
+            Writes++;
+            throw new IOException("Input/output error");
+        }
     }
 
     /// <summary>

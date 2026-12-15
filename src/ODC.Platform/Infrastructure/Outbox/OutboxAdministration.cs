@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -17,12 +18,15 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// (review R4-W04). The lists name the event, the moments, the attempts
 /// and the last error, never the payload (it may hold personal data). Every change is audited in the trail of the
 /// database the message lives in (<see cref="AuditActions.OutboxRetried"/>, <see cref="AuditActions.OutboxDiscarded"/>),
-/// in the same save.
+/// in the same save. An error may quote what a reaction worked with — a person's data, the platform's database —, so the
+/// trail of an organization, which its own administrators read, names only the event and the kind of the failure of a
+/// message discarded there; the whole text goes into the log and the platform's trail (review R4-W05).
 /// </summary>
 /// <param name="scopeFactory">Creates the scope of the master database.</param>
 /// <param name="scopes">Runs work in an organization's database.</param>
 /// <param name="time">The clock.</param>
-public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, OrganizationScopes scopes, TimeProvider time)
+/// <param name="logger">The logger.</param>
+public sealed partial class OutboxAdministration(IServiceScopeFactory scopeFactory, OrganizationScopes scopes, TimeProvider time, ILogger<OutboxAdministration> logger)
 {
     /// <summary>
     /// The name of the audit entries' author: the operator at the server's console.
@@ -49,15 +53,29 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
         => InDatabaseAsync(organization, database => RetryAsync(database, id, cancellationToken));
 
     /// <summary>
-    /// Discards one dead message of a database for good (its reactions never run).
+    /// Discards one dead message of a database for good (its reactions never run). One of an organization is recorded in
+    /// the platform's trail too, with the whole error.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the master database.</param>
     /// <param name="id">The message.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message discarded, or <see langword="null"/> when no dead message has that identifier (a waiting or
     /// processed one is never discarded).</returns>
-    public Task<DeadOutboxMessage?> DiscardAsync(Organization? organization, Guid id, CancellationToken cancellationToken)
-        => InDatabaseAsync(organization, database => DiscardAsync(database, id, cancellationToken));
+    public async Task<DeadOutboxMessage?> DiscardAsync(Organization? organization, Guid id, CancellationToken cancellationToken)
+    {
+        var gone = await InDatabaseAsync(organization, database => DiscardAsync(database, id, cancellationToken));
+        if (gone is not null && organization is not null)
+        {
+            // Written whatever happens to the command now: the message is gone, and its error with it.
+            await InDatabaseAsync(null, async master =>
+            {
+                master.Add(Entry(time.GetUtcNow(), AuditActions.OutboxDiscarded, gone, $"{organization.Code}: {DescribeDiscarded(gone, gone.Error)}"));
+                return await master.SaveChangesAsync(CancellationToken.None);
+            });
+        }
+
+        return gone;
+    }
 
     /// <summary>
     /// Lists the dead messages of a database.
@@ -74,6 +92,16 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
             .ToListAsync(cancellationToken);
         return [.. dead.Select(DeadOutboxMessage.Of)];
     }
+
+    /// <summary>
+    /// The kind of failure a message's last error names: the type of its exception
+    /// (<see cref="OutboxDelivery"/> writes <c>handler: exception: message</c> or <c>exception: message</c>), never the
+    /// text after it.
+    /// </summary>
+    /// <param name="error">The last error.</param>
+    /// <returns>The exception's name, or a fixed text when none is named (an event this version does not know).</returns>
+    internal static string FailureOf(string? error)
+        => (error ?? string.Empty).Split(": ", 3).Take(2).FirstOrDefault(static part => ExceptionName().IsMatch(part)) ?? "no exception";
 
     /// <summary>
     /// Brings dead messages of a database back and audits each in the same save.
@@ -111,7 +139,8 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
     }
 
     /// <summary>
-    /// Discards one dead message of a database with its inbox rows and audits it in the same save.
+    /// Discards one dead message of a database with its inbox rows and audits it in the same save: with the whole error in
+    /// the master's trail, with the kind of the failure alone in an organization's.
     /// </summary>
     /// <param name="database">The database's context.</param>
     /// <param name="id">The message.</param>
@@ -128,10 +157,39 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
         var gone = DeadOutboxMessage.Of(message);
         database.Remove(message);
         database.RemoveRange(await database.Set<InboxMessage>().Where(i => i.MessageId == id).ToListAsync(cancellationToken));
-        database.Add(Entry(time.GetUtcNow(), AuditActions.OutboxDiscarded, gone, string.Create(CultureInfo.InvariantCulture, $"{gone.Type}: dead since {gone.DeadAt:O} after {gone.Attempts} attempts; last error: {gone.Error}")));
+        database.Add(Entry(time.GetUtcNow(), AuditActions.OutboxDiscarded, gone, DescribeDiscarded(gone, database is MasterDbContext ? gone.Error : FailureOf(gone.Error))));
         await database.SaveChangesAsync(cancellationToken);
+        LogDiscarded(logger, gone.Type, gone.Id, gone.DeadAt, gone.Attempts, gone.Error);
         return gone;
     }
+
+    /// <summary>
+    /// The name of an exception's class.
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*Exception(?:`[0-9]+)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex ExceptionName();
+
+    /// <summary>
+    /// Logs a message the operator discarded, with the whole error.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="type">The event name.</param>
+    /// <param name="id">The message.</param>
+    /// <param name="deadAt">Since when it was dead.</param>
+    /// <param name="attempts">The failed deliveries.</param>
+    /// <param name="error">The last error.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The operator discarded the outbox message {Type} {Id}, dead since {DeadAt} after {Attempts} attempts: {Error}")]
+    private static partial void LogDiscarded(ILogger logger, string type, Guid id, DateTimeOffset? deadAt, int attempts, string? error);
+
+    /// <summary>
+    /// The details of the entry of a discarded message.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="error">What is told of its last error.</param>
+    /// <returns>The details.</returns>
+    private static string DescribeDiscarded(DeadOutboxMessage message, string? error)
+        => string.Create(CultureInfo.InvariantCulture, $"{message.Type}: dead since {message.DeadAt:O} after {message.Attempts} attempts; last error: {error}");
 
     /// <summary>
     /// The audit entry of a change of the operator's.

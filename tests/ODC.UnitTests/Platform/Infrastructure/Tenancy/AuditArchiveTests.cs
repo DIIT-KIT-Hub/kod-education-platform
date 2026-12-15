@@ -354,6 +354,12 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database!;
         Assert.Equal(MasterLocks.KeepAliveSeconds, new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf(connectionString)).KeepAlive);
         Assert.False(new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf(connectionString)).Pooling);
+
+        // Review R5-Z02: Npgsql's keepalive is silent while the session waits in pg_advisory_lock, so the system's TCP
+        // keepalive covers it; a Unix domain socket has no TCP options (setting them fails the connection).
+        var session = new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf("Host=db.example.com;Database=odc;Username=odc;Password=x"));
+        Assert.Equal((true, MasterLocks.KeepAliveSeconds, MasterLocks.KeepAliveSeconds), (session.TcpKeepAlive, session.TcpKeepAliveTime, session.TcpKeepAliveInterval));
+        Assert.False(new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf("Host=/var/run/postgresql;Database=odc;Username=odc")).TcpKeepAlive);
         await ExecuteAsync(connectionString, $"ALTER DATABASE \"{databaseName}\" SET idle_session_timeout = '1s'");
         try
         {
@@ -435,6 +441,17 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
 
         Assert.Equal([Path.GetFileName(truncated), Path.GetFileName(garbage)], recorded.Select(static d => d.Name));
         Assert.Equal([Path.GetFileName(truncated) + ".damaged", Path.GetFileName(garbage) + ".damaged"], recorded.Select(static d => d.SetAsideAs));
+
+        // Review R4-X07: what still reads of the truncated one — the whole entries of its intact chunks — is the platform's
+        // now, beside it; nothing read of the other.
+        var partial = Path.Combine(folder.Path, $"org-before-20260101-20260103-010000-{organization:N}.partial.jsonl.odc");
+        var written = Entries(0, 5000);
+        var intact = (written.Length - 1) / EncryptedFile.ChunkSize;
+        var expected = written[..(intact * EncryptedFile.ChunkSize)].Count(static b => b == (byte)'\n');
+        Assert.Equal((Path.GetFileName(partial), (long)expected), (recorded[0].RescuedAs, recorded[0].Rescued));
+        Assert.Equal(expected, await CountAsync(partial, platform));
+        Assert.Equal((null, 0L), (recorded[1].RescuedAs, recorded[1].Rescued));
+        Assert.Equal(5, folder.Files().Count);
         Assert.Equal(truncatedBytes, await File.ReadAllBytesAsync(truncated + ".damaged", Token));
         Assert.False(File.Exists(truncated));
         Assert.False(File.Exists(garbage));
@@ -445,8 +462,79 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         recorded.Clear();
         Assert.Equal(0, await AuditArchives.AdoptArchivesAsync(folder.Path, organization, own, platform, Record, Token));
         Assert.Empty(recorded);
+        Assert.Equal(expected, await CountAsync(partial, platform));
         Assert.Equal(ArchiveAdoption.Damaged, await AuditArchives.ReEncryptAsync(truncated + ".damaged", own, platform, Token));
     }
+
+    [Fact]
+    public async Task A_chunk_lost_in_the_middle_of_an_archive_takes_only_its_own_entries()
+    {
+        // Review R4-X07: the chunks are authenticated one by one. A line the lost chunk cuts goes with it, on both sides.
+        using var folder = new TemporaryFolder();
+        var organization = Guid.NewGuid();
+        var own = EncryptedFile.NewKey();
+        var platform = EncryptedFile.NewKey();
+        var file = await WriteArchiveAsync(Path.Combine(folder.Path, $"org-before-20260101-20260102-010000-{organization:N}.jsonl.odc"), own, 5000);
+        await using (var damaged = new FileStream(file, FileMode.Open))
+        {
+            damaged.Position = EncryptedFile.HeaderSize + EncryptedFile.ChunkSize + EncryptedFile.TagSize + 1000;
+            damaged.Write([1, 2, 3, 4]);
+        }
+
+        DamagedArchive? recorded = null;
+        await AuditArchives.AdoptArchivesAsync(
+            folder.Path,
+            organization,
+            own,
+            platform,
+            damaged =>
+            {
+                recorded = damaged;
+                return Task.CompletedTask;
+            },
+            Token);
+
+        var content = Entries(0, 5000);
+        var before = System.Text.Encoding.UTF8.GetString(content[..EncryptedFile.ChunkSize]).Split('\n')[..^1];
+        var after = System.Text.Encoding.UTF8.GetString(content[(2 * EncryptedFile.ChunkSize)..]).Split('\n')[1..^1];
+        List<string> rescued = [];
+        await foreach (var line in AuditArchives.ReadAsync(Path.Combine(folder.Path, recorded!.RescuedAs!), platform, Token))
+        {
+            rescued.Add(line);
+        }
+
+        Assert.Equal([.. before, .. after], rescued);
+        Assert.Equal(rescued.Count, recorded.Rescued);
+    }
+
+    [Fact]
+    public async Task The_lock_of_a_trails_archives_is_waited_for_only_as_long_as_the_caller_says()
+    {
+        // Review R4-W05: the background deletion waited for an operator's archive without a bound.
+        var (connectionString, _) = Prepare();
+        var archives = new AuditArchives(null!, new MasterDatabase(connectionString, new DatabaseOptions()), null!, null!, null!, null!, new FakeTimeProvider(Now));
+        var organization = Guid.NewGuid();
+        await using (var held = await archives.LockTrailAsync(organization, Timeout.InfiniteTimeSpan, Token))
+        {
+            Assert.NotNull(held);
+            Assert.Null(await archives.LockTrailAsync(organization, TimeSpan.Zero, Token));
+            Assert.Null(await archives.LockTrailAsync(organization, TimeSpan.FromMilliseconds(100), Token));
+            await using var other = await archives.LockTrailAsync(Guid.NewGuid(), TimeSpan.Zero, Token);
+            Assert.NotNull(other);
+        }
+
+        await using var free = await archives.LockTrailAsync(organization, TimeSpan.Zero, Token);
+        Assert.NotNull(free);
+    }
+
+    /// <summary>
+    /// The entries <see cref="WriteArchiveAsync"/> writes, as the archive holds them.
+    /// </summary>
+    /// <param name="from">The first entry.</param>
+    /// <param name="to">The entry after the last.</param>
+    /// <returns>The lines in UTF-8.</returns>
+    private static byte[] Entries(int from, int to)
+        => System.Text.Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(from, to - from).Select(static entry => $"{{\"action\":\"users.updated\",\"entry\":{entry}}}\n")));
 
     /// <summary>
     /// Writes an archive of a number of entries.
@@ -461,7 +549,7 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         using var writer = EncryptedFile.Write(target, key, AuditArchives.Binding);
         for (var entry = 0; entry < entries; entry++)
         {
-            await writer.WriteAsync(System.Text.Encoding.UTF8.GetBytes($"{{\"action\":\"users.updated\",\"entry\":{entry}}}\n"), Token);
+            await writer.WriteAsync(Entries(entry, entry + 1), Token);
         }
 
         await writer.CompleteAsync(Token);

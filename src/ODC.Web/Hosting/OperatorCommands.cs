@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
@@ -33,7 +34,8 @@ namespace ODC.Web.Hosting;
 /// error; never the payload); <c>outbox retry CODE|platform ID|--all</c> brings one or every dead message back (no attempt
 /// counted, due at once: a running dispatcher delivers it at its next sweep); <c>outbox discard CODE|platform ID --yes</c>
 /// removes one for good. Both changes are audited in the trail of that database (review R4-Q06,
-/// <see cref="OutboxAdministration"/>).</item>
+/// <see cref="OutboxAdministration"/>), a discarded one's whole error only in the log and the platform's trail (review
+/// R4-W05).</item>
 /// <item><c>email dead</c>: the dead e-mails of the queue (moments, attempts, last error, the recipient's domain; never
 /// the address or the content) and how many only wait for a later attempt; <c>email retry ID|--all</c> brings one or
 /// every dead e-mail back (no attempt counted, due at once: a running server tries it at its next round, also while it
@@ -50,7 +52,7 @@ internal static partial class OperatorCommands
     /// <summary>
     /// What a cancelled command says (review R5-W03): nothing pretends the whole command was undone.
     /// </summary>
-    internal const string CancelledMessage = "Stopped. What was finished before stays; the step under way was rolled back where it could be (the log names the steps; a restore cut off during its replacement is finished by the next start, restore or resumption).";
+    internal const string CancelledMessage = "Stopped. What was finished before stays; the step under way was rolled back where it could be (the log names the steps; a restore cut off during its replacement is finished by the next start, backup, restore or resumption).";
 
     /// <summary>
     /// The usage of the commands.
@@ -93,6 +95,65 @@ internal static partial class OperatorCommands
             : null;
 
     /// <summary>
+    /// Checks the settings before a command (review R4-W05): wrong ones are named on the error stream and the command
+    /// exits 2 like for wrong arguments, instead of an unhandled exception with its stack trace. The start keeps throwing:
+    /// its service manager and log tell the failure.
+    /// </summary>
+    /// <param name="services">The services of the application.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the command may run.</returns>
+    public static async Task<bool> CheckSettingsAsync(IServiceProvider services, TextWriter error, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(error);
+        try
+        {
+            await services.ValidateSettingsAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await TryWriteAsync(error, DescribeRefusal(exception));
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// What a command that could not run says of its settings: every failure of the checks on a line of its own.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>The text.</returns>
+    public static string DescribeRefusal(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        IEnumerable<Exception> failures = exception is AggregateException several ? several.Flatten().InnerExceptions : [exception];
+        var lines = failures.SelectMany(static failure => failure is OptionsValidationException wrong ? wrong.Failures : [failure.Message]).Distinct();
+        return $"The settings do not allow the command to run:\n  {string.Join("\n  ", lines)}";
+    }
+
+    /// <summary>
+    /// Cancels a command on the first Ctrl+C; a second one is left to the system (the process ends at once).
+    /// </summary>
+    /// <param name="stop">The command's cancellation.</param>
+    /// <param name="press">The key press.</param>
+    /// <param name="error">Where the notice goes.</param>
+    public static void Stop(CancellationTokenSource stop, ConsoleCancelEventArgs press, TextWriter error)
+    {
+        ArgumentNullException.ThrowIfNull(stop);
+        ArgumentNullException.ThrowIfNull(press);
+        ArgumentNullException.ThrowIfNull(error);
+        if (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
+        press.Cancel = true;
+        stop.Cancel();
+        TryWrite(error, "Stopping… (press Ctrl+C again to end at once)");
+    }
+
+    /// <summary>
     /// Cancels a command on the first <c>SIGTERM</c>, <c>SIGHUP</c> or <c>SIGQUIT</c> as the first Ctrl+C does (review
     /// R5-N08): <c>systemctl stop</c>, a closed terminal or an SSH session that ends would otherwise end the process at
     /// once, between two steps of a restore.
@@ -129,7 +190,8 @@ internal static partial class OperatorCommands
     /// <param name="error">Where the failures go (the console's error stream).</param>
     /// <param name="cancellationToken">The cancellation token (the application stopping).</param>
     /// <returns>The exit code: 0 done, 1 failed (an unknown code, an organization that is not suspended, a failure of one
-    /// of them, a command that failed or was cancelled), 2 wrong arguments.</returns>
+    /// of them, a command that failed or was cancelled), 2 wrong arguments (or settings:
+    /// <see cref="CheckSettingsAsync"/>).</returns>
     public static async Task<int> RunAsync(IServiceProvider root, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -149,20 +211,22 @@ internal static partial class OperatorCommands
         {
             // Truthful (review R5-W03): the steps a command finished stay (a backup of another organization, a migrated
             // database), and only the step under way was rolled back where it could be.
-            await error.WriteLineAsync(CancelledMessage.AsMemory(), CancellationToken.None);
+            await TryWriteAsync(error, CancelledMessage);
             return 1;
         }
         catch (Exception exception)
         {
             LogCommandFailed(root.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(OperatorCommands)), exception, command[0]);
-            await error.WriteLineAsync($"FAILED: {exception.Message} (the log has the details)".AsMemory(), CancellationToken.None);
+            await TryWriteAsync(error, $"FAILED: {exception.Message} (the log has the details)");
             return 1;
         }
     }
 
     /// <summary>
     /// What a stopping signal does to a command (review R5-N08): the first cancels the command and keeps the process
-    /// running so the step under way rolls back; a later one is left to the system (the process ends at once).
+    /// running so the step under way rolls back; a later one is left to the system (the process ends at once). The
+    /// cancellation comes before the notice (review R4-Z05): <c>SIGHUP</c> says that the terminal is gone, so the write may
+    /// fail, and a failure in a signal's handler ends the process.
     /// </summary>
     /// <param name="stop">The command's cancellation.</param>
     /// <param name="context">The signal.</param>
@@ -175,8 +239,43 @@ internal static partial class OperatorCommands
         }
 
         context.Cancel = true;
-        error.WriteLine($"Stopping on {context.Signal}… (a second signal ends the process at once)");
         stop.Cancel();
+        TryWrite(error, $"Stopping on {context.Signal}… (a second signal ends the process at once)");
+    }
+
+    /// <summary>
+    /// Writes a line to a stream that may be closed already (a terminal that went away: <c>EIO</c>).
+    /// </summary>
+    /// <param name="target">The stream.</param>
+    /// <param name="line">The line.</param>
+    private static void TryWrite(TextWriter target, string line)
+    {
+        try
+        {
+            target.WriteLine(line);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // Nobody reads it: the log has what matters.
+        }
+    }
+
+    /// <summary>
+    /// Writes a command's last line to a stream that may be closed already: the exit code stands either way.
+    /// </summary>
+    /// <param name="target">The stream.</param>
+    /// <param name="line">The line.</param>
+    /// <returns>A task.</returns>
+    private static async Task TryWriteAsync(TextWriter target, string line)
+    {
+        try
+        {
+            await target.WriteLineAsync(line.AsMemory(), CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // As above.
+        }
     }
 
     /// <summary>
@@ -737,7 +836,7 @@ internal static partial class OperatorCommands
 
         // Under the start's lock: no server starting meanwhile creates a key of its own or writes a platform file.
         await using var held = await services.GetRequiredService<DatabaseInitializer>().HoldStartLockAsync(cancellationToken);
-        var report = await loss.DeclareLostAsync(cancellationToken);
+        var report = await loss.DeclareLostAsync(held, cancellationToken);
         await output.WriteLineAsync($"The key of the platform's files was declared lost and a new one created (audited). Files moved to: {report.FilesAside ?? "(none)"}; {report.Archives} audit archives moved to: {report.ArchivesAside ?? "(none)"}; forgotten: {report.Photos} profile photos, {report.Images} images, {report.References} rows of modules (attachments of requests).".AsMemory(), cancellationToken);
         return 0;
     }

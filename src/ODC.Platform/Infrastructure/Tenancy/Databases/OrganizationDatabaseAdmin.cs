@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
@@ -17,7 +18,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// creates a missing database of an organization again (that would hide lost data behind an empty database), and a new
 /// organization never takes over a database or roles that exist already. The master database's application role
 /// (<see cref="MasterDatabase"/>, review R5-Q05) is created and repaired here the same way
-/// (<see cref="EnsureMasterRoleAsync"/>, <see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>).
+/// (<see cref="EnsureMasterRoleAsync(MasterDatabase, int, CancellationToken)"/>, <see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>).
 /// </summary>
 /// <remarks>
 /// The owner role (<c>&lt;database&gt;_owner</c>) owns the database and runs the migrations; the application role
@@ -73,9 +74,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <summary>
     /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
     /// the platform's audit trail (review R5-Q05), the Data Protection key ring and the platform's secrets (review R2-X02:
-    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once).
+    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once), the signed
+    /// statements that bound a taxpayer number to its account and the operator's approvals of trust lists (review R2-Y05:
+    /// evidence and decisions are only ever added).
     /// </summary>
-    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "data_protection_keys", "platform_secrets"];
+    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
 
     /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
@@ -112,10 +115,12 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
     /// <summary>
     /// What the master database's application role may do with a table of the master: the tables of the master's model
-    /// read and write, but for the platform's audit trail, the Data Protection key ring and the platform's secrets, which
-    /// it only reads and adds to (review R2-X02: a changed or removed key would forge a session key or destroy the key
-    /// ring; nothing of the cabinet updates or deletes either), and the migrations' history, which it only reads; any
-    /// other table — the log (review R2-X01), whatever an operator created — is the owner's alone.
+    /// read and write, but for the platform's audit trail, the Data Protection key ring, the platform's secrets, the
+    /// evidence of bound taxpayer numbers and the approvals of trust lists, which it only reads and adds to (reviews
+    /// R2-X02, R2-Y05: a changed or removed key would forge a session key or destroy the key ring, changed evidence would
+    /// bind a number to another account, a changed approval would trust another authority; nothing of the cabinet updates
+    /// or deletes any of them), and the migrations' history, which it only reads; any other table — the log (review
+    /// R2-X01), whatever an operator created — is the owner's alone.
     /// </summary>
     /// <param name="table">The table's name (in the schema <c>public</c>).</param>
     /// <param name="model">The tables of the master's model.</param>
@@ -296,19 +301,23 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
-    /// Whether both roles sign in with these passwords (an interrupted rotation: were the new ones set?).
+    /// Whether the server accepts these passwords of both roles (an interrupted rotation: were the new ones set?). Only a
+    /// refused password answers no (review R4-X07): a server that is down, starting or out of connections says nothing
+    /// about it, and forgetting new passwords the roles already have on such an answer would lose them.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="ownerPassword">The owner's password.</param>
     /// <param name="appPassword">The application role's password.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
+    /// <exception cref="NpgsqlException">When the server did not answer whether a password is right.</exception>
+    /// <exception cref="InvalidOperationException">When the server refused the sign-in without saying it.</exception>
     public async Task<bool> SignInWithAsync(Organization organization, string ownerPassword, string appPassword, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
-        return await CanSignInAsync(OrganizationDatabases.OwnerRole(database), ownerPassword, database, cancellationToken)
-            && (!organization.IsActive || await CanSignInAsync(OrganizationDatabases.AppRole(database), appPassword, database, cancellationToken));
+        return await IsPasswordOfAsync(OrganizationDatabases.OwnerRole(database), ownerPassword, database, cancellationToken)
+            && (!organization.IsActive || await IsPasswordOfAsync(OrganizationDatabases.AppRole(database), appPassword, database, cancellationToken));
     }
 
     /// <summary>
@@ -462,7 +471,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <summary>
     /// Creates or repairs the master database's application role (<see cref="MasterDatabase.ApplicationRole"/>) with the
     /// administration account, before anything opens the application's connection: <c>LOGIN</c>, the connection limit
-    /// and, only when the derived password no longer signs in (a new role, a new owner's password), its SCRAM verifier.
+    /// and, only when the server refuses the derived password (a new role, a new owner's password), its SCRAM verifier.
     /// Refused (the start stops): a name PostgreSQL would cut, an owner's account of that very name, and an existing
     /// role with <c>SUPERUSER</c>, <c>CREATEDB</c>, <c>CREATEROLE</c>, <c>REPLICATION</c> or <c>BYPASSRLS</c>. Nothing
     /// happens when the master has no role of its own.
@@ -471,7 +480,21 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="connectionLimit">The role's connection limit (<see cref="DatabaseOptions.ApplicationConnectionLimit"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task EnsureMasterRoleAsync(MasterDatabase master, int connectionLimit, CancellationToken cancellationToken)
+    public Task EnsureMasterRoleAsync(MasterDatabase master, int connectionLimit, CancellationToken cancellationToken)
+        => EnsureMasterRoleAsync(master, connectionLimit, onlyAdd: false, cancellationToken);
+
+    /// <summary>
+    /// Creates or repairs the master database's application role
+    /// (<see cref="EnsureMasterRoleAsync(MasterDatabase, int, CancellationToken)"/>). An operator's command (review
+    /// R5-Z05), whose version or settings may be other than those of the servers running, never lowers the connection
+    /// limit those servers work with.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="connectionLimit">The role's connection limit (<see cref="DatabaseOptions.ApplicationConnectionLimit"/>).</param>
+    /// <param name="onlyAdd">Whether a higher limit the role has stays (the operator's repair).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task EnsureMasterRoleAsync(MasterDatabase master, int connectionLimit, bool onlyAdd, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(master);
         if (!master.SeparateRole)
@@ -493,13 +516,22 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         await using var connection = await OpenAsync(null, cancellationToken);
+        if (onlyAdd && await ExecuteScalarAsync<int>(connection, "SELECT coalesce((SELECT rolconnlimit FROM pg_roles WHERE rolname = @role), 0)", cancellationToken, ("role", role)) is var current)
+        {
+            // -1: no limit.
+            connectionLimit = current < 0 ? current : Math.Max(current, connectionLimit);
+        }
+
         await EnsureRoleAsync(connection, role, master.ApplicationPassword!, true, connectionLimit, master.DatabaseName, cancellationToken);
     }
 
     /// <summary>
     /// Creates the master database when it does not exist yet (review R5-N07: a new server's first start), with the
     /// administration account — the owner of <c>ConnectionStrings:Database</c> has no <c>CREATEDB</c> — and owned by that
-    /// owner, connecting to the server's maintenance database <c>postgres</c>. Creating a database another role owns needs
+    /// owner. The master is tried first, as its owner: only when the server says it does not exist is the maintenance
+    /// database <c>postgres</c> opened at all (review R5-Z03: an existing cabinet needs no line of <c>pg_hba.conf</c> for
+    /// it). Servers starting at once take turns there under a lock of their own, and whoever comes second finds the
+    /// database; the start's lock is then taken in the master, the same for all of them. Creating a database another role owns needs
     /// the right to <c>SET ROLE</c> to it (PostgreSQL 16+): when the administration account lacks it, it takes a membership
     /// without inheritance for the statement (it may, holding <c>ADMIN OPTION</c> on the owner's role — a role it created)
     /// and gives it back after. Without that right the start stops with the statement a superuser runs instead.
@@ -510,7 +542,21 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public async Task<bool> EnsureMasterDatabaseAsync(MasterDatabase master, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(master);
+        if (await MasterExistsAsync(master, cancellationToken))
+        {
+            return false;
+        }
+
         await using var connection = await OpenAsync("postgres", cancellationToken);
+
+        // Nothing is created on a server the cabinet cannot run on (review R5-N10).
+        if (DatabaseInitializer.ServerVersionRefusal(await ExecuteScalarAsync<int>(connection, "SELECT current_setting('server_version_num')::int", cancellationToken)) is { } tooOld)
+        {
+            throw new InvalidOperationException(tooOld);
+        }
+
+        // Released with the connection (it has no pool).
+        await ExecuteAsync(connection, "SELECT pg_advisory_lock(hashtextextended(@key, 0))", cancellationToken, ("key", $"odc.master-creation:{master.DatabaseName}"));
         if (await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", master.DatabaseName)))
         {
             return false;
@@ -574,33 +620,36 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// nothing of any other table (the log; <see cref="MasterAccessOf"/>); no <c>CREATE</c> on the schema. The grants
     /// follow the model at every start, so no default privileges are left: a table the owner creates later — the log's,
     /// which the sink may create at any time (review R2-X01) — gives the role nothing until a start that knows it.
-    /// Refused (the start stops): an application role that is the owner or a member of the owner's role or of the role
-    /// owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete), one that still holds
-    /// what it must not after the revocation (a grant to <c>PUBLIC</c>, a membership of <c>pg_write_all_data</c> or
-    /// <c>pg_read_all_data</c>, a grant on a table of another owner), and one that may not connect or use the schema when
-    /// the owner may not grant it (the owner does not own the database or the schema; <c>PUBLIC</c>'s rights are left as
-    /// they are). The grants, the revocations and their check are one transaction, so another server's requests never see
+    /// <c>CREATE</c> on the schema is taken from <c>PUBLIC</c> (review R2-X04: a database brought from PostgreSQL 14 or
+    /// older keeps that grant, and whoever may create there may put a table or function of their own in the way of the
+    /// cabinet's). Refused (the start stops): an application role that is the owner or a member of the owner's role or of
+    /// the role owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete) or of any
+    /// other role (review R2-X04: whatever that role may do, now or later, the requests could; the account that created
+    /// the role is a member of it, never the other way round), one that still holds
+    /// what it must not after the revocation (a grant to <c>PUBLIC</c>, a grant on a table of another owner), one that may
+    /// still create in the schema, and one that may not connect or use the schema when
+    /// the owner may not grant it (the owner does not own the database or the schema; <c>PUBLIC</c>'s other rights are left
+    /// as they are). The grants, the revocations and their check are one transaction, so another server's requests never see
     /// the trail writable.
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     public Task GrantMasterAsync(MasterDatabase master, CancellationToken cancellationToken)
-        => GrantMasterAsync(master, onlyKnownTables: false, cancellationToken);
+        => GrantMasterAsync(master, onlyAdd: false, cancellationToken);
 
     /// <summary>
     /// Sets the privileges of the master database's application role (<see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>).
-    /// The start applies the whole rule; an operator's command (review R2-Y04 = R5-Y02), which may run beside servers of
-    /// another version and before the master is migrated to its own, only grants what its model needs: a table its model
-    /// does not know — one a newer version added and its servers use, or one this version dropped and older servers still
-    /// use — keeps whatever the role holds there, with no revocation, no default privileges revoked and no check of it.
+    /// The start applies the whole rule, having migrated the master to its version; an operator's command (reviews R2-Y04 =
+    /// R5-Y02, R5-Z05), which may run beside servers of another version and before its own <c>migrate</c>, only adds what its
+    /// model needs. It takes nothing away and refuses no excess: a table this version only reads and adds to may be one the
+    /// servers of the version before it still update, and one its model does not know may be a newer or an older version's.
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
-    /// <param name="onlyKnownTables">Whether to leave the tables outside the model (and the default privileges) alone: the
-    /// operator's repair.</param>
+    /// <param name="onlyAdd">Whether nothing is revoked and no excess checked: the operator's repair.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task GrantMasterAsync(MasterDatabase master, bool onlyKnownTables, CancellationToken cancellationToken)
+    public async Task GrantMasterAsync(MasterDatabase master, bool onlyAdd, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(master);
         if (!master.SeparateRole)
@@ -634,6 +683,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                 $"The master database's application role {role} is its owner's account or a member of the owner's role (or of the role that owns audit_entries): it could delete the platform's audit trail. Revoke that membership (REVOKE <owner> FROM \"{role}\") or name another owner in ConnectionStrings:Database, then start again.");
         }
 
+        if (!onlyAdd)
+        {
+            await RefuseMembershipsAsync(connection, role, cancellationToken);
+        }
+
         await GrantOrCheckAsync(
             connection,
             $"GRANT CONNECT ON DATABASE {Quote(master.DatabaseName)} TO {app}",
@@ -649,12 +703,23 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             role,
             cancellationToken);
 
+        if (!onlyAdd)
+        {
+            await GrantOrCheckAsync(
+                connection,
+                $"REVOKE CREATE ON SCHEMA public FROM PUBLIC, {app}",
+                "SELECT NOT has_schema_privilege(@app::name, 'public', 'CREATE')",
+                $"The master database's application role {role} may create tables and functions in the schema public of {master.DatabaseName} (a grant to PUBLIC, as databases made before PostgreSQL 15 have it), and the owner of ConnectionStrings:Database does not own the schema, so it cannot take that back. Let the schema's owner or a superuser run in that database: GRANT USAGE, CREATE ON SCHEMA public TO {Quote(master.OwnerName ?? "<the owner's account>")}; REVOKE CREATE ON SCHEMA public FROM PUBLIC; then start again (docs/DEPLOYMENT.md).",
+                role,
+                cancellationToken);
+        }
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         // Every table of the schema (the master's are there once it is migrated: an operator's command may come first).
         // A table of another owner (a log another account of ConnectionStrings:Logs created) is left as it is: a REVOKE
         // without any privilege of it would fail; the check below still finds what the role holds there.
-        var statements = new StringBuilder(onlyKnownTables
+        var statements = new StringBuilder(onlyAdd
             ? string.Empty
             : $"""
             ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {app};
@@ -662,16 +727,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
             """);
         statements.Append(CultureInfo.InvariantCulture, $"GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};\n");
-        foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
+        foreach (var table in (await ReadMasterTablesAsync(connection, appParameter, cancellationToken)).Where(static t => t.Owned))
         {
-            var access = MasterAccessOf(table.Name, model);
-            if (!table.Owned || (onlyKnownTables && access == MasterTableAccess.None))
+            if (!onlyAdd)
             {
-                continue;
+                statements.Append(CultureInfo.InvariantCulture, $"REVOKE ALL ON TABLE {Quote(table.Name)} FROM {app};\n");
             }
 
-            statements.Append(CultureInfo.InvariantCulture, $"REVOKE ALL ON TABLE {Quote(table.Name)} FROM {app};\n");
-            if (PrivilegesOf(access) is { } privileges)
+            if (PrivilegesOf(MasterAccessOf(table.Name, model)) is { } privileges)
             {
                 statements.Append(CultureInfo.InvariantCulture, $"GRANT {privileges} ON TABLE {Quote(table.Name)} TO {app};\n");
             }
@@ -679,20 +742,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
         await ExecuteAsync(connection, statements.ToString(), cancellationToken);
 
-        // What it must not hold, read back in the same transaction (through PUBLIC or a role it belongs to it may still).
-        foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
+        // What it must not hold, read back in the same transaction (through PUBLIC it may still). A command checks nothing:
+        // the start of the version the servers run decides (reviews R2-Y04, R5-Z05).
+        foreach (var table in onlyAdd ? [] : await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
         {
-            var access = MasterAccessOf(table.Name, model);
-            if (onlyKnownTables && access == MasterTableAccess.None)
-            {
-                // Not this version's table: the start of the version that knows it decides (review R2-Y04).
-                continue;
-            }
-
-            if (ExcessOf(access, table) is { } excess)
+            if (ExcessOf(MasterAccessOf(table.Name, model), table) is { } excess)
             {
                 throw new InvalidOperationException(
-                    $"The master database's application role {role} may still {excess} the table {table.Name} after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data or pg_read_all_data, or a grant of the table's owner when that is not the account of ConnectionStrings:Database): revoke it, then start again.");
+                    $"The master database's application role {role} may still {excess} the table {table.Name} after the revocation (a grant to PUBLIC, or a grant of the table's owner when that is not the account of ConnectionStrings:Database): revoke it, then start again.");
             }
         }
 
@@ -828,6 +885,51 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         if (!await ExecuteScalarAsync<bool>(connection, check, cancellationToken, ("app", role)))
         {
             throw new InvalidOperationException(refusal);
+        }
+    }
+
+    /// <summary>
+    /// Refuses a role of the cabinet's databases that is a member of another role (review R2-X04): it could do whatever
+    /// that role may — read server files, end other sessions, work in another database —, also what is granted to it
+    /// later, so no list of dangerous roles is kept. The cabinet makes none of its roles a member of anything; the
+    /// administration account is a member of them, the other way round.
+    /// </summary>
+    /// <param name="connection">A connection to the server.</param>
+    /// <param name="role">The role.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">The role is a member of another one (the message names every one).</exception>
+    private static async Task RefuseMembershipsAsync(NpgsqlConnection connection, string role, CancellationToken cancellationToken)
+    {
+        const string Memberships = """
+            SELECT coalesce(string_agg(DISTINCT quote_ident(pg_get_userbyid(roleid)::text), ', '), '')
+            FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = @role)
+            """;
+        if (await ExecuteScalarAsync<string>(connection, Memberships, cancellationToken, ("role", role)) is { Length: > 0 } roles)
+        {
+            throw new InvalidOperationException(
+                $"The role {role} is a member of {roles}: the requests it serves could do whatever those roles may. A role of the cabinet's databases (an organization's, the master's application role) must belong to no other: run REVOKE {roles} FROM {Quote(role)} (the account that granted it or a superuser), then start again (docs/DEPLOYMENT.md).");
+        }
+    }
+
+    /// <summary>
+    /// Whether the master database exists, asked by opening it as its owner (no other database is touched).
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="false"/> when the server answers that there is no such database; any other failure is the
+    /// caller's.</returns>
+    private static async Task<bool> MasterExistsAsync(MasterDatabase master, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            return true;
+        }
+        catch (PostgresException missing) when (missing.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            return false;
         }
     }
 
@@ -1041,6 +1143,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                 await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
+                await RefuseMembershipsAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
+                await RefuseMembershipsAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
             }
 
             if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
@@ -1099,8 +1203,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <summary>
     /// Creates a role or sets its attributes (<see cref="RoleStatement"/>); the password is set (as its SCRAM-SHA-256
     /// verifier, so the password itself never appears in a command or the server's statement log) only for a new role or
-    /// when the stored one no longer signs in — not at every start. An existing role with privileges an organization's
-    /// role must not hold is refused.
+    /// when the server refuses the stored one as wrong — not at every start, and not for another refusal (review R4-X07):
+    /// a locked role, a missing database or a full server say nothing against the password, and a server that does not
+    /// answer fails the repair. An existing role with privileges an organization's role must not hold is refused.
     /// </summary>
     /// <param name="connection">The administration connection.</param>
     /// <param name="role">The role.</param>
@@ -1118,32 +1223,77 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             throw new InvalidOperationException($"The role {role} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS. A role of the cabinet's databases (an organization's, the master's application role) must not: a superuser has to remove them.");
         }
 
-        var renew = !exists || !await CanSignInAsync(role, password, database, cancellationToken);
+        var renew = !exists || await TrySignInAsync(role, password, database, cancellationToken) == PostgresErrorCodes.InvalidPassword;
         await AsAdministratorOfAsync(connection, role, () => ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken));
     }
 
     /// <summary>
-    /// Whether a role signs in to a database with a password (a missing database, a locked role or a refused password
-    /// all answer no).
+    /// Signs a role in to a database and tells how the server refused it (review R4-X07: formerly any failure, a server
+    /// that did not answer within five seconds too, counted as a wrong password). PostgreSQL checks the password before
+    /// the rest: <c>28P01</c> refuses it, while <c>3D000</c> (no such database), <c>42501</c> (no <c>CONNECT</c>) and
+    /// <c>28000</c> of a role without <c>LOGIN</c> come once it was accepted; <c>28000</c> is also the answer of
+    /// <c>pg_hba.conf</c> and <c>53300</c> that of a server without a free connection, before or after the password.
     /// </summary>
     /// <param name="role">The role.</param>
     /// <param name="password">The password.</param>
     /// <param name="database">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The result.</returns>
-    private async Task<bool> CanSignInAsync(string role, string password, string database, CancellationToken cancellationToken)
+    /// <returns>The SQL state of the refusal, or <see langword="null"/> when the role signed in. Any other failure (the
+    /// server starting or shutting down, the network) is the caller's.</returns>
+    private async Task<string?> TrySignInAsync(string role, string password, string database, CancellationToken cancellationToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString(database)) { Username = role, Password = password, Timeout = 5 };
+        var builder = new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString(database)) { Username = role, Password = password };
         try
         {
             await using var attempt = new NpgsqlConnection(builder.ConnectionString);
             await attempt.OpenAsync(cancellationToken);
-            return true;
+            return null;
         }
-        catch (NpgsqlException)
+        catch (PostgresException refused) when (refused.SqlState is PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification
+            or PostgresErrorCodes.InvalidCatalogName or PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.TooManyConnections)
         {
-            return false;
+            return refused.SqlState;
         }
+    }
+
+    /// <summary>
+    /// Whether a password is the role's (<see cref="SignInWithAsync"/>): the server signed the role in or refused it only
+    /// for what it checks after the password.
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> for the role's password, <see langword="false"/> for a wrong one.</returns>
+    /// <exception cref="InvalidOperationException">When the refusal does not tell.</exception>
+    private async Task<bool> IsPasswordOfAsync(string role, string password, string database, CancellationToken cancellationToken)
+    {
+        switch (await TrySignInAsync(role, password, database, cancellationToken))
+        {
+            case null or PostgresErrorCodes.InvalidCatalogName or PostgresErrorCodes.InsufficientPrivilege:
+                return true;
+
+            case PostgresErrorCodes.InvalidPassword:
+                return false;
+
+            case PostgresErrorCodes.InvalidAuthorizationSpecification when await IsLockedAsync(role, cancellationToken):
+                return true;
+
+            case var state:
+                throw new InvalidOperationException($"The server does not tell whether the role {role} has its new password (it refused the sign-in with SQLSTATE {state}: pg_hba.conf or no free connection). The passwords are kept as they are; start again once the role can connect.");
+        }
+    }
+
+    /// <summary>
+    /// Whether a role may not sign in (<c>NOLOGIN</c>: a suspended organization's application role).
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private async Task<bool> IsLockedAsync(string role, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(null, cancellationToken);
+        return await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role AND NOT rolcanlogin)", cancellationToken, ("role", role));
     }
 
     /// <summary>

@@ -42,6 +42,7 @@ public sealed class MasterRoleTests
         var administrator = $"odc_t_madmin_{suffix}";
         var database = $"odc_t_m_{suffix}";
         var app = MasterDatabase.ApplicationRoleOf(database);
+        var group = $"odc_t_mgroup_{suffix}";
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
 
         // Commands get five minutes: on a run that builds the test databases first, the server creates them one after
@@ -157,11 +158,23 @@ public sealed class MasterRoleTests
                 "UPDATE platform_secrets SET value = 'changed'",
                 "DELETE FROM platform_secrets",
                 "TRUNCATE platform_secrets",
+
+                // Review R2-Y05: evidence and decisions are only added, never changed or removed.
+                "UPDATE tax_number_confirmations SET confirmed_at = now()",
+                "DELETE FROM tax_number_confirmations",
+                "TRUNCATE tax_number_confirmations",
+                "UPDATE trust_list_approvals SET value = 'changed'",
+                "DELETE FROM trust_list_approvals",
+                "TRUNCATE trust_list_approvals",
             ];
             foreach (var statement in changes)
             {
                 await AssertRefusedAsync(asApp, statement, cancellationToken);
             }
+
+            // What the cabinet does there works: rows added (an approval beside an existing one: ON CONFLICT) and read.
+            await ExecuteAsync(asApp, "INSERT INTO tax_number_confirmations SELECT * FROM tax_number_confirmations", cancellationToken);
+            await ExecuteAsync(asApp, "INSERT INTO trust_list_approvals SELECT * FROM trust_list_approvals ON CONFLICT DO NOTHING", cancellationToken);
 
             // Nothing of the log, whenever the owner created it, nor of another table outside the model (review R2-X01).
             foreach (var statement in (string[])["SELECT count(*) FROM logs", "INSERT INTO logs (message) VALUES ('x')", "DELETE FROM logs", "SELECT count(*) FROM logs_later", "INSERT INTO logs_later (message) VALUES ('x')"])
@@ -191,12 +204,106 @@ public sealed class MasterRoleTests
             Assert.Contains("member of the owner's role", member.Message, StringComparison.Ordinal);
             await ExecuteAsync(setup, $"REVOKE \"{account}\" FROM \"{app}\"", cancellationToken);
             await rotatedAdmin.GrantMasterAsync(rotated, cancellationToken);
+
+            // So is a member of any other role (review R2-X04), named in the refusal; an operator's command leaves the
+            // decision to the start.
+            await ExecuteAsync(asAdministrator, $"CREATE ROLE \"{group}\" NOLOGIN", cancellationToken);
+            await ExecuteAsync(asAdministrator, $"GRANT \"{group}\" TO \"{app}\"", cancellationToken);
+            member = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
+            Assert.Contains($"The role {app} is a member of {group}:", member.Message, StringComparison.Ordinal);
+            await rotatedAdmin.GrantMasterAsync(rotated, onlyAdd: true, cancellationToken);
+            await ExecuteAsync(asAdministrator, $"REVOKE \"{group}\" FROM \"{app}\"", cancellationToken);
+            await rotatedAdmin.GrantMasterAsync(rotated, cancellationToken);
         }
         finally
         {
             // Each by the account that made it (the configured one need not be a superuser: CI's has CREATEROLE only).
             NpgsqlConnection.ClearAllPools();
             await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ownerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
+            {
+                await asOwner.OpenAsync(CancellationToken.None);
+                await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
+            }
+
+            await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
+            await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{group}\"", CancellationToken.None);
+            await asAdministrator.CloseAsync();
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{administrator}\"", CancellationToken.None);
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Nobody_but_the_owner_may_create_in_the_masters_schema()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R2-X04: a database brought from PostgreSQL 14 or older lets PUBLIC create in the schema public, and so the
+        // application role. The start takes it back as the schema's owner, and refuses where it is not.
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var account = $"odc_t_mowner_{suffix}";
+        var administrator = $"odc_t_madmin_{suffix}";
+        var database = $"odc_t_m_{suffix}";
+        var app = MasterDatabase.ApplicationRoleOf(database);
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60, CommandTimeout = 300 }.ConnectionString);
+        await setup.OpenAsync(cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{account}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{OwnerPassword}'", cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{administrator}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{AdministratorPassword}'", cancellationToken);
+        var administration = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Username = administrator, Password = AdministratorPassword, Pooling = false, Timeout = 60, CommandTimeout = 300 };
+        await using var asAdministrator = new NpgsqlConnection(administration.ConnectionString);
+        await asAdministrator.OpenAsync(cancellationToken);
+        var master = Master(account, OwnerPassword, database);
+
+        try
+        {
+            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration.ConnectionString), secrets);
+            await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))
+            {
+                await owner.Database.MigrateAsync(cancellationToken);
+            }
+
+            await using var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
+            await asOwner.OpenAsync(cancellationToken);
+            await ExecuteAsync(asOwner, "GRANT CREATE ON SCHEMA public TO PUBLIC", cancellationToken);
+            const string MayCreate = "SELECT has_schema_privilege(@a::name, 'public', 'CREATE')";
+
+            // A command before the start's migration takes nothing back; the start does.
+            await admin.EnsureMasterRoleAsync(master, 12, onlyAdd: true, cancellationToken);
+            await admin.GrantMasterAsync(master, onlyAdd: true, cancellationToken);
+            Assert.True(await ScalarAsync<bool>(asOwner, MayCreate, cancellationToken, app));
+            await PrepareAsync(admin, master, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, MayCreate, cancellationToken, app));
+            Assert.True(await ScalarAsync<bool>(asOwner, MayCreate, cancellationToken, account));
+
+            // The schema of another owner, with the old grant: nothing the master's owner can do, so the start is refused
+            // with the statements its owner (here) or a superuser runs.
+            await ExecuteAsync(setup, $"GRANT \"{administrator}\" TO \"{account}\"", cancellationToken);
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON DATABASE \"{database}\" TO \"{administrator}\"", cancellationToken);
+            await ExecuteAsync(asOwner, $"ALTER SCHEMA public OWNER TO \"{administrator}\"", cancellationToken);
+            await ExecuteAsync(setup, $"REVOKE \"{administrator}\" FROM \"{account}\"", cancellationToken);
+            administration.Database = database;
+            await using var asSchemaOwner = new NpgsqlConnection(administration.ConnectionString);
+            await asSchemaOwner.OpenAsync(cancellationToken);
+            await ExecuteAsync(asSchemaOwner, "GRANT USAGE, CREATE ON SCHEMA public TO PUBLIC", cancellationToken);
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.GrantMasterAsync(master, cancellationToken));
+            string[] remedy = [$"GRANT USAGE, CREATE ON SCHEMA public TO \"{account}\"", "REVOKE CREATE ON SCHEMA public FROM PUBLIC"];
+            foreach (var statement in remedy)
+            {
+                Assert.Contains(statement, refused.Message, StringComparison.Ordinal);
+                await ExecuteAsync(asSchemaOwner, statement, cancellationToken);
+            }
+
+            await admin.GrantMasterAsync(master, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, MayCreate, cancellationToken, app));
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
             {
                 await asOwner.OpenAsync(CancellationToken.None);
                 await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
@@ -249,26 +356,39 @@ public sealed class MasterRoleTests
                 await asOwner.OpenAsync(cancellationToken);
                 await ExecuteAsync(asOwner, "CREATE TABLE newer_feature (x int)", cancellationToken);
                 await ExecuteAsync(asOwner, $"GRANT SELECT, INSERT ON newer_feature TO \"{app}\"", cancellationToken);
+
+                // And what servers of the version before this one still do with a table this one only adds to (review
+                // R5-Z05: a command of the new build, run before its migrate, took it from them), and a right this
+                // version's model lacks altogether (a removed one is granted again).
+                await ExecuteAsync(asOwner, $"GRANT UPDATE ON trust_list_approvals TO \"{app}\"", cancellationToken);
+                await ExecuteAsync(asOwner, $"REVOKE SELECT ON trust_list_approvals FROM \"{app}\"", cancellationToken);
             }
 
-            // The operator's repair: the model's tables as the rule says, the unknown one keeps its grant.
-            await admin.EnsureMasterRoleAsync(master, 12, cancellationToken);
-            await admin.GrantMasterAsync(master, onlyKnownTables: true, cancellationToken);
+            // Those servers were started with a larger pool than the command's settings say.
+            await admin.EnsureMasterRoleAsync(master, 20, cancellationToken);
+
+            // The operator's repair: the model's tables as the rule says, nothing taken from what the role has.
+            await admin.EnsureMasterRoleAsync(master, 12, onlyAdd: true, cancellationToken);
+            await admin.GrantMasterAsync(master, onlyAdd: true, cancellationToken);
+            Assert.Equal(20, await ScalarAsync<int>(setup, "SELECT rolconnlimit FROM pg_roles WHERE rolname = @a", cancellationToken, app));
             await using (var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.ApplicationConnectionString) { Pooling = false }.ConnectionString))
             {
                 await asApp.OpenAsync(cancellationToken);
                 await ExecuteAsync(asApp, "INSERT INTO newer_feature (x) VALUES (1)", cancellationToken);
                 Assert.Equal(1L, await ScalarAsync<long>(asApp, "SELECT count(*) FROM newer_feature", cancellationToken));
                 await ExecuteAsync(asApp, "UPDATE users SET user_name = user_name WHERE false", cancellationToken);
+                await ExecuteAsync(asApp, "UPDATE trust_list_approvals SET value = value WHERE false", cancellationToken);
                 await AssertRefusedAsync(asApp, "UPDATE audit_entries SET details = 'x'", cancellationToken);
             }
 
-            // The start of this version (which does not know the table) is strict: it takes the grant back.
-            await admin.GrantMasterAsync(master, cancellationToken);
+            // The start of this version (which does not know the table) is strict: it takes the grants and the limit back.
+            await PrepareAsync(admin, master, cancellationToken);
+            Assert.Equal(12, await ScalarAsync<int>(setup, "SELECT rolconnlimit FROM pg_roles WHERE rolname = @a", cancellationToken, app));
             await using (var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.ApplicationConnectionString) { Pooling = false }.ConnectionString))
             {
                 await asApp.OpenAsync(cancellationToken);
                 await AssertRefusedAsync(asApp, "INSERT INTO newer_feature (x) VALUES (2)", cancellationToken);
+                await AssertRefusedAsync(asApp, "UPDATE trust_list_approvals SET value = value WHERE false", cancellationToken);
             }
         }
         finally
@@ -322,6 +442,12 @@ public sealed class MasterRoleTests
             // The membership it took for the statement is given back; a second start finds the database and does nothing.
             Assert.False(await ScalarAsync<bool>(asAdministrator, $"SELECT pg_has_role(current_user, '{account}', 'SET')", cancellationToken));
             Assert.False(await admin.EnsureMasterDatabaseAsync(master, cancellationToken));
+
+            // An existing master is found by opening it: neither the database postgres nor the administration account is
+            // needed (review R5-Z03: pg_hba.conf of a production server may let the owner into the master alone).
+            var nobody = new NpgsqlConnectionStringBuilder(administration) { Username = $"odc_t_nobody_{suffix}", Password = "none" }.ConnectionString;
+            var without = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), nobody), secrets);
+            Assert.False(await without.EnsureMasterDatabaseAsync(master, cancellationToken));
 
             // The owner migrates its own new database.
             await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))

@@ -16,7 +16,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <c>audit_entries_append_only</c> lets a deletion through only for a member of the table owner's role. The
 /// application role's password is derived from the owner's (<see cref="ApplicationPasswordOf"/>): nothing is stored,
 /// every server derives the same one, and it reveals nothing of the owner's. The start creates and repairs the role
-/// (<see cref="OrganizationDatabaseAdmin.EnsureMasterRoleAsync"/>) before anything opens the application's connection.
+/// (<see cref="OrganizationDatabaseAdmin.EnsureMasterRoleAsync(MasterDatabase, int, CancellationToken)"/>) before anything opens the application's connection.
 /// Without <see cref="DatabaseOptions.SeparateRole"/>, without a password in the owner's connection string (integrated
 /// security, a certificate, <c>.pgpass</c>) or without a database name in it, the requests run as the owner, as before.
 /// </summary>

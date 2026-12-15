@@ -187,7 +187,8 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is
   registered — the platform's and the host's in `Hosting/SettingsValidation`, a module's in its `AddServices`
   (`ActivationOptions`, `SigningOptions`) — and an `IValidateOptions<T>` when a value is unsafe outside Development;
-  `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands.
+  `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands (a command ends
+  with exit 2 and the messages: `OperatorCommands.CheckSettingsAsync`, review R4-W05).
 - Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`; token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by `ActivationApi`.
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`

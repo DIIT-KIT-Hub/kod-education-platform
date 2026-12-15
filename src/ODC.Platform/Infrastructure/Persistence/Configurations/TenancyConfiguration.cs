@@ -29,6 +29,7 @@ internal sealed class TenancyConfiguration : IEntityTypeConfiguration<Organizati
         builder.Property(static o => o.PendingOwnerPassword).HasMaxLength(1024);
         builder.Property(static o => o.PendingAppPassword).HasMaxLength(1024);
         builder.Property(static o => o.CreationStep).HasConversion<string>().HasMaxLength(16);
+        builder.Property(static o => o.DeletionError).HasMaxLength(Organization.DeletionErrorMaxLength);
 
         // PostgreSQL "xmin": two administrators (or servers) changing the state of one organization at once cannot both
         // win (a suspension racing a deletion, two rotations).

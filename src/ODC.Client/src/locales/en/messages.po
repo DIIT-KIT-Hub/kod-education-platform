@@ -4466,9 +4466,15 @@ msgstr "Organization (institution)"
 msgid "Організація верхнього рівня"
 msgstr "Top-level organization"
 
+#. placeholder {0}: formatDateTime(organization.deletionFailedAt)
+#. placeholder {1}: organization.deletionError ?? "—"
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Організація видаляється: сервер завершить це під час наступного запуску."
-msgstr "The organization is being deleted: the server will finish it at its next start."
+msgid "Організація видаляється, але остання спроба ({0}) не вдалася: {1}. Сервер повторює спроби сам, щоразу з довшою паузою, щонайбільше годину; подробиці — у журналі сервера."
+msgstr "The organization is being deleted, but the last attempt ({0}) failed: {1}. The server keeps trying on its own, waiting longer each time, at most an hour; see the server log for details."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Організація видаляється: сервер завершує це у фоні. Сторінка оновиться сама."
+msgstr "The organization is being deleted: the server is finishing it in the background. This page will refresh on its own."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."

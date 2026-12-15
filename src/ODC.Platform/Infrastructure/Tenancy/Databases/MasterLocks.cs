@@ -6,8 +6,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <summary>
 /// Named PostgreSQL advisory locks of the master database, each held on a connection of its own (no pool) until it is
 /// disposed — also when the work fails or the process ends —, so several servers, the requests of the administration and
-/// the operator's commands take turns on one organization's life or audit archives. A lock lives as long as its session:
-/// the session keeps itself alive (TCP keepalive, no idle timeouts of the server: review R5-W02), and the holder asks
+/// the operator's commands take turns on the start, one organization's life or its audit archives. A lock lives as long as
+/// its session: both ends keep it alive (TCP keepalive: review R5-Z02; no idle timeouts: R5-W02), and the holder asks
 /// <see cref="MasterLock.EnsureHeldAsync"/> before every step that cannot be undone, so a session that ended anyway
 /// (terminated, cut by a firewall or a pooler) stops the work instead of letting another holder in unnoticed.
 /// </summary>
@@ -20,10 +20,28 @@ internal static class MasterLocks
     public const string Suspensions = "odc.organization-suspensions";
 
     /// <summary>
-    /// The seconds between the TCP keepalive probes of a lock's session (review R5-W02): a firewall or NAT that forgets
-    /// an idle connection sees traffic, and a peer that is gone is noticed.
+    /// The name of the start's lock: one start at a time creates roles, migrates and seeds, and an operator's command
+    /// that changes the master's role or the platform's key waits for it (reviews R4-X03, R5-Y01). Always taken in the
+    /// master database itself: advisory locks belong to one database, so a first start that held its lock in
+    /// <c>postgres</c> kept nobody out of the master (review R5-Z03).
+    /// </summary>
+    public const string Start = "odc.start";
+
+    /// <summary>
+    /// The seconds a lock's session may stay silent before the system (and, between two commands, Npgsql) probes it, and
+    /// the seconds between the probes (reviews R5-W02, R5-Z02): a firewall or NAT that forgets an idle connection sees
+    /// traffic, and a peer that is gone is noticed.
     /// </summary>
     public const int KeepAliveSeconds = 30;
+
+    /// <summary>
+    /// The settings of a lock's session: no idle timeouts, and the server's own TCP keepalive (<c>@keepalive</c> seconds; a
+    /// Unix domain socket ignores it).
+    /// </summary>
+    private const string Settings = """
+        SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false),
+               set_config('tcp_keepalives_idle', @keepalive, false), set_config('tcp_keepalives_interval', @keepalive, false)
+        """;
 
     /// <summary>
     /// The name of the lock of an organization's life (review R5-08): its creation, suspension, resumption, deletion,
@@ -56,13 +74,27 @@ internal static class MasterLocks
         => TakeAsync(masterConnectionString, key, wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
 
     /// <summary>
-    /// The connection string of a lock's session (review R5-W02): no pool (closing it releases the lock) and TCP
-    /// keepalive, so a firewall, a NAT or a pooler in between does not drop the idle session that holds the lock.
+    /// The connection string of a lock's session (reviews R5-W02, R5-Z02): no pool (closing it releases the lock) and two
+    /// kinds of keepalive, so a firewall, a NAT or a pooler in between does not drop the session that holds the lock.
+    /// Npgsql's own <c>Keepalive</c> sends a message only between two commands — not while the session waits in
+    /// <c>pg_advisory_lock</c> for another holder, which may take hours —, so the system's TCP keepalive
+    /// (<c>TCP Keepalive</c> with its time and interval; Windows and Linux alike) covers that too. A Unix domain socket has
+    /// no TCP options (setting them fails) and nothing between its ends that could forget it.
     /// </summary>
     /// <param name="masterConnectionString">The master database's connection.</param>
     /// <returns>The connection string.</returns>
     public static string SessionOf(string masterConnectionString)
-        => new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds }.ConnectionString;
+    {
+        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds };
+        if (!IsUnixSocket(builder.Host))
+        {
+            builder.TcpKeepAlive = true;
+            builder.TcpKeepAliveTime = KeepAliveSeconds;
+            builder.TcpKeepAliveInterval = KeepAliveSeconds;
+        }
+
+        return builder.ConnectionString;
+    }
 
     /// <summary>
     /// Takes a lock, waiting at most a while for another holder (a request of the administration must not hang behind an
@@ -82,9 +114,12 @@ internal static class MasterLocks
             await connection.OpenAsync(cancellationToken);
 
             // The session holds the lock while it sits idle for hours (a backup): the server must not end it for being
-            // idle (review R5-W02), whatever the role's or the database's settings say.
-            await using (var settings = new NpgsqlCommand("SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false)", connection))
+            // idle (review R5-W02), whatever the role's or the database's settings say. The server probes its end too
+            // (review R5-Z02): the lock of a server of the cabinet that lost its power is free after minutes, not after
+            // the system's default of two hours.
+            await using (var settings = new NpgsqlCommand(Settings, connection))
             {
+                settings.Parameters.AddWithValue("keepalive", KeepAliveSeconds.ToString(CultureInfo.InvariantCulture));
                 await settings.ExecuteNonQueryAsync(cancellationToken);
             }
 
@@ -130,4 +165,13 @@ internal static class MasterLocks
         await connection.DisposeAsync();
         return null;
     }
+
+    /// <summary>
+    /// Whether a connection string's host names a Unix domain socket (a path, or an abstract name after <c>@</c>), as
+    /// Npgsql reads it; of several hosts, whether any does.
+    /// </summary>
+    /// <param name="host">The host or hosts.</param>
+    /// <returns>The result.</returns>
+    private static bool IsUnixSocket(string? host)
+        => host is not null && host.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(static h => h[0] == '@' || Path.IsPathRooted(h));
 }

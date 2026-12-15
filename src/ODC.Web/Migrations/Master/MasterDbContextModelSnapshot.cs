@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214151442_ProveTaxNumberConfirmations";
+    public override string LastMigrationId => "20261215103530_KeepDeletionFailures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1151,6 +1151,15 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(57)
                     .HasColumnType("character varying(57)")
                     .HasColumnName("database_name");
+
+                b.Property<string>("DeletionError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("deletion_error");
+
+                b.Property<DateTimeOffset?>("DeletionFailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deletion_failed_at");
 
                 b.Property<string>("FileKey")
                     .HasMaxLength(1024)

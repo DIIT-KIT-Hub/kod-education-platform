@@ -366,13 +366,14 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Deletes a suspended organization for good: its database, roles, files and key, its memberships, participations,
+    /// Deletes a suspended organization for good (or only decides it, while the operator archives its trail longer than a
+    /// request waits: the background work finishes it then, review R4-W05): its database, roles, files and key, its memberships, participations,
     /// news in the index and news images. Its audit trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>);
     /// backups made before stay with the operator.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The deleted organization, or an error.</returns>
+    /// <returns>The organization, deleted or being deleted, or an error.</returns>
     public async Task<Result<Organization>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         // Under the lifecycle lock (review R5-08): a backup or a restore of the operator finishes first, and none begins
@@ -399,24 +400,28 @@ public sealed partial class OrganizationProvisioning(
         // The deletion is decided and saved: what the request does not finish (the trail of a large organization takes
         // its time, a client or a proxy that gives up cancels it) the background work finishes within its period, not
         // the next start (OrganizationCreationService; review R5-Q03), once this request's lock is gone.
-        await FinishDeletionLockedAsync(id, lifecycle, cancellationToken);
+        // So does a deletion whose trail the operator is archiving: the request waits for that no longer than for any other
+        // operation (review R4-W05).
+        await FinishDeletionLockedAsync(id, lifecycle, RequestWait, cancellationToken);
         return organization;
     }
 
     /// <summary>
     /// Finishes the deletion of an organization unless another server (or the request that began it) works on it: a
     /// lock of that organization is held on a connection of its own for the whole work, so its trail is exported and its
-    /// database dropped once. A failure or a cancellation leaves it for the next round of the background work.
+    /// database dropped once. A failure or a cancellation leaves it for the next round of the background work; so does the
+    /// operator archiving the trail at the moment (review R4-W05), which is no failure.
     /// </summary>
     /// <param name="id">The organization.</param>
-    /// <param name="wait">Whether to wait for another holder of the lock (then find the organization gone) instead of
-    /// leaving it to them.</param>
+    /// <param name="wait">Whether to wait for another holder of the organization's lock or of the one of its trail's
+    /// archives (then find the organization gone) instead of leaving it to them.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether this call finished the deletion.</returns>
     public async Task<bool> FinishDeletionAsync(Guid id, bool wait, CancellationToken cancellationToken)
     {
-        await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(id), wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
-        return connection is not null && await FinishDeletionLockedAsync(id, connection, cancellationToken);
+        var patience = wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero;
+        await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(id), patience, cancellationToken);
+        return connection is not null && await FinishDeletionLockedAsync(id, connection, patience, cancellationToken);
     }
 
     /// <summary>
@@ -427,28 +432,38 @@ public sealed partial class OrganizationProvisioning(
     /// </summary>
     /// <param name="organization">The organization (tracked by the master context of this scope).</param>
     /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
+    /// <param name="wait">How long to wait while the operator archives the organization's trail (review R4-W05).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public async Task RemoveAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
+    /// <returns><see langword="false"/> when the trail was being archived all the while: nothing was changed, and the
+    /// deletion is tried again later.</returns>
+    public async Task<bool> RemoveAsync(Organization organization, MasterLock? held, TimeSpan wait, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         if (organization.State == OrganizationState.Deleting)
         {
             // Under the lock of the trail's archives, which the operator's audit-archive takes too (review R5-V04): no
             // archive of this trail is written while its earlier ones go to the platform and the trail is exported.
-            await using var archiving = await archives.LockTrailAsync(organization.Id, cancellationToken);
+            await using var archiving = await archives.LockTrailAsync(organization.Id, wait, cancellationToken);
+            if (archiving is null)
+            {
+                LogDeletionPutOff(logger, organization.Code);
+                return false;
+            }
 
             // The operator's archives of the trail go to the platform's key while the organization's still exists (review
             // R5-Q01) — every one this organization's key opens, whatever code it was written under (review R5-V04); an
             // archive already given to the platform is left as it is, so a deletion finished again does the same. One its key
             // does not read whole is audited and moved aside unchanged: it no longer stops the deletion (reviews R4-V05,
-            // R5-V05).
+            // R5-V05); its entries that still read are kept in a partial archive the platform reads (review R4-X07).
             var adopted = await archives.AdoptArchivesOfAsync(
                 organization,
                 async damaged =>
                 {
-                    LogArchiveDamaged(logger, organization.Code, damaged.Name, damaged.SetAsideAs);
-                    audit.Add(AuditActions.OrganizationArchiveDamaged, nameof(Organization), organization.Id.ToString(), $"Архів журналу аудиту організації {organization.Code} {damaged.Name} не читається її ключем ({damaged.Error}): його відкладено без змін як {damaged.SetAsideAs}. Ключ організації зникає з її видаленням, тож кабінет цього архіву вже не прочитає", AuditTrail.Platform);
+                    LogArchiveDamaged(logger, organization.Code, damaged.Name, damaged.SetAsideAs, damaged.Rescued);
+                    var rescued = damaged.RescuedAs is { } partial
+                        ? $"Записи, які ще читаються ({damaged.Rescued}), перешифровано ключем платформи в частковий архів {partial}"
+                        : "Жодного запису прочитати не вдалося";
+                    audit.Add(AuditActions.OrganizationArchiveDamaged, nameof(Organization), organization.Id.ToString(), $"Архів журналу аудиту організації {organization.Code} {damaged.Name} не читається її ключем ({damaged.Error}): його відкладено без змін як {damaged.SetAsideAs}. {rescued}. Ключ організації зникає з її видаленням, тож сам пошкоджений архів кабінет уже не прочитає", AuditTrail.Platform);
                     await master.SaveChangesAsync(cancellationToken);
                 },
                 cancellationToken);
@@ -467,7 +482,9 @@ public sealed partial class OrganizationProvisioning(
                     await master.SaveChangesAsync(cancellationToken);
                 }
 
-                if (!kept.Reused || adopted > 0 || !await IsTrailExportRecordedAsync(organization.Id, kept.Sha256, cancellationToken))
+                // An empty trail writes no archive, so its one entry is found by the organization alone (review R5-V05: a
+                // deletion that kept failing recorded the empty trail at every attempt).
+                if ((kept.File is not null && !kept.Reused) || adopted > 0 || !await IsTrailExportRecordedAsync(organization.Id, kept.Sha256, cancellationToken))
                 {
                     var details = kept.File is { } file
                         ? $"Журнал аудиту організації {organization.Code} ({kept.Count} записів, SHA-256 {kept.Sha256}) збережено перед видаленням бази: {Path.GetFileName(file)}{given}"
@@ -493,8 +510,14 @@ public sealed partial class OrganizationProvisioning(
             Directory.Delete(folder, recursive: true);
         }
 
-        // What an interrupted restore left beside the folder (its marker, review R5-N08) goes with the organization.
+        // What an interrupted restore left beside the folder (its marker, review R5-N08) goes with the organization. The
+        // removal is on the disk before the registry forgets the organization: files a power failure brings back would
+        // belong to nobody (review R5-Y07).
         OrganizationBackups.ForgetRestoreOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        if (Path.GetDirectoryName(folder) is { } organizations && Directory.Exists(organizations))
+        {
+            DurableMoves.Sync(organizations);
+        }
 
         foreach (var removal in removals)
         {
@@ -505,6 +528,7 @@ public sealed partial class OrganizationProvisioning(
         await master.SaveChangesAsync(cancellationToken);
         registry.Invalidate();
         cache.Changed();
+        return true;
     }
 
     /// <summary>
@@ -577,7 +601,8 @@ public sealed partial class OrganizationProvisioning(
     /// <summary>
     /// Backs up an organization (the operator's <c>backup</c>) under its lifecycle lock (review R5-08): the command
     /// waits for another operation on it, then reads it again — one deleted or being deleted meanwhile is not backed up,
-    /// and no rotation of the passwords, restore or deletion begins while <c>pg_dump</c> reads its database.
+    /// and no rotation of the passwords, restore or deletion begins while <c>pg_dump</c> reads its database. A restore an
+    /// ended process left halfway is finished first (review R5-Z01).
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -614,8 +639,9 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Settles a rotation of the passwords an interruption left (the start, before the roles are repaired): the new
-    /// passwords become current when the roles sign in with them, else they are forgotten and the repair sets the current
-    /// ones again.
+    /// passwords become current when the roles sign in with them; when the server refuses them they are forgotten and the
+    /// repair sets the current ones again; a server that tells neither (down, out of connections) fails the preparation and
+    /// both stay (review R4-X07).
     /// </summary>
     /// <param name="organization">The organization (tracked by this scope's master context).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -659,8 +685,7 @@ public sealed partial class OrganizationProvisioning(
             return false;
         }
 
-        await RemoveAsync(stored, held, CancellationToken.None);
-        return true;
+        return await RemoveAsync(stored, held, TimeSpan.Zero, CancellationToken.None);
     }
 
     /// <summary>
@@ -728,8 +753,26 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="code">The organization's code.</param>
     /// <param name="name">The archive's file name.</param>
     /// <param name="setAsideAs">The name it is kept under.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "An audit archive {Name} of the organization {Code} being deleted cannot be read with its key (damaged); it is kept unchanged as {SetAsideAs} and the deletion goes on — the organization's key goes with it, so the cabinet cannot read that file any more")]
-    private static partial void LogArchiveDamaged(ILogger logger, string code, string name, string setAsideAs);
+    /// <param name="rescued">The entries that still read, kept in a partial archive of the platform's.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "An audit archive {Name} of the organization {Code} being deleted cannot be read with its key (damaged); it is kept unchanged as {SetAsideAs}, its {Rescued} entries that still read are kept in a partial archive of the platform's, and the deletion goes on — the organization's key goes with it, so the cabinet cannot read that file any more")]
+    private static partial void LogArchiveDamaged(ILogger logger, string code, string name, string setAsideAs, long rescued);
+
+    /// <summary>
+    /// Logs that a deletion waits for the operator's archiving of the organization's trail (review R4-W05).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The deletion of the organization {Code} is put off: its audit trail is being archived; it is tried again at the next round")]
+    private static partial void LogDeletionPutOff(ILogger logger, string code);
+
+    /// <summary>
+    /// Logs that the failure of a deletion could not be kept for the organization's card (the deletion's own failure is
+    /// the one reported).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure of the save.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The failure of a deletion could not be recorded in the registry")]
+    private static partial void LogFailureNotRecorded(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs that what a failed creation created could not be removed (the next round tries the creation again).
@@ -853,13 +896,15 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Finishes the deletion of an organization under its lifecycle lock, which the caller holds.
+    /// Finishes the deletion of an organization under its lifecycle lock, which the caller holds. A failure is kept with
+    /// its moment in the registry for the organization's card (review R5-V05) and passed on.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="held">The lifecycle lock the caller holds.</param>
+    /// <param name="wait">How long to wait while the operator archives the organization's trail.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether this call finished the deletion.</returns>
-    private async Task<bool> FinishDeletionLockedAsync(Guid id, MasterLock? held, CancellationToken cancellationToken)
+    private async Task<bool> FinishDeletionLockedAsync(Guid id, MasterLock? held, TimeSpan wait, CancellationToken cancellationToken)
     {
         // Read after the lock, from the database (this scope may track it from before): the holder before may have
         // finished it.
@@ -870,8 +915,38 @@ public sealed partial class OrganizationProvisioning(
 
         var organization = await master.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
         await master.Entry(organization).ReloadAsync(cancellationToken);
-        await RemoveAsync(organization, held, cancellationToken);
-        return true;
+        try
+        {
+            return await RemoveAsync(organization, held, wait, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            await RecordDeletionFailureAsync(id, exception);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Keeps why an attempt of a deletion failed and when (<see cref="Organization.DeletionError"/>), beside the context's
+    /// unsaved changes, which belong to the attempt that failed.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="failure">The failure.</param>
+    /// <returns>A task.</returns>
+    private async Task RecordDeletionFailureAsync(Guid id, Exception failure)
+    {
+        var (error, now) = (DeletionFailure.Describe(failure), timeProvider.GetUtcNow());
+        try
+        {
+            await master.Organizations
+                .Where(o => o.Id == id && o.State == OrganizationState.Deleting)
+                .ExecuteUpdateAsync(set => set.SetProperty(static o => o.DeletionError, error).SetProperty(static o => o.DeletionFailedAt, now), CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The master that failed the deletion may refuse this too.
+            LogFailureNotRecorded(logger, exception);
+        }
     }
 
     /// <summary>

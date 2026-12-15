@@ -5,6 +5,7 @@ using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Domain;
@@ -47,6 +48,47 @@ public sealed class OrganizationDatabaseTests
         creating.BeginCreation("owner", "app", "key");
         Assert.Throws<DomainException>(creating.BeginDeletion);
         Assert.Equal(OrganizationState.Creating, creating.State);
+    }
+
+    [Fact]
+    public void The_size_of_an_active_organizations_database_is_read_as_its_application_role()
+    {
+        // Review R4-X07: a page of the administration needs the owner's password only for an organization that does not
+        // work (its application role may not sign in).
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var databases = new OrganizationDatabases("Host=db.invalid;Database=odc;Username=odc;Password=master-secret", secrets, Options.Create(new OrganizationOptions()));
+        var organization = New();
+        organization.BeginCreation(secrets.ProtectPassword(organization.Id, "owner-secret"), secrets.ProtectPassword(organization.Id, "app-secret"), "key");
+        organization.Activate();
+        var sizes = new DatabaseSizes(databases);
+
+        // The very text of the requests' connections, so their pool serves it.
+        Assert.Equal(databases.ConnectionStringOf(organization), sizes.ConnectionStringOf(organization));
+        Assert.Equal(OrganizationDatabases.AppRole(organization.DatabaseName), new NpgsqlConnectionStringBuilder(sizes.ConnectionStringOf(organization)).Username);
+
+        organization.Suspend();
+        Assert.Equal(OrganizationDatabases.OwnerRole(organization.DatabaseName), new NpgsqlConnectionStringBuilder(sizes.ConnectionStringOf(organization)).Username);
+    }
+
+    [Fact]
+    public void What_is_kept_of_a_failed_deletion_holds_no_secret_and_fits_its_column()
+    {
+        // Review R5-V05: the card of the organization shows it to the administrators of the platform.
+        Assert.Equal(
+            "InvalidOperationException: Host=db;Username=odc;Password=***;Database=odc refused",
+            DeletionFailure.Describe(new InvalidOperationException("Host=db;Username=odc;Password=top-secret;Database=odc refused")));
+        Assert.Equal(
+            "InvalidOperationException: pwd=***; then password=***; secret=***",
+            DeletionFailure.Describe(new InvalidOperationException("pwd = 'a b;c'; then password=\"x;y\"; secret=z")));
+        Assert.Equal(
+            "InvalidOperationException: ALTER ROLE a PASSWORD=*** at postgresql://***@db/odc",
+            DeletionFailure.Describe(new InvalidOperationException("ALTER ROLE a PASSWORD 'SCRAM-SHA-256$4096:x'\nat postgresql://odc:top-secret@db/odc")));
+
+        var late = DeletionFailure.Describe(new InvalidOperationException(new string('x', 460) + " Password=" + new string('s', 100)));
+        Assert.DoesNotContain("sss", late, StringComparison.Ordinal);
+        var longest = DeletionFailure.Describe(new InvalidOperationException(new string('x', 5000)));
+        Assert.Equal(Organization.DeletionErrorMaxLength, longest.Length);
+        Assert.EndsWith("…", longest, StringComparison.Ordinal);
     }
 
     [Fact]

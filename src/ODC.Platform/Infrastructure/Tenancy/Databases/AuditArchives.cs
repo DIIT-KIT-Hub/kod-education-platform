@@ -27,7 +27,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// organization's key is gone, and the operator reads it with <c>audit-archive show platform FILE</c>. The operator's
 /// earlier archives of that organization are encrypted again with the platform's key at the same time
 /// (<see cref="AdoptArchivesOfAsync"/>, review R5-Q01), so they stay readable too; one its key does not read whole is
-/// moved aside unchanged instead of failing every attempt of the deletion (reviews R4-V05, R5-V05). The deletion of the archived rows
+/// moved aside unchanged instead of failing every attempt of the deletion (reviews R4-V05, R5-V05), and its entries that
+/// still read are kept in a partial archive of the platform's (review R4-X07). The deletion of the archived rows
 /// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02).
 /// </summary>
 /// <param name="databases">Where the organizations' databases are.</param>
@@ -51,6 +52,17 @@ public sealed class AuditArchives(
     /// What an archive is bound to (its key opens nothing else).
     /// </summary>
     public const string Binding = "audit-archive.jsonl";
+
+    /// <summary>
+    /// The end of the name of an archive.
+    /// </summary>
+    public const string Extension = ".jsonl.odc";
+
+    /// <summary>
+    /// The end of the name of a partial archive (review R4-X07): the entries of a damaged archive of a deleted
+    /// organization that still read, encrypted with the platform's key.
+    /// </summary>
+    public const string PartialExtension = ".partial" + Extension;
 
     /// <summary>
     /// The trigger of every audit trail: no update and no truncation, and a deletion only by the table's owner (a member
@@ -141,7 +153,6 @@ public sealed class AuditArchives(
     /// <returns>The identifier as 32 lower-case hexadecimal digits, or <see langword="null"/>.</returns>
     public static string? OwnerOf(string name)
     {
-        const string Extension = ".jsonl.odc";
         if (!name.EndsWith(Extension, StringComparison.Ordinal) || name.Length < Extension.Length + 33)
         {
             return null;
@@ -162,7 +173,7 @@ public sealed class AuditArchives(
     {
         // Under the lock the deletion of the organization takes too (review R5-V04): an archive is never written while the
         // deletion gives the earlier ones to the platform, and one that waited finds the organization being deleted.
-        await using var archiving = await LockTrailAsync(organization?.Id, cancellationToken);
+        await using var archiving = await LockTrailAsync(organization?.Id, Timeout.InfiniteTimeSpan, cancellationToken);
         if (organization is not null && !await IsOpenAsync(organization.Id, cancellationToken))
         {
             throw new InvalidOperationException($"The organization {organization.Code} is being deleted or gone: its deletion keeps its whole trail.");
@@ -173,18 +184,19 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
-    /// Takes the lock of a trail's archives (a PostgreSQL advisory lock of the master database on a connection of its own,
-    /// waiting while another holds it): the operator's <c>audit-archive</c> and the deletion of the organization hold it,
+    /// Takes the lock of a trail's archives (a PostgreSQL advisory lock of the master database on a connection of its
+    /// own): the operator's <c>audit-archive</c> and the deletion of the organization hold it,
     /// so an archive is never written under a deletion that exports the trail and gives the earlier archives to the
-    /// platform (review R5-V04).
+    /// platform (review R5-V04). The operator's command waits for it as long as it takes; a deletion says how long
+    /// (review R4-W05: archiving a large trail may take hours, and the background work must go on with everything else).
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="wait">How long to wait while another holds it (<see cref="TimeSpan.Zero"/>: not at all,
+    /// <see cref="Timeout.InfiniteTimeSpan"/>: until it is free).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The lock: disposing it lets it go.</returns>
-    public async Task<MasterLock> LockTrailAsync(Guid? organization, CancellationToken cancellationToken)
-    {
-        return (await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.ArchivesOf(organization), wait: true, cancellationToken))!;
-    }
+    /// <returns>The lock (disposing it lets it go), or <see langword="null"/> when another one held it all the while.</returns>
+    public Task<MasterLock?> LockTrailAsync(Guid? organization, TimeSpan wait, CancellationToken cancellationToken)
+        => MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.ArchivesOf(organization), wait, cancellationToken);
 
     /// <summary>
     /// Keeps the whole audit trail of an organization that is being deleted, before its database is dropped: every entry
@@ -202,7 +214,7 @@ public sealed class AuditArchives(
     {
         ArgumentNullException.ThrowIfNull(organization);
         var key = await keys.GetPlatformKeyAsync(cancellationToken);
-        CreatePrivateFolder(Folder);
+        DurableMoves.CreatePrivateFolder(Folder);
         return await KeepTrailAsync(databases.OwnerConnectionStringOf(organization), key, Path.Combine(Folder, DeletedArchiveName(organization)), held, cancellationToken);
     }
 
@@ -219,7 +231,9 @@ public sealed class AuditArchives(
     /// organization's identifier and neither its key nor the platform's opens it — could never be given to the platform,
     /// and failing on it failed every attempt of the deletion for ever (reviews R4-V05, R5-V05): it is reported to
     /// <paramref name="damaged"/> (which audits it) and then moved aside unchanged as <c>….damaged</c>, still encrypted
-    /// with the organization's key, which goes with the deletion. Only this server's folder is seen: with several servers the
+    /// with the organization's key, which goes with the deletion. What still reads of it is not lost with that key (review
+    /// R4-X07): the whole entries of its intact chunks are encrypted with the platform's key as a partial archive beside it
+    /// (<see cref="PartialExtension"/>), named with their number in the report. Only this server's folder is seen: with several servers the
     /// backup root must be shared storage (<see cref="OrganizationOptions.BackupRootShared"/>). The caller holds the lock
     /// of the trail's archives (<see cref="LockTrailAsync"/>).
     /// </summary>
@@ -312,6 +326,8 @@ public sealed class AuditArchives(
                     var (kept, keptHash) = await DigestAsync(file, key, cancellationToken);
                     if (kept == count && keptHash.SequenceEqual(hash))
                     {
+                        // The attempt that wrote it may have ended between the rename and the folder's synchronization.
+                        DurableMoves.Sync(Path.GetDirectoryName(Path.GetFullPath(file))!);
                         return new AuditArchive(file, count, digest, Reused: true);
                     }
                 }
@@ -344,7 +360,8 @@ public sealed class AuditArchives(
 
     /// <summary>
     /// Gives the archives of an organization in a folder to another key (<see cref="AdoptArchivesOfAsync"/>): every one
-    /// its key opens is encrypted again; a damaged one is reported and moved aside unchanged.
+    /// its key opens is encrypted again; a damaged one is reported and moved aside unchanged, its readable entries kept in
+    /// a partial archive.
     /// </summary>
     /// <param name="folder">The folder of the archives.</param>
     /// <param name="organization">The organization.</param>
@@ -367,16 +384,19 @@ public sealed class AuditArchives(
                     break;
 
                 case ArchiveAdoption.Damaged:
-                    await SetAsideAsync(file, "its key opens it but does not read it to the end (truncated or damaged)", damaged);
+                    await SetAsideAsync(file, "its key opens it but does not read it to the end (truncated or damaged)", await RescueAsync(file, own, platform, cancellationToken), damaged);
                     break;
 
                 // Named as this organization's, yet neither its key nor the platform's opens even its beginning.
                 case ArchiveAdoption.NotOpened when OwnerOf(Path.GetFileName(file)) == id && !await OpensWithAsync(file, platform, cancellationToken):
-                    await SetAsideAsync(file, "neither the organization's key nor the platform's opens it (damaged at its beginning)", damaged);
+                    await SetAsideAsync(file, "neither the organization's key nor the platform's opens it (damaged at its beginning)", await RescueAsync(file, own, platform, cancellationToken), damaged);
                     break;
             }
         }
 
+        // Every name the folder got is on the disk before the organization's key goes, also one an earlier attempt gave
+        // and did not live to synchronize (review R5-Y07).
+        DurableMoves.Sync(folder);
         return adopted;
     }
 
@@ -385,7 +405,8 @@ public sealed class AuditArchives(
     /// named by that organization's identifier, and every older one named by no identifier, whatever its code — the
     /// organization's code changes when its root unit is renamed, so the name decides nothing; its key, which never
     /// changes, tells its own archives from the others (<see cref="ReEncryptAsync"/>: the platform's archives and those of
-    /// other organizations are not opened by it). Archives named by another organization's identifier are left out.
+    /// other organizations are not opened by it). Archives named by another organization's identifier and partial ones (the
+    /// platform's already) are left out.
     /// </summary>
     /// <param name="folder">The folder of the archives.</param>
     /// <param name="organization">The organization.</param>
@@ -394,6 +415,7 @@ public sealed class AuditArchives(
     {
         var id = organization.ToString("N", CultureInfo.InvariantCulture);
         var files = Directory.EnumerateFiles(folder, "*-before-*.jsonl.odc")
+            .Where(static file => !file.EndsWith(PartialExtension, StringComparison.Ordinal))
             .Where(file => OwnerOf(Path.GetFileName(file)) is not { } owner || string.Equals(owner, id, StringComparison.Ordinal));
         return [.. files.Order(StringComparer.Ordinal)];
     }
@@ -539,7 +561,7 @@ public sealed class AuditArchives(
             throw new ArgumentOutOfRangeException(nameof(before), before, "Only entries older than today are archived: today's trail is still being written.");
         }
 
-        CreatePrivateFolder(folder);
+        DurableMoves.CreatePrivateFolder(folder);
         var file = Path.Combine(folder, owner is { } id
             ? string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}-{id:N}.jsonl.odc")
             : string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}.jsonl.odc"));
@@ -547,7 +569,7 @@ public sealed class AuditArchives(
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        var moved = false;
+        var moving = false;
         var committing = false;
         try
         {
@@ -570,8 +592,8 @@ public sealed class AuditArchives(
                 await held.EnsureHeldAsync(cancellationToken);
             }
 
+            moving = true;
             DurableMoves.MoveFile(temporary, file);
-            moved = true;
             var digest = Convert.ToHexStringLower(hash);
             await using (var record = new NpgsqlCommand(
                 "INSERT INTO audit_entries (id, occurred_at, action, user_id, user_name, entity_type, entity_id, details, ip_address, changes) VALUES (@id, @now, @action, NULL, @name, 'AuditEntry', @before, @details, NULL, NULL)",
@@ -607,11 +629,10 @@ public sealed class AuditArchives(
         }
         catch
         {
-            await transaction.RollbackAsync(CancellationToken.None);
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
+            // The files first: a rollback on a connection that broke fails too, and must not leave them behind. The
+            // archive has its name also when only the synchronization of its folder failed after the rename.
+            var moved = moving && !File.Exists(temporary);
+            File.Delete(temporary);
 
             // A commit that failed may still have deleted the entries (its answer was lost): then the file is their
             // only copy and stays. Before the commit nothing was deleted, so the file goes.
@@ -739,15 +760,125 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
+    /// Keeps what still reads of a damaged archive (review R4-X07): the chunks are authenticated one by one, so one that
+    /// fails takes only its own entries — the whole lines of the others are written into a partial archive with the
+    /// platform's key (a line a lost chunk cuts is left out, and after a lost chunk the next whole line is the first one
+    /// taken), read back and put in place before the damaged one is moved aside.
+    /// </summary>
+    /// <param name="file">The damaged archive.</param>
+    /// <param name="from">The organization's key.</param>
+    /// <param name="to">The platform's key.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The partial archive and its entries, or <see langword="null"/> when no entry reads.</returns>
+    private static async Task<(string Name, long Count)?> RescueAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
+    {
+        var target = file[..^Extension.Length] + PartialExtension;
+        var temporary = target + ".tmp";
+        try
+        {
+            long count = 0;
+            byte[] hash;
+            using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using (var written = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                using var writer = EncryptedFile.Write(written, to, Binding);
+                await foreach (var line in ReadWholeLinesAsync(file, from, cancellationToken))
+                {
+                    digest.AppendData(line);
+                    await writer.WriteAsync(line, cancellationToken);
+                    count++;
+                }
+
+                await writer.CompleteAsync(cancellationToken);
+                written.Flush(flushToDisk: true);
+                hash = digest.GetHashAndReset();
+            }
+
+            if (count == 0)
+            {
+                return null;
+            }
+
+            var (read, readHash) = await DigestAsync(temporary, to, cancellationToken);
+            if (read != count || !readHash.SequenceEqual(hash))
+            {
+                throw new InvalidOperationException($"The partial audit archive of {Path.GetFileName(file)} does not read back as written; the original is kept.");
+            }
+
+            DurableMoves.MoveFile(temporary, target, overwrite: true);
+            return (Path.GetFileName(target), count);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    /// <summary>
+    /// The whole lines of the chunks of an archive that still decrypt, each with its line end.
+    /// </summary>
+    /// <param name="file">The archive.</param>
+    /// <param name="key">Its key.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The lines in UTF-8.</returns>
+    private static async IAsyncEnumerable<byte[]> ReadWholeLinesAsync(string file, byte[] key, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using var opened = File.OpenRead(file);
+        if (opened.Length <= EncryptedFile.HeaderSize + EncryptedFile.TagSize)
+        {
+            yield break;
+        }
+
+        await using var content = EncryptedFile.Read(opened, key, Binding);
+        var buffer = new byte[EncryptedFile.ChunkSize];
+        using var open = new MemoryStream();
+
+        // Whether the open line's beginning is known (not after a chunk that was lost).
+        var whole = true;
+        for (long start = 0; start < content.Length; start += EncryptedFile.ChunkSize)
+        {
+            var size = (int)Math.Min(EncryptedFile.ChunkSize, content.Length - start);
+            try
+            {
+                content.Position = start;
+                await content.ReadExactlyAsync(buffer.AsMemory(0, size), cancellationToken);
+            }
+            catch (Exception exception) when (exception is CryptographicException or EndOfStreamException)
+            {
+                open.SetLength(0);
+                whole = false;
+                continue;
+            }
+
+            var from = 0;
+            while (buffer.AsSpan(from, size - from).IndexOf((byte)'\n') is var end and >= 0)
+            {
+                open.Write(buffer, from, end + 1);
+                if (whole)
+                {
+                    yield return open.ToArray();
+                }
+
+                open.SetLength(0);
+                whole = true;
+                from += end + 1;
+            }
+
+            open.Write(buffer, from, size - from);
+        }
+    }
+
+    /// <summary>
     /// Reports a damaged archive, then moves it aside unchanged under a name no archive has (<c>….damaged</c>), so no
     /// later deletion or listing takes it for an archive again. Reported first: should the move fail, the deletion fails
     /// and its next attempt reports it again, so no damaged archive is set aside unrecorded.
     /// </summary>
     /// <param name="file">The archive.</param>
     /// <param name="error">Why it could not be read.</param>
+    /// <param name="rescued">The partial archive of its readable entries, if any were.</param>
     /// <param name="damaged">Records it.</param>
     /// <returns>A task.</returns>
-    private static async Task SetAsideAsync(string file, string error, Func<DamagedArchive, Task> damaged)
+    private static async Task SetAsideAsync(string file, string error, (string Name, long Count)? rescued, Func<DamagedArchive, Task> damaged)
     {
         var target = file + ".damaged";
         for (var copy = 2; File.Exists(target); copy++)
@@ -755,24 +886,8 @@ public sealed class AuditArchives(
             target = FormattableString.Invariant($"{file}.{copy}.damaged");
         }
 
-        await damaged(new DamagedArchive(Path.GetFileName(file), Path.GetFileName(target), error));
+        await damaged(new DamagedArchive(Path.GetFileName(file), Path.GetFileName(target), error, rescued?.Name, rescued?.Count ?? 0));
         DurableMoves.MoveFile(file, target);
-    }
-
-    /// <summary>
-    /// Creates a folder only the server's account may enter (<c>0700</c> on Unix; on Windows the folder inherits the
-    /// access rules of the backup root, which the operator restricts).
-    /// </summary>
-    /// <param name="folder">The folder.</param>
-    private static void CreatePrivateFolder(string folder)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(folder);
-            return;
-        }
-
-        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     /// <summary>
