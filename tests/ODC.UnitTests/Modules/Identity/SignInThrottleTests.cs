@@ -78,7 +78,7 @@ public sealed class SignInThrottleTests
         using var start = new Barrier(32);
         var threads = Enumerable.Range(0, 32).Select(_ => new Thread(() =>
         {
-            start.SignalAndWait();
+            Assert.True(start.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             for (var i = 0; i < 10; i++)
             {
                 if (throttle.TryReserve(user, "10.0.0.7", out TimeSpan _))

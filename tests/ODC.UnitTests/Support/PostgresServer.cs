@@ -151,9 +151,11 @@ public sealed class PostgresServer : IAsyncDisposable
             // Classes run in parallel (one per processor) and a test may race dozens of requests (sign-in guards: 80): each
             // database's pool is capped, so the whole run stays under the server's max_connections (100 by default) and a
             // request waits for a free connection instead; on Windows the server starts a process per connection, one
-            // after another, so opening one may take longer than the default 15 s.
-            MasterConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name, Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25 }.ConnectionString;
-            OrganizationConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name + "_org", Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25 }.ConnectionString;
+            // after another, so opening one may take longer than the default 15 s. A connection left idle closes
+            // within half a minute: kept for the default five minutes, the idle ones of every class added up to
+            // max_connections and another class was refused (53300); much sooner, and the run spends its time opening them.
+            MasterConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name, Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25, ConnectionIdleLifetime = 20, ConnectionPruningInterval = 5 }.ConnectionString;
+            OrganizationConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name + "_org", Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25, ConnectionIdleLifetime = 20, ConnectionPruningInterval = 5 }.ConnectionString;
             MasterOptions = new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(MasterConnectionString).UseSnakeCaseNamingConvention().Options;
             OrganizationOptions = new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(OrganizationConnectionString).UseSnakeCaseNamingConvention().Options;
             using var master = new MasterDbContext(MasterOptions);
