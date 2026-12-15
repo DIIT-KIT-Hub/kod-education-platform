@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 
 namespace ODC.UnitTests.Support;
@@ -8,6 +9,16 @@ namespace ODC.UnitTests.Support;
 /// </summary>
 internal sealed class RecordingAudit : IAuditLogger
 {
+    /// <summary>
+    /// The entries no save has written yet.
+    /// </summary>
+    private readonly UnsavedEntries<(string Action, string? Details)> _unsaved;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RecordingAudit"/> class.
+    /// </summary>
+    public RecordingAudit() => _unsaved = new(Entries);
+
     /// <summary>Gets the events in order (action and details).</summary>
     public List<(string Action, string? Details)> Entries { get; } = [];
 
@@ -18,10 +29,13 @@ internal sealed class RecordingAudit : IAuditLogger
     public IReadOnlyList<string> Actions() => [.. Entries.Select(static e => e.Action)];
 
     /// <inheritdoc />
-    public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either) => Entries.Add((action, details));
+    public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either) => _unsaved.Add((action, details), trail);
 
     /// <inheritdoc />
-    public void AddFor(string action, Guid userId, string? userName, string? details = null) => Entries.Add((action, details));
+    public void AddFor(string action, Guid userId, string? userName, string? details = null) => _unsaved.Add((action, details), AuditTrail.Platform);
+
+    /// <inheritdoc />
+    public void Discard() => _unsaved.Discard();
 
     /// <inheritdoc />
     public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
@@ -31,8 +45,13 @@ internal sealed class RecordingAudit : IAuditLogger
     }
 
     /// <summary>
-    /// Registers this logger (and replaces the default one).
+    /// Registers this logger (and replaces the default one), watching the saves of the container's databases: an entry they
+    /// wrote is not taken back by a later <see cref="Discard"/>.
     /// </summary>
     /// <param name="services">The services.</param>
-    public void Register(IServiceCollection services) => services.AddSingleton<IAuditLogger>(this);
+    public void Register(IServiceCollection services) => services.AddSingleton<IAuditLogger>(provider =>
+    {
+        _unsaved.Watch(provider.GetService<MasterDbContext>(), provider.GetService<OrganizationDbContext>());
+        return this;
+    });
 }

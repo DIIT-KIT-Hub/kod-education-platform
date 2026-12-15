@@ -78,7 +78,12 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             .AddEntityFrameworkStores<MasterDbContext>();
         services.AddSingleton<IPasswordValidator<User>>(_passwords);
         services.AddSingleton<IDataProtectionProvider>(_protection);
-        services.AddSingleton<IEmailOutbox>(_emails);
+        services.AddScoped<IEmailOutbox>(provider =>
+        {
+            var outbox = new TwoOrganizations.RecordedEmails(_emails.Sent);
+            provider.GetRequiredService<MasterDbContext>().SavedChanges += (_, _) => outbox.Saved();
+            return outbox;
+        });
         services.AddSingleton<IAuditLogger>(_audit);
         services.AddSingleton<TimeProvider>(_clock);
         services.Configure<EmailOptions>(static options => options.SiteUrl = "https://odc.test");
@@ -1122,12 +1127,14 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         var previous = user.Email;
         user.Email = email;
         user.UserName = email;
+        await using var transaction = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         if (close)
         {
             await scope.ServiceProvider.GetRequiredService<IActivationRequests>().CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
         }
 
         Assert.True((await users.UpdateAsync(user)).Succeeded);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -1364,6 +1371,12 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
 
         /// <inheritdoc />
         public void AddFor(string action, Guid userId, string? userName, string? details = null) => _entries.Enqueue((action, userId, details));
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+            // An attempt of these tests is cut off before it adds its entry: there is nothing to take back.
+        }
 
         /// <inheritdoc />
         public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)

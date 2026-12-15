@@ -20,6 +20,11 @@ internal sealed class ChangePasswordEndpoint : IEndpoint
     /// <summary>
     /// Changes the password of the signed-in user and re-issues the tokens of this browser; the other sign-ins end.
     /// </summary>
+    /// <remarks>
+    /// Safe to continue this browser's sign-in (review R1-Z01): the request's own change, which
+    /// needed the current password, set the new security stamp on top of the one the request was authenticated under; a sign-in an administrator ended meanwhile is not
+    /// continued (<c>JwtAuthenticationHandler</c>).
+    /// </remarks>
     /// <param name="passwords">The passwords.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="principal">The signed-in user.</param>

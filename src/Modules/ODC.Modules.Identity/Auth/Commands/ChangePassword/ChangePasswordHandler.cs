@@ -36,7 +36,8 @@ internal sealed class ChangePasswordHandler(MasterDbContext db, ICurrentUser cur
         var result = await identity.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (result.IsSuccess)
         {
-            await audit.WriteAsync(AuditActions.PasswordChanged, user.Id, user.FullName, null, cancellationToken);
+            // Not the request's token: the password is changed, a cancelled request must not leave it unaudited.
+            await audit.WriteAsync(AuditActions.PasswordChanged, user.Id, user.FullName, null, CancellationToken.None);
         }
 
         return result;

@@ -32,6 +32,11 @@ public sealed class TwoFactorJwtHandler(
     JwtTokenService tokens,
     TwoFactorRedemptions redemptions) : SignInAuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
+    /// <summary>
+    /// The item of the request that holds the security stamp of the account the password was just checked on.
+    /// </summary>
+    internal const string StampItem = ".odc.pending-stamp";
+
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -71,11 +76,24 @@ public sealed class TwoFactorJwtHandler(
 
         // The pending sign-in is bound to the account's security stamp (as its fingerprint): a password reset, a block or
         // "end all sessions" before the second factor is entered ends it like any other sign-in. The stamp itself never
-        // goes into a token (Identity's own claim of it is left out and restored when the token is read).
+        // goes into a token (Identity's own claim of it is left out and restored when the token is read). The stamp is the
+        // one the replaced token was bound to, or that of the account the password was just checked on; it is not read
+        // again here (review R1-Z01): a reset in between would bind the former password's sign-in to the new stamp.
         var users = Context.RequestServices.GetRequiredService<UserManager<Shared.Domain.Users.User>>();
         var stampType = Context.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType;
-        var account = user.FindFirstValue(ClaimTypes.Name) is { } id ? await users.FindByIdAsync(id) : null;
-        Claim[] stamp = [new(AppClaimTypes.PendingStamp, JwtTokenService.StampFingerprint(account?.SecurityStamp))];
+        var fingerprint = user.FindFirstValue(AppClaimTypes.PendingStamp);
+        if (fingerprint is null)
+        {
+            var bound = user.FindFirstValue(stampType) ?? Context.Items[StampItem] as string;
+            if (bound is null && user.FindFirstValue(ClaimTypes.Name) is { } id)
+            {
+                bound = (await users.FindByIdAsync(id))?.SecurityStamp;
+            }
+
+            fingerprint = JwtTokenService.StampFingerprint(bound);
+        }
+
+        Claim[] stamp = [new(AppClaimTypes.PendingStamp, fingerprint)];
         var claims = user.Claims.Where(c => c.Type != AppClaimTypes.PendingStamp && c.Type != stampType).Concat(stamp);
         var (token, expires) = tokens.IssueTwoFactor(claims, TimeProvider.GetUtcNow());
         Response.Cookies.Append(JwtDefaults.TwoFactorCookie, token, CookieOptions(expires));

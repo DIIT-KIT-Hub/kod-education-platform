@@ -598,6 +598,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   даних"), naming the first entity that save changed. The reactions to integration events are audited the same way,
   as the system with the event's name. The trail is only added to, never updated. Outside a command or a reaction
   (background services, the server's own scopes, sign-in events written with `WriteAsync`) nothing is added.
+  **One successful attempt leaves one entry** (reviews R1-Y04, R1-Z02, R2-Z02; `PendingAuditInterceptor`): the entries of
+  a save that failed or was cancelled are settled at the next save — still added in the change tracker (the same change
+  is saved again: `AccountSaves`) they wait for that save, thrown away with it (`DiscardChanges`) they are gone, since
+  the command makes the step again with an entry of its own. A step that a command takes back or runs again in another
+  way (a refusal after `Add`, the body of a transaction the execution strategy repeats) calls `IAuditLogger.Discard`
+  first, like `IEmailOutbox.Discard`. Add the entry of a change before its save, never with `WriteAsync` after it
+  (review R4-W05: a process that died in between left a password reset nobody made).
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting
@@ -654,9 +661,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Revocation: sign-out deletes the family; a new security stamp (`IIdentityService.InvalidateSessionsAsync`: password
   change/reset, block, 2FA reset, "end all sessions", profile "sign out on other devices") stops every family bound to the
   old stamp, while `RefreshSignInAsync` rebinds the current browser's family. A changing request (not GET/HEAD/OPTIONS)
-  also checks that its family stands (`RefreshTokenStore.IsCurrentAsync`: exists, not expired, bound to the account's
+  also checks that its family stands (`RefreshTokenStore.FindCurrentStampAsync`: exists, not expired, bound to the account's
   current stamp, account active), so a revoked sign-in changes nothing at once; reads keep working with the issued
   access token until it expires (≤ 5 min), and a SignalR connection closes at that expiry.
+  **No session outlives an administrator's change** (review R1-Z01: a request that read the account again after a reset
+  took its new stamp for its own). A new sign-in: `RefreshTokenStore.CreateAsync` begins the family only while the
+  account still has the stamp the sign-in was made under, is active and has a password — checked with the row locked
+  (`FOR SHARE`) in the transaction of the insert —, else `SignInRefusedException` (401 `no_pending_sign_in`). A
+  continuation (`RefreshSignInAsync`): `JwtAuthenticationHandler` remembers the stamp the request was authenticated
+  under, and `RefreshTokenStore.RebindAsync` — one conditional statement — binds the family to the account's stamp only
+  from that one, and only when it is the same or the request's own changes lead to it (`AccountSaves.OwnsStamp`: every
+  change of a stamp goes through `AccountSaves`); otherwise nothing is issued, no cookie changes and **never** a new
+  family begins.
 - Sign-in throttle (`SignInHandler`, settings `Authentication:SignIn`: `SignInThrottleOptions`, validated at the
   start by `SignInSettings`). Every attempt is **reserved before the password is hashed** and a right password takes
   its reservations back, so parallel requests never pass a limit together (review R1-T01). The address is keyed as
@@ -724,8 +740,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   checked first, then the whole change — what changes, whether it needs the step-up, the notices, the audit entry —
   is decided inside it on the account as it is, so a profile change never writes back what a parallel attempt or an
   administrator changed meanwhile). Unsaved changes of the account made before the call are lost with a reload: make
-  the whole change inside it. A save that fails gives its audit entries back to the waiting ones
-  (`PendingAuditInterceptor`), so a change made again writes its entry once.
+  the whole change inside it; it may refuse (`AccountSaves.Refused`: no race, not made again). The entry of a save that
+  failed is written once by the save made again ("Every command is audited"). `UpdateAsync(user, change)` runs every
+  attempt in a transaction (`SaveInTransactionAsync`, review R1-X02), so the statements of the change — the activation
+  requests closed — go with a refusal; from the second attempt it takes the activation's lock of the address first. The
+  user card saves the account the same way, and answers 409 only when the profile itself changed since it was checked.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
@@ -735,8 +754,17 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `no_pending_sign_in` before anything is issued (enrolment and both completions), and `ApiExceptionHandler` answers a
   stray one the same way, never 500 (review R1-Q05). The hold only orders requests while its lease lasts (a crash or a
   request slower than 30 s loses it); the redemption is what decides.
+- **The pending sign-in belongs to one security stamp** (review R1-Z01): that of the account the password was checked on
+  (its fingerprint in the token; `TwoFactorJwtHandler` never reads it again), kept in `PendingSecondFactor.Stamp`.
+  Everything that may read the account again — a reservation that found it changed, a save made again — is followed by
+  `SignInFlow.StandsAsync` (the same stamp, active, with a password): a sign-in whose password was reset, whose sessions
+  were ended or whose account was blocked meanwhile answers 401 `no_pending_sign_in` to a right and a wrong code alike
+  (`SecondFactorOutcome.Ended`), uses up no recovery code and enables no authenticator. The enrolment goes on with the
+  stamp it set itself. `AppSignInManager.CanSignInAsync` refuses an account that awaits activation.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
+  Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second
+  factor is enabled only while the account still holds the key the code was checked against.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
   `step_up_required`) and tells the previous address, like an administrator's change (`AccountEmails.EmailChanged`):
   one the owner proved (`EmailConfirmed` before the change) with the name and the new address, an unproven one
@@ -746,8 +774,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `IEmailOutbox.Discard`). An administrator's change tells the previous address the same way
   (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
   written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
-  unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
-  requests of the former one in the same save (`IActivationRequests.CloseForChangedEmailAsync`; below).
+  unblocking and resetting the password left the owner unaware), without the call to an activation that sends a blocked
+  account no code (review R1-X02). A reset of the authenticator tells the owner too (`QueueAuthenticatorResetNotice`,
+  `AccountEmails.AuthenticatorReset`, written by the reset's first save). Either change of the address closes the
+  activation requests of the former one in the same transaction (`IActivationRequests.CloseForChangedEmailAsync`; below).
 - **A changed address is unproven until its owner proves it** (review R1-X01): either change (`User.ChangeEmail`; a
   change of nothing but the case keeps it) clears `EmailConfirmed`, which only the activation and the profile's
   confirmation set. Until then the account's e-mails to it name nobody (`AccountEmails`: no name in the greeting or the
@@ -802,8 +832,9 @@ e-mail is configured.
   while its request lives on, so a later guess there is answered like any wrong code. Setting the password closes
   every request of the address (`Close`) instead of deleting them, so its limits stand; rows go away a day later
   (`ActivationCleanupService`). A change of the account's address (one's own profile, an administrator's card) closes
-  the requests of the former address and of the account the same way, in the save of the change
-  (`IActivationRequests`, `ActivationRequests` in the Identity module; review R1-W01), and every step — a code
+  the requests of the former address and of the account the same way, by one statement under the address's lock in the
+  transaction of the change (`IActivationRequests`, `ActivationRequests` in the Identity module; reviews R1-W01, R1-X02:
+  as tracked rows with `xmin` they made the change lose to every parallel check of a code), and every step — a code
   compared, a verified request, the password set — also checks that the account still holds the request's address
   (`AccountActivationService.HoldsAddress`), so a code e-mailed to the former address, even one racing the change,
   opens nothing (`activation_expired` / a wrong code).

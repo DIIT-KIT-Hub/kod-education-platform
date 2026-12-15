@@ -447,6 +447,94 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task An_attempt_the_command_threw_away_takes_its_entry_with_it()
+    {
+        // Review R1-Z02: a parallel signing discards its lost attempt and makes it again with an entry of its own, but the
+        // interceptor gave the lost entry back, so the document was "signed" twice in the trail.
+        var id = await AddAsync("signed@odc.local");
+        _pending.Begin("AddSignature");
+        await LoseAsync(id);
+
+        _db.DiscardChanges();
+        var again = await _db.Users.SingleAsync(u => u.Id == id, Token);
+        _logger.Add("document.signed", "User", id.ToString(), "Друга спроба");
+        again.UpdatePersonalData("Петренко", "Петро", null, null);
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal("Друга спроба", entry.Details);
+        Assert.Equal("Петро", Assert.Single(AuditChange.ReadAll(entry.Changes)).After!["FirstName"]);
+    }
+
+    [Fact]
+    public async Task A_step_a_command_takes_back_leaves_no_entry_of_any_attempt()
+    {
+        // Review R2-Z02: a transaction run again (or a refusal after a failed save) says so, and neither the waiting entry
+        // nor the one of the failed save reaches the trail with a later save.
+        var id = await AddAsync("confirmed@odc.local");
+        _pending.Begin("ConfirmTaxNumber");
+        await LoseAsync(id);
+
+        _logger.Discard();
+        await _db.Entry(await _db.Users.SingleAsync(u => u.Id == id, Token)).ReloadAsync(Token);
+        _logger.Add("signing.tax-number-confirmed", "User", id.ToString(), "Друга спроба");
+        (await _db.Users.SingleAsync(u => u.Id == id, Token)).UpdatePersonalData("Петренко", "Петро", null, null);
+        await _db.SaveChangesAsync(Token);
+        Assert.Equal("Друга спроба", Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token)).Details);
+
+        // One that only waited goes as well; a later entry is written as usual.
+        _logger.Add("user.updated", "User", id.ToString(), "Відмовлено");
+        _logger.Discard();
+        _logger.Add("user.updated", "User", id.ToString(), "Збережено");
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+        Assert.DoesNotContain(await _db.AuditEntries.AsNoTracking().ToListAsync(Token), static e => e.Details == "Відмовлено");
+        Assert.Equal(2, await _db.AuditEntries.CountAsync(Token));
+    }
+
+    [Fact]
+    public async Task An_entry_of_a_cancelled_or_refused_save_is_written_once_by_the_save_made_again()
+    {
+        var id = await AddAsync("again@odc.local");
+        _pending.Begin("UpdateUser");
+        var user = await _db.Users.SingleAsync(u => u.Id == id, Token);
+        _logger.Add(AuditActions.UserUpdated, "User", id.ToString(), "Змінено");
+        user.UpdatePersonalData("Петренко", "Петро", null, null);
+        using (var cancelled = new CancellationTokenSource())
+        {
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _db.SaveChangesAsync(cancelled.Token));
+        }
+
+        // A save the database refuses (a language beyond its column), then the one that succeeds.
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = new string('u', 50);
+        await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync(Token));
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = null;
+        _db.Entry(user).Property(static u => u.FirstName).CurrentValue = "Павло";
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal("Змінено", entry.Details);
+        Assert.Equal("Павло", Assert.Single(AuditChange.ReadAll(entry.Changes)).After!["FirstName"]);
+    }
+
+    [Fact]
+    public async Task An_entry_written_at_once_whose_save_failed_is_nobodys_afterwards()
+    {
+        using (var cancelled = new CancellationTokenSource())
+        {
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _logger.WriteAsync("auth.failed", Guid.NewGuid(), "Іван", "Перша", cancelled.Token));
+        }
+
+        await _logger.WriteAsync("auth.failed", Guid.NewGuid(), "Іван", "Друга", Token);
+
+        Assert.Equal("Друга", Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token)).Details);
+    }
+
+    [Fact]
     public async Task Read_state_alone_leaves_no_entry_even_inside_a_command()
     {
         var user = new User("reader@odc.local", "Читач", "Іван", null);
@@ -470,6 +558,35 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var entries = await context.Set<ODC.Platform.Shared.Domain.Audit.AuditEntry>().AsNoTracking().ToListAsync(Token);
         return AuditChange.ReadAll(Assert.Single(entries).Changes);
+    }
+
+    /// <summary>
+    /// Adds an account outside any command.
+    /// </summary>
+    /// <param name="email">The address.</param>
+    /// <returns>The account.</returns>
+    private async Task<Guid> AddAsync(string email)
+    {
+        var user = new User(email, "Петренко", "Іван", null);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(Token);
+        return user.Id;
+    }
+
+    /// <summary>
+    /// Changes an account with an entry and loses the race to another request.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task LoseAsync(Guid id)
+    {
+        var user = await _db.Users.SingleAsync(u => u.Id == id, Token);
+        _logger.Add("document.signed", "User", id.ToString(), "Перша спроба");
+        user.UpdatePersonalData("Петренко", "Програно", null, null);
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        var other = Guid.NewGuid().ToString();
+        await _db.Database.ExecuteSqlAsync($"UPDATE users SET concurrency_stamp = {other} WHERE id = {id}", Token);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _db.SaveChangesAsync(Token));
     }
 
     /// <summary>

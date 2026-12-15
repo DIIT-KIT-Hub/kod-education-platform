@@ -101,12 +101,12 @@ internal sealed class UpdateProfileHandler(
             steppedUp = true;
         }
 
-        var audited = false;
         var saved = await DomainErrors.RunGuardedAsync(() => identity.UpdateAsync(user, async () =>
         {
             // Decided on the account as it is now: after the check of the code, and again after a lost race (review
-            // R1-Y04). A notice queued by a former attempt goes, the attempt queues its own.
+            // R1-Y04). The notice and the audit entry of a former attempt go, the attempt adds its own (review R1-Z02).
             outbox.Discard();
+            audit.Discard();
             var previous = user.Email;
             var previousConfirmed = user.EmailConfirmed;
             var emailChanged = !string.Equals(email, previous, StringComparison.OrdinalIgnoreCase);
@@ -120,13 +120,7 @@ internal sealed class UpdateProfileHandler(
             // A new address is unproven until the owner confirms it with the code e-mailed to it (review R1-X01).
             user.ChangeEmail(email);
             user.UpdatePersonalData(update.LastName ?? user.LastName, update.FirstName ?? user.FirstName, update.MiddleName ?? user.MiddleName, update.PhoneNumber);
-            if (!audited)
-            {
-                // A failed save puts its entry back to wait (PendingAuditInterceptor), so the attempt made again writes it.
-                audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {email} (профіль)");
-                audited = true;
-            }
-
+            audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {email} (профіль)");
             if (emailChanged && previous is not null && outbox.IsEnabled)
             {
                 // The notice to the former address is written by the save of the change itself (review R4-Q03): never a
@@ -136,7 +130,8 @@ internal sealed class UpdateProfileHandler(
                 outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl, previousConfirmed));
             }
 
-            // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
+            // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01):
+            // closed by one statement in the transaction of this change (review R1-X02).
             await activationRequests.CloseForChangedEmailAsync(user, previous, cancellationToken);
             return Result.Success();
         }));
@@ -144,6 +139,7 @@ internal sealed class UpdateProfileHandler(
         if (!saved.IsSuccess)
         {
             outbox.Discard();
+            audit.Discard();
         }
 
         return saved;

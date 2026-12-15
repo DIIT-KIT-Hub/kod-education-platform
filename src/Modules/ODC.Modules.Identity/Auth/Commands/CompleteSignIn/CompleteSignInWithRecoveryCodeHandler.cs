@@ -43,14 +43,15 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
                 return SignInFlow.NoPendingSignIn();
             }
 
-            var code = (request.Code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal);
-            var outcome = await flow.CheckAsync(user, async () => (await saves.SaveAsync(user, () => userManager.RedeemTwoFactorRecoveryCodeAsync(user, code), cancellationToken)).Succeeded, cancellationToken);
+            var outcome = await flow.CheckAsync(pending, async () => (await saves.SaveAsync(user, RedeemAsync, cancellationToken)).Succeeded, cancellationToken);
             switch (outcome)
             {
                 case SecondFactorOutcome.Right:
-                    var signedIn = await flow.CompleteAsync(user, rememberMe: false, "Пароль + резервний код", cancellationToken);
+                    var signedIn = await flow.CompleteAsync(pending, rememberMe: false, "Пароль + резервний код", cancellationToken);
                     completed = signedIn.IsSuccess;
                     return signedIn;
+                case SecondFactorOutcome.Ended:
+                    return SignInFlow.NoPendingSignIn();
                 case SecondFactorOutcome.LockedOut:
                     await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, SignInFlow.LockDetails(user, "Резервний код"), cancellationToken);
                     return SignInFlow.LockedOut();
@@ -66,5 +67,10 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
                 await flow.ReleaseAsync(pending);
             }
         }
+
+        // Every attempt asks whether the sign-in still stands: one an administrator ended meanwhile uses no code up
+        // (review R1-Z01).
+        async Task<IdentityResult> RedeemAsync()
+            => await flow.StandsAsync(pending) ? await userManager.RedeemTwoFactorRecoveryCodeAsync(pending.User, (request.Code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal)) : AccountSaves.Refused;
     }
 }

@@ -100,8 +100,9 @@ Worker; the server verifies every signature it stores.
 | Temporary passwords intercepted | none exist: accounts start without a password and are activated by an e-mailed code bound to the browser (nonce cookie) | `AccountActivationTests`, `ActivationTests` |
 | Stolen tokens (XSS, network) | tokens only in `__Host-` `HttpOnly` `Secure` `SameSite` cookies; ES256 with fixed `typ`/`iss`/`aud`/`kid`; access tokens live 5 minutes; refresh tokens rotate and reuse revokes the family; strict CSP | `JwtTokenTests`, `RefreshTokenRotationTests` |
 | A revoked sign-in keeps working | a changed security stamp stops every family; changing requests check the family; SignalR closes at token expiry | `SessionTests` |
+| A sign-in or a request under way while an administrator resets the password, ends the sessions or blocks the account keeps or gets a session (review R1-Z01) | the pending sign-in belongs to the stamp the password was checked under, whatever the request reads later; a session begins only while the account's row still has that stamp, is active and has a password (the row locked to the end of the insert); a request re-issues its tokens only from the stamp it was authenticated under to the one its own change set, by one conditional statement, and never begins a new session instead | `SignInSessionTests`, `RefreshTokenRotationTests` |
 | CSRF | antiforgery token bound to the identity on every state-changing endpoint | `EndpointSecurityTests` |
-| An authenticator replaced with a stolen password | the new key is a draft until the first right code; e-mail change needs a current code and tells the old address | `SignInTests` |
+| An authenticator replaced with a stolen password | the new key is a draft until the first right code and never replaces one another sign-in enrolled meanwhile; an administrator's reset of the authenticator is told to the owner by e-mail in the save that makes it; e-mail change needs a current code and tells the old address | `SignInTests`, `SignInSessionTests`, `UserSecurityTests` |
 
 ### Authorization
 

@@ -39,6 +39,11 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
     private const string TokenKey = "pk_user_tokens";
 
     /// <summary>
+    /// The security stamps the changes of this request replaced, in order (<see cref="OwnsStamp"/>).
+    /// </summary>
+    private readonly List<(Guid UserId, string? From, string? To)> _stamps = [];
+
+    /// <summary>
     /// Gets the result of a change whose save lost a race (the code Identity gives a concurrency failure).
     /// </summary>
     public static IdentityResult Conflict { get; } = IdentityResult.Failed(new IdentityError
@@ -46,6 +51,11 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         Code = nameof(IdentityErrorDescriber.ConcurrencyFailure),
         Description = nameof(IdentityErrorDescriber.ConcurrencyFailure),
     });
+
+    /// <summary>
+    /// Gets the result of a change that refused itself on the account as it is now (no race: it is not made again).
+    /// </summary>
+    public static IdentityResult Refused { get; } = IdentityResult.Failed(new IdentityError { Code = "refused", Description = "refused" });
 
     /// <summary>
     /// Whether a result is a save that lost a race to another change of the account.
@@ -72,6 +82,7 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         for (var attempt = 1; ; attempt++)
         {
             IdentityResult result;
+            var stamp = user.SecurityStamp;
             try
             {
                 result = await change();
@@ -83,6 +94,11 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
 
             if (!IsConflict(result))
             {
+                if (result.Succeeded && user.SecurityStamp != stamp)
+                {
+                    _stamps.Add((user.Id, stamp, user.SecurityStamp));
+                }
+
                 return result;
             }
 
@@ -95,6 +111,63 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
                 return result;
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the account's security stamp became another one by the changes of this very request alone (review R1-Z01):
+    /// the owner changed the password or signed out elsewhere in this browser. The stamp each change replaced is the one
+    /// the account had when the successful attempt ran, so a stamp an administrator set in between (the attempt made again
+    /// on the account read again) breaks the chain: the sign-in of the request was ended, and the request's own change
+    /// after that does not bring it back.
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="from">The stamp the request was authenticated under.</param>
+    /// <param name="to">The stamp of the account now.</param>
+    /// <returns><see langword="true"/> when they are the same or only this request's changes lie between them.</returns>
+    public bool OwnsStamp(Guid userId, string from, string to)
+    {
+        var current = from;
+        foreach (var (user, replaced, set) in _stamps)
+        {
+            if (user == userId && replaced == current && set is not null)
+            {
+                current = set;
+            }
+        }
+
+        return current == to;
+    }
+
+    /// <summary>
+    /// Runs a change like <see cref="SaveAsync"/>, each attempt in a transaction of its own: committed when the change
+    /// succeeded, rolled back when it refused or its save lost a race, with whatever statements it executed (review
+    /// R1-X02). The execution strategy may run an attempt again after a lost connection, so the change is told whether it
+    /// is the first run: a later one reads the account again before it decides.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="change">Makes and saves the change; given whether it runs for the first time.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The change's result, as <see cref="SaveAsync"/> returns it.</returns>
+    public Task<IdentityResult> SaveInTransactionAsync(User user, Func<bool, Task<IdentityResult>> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var runs = 0;
+        return SaveAsync(
+            user,
+            () => db.Database.CreateExecutionStrategy().ExecuteAsync(
+                async ct =>
+                {
+                    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                    var result = await change(++runs == 1);
+                    if (result.Succeeded)
+                    {
+                        await transaction.CommitAsync(ct);
+                    }
+
+                    return result;
+                },
+                cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>

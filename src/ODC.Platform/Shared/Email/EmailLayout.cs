@@ -92,10 +92,10 @@ public static class EmailLayout
             {CodeBlock(content.Code)}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
             """);
-        foreach (var (label, value) in content.Details)
+        foreach (var (name, value) in content.Details)
         {
             html.Append(CultureInfo.InvariantCulture, $"""
-                <tr><td width="38%" style="padding:10px 12px 10px 0;border-top:1px solid #ededed;color:#757575;vertical-align:top;">{E(label)}</td><td style="padding:10px 0;border-top:1px solid #ededed;font-weight:600;vertical-align:top;">{E(value)}</td></tr>
+                <tr><td width="38%" style="padding:10px 12px 10px 0;border-top:1px solid #ededed;color:#757575;vertical-align:top;">{E(name)}</td><td style="padding:10px 0;border-top:1px solid #ededed;font-weight:600;vertical-align:top;">{E(value)}</td></tr>
                 """);
         }
 
@@ -107,10 +107,16 @@ public static class EmailLayout
                 """);
         }
 
+        if (content is { ButtonText: { } label, ButtonUrl: { } url })
+        {
+            html.Append(CultureInfo.InvariantCulture, $"""
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;"><tr>
+                <td style="background:#000000;border-radius:999px;"><a href="{E(url)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">{E(label)}</a></td>
+                </tr></table>
+                """);
+        }
+
         html.Append(CultureInfo.InvariantCulture, $"""
-            <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;"><tr>
-            <td style="background:#000000;border-radius:999px;"><a href="{E(content.ButtonUrl)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">{E(content.ButtonText)}</a></td>
-            </tr></table>
             </td></tr>
             <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#757575;">{E(content.Footer)}</td></tr>
             </table>
@@ -156,7 +162,11 @@ public static class EmailLayout
             text.AppendLine().AppendLine(content.Quote);
         }
 
-        text.AppendLine().Append(content.ButtonText).Append(": ").AppendLine(content.ButtonUrl);
+        if (content is { ButtonText: { } button, ButtonUrl: { } url })
+        {
+            text.AppendLine().Append(button).Append(": ").AppendLine(url);
+        }
+
         text.AppendLine().AppendLine("—").Append(content.Footer);
         return text.ToString();
     }

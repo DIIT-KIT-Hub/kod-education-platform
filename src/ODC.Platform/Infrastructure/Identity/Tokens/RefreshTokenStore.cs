@@ -33,17 +33,20 @@ public sealed partial class RefreshTokenStore(
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ODC.Authentication.RefreshTokenFamily.v1");
 
     /// <summary>
-    /// Starts a refresh token family for a completed sign-in.
+    /// Starts a refresh token family for a completed sign-in, only while the account still has the security stamp the
+    /// sign-in was made under, is active and has a password (review R1-Z01). The account's row is locked (<c>FOR
+    /// SHARE</c>) from that check to the commit, so an administrator's reset, block or "end all sessions" comes either
+    /// before it — then no session begins — or after it, and its new stamp ends the family like any other.
     /// </summary>
     /// <param name="userId">The user.</param>
-    /// <param name="securityStamp">The user's current security stamp.</param>
+    /// <param name="securityStamp">The security stamp the sign-in was made under.</param>
     /// <param name="authenticationMethod">The authentication method (RFC 8176).</param>
     /// <param name="isPersistent">Whether the sign-in survives closing the browser.</param>
     /// <param name="ipAddress">The client IP address.</param>
     /// <param name="userAgent">The client user agent.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The sign-in and its first refresh token.</returns>
-    public async Task<RefreshResult> CreateAsync(
+    /// <returns>The sign-in and its first refresh token, or <see langword="null"/> when the account changed meanwhile.</returns>
+    public async Task<RefreshResult?> CreateAsync(
         Guid userId,
         string securityStamp,
         string? authenticationMethod,
@@ -59,9 +62,25 @@ public sealed partial class RefreshTokenStore(
             var family = new RefreshTokenFamily(userId, _protector.Protect(key), securityStamp, authenticationMethod, isPersistent, now, ExpiresAt(now, now), ipAddress, userAgent);
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-            db.RefreshTokenFamilies.Add(family);
-            await db.SaveChangesAsync(cancellationToken);
-            return Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation));
+            var created = await ModelRules.InTransactionAsync(
+                db,
+                async ct =>
+                {
+                    db.ChangeTracker.Clear();
+                    var standing = await db.Database
+                        .SqlQuery<int>($"SELECT 1 AS \"Value\" FROM users WHERE id = {userId} AND security_stamp = {securityStamp} AND is_active AND password_hash IS NOT NULL FOR SHARE")
+                        .ToListAsync(ct);
+                    if (standing.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    db.RefreshTokenFamilies.Add(family);
+                    await db.SaveChangesAsync(ct);
+                    return true;
+                },
+                cancellationToken);
+            return created ? Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation)) : null;
         }
         finally
         {
@@ -150,32 +169,33 @@ public sealed partial class RefreshTokenStore(
     }
 
     /// <summary>
-    /// Binds a live family to the user's new security stamp (the password was changed in this browser), so this sign-in
-    /// continues while the user's other families can no longer be refreshed.
+    /// Continues a live family under the security stamp of the request's own change (the password was changed in this
+    /// browser), so this sign-in goes on while the user's other families can no longer be refreshed. One conditional
+    /// statement (review R1-Z01): the family must still be bound to the stamp the request was authenticated under, and the
+    /// account must be active with a password and have exactly the new stamp. An administrator's reset or "end all
+    /// sessions" at any moment therefore ends the family: before the statement it refuses, after it the account's stamp is
+    /// another one again.
     /// </summary>
     /// <param name="familyId">The family of the current request.</param>
     /// <param name="userId">The user.</param>
-    /// <param name="securityStamp">The new security stamp.</param>
+    /// <param name="authenticatedStamp">The stamp the family was bound to when the request was authenticated.</param>
+    /// <param name="securityStamp">The stamp of the account now: the same one, or the one this request set
+    /// (<c>AccountSaves.OwnsStamp</c>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The sign-in and the expiry of its refresh token, or <see langword="null"/> when the family has ended.</returns>
-    public async Task<RefreshResult?> BindToCurrentStampAsync(Guid familyId, Guid userId, string securityStamp, CancellationToken cancellationToken)
+    /// <returns>The sign-in and the expiry of its refresh token, or <see langword="null"/> when the sign-in no longer
+    /// stands.</returns>
+    public async Task<RefreshResult?> RebindAsync(Guid familyId, Guid userId, string authenticatedStamp, string securityStamp, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = timeProvider.GetUtcNow();
-        var family = await db.RefreshTokenFamilies.FirstOrDefaultAsync(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now, cancellationToken);
-        if (family is null)
-        {
-            return null;
-        }
-
-        if (family.SecurityStamp != securityStamp)
-        {
-            family.Rebind(securityStamp);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return Refreshed(family, token: null);
+        var rebound = await db.RefreshTokenFamilies
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.SecurityStamp == authenticatedStamp
+                && db.Users.Any(u => u.Id == userId && u.IsActive && u.PasswordHash != null && u.SecurityStamp == securityStamp))
+            .ExecuteUpdateAsync(s => s.SetProperty(static f => f.SecurityStamp, securityStamp), cancellationToken);
+        return rebound > 0 && await db.RefreshTokenFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken) is { } family
+            ? Refreshed(family, token: null)
+            : null;
     }
 
     /// <summary>
@@ -197,23 +217,25 @@ public sealed partial class RefreshTokenStore(
     }
 
     /// <summary>
-    /// Determines whether a sign-in still stands: its family exists, has not expired and is bound to the account's current
+    /// Finds the security stamp of a sign-in that still stands: its family exists, has not expired and is bound to the account's current
     /// security stamp, and the account is active. A changing request checks it, so a revoked sign-in (sign-out elsewhere,
-    /// a new password, a blocked account) cannot change anything with an access token it still holds.
+    /// a new password, a blocked account) cannot change anything with an access token it still holds; the stamp is what the
+    /// request was authenticated under, which its own change may replace (<see cref="RebindAsync"/>, review R1-Z01).
     /// </summary>
     /// <param name="familyId">The family.</param>
     /// <param name="userId">The user.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see langword="true"/> when the sign-in stands.</returns>
-    public async Task<bool> IsCurrentAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+    /// <returns>The stamp, or <see langword="null"/> when the sign-in no longer stands.</returns>
+    public async Task<string?> FindCurrentStampAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = timeProvider.GetUtcNow();
-        return await db.RefreshTokenFamilies.AnyAsync(
-            f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now
-                && db.Users.Any(u => u.Id == userId && u.IsActive && u.SecurityStamp == f.SecurityStamp),
-            cancellationToken);
+        return await db.RefreshTokenFamilies.AsNoTracking()
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now
+                && db.Users.Any(u => u.Id == userId && u.IsActive && u.SecurityStamp == f.SecurityStamp))
+            .Select(static f => f.SecurityStamp)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>

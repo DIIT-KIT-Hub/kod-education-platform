@@ -25,6 +25,11 @@ internal sealed class SetProfilePhotoEndpoint : IEndpoint
     /// Replaces the profile photo (JPEG, PNG, WebP, AVIF or GIF up to 15 MB, stored as AVIF): the chosen square, or
     /// the centre square when no crop is sent.
     /// </summary>
+    /// <remarks>
+    /// Safe to continue this browser's sign-in (review R1-Z01): the photo changes no security stamp, so the family
+    /// is renewed only under the very stamp the request was authenticated under; a sign-in an administrator ended meanwhile is not
+    /// continued (<c>JwtAuthenticationHandler</c>).
+    /// </remarks>
     /// <param name="file">The photo (required; optional only in the document because the client builds the form itself).</param>
     /// <param name="crop">The crop square as fractions of the image (optional).</param>
     /// <param name="handler">The handler.</param>
