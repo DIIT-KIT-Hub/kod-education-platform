@@ -55,6 +55,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         var handlers = await across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
         var recipients = await db.Users
             .Where(u => handlers.Contains(u.Id) && u.Id != ticket.AuthorId && u.Email != null && u.EmailConfirmed)
+            .OrderBy(static u => u.Id)
             .Select(static u => new { Email = u.Email!, Name = u.LastName + " " + u.FirstName, u.Language })
             .ToListAsync(cancellationToken);
         if (recipients.Count == 0)

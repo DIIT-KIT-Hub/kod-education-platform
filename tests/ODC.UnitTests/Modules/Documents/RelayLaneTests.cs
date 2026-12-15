@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
@@ -19,7 +21,9 @@ namespace ODC.UnitTests.Modules.Documents;
 /// back once. Review R4-Y02 (= R3-Y01): one person holds at most <c>Signing:ProxyConcurrentRequestsPerPerson</c> turns and
 /// is refused at once beyond it while another person still gets one, the busiest person is known for the log, an answer
 /// a browser does not read within <c>Signing:ProxyWriteTimeoutSeconds</c> ends the connection and gives the turn back,
-/// and an answer to a <c>GET</c> is smaller. The relay's 503 <c>relay_busy</c> is in the integration tests
+/// and an answer to a <c>GET</c> is smaller. Review R4-Z01: a body is read before the request takes a turn, within
+/// <c>Signing:ProxyReadTimeoutSeconds</c>, its place counted in the person's share, and all bodies within the memory of
+/// the lane; review R4-Z04: the refusals are logged once a minute with their number. The relay's 503 <c>relay_busy</c> is in the integration tests
 /// (<c>SigningProxyTests</c>).
 /// </summary>
 public sealed class RelayLaneTests
@@ -29,18 +33,23 @@ public sealed class RelayLaneTests
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    /// <summary>
+    /// Gets the address of a provider.
+    /// </summary>
+    private static Uri Provider { get; } = new("http://ca.example.com/services/ocsp/");
+
     [Fact]
     public async Task No_more_exchanges_than_the_turns_are_under_way_and_a_late_one_is_refused_after_its_wait()
     {
         using var lane = new RelayLane(2, 2, TimeSpan.FromMilliseconds(200));
-        var first = (await lane.EnterAsync("a", Token)).Turn;
-        var second = (await lane.EnterAsync("b", Token)).Turn;
+        var first = (await EnterAsync(lane, "a", Token)).Turn;
+        var second = (await EnterAsync(lane, "b", Token)).Turn;
         Assert.NotNull(first);
         Assert.NotNull(second);
         Assert.Equal(0, lane.Free);
 
         // It waits for a turn (review R7-Y04: told by the task still running, not by a clock), then is refused.
-        var entering = lane.EnterAsync("c", Token);
+        var entering = EnterAsync(lane, "c", Token);
         Assert.False(entering.IsCompleted);
         var late = await entering;
         Assert.Null(late.Turn);
@@ -48,7 +57,7 @@ public sealed class RelayLaneTests
         Assert.Equal(0, lane.HeldBy("c"));
 
         // A request waiting for a turn takes the one given back; a turn given back twice frees one place only.
-        var waiting = lane.EnterAsync("c", Token);
+        var waiting = EnterAsync(lane, "c", Token);
         first.Dispose();
         first.Dispose();
         using var third = (await waiting).Turn;
@@ -65,14 +74,14 @@ public sealed class RelayLaneTests
     {
         // Review R4-Y02: one account's slow exchanges held every turn, so nobody else could sign.
         using var lane = new RelayLane(4, 2, TimeSpan.FromSeconds(30));
-        using var first = (await lane.EnterAsync("greedy", Token)).Turn;
-        using var second = (await lane.EnterAsync("greedy", Token)).Turn;
+        using var first = (await EnterAsync(lane, "greedy", Token)).Turn;
+        using var second = (await EnterAsync(lane, "greedy", Token)).Turn;
         Assert.NotNull(first);
         Assert.NotNull(second);
 
         // Beyond the share: refused at once, never queued (the wait above is long) — the answer is there when the call
         // returns (review R7-Y04: no clock, which a loaded machine slows down).
-        var entering = lane.EnterAsync("greedy", Token);
+        var entering = EnterAsync(lane, "greedy", Token);
         Assert.True(entering.IsCompleted);
         var third = await entering;
         Assert.Null(third.Turn);
@@ -81,13 +90,13 @@ public sealed class RelayLaneTests
         Assert.Equal(2, lane.Free);
 
         // Another person is served meanwhile, and the busiest person is known.
-        using var other = (await lane.EnterAsync("other", Token)).Turn;
+        using var other = (await EnterAsync(lane, "other", Token)).Turn;
         Assert.NotNull(other);
         Assert.Equal(("greedy", 2), lane.Busiest());
 
         // A turn given back frees the person's share.
         second.Dispose();
-        using var again = (await lane.EnterAsync("greedy", Token)).Turn;
+        using var again = (await EnterAsync(lane, "greedy", Token)).Turn;
         Assert.NotNull(again);
     }
 
@@ -95,9 +104,9 @@ public sealed class RelayLaneTests
     public async Task A_request_cancelled_while_it_waits_gives_its_place_in_the_share_back()
     {
         using var lane = new RelayLane(1, 2, TimeSpan.FromSeconds(30));
-        using var held = (await lane.EnterAsync("a", Token)).Turn;
+        using var held = (await EnterAsync(lane, "a", Token)).Turn;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var waiting = lane.EnterAsync("b", cancel.Token);
+        var waiting = EnterAsync(lane, "b", cancel.Token);
         Assert.Equal(1, lane.HeldBy("b"));
 
         await cancel.CancelAsync();
@@ -109,13 +118,15 @@ public sealed class RelayLaneTests
     [Fact]
     public void The_lane_takes_its_size_and_share_from_the_settings_and_waits_briefly()
     {
-        using var lane = new RelayLane(Options.Create(new SigningOptions { ProxyConcurrentRequests = 3 }));
+        using var lane = new RelayLane(Options.Create(new SigningOptions { ProxyConcurrentRequests = 3 }), TimeProvider.System);
 
         Assert.Equal(3, lane.Free);
         Assert.Equal(16, new SigningOptions().ProxyConcurrentRequests);
         Assert.Equal(4, new SigningOptions().ProxyConcurrentRequestsPerPerson);
         Assert.Equal(30, new SigningOptions().ProxyWriteTimeoutSeconds);
         Assert.Equal(TimeSpan.FromSeconds(30), EuSignProxyEndpoint.WriteTimeout(new SigningOptions()));
+        Assert.Equal(TimeSpan.FromSeconds(30), EuSignProxyEndpoint.ReadTimeout(new SigningOptions()));
+        Assert.Equal(3L * RelayLane.BodyMemoryPerTurn, lane.MaxBodyMemory);
         Assert.Equal(TimeSpan.FromSeconds(5), RelayLane.Wait);
     }
 
@@ -155,6 +166,142 @@ public sealed class RelayLaneTests
         var options = new SigningOptions { ProxyWriteTimeoutSeconds = seconds };
 
         Assert.Equal(valid, IsValid(options));
+    }
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    [InlineData(300, true)]
+    [InlineData(301, false)]
+    public void The_read_deadline_is_validated(int seconds, bool valid)
+    {
+        var options = new SigningOptions { ProxyReadTimeoutSeconds = seconds };
+
+        Assert.Equal(valid, IsValid(options));
+    }
+
+    [Fact]
+    public async Task A_body_sent_slowly_holds_no_turn_and_is_refused_at_its_deadline()
+    {
+        // Review R4-Z01: the body was read while the request held a turn, with no deadline, so a few accounts trickling
+        // bodies kept everyone from signing. Here the only turn stays free while the body is awaited.
+        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var (context, _) = Request(HttpMethods.Post, new MemoryStream());
+        context.Request.Body = new StallingStream();
+        var provider = new AnsweringFactory([1]);
+
+        var relay = EuSignProxyEndpoint.RelayAsync(context, Provider, "application/ocsp-request", new SigningOptions { ProxyReadTimeoutSeconds = 1 }, provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+
+        Assert.False(relay.IsCompleted);
+        Assert.Equal(1, lane.Free);
+        Assert.Equal(1, lane.HeldBy(EuSignProxyEndpoint.PersonOf(context)));
+
+        // The body being read counts in the person's share; another person is served meanwhile.
+        var (second, _) = Request(HttpMethods.Post, new MemoryStream());
+        second.User = context.User;
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await EuSignProxyEndpoint.RelayAsync(second, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance)));
+        var (other, _) = Request(HttpMethods.Post, new MemoryStream());
+        other.Request.Body = new MemoryStream("AAAA"u8.ToArray());
+        Assert.IsType<EmptyHttpResult>(await EuSignProxyEndpoint.RelayAsync(other, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance));
+
+        Assert.Equal(StatusCodes.Status408RequestTimeout, StatusOf(await relay.WaitAsync(TimeSpan.FromSeconds(30), Token)));
+        Assert.Equal(1, provider.Requests);
+        Assert.Null(lane.Busiest());
+    }
+
+    [Fact]
+    public async Task A_browser_that_leaves_while_it_sends_its_body_gives_the_place_back()
+    {
+        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var (context, lifetime) = Request(HttpMethods.Post, new MemoryStream());
+        lifetime.RequestAborted = leaving.Token;
+        context.Request.Body = new StallingStream();
+        var relay = EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+
+        await leaving.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => relay);
+        Assert.Null(lane.Busiest());
+    }
+
+    [Fact]
+    public async Task The_bodies_of_all_requests_share_one_memory_and_a_small_message_always_fits()
+    {
+        // Review R4-Z01: bodies read before a turn would otherwise hold as much memory as there are people sending them.
+        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var provider = new AnsweringFactory([1]);
+        using (var large = lane.Join("large"))
+        {
+            Assert.NotNull(large);
+            Assert.True(large.TryHold((int)lane.MaxBodyMemory));
+            Assert.False(large.TryHold(1));
+
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await PostAsync(new string('A', 4 * RelayBody.BlockSize))));
+            Assert.Equal(0, provider.Requests);
+            Assert.IsType<EmptyHttpResult>(await PostAsync("AAAA"));
+        }
+
+        // Given back with the place.
+        Assert.IsType<EmptyHttpResult>(await PostAsync(new string('A', 4 * RelayBody.BlockSize)));
+        Assert.Equal(3 * RelayBody.BlockSize, provider.Sent);
+        using var whole = lane.Join("whole");
+        Assert.True(whole!.TryHold((int)lane.MaxBodyMemory));
+
+        async Task<IResult> PostAsync(string body)
+        {
+            var (context, _) = Request(HttpMethods.Post, new MemoryStream());
+            context.Request.Body = new MemoryStream(Encoding.ASCII.GetBytes(body));
+            return await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        }
+    }
+
+    [Fact]
+    public async Task A_body_over_the_limit_is_refused_and_one_at_the_limit_is_sent_whole()
+    {
+        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var provider = new AnsweringFactory([1]);
+        foreach (var (length, status) in new[] { (10_000_000, StatusCodes.Status200OK), (10_000_004, StatusCodes.Status413PayloadTooLarge) })
+        {
+            var (context, _) = Request(HttpMethods.Post, new MemoryStream());
+            context.Request.Body = new MemoryStream(Encoding.ASCII.GetBytes(new string('A', length)));
+            var result = await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+            Assert.Equal(status, result is EmptyHttpResult ? StatusCodes.Status200OK : StatusOf(result));
+        }
+
+        Assert.Equal((1, 7_500_000L), (provider.Requests, provider.Sent));
+        Assert.Equal(1, lane.Free);
+    }
+
+    [Fact]
+    public async Task Refusals_are_logged_once_a_minute_with_their_number()
+    {
+        // Review R4-Z04: a busy lane wrote a warning for every refused request, some hundreds a minute.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
+        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200), clock);
+        var log = new RecordingLogger<RelayLaneTests>();
+        var (context, _) = Request(HttpMethods.Get, new MemoryStream());
+        using var held = lane.Join(EuSignProxyEndpoint.PersonOf(context));
+        for (var refused = 0; refused < 5; refused++)
+        {
+            await RefusedAsync();
+        }
+
+        Assert.Single(log.Messages);
+        clock.Advance(RelayLane.RefusalLogInterval);
+        await RefusedAsync();
+        Assert.Equal(2, log.Messages.Count);
+
+        // Each kind has a count of its own: the line names the refusals since the one before.
+        Assert.Equal(1, lane.CountRefusal(RelayRefusal.Busy));
+        Assert.Null(lane.CountRefusal(RelayRefusal.Busy));
+        Assert.Null(lane.CountRefusal(RelayRefusal.Busy));
+        clock.Advance(RelayLane.RefusalLogInterval);
+        Assert.Equal(3, lane.CountRefusal(RelayRefusal.Busy));
+
+        async Task RefusedAsync() => Assert.Equal(
+            StatusCodes.Status503ServiceUnavailable,
+            StatusOf(await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), log)));
     }
 
     [Fact]
@@ -202,6 +349,43 @@ public sealed class RelayLaneTests
     }
 
     /// <summary>
+    /// Takes a turn as the relay does for a request without a body: a place in the lane, then a turn.
+    /// </summary>
+    /// <param name="lane">The lane.</param>
+    /// <param name="person">The person's key.</param>
+    /// <param name="cancellationToken">The browser's request.</param>
+    /// <returns>The place with its turn, if it got one, and whether the person's share refused it.</returns>
+    private static async Task<(RelayLane.Place? Turn, bool OverShare)> EnterAsync(RelayLane lane, string person, CancellationToken cancellationToken)
+    {
+        var place = lane.Join(person);
+        if (place is null)
+        {
+            return (null, true);
+        }
+
+        var entered = false;
+        try
+        {
+            entered = await place.EnterAsync(cancellationToken);
+            return (entered ? place : null, false);
+        }
+        finally
+        {
+            if (!entered)
+            {
+                place.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The status a result answers.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <returns>The status.</returns>
+    private static int? StatusOf(IResult result) => Assert.IsType<IStatusCodeHttpResult>(result, exactMatch: false).StatusCode;
+
+    /// <summary>
     /// Validates settings like the start does.
     /// </summary>
     /// <param name="options">The settings.</param>
@@ -246,12 +430,12 @@ public sealed class RelayLaneTests
     }
 
     /// <summary>
-    /// A browser that reads nothing: every write waits until it is cancelled.
+    /// A browser that neither sends nor reads: every read and write waits until it is cancelled.
     /// </summary>
     private sealed class StallingStream : Stream
     {
         /// <inheritdoc />
-        public override bool CanRead => false;
+        public override bool CanRead => true;
 
         /// <inheritdoc />
         public override bool CanSeek => false;
@@ -283,6 +467,13 @@ public sealed class RelayLaneTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         /// <inheritdoc />
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        /// <inheritdoc />
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
             => await Task.Delay(Timeout.Infinite, cancellationToken);
     }
@@ -293,18 +484,33 @@ public sealed class RelayLaneTests
     /// <param name="answer">The answer.</param>
     private sealed class AnsweringFactory(byte[] answer) : IHttpClientFactory
     {
+        /// <summary>
+        /// Gets how many requests reached the provider.
+        /// </summary>
+        public int Requests { get; private set; }
+
+        /// <summary>
+        /// Gets the size of the last request's body.
+        /// </summary>
+        public long Sent { get; private set; }
+
         /// <inheritdoc />
-        public HttpClient CreateClient(string name) => new(new Answering(answer));
+        public HttpClient CreateClient(string name) => new(new Answering(this, answer));
 
         /// <summary>
         /// Answers the bytes.
         /// </summary>
+        /// <param name="factory">Remembers the requests.</param>
         /// <param name="answer">The answer.</param>
-        private sealed class Answering(byte[] answer) : HttpMessageHandler
+        private sealed class Answering(AnsweringFactory factory, byte[] answer) : HttpMessageHandler
         {
             /// <inheritdoc />
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-                => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(answer) });
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                factory.Requests++;
+                factory.Sent = request.Content is null ? 0 : (await request.Content.ReadAsByteArrayAsync(cancellationToken)).Length;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(answer) };
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ import type { ProfileDto } from "@/shared/api/schema";
 import { moduleNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
+import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { reloadAuthContext } from "@/shared/session/session";
@@ -406,7 +407,7 @@ function Contacts({ profile }: ProfileCardProps) {
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
             .max(256)
-            .pipe(z.email(t`Некоректна адреса.`)),
+            .refine(isFullEmailAddress, t`Некоректна адреса.`),
         phoneNumber: z
             .string()
             .trim()

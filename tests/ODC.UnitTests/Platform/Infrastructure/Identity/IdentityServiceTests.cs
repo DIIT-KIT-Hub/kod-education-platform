@@ -74,6 +74,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<MasterDbContext>(options => database.UseMaster(options));
+        services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
         services.AddIdentityCore<User>(static options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -158,6 +159,20 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         Assert.True(user.AwaitsActivation);
         Assert.NotNull(await Users.FindByEmailAsync("NEW@example.com"));
+    }
+
+    [Theory]
+    [InlineData("ivan@пошта.укр")]
+    [InlineData("Ivan@ПОШТА.УКР")]
+    [InlineData("ivan@xn--80a1acn3a.xn--j1amh")]
+    public async Task An_account_is_found_by_every_spelling_of_its_domain(string typed)
+    {
+        // Review R1-Z04 = R4-Z02: the account keeps the ASCII form, and Identity's own normalizer knew only upper case, so
+        // the owner of an address in .укр could not sign in with the address they know.
+        var user = await CreateAsync("ivan@xn--80a1acn3a.xn--j1amh");
+
+        Assert.Equal(user.Id, (await Users.FindByEmailAsync(typed))?.Id);
+        Assert.Equal(user.Id, (await Users.FindByNameAsync(typed))?.Id);
     }
 
     [Fact]

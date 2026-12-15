@@ -8,6 +8,7 @@ using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
@@ -90,9 +91,10 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
         if (query.Search is { } search)
         {
             var term = search.TrimStart('#', '№').Trim();
+            var address = EmailAddress.SearchTerm(term);
             tickets = int.TryParse(term, out var number)
                 ? tickets.Where(t => t.Number == number || t.Subject.Contains(term))
-                : tickets.Where(t => t.Subject.Contains(term) || t.Author!.LastName.Contains(term) || t.Author.FirstName.Contains(term) || t.Author.Email!.Contains(term));
+                : tickets.Where(t => t.Subject.Contains(term) || t.Author!.LastName.Contains(term) || t.Author.FirstName.Contains(term) || t.Author.Email!.Contains(address));
         }
 
         // Enums are stored as names: the urgency and the state are ordered by their meaning, not alphabetically.

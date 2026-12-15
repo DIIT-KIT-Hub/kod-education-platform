@@ -1065,6 +1065,11 @@ msgctxt "audit"
 msgid "Відновлення організації"
 msgstr "Organization resumed"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Відновлено надсилання листів, що чекали в черзі"
+msgstr "Sending of the e-mails waiting in the queue resumed"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx

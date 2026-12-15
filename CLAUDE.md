@@ -100,7 +100,7 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email discard ID --yes` | `platform-key lost [--yes]`
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]`
 (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
@@ -654,6 +654,16 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   also checks that its family stands (`RefreshTokenStore.IsCurrentAsync`: exists, not expired, bound to the account's
   current stamp, account active), so a revoked sign-in changes nothing at once; reads keep working with the issued
   access token until it expires (≤ 5 min), and a SignalR connection closes at that expiry.
+- **One rule of addresses** (review R1-Z04 = R4-Z02): the accounts keep `EmailAddress.Normalize` (lower case, an ASCII
+  mailbox, the domain in its IDNA ASCII form), and every lookup by a typed address goes through it: Identity's
+  `ILookupNormalizer` is `EmailLookupNormalizer` (that rule, then NFC and upper case; what the rule refuses is
+  normalized as Identity does), so `ivan@пошта.укр` signs in, activates and shares the keys of the throttle, the guards
+  and the activation with its `xn--` spelling; the searches of people compare `EmailAddress.SearchTerm`; the client's
+  schemas use `shared/lib/emailAddress.ts`. Every start rewrites the addresses accounts kept before the rule
+  (`StoredAddresses`, after the organizations are prepared: the same mailbox, so `EmailConfirmed`, the password and the
+  sessions stay; a new concurrency stamp; audited as `user.updated`; the members' copies follow) and counts in one
+  warning, never naming them, those it cannot: a mailbox outside ASCII or an address another account has.
+  `Seed:AdminEmail` follows the rule too (`SettingsValidation`, review R4-Z03).
 - Sign-in throttle (`SignInHandler`, settings `Authentication:SignIn`: `SignInThrottleOptions`, validated at the
   start by `SignInSettings`). Every attempt is **reserved before the password is hashed** and a right password takes
   its reservations back, so parallel requests never pass a limit together (review R1-T01). The address is keyed as
@@ -956,13 +966,21 @@ e-mail is configured.
   refused for good or for now (a 4xx there is the session's, never one message's: review R4-Y03) or a sign-in demanded
   there, a broken connection, logged as an error (a 4xx as a warning) — counts an attempt only for the message it met (so one that causes it cannot
   hold the queue for ever) and puts every untried message of the batch off to that message's next attempt without
-  counting one (`OutboxEmail.Postpone`), and the sender opens no session before then (review R4-W01) — unless the
+  counting one (`OutboxEmail.Postpone`, which keeps the failure in their `last_error`), and the sender opens no session before then (review R4-W01) — unless the
   session already delivered a message: the server works for the cabinet then, so the message that met the failure
-  counts its attempt, the session ends and the untried rest is due again at once, nothing paused (review R4-X01). A
+  counts its attempt, the session ends and the untried rest is due again at once, nothing paused (review R4-X01). That pause lives in the
+  sender's memory but the database decides (review R4-X05): every round it asks whether a message brought back by the operator
+  is due or the messages it was held for no longer wait, and goes on at once. The operator's `email resume`
+  (`EmailAdministration.ResumeAsync`, audited as `email.resumed`; a message a server is sending now — claimed, no
+  `last_error` — is left alone) makes every waiting message due now with its attempts forgotten, once the cause is
+  repaired, on every running server within 15 s. A server that closes the session (a 421, or a connection gone after any answer) never costs
+  the next message an attempt: it is not offered to the closed connection, and a 421 after a delivery counts none at
+  all (review R4-Y03). An `Email:FromAddress` that is no plain address stops the start (`SettingsValidation`, in every
+  environment: the name belongs in `Email:FromName`), and met at a delivery it holds the batch for a minute, no attempt
+  counted, no message dead (`SmtpEmailSender.SenderOf`, review R4-X06). A
   failure MailKit raises while the session stays connected is one message's too (review R4-Y01: an
   `SmtpUtf8AddressException` — mixed scripts, an A-label domain beside a Cyrillic mailbox — formerly paused the whole
-  queue): an address it cannot write (`ParseException`, `FormatException`), its SMTPUTF8 check refuses or that needs
-  SMTPUTF8 the server lacks (`NotSupportedException`) makes that message dead at once and the session goes on
+  queue): an address it cannot write (`ParseException`, `FormatException`) or its SMTPUTF8 check refuses makes that message dead at once and the session goes on
   (`IsUnsendable`); anything else unforeseen with the connection still up counts an attempt for that message alone,
   ends the session and gives the untried rest back at once; only a broken connection holds the batch as above. Every
   address the cabinet keeps is ASCII (`EmailAddress.Normalize`: the mailbox before `@` only ASCII —
@@ -977,7 +995,8 @@ e-mail is configured.
   R4-W02, R4-Y05: one mistyped address formerly kept it degraded for the 30 days), while `email dead` lists it all along. Duplicates that remain possible are made harmless (review
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
-  identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
+  identifiers derived from its outbox message, the recipient and the subject (`EmailOutbox.KeyOf`; never from their place in the list, which the database may return
+  in another order: review R4-V02), so a second delivery queues nothing still waiting.
   What a request sends with `SendAsync` after its own save (an invitation) is lost if the process dies in between —
   "Надіслати запрошення ще раз" repeats it; a notice of what a change did (the e-mail changed, a password reset, a
   second-factor lock) is enqueued and written by the save of that change (review R4-Q03); settings
@@ -1089,14 +1108,19 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   much a 502, never a status after the answer began or a message cut short (review R6-Q04). Since an exchange holds the
   request's body and the whole answer in memory (up to some 30 MB), the whole server runs at most
   `Signing:ProxyConcurrentRequests` (16, 1–256) at once (`RelayLane`, a singleton); a request that gets no turn within
-  5 s answers 503 `relay_busy` before its body is read (review R3-X03). One person (the account; the rate limit's key,
+  5 s answers 503 `relay_busy` before anything is sent on (review R3-X03). A body is read before the request takes a
+  turn, within `Signing:ProxyReadTimeoutSeconds` (30, 5–300; else 408), its place counted in the person's share from the start and
+  the bodies of the whole server bounded by what the turns' largest ones need (`RelayBody`, `RelayLane.MaxBodyMemory`:
+  beyond it 503 `relay_busy`; the first 48 KB of each are free, so an ordinary message always passes) — a body trickled in
+  held a turn for ever before (review R4-Z01). One person (the account; the rate limit's key,
   `EuSignProxyEndpoint.PersonOf`) holds or waits for at most `Signing:ProxyConcurrentRequestsPerPerson` (4, 1–256, never
   above `ProxyConcurrentRequests`: `SigningOptions.Validate`) of those turns, and a request beyond the share answers
   503 `relay_busy` at once, never queued; the answer is written to the browser within
   `Signing:ProxyWriteTimeoutSeconds` (30, 5–300: `EuSignProxyEndpoint.WriteTimeout`), else the connection is ended
   and the turn given back; an answer to a `GET` (a certificate or a revocation list) is at most 10 MB, one to a
-  `POST` (OCSP, TSP, CMP) 20 MB; a busy lane logs the account holding the most turns and their number (review
-  R4-Y02 = R3-Y01: slow exchanges of one account held every turn).
+  `POST` (OCSP, TSP, CMP) 20 MB; a busy lane logs the account holding the most places and their number (review
+  R4-Y02 = R3-Y01: slow exchanges of one account held every turn), one line a minute per kind of refusal with the number
+  of refused requests (`RelayLane.CountRefusal`, review R4-Z04).
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier

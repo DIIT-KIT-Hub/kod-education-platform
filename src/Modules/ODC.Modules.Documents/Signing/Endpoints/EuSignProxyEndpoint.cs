@@ -30,8 +30,11 @@ namespace ODC.Modules.Documents.Signing.Endpoints;
 /// long as the provider trickled it, and a failure after the first block tried to answer a status already sent). Since a
 /// request and its answer are held in memory (up to some 30 MB), at most <see cref="SigningOptions.ProxyConcurrentRequests"/>
 /// exchanges of the whole server are under way at once (<see cref="RelayLane"/>); a request that gets no turn within
-/// <see cref="RelayLane.Wait"/> answers 503 <c>relay_busy</c> before its body is read (review R3-X03). One person holds at
-/// most <see cref="SigningOptions.ProxyConcurrentRequestsPerPerson"/> of those turns and is refused at once beyond it,
+/// <see cref="RelayLane.Wait"/> answers 503 <c>relay_busy</c> before anything leaves the server (review R3-X03). Its body
+/// is read before it takes a turn, within <see cref="ReadTimeout"/> (else 408) and the memory all bodies share (else 503
+/// <c>relay_busy</c>; review R4-Z01: a body trickled while holding a turn let a few accounts hold them all). One person
+/// holds at most <see cref="SigningOptions.ProxyConcurrentRequestsPerPerson"/> places, from the reading of the body to the
+/// end of the answer, and is refused at once beyond them,
 /// the answer is written to the browser within <see cref="WriteTimeout"/> (else the connection is ended and the turn
 /// given back) and an answer to a <c>GET</c> is at most <see cref="MaxGetResponseSize"/> bytes (review R4-Y02 = R3-Y01:
 /// slow exchanges of one account held every turn).
@@ -127,6 +130,9 @@ internal static partial class EuSignProxyEndpoint
 
         /// <summary>The text is longer than allowed.</summary>
         TooLarge,
+
+        /// <summary>The memory the server keeps for bodies is taken.</summary>
+        NoMemory,
     }
 
     /// <param name="endpoints">The endpoint route builder.</param>
@@ -159,6 +165,17 @@ internal static partial class EuSignProxyEndpoint
     }
 
     /// <summary>
+    /// The deadline of reading a request's body from the browser (<c>Signing:ProxyReadTimeoutSeconds</c>, review R4-Z01).
+    /// </summary>
+    /// <param name="settings">The signing settings.</param>
+    /// <returns>The deadline.</returns>
+    public static TimeSpan ReadTimeout(SigningOptions settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return TimeSpan.FromSeconds(settings.ProxyReadTimeoutSeconds);
+    }
+
+    /// <summary>
     /// The deadline of writing an answer to the browser (<c>Signing:ProxyWriteTimeoutSeconds</c>, review R4-Y02): a
     /// browser that reads slower gets its connection ended, and the exchange's turn is given back.
     /// </summary>
@@ -183,8 +200,8 @@ internal static partial class EuSignProxyEndpoint
     }
 
     /// <summary>
-    /// Relays a request whose destination and content type were checked: takes a turn of the lane, sends the body, reads
-    /// the provider's whole answer within the exchange's deadline and writes it to the browser within the write deadline.
+    /// Relays a request whose destination and content type were checked: reads its body, takes a turn of the lane, sends
+    /// the body, reads the provider's whole answer within the exchange's deadline and writes it to the browser within the write deadline.
     /// </summary>
     /// <param name="context">The HTTP context (its method, body and user).</param>
     /// <param name="uri">The provider's address.</param>
@@ -208,46 +225,58 @@ internal static partial class EuSignProxyEndpoint
         var cancellationToken = context.RequestAborted;
         using var request = new HttpRequestMessage(HttpMethods.IsPost(context.Request.Method) ? HttpMethod.Post : HttpMethod.Get, uri);
 
-        // Review R3-X03: from here on the request's body and the provider's answer are held in memory, so the exchanges
-        // under way at once are bounded for the whole server; the turn is given back once the answer was written or its
-        // write deadline passed. Review R4-Y02: one person holds at most their share of the turns, so slow exchanges of
-        // one account never keep everyone else from signing; a request beyond it is refused at once, never queued.
-        var entry = await lane.EnterAsync(PersonOf(context), cancellationToken);
-        using var turn = entry.Turn;
-        if (turn is null)
+        // Review R4-Y02: one person holds at most their share of the lane, so slow exchanges of one account never keep
+        // everyone else from signing; a request beyond it is refused at once, never queued. The place is given back, with
+        // its turn and its memory, once the answer was written or its write deadline passed.
+        using var place = lane.Join(PersonOf(context));
+        if (place is null)
         {
-            if (entry.OverShare)
-            {
-                LogOverShare(logger, settings.ProxyConcurrentRequestsPerPerson);
-            }
-            else if (lane.Busiest() is { } busiest)
-            {
-                LogBusy(logger, busiest.Person, busiest.Turns);
-            }
-            else
-            {
-                LogBusy(logger, "-", 0);
-            }
-
-            return new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+            return Refuse(RelayRefusal.OverShare, settings, lane, logger);
         }
 
         if (request.Method == HttpMethod.Post)
         {
-            var body = new ArrayBufferWriter<byte>();
-            switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, cancellationToken))
+            // Review R4-Z01: the body is read before the request takes a turn, within a deadline of its own and the memory
+            // all bodies share, so a browser that trickles it holds up nobody but its own person.
+            var body = new RelayBody(place);
+            request.Content = body;
+            using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            reading.CancelAfter(ReadTimeout(settings));
+            try
             {
-                case Base64Result.TooLarge:
-                    return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
-                case Base64Result.Invalid:
-                    return TypedResults.BadRequest();
+                switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, reading.Token))
+                {
+                    case Base64Result.TooLarge:
+                        return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                    case Base64Result.Invalid:
+                        return TypedResults.BadRequest();
+                    case Base64Result.NoMemory:
+                        return Refuse(RelayRefusal.Memory, settings, lane, logger);
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return Refuse(RelayRefusal.SlowBody, settings, lane, logger);
+            }
+            catch (BadHttpRequestException exception)
+            {
+                // The server's own limits of a request: its size (413), the least data rate (408).
+                return exception.StatusCode == StatusCodes.Status408RequestTimeout
+                    ? Refuse(RelayRefusal.SlowBody, settings, lane, logger)
+                    : TypedResults.StatusCode(exception.StatusCode);
             }
 
-            request.Content = new ReadOnlyMemoryContent(body.WrittenMemory);
             if (contentType.Length > 0)
             {
-                request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                body.Headers.ContentType = new MediaTypeHeaderValue(contentType);
             }
+        }
+
+        // Review R3-X03: from here on the provider's answer is held in memory too, so the exchanges under way at once are
+        // bounded for the whole server.
+        if (!await place.EnterAsync(cancellationToken))
+        {
+            return Refuse(RelayRefusal.Busy, settings, lane, logger);
         }
 
         // One deadline for the whole exchange (review R6-Q04): the client's own timeout ends with the headers, and a body
@@ -388,6 +417,43 @@ internal static partial class EuSignProxyEndpoint
     }
 
     /// <summary>
+    /// Refuses a request before anything left the server: 408 for a body sent too slowly, else 503 <c>relay_busy</c>. The
+    /// log gets at most one line a minute of each kind, with the number of refusals since the line before
+    /// (<see cref="RelayLane.CountRefusal"/>, review R4-Z04).
+    /// </summary>
+    /// <param name="refusal">Why.</param>
+    /// <param name="settings">The signing settings.</param>
+    /// <param name="lane">The lane.</param>
+    /// <param name="logger">The relay's logger.</param>
+    /// <returns>The answer.</returns>
+    private static IResult Refuse(RelayRefusal refusal, SigningOptions settings, RelayLane lane, ILogger logger)
+    {
+        if (lane.CountRefusal(refusal) is { } count)
+        {
+            var (person, places) = lane.Busiest() ?? ("-", 0);
+            switch (refusal)
+            {
+                case RelayRefusal.OverShare:
+                    LogOverShare(logger, count, settings.ProxyConcurrentRequestsPerPerson);
+                    break;
+                case RelayRefusal.SlowBody:
+                    LogSlowBody(logger, count, ReadTimeout(settings));
+                    break;
+                case RelayRefusal.Memory:
+                    LogNoMemory(logger, count, person, places);
+                    break;
+                default:
+                    LogBusy(logger, count, person, places);
+                    break;
+            }
+        }
+
+        return refusal == RelayRefusal.SlowBody
+            ? TypedResults.StatusCode(StatusCodes.Status408RequestTimeout)
+            : new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+    }
+
+    /// <summary>
     /// The largest answer of a provider the relay passes on for a method (review R4-Y02): an answer to a <c>POST</c>
     /// (OCSP, a time stamp, CMP) up to <see cref="MaxResponseSize"/>; one to a <c>GET</c> — a certificate or a revocation
     /// list the library looks up — up to <see cref="MaxGetResponseSize"/>.
@@ -465,7 +531,7 @@ internal static partial class EuSignProxyEndpoint
     }
 
     /// <summary>
-    /// Decodes Base64 text from a stream into a buffer while it is read: no text of the whole message and no second copy
+    /// Decodes Base64 text from a stream into a body while it is read: no text of the whole message and no second copy
     /// are made (whitespace is skipped, anything else outside the alphabet is refused).
     /// </summary>
     /// <param name="stream">The text.</param>
@@ -473,9 +539,10 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="maxLength">The longest text allowed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How it went.</returns>
-    private static async Task<Base64Result> DecodeBase64Async(Stream stream, ArrayBufferWriter<byte> output, int maxLength, CancellationToken cancellationToken)
+    private static async Task<Base64Result> DecodeBase64Async(Stream stream, RelayBody output, int maxLength, CancellationToken cancellationToken)
     {
         var chunk = ArrayPool<byte>.Shared.Rent(BlockSize + MaxCarriedText);
+        var decoded = ArrayPool<byte>.Shared.Rent(Base64.GetMaxDecodedFromUtf8Length(BlockSize + MaxCarriedText));
         try
         {
             var held = 0;
@@ -494,11 +561,15 @@ internal static partial class EuSignProxyEndpoint
 
                 // Padding is valid only in a final block: before the end, the last quartet waits for the next step.
                 var take = final ? available : BeforeLastQuartet(chunk.AsSpan(0, available));
-                var status = Base64.DecodeFromUtf8(chunk.AsSpan(0, take), output.GetSpan(Base64.GetMaxDecodedFromUtf8Length(take)), out var consumed, out var written, final);
-                output.Advance(written);
+                var status = Base64.DecodeFromUtf8(chunk.AsSpan(0, take), decoded, out var consumed, out var written, final);
                 if (status is OperationStatus.InvalidData || (final && status is not OperationStatus.Done))
                 {
                     return Base64Result.Invalid;
+                }
+
+                if (!output.TryAppend(decoded.AsSpan(0, written)))
+                {
+                    return Base64Result.NoMemory;
                 }
 
                 if (final)
@@ -518,6 +589,7 @@ internal static partial class EuSignProxyEndpoint
         finally
         {
             ArrayPool<byte>.Shared.Return(chunk);
+            ArrayPool<byte>.Shared.Return(decoded);
         }
     }
 
@@ -550,22 +622,43 @@ internal static partial class EuSignProxyEndpoint
     private static partial void LogRejected(ILogger logger, string host);
 
     /// <summary>
-    /// Logs a request refused because every turn of the relay's lane stayed taken (review R3-X03), naming who holds the
-    /// most turns (the account's identifier, never an address; review R4-Y02).
+    /// Logs requests refused because every turn of the relay's lane stayed taken (review R3-X03), naming who holds the
+    /// most places (the account's identifier, never an address; review R4-Y02).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="person">The account (or client network) holding the most turns.</param>
-    /// <param name="turns">How many turns it holds or waits for.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), {Person} holds {Turns}; the request answers 503 relay_busy")]
-    private static partial void LogBusy(ILogger logger, string person, int turns);
+    /// <param name="count">The refusals since the last line of this kind.</param>
+    /// <param name="person">The account (or client network) holding the most places.</param>
+    /// <param name="places">How many it holds.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), {Person} holds {Places}; {Count} request(s) answered 503 relay_busy since the last such line")]
+    private static partial void LogBusy(ILogger logger, int count, string person, int places);
 
     /// <summary>
-    /// Logs a request refused at once because its person already holds their share of the lane (review R4-Y02).
+    /// Logs requests refused because the bodies of the others hold all the memory kept for them (review R4-Z01).
     /// </summary>
     /// <param name="logger">The logger.</param>
+    /// <param name="count">The refusals since the last line of this kind.</param>
+    /// <param name="person">The account (or client network) holding the most places.</param>
+    /// <param name="places">How many it holds.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: large request bodies hold all the memory kept for them (Signing:ProxyConcurrentRequests), {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
+    private static partial void LogNoMemory(ILogger logger, int count, string person, int places);
+
+    /// <summary>
+    /// Logs requests refused at once because their person already holds their share of the lane (review R4-Y02).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The refusals since the last line of this kind.</param>
     /// <param name="share">The share (<c>Signing:ProxyConcurrentRequestsPerPerson</c>).</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused a request: its person already holds {Share} turns (Signing:ProxyConcurrentRequestsPerPerson); it answers 503 relay_busy")]
-    private static partial void LogOverShare(ILogger logger, int share);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused {Count} request(s) since the last such line: the person already held {Share} places (Signing:ProxyConcurrentRequestsPerPerson); they answered 503 relay_busy")]
+    private static partial void LogOverShare(ILogger logger, int count, int share);
+
+    /// <summary>
+    /// Logs requests whose body the browser sent too slowly (review R4-Z01).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The refusals since the last line of this kind.</param>
+    /// <param name="deadline">The read deadline.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused {Count} request(s) since the last such line: the browser did not send the body within {Deadline} (Signing:ProxyReadTimeoutSeconds); they answered 408")]
+    private static partial void LogSlowBody(ILogger logger, int count, TimeSpan deadline);
 
     /// <summary>
     /// Logs an answer the browser did not read within the write deadline (review R4-Y02): the connection is ended.

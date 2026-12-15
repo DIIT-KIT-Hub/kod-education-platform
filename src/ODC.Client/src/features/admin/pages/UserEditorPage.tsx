@@ -23,6 +23,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
@@ -197,7 +198,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
             .max(256)
-            .pipe(z.email(t`Некоректна адреса.`)),
+            .refine(isFullEmailAddress, t`Некоректна адреса.`),
     });
 
     const { register, handleSubmit, formState, reset } = useForm({

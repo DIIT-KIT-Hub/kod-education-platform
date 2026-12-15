@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Infrastructure.Email;
@@ -88,7 +89,9 @@ public sealed class OutboxEmail : Entity
     public DateTimeOffset? FailedAt { get; private set; }
 
     /// <summary>
-    /// Gets the kind of the last failure (no addresses or texts).
+    /// Gets the kind of the last failure that made it wait (no addresses or texts): its own, or the session's it was put
+    /// off with (review R4-X05: so the operator and a paused sender tell a message put off from a new one). A sender that
+    /// claims the message forgets it.
     /// </summary>
     public string? LastError { get; private set; }
 
@@ -106,10 +109,17 @@ public sealed class OutboxEmail : Entity
 
     /// <summary>
     /// Puts an untried message off to a moment without counting an attempt (review R4-W01): the session failed for a
-    /// reason of the cabinet's side or of the connection, not of this message, so it waits with the message that met it.
+    /// reason of the cabinet's side or of the connection, not of this message, so it waits with the message that met it —
+    /// until the operator resumes the waiting e-mails at the latest (<see cref="WaitsAt"/>, review R4-X05).
     /// </summary>
     /// <param name="until">When it is tried next.</param>
-    public void Postpone(DateTimeOffset until) => NextAttemptAt = until;
+    /// <param name="error">The kind of the session's failure (no addresses or texts).</param>
+    public void Postpone(DateTimeOffset until, string error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        NextAttemptAt = until;
+        LastError = Shorten(error);
+    }
 
     /// <summary>
     /// Records a refusal for good (an unknown mailbox, a policy against this message, an address that cannot be written,
@@ -162,6 +172,20 @@ public sealed class OutboxEmail : Entity
         }
 
         NextAttemptAt = now + Pauses[Math.Min(Attempts, Pauses.Length) - 1];
+    }
+
+    /// <summary>
+    /// The messages put off to a later attempt after a failure, their own or of the session (reviews R4-X05, R4-W02): what
+    /// the operator's <c>email resume</c> makes due again. A message a sender claimed (its next attempt is the end of the
+    /// lease) is none of them, so no second server sends it meanwhile: a claim forgets the last error. One put off by
+    /// an earlier version, which kept no error then, is known by a next attempt later than any lease ends.
+    /// </summary>
+    /// <param name="now">The moment.</param>
+    /// <returns>The condition.</returns>
+    internal static Expression<Func<OutboxEmail, bool>> WaitsAt(DateTimeOffset now)
+    {
+        var leased = now + SmtpEmailSender.Lease + TimeSpan.FromMinutes(1);
+        return e => e.FailedAt == null && e.NextAttemptAt > now && (e.LastError != null || e.NextAttemptAt > leased);
     }
 
     /// <summary>

@@ -76,6 +76,17 @@ public sealed class EmailAddressTests
         Assert.Equal("Вкажіть коректну адресу електронної пошти.", EmailAddress.Refusal(value));
     }
 
+    [Theory]
+    [InlineData("ivan@пошта.укр", "ivan@xn--80a1acn3a.xn--j1amh")]
+    [InlineData("Петренко", "Петренко")]
+    [InlineData("пошта.укр", "пошта.укр")]
+    [InlineData("й@example.com", "й@example.com")]
+    public void A_search_by_a_whole_address_looks_for_the_form_the_accounts_keep(string word, string expected)
+    {
+        // Review R1-Z04: the accounts keep the domain in ASCII, so the address as people write it found nobody.
+        Assert.Equal(expected, EmailAddress.SearchTerm(word));
+    }
+
     [Fact]
     public void The_reasons_are_translated()
     {

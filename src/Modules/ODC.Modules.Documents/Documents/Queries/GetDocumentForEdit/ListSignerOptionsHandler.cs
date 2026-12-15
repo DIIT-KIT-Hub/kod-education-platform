@@ -3,6 +3,7 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 
@@ -30,11 +31,12 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         // The people of the organization and the guests its members let in; a reader of its news or a person who left is
         // found only as anyone of another organization is (by the whole address).
         var lowered = term.Trim();
+        var address = EmailAddress.SearchTerm(lowered);
         var admitted = await external.GetAdmittedAsync(cancellationToken);
         var own = await directory.FindAsync(
             db.Members
                 .Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)))
-                .Where(u => u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(lowered))
+                .Where(u => u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(address))
                 .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)
                 .Take(10),
             cancellationToken);
