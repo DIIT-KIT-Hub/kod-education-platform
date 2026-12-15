@@ -471,6 +471,9 @@ export function latin1(bytes: Uint8Array): string {
     return text;
 }
 
+/** Called with the object number and the generation of a reference a value holds. */
+type ReferenceSink = (number: number, generation: number) => void;
+
 /**
  * Tells whether a byte is white space (NUL, tab, line feed, form feed, carriage return, space).
  * @param b The byte.
@@ -713,10 +716,10 @@ export class PdfParser {
     /**
      * Reads one value; references (`12 0 R`) are recognized in every position and reported.
      * @param build Whether to build the value; otherwise it is only checked and scanned.
-     * @param references Called with the object number of every reference.
+     * @param references Called with the object number and generation of every reference.
      * @returns The value (the null object when not built).
      */
-    readValue(build: boolean, references?: (number: number) => void): PdfValue {
+    readValue(build: boolean, references?: ReferenceSink): PdfValue {
         const stack: Frame[] = [];
         for (;;) {
             this.budget.step();
@@ -900,13 +903,13 @@ export class PdfParser {
      * @param references Called with the object numbers of references.
      * @returns The number or the reference.
      */
-    private readNumberOrReference(token: Token, references?: (number: number) => void): PdfValue {
+    private readNumberOrReference(token: Token, references?: ReferenceSink): PdfValue {
         const number = this.parseNumber(token);
         if (number.integer && number.value >= 0) {
             const after = this.position;
             const generation = this.tryReadInteger();
             if (generation !== null && generation >= 0 && generation <= 0xffff && this.tryReadKeyword("R")) {
-                references?.(number.value);
+                references?.(number.value, generation);
                 return { kind: "reference", number: number.value, generation };
             }
 
@@ -1225,7 +1228,7 @@ export function typeOf(object: PdfObject): string | null {
 function readObject(
     parser: PdfParser,
     build: boolean,
-    references: ((number: number) => void) | undefined,
+    references: ReferenceSink | undefined,
     length: (value: PdfValue | undefined) => number,
 ): PdfObject {
     parser.skipBlank();
@@ -1414,6 +1417,11 @@ function unpredict(data: Uint8Array, parameters: PdfValue): Uint8Array {
 /**
  * Decodes the data of an object or cross-reference stream: no filter or Flate, with the PNG predictors
  * cross-reference streams use (the server's `PdfStreams`). A stream decoded before in the same reading is taken again.
+ *
+ * A dictionary two viewers decode differently is refused (review R6-Z01): the keys /F and /DP (and /BPC of the
+ * parameters), which pdf.js takes before /Filter, /DecodeParms and /BitsPerComponent — and /F names the data of another
+ * file for the others —, and parameters in an array for a filter that is a name or the other way round, which pdf.js
+ * ignores.
  * @param data The file.
  * @param start The start of the stream's data.
  * @param length The length of the stream's data.
@@ -1432,6 +1440,10 @@ export async function decode(
     const known = budget.decodedStreams.get(key);
     if (known) {
         return known;
+    }
+
+    if (entryOf(dictionary, "F") !== undefined || entryOf(dictionary, "DP") !== undefined) {
+        throw malformed("A stream names its data or parameters in a way viewers read differently.");
     }
 
     const filters = entryOf(dictionary, "Filter");
@@ -1462,6 +1474,10 @@ export async function decode(
         throw malformed("A stream has decoding parameters the reader does not read.");
     }
 
+    if (parameters !== null && (entryOf(parameters, "BPC") !== undefined || (filters?.kind === "array") !== (given?.kind === "array"))) {
+        throw malformed("A stream has decoding parameters viewers read differently.");
+    }
+
     let decoded: Uint8Array;
     if (filter === null) {
         budget.decoded(length);
@@ -1479,7 +1495,9 @@ export async function decode(
 
 /**
  * The objects of an object stream: the decoded data with its header of number–offset pairs. Each object is read
- * from its own slot, which must hold exactly one value.
+ * from its own slot, which must hold exactly one value. An object stream has generation 0 (ISO 32000-2 §7.5.8.3: an
+ * entry of type 2 names its number alone; review R6-Z01): pdf.js asks for generation 0, finds another one, rebuilds the
+ * cross-reference from the text of the file and shows objects no check saw.
  */
 class PdfObjectStream {
     /**
@@ -1514,6 +1532,10 @@ class PdfObjectStream {
      * @returns The object stream.
      */
     static async open(file: Uint8Array, container: PdfObject, budget: PdfBudget): Promise<PdfObjectStream> {
+        if (container.generation !== 0) {
+            throw malformed("An object stream of a generation other than 0.");
+        }
+
         const count = integerOf(entryOf(container.value, "N"));
         const first = integerOf(entryOf(container.value, "First"));
         if (
@@ -1558,13 +1580,22 @@ class PdfObjectStream {
     }
 
     /**
+     * The number of the object at an index.
+     * @param index The index.
+     * @returns The object number, or -1 outside the stream.
+     */
+    numberAt(index: number): number {
+        return this.pairs[index]?.[0] ?? -1;
+    }
+
+    /**
      * Reads the object at an index: exactly one value in its slot.
      * @param index The index.
      * @param build Whether to build the value.
      * @param references Called with the numbers it refers to.
      * @returns The object.
      */
-    read(index: number, build: boolean, references?: (number: number) => void): PdfObject {
+    read(index: number, build: boolean, references?: ReferenceSink): PdfObject {
         const known = build ? this.built.get(index) : undefined;
         if (known !== undefined) {
             return known;
@@ -1629,7 +1660,10 @@ function sameEntry(a: PdfXrefEntry, b: PdfXrefEntry | undefined): boolean {
 
 /**
  * One cross-reference section: a table with its trailer, or a cross-reference stream whose dictionary is the trailer.
- * A section lists every number at most once.
+ * A section lists every number at most once. Object 0 heads the list of free objects and is never in use, and no
+ * subsection of a table begins at 1 with a free entry before one in use (review R6-Z01): pdf.js gives up a table with
+ * the first and counts the entries of the second from 0 (a mistake of old writers it corrects), and either way rebuilds
+ * the cross-reference from the text of the file.
  */
 export interface PdfXrefSection {
     /** The offset of its `xref` keyword or of its stream's header. */
@@ -1687,6 +1721,10 @@ function sectionOf(
             throw malformed("A cross-reference section lists an object twice.");
         }
 
+        if (number === 0 && entry.type !== 0) {
+            throw malformed("A cross-reference section lists object 0 in use.");
+        }
+
         map.set(number, entry);
     }
 
@@ -1709,6 +1747,7 @@ function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXre
             throw malformed("A cross-reference subsection is out of range.");
         }
 
+        let shifted = false;
         for (let k = 0; k < count; k++) {
             budget.xrefEntry();
             if (entries.length >= budget.limits.maxObjects) {
@@ -1728,6 +1767,11 @@ function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXre
                 entry = { type: 0, value: 0, extra: generation };
             } else {
                 throw malformed("A cross-reference entry is neither n nor f.");
+            }
+
+            shifted ||= first === 1 && k === 0 && entry.type === 0;
+            if (shifted && entry.type !== 0) {
+                throw malformed("A cross-reference subsection begins at 1 with a free entry: viewers count its entries differently.");
             }
 
             entries.push([first + k, entry]);
@@ -1892,16 +1936,25 @@ function indexOf(data: Uint8Array, word: string, from: number, to: number): numb
 }
 
 /**
- * Adds the numbers a built value refers to, without recursion. The items are pushed one by one, never spread into a
- * call: an array of 100 000 values passed as arguments goes past what Safari takes (review R6-X03).
+ * Adds the numbers a built value refers to.
  * @param value The value.
  * @param references The numbers.
  */
 export function collectReferences(value: PdfValue, references: Set<number>): void {
+    eachReference(value, (number) => references.add(number));
+}
+
+/**
+ * Finds the references in a built value, without recursion. The items are pushed one by one, never spread into a
+ * call: an array of 100 000 values passed as arguments goes past what Safari takes (review R6-X03).
+ * @param value The value.
+ * @param found Called with each reference.
+ */
+function eachReference(value: PdfValue, found: ReferenceSink): void {
     const pending: PdfValue[] = [value];
     for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
         if (current.kind === "reference") {
-            references.add(current.number);
+            found(current.number, current.generation);
         } else if (current.kind === "array") {
             pushEach(pending, current.items);
         } else if (current.kind === "dictionary") {
@@ -1923,6 +1976,19 @@ export function pushEach<T>(list: T[], items: Iterable<T>): void {
 }
 
 /**
+ * Refuses a reference that names an object in use under another generation (review R6-Z01, the server's
+ * `PdfFile.CheckGeneration`): for pdf.js the cross-reference is broken then, and it rebuilds the file from its text. A
+ * reference to a number not in use is the null object for every viewer.
+ * @param generation The generation of the reference.
+ * @param current The current entry of the number it names, when in use.
+ */
+function checkGeneration(generation: number, current: PdfXrefEntry | undefined): void {
+    if (current !== undefined && current.type !== 0 && generationOf(current) !== generation) {
+        throw malformed("A reference names an object under another generation than its own.");
+    }
+}
+
+/**
  * A PDF up to a length (the signed version a signature follows) as a viewer reads it: through its cross-reference
  * sections, from the last `startxref` along /Prev, the newest entry of a number winning (the server's `PdfFile`).
  * Object streams are decoded when the file is read; objects are read when asked for. A stream's /Length given by
@@ -1933,6 +1999,13 @@ export function pushEach<T>(list: T[], items: Iterable<T>): void {
  * in use is kept for the rules of an update (review R3-X01, {@link PdfFile.merge}): it is read for the references of
  * the file and laid beside the other objects as if it were in use (review R6-Y01, R6-Y04: the server's
  * `PdfFile.LastEntry`); a hybrid file whose table and cross-reference stream place a number differently is refused.
+ *
+ * A structure that sends pdf.js to rebuild the cross-reference from the text of the file is refused too (review R6-Z01):
+ * the rebuilt file may show an object no entry names, which refers to a number an update adds later, unseen by the
+ * check. Besides what the sections and streams refuse: a reference of an object in use or of a trailer to an object in
+ * use under another generation (a /Length's too), a hybrid file's /XRefStm with a /Prev of its own (pdf.js follows it,
+ * others do not), and an object stream holding a number that its entry places elsewhere in a way pdf.js, which compares
+ * an entry's offset alone, takes for that stream.
  */
 export class PdfFile {
     /** The offset the last `startxref` names. */
@@ -1943,9 +2016,9 @@ export class PdfFile {
 
     /**
      * The newest entry in use of every number a newer section frees (review R3-X01). Viewers do not agree on such a
-     * number: a free row of generation 0 in a classic table frees nothing for PDFium, which keeps the older definition,
-     * while one of a higher generation and a free entry of a cross-reference stream do free it there, and pdf.js takes
-     * every one of them as free. The reading keeps the object alive in all three cases (its last definition is read
+     * number: a free row of a classic table, whatever its generation, frees nothing for PDFium, which keeps the older
+     * definition (review R6-Z05), while a free entry of a cross-reference stream does free it there, and pdf.js takes
+     * every one of them as free. The reading keeps the object alive in all of them (its last definition is read
      * for references, compared by the rules of an update and laid beside the other objects), so it sees at least what
      * any viewer sees.
      */
@@ -1974,6 +2047,9 @@ export class PdfFile {
 
     /** The offsets the entries of objects in the file name, in ascending order, once an object is read. */
     private offsets: Int32Array | null = null;
+
+    /** The numbers of the object streams the entries name, once asked for. */
+    private containers: Set<number> | null = null;
 
     /** The numbers of the /Length objects being resolved (review R3-W01). */
     private readonly resolvingLengths = new Set<number>();
@@ -2029,7 +2105,12 @@ export class PdfFile {
                     throw malformed("/XRefStm is no integer.");
                 }
 
-                file.merge(await file.sectionAt(at, visited, true), section);
+                const hybrid = await file.sectionAt(at, visited, true);
+                file.merge(hybrid, section);
+                const own = previousOf(hybrid);
+                if (own !== null && own !== previousOf(section)) {
+                    throw malformed("A hybrid file's cross-reference stream names sections of its own.");
+                }
             }
 
             next = previousOf(section);
@@ -2049,13 +2130,12 @@ export class PdfFile {
      * Merges a section read: its trailer and the entries of numbers no newer section listed.
      *
      * A number a newer section frees while an older one lists it in use is free for this reader, but not for every
-     * viewer: PDFium skips a classic table's free row of generation 0 (the older definition stands for it), while a row
-     * of a higher generation and a cross-reference stream's free entry free it there too, and pdf.js frees it in every
-     * case (review R3-X01). Writers free deleted objects so (an incremental save of Acrobat), and such a history stays
-     * readable: its newest definition in use is kept in all three cases ({@link PdfFile.lastDefinition}), so the reading
+     * viewer: PDFium skips a classic table's free row whatever its generation (the older definition stands for it,
+     * review R6-Z05), while a cross-reference stream's free entry frees it there too, and pdf.js frees it in every case
+     * (review R3-X01). Writers free deleted objects so (an incremental save of Acrobat), and such a history stays
+     * readable: its newest definition in use is kept in all of them ({@link PdfFile.lastDefinition}), so the reading
      * sees at least what any viewer sees, and a definition of the number after a signature is a change of that object,
-     * never a new one. In a hybrid file the /XRefStm decides
-     * over its table, as the specification and PDFium have it: a number the table frees and the stream places is in use
+     * never a new one. In a hybrid file the /XRefStm decides over its table, as the specification and PDFium have it: a number the table frees and the stream places is in use
      * there (what Word writes). Only a table and a stream that place a number differently, or a table that places a
      * number the stream frees, cannot be read alike by every viewer and are refused; both may free it.
      * @param section The section.
@@ -2148,8 +2228,7 @@ export class PdfFile {
 
     /**
      * Reads the newest definition of an object in use: the current one, or for a number a newer section freed the one
-     * before the free entry, which PDFium still reads behind a classic table's free row of generation 0 (review
-     * R3-X01). Its object stream must have been opened ({@link PdfFile.openLastDefinitions}).
+     * before the free entry, which PDFium still reads behind a classic table's free row (review R3-X01). Its object stream must have been opened ({@link PdfFile.openLastDefinitions}).
      * @param number The object number.
      * @returns The object, or undefined when the number was never in use.
      */
@@ -2160,6 +2239,26 @@ export class PdfFile {
 
         const entry = this.lastInUse.get(number);
         return entry === undefined ? undefined : this.readAt(number, entry);
+    }
+
+    /**
+     * Tells whether a number is that of an object stream some entry of the file places an object in.
+     * @param number The number.
+     * @returns Whether it is.
+     */
+    isContainer(number: number): boolean {
+        if (this.containers === null) {
+            this.containers = new Set();
+            for (const [listed, current] of this.entries) {
+                this.budget.step();
+                const entry = this.lastEntry(listed, current);
+                if (entry.type === 2) {
+                    this.containers.add(entry.value);
+                }
+            }
+        }
+
+        return this.containers.has(number);
     }
 
     /**
@@ -2304,7 +2403,12 @@ export class PdfFile {
         }
 
         const trailers = new Set<number>();
-        this.trailers.forEach((trailer) => collectReferences(trailer, trailers));
+        this.trailers.forEach((trailer) =>
+            eachReference(trailer, (number, generation) => {
+                trailers.add(number);
+                checkGeneration(generation, this.entry(number));
+            }),
+        );
         // Every reference counts for the reading (review R3-W04), a number counted for the first time for its memory too;
         // the distinct numbers are at most those a file may have.
         const counts = new Map<number, number>();
@@ -2317,23 +2421,54 @@ export class PdfFile {
 
             counts.set(number, (known ?? 0) + 1);
         };
+        // What a freed number's last definition names is no viewer's broken reference: its history may have used the
+        // numbers again.
+        const follow = (number: number, generation: number) => {
+            count(number);
+            checkGeneration(generation, this.entry(number));
+        };
+        const held = new Set<number>();
         for (const [number, current] of this.entries) {
             const entry = this.lastEntry(number, current);
             this.budget.step();
+            const sink = current.type !== 0 ? follow : count;
             const found =
                 entry.type === 1
-                    ? this.readInFile(number, entry, false, count, (value) => this.indirectLength(value))
+                    ? this.readInFile(number, entry, false, sink, (value) => this.indirectLength(value))
                     : entry.type === 2
-                      ? this.objectStream(entry.value).read(entry.extra, false, count)
+                      ? this.objectStream(entry.value).read(entry.extra, false, sink)
                       : null;
             if (found !== null && found.number !== number) {
                 throw malformed("An object stream holds another object where the cross-reference points.");
+            }
+
+            if (entry.type === 2 && !held.has(entry.value)) {
+                held.add(entry.value);
+                this.checkHeld(entry.value);
             }
         }
 
         this.references = counts;
         this.trailerReferences = trailers;
         return [counts, trailers];
+    }
+
+    /**
+     * Checks the numbers an object stream holds as pdf.js takes them (review R6-Z01, the server's `PdfFile.CheckHeld`):
+     * reading one object of the stream, it keeps every object of it whose entry's offset equals the stream's number,
+     * whatever the entry's type and index. So a number listed at another index than its entry names, or one that stands
+     * in the file at that very offset, would be another object for it.
+     * @param container The object stream's number.
+     */
+    private checkHeld(container: number): void {
+        const stream = this.objectStream(container);
+        for (let index = 0; index < stream.count; index++) {
+            this.budget.step();
+            const entry = this.lastEntryInUse(stream.numberAt(index));
+            if (entry?.value === container && (entry.type === 1 || entry.extra !== index)) {
+                throw malformed("An object stream holds a number its entry places elsewhere.");
+            }
+        }
     }
 
     /**
@@ -2381,7 +2516,7 @@ export class PdfFile {
         number: number,
         entry: PdfXrefEntry,
         build: boolean,
-        references: ((number: number) => void) | undefined,
+        references: ReferenceSink | undefined,
         length: (value: PdfValue | undefined) => number,
     ): PdfObject {
         if (entry.value >= this.length) {
@@ -2498,7 +2633,7 @@ export class PdfFile {
      * @returns The length.
      */
     private inFileLength(value: PdfValue | undefined): number {
-        return value?.kind === "reference" ? this.lengthObject(value.number, false) : directLength(value);
+        return value?.kind === "reference" ? this.lengthObject(value.number, value.generation, false) : directLength(value);
     }
 
     /**
@@ -2507,7 +2642,7 @@ export class PdfFile {
      * @returns The length.
      */
     private indirectLength(value: PdfValue | undefined): number {
-        return value?.kind === "reference" ? this.lengthObject(value.number, true) : directLength(value);
+        return value?.kind === "reference" ? this.lengthObject(value.number, value.generation, true) : directLength(value);
     }
 
     /**
@@ -2515,10 +2650,11 @@ export class PdfFile {
      * resolver that refuses a stream, so it never asks for another length in the file. A number named again while it is
      * resolved, or a chain longer than {@link maxLengthChain}, is refused as unreadable.
      * @param number The number of the length object.
+     * @param generation The generation the reference names.
      * @param inObjectStream Whether the object may stand in an object stream.
      * @returns The length.
      */
-    private lengthObject(number: number, inObjectStream: boolean): number {
+    private lengthObject(number: number, generation: number, inObjectStream: boolean): number {
         if (this.resolvingLengths.size >= maxLengthChain || this.resolvingLengths.has(number)) {
             throw malformed("A stream's /Length refers back to a length being read.");
         }
@@ -2538,6 +2674,8 @@ export class PdfFile {
             if (found.number !== number) {
                 throw malformed("Another object stands where the cross-reference points.");
             }
+
+            checkGeneration(generation, entry);
 
             // An object an earlier reading kept may be a stream: a length is an integer, never a stream.
             if (found.isStream) {
@@ -2748,6 +2886,10 @@ function updateStreamLength(value: PdfValue | undefined): number {
  * such a file is refused. A file read to its end must also end as every viewer finds it, and its first object may not
  * be a current linearization dictionary (review R3-W03, {@link checkViewersStartxref}).
  *
+ * Nothing in the update may send a viewer to rebuild the cross-reference from the text of the file (review R6-Z01): a
+ * reference to an object in use names its generation, an object stream has generation 0, and an object of the update
+ * stands at no offset that is the number of an object stream (pdf.js compares the two).
+ *
  * The update may have at most {@link PdfLimits.maxRevisions} revisions (review R3-W02), and the entries it keeps count
  * against the memory of the reading (review R3-W04).
  */
@@ -2944,10 +3086,45 @@ export class PdfUpdate {
             }
         }
 
+        PdfUpdate.checkReferences(revision, section, before, state, budget);
         for (const found of revision.objects) {
             this.newestDefinitions.set(found.number, found);
         }
 
         this.revisions.push(revision);
+    }
+
+    /**
+     * Checks the generations of every reference of a revision ({@link checkGeneration}) and that no object of it stands
+     * at an offset that is the number of an object stream (review R6-Z01, the server's `PdfUpdate.CheckReferences`).
+     * @param revision The revision.
+     * @param section Its cross-reference section.
+     * @param before The signed version.
+     * @param state The entries of the update up to this revision.
+     * @param budget The budget of the reading.
+     */
+    private static checkReferences(
+        revision: PdfRevision,
+        section: PdfXrefSection,
+        before: PdfFile,
+        state: ReadonlyMap<number, PdfXrefEntry>,
+        budget: PdfBudget,
+    ): void {
+        const follow = (number: number, generation: number) => {
+            budget.step();
+            checkGeneration(generation, state.get(number) ?? before.entry(number));
+        };
+        eachReference(section.trailer, follow);
+        revision.objects.forEach((found) => eachReference(found.value, follow));
+
+        // An object stream among the numbers an offset may name: one of the update, or one the entries of the signed
+        // version place an object in.
+        const containers = new Set(revision.objects.filter((found) => found.container >= 0).map((found) => found.container));
+        for (const found of revision.objects) {
+            budget.step();
+            if (found.container < 0 && (containers.has(found.offset) || before.isContainer(found.offset))) {
+                throw malformed("An object of the update stands at the number of an object stream.");
+            }
+        }
     }
 }

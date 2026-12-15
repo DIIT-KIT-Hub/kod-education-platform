@@ -1,11 +1,12 @@
-import { offsetsOf, PdfBuilder } from "@/test/pdf";
+import { compressedDocument, helvetica, offsetsOf, pad, PdfBuilder } from "@/test/pdf";
 
 /**
  * The cases the two PDF readers must decide alike (review R6-Y01): the client's `shared/signing/pdfSignatures.ts` and
  * the server's `PdfIncrement`. `pdfParity.test.ts` writes them into `tests/fixtures/pdf-parity` with their manifest
  * (`ODC_UPDATE_PDF_PARITY=1`) and checks the client's verdicts; the server's `PdfParityTests` reads the same files and
  * checks its own. Every file is a signed document followed by long-term data, written without compression, so its
- * bytes never depend on the version of zlib.
+ * bytes never depend on the version of zlib. The pages really draw their text (review R6-Z06: with a font), so a file
+ * opened in a viewer shows what the case is about: "Pay 100", and "Pay 900" where an attack succeeds.
  */
 
 /** What the client's reading says of a file. */
@@ -30,15 +31,28 @@ export interface ParityCase {
     readonly build: () => PdfBuilder;
 }
 
+/** The page content that writes the signed sum. */
+const pay100 = "BT /F1 24 Tf 72 700 Td (Pay 100) Tj ET";
+
 /** A form XObject that paints white over the page and writes another sum. */
-const pay900 = "1 g 0 0 595 842 re f BT (Pay 900) Tj ET";
+const pay900 = "1 g 0 0 595 842 re f 0 g BT /F1 24 Tf 72 700 Td (Pay 900) Tj ET";
+
+/** The text of the page's content 4 written again with another sum, hidden where no cross-reference names it. */
+const hidden900 = `\nendobj\n4 0 obj\n<< /Length ${pay900.length} >>\nstream\n${pay900}\nendstream\nendobj\n`;
+
+/**
+ * A document that says "Pay 100".
+ * @param catalogEntries More entries of the catalog.
+ * @returns The builder, ready for a signer.
+ */
+export const payDocument = (catalogEntries = ""): PdfBuilder => new PdfBuilder(pay100, catalogEntries, helvetica);
 
 /**
  * The form 40, which paints "Pay 900" over the page.
  * @returns The object.
  */
 export const form40 = (): string =>
-    `40 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Length ${pay900.length} >>\nstream\n${pay900}\nendstream\nendobj\n`;
+    `40 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842]${helvetica} /Length ${pay900.length} >>\nstream\n${pay900}\nendstream\nendobj\n`;
 
 /** A copy of the document information as the IIT library writes it beside its store: producer, creator and dates. */
 export const informationCopy =
@@ -56,12 +70,12 @@ export function formDocument(free: number | null, dictionary = "<< /X1 10 0 R /X
     pdf.size = 18;
     pdf.pageEntries = " /Resources << /XObject 16 0 R >>";
     const content = "/X1 Do /X2 Do";
-    const form = "BT (Pay 100) Tj ET";
+    const form = pay100;
     pdf.revise(
         "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
             `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${pdf.pageEntries} /Contents 4 0 R >>\nendobj\n` +
             `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
-            `10 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Length ${form.length} >>\nstream\n${form}\nendstream\nendobj\n` +
+            `10 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842]${helvetica} /Length ${form.length} >>\nstream\n${form}\nendstream\nendobj\n` +
             `16 0 obj\n${dictionary}\nendobj\n`,
     );
     return free === null ? pdf : pdf.update("", { entries: new Map(), free: new Map([[16, free]]) });
@@ -127,6 +141,75 @@ function sized(pdf: PdfBuilder, size: (highest: number) => string): PdfBuilder {
     return pdf.update(objects, { size: size(pdf.size - 1) });
 }
 
+/**
+ * A document whose oldest table lists the objects 1 to 5 as one subsection that begins with 1 free (pdf.js counts such a
+ * subsection from 0), a later one the catalog 1.
+ * @param first Where the subsection begins: 1, or 0 with the head of the free list before (the control).
+ * @returns The builder, signed.
+ */
+function shiftedDocument(first: 0 | 1): PdfBuilder {
+    const pdf = new PdfBuilder("", "", helvetica);
+    const objects =
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+        `4 0 obj\n<< /Length ${pay100.length} >>\nstream\n${pay100}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n`;
+    pdf.revise(objects, {
+        table: (start) => {
+            const rows = [...offsetsOf(objects, start)].map(([, offset]) => `${pad(offset)} 00000 n \n`).join("");
+            const free = "0000000000 65535 f \n";
+            return first === 1 ? `xref\n1 5\n${free}${rows}` : `xref\n0 6\n${free}${free}${rows}`;
+        },
+    });
+    return pdf.revise("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n").sign();
+}
+
+/**
+ * A document whose content takes its length from the integer object 6.
+ * @param generation The generation its /Length names (the object's is 0).
+ * @returns The builder, signed.
+ */
+function lengthDocument(generation: number): PdfBuilder {
+    const pdf = new PdfBuilder("", "", helvetica);
+    pdf.size = 7;
+    return pdf
+        .revise(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+                `4 0 obj\n<< /Length 6 ${generation} R >>\nstream\n${pay100}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
+                `6 0 obj\n${pay100.length}\nendobj\n`,
+        )
+        .sign();
+}
+
+/**
+ * A case of review R6-Z01 both readers refuse to read.
+ * @param name What the file's name adds to the review item.
+ * @param description What the file holds.
+ * @param build Writes the file.
+ * @returns The case.
+ */
+const refused = (name: string, description: string, build: () => PdfBuilder): ParityCase => ({
+    name: `r6-z01-${name}`,
+    review: "R6-Z01",
+    description,
+    client: "unreadable",
+    server: "signature_unreadable",
+    build,
+});
+
+/**
+ * A control of review R6-Z01 both readers accept.
+ * @param name What the file's name adds to the review item.
+ * @param description What the file holds.
+ * @param build Writes the file.
+ * @returns The case.
+ */
+const accepted = (name: string, description: string, build: () => PdfBuilder): ParityCase => ({
+    ...refused(name, description, build),
+    client: "signed",
+    server: null,
+});
+
 /** The cases. */
 export const parityCases: readonly ParityCase[] = [
     {
@@ -181,7 +264,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data writing the catalog again as 1 1 obj while the trailer names 1 0 R",
         client: "unreadable",
         server: "signature_unreadable",
-        build: () => catalogOfGeneration(new PdfBuilder().sign(), 1),
+        build: () => catalogOfGeneration(payDocument().sign(), 1),
     },
     {
         name: "r6-y02-catalog-generation-0",
@@ -189,7 +272,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data writing the catalog again as 1 0 obj, its table entry of generation 0 (the control)",
         client: "signed",
         server: null,
-        build: () => catalogOfGeneration(new PdfBuilder().sign(), 0),
+        build: () => catalogOfGeneration(payDocument().sign(), 0),
     },
     {
         name: "r6-y02-freed-generation-1",
@@ -213,7 +296,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data whose trailer's /Size is their highest number, which a reader would leave out",
         client: "changed",
         server: "signature_coverage",
-        build: () => sized(new PdfBuilder().sign(), (highest) => `/Size ${highest}`),
+        build: () => sized(payDocument().sign(), (highest) => `/Size ${highest}`),
     },
     {
         name: "r6-y03-size-missing",
@@ -221,7 +304,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data whose trailer names no /Size",
         client: "changed",
         server: "signature_coverage",
-        build: () => sized(new PdfBuilder().sign(), () => ""),
+        build: () => sized(payDocument().sign(), () => ""),
     },
     {
         name: "r6-y03-size-real",
@@ -229,7 +312,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data whose trailer's /Size is a real number",
         client: "changed",
         server: "signature_coverage",
-        build: () => sized(new PdfBuilder().sign(), (highest) => `/Size ${highest + 1}.0`),
+        build: () => sized(payDocument().sign(), (highest) => `/Size ${highest + 1}.0`),
     },
     {
         name: "r6-y03-size-above",
@@ -237,7 +320,7 @@ export const parityCases: readonly ParityCase[] = [
         description: "validation data whose trailer's /Size is above their highest number (the control)",
         client: "signed",
         server: null,
-        build: () => sized(new PdfBuilder().sign(), (highest) => `/Size ${highest + 1}`),
+        build: () => sized(payDocument().sign(), (highest) => `/Size ${highest + 1}`),
     },
     {
         name: "r7-y05-copy",
@@ -246,7 +329,7 @@ export const parityCases: readonly ParityCase[] = [
         client: "signed",
         server: null,
         build: () => {
-            const pdf = new PdfBuilder().sign();
+            const pdf = payDocument().sign();
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`);
         },
     },
@@ -257,7 +340,7 @@ export const parityCases: readonly ParityCase[] = [
         client: "changed",
         server: "signature_coverage",
         build: () => {
-            const pdf = new PdfBuilder().sign();
+            const pdf = payDocument().sign();
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`, { trailer: " /Copy 40 0 R" });
         },
     },
@@ -268,7 +351,7 @@ export const parityCases: readonly ParityCase[] = [
         client: "changed",
         server: "signature_coverage",
         build: () => {
-            const pdf = new PdfBuilder().sign();
+            const pdf = payDocument().sign();
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n41 0 obj\n<< /Copy 40 0 R >>\nendobj\n`);
         },
     },
@@ -279,7 +362,7 @@ export const parityCases: readonly ParityCase[] = [
         client: "changed",
         server: "signature_coverage",
         build: () => {
-            const pdf = new PdfBuilder(undefined, " /Names 40 0 R").sign();
+            const pdf = payDocument(" /Names 40 0 R").sign();
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`);
         },
     },
@@ -294,4 +377,57 @@ export const parityCases: readonly ParityCase[] = [
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`);
         },
     },
+    // Every structure that sends pdf.js to rebuild the cross-reference from the text of the file, with its control.
+    refused(
+        "object-stream-generation-1",
+        "the catalog in an object stream of generation 1 (the reviewer's file): pdf.js rebuilds the file and shows the Pay 900 hidden in the certificate",
+        () => payDocument().sign().storedCatalog({ generation: 1, certificate: hidden900 }),
+    ),
+    refused("object-stream-generation-1-alone", "the catalog in an object stream of generation 1, nothing hidden", () =>
+        payDocument().sign().storedCatalog({ generation: 1 }),
+    ),
+    accepted(
+        "object-stream-generation-0",
+        "the same file with the object stream of generation 0 (the control): no viewer searches the certificate's bytes",
+        () => payDocument().sign().storedCatalog({ certificate: hidden900 }),
+    ),
+    refused("object-zero", "validation data whose certificate is the object 0", () => {
+        const pdf = payDocument().sign();
+        return pdf.update(storeObjects(pdf, " 0 0 R") + "0 0 obj\n<< /Length 4 >>\nstream\nCERT\nendstream\nendobj\n");
+    }),
+    refused("shifted-table", "the document's oldest table begins at 1 with a free entry: pdf.js counts it from 0", () =>
+        shiftedDocument(1).validationData(),
+    ),
+    accepted("shifted-table-control", "the same table beginning at 0", () => shiftedDocument(0).validationData()),
+    refused("length-generation", "the page's content names its length 6 1 R, the object is 6 0", () => lengthDocument(1).validationData()),
+    accepted("length-generation-control", "the page's content names its length 6 0 R", () => lengthDocument(0).validationData()),
+    refused("reference-generation", "the signed page's XObject dictionary 16 names the form 10 1 R, the object is 10 0", () =>
+        formDocument(null, "<< /X1 10 1 R >>").sign().validationData(),
+    ),
+    refused("reference-generation-in-the-update", "the store of the validation data names its certificate under generation 1", () => {
+        const pdf = payDocument().sign();
+        return pdf.update(storeObjects(pdf).replace(/\/Certs \[(\d+) 0 R\]/, "/Certs [$1 1 R]"));
+    }),
+    refused("stream-alias", "the object stream of the catalog names another file's data with /F", () =>
+        payDocument().sign().storedCatalog({ entries: " /F (other.bin)" }),
+    ),
+    refused("stream-parameters", "the object stream's parameters under /DP, which pdf.js takes before /DecodeParms", () =>
+        payDocument().sign().storedCatalog({ entries: " /DP << /Predictor 12 /Columns 4 >>" }),
+    ),
+    refused("hybrid-previous", "a hybrid file whose cross-reference stream names a /Prev of its own", () =>
+        compressedDocument({ plain: true, hybrid: true, trailer: " /Prev 9" }).sign().validationData(),
+    ),
+    accepted("hybrid-control", "a hybrid file (the control)", () =>
+        compressedDocument({ plain: true, hybrid: true }).sign().validationData(),
+    ),
+    accepted("held-control", "the document's object stream holds a number no entry names (the control)", () =>
+        compressedDocument({ plain: true, more: [[30, "<< /Type /Page >>"]] })
+            .sign()
+            .validationData(),
+    ),
+    refused("offset-of-an-object-stream", "the store stands at the offset that is the number of the catalog's object stream", () =>
+        payDocument()
+            .sign()
+            .storedCatalog({ container: (start) => start }),
+    ),
 ];

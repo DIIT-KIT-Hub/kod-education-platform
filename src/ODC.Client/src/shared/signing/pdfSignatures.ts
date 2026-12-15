@@ -598,9 +598,9 @@ function trailersKeep(change: Change): boolean {
 /**
  * Decides whether an object of the signed version may be defined again: one in use, or one a section of the signed
  * version freed after it had been in use, compared with its newest definition in use (review R3-X01: PDFium skips a
- * classic table's free row of generation 0, so for it that definition stands and the update's replaces it; a row of
- * a higher generation and a cross-reference stream's free entry free it there, but the reading keeps the object alive
- * in every case, so it sees at least what any viewer sees).
+ * classic table's free row whatever its generation, so for it that definition stands and the update's replaces it; a
+ * cross-reference stream's free entry frees it there, but the reading keeps the object alive in every case, so it sees at
+ * least what any viewer sees; review R6-Z05).
  * @param change The change.
  * @param defined The new definition.
  * @param validationData Whether only validation data may follow.

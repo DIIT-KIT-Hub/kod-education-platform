@@ -1109,13 +1109,20 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   each number once per revision, nothing outside the table, no entry to an older definition, nothing freed, no number
   in use defined again under another generation — a number the signed version freed included: the generation of its
   last definition, review R6-Y02 —; names `#xx` decoded, a key twice in one dictionary refused; a number a section of
-  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row of
-  generation 0 and keeps the object, and though a row of a higher generation or a cross-reference stream's free entry
-  frees it there, the cabinet keeps it in all three cases —, so the update defining it again changes that object and
+  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row,
+  whatever its generation, and keeps the object (review R6-Z05), and though a cross-reference stream's free entry
+  frees it there, the cabinet keeps it in both cases —, so the update defining it again changes that object and
   is compared with it, never added as new, and its references count wherever the references of the file do
   (`PdfFile.EverUsed` / `LastDefinition` / `LastEntry`, reviews R3-X01, R6-Y01); a hybrid file's number free in its table and in use in
   its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
-  refused as read two ways), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
+  refused as read two ways; and nothing, in the signed version or after it, that sends pdf.js to give up the
+  cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object
+  (review R6-Z01): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
+  use, object 0 is never in use, a table's subsection beginning at 1 does not begin with a free row before one in use,
+  a hybrid file's `/XRefStm` names no other `/Prev` than its table, an object stream holds every number only where its
+  entry says, no object of the update stands at an offset that is an object stream's number, and a stream has neither
+  `/F` nor `/DP`: `PdfFile.CheckGeneration`, `CheckHeld`, `PdfUpdate.CheckReferences`, `PdfStreams.Decode`,
+  `PdfXrefSection`), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
   signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
   object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
@@ -1326,9 +1333,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
   another, each built once per reading: R3-V01). A number a newer section frees while an older one defines it (an
   incremental save of Acrobat frees deleted objects) is free and stays readable, but its newest definition in use is
-  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row of
-  generation 0, so for it that definition stands (a row of a higher generation and a cross-reference stream's free
-  entry do free it there; the reading keeps it in all three cases), and a definition of the number after the newest
+  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row,
+  whatever its generation (review R6-Z05), so for it that definition stands (a cross-reference stream's free entry does
+  free it there; the reading keeps it in both cases), and a definition of the number after the newest
   signature is a change of that object, compared with it, never a new object (whatever the generation of the free
   row; review R3-X01), written only under the generation of that last definition (review R6-Y02); the references of
   the file and the objects laid beside one another take that last definition too, opening its object stream when it
