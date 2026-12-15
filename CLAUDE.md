@@ -27,13 +27,13 @@ platform and six modules, each an assembly of its own, in one process. There are
 
 ```bash
 # Build everything with tests. Use your own configuration name (Lead, Release, …): the user often runs the app
-# from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
+# from bin/Debug, which locks the Debug output (what `Lead` is: docs/DEVELOPMENT.md, "Тести"). Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~880 tests, ~2.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; several minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
-# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~74 tests, ~4 minutes)
+# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (several minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 
@@ -135,7 +135,10 @@ records exactly that transition (`` `<hash of the base's list>` → `<hash of th
 once the base holds a release, a git tag `v*` among its ancestors (`git tag --merged`; the job fetches every tag;
 `CONTRIBUTING.md` "Releases", review R7-X02) —, and the migrations folder holds exactly the two files of every listed
 migration in its database's folder and the two model snapshots, nothing else (review R5-X01, like
-`MigrationSourceTests`); CodeQL (C# and JavaScript/TypeScript) keeps its
+`MigrationSourceTests`), and no C# source under `src/` and no build file outside `tools/` holds what could make the compiled
+assembly or its PDB name another file than the one compiled — only harmless directives (no `#line`, no `#pragma checksum`), UTF-8, no
+`PathMap`, response file or added `<Compile>` (review R7-Z01, `compiled-sources.mjs`, like `CompiledSourceTests`; no
+record allows it); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
@@ -595,6 +598,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   даних"), naming the first entity that save changed. The reactions to integration events are audited the same way,
   as the system with the event's name. The trail is only added to, never updated. Outside a command or a reaction
   (background services, the server's own scopes, sign-in events written with `WriteAsync`) nothing is added.
+  **One successful attempt leaves one entry** (reviews R1-Y04, R1-Z02, R2-Z02; `PendingAuditInterceptor`): the entries of
+  a save that failed or was cancelled are settled at the next save — still added in the change tracker (the same change
+  is saved again: `AccountSaves`) they wait for that save, thrown away with it (`DiscardChanges`) they are gone, since
+  the command makes the step again with an entry of its own. A step that a command takes back or runs again in another
+  way (a refusal after `Add`, the body of a transaction the execution strategy repeats) calls `IAuditLogger.Discard`
+  first, like `IEmailOutbox.Discard`. Add the entry of a change before its save, never with `WriteAsync` after it
+  (review R4-W05: a process that died in between left a password reset nobody made).
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting
@@ -651,9 +661,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Revocation: sign-out deletes the family; a new security stamp (`IIdentityService.InvalidateSessionsAsync`: password
   change/reset, block, 2FA reset, "end all sessions", profile "sign out on other devices") stops every family bound to the
   old stamp, while `RefreshSignInAsync` rebinds the current browser's family. A changing request (not GET/HEAD/OPTIONS)
-  also checks that its family stands (`RefreshTokenStore.IsCurrentAsync`: exists, not expired, bound to the account's
+  also checks that its family stands (`RefreshTokenStore.FindCurrentStampAsync`: exists, not expired, bound to the account's
   current stamp, account active), so a revoked sign-in changes nothing at once; reads keep working with the issued
   access token until it expires (≤ 5 min), and a SignalR connection closes at that expiry.
+  **No session outlives an administrator's change** (review R1-Z01: a request that read the account again after a reset
+  took its new stamp for its own). A new sign-in: `RefreshTokenStore.CreateAsync` begins the family only while the
+  account still has the stamp the sign-in was made under, is active and has a password — checked with the row locked
+  (`FOR SHARE`) in the transaction of the insert —, else `SignInRefusedException` (401 `no_pending_sign_in`). A
+  continuation (`RefreshSignInAsync`): `JwtAuthenticationHandler` remembers the stamp the request was authenticated
+  under, and `RefreshTokenStore.RebindAsync` — one conditional statement — binds the family to the account's stamp only
+  from that one, and only when it is the same or the request's own changes lead to it (`AccountSaves.OwnsStamp`: every
+  change of a stamp goes through `AccountSaves`); otherwise nothing is issued, no cookie changes and **never** a new
+  family begins.
 - **One rule of addresses** (review R1-Z04 = R4-Z02): the accounts keep `EmailAddress.Normalize` (lower case, an ASCII
   mailbox, the domain in its IDNA ASCII form), and every lookup by a typed address goes through it: Identity's
   `ILookupNormalizer` is `EmailLookupNormalizer` (that rule, then NFC and upper case; what the rule refuses is
@@ -731,8 +750,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   checked first, then the whole change — what changes, whether it needs the step-up, the notices, the audit entry —
   is decided inside it on the account as it is, so a profile change never writes back what a parallel attempt or an
   administrator changed meanwhile). Unsaved changes of the account made before the call are lost with a reload: make
-  the whole change inside it. A save that fails gives its audit entries back to the waiting ones
-  (`PendingAuditInterceptor`), so a change made again writes its entry once.
+  the whole change inside it; it may refuse (`AccountSaves.Refused`: no race, not made again). The entry of a save that
+  failed is written once by the save made again ("Every command is audited"). `UpdateAsync(user, change)` runs every
+  attempt in a transaction (`SaveInTransactionAsync`, review R1-X02), so the statements of the change — the activation
+  requests closed — go with a refusal; from the second attempt it takes the activation's lock of the address first. The
+  user card saves the account the same way, and answers 409 only when the profile itself changed since it was checked.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
@@ -742,8 +764,17 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `no_pending_sign_in` before anything is issued (enrolment and both completions), and `ApiExceptionHandler` answers a
   stray one the same way, never 500 (review R1-Q05). The hold only orders requests while its lease lasts (a crash or a
   request slower than 30 s loses it); the redemption is what decides.
+- **The pending sign-in belongs to one security stamp** (review R1-Z01): that of the account the password was checked on
+  (its fingerprint in the token; `TwoFactorJwtHandler` never reads it again), kept in `PendingSecondFactor.Stamp`.
+  Everything that may read the account again — a reservation that found it changed, a save made again — is followed by
+  `SignInFlow.StandsAsync` (the same stamp, active, with a password): a sign-in whose password was reset, whose sessions
+  were ended or whose account was blocked meanwhile answers 401 `no_pending_sign_in` to a right and a wrong code alike
+  (`SecondFactorOutcome.Ended`), uses up no recovery code and enables no authenticator. The enrolment goes on with the
+  stamp it set itself. `AppSignInManager.CanSignInAsync` refuses an account that awaits activation.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
+  Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second
+  factor is enabled only while the account still holds the key the code was checked against.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
   `step_up_required`) and tells the previous address, like an administrator's change (`AccountEmails.EmailChanged`):
   one the owner proved (`EmailConfirmed` before the change) with the name and the new address, an unproven one
@@ -753,8 +784,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `IEmailOutbox.Discard`). An administrator's change tells the previous address the same way
   (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
   written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
-  unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
-  requests of the former one in the same save (`IActivationRequests.CloseForChangedEmailAsync`; below).
+  unblocking and resetting the password left the owner unaware), without the call to an activation that sends a blocked
+  account no code (review R1-X02). A reset of the authenticator tells the owner too (`QueueAuthenticatorResetNotice`,
+  `AccountEmails.AuthenticatorReset`, written by the reset's first save). Either change of the address closes the
+  activation requests of the former one in the same transaction (`IActivationRequests.CloseForChangedEmailAsync`; below).
 - **A changed address is unproven until its owner proves it** (review R1-X01): either change (`User.ChangeEmail`; a
   change of nothing but the case keeps it) clears `EmailConfirmed`, which only the activation and the profile's
   confirmation set. Until then the account's e-mails to it name nobody (`AccountEmails`: no name in the greeting or the
@@ -809,8 +842,9 @@ e-mail is configured.
   while its request lives on, so a later guess there is answered like any wrong code. Setting the password closes
   every request of the address (`Close`) instead of deleting them, so its limits stand; rows go away a day later
   (`ActivationCleanupService`). A change of the account's address (one's own profile, an administrator's card) closes
-  the requests of the former address and of the account the same way, in the save of the change
-  (`IActivationRequests`, `ActivationRequests` in the Identity module; review R1-W01), and every step — a code
+  the requests of the former address and of the account the same way, by one statement under the address's lock in the
+  transaction of the change (`IActivationRequests`, `ActivationRequests` in the Identity module; reviews R1-W01, R1-X02:
+  as tracked rows with `xmin` they made the change lose to every parallel check of a code), and every step — a code
   compared, a verified request, the password set — also checks that the account still holds the request's address
   (`AccountActivationService.HoldsAddress`), so a code e-mailed to the former address, even one racing the change,
   opens nothing (`activation_expired` / a wrong code).
@@ -1133,13 +1167,20 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   each number once per revision, nothing outside the table, no entry to an older definition, nothing freed, no number
   in use defined again under another generation — a number the signed version freed included: the generation of its
   last definition, review R6-Y02 —; names `#xx` decoded, a key twice in one dictionary refused; a number a section of
-  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row of
-  generation 0 and keeps the object, and though a row of a higher generation or a cross-reference stream's free entry
-  frees it there, the cabinet keeps it in all three cases —, so the update defining it again changes that object and
+  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row,
+  whatever its generation, and keeps the object (review R6-Z05), and though a cross-reference stream's free entry
+  frees it there, the cabinet keeps it in both cases —, so the update defining it again changes that object and
   is compared with it, never added as new, and its references count wherever the references of the file do
   (`PdfFile.EverUsed` / `LastDefinition` / `LastEntry`, reviews R3-X01, R6-Y01); a hybrid file's number free in its table and in use in
   its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
-  refused as read two ways), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
+  refused as read two ways; and nothing, in the signed version or after it, that sends pdf.js to give up the
+  cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object
+  (review R6-Z01): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
+  use, object 0 is never in use, a table's subsection beginning at 1 does not begin with a free row before one in use,
+  a hybrid file's `/XRefStm` names no other `/Prev` than its table, an object stream holds every number only where its
+  entry says, no object of the update stands at an offset that is an object stream's number, and a stream has neither
+  `/F` nor `/DP`: `PdfFile.CheckGeneration`, `CheckHeld`, `PdfUpdate.CheckReferences`, `PdfStreams.Decode`,
+  `PdfXrefSection`), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
   signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
   object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
@@ -1215,9 +1256,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
   — only for an address its owner proved (`EmailConfirmed`, else 409 `email_unconfirmed` and the wizard's key step points
   to the profile's confirmation; review R2-Y01: an administrator could put another person's address on a stooge
-  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
-  number, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
-  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` —, the
+  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v3`, of the account, its e-mail, the
+  number, the cabinet's address, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
+  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` as it was
+  at the issue (the token carries it, at most `EmailOptions.SiteUrlMaxLength` bytes, so a setting changed or differing
+  between servers before the confirmation rebuilds the same bytes: review R2-X04) —, the
   number, the account's e-mail and identifier, the nonce and the time in UTC, and saying it signs no document; reviews
   R2-W02, R3-W06, R6-W01) → the wizard shows the statement whole (`TaxNumberStatement`; only text that encodes back
   to the very bytes: `statementText`) and the owner, after ticking that they read it and pressing «Підписати заяву»,
@@ -1242,7 +1285,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   import must not make the save unbounded) (`IEmailOutbox.Enqueue`, written by the same save; it names neither the
   confirming account nor the number, nor an organization or a time); the audit entry counts the holders and names the
   accounts told. A platform administrator (`administration.all`) resolves a shared number (review R2-V03): the users
-  list filters by the exact number (`UserFilterDto.TaxNumber`, refused to anyone else), the card lists the other
+  list and its export filter by the exact number, refused to anyone else and sent only in the body of a POST
+  (`POST /api/v1/users/searches`, `POST /api/v1/user-exports`; the GETs know no number, so no proxy's log keeps it: review
+  R2-Z01), the card lists the other
   holders (`UserDetailsDto.TaxNumberHolders`) and the signed statements are read and their signatures downloaded at
   `GET /api/v1/signing/tax-number-evidence/{userId}` and `…/{id}/signature`, each reading audited as
   `signing.tax-number-evidence-read`; their refusal of a taken number names the account holding it. The card shows
@@ -1289,9 +1334,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker and the token page hand
   the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
-  review R6-V02). Where the browser files come from is recorded in `Native/iit/provenance.json` and checked by
-  `node tools/IitProvenance/verify.mjs` (review R7-V06), which the workflow `iit-provenance.yml` runs on every change of
-  those files or of the tool and by hand (review R7-W06). A new release: replace the files,
+  review R6-V02). Where the files come from — the browser files from the ID.GOV.UA widget, the native modules from
+  IIT's archive — is recorded in `Native/iit/provenance.json` and checked by `node tools/IitProvenance/verify.mjs`
+  (reviews R7-V06, R7-Z02), which the workflow `iit-provenance.yml` runs on every change of
+  those files or of the tool and by hand (review R7-W06). A new release: replace the files, record their source,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
   **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
   the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one no earlier version
@@ -1346,9 +1392,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
   another, each built once per reading: R3-V01). A number a newer section frees while an older one defines it (an
   incremental save of Acrobat frees deleted objects) is free and stays readable, but its newest definition in use is
-  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row of
-  generation 0, so for it that definition stands (a row of a higher generation and a cross-reference stream's free
-  entry do free it there; the reading keeps it in all three cases), and a definition of the number after the newest
+  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row,
+  whatever its generation (review R6-Z05), so for it that definition stands (a cross-reference stream's free entry does
+  free it there; the reading keeps it in both cases), and a definition of the number after the newest
   signature is a change of that object, compared with it, never a new object (whatever the generation of the free
   row; review R3-X01), written only under the generation of that last definition (review R6-Y02); the references of
   the file and the objects laid beside one another take that last definition too, opening its object stream when it

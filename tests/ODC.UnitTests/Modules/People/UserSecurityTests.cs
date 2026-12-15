@@ -11,6 +11,7 @@ using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -32,6 +33,11 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly TwoOrganizations _world;
 
     /// <summary>
+    /// The test databases.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// The identity service the tests script.
     /// </summary>
     private readonly ScriptedIdentity _identity;
@@ -49,6 +55,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
         _identity = new ScriptedIdentity(_world.Master);
     }
@@ -280,6 +287,24 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task The_export_by_a_taxpayer_number_is_a_platform_administrators()
+    {
+        var number = _world.EmployeeA.TaxNumber!;
+
+        var refused = await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
+        var invalid = await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, "1234567890"));
+
+        Assert.Equal(ErrorType.Forbidden, refused.Failure());
+        Assert.Equal(ErrorType.Validation, invalid.Failure());
+        Assert.Null(_world.Written);
+
+        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
+
+        Assert.All(_world.Written!.Value.Rows, r => Assert.Equal(_world.EmployeeA.Email, r.Email));
+        Assert.NotEmpty(_world.Written!.Value.Rows);
+    }
+
+    [Fact]
     public async Task A_cabinet_wide_export_includes_everyone()
     {
         await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Xlsx));
@@ -322,16 +347,93 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
-    public async Task A_refused_password_reset_leaves_no_notice_behind()
+    public async Task A_refused_reset_leaves_no_notice_and_no_entry_behind()
     {
         using var outbox = new RealEmailOutbox(_world.Master);
         _identity.Outcome = Error.Validation("Не вдалося.");
 
-        var result = await As(_world.HrA, outbox).SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id));
+        Assert.False((await As(_world.HrA, outbox).SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id))).IsSuccess);
+        Assert.False((await As(_world.HrA, outbox).SendAsync(new ResetUserAuthenticatorCommand(_world.EmployeeA.Id))).IsSuccess);
 
-        Assert.False(result.IsSuccess);
         Assert.Equal(0, outbox.Pending());
         Assert.Empty(outbox.Stored());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task A_reset_and_an_end_of_the_sessions_are_audited_by_the_save_that_makes_them()
+    {
+        // Review R4-W05: the entry was a save of its own after the password was gone: a process that died in between left a
+        // reset nobody made. The entry waits for the save now.
+        List<string> waiting = [];
+        _identity.BeforeSave = _ =>
+        {
+            waiting.AddRange(_audit.Actions());
+            _audit.Entries.Clear();
+            return Task.CompletedTask;
+        };
+        var hr = As(_world.HrA);
+
+        Assert.True((await hr.SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id))).IsSuccess);
+        Assert.True((await hr.SendAsync(new ResetUserAuthenticatorCommand(_world.EmployeeA.Id))).IsSuccess);
+        Assert.True((await hr.SendAsync(new RevokeUserSessionsCommand(_world.EmployeeA.Id))).IsSuccess);
+
+        Assert.Equal([AuditActions.PasswordReset, AuditActions.AuthenticatorReset, AuditActions.SessionRevoked], waiting);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_owner_is_told_of_an_authenticator_reset_by_the_save_that_makes_it(bool active)
+    {
+        // Review R1-X02: an administrator who reset the authenticator could enrol one of their own with a known password,
+        // and the owner heard of nothing.
+        var person = _world.AddPerson("reset.owner@example.com", (_world.AHr, _world.Employee, true));
+        person.SetActive(active);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        var result = await As(_world.Admin, outbox).SendAsync(new ResetUserAuthenticatorCommand(person.Id));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.SecurityStamp)) && save.Notices == 1);
+        var notice = Assert.Single(outbox.Stored());
+        Assert.Equal((person.Email, "Автентифікатор КОД скинуто"), (notice.To, notice.Subject));
+        Assert.Equal(active, notice.Text.Contains("https://odc.test/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_card_is_saved_over_a_parallel_attempt_but_not_over_another_profile()
+    {
+        // Review R1-X02: a check of a code that counted itself on the account while the card was saved answered 409.
+        var person = _world.AddPerson("card@example.com", (_world.AHr, _world.Employee, true));
+        person.EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var id = person.Id;
+        _identity.BeforeSave = attempt => attempt == 1 ? ChangeElsewhereAsync(id, static _ => { }) : Task.CompletedTask;
+
+        var moved = await As(_world.Admin, outbox).SendAsync(Card("card.moved@example.com", person.LastName));
+
+        Assert.True(moved.IsSuccess, moved.Error?.Message);
+        Assert.Equal("card@example.com", Assert.Single(outbox.Stored()).To);
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
+
+        // The owner changed the profile meanwhile: what the administrator saw is no longer so.
+        _identity.BeforeSave = attempt => attempt == 1 ? ChangeElsewhereAsync(id, static other => other.UpdatePersonalData("Власна", "Зміна", null, null)) : Task.CompletedTask;
+
+        var stale = await As(_world.Admin, outbox).SendAsync(Card("card.again@example.com", person.LastName));
+
+        Assert.Equal(ErrorType.Conflict, stale.Failure());
+        await using var master = new MasterDbContext(_database.MasterOptions);
+        var stored = await master.Users.SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+        Assert.Equal(("card.moved@example.com", "Власна"), (stored.Email, stored.LastName));
+        Assert.Single(outbox.Stored());
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
+
+        UpdateUserCommand Card(string email, string lastName)
+            => new(id, new UserFormDto(email, lastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber));
     }
 
     [Fact]
@@ -400,6 +502,11 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.True(reset.IsSuccess, reset.Error?.Message);
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
         Assert.Equal(["blocked.owner@example.com", "taken.over@example.com"], outbox.Stored().Select(static m => m.To).Order(StringComparer.Ordinal));
+
+        // Review R1-X02: the notice of the reset calls to no activation, which sends a blocked account nothing.
+        var notice = outbox.Stored().Single(static m => m.To == "taken.over@example.com");
+        Assert.Contains("Обліковий запис зараз заблоковано", notice.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/account/activate", notice.Html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -440,6 +547,21 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task Only_holders_of_the_import_permission_get_the_template()
     {
         Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new GetUserImportTemplateQuery(SpreadsheetFormat.Csv))).Failure());
+    }
+
+    /// <summary>
+    /// Changes an account in a request of its own, with a new concurrency stamp.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="change">The change.</param>
+    /// <returns>A task.</returns>
+    private async Task ChangeElsewhereAsync(Guid id, Action<User> change)
+    {
+        await using var other = new MasterDbContext(_database.MasterOptions);
+        var account = await other.Users.SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+        change(account);
+        account.ConcurrencyStamp = Guid.NewGuid().ToString();
+        await other.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>

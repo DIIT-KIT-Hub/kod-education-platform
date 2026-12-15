@@ -22,13 +22,15 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
 /// <param name="saves">Saves the account again after a lost race.</param>
 /// <param name="audit">Audits the locks a wrong answer starts.</param>
-internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout, AccountSaves saves, IAuditLogger audit) : IIdentityService
+/// <param name="activationRequests">The activation's lock of an address (a change made again after a lost race).</param>
+internal sealed class IdentityService(
+    UserManager<User> userManager,
+    SignInGuardStore guards,
+    AccountLockout lockout,
+    AccountSaves saves,
+    IAuditLogger audit,
+    IActivationRequests activationRequests) : IIdentityService
 {
-    /// <summary>
-    /// The result a change of <see cref="UpdateAsync(User, Func{Task{Result}})"/> refused with (no race: it is not made again).
-    /// </summary>
-    private static readonly IdentityResult Refused = IdentityResult.Failed(new IdentityError { Code = "refused", Description = "refused" });
-
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
         => ToResult(await userManager.CreateAsync(user));
@@ -43,16 +45,25 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(change);
         Result? refusal = null;
-        var saved = await saves.SaveAsync(
+        var saved = await saves.SaveInTransactionAsync(
             user,
-            async () =>
+            async first =>
             {
                 refusal = null;
+                if (!first)
+                {
+                    // A check of an activation code changes the account under the lock of its address (it counts itself
+                    // there), so waiting for that lock only when the requests are closed would find the account changed
+                    // again and again while someone guesses. From the second run the lock comes first, then the account.
+                    await activationRequests.LockAddressAsync(user.Email, CancellationToken.None);
+                    await saves.RefreshAsync(user, CancellationToken.None);
+                }
+
                 var decided = await change();
                 if (!decided.IsSuccess)
                 {
                     refusal = decided;
-                    return Refused;
+                    return AccountSaves.Refused;
                 }
 
                 return await userManager.UpdateAsync(user);

@@ -1,10 +1,10 @@
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { onUnauthorized } from "@/shared/api/client";
+import { api, onUnauthorized } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/problem";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem } from "@/test/server";
-import { downloadFile, fileNameOf } from "./download";
+import { downloadAnswer, downloadFile, fileNameOf } from "./download";
 
 describe("fileNameOf", () => {
     it("prefers the UTF-8 name", () => {
@@ -80,5 +80,37 @@ describe("downloadFile", () => {
         stop();
 
         expect(ended).toBe(1);
+    });
+});
+
+describe("downloadAnswer", () => {
+    /**
+     * Asks for an export whose filter stands in the body.
+     * @returns The call.
+     */
+    function exportHolders() {
+        return api.POST("/api/v1/user-exports", { body: { taxNumber: "1234567899", format: "Csv" }, parseAs: "blob" });
+    }
+
+    it("saves the file a POST answers with under the server's name", async () => {
+        const saved = captureDownloads();
+        const calls = mockApi("post", "/api/v1/user-exports", () => file("users-20261109.csv", "content"));
+
+        expect(await downloadAnswer(exportHolders(), "users.csv")).toBe("users-20261109.csv");
+
+        expect(calls[0]?.body).toEqual({ taxNumber: "1234567899", format: "Csv" });
+        expect(saved).toEqual([{ name: "users-20261109.csv", href: expect.stringMatching(/^blob:/) as unknown }]);
+    });
+
+    it("fails with the server's problem and saves nothing", async () => {
+        const saved = captureDownloads();
+        mockApi("post", "/api/v1/user-exports", () => problem(403, "forbidden", "Недостатньо прав."));
+
+        await expect(downloadAnswer(exportHolders(), "users.csv")).rejects.toMatchObject({
+            status: 403,
+            code: "forbidden",
+            detail: "Недостатньо прав.",
+        });
+        expect(saved).toEqual([]);
     });
 });

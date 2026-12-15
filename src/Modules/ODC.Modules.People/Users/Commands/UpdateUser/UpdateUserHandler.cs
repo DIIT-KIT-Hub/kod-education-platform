@@ -104,30 +104,47 @@ internal sealed class UpdateUserHandler(
             .Concat(managed.Select(p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary && !foreignPrimary)))
             .ToList();
 
+        var checkedProfile = ProfileOf(entity);
         var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
-            if (wholeAccount)
+            if (wholeAccount && currentUser.Has(Permissions.Roles.Manage))
             {
-                // The former address the owner proved is told, in the save of the change (review R4-Q03).
-                // A new address is unproven until the owner confirms it in the profile (review R1-X01).
-                var previous = entity.Email;
-                var previousConfirmed = entity.EmailConfirmed;
-                entity.ChangeEmail(email);
-                directory.QueueEmailChangedNotice(entity, previous, previousConfirmed);
-
-                // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
-                await activationRequests.CloseForChangedEmailAsync(entity, previous, cancellationToken);
-                entity.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
-                entity.SetTaxNumber(command.TaxNumber);
-                if (currentUser.Has(Permissions.Roles.Manage))
-                {
-                    member.SetPermissionOverrides(command.GrantedPermissions, command.DeniedPermissions);
-                }
+                member.SetPermissionOverrides(command.GrantedPermissions, command.DeniedPermissions);
             }
 
             member.SetPositions(positions);
-            audit.Add(AuditActions.UserUpdated, nameof(User), entity.Id.ToString(), $"Змінено {entity.Email}", AuditTrail.Organization);
-            var updated = await identity.UpdateAsync(entity);
+
+            // The account and what goes with it, in one transaction; made again on the account read again when a parallel
+            // request changed it meanwhile: a check of an activation or a second-factor code counts itself there, and the
+            // card answered 409 for it (review R1-X02). What was checked above is the profile itself: one another
+            // administrator (or the owner) changed since is a real conflict, which the card shows.
+            var updated = await identity.UpdateAsync(entity, async () =>
+            {
+                directory.DiscardNotices();
+                audit.Discard();
+                if (ProfileOf(entity) != checkedProfile)
+                {
+                    return Error.Concurrency();
+                }
+
+                if (wholeAccount)
+                {
+                    // The former address the owner proved is told, in the save of the change (review R4-Q03).
+                    // A new address is unproven until the owner confirms it in the profile (review R1-X01).
+                    var previous = entity.Email;
+                    var previousConfirmed = entity.EmailConfirmed;
+                    entity.ChangeEmail(email);
+                    directory.QueueEmailChangedNotice(entity, previous, previousConfirmed);
+                    entity.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
+                    entity.SetTaxNumber(command.TaxNumber);
+
+                    // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
+                    await activationRequests.CloseForChangedEmailAsync(entity, previous, cancellationToken);
+                }
+
+                audit.Add(AuditActions.UserUpdated, nameof(User), entity.Id.ToString(), $"Змінено {entity.Email}", AuditTrail.Organization);
+                return Result.Success();
+            });
             if (updated.IsSuccess)
             {
                 await directory.SaveMembersAsync(cancellationToken);
@@ -139,8 +156,17 @@ internal sealed class UpdateUserHandler(
         if (!saved.IsSuccess)
         {
             directory.DiscardNotices();
+            audit.Discard();
         }
 
         return saved;
     }
+
+    /// <summary>
+    /// What the card validated and shows of an account: compared before every attempt of its save.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The values.</returns>
+    private static (string? Email, string LastName, string FirstName, string? MiddleName, string? PhoneNumber, string? TaxNumber, bool IsActive) ProfileOf(User user)
+        => (user.Email, user.LastName, user.FirstName, user.MiddleName, user.PhoneNumber, user.TaxNumber, user.IsActive);
 }

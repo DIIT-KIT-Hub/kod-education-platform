@@ -660,6 +660,7 @@ internal sealed class TwoOrganizations : IDisposable
         /// <inheritdoc />
         public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
         {
+            await using var transaction = await db.Database.BeginTransactionAsync();
             var decided = await change();
             if (!decided.IsSuccess)
             {
@@ -667,6 +668,7 @@ internal sealed class TwoOrganizations : IDisposable
             }
 
             await db.SaveChangesAsync();
+            await transaction.CommitAsync();
             return Result.Success();
         }
 
@@ -728,6 +730,11 @@ internal sealed class TwoOrganizations : IDisposable
 
         /// <inheritdoc />
         public void AddFor(string action, Guid userId, string? userName, string? details = null)
+        {
+        }
+
+        /// <inheritdoc />
+        public void Discard()
         {
         }
 

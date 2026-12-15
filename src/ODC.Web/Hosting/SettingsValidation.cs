@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -97,6 +98,11 @@ public static class SettingsValidation
             if (!string.IsNullOrWhiteSpace(options.FromAddress) && EmailAddress.NormalizeSender(options.FromAddress) is null)
             {
                 return ValidateOptionsResult.Fail("Email:FromAddress must be a plain e-mail address (no-reply@example.gov.ua) with Latin characters before the @; the sender's name belongs in Email:FromName.");
+            }
+
+            if (Encoding.UTF8.GetByteCount(options.SiteUrl) > EmailOptions.SiteUrlMaxLength)
+            {
+                return ValidateOptionsResult.Fail($"Email:SiteUrl is longer than {EmailOptions.SiteUrlMaxLength} bytes.");
             }
 
             if (environment.IsDevelopment())

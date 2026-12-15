@@ -33,7 +33,8 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
 
     /// <summary>
     /// Gets or sets what the save of <see cref="UpdateAsync(User, Func{Task{Result}})"/> does right before it is made
-    /// (another request changing the account meanwhile), given the attempt's number from 1.
+    /// (another request changing the account meanwhile), given the attempt's number from 1. A reset of the password or the
+    /// authenticator and an end of the sessions call it too, right before their (first) save.
     /// </summary>
     public Func<int, Task>? BeforeSave { get; set; }
 
@@ -73,9 +74,11 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(change);
 
-        // Like AccountSaves: a save that loses a race reads the account again and makes the change again on it.
+        // Like AccountSaves: a save that loses a race reads the account again and makes the change again on it, every
+        // attempt in a transaction of its own.
         for (var attempt = 1; ; attempt++)
         {
+            await using var transaction = await db.Database.BeginTransactionAsync();
             var decided = await change();
             Calls.Add($"Update {user.Email}");
             if (!decided.IsSuccess)
@@ -98,10 +101,12 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
                 user.NormalizedEmail = user.Email!.ToUpperInvariant();
                 user.ConcurrencyStamp = Guid.NewGuid().ToString();
                 await db.SaveChangesAsync();
+                await transaction.CommitAsync();
                 return Outcome;
             }
             catch (DbUpdateConcurrencyException) when (attempt < 5)
             {
+                await transaction.RollbackAsync();
                 await db.Entry(user).ReloadAsync();
             }
         }
@@ -116,8 +121,7 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
         {
             // As Identity does: the password goes, the security stamp changes, and the account is saved.
             user.PasswordHash = null;
-            user.SecurityStamp = Guid.NewGuid().ToString();
-            await db.SaveChangesAsync();
+            await SaveStampAsync(user);
         }
 
         return Outcome;
@@ -132,19 +136,27 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public Task<Result> ResetAuthenticatorAsync(User user)
+    public async Task<Result> ResetAuthenticatorAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"ResetAuthenticator {user.Email}");
-        return Task.FromResult(Outcome);
+        if (Outcome.IsSuccess)
+        {
+            await SaveStampAsync(user);
+        }
+
+        return Outcome;
     }
 
     /// <inheritdoc />
-    public Task InvalidateSessionsAsync(User user)
+    public async Task InvalidateSessionsAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"InvalidateSessions {user.Email}");
-        return Task.CompletedTask;
+        if (BeforeSave is { } before)
+        {
+            await before(1);
+        }
     }
 
     /// <inheritdoc />
@@ -184,4 +196,20 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     /// </summary>
     /// <param name="services">The services.</param>
     public void Register(IServiceCollection services) => services.AddSingleton<IIdentityService>(this);
+
+    /// <summary>
+    /// Saves the account with a new security stamp.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task SaveStampAsync(User user)
+    {
+        if (BeforeSave is { } before)
+        {
+            await before(1);
+        }
+
+        user.SecurityStamp = Guid.NewGuid().ToString();
+        await db.SaveChangesAsync();
+    }
 }

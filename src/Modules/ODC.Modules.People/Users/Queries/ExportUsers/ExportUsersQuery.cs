@@ -12,5 +12,9 @@ namespace ODC.Modules.People.Users.Queries.ExportUsers;
 /// </summary>
 /// <param name="Filter">The grid filters.</param>
 /// <param name="Format">The file format.</param>
+/// <param name="TaxNumber">
+/// The exact taxpayer number (РНОКПП) the accounts hold, confirmed or not, or <see langword="null"/>: only a platform
+/// administrator searches by it (review R2-V03).
+/// </param>
 [RequirePermission(Permissions.Users.Export)]
-public sealed record ExportUsersQuery(UserFilterDto Filter, SpreadsheetFormat Format) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportUsersQuery(UserFilterDto Filter, SpreadsheetFormat Format, string? TaxNumber = null) : IQuery<Result<DownloadableFile>>;

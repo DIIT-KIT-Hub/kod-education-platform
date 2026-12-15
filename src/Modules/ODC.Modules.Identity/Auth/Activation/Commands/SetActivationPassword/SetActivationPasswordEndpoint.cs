@@ -20,7 +20,8 @@ internal sealed class SetActivationPasswordEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api) => ActivationApi.MapActivation(api).MapPost("password", HandleAsync);
 
     /// <summary>
-    /// Sets the first password and starts the sign-in.
+    /// Sets the first password and starts the sign-in. No session is issued here (review R1-Z01): the password step only
+    /// opens the second factor, bound to the security stamp the activation itself set.
     /// </summary>
     /// <param name="password">The password.</param>
     /// <param name="activation">The activation engine (reads the cookie).</param>

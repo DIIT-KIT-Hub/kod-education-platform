@@ -1,8 +1,10 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Options;
@@ -350,12 +352,22 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         Assert.Equal((account, "1234567899", "owner@example.com", DocumentWorld.Start), (read.UserId, read.TaxNumber, read.Email, read.IssuedAt));
         Assert.Equal(challenge.Nonce, read.Nonce);
         Assert.Equal(32, read.Nonce.Length);
-        Assert.Equal(challenges.DataOf(challenge), challenges.DataOf(read));
+        Assert.Equal("https://cabinet.example.com", read.SiteUrl);
+        Assert.Equal(TaxNumberChallenges.DataOf(challenge), TaxNumberChallenges.DataOf(read));
         Assert.NotEqual(challenge.Nonce, challenges.Issue(account, "1234567899", "owner@example.com").Challenge.Nonce);
 
         // The longest address still makes a token that is read back.
         var longest = new string('a', 64) + "@" + new string('b', User.EmailMaxLength - 70) + ".test";
         Assert.Equal(longest, challenges.Read(challenges.Issue(account, "1234567899", longest).Token)?.Email);
+
+        // Together with the longest address of the cabinet too; a longer one is never cut.
+        const string prefix = "https://";
+        var longestSite = prefix + new string('s', TaxNumberChallenges.MaxSiteLength - prefix.Length);
+        var faraway = new TaxNumberChallenges(World.DataProtection, Options.Create(new EmailOptions { SiteUrl = longestSite + "/" }), clock);
+        var both = challenges.Read(faraway.Issue(account, "1234567899", longest).Token);
+        Assert.Equal((longestSite, longest), (both?.SiteUrl, both?.Email));
+        var tooLong = new TaxNumberChallenges(World.DataProtection, Options.Create(new EmailOptions { SiteUrl = longestSite + "s" }), clock);
+        Assert.Throws<InvalidOperationException>(() => tooLong.Issue(account, "1234567899", longest));
 
         // Another purpose's keys open nothing; a moment past the lifetime or far ahead neither.
         Assert.Null(new TaxNumberChallenges(new OtherPurpose(World.DataProtection), Site, clock).Read(token));
@@ -368,16 +380,60 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
     }
 
     [Fact]
+    public void The_statement_of_a_token_is_the_same_on_a_server_with_another_address()
+    {
+        // Review R2-X04: the bytes were rebuilt with the address of the server that confirms, so a statement signed right
+        // before Email:SiteUrl changed (or issued by a server configured differently) confirmed nothing.
+        var clock = new DocumentWorld.ManualClock(DocumentWorld.Start);
+        var issuer = new TaxNumberChallenges(World.DataProtection, Site, clock);
+        var moved = new TaxNumberChallenges(World.DataProtection, Options.Create(new EmailOptions { SiteUrl = "https://moved.example.org" }), clock);
+
+        var (token, challenge) = issuer.Issue(Guid.NewGuid(), "1234567899", "owner@example.com");
+        var read = moved.Read(token);
+
+        Assert.NotNull(read);
+        var statement = TaxNumberChallenges.DataOf(read);
+        Assert.Equal(TaxNumberChallenges.DataOf(challenge), statement);
+        Assert.Contains("https://cabinet.example.com\n", Encoding.UTF8.GetString(statement), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_token_whose_content_does_not_fit_its_lengths_is_read_as_nothing()
+    {
+        var clock = new DocumentWorld.ManualClock(DocumentWorld.Start);
+        var challenges = new TaxNumberChallenges(World.DataProtection, Site, clock);
+        var protector = World.DataProtection.CreateProtector(TaxNumberChallenges.Purpose);
+        var payload = protector.Unprotect(WebEncoders.Base64UrlDecode(challenges.Issue(Guid.NewGuid(), "1234567899", "owner@example.com").Token));
+        const int lengthAt = 1 + 16 + 8 + 32 + 10;
+
+        Assert.NotNull(Reread(payload));
+
+        // No address of the cabinet, one that leaves no e-mail, one past the end and one over the limit; another version.
+        foreach (var length in new[] { 0, payload.Length - lengthAt - 2, payload.Length, ushort.MaxValue })
+        {
+            var changed = payload.ToArray();
+            BinaryPrimitives.WriteUInt16BigEndian(changed.AsSpan(lengthAt, 2), (ushort)length);
+            Assert.Null(Reread(changed));
+        }
+
+        var earlier = payload.ToArray();
+        earlier[0] = 2;
+        Assert.Null(Reread(earlier));
+        Assert.Null(Reread(payload[..lengthAt]));
+
+        TaxNumberChallenge? Reread(byte[] content) => challenges.Read(WebEncoders.Base64UrlEncode(protector.Protect(content)));
+    }
+
+    [Fact]
     public void The_statement_names_the_cabinet_the_number_and_the_account_line_by_line()
     {
         // Reviews R2-W02, R3-W06, R6-W01: the bytes the key signs are exactly the text the browser shows, in UTF-8 with
         // line feeds, naming the cabinet (its name and public address), the number, the account (its e-mail and
         // identifier), the one-time code and the moment.
-        var challenges = new TaxNumberChallenges(World.DataProtection, Site, new DocumentWorld.ManualClock(DocumentWorld.Start));
         var account = Guid.Parse("0196a3b0-0000-7000-8000-000000000001");
-        var challenge = new TaxNumberChallenge(account, "1234567899", "owner@example.com", [.. Enumerable.Range(0, 32).Select(static i => (byte)i)], new DateTimeOffset(2026, 12, 1, 8, 30, 15, TimeSpan.Zero));
+        var challenge = new TaxNumberChallenge(account, "1234567899", "owner@example.com", "https://cabinet.example.com", [.. Enumerable.Range(0, 32).Select(static i => (byte)i)], new DateTimeOffset(2026, 12, 1, 8, 30, 15, TimeSpan.Zero));
 
-        var data = challenges.DataOf(challenge);
+        var data = TaxNumberChallenges.DataOf(challenge);
 
         Assert.Equal(
             "Заява про підтвердження РНОКПП\n"

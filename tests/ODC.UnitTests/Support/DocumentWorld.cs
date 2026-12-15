@@ -334,6 +334,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IChatEvents>(World.ChatEvents);
         services.AddSingleton<INotificationEvents>(World.NotificationEvents);
         services.AddSingleton<IEmailOutbox>(World.Emails);
+        Audit.Watch(master, db);
         services.AddSingleton<IAuditLogger>(Audit);
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
@@ -589,6 +590,16 @@ internal sealed class DocumentWorld : IDisposable
     /// </summary>
     internal sealed class RecordedAudit : IAuditLogger
     {
+        /// <summary>
+        /// The entries no save has written yet.
+        /// </summary>
+        private readonly UnsavedEntries<(string Action, string? EntityType, string? EntityId, string? Details)> _unsaved;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RecordedAudit"/> class.
+        /// </summary>
+        public RecordedAudit() => _unsaved = new(Entries);
+
         /// <summary>Gets the entries added to the unit of work.</summary>
         public List<(string Action, string? EntityType, string? EntityId, string? Details)> Entries { get; } = [];
 
@@ -600,17 +611,21 @@ internal sealed class DocumentWorld : IDisposable
 
         /// <inheritdoc />
         public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
-        {
-            // Requests of their own may run at the same moment (review R7-Y01).
-            lock (Entries)
-            {
-                Entries.Add((action, entityType, entityId, details));
-            }
-        }
+            => _unsaved.Add((action, entityType, entityId, details), trail);
 
         /// <inheritdoc />
         public void AddFor(string action, Guid userId, string? userName, string? details = null)
-            => Entries.Add((action, null, userId.ToString(), details));
+            => _unsaved.Add((action, null, userId.ToString(), details), AuditTrail.Platform);
+
+        /// <inheritdoc />
+        public void Discard() => _unsaved.Discard();
+
+        /// <summary>
+        /// Watches the saves of a request's databases: an entry they wrote is not taken back by a later
+        /// <see cref="Discard"/>.
+        /// </summary>
+        /// <param name="contexts">The databases.</param>
+        public void Watch(params DbContext[] contexts) => _unsaved.Watch(contexts);
 
         /// <inheritdoc />
         public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)

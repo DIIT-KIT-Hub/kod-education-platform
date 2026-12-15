@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Shared.Auditing;
@@ -26,6 +27,28 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <item><see cref="SignInManager{TUser}"/> signs in through this handler; signing out revokes the refresh token family.</item>
 /// </list>
 /// </summary>
+/// <remarks>
+/// <para>
+/// Nothing this handler issues outlives an administrator's reset, block or "end all sessions" that came before it (review
+/// R1-Z01: a request that had read the account again after such a change took its new security stamp for its own, and the
+/// session it issued or continued survived the change that was to end it). A session is issued in two ways.
+/// </para>
+/// <para>
+/// <b>A new sign-in</b> (<see cref="SignInManager{TUser}.SignInWithClaimsAsync(TUser, bool, IEnumerable{Claim})"/>; only the
+/// second step of the sign-in calls it: an authenticator code, a recovery code, the enrolment). Its principal carries the
+/// stamp the pending sign-in was bound to — the flow refuses when the account has another one, and the enrolment goes on
+/// with the stamp its own change set — and <see cref="RefreshTokenStore.CreateAsync"/> starts the family only while the
+/// account still has exactly that stamp (<see cref="SignInRefusedException"/> otherwise).
+/// </para>
+/// <para>
+/// <b>A continuation</b> (<see cref="SignInManager{TUser}.RefreshSignInAsync"/>; the password, the language, the photo, the
+/// profile, "sign out on other devices" — changing requests all, so each was authenticated against the database): the
+/// family is bound to the account's stamp only when that is the stamp the request was authenticated under or one its own
+/// change set on top of it (<see cref="AccountSaves.OwnsStamp"/>), by one conditional statement
+/// (<see cref="RefreshTokenStore.RebindAsync"/>). When that fails nothing is issued and no new family ever begins: the
+/// browser keeps the cookies it has, which a sign-in that was ended can renew no more.
+/// </para>
+/// </remarks>
 /// <param name="options">The scheme options.</param>
 /// <param name="logger">The logger factory.</param>
 /// <param name="encoder">The URL encoder.</param>
@@ -35,6 +58,7 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="claimsFactory">Builds the user's claims.</param>
 /// <param name="identityOptions">The Identity options (claim types).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="saves">The security stamps this request's own changes set.</param>
 public sealed partial class JwtAuthenticationHandler(
     IOptionsMonitor<JwtAuthenticationOptions> options,
     ILoggerFactory logger,
@@ -44,13 +68,20 @@ public sealed partial class JwtAuthenticationHandler(
     UserManager<User> userManager,
     IUserClaimsPrincipalFactory<User> claimsFactory,
     IOptions<IdentityOptions> identityOptions,
-    IAuditLogger audit) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
+    IAuditLogger audit,
+    AccountSaves saves) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
 {
     /// <summary>
     /// Marks authentication properties that come from this handler: a sign-in with them continues the same sign-in
     /// (<see cref="SignInManager{TUser}.RefreshSignInAsync"/>) instead of starting a new one.
     /// </summary>
     private const string ContinuationItem = ".odc.continues";
+
+    /// <summary>
+    /// The security stamp the request was authenticated under, when the database was asked (a changing request, a renewed
+    /// sign-in); a read authenticated by its access token alone continues nothing.
+    /// </summary>
+    private string? _authenticatedStamp;
 
     /// <summary>
     /// Gets a value indicating whether the response can still carry new cookies (not after the response started, and not
@@ -78,11 +109,15 @@ public sealed partial class JwtAuthenticationHandler(
                 // A changing request also needs the sign-in itself to stand: an access token lives for minutes after a
                 // sign-out elsewhere, a new password or a block, and must not change anything meanwhile. Reads keep
                 // that window (at most the token's lifetime) to spare the database a query per request.
-                if (!renew && !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method)
-                    && (!Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
-                        || !await refreshTokens.IsCurrentAsync(signIn.Id, userId, Context.RequestAborted)))
+                if (!renew && !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method))
                 {
-                    return AuthenticateResult.NoResult();
+                    _authenticatedStamp = Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
+                        ? await refreshTokens.FindCurrentStampAsync(signIn.Id, userId, Context.RequestAborted)
+                        : null;
+                    if (_authenticatedStamp is null)
+                    {
+                        return AuthenticateResult.NoResult();
+                    }
                 }
 
                 if (!renew)
@@ -117,25 +152,28 @@ public sealed partial class JwtAuthenticationHandler(
             throw new InvalidOperationException("The principal must come from the Identity claims factory (user id and security stamp).");
         }
 
-        // A refresh of the current sign-in (new password, language, photo, signing out elsewhere) keeps the sign-in and
-        // binds it to the current security stamp; anything else starts a new sign-in and ends the one this browser had.
+        // A refresh of the current sign-in (new password, language, photo, signing out elsewhere) keeps the sign-in; anything
+        // else starts a new sign-in and ends the one this browser had (see the remarks of the class).
         var current = await HandleAuthenticateOnceSafeAsync();
         var currentSignIn = current.Succeeded ? JwtTokenService.ReadSignIn(current.Principal.Identity as ClaimsIdentity) : null;
         var sameUser = current.Succeeded && current.Principal.FindFirstValue(AppClaimTypes.Subject) == userId.ToString();
 
-        RefreshResult? family = null;
-        if (properties.Items.ContainsKey(ContinuationItem) && currentSignIn is not null && sameUser)
+        RefreshResult? family;
+        if (properties.Items.ContainsKey(ContinuationItem))
         {
-            family = await refreshTokens.BindToCurrentStampAsync(currentSignIn.Id, userId, securityStamp, Context.RequestAborted);
-        }
-
-        if (family is null)
-        {
-            if (currentSignIn is not null)
+            family = currentSignIn is not null && sameUser && _authenticatedStamp is { } stamp && saves.OwnsStamp(userId, stamp, securityStamp)
+                ? await refreshTokens.RebindAsync(currentSignIn.Id, userId, stamp, securityStamp, Context.RequestAborted)
+                : null;
+            if (family is null)
             {
-                await refreshTokens.RevokeAsync(currentSignIn.Id, Context.RequestAborted);
+                // The sign-in was ended since the request was authenticated (or a parallel request of this browser bound it
+                // to its own change meanwhile): the cookies stay as they are, and the next renewal decides.
+                LogNotContinued(Logger, userId);
+                return;
             }
-
+        }
+        else
+        {
             family = await refreshTokens.CreateAsync(
                 userId,
                 securityStamp,
@@ -143,7 +181,11 @@ public sealed partial class JwtAuthenticationHandler(
                 properties.IsPersistent,
                 Context.Connection.RemoteIpAddress?.ToString(),
                 Request.Headers.UserAgent.ToString(),
-                Context.RequestAborted);
+                Context.RequestAborted) ?? throw new SignInRefusedException();
+            if (currentSignIn is not null)
+            {
+                await refreshTokens.RevokeAsync(currentSignIn.Id, Context.RequestAborted);
+            }
         }
 
         AppendCookies(family, tokens.IssueAccessToken(user.Claims, family.SignIn!, family.ExpiresAt, TimeProvider.GetUtcNow()));
@@ -206,6 +248,14 @@ public sealed partial class JwtAuthenticationHandler(
     private static partial void LogTokenRejected(ILogger logger, Exception exception);
 
     /// <summary>
+    /// Logs a sign-in that was not continued after a change of the request.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The account.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The sign-in of account {UserId} changed since the request was authenticated: its tokens were not issued again")]
+    private static partial void LogNotContinued(ILogger logger, Guid userId);
+
+    /// <summary>
     /// Rotates the refresh token and issues a new access token.
     /// </summary>
     /// <param name="refreshToken">The refresh token from the cookie.</param>
@@ -233,6 +283,7 @@ public sealed partial class JwtAuthenticationHandler(
             return AuthenticateResult.Fail("The sign-in is no longer valid.");
         }
 
+        _authenticatedStamp = refreshed.SecurityStamp;
         var principal = await claimsFactory.CreateAsync(user);
         var issued = tokens.IssueAccessToken(principal.Claims, refreshed.SignIn!, refreshed.ExpiresAt, TimeProvider.GetUtcNow());
         AppendCookies(refreshed, issued);
