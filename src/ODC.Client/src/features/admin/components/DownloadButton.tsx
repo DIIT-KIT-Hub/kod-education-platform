@@ -1,7 +1,6 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
-import { downloadFile } from "@/shared/lib/download";
 import { Button, type ButtonProps } from "@/shared/ui/Button";
 import { toast } from "@/shared/ui/Toast";
 
@@ -21,8 +20,8 @@ export interface DownloadMessages {
  * Props of {@link DownloadButton}.
  */
 export interface DownloadButtonProps {
-    /** The API address of the file. */
-    readonly href: string;
+    /** Downloads and saves the file (`downloadFile`, `downloadAnswer`); gives the name it was saved under. */
+    readonly download: (fileName: string) => Promise<string>;
     /** The name to save under when the server gives none. */
     readonly fileName: string;
     /** What the toasts say. */
@@ -41,7 +40,7 @@ export interface DownloadButtonProps {
  * @param props The props.
  * @returns The button.
  */
-export function DownloadButton({ href, fileName, messages, variant, size, children }: DownloadButtonProps) {
+export function DownloadButton({ download, fileName, messages, variant, size, children }: DownloadButtonProps) {
     const [busy, setBusy] = useState(false);
 
     /**
@@ -51,7 +50,7 @@ export function DownloadButton({ href, fileName, messages, variant, size, childr
         setBusy(true);
         toast(messages.started, { tone: "info" });
         try {
-            toast(messages.done(await downloadFile(href, fileName)));
+            toast(messages.done(await download(fileName)));
         } catch (failure) {
             toast(describeError(failure, messages.failed), { tone: "error" });
         } finally {

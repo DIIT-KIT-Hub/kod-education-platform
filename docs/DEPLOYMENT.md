@@ -82,12 +82,17 @@ WantedBy=multi-user.target
 **nginx** (TLS на проксі; SignalR потребує WebSocket):
 
 ```nginx
+# The address without its query string: searches carry names and e-mail addresses there (the default "combined" format
+# writes $request, the whole request line, and $http_referer).
+log_format odc '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time "$http_user_agent"';
+
 server {
     listen 443 ssl;
     http2 on;
     server_name odc.example.gov.ua;
     ssl_certificate     /etc/ssl/odc/fullchain.pem;
     ssl_certificate_key /etc/ssl/odc/privkey.pem;
+    access_log          /var/log/nginx/odc.access.log odc;
     # The largest request of the API but one: a chat message or a request with its files (50 MB + 1 MB of form).
     client_max_body_size 51m;
 
@@ -116,8 +121,10 @@ server {
 }
 
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-server { listen 80; server_name odc.example.gov.ua; return 301 https://$host$request_uri; }
+server { listen 80; server_name odc.example.gov.ua; access_log /var/log/nginx/odc.access.log odc; return 301 https://$host$request_uri; }
 ```
+
+`log_format odc` пише адресу **без рядка запиту** (`$uri` замість `$request`): пошук у списках передає там прізвища й електронні адреси, а журналу доступу вони не потрібні. Сам застосунок рядок запиту в лог не пише, а РНОКПП в адресах кабінету не буває взагалі — пошук і експорт за ним надсилають номер у тілі `POST` (рецензія R2-Z01). Так само налаштуйте й інший проксі чи балансувальник перед кабінетом. Журнал помилок nginx (`error_log`) формату не має й пише рядок запиту цілком, коли запит не вдався (напр. застосунок не відповів), тож доступ до нього обмежте так само, як до даних кабінету, і не зберігайте його довше, ніж потрібно.
 
 `X-Forwarded-For` перезаписується адресою клієнта (`$remote_addr`), а не доповнюється: застосунок довіряє лише одному проксі.
 

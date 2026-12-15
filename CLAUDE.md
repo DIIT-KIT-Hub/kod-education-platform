@@ -1198,9 +1198,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
   — only for an address its owner proved (`EmailConfirmed`, else 409 `email_unconfirmed` and the wizard's key step points
   to the profile's confirmation; review R2-Y01: an administrator could put another person's address on a stooge
-  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
-  number, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
-  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` —, the
+  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v3`, of the account, its e-mail, the
+  number, the cabinet's address, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
+  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` as it was
+  at the issue (the token carries it, at most `EmailOptions.SiteUrlMaxLength` bytes, so a setting changed or differing
+  between servers before the confirmation rebuilds the same bytes: review R2-X04) —, the
   number, the account's e-mail and identifier, the nonce and the time in UTC, and saying it signs no document; reviews
   R2-W02, R3-W06, R6-W01) → the wizard shows the statement whole (`TaxNumberStatement`; only text that encodes back
   to the very bytes: `statementText`) and the owner, after ticking that they read it and pressing «Підписати заяву»,
@@ -1225,7 +1227,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   import must not make the save unbounded) (`IEmailOutbox.Enqueue`, written by the same save; it names neither the
   confirming account nor the number, nor an organization or a time); the audit entry counts the holders and names the
   accounts told. A platform administrator (`administration.all`) resolves a shared number (review R2-V03): the users
-  list filters by the exact number (`UserFilterDto.TaxNumber`, refused to anyone else), the card lists the other
+  list and its export filter by the exact number, refused to anyone else and sent only in the body of a POST
+  (`POST /api/v1/users/searches`, `POST /api/v1/user-exports`; the GETs know no number, so no proxy's log keeps it: review
+  R2-Z01), the card lists the other
   holders (`UserDetailsDto.TaxNumberHolders`) and the signed statements are read and their signatures downloaded at
   `GET /api/v1/signing/tax-number-evidence/{userId}` and `…/{id}/signature`, each reading audited as
   `signing.tax-number-evidence-read`; their refusal of a taken number names the account holding it. The card shows

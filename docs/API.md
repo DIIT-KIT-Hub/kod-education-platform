@@ -179,6 +179,7 @@
 | --- | --- |
 | `/users` | `GET`, `POST` |
 | `/users/roles` | `GET` |
+| `/users/searches` | `POST` |
 | `/users/units` | `GET` |
 | `/users/{id}` | `GET`, `PUT` |
 | `/users/{id}/authenticator` | `DELETE` |
@@ -199,7 +200,7 @@
 
 | Адреса | Методи |
 | --- | --- |
-| `/user-exports` | `GET` |
+| `/user-exports` | `GET`, `POST` |
 
 ## Ролі
 

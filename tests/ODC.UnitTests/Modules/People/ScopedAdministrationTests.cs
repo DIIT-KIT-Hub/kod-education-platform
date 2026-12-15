@@ -94,7 +94,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var services = _world.As(_world.Admin);
 
         var scope = await services.Scope.GetAdministrationScopeAsync(Permissions.Users.Manage, CancellationToken.None);
-        var users = await services.SendAsync(new ListUsersQuery { PageSize = 100 });
+        var users = await services.SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }));
 
         Assert.True(scope.IsCabinetWide);
         Assert.Contains(users.Ok().Items, u => u.Id == _world.EmployeeB.Id);
@@ -111,7 +111,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Hr_of_one_organization_lists_only_its_accounts()
     {
-        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery { PageSize = 100 });
+        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }));
 
         var ids = result.Ok().Items.Select(static u => u.Id).ToHashSet();
         Assert.Contains(_world.EmployeeA.Id, ids);
@@ -123,7 +123,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Shared_accounts_show_the_position_in_the_administrators_organization()
     {
-        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery { Search = "shared" });
+        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery(new UserFilterDto { Search = "shared" }));
 
         Assert.Equal(_world.AHr.Name, Assert.Single(result.Ok().Items).Unit);
     }
@@ -131,7 +131,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Unit_filter_includes_nested_units()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new ListUsersQuery { UnitId = _world.S.Id });
+        var result = await _world.As(_world.Admin).SendAsync(new ListUsersQuery(new UserFilterDto { UnitId = _world.S.Id }));
 
         Assert.Equal(_world.EmployeeS.Id, Assert.Single(result.Ok().Items).Id);
     }
@@ -291,9 +291,10 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
 
         // The list of A here holds everyone with a position in the shared database, so both holders are found, and only
         // they (in production the list of B's organization finds EmployeeB).
-        var found = (await platform.SendAsync(new ListUsersQuery { TaxNumber = $" {twin} ", PageSize = 100 })).Ok();
+        var found = (await platform.SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }, $" {twin} "))).Ok();
         Assert.Equal(new[] { _world.EmployeeA.Id, _world.EmployeeB.Id }.Order(), found.Items.Select(static u => u.Id).Order());
-        Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery { TaxNumber = "1234567890" })).Failure());
+        Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery(new UserFilterDto(), "1234567890"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery(new UserFilterDto(), " "))).Failure());
 
         // A change to a number another account holds names that account for them.
         var refused = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
@@ -307,7 +308,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.False(theirs.TaxNumberConfirmed);
         Assert.Null(theirs.TaxNumberHolders);
         Assert.False(theirs.CanReadTaxNumberEvidence);
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ListUsersQuery { TaxNumber = twin })).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ListUsersQuery(new UserFilterDto(), twin))).Failure());
         var theirsRefused = await hr.SendAsync(new CreateUserCommand(NewUser("twin.hr@example.com", position) with { TaxNumber = twin }));
         Assert.Equal("tax_number_taken", theirsRefused.Error?.Code);
         Assert.DoesNotContain(_world.EmployeeA.Email!, theirsRefused.Error!.Message, StringComparison.Ordinal);

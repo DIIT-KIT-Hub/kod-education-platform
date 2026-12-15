@@ -214,15 +214,16 @@ internal sealed class UserDirectory(
     /// </summary>
     /// <param name="users">The query.</param>
     /// <param name="filter">The filters.</param>
+    /// <param name="taxNumber">The taxpayer number the accounts hold, or <see langword="null"/> (checked first: <see cref="CheckTaxNumberFilter"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The filtered query.</returns>
-    public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserFilterDto filter, CancellationToken cancellationToken)
+    public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserFilterDto filter, string? taxNumber, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
         users = await GetPeopleOfThisOrganizationAsync(users, cancellationToken);
 
-        // The taxpayer numbers live with the accounts in the master database (checked first: CheckFilter).
-        if (filter.TaxNumber is not null && TaxNumber.Normalize(filter.TaxNumber) is { } number)
+        // The taxpayer numbers live with the accounts in the master database.
+        if (TaxNumber.Normalize(taxNumber) is { } number)
         {
             var holders = await db.Users.AsNoTracking().Where(u => u.TaxNumber == number).Select(static u => u.Id).ToListAsync(cancellationToken);
             users = users.Where(u => holders.Contains(u.Id));
@@ -262,15 +263,16 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Checks the filters before <see cref="FilterAsync"/>: the taxpayer number filter is a platform administrator's
-    /// (review R2-V03: <c>administration.all</c>) and must be a valid number.
+    /// Checks the taxpayer number filter before <see cref="FilterAsync"/>: it is a platform administrator's (review
+    /// R2-V03: <c>administration.all</c>) — they resolve who holds a number, while an organization's administrator would
+    /// learn which of their people hold a number they may not see — and must be a valid number: a search by an empty one is
+    /// refused, never answered with everyone.
     /// </summary>
-    /// <param name="filter">The filters.</param>
+    /// <param name="taxNumber">The number, or <see langword="null"/> for no such filter.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
-    public Error? CheckFilter(UserFilterDto filter)
+    public Error? CheckTaxNumberFilter(string? taxNumber)
     {
-        ArgumentNullException.ThrowIfNull(filter);
-        if (filter.TaxNumber is null)
+        if (taxNumber is null)
         {
             return null;
         }
@@ -282,8 +284,7 @@ internal sealed class UserDirectory(
 
         try
         {
-            TaxNumber.Normalize(filter.TaxNumber);
-            return null;
+            return TaxNumber.Normalize(taxNumber) is null ? Error.Validation(Texts.T("РНОКПП має складатися з 10 цифр.")) : null;
         }
         catch (DomainException exception)
         {

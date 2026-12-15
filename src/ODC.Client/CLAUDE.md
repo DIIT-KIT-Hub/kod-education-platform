@@ -118,7 +118,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
   cannot be edited), `"quiet"` when the page reports it itself (the auth context → route error page).
 - **Downloads the server prepares** (exports, templates) go through `downloadFile(url, fallbackName)`
   (`shared/lib/download.ts`: fetch, `Content-Disposition` name, a temporary link) so the page knows when the file is
-  ready; `DownloadButton` (`features/admin/components`) toasts the start and the end and stays busy meanwhile. Tests
+  ready; a file asked for with a POST, whose body carries what must not stand in an address (the export by a taxpayer
+  number: `exportUsers`, review R2-Z01), through `downloadAnswer(api.POST(…, { parseAs: "blob" }), fallbackName)`.
+  `DownloadButton` (`features/admin/components`, its `download` is one of them) toasts the start and the end and stays busy meanwhile. Tests
   answer with `file(name)` (`test/server.ts`) and record saved files with `captureDownloads()` (`test/downloads.ts`).
 - **Session**: `authContextQuery` (`GET /api/v1/auth/context`: language, antiforgery token, user with permissions) is
   loaded by the root route. The antiforgery token is bound to the identity, so **after every sign-in, sign-out,

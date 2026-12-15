@@ -13,6 +13,12 @@ public sealed class EmailOptions
     public const string SectionName = "Email";
 
     /// <summary>
+    /// The longest <see cref="SiteUrl"/>, in bytes of UTF-8: the statement binding a taxpayer number names it and its
+    /// token carries it.
+    /// </summary>
+    public const int SiteUrlMaxLength = 512;
+
+    /// <summary>
     /// Gets or sets the SMTP server (for Gmail <c>smtp.gmail.com</c>).
     /// </summary>
     public string? Host { get; set; }
@@ -48,7 +54,8 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "КОД";
 
     /// <summary>
-    /// Gets or sets the public address of the cabinet, used in the links of e-mails.
+    /// Gets or sets the public address of the cabinet, used in the links of e-mails and named by the statement that binds a
+    /// taxpayer number (at most <see cref="SiteUrlMaxLength"/> bytes).
     /// </summary>
     public string SiteUrl { get; set; } = "https://localhost:7180";
 

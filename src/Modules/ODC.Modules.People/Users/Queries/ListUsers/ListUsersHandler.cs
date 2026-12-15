@@ -27,21 +27,22 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
     public async Task<Result<PagedResult<UserListItemDto>>> HandleAsync(ListUsersQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (directory.CheckFilter(request) is { } refused)
+        if (directory.CheckTaxNumberFilter(request.TaxNumber) is { } refused)
         {
             return refused;
         }
 
+        var filter = request.Filter;
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.View, cancellationToken);
         var all = scope.IsCabinetWide;
         var units = UserDirectory.ScopeUnits(scope);
         var now = timeProvider.GetUtcNow();
-        var users = await directory.FilterAsync(UserDirectory.InScope(organization.Members.AsNoTracking(), scope), request, cancellationToken);
-        users = (request.SortBy switch
+        var users = await directory.FilterAsync(UserDirectory.InScope(organization.Members.AsNoTracking(), scope), filter, request.TaxNumber, cancellationToken);
+        users = (filter.SortBy switch
         {
-            "email" => users.OrderByDirection(static u => u.Email, request.IsDescending),
-            "lastSignIn" => users.OrderByDirection(static u => u.LastSignInAt, request.IsDescending),
-            _ => request.IsDescending
+            "email" => users.OrderByDirection(static u => u.Email, filter.IsDescending),
+            "lastSignIn" => users.OrderByDirection(static u => u.LastSignInAt, filter.IsDescending),
+            _ => filter.IsDescending
                 ? users.OrderByDescending(static u => u.LastName).ThenByDescending(static u => u.FirstName)
                 : users.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName),
         }).ThenById();
@@ -79,7 +80,7 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
                     u.AwaitsActivation,
                     u.LastSignInAt,
                     u.PhotoId)),
-            request,
+            filter,
             cancellationToken);
 
         // Two-factor and lockout state stay with the accounts in the master database.

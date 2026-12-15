@@ -40,8 +40,40 @@ export async function downloadFile(url: string, fallbackName: string): Promise<s
         await unwrap(Promise.resolve({ error: body, response }));
     }
 
+    return saveAnswer(await response.blob(), response, fallbackName);
+}
+
+/**
+ * The answer of an API call made with `parseAs: "blob"`.
+ */
+interface BlobAnswer {
+    readonly data?: Blob;
+    readonly error?: unknown;
+    readonly response: Response;
+}
+
+/**
+ * Saves the file an API call answers with: for a file asked for with a POST, whose body carries what must not stand in
+ * an address. Fails with an {@link ApiError} when the server refuses.
+ * @param answer The call, made with `parseAs: "blob"`.
+ * @param fallbackName The name to save under when the server gives none.
+ * @returns The name the file was saved under.
+ */
+export async function downloadAnswer(answer: Promise<BlobAnswer>, fallbackName: string): Promise<string> {
+    const { response } = await answer;
+    return saveAnswer(await unwrap(answer), response, fallbackName);
+}
+
+/**
+ * Saves the content of an answer under the name the server gave it.
+ * @param blob The content.
+ * @param response The answer.
+ * @param fallbackName The name to save under when the server gives none.
+ * @returns The name the file was saved under.
+ */
+function saveAnswer(blob: Blob, response: Response, fallbackName: string): string {
     const name = fileNameOf(response.headers.get("Content-Disposition")) ?? fallbackName;
-    saveBlob(await response.blob(), name);
+    saveBlob(blob, name);
     return name;
 }
 
