@@ -60,10 +60,10 @@ public sealed partial class CompiledSourceTests
             "#line 1 \"x.cs\"",
             "\t #line 1 \"x.cs\"",
             "# \t line 1 \"x.cs\"",
-            " #　line 1 \"x.cs\"",
+            "\u00A0#\u3000line 1 \"x.cs\"",
             "\v\f#line 1 \"x.cs\"",
             "\u001A#line 1 \"x.cs\"",
-            "﻿#line 1 \"x.cs\"",
+            "\uFEFF#line 1 \"x.cs\"",
             "#line (1,1)-(2,2) \"x.cs\"",
             "#line hidden",
             "#pragma checksum \"x.cs\" \"{8829d00f-11b8-4213-878b-770e8597ac16}\" \"00\"",
@@ -71,7 +71,7 @@ public sealed partial class CompiledSourceTests
             "#:property PathMap=a=b",
             "#",
         ];
-        string[] starts = [string.Empty, "class A { }\n", "class A { }\r\n", "class A { }\r", "class A { }\u0085", "class A { } ", "class A { } "];
+        string[] starts = [string.Empty, "class A { }\n", "class A { }\r\n", "class A { }\r", "class A { }\u0085", "class A { }\u2028", "class A { }\u2029"];
 
         foreach (var source in directives.SelectMany(d => starts.Select(s => $"{s}{d}\nclass B {{ }}\n")))
         {
@@ -96,7 +96,7 @@ public sealed partial class CompiledSourceTests
 
         Assert.Empty(SourceProblems(Utf8.GetBytes(Harmless)));
         Assert.Single(SourceProblems(Utf8.GetBytes("#pragma warnings")));
-        Assert.Single(SourceProblems(Encoding.Unicode.GetBytes("﻿#line 1 \"x.cs\"")));
+        Assert.Single(SourceProblems(Encoding.Unicode.GetBytes("\uFEFF#line 1 \"x.cs\"")));
         Assert.Contains(SourceProblems(Encoding.Unicode.GetBytes("#line 1 \"x.cs\"")), static p => p.Contains("U+0000", StringComparison.Ordinal));
         Assert.Single(SourceProblems([0xA0, (byte)'#', (byte)'l']));
     }
@@ -193,14 +193,14 @@ public sealed partial class CompiledSourceTests
     /// allows around it — Ctrl+Z and the byte order mark included, as the compiler reads them.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"(?:^|[\r\n\u0085  ])[\p{Zs}\t\v\f﻿\u001A]*#[\p{Zs}\t\v\f﻿\u001A]*(?<directive>[^\r\n\u0085  ]*)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^|[\r\n\u0085\u2028\u2029])[\p{Zs}\t\v\f\uFEFF\u001A]*#[\p{Zs}\t\v\f\uFEFF\u001A]*(?<directive>[^\r\n\u0085\u2028\u2029]*)", RegexOptions.CultureInvariant)]
     private static partial Regex DirectivePattern();
 
     /// <summary>
     /// The directives that change no document.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^(?:if|elif|else|endif|define|undef|region|endregion|nullable|error|warning|pragma[\p{Zs}\t\v\f﻿\u001A]+warning)(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:if|elif|else|endif|define|undef|region|endregion|nullable|error|warning|pragma[\p{Zs}\t\v\f\uFEFF\u001A]+warning)(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant)]
     private static partial Regex HarmlessPattern();
 
     /// <summary>
