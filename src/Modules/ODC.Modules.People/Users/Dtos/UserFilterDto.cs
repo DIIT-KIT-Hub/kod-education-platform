@@ -3,7 +3,9 @@ using ODC.SharedKernel.Paging;
 namespace ODC.Modules.People.Users.Dtos;
 
 /// <summary>
-/// Paging and filter parameters of the user grid (also the filters of the export).
+/// Paging and filter parameters of the user grid (also the filters of the export), bound from the query string. The
+/// taxpayer number is no part of them: an address is logged by every proxy, so a search by the number is a POST that
+/// carries it in its body (review R2-Z01).
 /// </summary>
 public record UserFilterDto : PageRequest
 {
@@ -21,11 +23,4 @@ public record UserFilterDto : PageRequest
     /// Gets the role filter.
     /// </summary>
     public Guid? RoleId { get; init; }
-
-    /// <summary>
-    /// Gets the exact taxpayer number filter (РНОКПП, ten digits): the accounts holding it, confirmed or not. Only a
-    /// platform administrator may use it (review R2-V03: they resolve who holds a number; an organization's administrator
-    /// would learn which of their people hold a number they may not see).
-    /// </summary>
-    public string? TaxNumber { get; init => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
 }

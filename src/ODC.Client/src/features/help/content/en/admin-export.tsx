@@ -10,7 +10,8 @@ export function Content() {
             <ul>
                 <li>
                     In the user list, the <Ui>XLSX</Ui> / <Ui>CSV</Ui> buttons export users{" "}
-                    <strong>with the current filters applied</strong> (search, status, unit, role).
+                    <strong>with the current filters applied</strong> (search, status, unit, role; for an administrator of all
+                    organizations, the taxpayer number too).
                 </li>
                 <li>
                     The “Export” card on the import page exports <strong>all</strong> users of your organizations.

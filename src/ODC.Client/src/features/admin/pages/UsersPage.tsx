@@ -1,10 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { apiUrl } from "@/shared/api/organization";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowRight, Ban, MailQuestion, Timer, Upload, UserPlus, Users } from "lucide-react";
 import { Link } from "react-router";
-import type { SpreadsheetFormat, UserListItemDto, UserStatusFilter } from "@/shared/api/schema";
+import type { UserListItemDto, UserStatusFilter } from "@/shared/api/schema";
 import { userStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -26,28 +25,6 @@ import styles from "./admin.module.css";
 const statuses = Object.keys(userStatusNames) as UserStatusFilter[];
 
 /**
- * The address of the user export with the current filters.
- * @param filters The filters.
- * @param format The file format.
- * @returns The address.
- */
-function exportHref(filters: UserFilters, format: SpreadsheetFormat): string {
-    const query = new URLSearchParams({ format, Status: filters.status });
-    for (const [name, value] of [
-        ["Search", filters.search],
-        ["UnitId", filters.unitId],
-        ["RoleId", filters.roleId],
-        ["TaxNumber", filters.taxNumber],
-    ] as const) {
-        if (value) {
-            query.set(name, value);
-        }
-    }
-
-    return apiUrl(`/api/v1/user-exports?${query.toString()}`);
-}
-
-/**
  * Whether a typed text is a whole taxpayer number (ten digits): only then is the list filtered by it.
  * @param text The text.
  * @returns Whether it is.
@@ -59,7 +36,7 @@ function isTaxNumber(text: string): boolean {
 /**
  * The user accounts: search, status, unit and role filters, export; a platform administrator also finds the accounts
  * holding a taxpayer number (review R2-V03: two accounts with one number are resolved there). The number stays out of
- * the address bar, so it is kept in no browser history.
+ * the address bar, so it is kept in no browser history, and out of the requests' addresses (review R2-Z01).
  * @returns The page.
  */
 export function UsersPage() {
@@ -78,6 +55,18 @@ export function UsersPage() {
     const users = useQuery(userListQuery(filters));
     const units = useQuery(userUnitsQuery(false));
     const roles = useQuery(userRolesQuery);
+
+    /**
+     * Keeps the typed taxpayer number; a list it filters anew (or no longer) starts from its first page, like one of any
+     * other filter (review R6-Z02).
+     * @param text The typed text.
+     */
+    function searchTaxNumber(text: string): void {
+        setTaxNumber(text);
+        if ((isTaxNumber(text) ? text : undefined) !== filters.taxNumber) {
+            setFilter("page", undefined);
+        }
+    }
 
     const columns: GridColumn<UserListItemDto>[] = [
         {
@@ -168,9 +157,7 @@ export function UsersPage() {
                 breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Користувачі` }]}
                 actions={
                     <>
-                        {hasPermission(user, Permissions.usersExport) && (
-                            <UserExportButtons href={(format) => exportHref(filters, format)} />
-                        )}
+                        {hasPermission(user, Permissions.usersExport) && <UserExportButtons filters={filters} />}
                         {hasPermission(user, Permissions.usersImport) && (
                             <ButtonLink to="/admin/users/import" variant="secondary" icon={Upload}>
                                 {t`Імпорт`}
@@ -189,7 +176,7 @@ export function UsersPage() {
                 <SearchInput value={list.search ?? ""} placeholder={t`ПІБ або e-mail`} onSearch={(value) => setFilter("search", value)} />
                 {platform && (
                     <div className={styles.filter}>
-                        <SearchInput value={taxNumber} placeholder={t`РНОКПП (10 цифр)`} onSearch={setTaxNumber} />
+                        <SearchInput value={taxNumber} placeholder={t`РНОКПП (10 цифр)`} onSearch={searchTaxNumber} />
                     </div>
                 )}
                 <div className={styles.filter}>

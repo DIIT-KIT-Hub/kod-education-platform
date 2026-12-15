@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
@@ -39,7 +40,7 @@ public sealed class ListUsersQueryTests : IClassFixture<PostgresDatabase>, IDisp
     {
         _sql.Clear();
 
-        var result = await _world.As(_world.Admin).SendAsync(new ListUsersQuery { PageSize = 100 });
+        var result = await _world.As(_world.Admin).SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }));
 
         Assert.Equal(8, result.Ok().Items.Count);
         var members = _sql.Commands.Where(static c => c.Contains("FROM members", StringComparison.Ordinal)).ToList();
@@ -55,7 +56,7 @@ public sealed class ListUsersQueryTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task The_shown_position_is_the_primary_one_and_a_person_without_one_shows_none()
     {
-        var items = (await _world.As(_world.Admin).SendAsync(new ListUsersQuery { PageSize = 100 })).Ok().Items;
+        var items = (await _world.As(_world.Admin).SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }))).Ok().Items;
 
         Assert.Equal(_world.BProj.Name, items.Single(u => u.Id == _world.Shared.Id).Unit);
         Assert.Equal(_world.AHr.Name, items.Single(u => u.Id == _world.EmployeeA.Id).Unit);

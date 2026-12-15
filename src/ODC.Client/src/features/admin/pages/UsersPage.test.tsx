@@ -69,17 +69,79 @@ describe("UsersPage", () => {
         expect(calls.roles).toHaveLength(1);
     });
 
-    it("lets a platform administrator find the holders of a whole taxpayer number, kept out of the address (review R2-V03)", async () => {
+    it("lets a platform administrator find the holders of a whole taxpayer number, kept out of every address (reviews R2-V03, R2-Z01)", async () => {
         const calls = mockUsers();
-        const page = renderUsers({ user: userWith(Permissions.administrationAll, Permissions.usersView) });
+        const searches = mockApi("post", "/api/v1/users/searches", makePage([makeUserListItem({ fullName: "Власник Номера" })]));
+        const page = renderUsers({
+            user: userWith(Permissions.administrationAll, Permissions.usersView),
+            state: { view: `search=ivan&status=Active&unit=${ids.department}&role=${ids.role}&sortBy=email&descending=true` },
+        });
 
         const field = await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" });
         await page.user.type(field, "12345{Enter}");
-        expect(lastQuery(calls.users).TaxNumber).toBeUndefined();
+        expect(searches).toHaveLength(0);
 
         await page.user.type(field, "67899{Enter}");
-        await waitFor(() => expect(lastQuery(calls.users).TaxNumber).toBe("1234567899"));
-        expect(page.router.state.location.search).not.toContain("1234567899");
+        expect(await screen.findByRole("link", { name: "Власник Номера" })).toBeInTheDocument();
+        expect(searches.at(-1)?.body).toEqual({
+            taxNumber: "1234567899",
+            search: "ivan",
+            status: "Active",
+            unitId: ids.department,
+            roleId: ids.role,
+            page: 1,
+            pageSize: 20,
+            sortBy: "email",
+            descending: true,
+        });
+        expect(searches.at(-1)?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+
+        // The number is in no address: not of the requests, not of the page or its history entry.
+        expect([...searches, ...calls.users].every((call) => !call.query.toString().includes("1234567899"))).toBe(true);
+        expect(JSON.stringify(page.router.state.location)).not.toContain("1234567899");
+    });
+
+    it("starts the list anew from its first page when the taxpayer number filter changes (review R6-Z02)", async () => {
+        const calls = mockUsers(makePage([makeUserListItem()], { page: 2, totalCount: 45 }));
+        const searches = mockApi("post", "/api/v1/users/searches", makePage([makeUserListItem({ fullName: "Власник Номера" })]));
+        const page = renderUsers({
+            user: userWith(Permissions.administrationAll, Permissions.usersView),
+            state: { view: "page=2" },
+        });
+        await waitFor(() => expect(lastQuery(calls.users).Page).toBe("2"));
+
+        // A part of a number filters nothing yet, so the page stays.
+        const field = await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" });
+        await page.user.type(field, "12345{Enter}");
+        expect(viewOf(page.router).get("page")).toBe("2");
+
+        await page.user.type(field, "67899{Enter}");
+        await waitFor(() => expect(searches.at(-1)?.body).toMatchObject({ taxNumber: "1234567899", page: 1 }));
+        expect(viewOf(page.router).has("page")).toBe(false);
+    });
+
+    it("exports the holders of a taxpayer number with a POST, the number only in its body (review R2-Z01)", async () => {
+        mockUsers();
+        mockApi("post", "/api/v1/users/searches", makePage([makeUserListItem({ fullName: "Власник Номера" })]));
+        const saved = captureDownloads();
+        const byAddress = mockApi("get", "/api/v1/user-exports", () => file("users.csv"));
+        const exports = mockApi("post", "/api/v1/user-exports", () => file("users-20261109-1000.csv"));
+        const { user } = renderUsers({
+            user: userWith(Permissions.administrationAll, Permissions.usersView, Permissions.usersExport),
+            state: { view: "status=Blocked" },
+        });
+
+        await user.type(await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" }), "1234567899{Enter}");
+        await screen.findByRole("link", { name: "Власник Номера" });
+        await user.click(screen.getByRole("button", { name: "CSV" }));
+
+        expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
+        expect(exports.map(({ body }) => body)).toEqual([
+            { taxNumber: "1234567899", format: "Csv", search: null, status: "Blocked", unitId: null, roleId: null },
+        ]);
+        expect(exports[0]?.query.size).toBe(0);
+        expect(byAddress).toHaveLength(0);
+        expect(saved.map(({ name }) => name)).toEqual(["users-20261109-1000.csv"]);
     });
 
     it("offers no taxpayer number filter to an organization's administrator", async () => {

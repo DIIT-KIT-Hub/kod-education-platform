@@ -35,7 +35,7 @@ internal sealed class ExportUsersHandler(
     public async Task<Result<DownloadableFile>> HandleAsync(ExportUsersQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (directory.CheckFilter(request.Filter) is { } refused)
+        if (directory.CheckTaxNumberFilter(request.TaxNumber) is { } refused)
         {
             return refused;
         }
@@ -43,7 +43,7 @@ internal sealed class ExportUsersHandler(
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Export, cancellationToken);
         var all = scope.IsCabinetWide;
         var units = UserDirectory.ScopeUnits(scope);
-        var filtered = await directory.FilterAsync(UserDirectory.InScope(db.Members.AsNoTracking(), scope), request.Filter, cancellationToken);
+        var filtered = await directory.FilterAsync(UserDirectory.InScope(db.Members.AsNoTracking(), scope), request.Filter, request.TaxNumber, cancellationToken);
         var roles = await catalog.GetRolesAsync(cancellationToken);
         var users = await filtered
             .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)

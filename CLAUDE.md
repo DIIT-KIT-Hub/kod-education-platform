@@ -1112,13 +1112,20 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   each number once per revision, nothing outside the table, no entry to an older definition, nothing freed, no number
   in use defined again under another generation — a number the signed version freed included: the generation of its
   last definition, review R6-Y02 —; names `#xx` decoded, a key twice in one dictionary refused; a number a section of
-  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row of
-  generation 0 and keeps the object, and though a row of a higher generation or a cross-reference stream's free entry
-  frees it there, the cabinet keeps it in all three cases —, so the update defining it again changes that object and
+  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row,
+  whatever its generation, and keeps the object (review R6-Z05), and though a cross-reference stream's free entry
+  frees it there, the cabinet keeps it in both cases —, so the update defining it again changes that object and
   is compared with it, never added as new, and its references count wherever the references of the file do
   (`PdfFile.EverUsed` / `LastDefinition` / `LastEntry`, reviews R3-X01, R6-Y01); a hybrid file's number free in its table and in use in
   its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
-  refused as read two ways), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
+  refused as read two ways; and nothing, in the signed version or after it, that sends pdf.js to give up the
+  cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object
+  (review R6-Z01): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
+  use, object 0 is never in use, a table's subsection beginning at 1 does not begin with a free row before one in use,
+  a hybrid file's `/XRefStm` names no other `/Prev` than its table, an object stream holds every number only where its
+  entry says, no object of the update stands at an offset that is an object stream's number, and a stream has neither
+  `/F` nor `/DP`: `PdfFile.CheckGeneration`, `CheckHeld`, `PdfUpdate.CheckReferences`, `PdfStreams.Decode`,
+  `PdfXrefSection`), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
   signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
   object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
@@ -1194,9 +1201,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
   — only for an address its owner proved (`EmailConfirmed`, else 409 `email_unconfirmed` and the wizard's key step points
   to the profile's confirmation; review R2-Y01: an administrator could put another person's address on a stooge
-  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
-  number, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
-  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` —, the
+  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v3`, of the account, its e-mail, the
+  number, the cabinet's address, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
+  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` as it was
+  at the issue (the token carries it, at most `EmailOptions.SiteUrlMaxLength` bytes, so a setting changed or differing
+  between servers before the confirmation rebuilds the same bytes: review R2-X04) —, the
   number, the account's e-mail and identifier, the nonce and the time in UTC, and saying it signs no document; reviews
   R2-W02, R3-W06, R6-W01) → the wizard shows the statement whole (`TaxNumberStatement`; only text that encodes back
   to the very bytes: `statementText`) and the owner, after ticking that they read it and pressing «Підписати заяву»,
@@ -1221,7 +1230,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   import must not make the save unbounded) (`IEmailOutbox.Enqueue`, written by the same save; it names neither the
   confirming account nor the number, nor an organization or a time); the audit entry counts the holders and names the
   accounts told. A platform administrator (`administration.all`) resolves a shared number (review R2-V03): the users
-  list filters by the exact number (`UserFilterDto.TaxNumber`, refused to anyone else), the card lists the other
+  list and its export filter by the exact number, refused to anyone else and sent only in the body of a POST
+  (`POST /api/v1/users/searches`, `POST /api/v1/user-exports`; the GETs know no number, so no proxy's log keeps it: review
+  R2-Z01), the card lists the other
   holders (`UserDetailsDto.TaxNumberHolders`) and the signed statements are read and their signatures downloaded at
   `GET /api/v1/signing/tax-number-evidence/{userId}` and `…/{id}/signature`, each reading audited as
   `signing.tax-number-evidence-read`; their refusal of a taken number names the account holding it. The card shows
@@ -1326,9 +1337,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
   another, each built once per reading: R3-V01). A number a newer section frees while an older one defines it (an
   incremental save of Acrobat frees deleted objects) is free and stays readable, but its newest definition in use is
-  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row of
-  generation 0, so for it that definition stands (a row of a higher generation and a cross-reference stream's free
-  entry do free it there; the reading keeps it in all three cases), and a definition of the number after the newest
+  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row,
+  whatever its generation (review R6-Z05), so for it that definition stands (a cross-reference stream's free entry does
+  free it there; the reading keeps it in both cases), and a definition of the number after the newest
   signature is a change of that object, compared with it, never a new object (whatever the generation of the free
   row; review R3-X01), written only under the generation of that last definition (review R6-Y02); the references of
   the file and the objects laid beside one another take that last definition too, opening its object stream when it

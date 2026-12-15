@@ -1,9 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatDateTime } from "@/shared/i18n/format";
 import { Permissions } from "@/shared/session/session";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import {
     answerConfirm,
     choose,
@@ -355,6 +355,81 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.getByText("CN=Test CA")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Завантажити підпис (.p7s)" })).toBeInTheDocument();
         expect(evidence).toHaveLength(1);
+    });
+
+    it("reads the signed statements anew whenever the administrator asks, and never by itself (review R6-Z08)", async () => {
+        const bound = {
+            taxNumber: "1234567899",
+            taxNumberConfirmed: true,
+            taxNumberConfirmedAt: "2026-12-01T09:00:00Z",
+            canReadTaxNumberEvidence: true,
+            taxNumberHolders: [],
+        };
+        let details = makeUserDetails(bound);
+        let statement = "Перша заява.";
+        const evidence = mockApi("get", "/api/v1/signing/tax-number-evidence/{userId}", () =>
+            json([
+                {
+                    id: "e-1",
+                    confirmedAt: bound.taxNumberConfirmedAt,
+                    certificateIssuer: "CN=CA",
+                    certificateSerialNumber: "0A",
+                    statement,
+                },
+            ]),
+        );
+        const cards = mockApi("get", "/api/v1/users/{id}", () => json(details));
+        mockChoices();
+        const url = `/admin/users/${details.id}`;
+        const page = renderPage(<UserEditorPage />, { path: "/admin/users/:id", url, user: userWith(...Object.values(Permissions)) });
+        const button = { name: "Показати підписані заяви" };
+
+        await page.user.click(await screen.findByRole("button", button));
+        expect(await screen.findByText("Перша заява.")).toBeInTheDocument();
+
+        // A save loads every administration query again; the statements, whose reading is audited, are not among them.
+        await act(() => page.queryClient.invalidateQueries({ queryKey: ["admin"] }));
+        expect(cards.length).toBeGreaterThan(1);
+        expect(screen.getByText("Перша заява.")).toBeInTheDocument();
+        expect(evidence).toHaveLength(1);
+
+        // The binding on the card changed: the statements read before no longer tell the current state.
+        statement = "Друга заява.";
+        details = makeUserDetails({ ...bound, taxNumberConfirmedAt: "2026-12-02T10:00:00Z" });
+        await act(() => page.queryClient.invalidateQueries({ queryKey: ["admin"] }));
+        expect(await screen.findByRole("button", button)).toBeInTheDocument();
+        expect(screen.queryByText("Перша заява.")).not.toBeInTheDocument();
+        expect(evidence).toHaveLength(1);
+        await page.user.click(screen.getByRole("button", button));
+        expect(await screen.findByText("Друга заява.")).toBeInTheDocument();
+        expect(evidence).toHaveLength(2);
+
+        // The card opened again shows nothing read before, and reads only when asked.
+        await act(() => page.router.navigate("/admin/users"));
+        statement = "Третя заява.";
+        await act(() => page.router.navigate(url));
+        await screen.findByRole("button", button);
+        expect(screen.queryByText("Друга заява.")).not.toBeInTheDocument();
+        expect(evidence).toHaveLength(2);
+        await page.user.click(screen.getByRole("button", button));
+        expect(await screen.findByText("Третя заява.")).toBeInTheDocument();
+        expect(evidence).toHaveLength(3);
+    });
+
+    it("offers to read the signed statements again after a failed reading", async () => {
+        let fails = true;
+        const evidence = mockApi("get", "/api/v1/signing/tax-number-evidence/{userId}", () =>
+            fails ? problem(500, "error", "Заяви не прочитано.") : json([]),
+        );
+        const page = renderExisting(makeUserDetails({ taxNumberConfirmed: false, taxNumberHolders: [], canReadTaxNumberEvidence: true }));
+
+        await page.user.click(await screen.findByRole("button", { name: "Показати підписані заяви" }));
+        await findToast("Заяви не прочитано.");
+        fails = false;
+        await page.user.click(await screen.findByRole("button", { name: "Показати підписані заяви" }));
+
+        expect(await screen.findByText("Підписаних заяв немає.")).toBeInTheDocument();
+        expect(evidence).toHaveLength(2);
     });
 
     it("hides the security actions from someone without the security permission", async () => {
