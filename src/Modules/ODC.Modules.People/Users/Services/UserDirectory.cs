@@ -754,6 +754,20 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
+    /// Queues the notice to the owner that the authenticator is being reset (when e-mail is configured; review R1-X02),
+    /// like <see cref="QueuePasswordResetNotice"/>: before the first save of the reset, for a blocked account too.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    public void QueueAuthenticatorResetNotice(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (outbox.IsEnabled)
+        {
+            outbox.Enqueue(AccountEmails.AuthenticatorReset(user, emailOptions.Value.SiteUrl));
+        }
+    }
+
+    /// <summary>
     /// Queues the notice to the former address that an administrator changed the e-mail of the account (review R4-Q03):
     /// call it before the save of the change, which writes the notice with it. Only an address the owner proved (the
     /// activation confirms it) learns the person and the new address; one nobody proved gets a notice that names neither

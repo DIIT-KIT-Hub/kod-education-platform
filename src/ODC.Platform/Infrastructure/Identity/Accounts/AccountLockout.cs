@@ -188,7 +188,15 @@ public sealed class AccountLockout(
             return await ClaimNoticeAsync(user, reservation.Failures, until, cancellationToken);
         }
 
-        return await ModelRules.InTransactionAsync(db, ct => ClaimNoticeAsync(user, reservation.Failures, until, ct), cancellationToken);
+        return await ModelRules.InTransactionAsync(
+            db,
+            ct =>
+            {
+                // An attempt the execution strategy repeats queues its e-mail anew: the failed one's must not go as well.
+                outbox.Discard();
+                return ClaimNoticeAsync(user, reservation.Failures, until, ct);
+            },
+            cancellationToken);
     }
 
     /// <summary>

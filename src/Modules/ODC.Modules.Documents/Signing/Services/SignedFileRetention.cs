@@ -82,7 +82,9 @@ internal sealed class SignedFileRetention(
             db,
             async ct =>
             {
+                // An attempt the execution strategy repeats adds its entries anew (review R2-Z02).
                 keys.Clear();
+                audit.Discard();
                 if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockKey}) AS \"Value\"").SingleAsync(ct))
                 {
                     return 0;

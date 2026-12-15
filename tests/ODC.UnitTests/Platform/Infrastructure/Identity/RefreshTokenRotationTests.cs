@@ -56,7 +56,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
             .BuildServiceProvider();
         using (var master = new MasterDbContext(database.MasterOptions))
         {
-            var user = new User($"{Guid.NewGuid():N}@example.com", "Тестенко", "Тест", null);
+            var user = new User($"{Guid.NewGuid():N}@example.com", "Тестенко", "Тест", null) { SecurityStamp = Stamp, PasswordHash = "hash" };
             master.Users.Add(user);
             master.SaveChanges();
             _userId = user.Id;
@@ -188,7 +188,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
-    public async Task Sign_out_revokes_the_family_and_a_rebind_follows_the_new_stamp()
+    public async Task Sign_out_revokes_the_family_and_a_rebind_follows_the_requests_own_stamp()
     {
         var signedOut = await SignInAsync();
         await _store.RevokeAsync(signedOut.Token!, CancellationToken.None);
@@ -199,17 +199,113 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.True(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
 
         // The password changed in this browser: the family follows the new stamp, the old stamp no longer matches.
-        Assert.NotNull(await _store.BindToCurrentStampAsync(id, _userId, "STAMP-2", CancellationToken.None));
+        Assert.Equal(Stamp, await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
+        await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
+        Assert.Null(await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
+        Assert.Equal(id, (await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None))?.SignIn?.Id);
+        Assert.Equal("STAMP-2", await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
         Assert.True(await _store.IsAliveAsync(id, _userId, "STAMP-2", CancellationToken.None));
         Assert.False(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
         Assert.False(await _store.IsAliveAsync(id, Guid.CreateVersion7(), "STAMP-2", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task A_family_begins_only_under_the_accounts_current_stamp()
+    {
+        // Review R1-Z01: the last gap of the sign-in, between its final check and the insert of the family.
+        await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
+        Assert.Null(await TrySignInAsync());
+
+        await ChangeAsync(static user => (user.SecurityStamp, user.PasswordHash) = (Stamp, null));
+        Assert.Null(await TrySignInAsync());
+
+        await ChangeAsync(static user =>
+        {
+            user.PasswordHash = "hash";
+            user.SetActive(false);
+        });
+        Assert.Null(await TrySignInAsync());
+        Assert.Equal(0, await FamiliesAsync());
+
+        await ChangeAsync(static user => user.SetActive(true));
+        Assert.NotNull(await TrySignInAsync());
+        Assert.Equal(1, await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task A_family_waits_for_an_administrators_change_under_way_and_does_not_begin_after_it()
+    {
+        // The change holds the row of the account: the sign-in decides only once it is committed.
+        await using var scope = _services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        await using var transaction = await master.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await master.Users.Where(u => u.Id == _userId).ExecuteUpdateAsync(static s => s.SetProperty(static u => u.SecurityStamp, "STAMP-2"), TestContext.Current.CancellationToken);
+
+        var signIn = TrySignInAsync();
+        await Assert.ThrowsAsync<TimeoutException>(() => signIn.WaitAsync(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken));
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(await signIn);
+        Assert.Equal(0, await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task A_family_is_bound_again_only_from_the_stamp_the_request_was_authenticated_under()
+    {
+        // Review R1-Z01: the family was bound to whatever stamp the account had.
+        var id = (await SignInAsync()).SignIn!.Id;
+
+        // An administrator's stamp is on the account, the request knows an older one of its own.
+        await ChangeAsync(static user => user.SecurityStamp = "ADMINISTRATOR");
+        Assert.Null(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
+        Assert.Null(await _store.RebindAsync(id, _userId, "ADMINISTRATOR", "ADMINISTRATOR", CancellationToken.None));
+
+        // Another request of the browser bound the family to its own change meanwhile.
+        await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
+        Assert.NotNull(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
+        Assert.Null(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
+
+        // A blocked account and one whose password was reset continue nothing.
+        await ChangeAsync(static user => user.SetActive(false));
+        Assert.Null(await _store.RebindAsync(id, _userId, "STAMP-2", "STAMP-2", CancellationToken.None));
+        await ChangeAsync(static user =>
+        {
+            user.SetActive(true);
+            user.PasswordHash = null;
+        });
+        Assert.Null(await _store.RebindAsync(id, _userId, "STAMP-2", "STAMP-2", CancellationToken.None));
+        Assert.True(await _store.IsAliveAsync(id, _userId, "STAMP-2", CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Signs the test user in under the first stamp.
+    /// </summary>
+    /// <returns>The first refresh token, or <see langword="null"/> when the store refused.</returns>
+    private Task<RefreshResult?> TrySignInAsync() => _store.CreateAsync(_userId, Stamp, "mfa", isPersistent: false, "127.0.0.1", "tests", CancellationToken.None);
+
     /// <summary>
     /// Signs the test user in.
     /// </summary>
     /// <returns>The first refresh token.</returns>
-    private Task<RefreshResult> SignInAsync() => _store.CreateAsync(_userId, Stamp, "mfa", isPersistent: false, "127.0.0.1", "tests", CancellationToken.None);
+    private async Task<RefreshResult> SignInAsync()
+    {
+        var result = await TrySignInAsync();
+        Assert.NotNull(result);
+        return result;
+    }
+
+    /// <summary>
+    /// Changes the account and saves it.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <returns>A task.</returns>
+    private async Task ChangeAsync(Action<User> change)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        change(await master.Users.SingleAsync(u => u.Id == _userId, TestContext.Current.CancellationToken));
+        await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
 
     /// <summary>
     /// Presents a refresh token.

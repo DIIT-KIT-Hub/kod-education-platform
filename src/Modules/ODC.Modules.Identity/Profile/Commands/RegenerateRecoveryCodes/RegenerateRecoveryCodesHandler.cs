@@ -38,7 +38,9 @@ internal sealed class RegenerateRecoveryCodesHandler(ProfileAccount account, IId
         }
 
         var codes = await identity.GenerateRecoveryCodesAsync(user);
-        await audit.WriteAsync(AuditActions.RecoveryCodesGenerated, user.Id, user.FullName, null, cancellationToken);
+
+        // Not the request's token: the codes are replaced, a cancelled request must not leave that unaudited.
+        await audit.WriteAsync(AuditActions.RecoveryCodesGenerated, user.Id, user.FullName, null, CancellationToken.None);
         return Result<IReadOnlyList<string>>.Success(codes);
     }
 }

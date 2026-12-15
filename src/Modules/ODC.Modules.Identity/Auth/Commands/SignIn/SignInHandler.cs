@@ -118,7 +118,7 @@ internal sealed class SignInHandler(
 
         if (result.IsNotAllowed)
         {
-            // A blocked account: say so only to someone who knows the password, and never while it is locked out (no
+            // A blocked account (or one that awaits its activation, which no password opens): say so only to someone who knows the password, and never while it is locked out (no
             // oracle); wrong guesses count like the others.
             if (await userManager.IsLockedOutAsync(user))
             {
@@ -134,11 +134,11 @@ internal sealed class SignInHandler(
                 return Error.Validation(Texts.T("Обліковий запис заблоковано. Зверніться до адміністратора."));
             }
 
-            await CountWrongPasswordAsync(user, reservation, "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
+            await CountWrongPasswordAsync(user, reservation, user.IsActive ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
             return Error.Validation(SignInFlow.GenericError);
         }
 
-        await CountWrongPasswordAsync(user, reservation, user.AwaitsActivation ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль", cancellationToken);
+        await CountWrongPasswordAsync(user, reservation, "Неправильний пароль", cancellationToken);
         return Error.Validation(SignInFlow.GenericError);
     }
 

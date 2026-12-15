@@ -47,7 +47,8 @@ export function Content() {
                             ODC password has been reset” and sets a new password through the activation (email → code → password → code from
                             the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
                             administrator never sees the new password. “The password has been reset. The user will get an e-mail with
-                            instructions.”
+                            instructions.” The owner of a blocked account is only told: the activation does not work until the account is
+                            unblocked.
                         </td>
                         <td>The user forgot their password.</td>
                     </tr>
@@ -56,7 +57,7 @@ export function Content() {
                         <td>Account security</td>
                         <td>
                             2FA is turned off, recovery codes are revoked, the sign-ins on all devices end within a few minutes. On next
-                            sign-in the user sets up a new phone. “Authenticator reset.”
+                            sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset.”
                         </td>
                         <td>The user changed or lost their phone.</td>
                     </tr>

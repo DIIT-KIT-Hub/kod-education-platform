@@ -2,6 +2,7 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
 
@@ -10,11 +11,10 @@ namespace ODC.Modules.People.Users.Commands.RevokeUserSessions;
 /// <summary>
 /// Changes the security stamp and unlocks the account.
 /// </summary>
-/// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class RevokeUserSessionsHandler(ICurrentUser currentUser, IIdentityService identity, UserDirectory directory, IAuditLogger audit)
+internal sealed class RevokeUserSessionsHandler(IIdentityService identity, UserDirectory directory, IAuditLogger audit)
     : IRequestHandler<RevokeUserSessionsCommand, Result>
 {
     /// <inheritdoc />
@@ -27,9 +27,11 @@ internal sealed class RevokeUserSessionsHandler(ICurrentUser currentUser, IIdent
             return user.Error;
         }
 
+        // The entry goes into the save that ends the sessions (review R4-W05); the unlock after it is audited by its own
+        // save (a further step of the same action).
+        audit.Add(AuditActions.SessionRevoked, nameof(User), user.Value.Id.ToString(), $"Завершено всі входи {user.Value.Email}", AuditTrail.Platform);
         await identity.InvalidateSessionsAsync(user.Value);
         await identity.UnlockAsync(user.Value);
-        await audit.WriteAsync(AuditActions.SessionRevoked, currentUser.Id, currentUser.DisplayName, $"Завершено всі входи {user.Value.Email}", cancellationToken);
         return Result.Success();
     }
 }

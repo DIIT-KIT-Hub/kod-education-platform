@@ -20,6 +20,11 @@ internal sealed class UpdateProfileEndpoint : IEndpoint
     /// <summary>
     /// Updates the contact phone number and, for users who administer their whole account, the name and the e-mail.
     /// </summary>
+    /// <remarks>
+    /// Safe to continue this browser's sign-in (review R1-Z01): the profile changes no security stamp, so the family is
+    /// renewed only under the very stamp the request was authenticated under; a sign-in an administrator ended meanwhile
+    /// is not continued (<c>JwtAuthenticationHandler</c>).
+    /// </remarks>
     /// <param name="changes">The changes.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="principal">The signed-in user.</param>

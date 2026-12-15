@@ -123,7 +123,9 @@ internal sealed class SignInFlow(
     {
         var context = signInManager.Context;
         var pending = await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
-        if (JwtTokenService.ReadPendingToken(pending.Principal?.Identity as ClaimsIdentity) is not { } token || await GetPendingUserAsync() is not { } user)
+        if (JwtTokenService.ReadPendingToken(pending.Principal?.Identity as ClaimsIdentity) is not { } token
+            || await GetPendingUserAsync() is not { SecurityStamp: { } stamp } user
+            || pending.Principal!.FindFirstValue(AppClaimTypes.PendingStamp) != JwtTokenService.StampFingerprint(stamp))
         {
             return NoPendingSignIn();
         }
@@ -132,7 +134,7 @@ internal sealed class SignInFlow(
         {
             case TwoFactorHold.Held:
                 TwoFactorRedemptions.Require(context);
-                return new PendingSecondFactor(user, token);
+                return new PendingSecondFactor(user, token, stamp);
             case TwoFactorHold.Busy:
                 return Busy();
             default:
@@ -155,6 +157,22 @@ internal sealed class SignInFlow(
     }
 
     /// <summary>
+    /// Whether a held pending sign-in still stands on the account as the request knows it now: the account may sign in
+    /// (active, with a password) and still has the security stamp the sign-in is bound to. Asked after everything that may
+    /// have read the account again — a lost race, an attempt that found the account changed —, because the account read
+    /// again carries the new stamp of whoever changed it: an administrator who reset the password or ended the sessions
+    /// ended this sign-in too (review R1-Z01: the request took the new stamp for its own and issued a session that survived
+    /// the reset).
+    /// </summary>
+    /// <param name="pending">The held sign-in.</param>
+    /// <returns><see langword="true"/> while it stands.</returns>
+    public async Task<bool> StandsAsync(PendingSecondFactor pending)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+        return pending.User.SecurityStamp == pending.Stamp && await signInManager.CanSignInAsync(pending.User);
+    }
+
+    /// <summary>
     /// Checks the second factor of a held pending sign-in against the account's limit of wrong codes (review R1-Q01): the
     /// attempt is counted on the account in the database before the code is checked, refused while the account is
     /// locked out, and taken back when the code is right. The count belongs to the account, not to the pending sign-in:
@@ -164,16 +182,19 @@ internal sealed class SignInFlow(
     /// When the reservation finds the account changed since the request read it (an administrator blocked it, reset its
     /// password or ended its sessions meanwhile: <see cref="LockoutReservation.Current"/>), the account is read again
     /// before the code is checked (review R1-Y01), so the code and the sign-in are decided on the account as it is, and
-    /// no save of the request writes the state it read over the change.
+    /// no save of the request writes the state it read over the change. A pending sign-in such a change ended is over
+    /// (<see cref="StandsAsync"/>, review R1-Z01): asked before the code is checked and again after, since the check itself
+    /// saves the account and may read it again.
     /// </summary>
-    /// <param name="user">The pending user.</param>
+    /// <param name="pending">The held sign-in.</param>
     /// <param name="verify">Checks the code (without counting anything).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    public async Task<SecondFactorOutcome> CheckAsync(User user, Func<Task<bool>> verify, CancellationToken cancellationToken)
+    public async Task<SecondFactorOutcome> CheckAsync(PendingSecondFactor pending, Func<Task<bool>> verify, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(pending);
         ArgumentNullException.ThrowIfNull(verify);
+        var user = pending.User;
         var reservation = await lockout.ReserveAsync(user, cancellationToken);
         if (!reservation.Allowed)
         {
@@ -185,11 +206,15 @@ internal sealed class SignInFlow(
             await saves.RefreshAsync(user, cancellationToken);
         }
 
-        if (await verify())
+        var stands = await StandsAsync(pending);
+        var right = stands && await verify();
+        stands = stands && await StandsAsync(pending);
+        if (right || !stands)
         {
-            // Not the request's token: the code was right, a cancelled request must not leave a failure behind.
+            // Not the request's token: the code was right (or opens nothing any more), a cancelled request must not leave a
+            // failure behind.
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
-            return SecondFactorOutcome.Right;
+            return stands ? SecondFactorOutcome.Right : SecondFactorOutcome.Ended;
         }
 
         if (!reservation.Locks)
@@ -207,25 +232,52 @@ internal sealed class SignInFlow(
     /// redeemed, <see cref="EndPendingAsync"/>), then the session is issued with the multi-factor method and the sign-in
     /// recorded. A request that lost the race to another one (its hold's lease ran out while the other completed the same
     /// sign-in) or whose token expired since the hold issues no session and is told there is no pending sign-in (401
-    /// <c>no_pending_sign_in</c>; review R1-Q05: it answered 500). An account that may no longer sign in — blocked while
-    /// its code was checked, which read the account again (review R1-Y01) — issues no session either.
+    /// <c>no_pending_sign_in</c>; review R1-Q05: it answered 500). A pending sign-in that no longer stands — the account
+    /// blocked, its password reset or its sessions ended while the code was checked, which read the account again (reviews
+    /// R1-Y01, R1-Z01) — issues no session either, and neither does one ended after that last look: the session begins only
+    /// while the account has the stamp of this sign-in (<see cref="IssueAsync"/>).
     /// </summary>
-    /// <param name="user">The pending user.</param>
+    /// <param name="pending">The held sign-in.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
     /// <param name="method">How the user signed in (audit details).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> CompleteAsync(User user, bool rememberMe, string method, CancellationToken cancellationToken)
+    public async Task<Result> CompleteAsync(PendingSecondFactor pending, bool rememberMe, string method, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(user);
-        if (!await signInManager.CanSignInAsync(user) || !await EndPendingAsync())
+        ArgumentNullException.ThrowIfNull(pending);
+        if (!await StandsAsync(pending) || !await EndPendingAsync() || !await IssueAsync(pending, rememberMe))
         {
             return NoPendingSignIn();
         }
 
-        await signInManager.SignInWithClaimsAsync(user, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
-        await RecordSignInAsync(user, method, cancellationToken);
+        await RecordSignInAsync(pending.User, method, cancellationToken);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Issues the session of a completed sign-in with the multi-factor method. The session is bound to the stamp the
+    /// sign-in stands on, and the authentication handler begins it only while the account in the database still has that
+    /// very stamp, is active and has a password (<see cref="SignInRefusedException"/>, review R1-Z01).
+    /// </summary>
+    /// <param name="pending">The held sign-in, its pending step already ended (<see cref="EndPendingAsync"/>).</param>
+    /// <param name="rememberMe">Whether the session outlives the browser.</param>
+    /// <returns><see langword="false"/> when the sign-in was ended meanwhile: nothing was issued.</returns>
+    public async Task<bool> IssueAsync(PendingSecondFactor pending, bool rememberMe)
+    {
+        if (!await StandsAsync(pending))
+        {
+            return false;
+        }
+
+        try
+        {
+            await signInManager.SignInWithClaimsAsync(pending.User, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
+            return true;
+        }
+        catch (SignInRefusedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -277,28 +329,39 @@ internal sealed class SignInFlow(
     /// <summary>
     /// Saves the authenticator key being enrolled to the account (not yet enabled), so its code can be checked. A save that
     /// races a parallel attempt (which changed the account's concurrency stamp) is made again on the account as the
-    /// database holds it (review R1-V04): it never writes a count back.
+    /// database holds it (review R1-V04): it never writes a count back. Every attempt asks again whether this sign-in may
+    /// enroll one: not once another sign-in of the account enrolled its authenticator meanwhile (review R1-Z03: the draft's
+    /// key replaced the enrolled one, and the owner's application showed codes that opened nothing), nor when the pending
+    /// sign-in was ended.
     /// </summary>
-    /// <param name="user">The pending user.</param>
+    /// <param name="pending">The held sign-in.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see langword="false"/> when this pending sign-in has no key (the setup page was not opened).</returns>
-    public async Task<bool> UseAuthenticatorDraftAsync(User user, CancellationToken cancellationToken)
+    /// <returns>The key now on the account, or <see langword="null"/> when this pending sign-in has none (the setup page was
+    /// not opened) or may enroll none any more.</returns>
+    public async Task<string?> UseAuthenticatorDraftAsync(PendingSecondFactor pending, CancellationToken cancellationToken)
     {
-        var pending = await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
-        if (pending.Principal is null || ReadDraft(pending.Principal) is not { } key || userStore is not IUserAuthenticatorKeyStore<User> keys)
+        ArgumentNullException.ThrowIfNull(pending);
+        var user = pending.User;
+        var ticket = await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (ticket.Principal is null || ReadDraft(ticket.Principal) is not { } key || userStore is not IUserAuthenticatorKeyStore<User> keys)
         {
-            return false;
+            return null;
         }
 
         var saved = await saves.SaveAsync(
             user,
             async () =>
             {
+                if (user.TwoFactorEnabled || !await StandsAsync(pending))
+                {
+                    return AccountSaves.Refused;
+                }
+
                 await keys.SetAuthenticatorKeyAsync(user, key, cancellationToken);
                 return await userManager.UpdateAsync(user);
             },
             cancellationToken);
-        return saved.Succeeded;
+        return saved.Succeeded ? key : null;
     }
 
     /// <summary>
@@ -331,7 +394,9 @@ internal sealed class SignInFlow(
             },
             cancellationToken);
         devices.Remember(user.Id);
-        await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, cancellationToken);
+
+        // Not the request's token: the session is issued, a cancelled request must not leave it unaudited.
+        await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, CancellationToken.None);
     }
 
     /// <summary>

@@ -6,7 +6,8 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Platform.Shared.Email;
 
 /// <summary>
-/// E-mails about the account itself: the invitation of a new account, the notice of a password reset, the one-time
+/// E-mails about the account itself: the invitation of a new account, the notices of a password reset and of an
+/// authenticator reset, the one-time
 /// activation code, the code that confirms a changed address, the notice of a changed address, the notice of a lock
 /// after wrong codes and the notice of a taxpayer number another account confirmed. None of them carries a password; the owner chooses one on the activation page.
 /// </summary>
@@ -50,7 +51,8 @@ public static class AccountEmails
     }
 
     /// <summary>
-    /// Builds the notice that an administrator reset the password.
+    /// Builds the notice that an administrator reset the password. A blocked account is told without the call to activate
+    /// it (review R1-X02): its activation sends no code while it is blocked, so the button would lead nowhere.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="siteUrl">The public address of the cabinet.</param>
@@ -58,6 +60,20 @@ public static class AccountEmails
     public static EmailMessage PasswordReset(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
+        if (!user.IsActive)
+        {
+            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+                Texts.T("Пароль до КОД скинуто"),
+                Texts.T("Безпека"),
+                Texts.T("Пароль скинуто"),
+                Texts.T("Адміністратор скинув пароль Вашого облікового запису. Обліковий запис зараз заблоковано, увійти не можна."),
+                [new(Texts.T("Логін"), user.Email!)],
+                null,
+                null,
+                null,
+                Texts.T("Якщо Ви цього не очікували, зверніться до адміністратора."))));
+        }
+
         return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
             Texts.T("Пароль до КОД скинуто"),
             Texts.T("Безпека"),
@@ -68,6 +84,31 @@ public static class AccountEmails
             Texts.T("Задати новий пароль"),
             ActivationUrl(siteUrl),
             Texts.T("Якщо Ви не просили скинути пароль, зверніться до адміністратора."))));
+    }
+
+    /// <summary>
+    /// Builds the notice that an administrator reset the authenticator (review R1-X02): whoever signs in next with the
+    /// password connects an authenticator of their own, so the owner must hear of it. A blocked account is told that it is
+    /// blocked instead of being asked to sign in.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage AuthenticatorReset(User user, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            Texts.T("Автентифікатор КОД скинуто"),
+            Texts.T("Безпека"),
+            Texts.T("Автентифікатор скинуто"),
+            user.IsActive
+                ? Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено. Під час наступного входу підключіть автентифікатор знову.")
+                : Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису. Обліковий запис зараз заблоковано, увійти не можна."),
+            [new(Texts.T("Логін"), user.Email!)],
+            null,
+            user.IsActive ? Texts.T("Відкрити кабінет") : null,
+            user.IsActive ? siteUrl.TrimEnd('/') + "/" : null,
+            Texts.T("Якщо Ви цього не очікували, негайно зверніться до адміністратора."))));
     }
 
     /// <summary>
