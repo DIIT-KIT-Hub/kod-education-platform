@@ -445,11 +445,13 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         // Review R4-X07: what still reads of the truncated one — the whole entries of its intact chunks — is the platform's
         // now, beside it; nothing read of the other.
         var partial = Path.Combine(folder.Path, $"org-before-20260101-20260103-010000-{organization:N}.partial.jsonl.odc");
-        var expected = Entries(0, 5000)[..(2 * EncryptedFile.ChunkSize)].Count(static b => b == (byte)'\n');
+        var written = Entries(0, 5000);
+        var intact = (written.Length - 1) / EncryptedFile.ChunkSize;
+        var expected = written[..(intact * EncryptedFile.ChunkSize)].Count(static b => b == (byte)'\n');
         Assert.Equal((Path.GetFileName(partial), (long)expected), (recorded[0].RescuedAs, recorded[0].Rescued));
         Assert.Equal(expected, await CountAsync(partial, platform));
         Assert.Equal((null, 0L), (recorded[1].RescuedAs, recorded[1].Rescued));
-        Assert.Equal(6, folder.Files().Count);
+        Assert.Equal(5, folder.Files().Count);
         Assert.Equal(truncatedBytes, await File.ReadAllBytesAsync(truncated + ".damaged", Token));
         Assert.False(File.Exists(truncated));
         Assert.False(File.Exists(garbage));

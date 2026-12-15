@@ -257,7 +257,7 @@ public sealed class OperatorCommandTests
         // The cancelled command, and one that failed, end with their exit code though nobody reads why.
         await using var services = new ServiceCollection().AddSingleton<ITrustListApproval>(new HeldList()).BuildServiceProvider();
         Assert.Equal(1, await OperatorCommands.RunAsync(services, ["trust-list"], TextWriter.Null, closed, stop.Token));
-        await using var empty = new ServiceCollection().BuildServiceProvider();
+        await using var empty = new ServiceCollection().AddLogging().BuildServiceProvider();
         Assert.Equal(1, await OperatorCommands.RunAsync(empty, ["trust-list"], TextWriter.Null, closed, TestContext.Current.CancellationToken));
         Assert.Equal(3, closed.Writes);
     }

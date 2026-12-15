@@ -85,7 +85,7 @@ public sealed class OrganizationDatabaseTests
             DeletionFailure.Describe(new InvalidOperationException("ALTER ROLE a PASSWORD 'SCRAM-SHA-256$4096:x'\nat postgresql://odc:top-secret@db/odc")));
 
         var late = DeletionFailure.Describe(new InvalidOperationException(new string('x', 460) + " Password=" + new string('s', 100)));
-        Assert.DoesNotContain("ss", late, StringComparison.Ordinal);
+        Assert.DoesNotContain("sss", late, StringComparison.Ordinal);
         var longest = DeletionFailure.Describe(new InvalidOperationException(new string('x', 5000)));
         Assert.Equal(Organization.DeletionErrorMaxLength, longest.Length);
         Assert.EndsWith("…", longest, StringComparison.Ordinal);

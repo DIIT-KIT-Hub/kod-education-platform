@@ -439,6 +439,15 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         public void AddFor(string action, Guid userId, string? userName, string? details = null) => Add(action, entityId: userId.ToString(), details: details);
 
         /// <inheritdoc />
+        public void Discard()
+        {
+            foreach (var entry in master.ChangeTracker.Entries<AuditEntry>().Where(static e => e.State == EntityState.Added).ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        /// <inheritdoc />
         public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
         {
             Add(action, entityId: userId?.ToString(), details: details);
