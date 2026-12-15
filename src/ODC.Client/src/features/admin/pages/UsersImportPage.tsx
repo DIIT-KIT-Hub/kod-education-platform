@@ -6,6 +6,7 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
+import { downloadFile } from "@/shared/lib/download";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -156,7 +157,9 @@ export function UsersImportPage() {
                                 {templateFormats.map((format) => (
                                     <DownloadButton
                                         key={format}
-                                        href={apiUrl(`/api/v1/user-imports/template?format=${format}`)}
+                                        download={(fileName) =>
+                                            downloadFile(apiUrl(`/api/v1/user-imports/template?format=${format}`), fileName)
+                                        }
                                         fileName={`users-import-template.${format.toLowerCase()}`}
                                         messages={templateMessages}
                                         variant="secondary"
@@ -187,11 +190,7 @@ export function UsersImportPage() {
                                 {t`Вивантажує всіх користувачів у форматі, сумісному з імпортом (без паролів).`}
                             </p>
                             <div className={layout.cluster}>
-                                <UserExportButtons
-                                    href={(format) => apiUrl(`/api/v1/user-exports?format=${format}`)}
-                                    size="sm"
-                                    primaryFirst
-                                />
+                                <UserExportButtons size="sm" primaryFirst />
                             </div>
                         </Card>
                     )}

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -90,6 +91,11 @@ public static class SettingsValidation
             if (!Uri.TryCreate(options.SiteUrl, UriKind.Absolute, out var site) || site.Scheme is not ("https" or "http"))
             {
                 return ValidateOptionsResult.Fail("Email:SiteUrl must be the absolute address of the site (https://…): it goes into the links of e-mails.");
+            }
+
+            if (Encoding.UTF8.GetByteCount(options.SiteUrl) > EmailOptions.SiteUrlMaxLength)
+            {
+                return ValidateOptionsResult.Fail($"Email:SiteUrl is longer than {EmailOptions.SiteUrlMaxLength} bytes.");
             }
 
             if (environment.IsDevelopment())
