@@ -72,6 +72,8 @@ public sealed class UserAdministrationTests(OdcApplication app)
         Assert.Equal(HttpStatusCode.Forbidden, refusedExport.StatusCode);
         using var empty = await admin.PostAsync("/api/v1/users/searches", JsonSerializer.SerializeToElement(new { page = 1 }));
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        using var emptyExport = await admin.PostAsync("/api/v1/user-exports", JsonSerializer.SerializeToElement(new { format = "Csv" }));
+        Assert.Equal(HttpStatusCode.BadRequest, emptyExport.StatusCode);
     }
 
     [Fact]

@@ -265,13 +265,14 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Checks the taxpayer number filter before <see cref="FilterAsync"/>: it is a platform administrator's (review
     /// R2-V03: <c>administration.all</c>) — they resolve who holds a number, while an organization's administrator would
-    /// learn which of their people hold a number they may not see — and must be a valid number.
+    /// learn which of their people hold a number they may not see — and must be a valid number: a search by an empty one is
+    /// refused, never answered with everyone.
     /// </summary>
     /// <param name="taxNumber">The number, or <see langword="null"/> for no such filter.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
     public Error? CheckTaxNumberFilter(string? taxNumber)
     {
-        if (string.IsNullOrWhiteSpace(taxNumber))
+        if (taxNumber is null)
         {
             return null;
         }
@@ -283,8 +284,7 @@ internal sealed class UserDirectory(
 
         try
         {
-            TaxNumber.Normalize(taxNumber);
-            return null;
+            return TaxNumber.Normalize(taxNumber) is null ? Error.Validation(Texts.T("РНОКПП має складатися з 10 цифр.")) : null;
         }
         catch (DomainException exception)
         {
