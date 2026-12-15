@@ -14,6 +14,7 @@ using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -252,11 +253,12 @@ internal sealed class UserDirectory(
         if (filter.Search is { } search)
         {
             var term = search;
+            var address = EmailAddress.SearchTerm(term);
             users = users.Where(u =>
                 u.LastName.Contains(term)
                 || u.FirstName.Contains(term)
                 || (u.MiddleName != null && u.MiddleName.Contains(term))
-                || u.Email.Contains(term));
+                || u.Email.Contains(address));
         }
 
         return users;

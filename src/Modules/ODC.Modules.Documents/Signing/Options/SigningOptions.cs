@@ -50,14 +50,15 @@ public sealed class SigningOptions : IValidatableObject
     /// Gets or sets how many exchanges the relay of the whole server holds at once (review R3-X03): each keeps the
     /// request's body and the provider's whole answer in memory, up to some 30 MB, so the memory the relay takes is
     /// bounded whatever the number of people signing; a request that gets no turn within 5 seconds answers 503
-    /// <c>relay_busy</c> (<c>RelayLane</c>). An exchange is usually a few kilobytes and takes under a second.
+    /// <c>relay_busy</c> (<c>RelayLane</c>). The bodies are read before a turn (review R4-Z01), all of them within the
+    /// memory the turns' largest bodies need. An exchange is usually a few kilobytes and takes under a second.
     /// </summary>
     [Range(1, 256)]
     public int ProxyConcurrentRequests { get; set; } = 16;
 
     /// <summary>
-    /// Gets or sets how many of the relay's exchanges one person (the signed-in account) may hold or wait for at once
-    /// (review R4-Y02 = R3-Y01): anyone within the rate limit could send slow exchanges and hold every turn of
+    /// Gets or sets how many of the relay's exchanges one person (the signed-in account) may hold, wait for or send the
+    /// body of at once (reviews R4-Y02 = R3-Y01, R4-Z01): anyone within the rate limit could send slow exchanges and hold every turn of
     /// <see cref="ProxyConcurrentRequests"/>, so nobody else could sign; a request beyond the share answers 503
     /// <c>relay_busy</c> at once, without waiting. A signing needs one exchange at a time (the library asks the
     /// providers one after another); a few tabs signing at once stay within the default. At most
@@ -65,6 +66,14 @@ public sealed class SigningOptions : IValidatableObject
     /// </summary>
     [Range(1, 256)]
     public int ProxyConcurrentRequestsPerPerson { get; set; } = 4;
+
+    /// <summary>
+    /// Gets or sets how long a browser may take to send the body of a request to the relay, in seconds (review R4-Z01):
+    /// it is read before the request takes a turn, and a slower one is answered 408. The largest body, 10 MB of Base64
+    /// text, passes in 30 seconds at about 3 Mbit/s; the usual ones are kilobytes.
+    /// </summary>
+    [Range(5, 300)]
+    public int ProxyReadTimeoutSeconds { get; set; } = 30;
 
     /// <summary>
     /// Gets or sets how long the relay may take to write a provider's answer to the browser, in seconds (review R4-Y02):

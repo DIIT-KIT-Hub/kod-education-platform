@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -16,6 +17,7 @@ using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Platform.Infrastructure.Persistence.Seeding;
@@ -197,6 +199,14 @@ public sealed partial class DatabaseInitializer(
         var types = await SeedUnitTypesAsync(cancellationToken);
         var root = await SeedRootAsync(types, cancellationToken);
         await PrepareOrganizationsAsync(types, cancellationToken);
+
+        // The addresses of accounts made before the cabinet's rule of addresses (review R1-Z04): after the organizations,
+        // whose copies of the accounts follow.
+        await TryInitializeAsync("addresses", async () =>
+        {
+            await using var addresses = scopeFactory.CreateAsyncScope();
+            await addresses.ServiceProvider.GetRequiredService<StoredAddresses>().NormalizeAsync(cancellationToken);
+        });
 
         // The steps below need the first organization's database: when it is down, the cabinet still starts (the other
         // organizations work) and the next start finishes them.
@@ -957,8 +967,10 @@ public sealed partial class DatabaseInitializer(
     /// <returns>A task that completes when the administrator exists.</returns>
     private async Task SeedAdministratorAsync(Organization root, Role adminRole, CancellationToken cancellationToken)
     {
-        var settings = options.Value;
-        var adminAddress = userManager.NormalizeEmail(settings.AdminEmail);
+        // The address as every account keeps it (review R4-Z03; the settings check refused anything else).
+        var adminEmail = EmailAddress.Normalize(options.Value.AdminEmail)
+            ?? throw new InvalidOperationException("Seed:AdminEmail is not an e-mail address.");
+        var adminAddress = userManager.NormalizeEmail(adminEmail);
         if (await db.Users.AnyAsync(u => u.NormalizedEmail != adminAddress, cancellationToken))
         {
             return;
@@ -970,10 +982,10 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        var admin = await userManager.FindByEmailAsync(settings.AdminEmail);
+        var admin = await userManager.FindByEmailAsync(adminEmail);
         if (admin is null)
         {
-            admin = new User(settings.AdminEmail, "Адміністратор", "Системний", null);
+            admin = new User(adminEmail, "Адміністратор", "Системний", null);
             var result = await userManager.CreateAsync(admin);
             if (!result.Succeeded)
             {

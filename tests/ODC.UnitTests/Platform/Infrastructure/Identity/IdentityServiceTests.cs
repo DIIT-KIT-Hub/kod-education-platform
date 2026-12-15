@@ -76,6 +76,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<MasterDbContext>(options => database.UseMaster(options));
+        services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
         services.AddIdentityCore<User>(static options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -161,6 +162,20 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         Assert.True(user.AwaitsActivation);
         Assert.NotNull(await Users.FindByEmailAsync("NEW@example.com"));
+    }
+
+    [Theory]
+    [InlineData("ivan@пошта.укр")]
+    [InlineData("Ivan@ПОШТА.УКР")]
+    [InlineData("ivan@xn--80a1acn3a.xn--j1amh")]
+    public async Task An_account_is_found_by_every_spelling_of_its_domain(string typed)
+    {
+        // Review R1-Z04 = R4-Z02: the account keeps the ASCII form, and Identity's own normalizer knew only upper case, so
+        // the owner of an address in .укр could not sign in with the address they know.
+        var user = await CreateAsync("ivan@xn--80a1acn3a.xn--j1amh");
+
+        Assert.Equal(user.Id, (await Users.FindByEmailAsync(typed))?.Id);
+        Assert.Equal(user.Id, (await Users.FindByNameAsync(typed))?.Id);
     }
 
     [Fact]
@@ -446,7 +461,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             await using var scope = _services.CreateAsyncScope();
             var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
             var own = (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(user.Id.ToString()))!;
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return await identity.VerifyAuthenticatorCodeAsync(own, $"00000{i % 10}");
         }));
         Assert.All(await Task.WhenAll(guesses), Assert.False);

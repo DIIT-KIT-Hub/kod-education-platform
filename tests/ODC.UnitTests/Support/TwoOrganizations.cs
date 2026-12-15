@@ -11,6 +11,7 @@ using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -278,7 +279,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<SignInGuardStore>();
-        services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, Microsoft.AspNetCore.Identity.UpperInvariantLookupNormalizer>();
+        services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));
         services.AddSingleton<IAuditLogger, FakeAudit>();
         services.AddSingleton<IMarkdownRenderer, FakeMarkdown>();

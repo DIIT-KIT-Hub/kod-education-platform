@@ -165,8 +165,9 @@ flowchart LR
   лише ASCII, домен — в ASCII-формі IDNA), тож його листи не потребують SMTPUTF8. Мертвий лист (усі спроби, остаточна
   відмова, не читається чи адресу не можна записати або надіслати)
   лишається 30 днів для оператора: `email dead` (лише домен адресата, без адреси й вмісту), `email retry ID|--all`
-  (спроби забуто, одразу), `email discard ID --yes` — `EmailAdministration`, кожна зміна в журналі платформи
-  (`email.retried`, `email.discarded`), а `/health/ready` відповідає `Degraded` протягом доби після того, як лист став
+  (спроби забуто, одразу), `email discard ID --yes`; листам, що чекають після збою сервера пошти, `email resume`
+  повертає чергу одразу, і працюючі сервери це помічають (R4-X05) — `EmailAdministration`, кожна зміна в журналі платформи
+  (`email.retried`, `email.resumed`, `email.discarded`), а `/health/ready` відповідає `Degraded` протягом доби після того, як лист став
   мертвим (`DatabaseHealthCheck`, `EmailAdministration.AlertWindow` за `failed_at`; R4-W02, R4-Y05). `Message-ID` листа —
   ідентифікатор рядка, а листи реакції на подію мають ідентифікатори, виведені з повідомлення outbox
   (`EmailOutbox.KeyOf`): повторно надісланий лист поштові програми показують один раз, а повторна доставка реакції не

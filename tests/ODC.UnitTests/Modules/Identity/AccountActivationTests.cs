@@ -10,6 +10,7 @@ using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Persistence;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -73,6 +74,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped(_ => new MasterDbContext(database.MasterOptions));
+        services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
         services.AddIdentityCore<User>(static options => options.User.RequireUniqueEmail = true)
             .AddRoles<Role>()
             .AddEntityFrameworkStores<MasterDbContext>();
@@ -580,7 +582,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         {
             await using var scope = _services.CreateAsyncScope();
             var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code;
         }));
         var answers = await Task.WhenAll(guesses);
@@ -793,7 +795,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         {
             await using var scope = _services.CreateAsyncScope();
             var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code;
         }));
         var answers = await Task.WhenAll(guesses);

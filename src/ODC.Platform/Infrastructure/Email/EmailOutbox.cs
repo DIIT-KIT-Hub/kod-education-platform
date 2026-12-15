@@ -100,7 +100,20 @@ internal sealed partial class EmailOutbox(
         await using var scope = scopes.CreateAsyncScope();
         var own = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = time.GetUtcNow();
-        var rows = messages.Select((m, index) => (Message: m, Id: delivered.Id is { } origin ? KeyOf(origin, index, m) : (Guid?)null)).ToList();
+        var alike = new Dictionary<(string To, string Subject), int>();
+        var rows = messages.Select(m =>
+        {
+            if (delivered.Id is not { } origin)
+            {
+                return (Message: m, Id: (Guid?)null);
+            }
+
+            // Told apart by what they are, never by their place (review R4-V02): a second delivery may list them in
+            // another order, or without one of them.
+            var ordinal = alike.GetValueOrDefault((m.To, m.Subject));
+            alike[(m.To, m.Subject)] = ordinal + 1;
+            return (Message: m, Id: (Guid?)KeyOf(origin, ordinal, m));
+        }).ToList();
         if (delivered.Id is not null)
         {
             // A second delivery of the reaction: what is still waiting is not queued twice.
@@ -128,17 +141,19 @@ internal sealed partial class EmailOutbox(
     }
 
     /// <summary>
-    /// The identifier of a message a reaction sends: derived from the outbox message, the message's place among those
-    /// of the call and its recipient and subject, so the same reaction delivered again names the same e-mail.
+    /// The identifier of a message a reaction sends: derived from the outbox message and the message's recipient and
+    /// subject, so the same reaction delivered again names the same e-mail whatever the order of its recipients then
+    /// (review R4-V02: the place in the call was part of it, and a database that listed the recipients in another order
+    /// made every e-mail a new one).
     /// </summary>
     /// <param name="origin">The outbox message whose reaction sends it.</param>
-    /// <param name="index">Its place in the call.</param>
+    /// <param name="ordinal">Its number among those of the call with the same recipient and subject (0: the first).</param>
     /// <param name="message">The message.</param>
     /// <returns>The identifier (a version 8 UUID).</returns>
-    internal static Guid KeyOf(Guid origin, int index, EmailMessage message)
+    internal static Guid KeyOf(Guid origin, int ordinal, EmailMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"odc.email|{origin:N}|{index}|{message.To}|{message.Subject}")));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"odc.email|{origin:N}|{ordinal}|{message.To}|{message.Subject}")));
         var bytes = hash.AsSpan(0, 16).ToArray();
         bytes[6] = (byte)((bytes[6] & 0x0F) | 0x80);
         bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);

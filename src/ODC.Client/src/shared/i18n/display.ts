@@ -274,6 +274,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "outbox.retried": msg({ message: "Повторна доставка події з черги", context: "audit" }),
     "outbox.discarded": msg({ message: "Подію вилучено з черги", context: "audit" }),
     "email.retried": msg({ message: "Повторне надсилання листа з черги", context: "audit" }),
+    "email.resumed": msg({ message: "Відновлено надсилання листів, що чекали в черзі", context: "audit" }),
     "email.discarded": msg({ message: "Лист вилучено з черги", context: "audit" }),
     "storage.platform-key-created": msg({ message: "Створено ключ файлів платформи", context: "audit" }),
     "storage.platform-key-lost": msg({ message: "Ключ файлів платформи визнано втраченим", context: "audit" }),

@@ -65,8 +65,8 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     {
         // Review R4-W01: an untried message put off with the one that met a failure of the session counts no attempt.
         var untried = new OutboxEmail([1, 2, 3], Now);
-        untried.Postpone(Now.AddMinutes(5));
-        Assert.Equal((0, Now.AddMinutes(5), (DateTimeOffset?)null), (untried.Attempts, untried.NextAttemptAt, untried.FailedAt));
+        untried.Postpone(Now.AddMinutes(5), "SocketException");
+        Assert.Equal((0, Now.AddMinutes(5), (DateTimeOffset?)null, "SocketException"), (untried.Attempts, untried.NextAttemptAt, untried.FailedAt, untried.LastError));
         Assert.False(untried.Revive(Now));
 
         // Review R4-W02: a refusal for good keeps the message dead for the operator, who brings it back with its

@@ -187,6 +187,10 @@ public static class DependencyInjection
         /// <returns>The service collection.</returns>
         private IServiceCollection AddIdentityServices()
         {
+            // One rule of addresses for every lookup (review R1-Z04); before Identity, which adds its own only when
+            // there is none.
+            services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
+            services.AddSingleton<StoredAddresses>();
             services.AddIdentityCore<User>(static options =>
                 {
                     // Registered JWT claim names keep the access tokens compact (RFC 7519 §4.1, OpenID Connect).
