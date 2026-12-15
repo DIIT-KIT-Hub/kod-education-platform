@@ -81,6 +81,26 @@ public sealed class IitManifestTests : IDisposable
     }
 
     [Fact]
+    public void Every_group_of_native_modules_has_a_recorded_archive()
+    {
+        // Review R7-Z02: provenance.json names the vendor's archive each group of native modules comes from
+        // (tools/IitProvenance compares every module with it), and the guide of the folder names the same archive.
+        var native = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web", "Native", "iit");
+        using var provenance = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(native, "provenance.json")));
+        var archives = provenance.RootElement.GetProperty("archives").EnumerateArray().ToList();
+        var recorded = archives.SelectMany(static a => a.GetProperty("groups").EnumerateObject().Select(static g => g.Name));
+        var guide = File.ReadAllText(Path.Combine(native, "README.md"));
+
+        Assert.Equal(
+            IitManifest.Shipped.Groups.Where(static g => g != IitManifest.Browser).Order(StringComparer.Ordinal),
+            recorded.Order(StringComparer.Ordinal));
+        Assert.All(archives, static a => Assert.Matches("^https://[^/]+/.+[.]zip$", a.GetProperty("url").GetString()!));
+        Assert.All(archives, static a => Assert.Matches("^[0-9a-f]{64}$", a.GetProperty("sha256").GetString()!));
+        Assert.All(archives, a => Assert.Contains(a.GetProperty("url").GetString()!, guide, StringComparison.Ordinal));
+        Assert.All(archives, a => Assert.Contains(a.GetProperty("sha256").GetString()!, guide, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_assembly_carries_the_manifest_of_the_repository()
     {
         var file = IitManifest.Parse(File.ReadAllBytes(Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web", "Native", "iit", "manifest.json")));

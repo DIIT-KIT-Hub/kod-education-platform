@@ -436,7 +436,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
 - Traces are off by default: recording one makes every full page load several times slower.
 - Wait for the server before `pnpm e2e` after a `--fresh` start (`/health/live` answers `Healthy`): the start wipes
   `e2e/.state` while the global setup would already write there.
-- The specs (30 tests, ~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
+- The specs (~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
   `smoke` (public pages, headers, every route of the administrator, the organizations' addresses), `auth` (sign-in and
   out, a wrong password, ending other sessions, activation of a new account), `documents` (a parallel route, the
   signer's list, the download, rejection, drafts, filters, a draft without signers), `chats` (one-to-one across

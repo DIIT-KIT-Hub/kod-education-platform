@@ -7,7 +7,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 ## Prerequisites
 
-- .NET SDK 11.0.101+ (`global.json`, the newest patch is picked) with the runtime **11.0.1 or newer** (the security
+- .NET SDK 11.0.101+ (`global.json`: the newest installed 11.0.1xx is picked) with the runtime **11.0.1 or newer** (the security
   bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
   one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 16+ (the minimum of `docs/DEPLOYMENT.md`; CI uses 18) with
   an account that has `CREATEDB` and `CREATEROLE` (never `SUPERUSER`) for the tests.
@@ -24,12 +24,12 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    early (as a draft).
 3. CI (`.github/workflows/ci.yml`) must pass: the Release build with locked restores, the migration drift check, the
    check that the released migrations only grow and keep their files byte for byte (`.github/migrations/migration-list-gate.mjs`,
-   with the self-tests of the CI gates), the runtime check, the
+   which also refuses `#line` and the like in the server's sources, with the self-tests of the CI gates), the runtime check, the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
    and build, the end-to-end tests, CodeQL. A change of the IIT library's files (`src/ODC.Web/Native/iit/**`,
    `src/ODC.Web/wwwroot/lib/eusign/**`) or of `tools/IitProvenance` also runs `.github/workflows/iit-provenance.yml`
-   (`node tools/IitProvenance/verify.mjs`: the files rebuilt from the ID.GOV.UA sources; review R7-W06), and the pull
-   request quotes its result (`.github/pull_request_template.md`). Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
+   (`node tools/IitProvenance/verify.mjs`: the browser files rebuilt from the ID.GOV.UA sources, the native modules
+   compared with IIT's archive; reviews R7-W06, R7-Z02), and the pull request quotes its result (`.github/pull_request_template.md`). Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
    saying why in it; an exception names one finding — rule, file, line and the text of the line
    (`.github/codeql/accepted.json`, format in `.github/codeql/codeql-gate.mjs`) — and the gate prints the entry to paste.
 4. Changes to tenancy, identity, signing, encrypted files, CI or the security policy need a review by their code
@@ -38,6 +38,12 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    so the pull request, the required checks and the gates are what holds, and the code is reviewed by the external
    rounds recorded in `docs/reviews/`; the rule applies as written from the moment a second reviewer joins.
 5. Squash or rebase small fix-ups before the merge; the history of `develop` should read as a list of finished changes.
+6. **Packages of a review round** (review R7-X05). The fixes of an external review may be worked on as several packages,
+   a branch each. Run the package's own tests — the classes it adds or changes, and those that cover what it touches —
+   on its branch **before** its merge. Push each merge on its own and wait for CI on it before the next one, so a red run
+   names the package that caused it. What turns out wrong after the merge is fixed on the package's branch and merged
+   again, never mixed into another package's merge. The round's status document (`docs/reviews/`) says for every finding
+   what was done and in which commit, and refers to the reviewers' reports instead of retelling them.
 
 ## Repository settings
 
@@ -66,10 +72,15 @@ are not part of any file here). Each of them closes a gap a review found (round 
      no direct pushes (a ruleset: *Restrict updates* except through pull requests).
    A push to these branches still runs the whole workflow and is never cancelled by a newer one, so every transition of
    the branch is judged (the migration gate compares each push with the branch as it was).
-2. **Environment `signing-samples`** (Settings → Environments): deployment branches `develop` and
-   `KOD/full-refactoring` only, optionally the key's owner as a required reviewer, the secret `SIGNING_SAMPLES_KEY`
-   there and **nowhere else** (delete a repository or organization secret of that name: CI fails every pull request
-   while one exists). Step by step: `docs/signing-samples.md`, section 8.
+2. **Environment `signing-samples`** (Settings → Environments; it exists already: GitHub created it, without any rule,
+   the first time a run named it). In this order: **first** its deployment branches, `develop` and
+   `KOD/full-refactoring` only — mandatory before the secret: without it a pull request whose changed workflow names the
+   environment gets the key, and no check of CI notices —, optionally the key's owner as a required reviewer, and only
+   **then** the secret `SIGNING_SAMPLES_KEY`, there and **nowhere else** (delete a repository or organization secret of
+   that name: CI fails every pull request while one exists). So a pull request never checks the real samples: that is a
+   decision (review R7-W05), and only the run of the protected branch after the merge does — a change that breaks them
+   is merged green and turns the branch red, and is then fixed or reverted first. Step by step:
+   `docs/signing-samples.md`, section 8.
 3. **Actions** (Settings → Actions → General): *Require approval for all outside collaborators* for workflows of pull
    requests from forks; workflow permissions *Read repository contents* (the workflow asks for nothing more).
 4. **Security** (Settings → Code security): secret scanning with push protection, private vulnerability reporting,
@@ -113,7 +124,9 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte), and the migrations
   folder holds nothing but the two files of every listed migration and the two model snapshots — and the compiled
   assembly agrees: every method of a migration comes from its two files and of a snapshot from its file, read from
-  ODC.Web's PDB by `MigrationAssemblyTests` (review R7-Y02: a third part of the partial class elsewhere); a deliberate squash
+  ODC.Web's PDB by `MigrationAssemblyTests` (review R7-Y02: a third part of the partial class elsewhere), and no source
+  of the server holds a directive that could name another file there (`#line`, `#pragma checksum`: review R7-Z01,
+  `CompiledSourceTests` and the gate); a deliberate squash
   (only before the first release: "Releases" above) records its transition — the hash of the previous list → the hash
   of the new one, as the gate prints them —, the previous list and the upgrade path in `docs/migration-squashes.md`,
   or CI refuses it.
