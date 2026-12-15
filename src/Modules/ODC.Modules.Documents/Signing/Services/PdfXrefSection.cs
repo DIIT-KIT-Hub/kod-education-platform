@@ -5,6 +5,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// stream whose dictionary is the trailer. A section lists every number at most once: its subsections may not overlap.
 /// The section keeps no entries of its own (review R3-Q01): each row goes to the reader's sink as it is read, so the
 /// memory a file costs is that of its distinct numbers, never that of every section at once.
+/// <para>
+/// Object 0 heads the list of free objects and is never in use, and no subsection of a table begins at 1 with a free
+/// entry before one in use (review R6-Z01): pdf.js gives up a table with the first and counts the entries of the second
+/// from 0 (a mistake of old writers it corrects), and either way rebuilds the cross-reference from the text of the file.
+/// </para>
 /// </summary>
 internal sealed class PdfXrefSection
 {
@@ -55,6 +60,7 @@ internal sealed class PdfXrefSection
             }
 
             ranges.Add(first, count);
+            var shifted = false;
             for (var k = 0; k < count; k++)
             {
                 budget.XrefEntry();
@@ -68,6 +74,12 @@ internal sealed class PdfXrefSection
                 var entry = parser.TryReadKeyword("n"u8)
                     ? PdfXrefEntry.InFile((int)position, (int)generation)
                     : parser.TryReadKeyword("f"u8) ? PdfXrefEntry.Free((int)generation) : throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
+                shifted |= first == 1 && k == 0 && !entry.InUse;
+                if (entry.InUse && (shifted || first + k == 0))
+                {
+                    throw PdfStructureException.Malformed("A cross-reference table lists object 0 in use, or begins at 1 with a free entry: viewers count its entries differently.");
+                }
+
                 sink((int)(first + k), entry);
             }
         }
@@ -143,6 +155,11 @@ internal sealed class PdfXrefSection
                     2 => PdfXrefEntry.Compressed((int)second, (int)third),
                     _ => throw PdfStructureException.Malformed("A cross-reference stream entry of an unknown type."),
                 };
+                if (entry.InUse && first + k == 0)
+                {
+                    throw PdfStructureException.Malformed("A cross-reference stream lists object 0 in use.");
+                }
+
                 sink((int)(first + k), entry);
             }
         }

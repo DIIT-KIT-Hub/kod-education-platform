@@ -83,7 +83,7 @@ internal sealed class ConfirmTaxNumberHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        var statement = challenges.DataOf(challenge);
+        var statement = TaxNumberChallenges.DataOf(challenge);
         var verified = verifier.Verify(new SignatureEvidence(
             SignatureFormat.CAdES,
             statement,

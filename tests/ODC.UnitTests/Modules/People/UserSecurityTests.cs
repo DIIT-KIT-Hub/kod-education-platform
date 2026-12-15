@@ -287,6 +287,24 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task The_export_by_a_taxpayer_number_is_a_platform_administrators()
+    {
+        var number = _world.EmployeeA.TaxNumber!;
+
+        var refused = await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
+        var invalid = await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, "1234567890"));
+
+        Assert.Equal(ErrorType.Forbidden, refused.Failure());
+        Assert.Equal(ErrorType.Validation, invalid.Failure());
+        Assert.Null(_world.Written);
+
+        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
+
+        Assert.All(_world.Written!.Value.Rows, r => Assert.Equal(_world.EmployeeA.Email, r.Email));
+        Assert.NotEmpty(_world.Written!.Value.Rows);
+    }
+
+    [Fact]
     public async Task A_cabinet_wide_export_includes_everyone()
     {
         await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Xlsx));

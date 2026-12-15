@@ -653,7 +653,9 @@ describe("SigningWizard", () => {
             mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
-            await user.click(await screen.findByRole("button", { name: "Далі" }));
+            // The button is there at once but stays disabled until the document is read and checked (review R6-Z04).
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
             await user.click(screen.getByRole("radio", { name: /Захищений носій/ }));
 
             expect(await screen.findByText(/Не знайдено розширення «ІІТ Користувач ЦСК»/)).toBeInTheDocument();

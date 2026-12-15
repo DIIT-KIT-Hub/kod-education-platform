@@ -2,7 +2,7 @@
 // the server's assemblies each run loaded) line by line — a line or a branch counts as covered when any run covered it —
 // and fails when the line or branch coverage of the files it looks at falls below the minimum.
 //
-//   node .github/coverage/coverage-gate.mjs [--lines N] [--branches N] [--include REGEX] [--exclude REGEX]
+//   node .github/coverage/coverage-gate.mjs [--lines N] [--branches N] [--include PATTERN] [--exclude PATTERN]
 //                                           [--label TEXT] <coverage.cobertura.xml>...
 //
 // --include / --exclude match the source file's path (forward slashes) with simple patterns, never a regular expression
@@ -80,7 +80,7 @@ function parseArguments() {
     }
 
     if (options.files.length === 0 || !Number.isFinite(options.lines) || !Number.isFinite(options.branches)) {
-        console.error("usage: coverage-gate.mjs [--lines N] [--branches N] [--include REGEX] [--exclude REGEX] [--label TEXT] <report>...");
+        console.error("usage: coverage-gate.mjs [--lines N] [--branches N] [--include PATTERN] [--exclude PATTERN] [--label TEXT] <report>...");
         process.exit(2);
     }
 

@@ -38,10 +38,10 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U odc" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      # The tests create their own databases (and the organizations' roles) on this server, as the account the next but
-      # one step creates: CREATEDB and CREATEROLE, never SUPERUSER, like the application's account in production
-      # (docs/DEPLOYMENT.md). CI=true (set by GitHub) makes a test that needs PostgreSQL or the PostgreSQL tools fail
-      # instead of skipping (tests/*/Required.cs).
+      # The tests create their own databases (and the organizations' roles) on this server, as the account the step
+      # "Application account without SUPERUSER" creates: CREATEDB and CREATEROLE, never SUPERUSER, like the application's
+      # account in production (docs/DEPLOYMENT.md). CI=true (set by GitHub) makes a test that needs PostgreSQL or the
+      # PostgreSQL tools fail instead of skipping (Required.SkipWhen in both test projects).
       ODC_TEST_DATABASE: Host=localhost;Port=5432;Database=odc;Username=odc_ci;Password=odc-ci-nosuper
       # pg_dump / pg_restore 18 for the backup and restore test.
       ODC_TEST_PG_TOOLS: /usr/lib/postgresql/18/bin
@@ -52,7 +52,8 @@ jobs:
         with:
           persist-credentials: false
       # global.json names the SDK 11.0.101, whose runtime 11.0.1 carries the fixes of the security bulletin (review
-      # R7-V03; rollForward latestPatch takes a newer patch); the next step checks the runtime the job got.
+      # R7-V03). With rollForward latestPatch the action asks for the band 11.0.1xx, so a newer patch of the SDK is
+      # installed once there is one; the next step checks the runtime the job got.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -175,8 +176,8 @@ jobs:
         if: failure()
         run: node .github/tests/trx-annotations.mjs TestResults/unit/*.trx TestResults/integration/*.trx
       # Both runs merged line by line (a line counts when either run covered it); generated code and migrations are left
-      # out. Measured 2026-12-06: server 91.2 % lines / 80.9 % branches, domain 97.5 % / 91.5 %. It runs whenever both
-      # builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the
+      # out. The minimums only catch a fall; the gate writes what it measured into the run's summary. It runs whenever
+      # both builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the
       # coverage is measured and shown; a run that crashed before writing its report leaves it missing, and the gate
       # fails on that by name (coverage measured without one of the runs would be lower and say nothing true).
       - name: Coverage of the server (unit + integration) and of the modules' domain
@@ -214,8 +215,9 @@ jobs:
   # — the base's migrations stay the first ones and keep their files byte for byte, unless docs/migration-squashes.md
   # records that very transition (the gate prints it), and never once the base holds a release — a tag v* among its
   # ancestors (review R7-X02; CONTRIBUTING.md, "Releases"); the migrations folder must hold exactly the files of the
-  # list (review R5-X01). It runs for pull requests (make it a required check of the protected branches:
-  # CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above); a base that cannot be
+  # list (review R5-X01), and no source or build file of the server may hold what would name another file in the PDB
+  # MigrationAssemblyTests reads, such as #line (review R7-Z01: compiled-sources.mjs). It runs for pull requests (make
+  # it a required check of the protected branches: CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above); a base that cannot be
   # read, or whose tags cannot be listed, fails instead of passing unseen. The self-tests of the CI gates run first.
   migrations:
     name: Released migrations (a transition the base allows) and the gates' self-tests
@@ -323,7 +325,8 @@ jobs:
         with:
           persist-credentials: false
       # global.json names the SDK 11.0.101, whose runtime 11.0.1 carries the fixes of the security bulletin (review
-      # R7-V03; rollForward latestPatch takes a newer patch); the next step checks the runtime the job got.
+      # R7-V03). With rollForward latestPatch the action asks for the band 11.0.1xx, so a newer patch of the SDK is
+      # installed once there is one; the next step checks the runtime the job got.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -375,6 +378,9 @@ jobs:
         if: matrix.language == 'csharp'
         with:
           global-json-file: global.json
+      - name: .NET runtime with the security fixes (11.0.1 or newer)
+        if: matrix.language == 'csharp'
+        run: node .github/dotnet/runtime-gate.mjs 11.0.1
       - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:
           languages: ${{ matrix.language }}

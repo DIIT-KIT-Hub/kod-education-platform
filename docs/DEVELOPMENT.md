@@ -58,18 +58,19 @@ dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbCo
 ```bash
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
-dotnet test tests/ODC.UnitTests -c Release --no-build          # ~880 тестів, ~3 хв
-dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~74 тести, ~4 хв
+dotnet test tests/ODC.UnitTests -c Release --no-build          # кілька хвилин
+dotnet test tests/ODC.IntegrationTests -c Release --no-build   # кілька хвилин
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
-cd src/ODC.Client && pnpm e2e                        # Playwright: 30 сценаріїв у браузері, ~15 хв
+cd src/ODC.Client && pnpm e2e                        # Playwright: сценарії у браузері, ~15 хв
 ```
 
+- **Конфігурація `Lead`** у командах цих документів (`-c Lead`) — власна конфігурація розробки, окрема від `Debug`: запущений із Visual Studio чи `dotnet run` застосунок блокує `bin/Debug`, а `Lead` збирається поруч, у `bin/Lead`. Ніде в проєктах її не оголошено: MSBuild приймає будь-яку назву, а невідома збирається з типовими параметрами (без оптимізацій), тож замість `Lead` підійде будь-яка своя. CI збирає й тестує `Release`.
 - Усі тести, що працюють з базою, юніт і інтеграційні, працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести працюють лише у власних базах, тож дані розробника не зачіпаються: інтеграційні створюють `odc_it_*` і видаляють їх після себе, юніт-тести тримають між запусками пул баз `odc_tests_<n>` (`_org`) і перебудовують їх лише після зміни моделей (прибрати — видалити бази `odc_tests_*`). Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
 - Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
 - Наскрізні тести (`src/ODC.Client/e2e`) працюють із власною базою `<master>_e2e`, ключами, поштою й файлами в `e2e/.state`; `--fresh` починає з нуля (опис — `src/ODC.Client/CLAUDE.md`).
 - Справжні кваліфіковані підписи (`SignatureSampleTests`, `DstuSampleTests`) лежать у репозиторії лише зашифрованими (`Fixtures/signing-samples.enc`); з ключем їх розпаковує `SIGNING_SAMPLES_KEY=… node tools/SigningSamples/archive.mjs unpack` (`docs/signing-samples.md`), без ключа ці тести пропускаються.
-- **CI** (`.github/workflows/ci.yml`; push у `develop` і `KOD/full-refactoring`, pull request-и, вручну): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, і що список випущених міграцій лише доповнюється, тека міграцій містить точно його файли, а після першого випуску (тег `v*`) зведення немає (`.github/migrations/migration-list-gate.mjs`, [migration-squashes.md](migration-squashes.md)), модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям (зразки підписів розпаковуються секретом `SIGNING_SAMPLES_KEY` і тоді мусять пройти), вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit` і мінімальним покриттям, наскрізні тести Playwright на зібраному клієнті й сервері, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
+- **CI** (`.github/workflows/ci.yml`; push у `develop` і `KOD/full-refactoring`, pull request-и, вручну): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, і що список випущених міграцій лише доповнюється, тека міграцій містить точно його файли, у файлах C# сервера немає директив на зразок `#line`, а після першого випуску (тег `v*`) зведення немає (`.github/migrations/migration-list-gate.mjs`, [migration-squashes.md](migration-squashes.md)), модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям (зразки підписів розпаковуються лише в запусках захищених гілок секретом `SIGNING_SAMPLES_KEY` середовища `signing-samples` і там мусять пройти), вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit` і мінімальним покриттям, наскрізні тести Playwright на зібраному клієнті й сервері, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
 
 ## Мови інтерфейсу
 

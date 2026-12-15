@@ -246,9 +246,9 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// references (<c>12 0 R</c>) are recognized in every position and reported to <paramref name="references"/>.
     /// </summary>
     /// <param name="build">Whether to build the value; otherwise the value is only checked and scanned.</param>
-    /// <param name="references">Called with the object number of every reference, or <see langword="null"/>.</param>
+    /// <param name="references">Called with the object number and generation of every reference, or <see langword="null"/>.</param>
     /// <returns>The value (<see cref="PdfValue.Null"/> when not built).</returns>
-    public PdfValue ReadValue(bool build, Action<int>? references = null)
+    public PdfValue ReadValue(bool build, Action<int, int>? references = null)
     {
         var stack = new List<Frame>();
         while (true)
@@ -448,7 +448,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// <param name="token">The number token.</param>
     /// <param name="references">Called with the object numbers of references.</param>
     /// <returns>The number or the reference.</returns>
-    private PdfValue ReadNumberOrReference(Token token, Action<int>? references)
+    private PdfValue ReadNumberOrReference(Token token, Action<int, int>? references)
     {
         var number = ParseNumber(token);
         if (number.TryInteger(out var objectNumber) && objectNumber is >= 0 and <= int.MaxValue)
@@ -456,7 +456,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             var after = Position;
             if (TryReadInteger(out var generation) && generation is >= 0 and <= ushort.MaxValue && TryReadKeyword("R"u8))
             {
-                references?.Invoke((int)objectNumber);
+                references?.Invoke((int)objectNumber, (int)generation);
                 return PdfValue.ReferenceTo((int)objectNumber, (int)generation);
             }
 

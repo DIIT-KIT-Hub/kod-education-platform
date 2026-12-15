@@ -1,8 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
+import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { RoleFormDto, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
+import { downloadAnswer, downloadFile } from "@/shared/lib/download";
+import type { RoleFormDto, SpreadsheetFormat, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
 
 /**
  * Sorting and paging of a list (from the address).
@@ -30,7 +32,10 @@ export interface UserFilters extends ListParams {
     readonly status: UserStatusFilter;
     readonly unitId?: string | undefined;
     readonly roleId?: string | undefined;
-    /** The exact taxpayer number, ten digits (a platform administrator's filter: review R2-V03). */
+    /**
+     * The exact taxpayer number, ten digits (a platform administrator's filter: review R2-V03). It travels only in the
+     * body of a POST: an address is kept by the server's access log (review R2-Z01).
+     */
     readonly taxNumber?: string | undefined;
 }
 
@@ -161,36 +166,98 @@ export function userListQuery(filters: UserFilters) {
     return queryOptions({
         queryKey: adminKeys.users(filters),
         queryFn: ({ signal }) =>
-            unwrap(
-                api.GET("/api/v1/users", {
-                    signal,
-                    params: {
-                        query: {
-                            ...listQuery(filters),
-                            Status: filters.status,
-                            UnitId: filters.unitId,
-                            RoleId: filters.roleId,
-                            TaxNumber: filters.taxNumber,
-                        },
-                    },
-                }),
-            ),
+            filters.taxNumber
+                ? unwrap(
+                      api.POST("/api/v1/users/searches", {
+                          signal,
+                          body: {
+                              ...userFilterBody(filters, filters.taxNumber),
+                              page: filters.page,
+                              pageSize: filters.pageSize,
+                              sortBy: filters.sortBy ?? null,
+                              descending: filters.descending,
+                          },
+                      }),
+                  )
+                : unwrap(
+                      api.GET("/api/v1/users", {
+                          signal,
+                          params: {
+                              query: {
+                                  ...listQuery(filters),
+                                  Status: filters.status,
+                                  UnitId: filters.unitId,
+                                  RoleId: filters.roleId,
+                              },
+                          },
+                      }),
+                  ),
         placeholderData: (previous) => previous,
     });
 }
 
 /**
+ * The filters of the user list as the body of a POST, with the taxpayer number.
+ * @param filters The filters.
+ * @param taxNumber The number.
+ * @returns The fields the search and the export share.
+ */
+function userFilterBody(filters: UserFilters, taxNumber: string) {
+    return {
+        taxNumber,
+        search: filters.search ?? null,
+        status: filters.status,
+        unitId: filters.unitId ?? null,
+        roleId: filters.roleId ?? null,
+    };
+}
+
+/**
+ * Exports the users of the list and saves the file: by a link's address, or with a POST when the filters name a
+ * taxpayer number.
+ * @param filters The filters of the list, or nothing for everyone.
+ * @param format The file format.
+ * @param fileName The name to save under when the server gives none.
+ * @returns The name the file was saved under.
+ */
+export function exportUsers(filters: UserFilters | undefined, format: SpreadsheetFormat, fileName: string): Promise<string> {
+    if (filters?.taxNumber) {
+        return downloadAnswer(
+            api.POST("/api/v1/user-exports", { body: { ...userFilterBody(filters, filters.taxNumber), format }, parseAs: "blob" }),
+            fileName,
+        );
+    }
+
+    const query = new URLSearchParams({ format });
+    for (const [name, value] of [
+        ["Status", filters?.status],
+        ["Search", filters?.search],
+        ["UnitId", filters?.unitId],
+        ["RoleId", filters?.roleId],
+    ] as const) {
+        if (value) {
+            query.set(name, value);
+        }
+    }
+
+    return downloadFile(apiUrl(`/api/v1/user-exports?${query.toString()}`), fileName);
+}
+
+/**
  * The signed statements that bound an account's taxpayer numbers (a platform administrator's, review R2-V03). Every
- * reading is audited, so it is read only when asked for and never again in the background.
+ * reading is audited, so it is read only when asked for and never again in the background — "static": not even when a
+ * save invalidates the administration's queries — and nothing is kept once the card stops showing it, so asking again
+ * reads the current state (review R6-Z08).
  * @param id The account.
  * @returns The query.
  */
 export function taxNumberEvidenceQuery(id: string) {
     return queryOptions({
         queryKey: adminKeys.taxNumberEvidence(id),
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/signing/tax-number-evidence/{userId}", { signal, params: { path: { userId: id } } })),
-        staleTime: Infinity,
-        refetchOnWindowFocus: false,
+        queryFn: ({ signal }) =>
+            unwrap(api.GET("/api/v1/signing/tax-number-evidence/{userId}", { signal, params: { path: { userId: id } } })),
+        staleTime: "static",
+        gcTime: 0,
     });
 }
 

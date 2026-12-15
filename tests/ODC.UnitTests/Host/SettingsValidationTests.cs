@@ -38,6 +38,18 @@ public sealed class SettingsValidationTests
         Assert.Equal(valid, result.Succeeded);
     }
 
+    [Fact]
+    public void The_site_address_is_bounded_like_the_statement_that_names_it()
+    {
+        // Review R2-X04: the token of the statement about a taxpayer number carries the address.
+        var validator = new SettingsValidation.EmailSettings(Host("Development"));
+        const string site = "https://odc.example.gov.ua/";
+        var longest = site + new string('a', EmailOptions.SiteUrlMaxLength - site.Length);
+
+        Assert.True(validator.Validate(null, new EmailOptions { SiteUrl = longest }).Succeeded);
+        Assert.False(validator.Validate(null, new EmailOptions { SiteUrl = longest + "a" }).Succeeded);
+    }
+
     [Theory]
     [InlineData("Production", "admin@odc.example.gov.ua", false, true)]
     [InlineData("Production", "admin@odc.local", false, false)]

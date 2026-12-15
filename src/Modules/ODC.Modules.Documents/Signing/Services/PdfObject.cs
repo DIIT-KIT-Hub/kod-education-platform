@@ -42,10 +42,10 @@ internal sealed record PdfObject(int Number, int Generation, PdfValue Value)
     /// </summary>
     /// <param name="parser">The parser, at the object's header.</param>
     /// <param name="build">Whether to build the value; otherwise only its references are scanned and the end is not read.</param>
-    /// <param name="references">Called with the numbers the object refers to, or <see langword="null"/>.</param>
+    /// <param name="references">Called with the numbers and generations the object refers to, or <see langword="null"/>.</param>
     /// <param name="length">Resolves a stream's <c>/Length</c>.</param>
     /// <returns>The object.</returns>
-    public static PdfObject Read(PdfParser parser, bool build, Action<int>? references, Func<PdfValue?, long> length)
+    public static PdfObject Read(PdfParser parser, bool build, Action<int, int>? references, Func<PdfValue?, long> length)
     {
         ArgumentNullException.ThrowIfNull(parser);
         parser.SkipBlank();
