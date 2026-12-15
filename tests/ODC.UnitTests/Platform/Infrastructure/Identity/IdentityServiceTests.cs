@@ -461,7 +461,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             await using var scope = _services.CreateAsyncScope();
             var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
             var own = (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(user.Id.ToString()))!;
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return await identity.VerifyAuthenticatorCodeAsync(own, $"00000{i % 10}");
         }));
         Assert.All(await Task.WhenAll(guesses), Assert.False);

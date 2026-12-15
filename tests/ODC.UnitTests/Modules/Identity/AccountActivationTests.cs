@@ -582,7 +582,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         {
             await using var scope = _services.CreateAsyncScope();
             var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code;
         }));
         var answers = await Task.WhenAll(guesses);
@@ -795,7 +795,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         {
             await using var scope = _services.CreateAsyncScope();
             var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
-            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            Assert.True(gate.SignalAndWait(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken), "Not every request came to the start: one failed before it.");
             return (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code;
         }));
         var answers = await Task.WhenAll(guesses);
