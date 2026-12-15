@@ -79,6 +79,18 @@ public sealed class MasterLock : IAsyncDisposable
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
 
     /// <summary>
+    /// Reads the server's version on the lock's session (<c>server_version_num</c>: the start refuses a server older than
+    /// PostgreSQL 16, review R5-N10).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The version number, e.g. 160004.</returns>
+    internal async Task<int> GetServerVersionAsync(CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT current_setting('server_version_num')::int", _connection);
+        return (int)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>
     /// The explanation of a lost lock.
     /// </summary>
     /// <returns>The message.</returns>

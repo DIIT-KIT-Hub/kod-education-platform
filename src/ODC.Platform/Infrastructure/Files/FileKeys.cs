@@ -136,7 +136,8 @@ public sealed class FileKeys(
 
     /// <summary>
     /// The archives of the audit trail written with the platform's key: the platform's own (<c>platform-before-…</c>), the
-    /// trails deleted organizations left (<c>…-deleted-…</c>) and the operator's archives of an organization the registry
+    /// trails deleted organizations left (<c>…-deleted-…</c>), what was rescued of a damaged archive of one
+    /// (<c>….partial.jsonl.odc</c>) and the operator's archives of an organization the registry
     /// no longer holds (given to the platform when it was deleted).
     /// </summary>
     /// <param name="master">The master database (the registry).</param>
@@ -157,6 +158,7 @@ public sealed class FileKeys(
             .Where(file => Path.GetFileName(file) is var name
                 && (name.StartsWith(AuditArchives.PlatformTrail + "-before-", StringComparison.Ordinal)
                     || name.Contains("-deleted-", StringComparison.Ordinal)
+                    || name.EndsWith(AuditArchives.PartialExtension, StringComparison.Ordinal)
                     || (name.Contains("-before-", StringComparison.Ordinal) && AuditArchives.OwnerOf(name) is { } owner && !known.Contains(owner))))
             .Order(StringComparer.Ordinal);
         return [.. archives];

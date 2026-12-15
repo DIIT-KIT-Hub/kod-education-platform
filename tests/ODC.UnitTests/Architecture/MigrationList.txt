@@ -6,5 +6,6 @@
 Master|20261212224334_InitialCreate
 Master|20261213184848_KeepTaxNumberConfirmations
 Master|20261214151442_ProveTaxNumberConfirmations
+Master|20261215103530_KeepDeletionFailures
 Organization|20261212224338_InitialCreate
 Organization|20261214151454_CoverSignedFileSizes

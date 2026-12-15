@@ -13,10 +13,11 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 // Until the host builds its logger, startup failures go to the console.
 Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureInfo.InvariantCulture).CreateBootstrapLogger();
 
+// "migrate", "backup", "restore", "rotate-passwords", "trust-list": the operator's work, then stop (OperatorCommands).
+var (command, hostArguments) = OperatorCommands.Parse(args);
+
 try
 {
-    // "migrate", "backup", "restore", "rotate-passwords", "trust-list": the operator's work, then stop (OperatorCommands).
-    var (command, hostArguments) = OperatorCommands.Parse(args);
     if (command is not null && OperatorCommands.RefuseAccount(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, Environment.GetEnvironmentVariable("ODC_ALLOW_ROOT")) is { } refusal)
     {
         await Console.Error.WriteLineAsync(refusal);
@@ -44,8 +45,16 @@ try
         return 2;
     }
 
-    // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation).
-    await app.Services.ValidateSettingsAsync();
+    // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation); a command names
+    // them and exits 2 (review R4-W05).
+    if (command is null)
+    {
+        await app.Services.ValidateSettingsAsync();
+    }
+    else if (!await OperatorCommands.CheckSettingsAsync(app.Services, Console.Error))
+    {
+        return 2;
+    }
 
     // The start and the commands run as the account that owns the data folders (Unix; review R5-T04): another one would
     // leave keys, files, backups or archives the service cannot read.
@@ -57,22 +66,17 @@ try
 
     if (command is not null)
     {
-        // The host is not started for a command, so Ctrl+C is not hooked by it: the first one cancels the command (its
-        // steps undo what they began: a restore puts the old database back), a second one ends the process (review R5-N08).
+        // The host is not started for a command, so Ctrl+C is not hooked by it: the first one cancels the command, a
+        // second one ends the process (review R5-N08). A cancelled step undoes what it began — a restore that has not
+        // begun to replace the organization's data leaves it as it was. Once the replacement began, nothing is put back:
+        // the restored database and files take their place, and a replacement that was cut off between the two is marked
+        // on the disk and finished by the next start, backup, restore or resumption (reviews R5-N08, R5-Z01).
         using var stop = new CancellationTokenSource();
-        Console.CancelKeyPress += (_, press) =>
-        {
-            if (!stop.IsCancellationRequested)
-            {
-                press.Cancel = true;
-                Console.Error.WriteLine("Stopping… (press Ctrl+C again to end at once)");
-                stop.Cancel();
-            }
-        };
+        Console.CancelKeyPress += (_, press) => OperatorCommands.Stop(stop, press, Console.Error);
 
         // A command stopped by its service manager, a closed terminal or a quit key ends the same way (review R5-N08):
-        // the first SIGTERM, SIGHUP or SIGQUIT cancels it like the first Ctrl+C, so a restore puts the old database back
-        // instead of dying between the swap of the database and that of the files; a second signal ends the process.
+        // the first SIGTERM, SIGHUP or SIGQUIT cancels it like the first Ctrl+C, instead of ending the process in the
+        // middle of a step; a second signal ends the process.
         using var terminated = OperatorCommands.CancelOnSignals(stop, Console.Error);
         return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, stop.Token);
     }
@@ -81,6 +85,13 @@ try
     app.UseWebPipeline();
     await app.RunAsync();
     return 0;
+}
+catch (Exception exception) when (command is not null && exception is not HostAbortedException)
+{
+    // Before the command ran (its own failures are exit codes): the settings the host is built from.
+    Log.Fatal(exception, "The command {Command} could not start", command[0]);
+    await Console.Error.WriteLineAsync(OperatorCommands.DescribeRefusal(exception));
+    return 2;
 }
 catch (Exception exception) when (exception is not HostAbortedException)
 {

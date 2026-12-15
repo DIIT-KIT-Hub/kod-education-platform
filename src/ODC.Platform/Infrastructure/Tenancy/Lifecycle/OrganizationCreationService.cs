@@ -107,7 +107,9 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
     /// <summary>
     /// Finishes the deletions no request finished (a client or a proxy that gave up cancelled it, the server stopped, a
     /// step failed; review R5-Q03): each under the lock of its organization, so the request still at work on one, or
-    /// another server, is left to it. A failure is logged and tried again after a pause that grows with every failure
+    /// another server, is left to it; one whose trail the operator is archiving is left for the next round without a wait
+    /// (review R4-W05: the archiving of a large trail would hold up the creations and every other deletion). A failure is
+    /// kept for the organization's card (<see cref="Organization.DeletionError"/>), logged and tried again after a pause that grows with every failure
     /// (<see cref="PauseAfter"/>, review R4-V04: every attempt reads and exports the whole trail).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

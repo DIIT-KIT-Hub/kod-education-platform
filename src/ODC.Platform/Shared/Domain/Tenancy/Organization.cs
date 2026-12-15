@@ -25,6 +25,11 @@ public sealed class Organization : IAuditable
     public const int SchemaVersionMaxLength = 150;
 
     /// <summary>
+    /// Maximum length of <see cref="DeletionError"/>.
+    /// </summary>
+    public const int DeletionErrorMaxLength = 500;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Organization"/> class (an active organization).
     /// </summary>
     /// <param name="id">The identifier (the root unit's).</param>
@@ -149,6 +154,18 @@ public sealed class Organization : IAuditable
     /// Gets who asked for the organization (the platform administrator; null when the server created it).
     /// </summary>
     public Guid? RequestedBy { get; private set; }
+
+    /// <summary>
+    /// Gets why the last attempt of the deletion failed (the failure's type and message without the secrets of a
+    /// connection string; review R5-V05), or <see langword="null"/> while none did. The deletion goes on being tried, so it
+    /// explains to the platform administrator why the organization is still being deleted.
+    /// </summary>
+    public string? DeletionError { get; private set; }
+
+    /// <summary>
+    /// Gets when that attempt failed.
+    /// </summary>
+    public DateTimeOffset? DeletionFailedAt { get; private set; }
 
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }

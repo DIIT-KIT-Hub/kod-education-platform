@@ -755,6 +755,58 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.False(File.Exists(Path.Combine(files, "old.txt")));
     }
 
+    [Fact]
+    public async Task A_backup_finishes_a_restore_cut_off_before_it_copies_anything()
+    {
+        // Review R5-Z01: a copy made then held the restored database with the files of before, and looked whole.
+        app.RequireServer();
+        Required.SkipWhen(app.PostgresTools is null, "pg_dump and pg_restore were not found: set ODC_TEST_PG_TOOLS.");
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        var root = StorageOptions.RootOf(app.Services.GetRequiredService<IOptions<StorageOptions>>().Value, app.Services.GetRequiredService<IHostEnvironment>());
+        var files = StorageOptions.OrganizationFolder(root, id);
+        Directory.CreateDirectory(files);
+        await File.WriteAllTextAsync(Path.Combine(files, "old.txt"), "old", TestContext.Current.CancellationToken);
+        var staged = Directory.CreateDirectory(files + ".restore").FullName;
+        await File.WriteAllTextAsync(Path.Combine(staged, "restored.txt"), "restored", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(OrganizationBackups.RestoringMarkerOf(root, id), "{}", TestContext.Current.CancellationToken);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(0, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["backup", code], output, error, TestContext.Current.CancellationToken));
+
+        Assert.False(File.Exists(OrganizationBackups.RestoringMarkerOf(root, id)));
+        Assert.False(Directory.Exists(staged));
+        var backups = Path.GetDirectoryName(app.Services.GetRequiredService<AuditArchives>().Folder)!;
+        var folder = Assert.Single(Directory.GetDirectories(backups, $"{code.ToLowerInvariant()}-*"));
+        using var copied = System.IO.Compression.ZipFile.OpenRead(Path.Combine(folder, OrganizationBackups.FilesFile));
+        Assert.Contains(copied.Entries, static e => e.FullName == "restored.txt");
+        Assert.DoesNotContain(copied.Entries, static e => e.FullName == "old.txt");
+    }
+
+    [Fact]
+    public async Task An_operators_repair_of_the_masters_role_waits_for_a_start_under_way()
+    {
+        // Reviews R4-X03, R5-Z02 and R5-Z03: one lock of the master for every start and every command, held by a session that
+        // confirms it before each step that cannot be undone.
+        app.RequireServer();
+        await using var scope = app.Services.CreateAsyncScope();
+        var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+        var master = app.Services.GetRequiredService<MasterDatabase>();
+        Task repair;
+        await using (var start = await initializer.HoldStartLockAsync(TestContext.Current.CancellationToken))
+        {
+            await start.EnsureHeldAsync(TestContext.Current.CancellationToken);
+            Assert.Null(await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.Start, wait: false, TestContext.Current.CancellationToken));
+            repair = initializer.RepairMasterRoleAsync(TestContext.Current.CancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+            Assert.False(repair.IsCompleted);
+        }
+
+        await repair.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+    }
+
     /// <summary>
     /// Creates a top-level organization through the structure form (a database of its own).
     /// </summary>

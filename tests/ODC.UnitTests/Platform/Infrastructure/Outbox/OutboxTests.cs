@@ -45,6 +45,11 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>
+    /// The statements the services ran on the master database.
+    /// </summary>
+    private readonly SqlRecorder _sql = new();
+
+    /// <summary>
     /// The services (built on first use, after the database was emptied).
     /// </summary>
     private ServiceProvider? _provider;
@@ -77,7 +82,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         .AddScoped<PendingAuditInterceptor>()
         .AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>())
         .AddScoped(provider => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
-            .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>())
+            .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>(), _sql)
             .Options))
         .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>())
         .AddMessaging(typeof(OutboxTests).Assembly)
@@ -254,7 +259,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Log.FlakyFailures = 0;
         await using (var master = new MasterDbContext(database.MasterOptions))
         {
-            Assert.Equal([dead.Id], (await new OutboxAdministration(null!, null!, _time).RetryAsync(master, dead.Id, Token)).Select(static m => m.Id));
+            Assert.Equal([dead.Id], (await Administration().RetryAsync(master, dead.Id, Token)).Select(static m => m.Id));
         }
 
         Assert.Equal(1, (await RoundAsync()).Processed);
@@ -682,7 +687,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             await setup.SaveChangesAsync(Token);
         }
 
-        var tool = new OutboxAdministration(null!, null!, _time);
+        var tool = Administration();
         await using (var master = new MasterDbContext(database.MasterOptions))
         {
             var dead = await OutboxAdministration.ListDeadAsync(master, Token);
@@ -722,6 +727,82 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Equal(2, round.Processed);
         Assert.Contains($"recorded {revived}", Log.Entries);
         Assert.Equal(0, round.Dead);
+    }
+
+    [Fact]
+    public async Task What_a_discarded_messages_error_says_stays_out_of_the_organizations_trail()
+    {
+        // Review R4-W05: an organization's administrators read its trail, and the text of a failure may quote another
+        // organization's data or the platform's database.
+        database.Reset();
+        var dead = IntegrationEvents.ToMessage(new LeftOrganization(Guid.NewGuid()), _time.GetUtcNow() - TimeSpan.FromDays(1));
+        for (var attempt = 0; attempt < OutboxMessage.MaxAttempts; attempt++)
+        {
+            dead.Failed(_time.GetUtcNow(), "ODC.Some.Reaction: PostgresException: 23505: duplicate key (email)=(someone@odc.local)");
+        }
+
+        await using (var setup = new OrganizationDbContext(database.OrganizationOptions))
+        {
+            setup.Add(dead);
+            await setup.SaveChangesAsync(Token);
+        }
+
+        await using (var organization = new OrganizationDbContext(database.OrganizationOptions))
+        {
+            var gone = await Administration().DiscardAsync(organization, dead.Id, Token);
+
+            // The operator still reads the whole error: it goes to the log and the platform's trail.
+            Assert.Contains("someone@odc.local", gone?.Error, StringComparison.Ordinal);
+        }
+
+        await using var check = new OrganizationDbContext(database.OrganizationOptions);
+        var entry = Assert.Single(await check.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal(AuditActions.OutboxDiscarded, entry.Action);
+        Assert.StartsWith("people.left-organization: dead since ", entry.Details, StringComparison.Ordinal);
+        Assert.EndsWith("last error: PostgresException", entry.Details, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ODC.Some.Reaction: InvalidOperationException: secret", "InvalidOperationException")]
+    [InlineData("NoOrganizationException: secret", "NoOrganizationException")]
+    [InlineData("ODC.Some.Reaction: PostgresException: 23505: SecretException: x", "PostgresException")]
+    [InlineData("Unknown integration event people.renamed: TheirException", "TheirException")]
+    [InlineData("Unknown integration event people.renamed", "no exception")]
+    [InlineData("the secret: of PersonException", "no exception")]
+    [InlineData("", "no exception")]
+    [InlineData(null, "no exception")]
+    public void Only_the_exceptions_name_is_taken_from_an_error(string? error, string expected)
+        => Assert.Equal(expected, OutboxAdministration.FailureOf(error));
+
+    [Fact]
+    public async Task The_messages_that_wait_for_an_admission_are_postponed_in_one_save()
+    {
+        // Review R4-V07: a page of them took a save each, before anything else of the visit was delivered.
+        database.Reset();
+        var person = Guid.NewGuid();
+        var batch = Guid.NewGuid();
+        var at = _time.GetUtcNow() - OutboxMessage.Grace;
+        const int Waiting = 20;
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.Add(IntegrationEvents.ToMessage(new GuestsAdmitted(Guid.NewGuid(), [person]), at, batch));
+            for (var index = 0; index < Waiting; index++)
+            {
+                setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(person), at, batch));
+            }
+
+            await setup.SaveChangesAsync(Token);
+        }
+
+        Log.AdmitFailures = 1;
+        _sql.Clear();
+        Assert.Equal(0, (await RoundAsync(sweep: false)).Processed);
+
+        // One save for the failed admission, one for everything that waits for it.
+        Assert.Equal(2, _sql.Commands.Count(static c => c.Contains("UPDATE outbox_messages", StringComparison.Ordinal)));
+        var waiting = (await MessagesAsync()).Where(static m => !m.GoesFirst).ToList();
+        Assert.Equal(Waiting, waiting.Count);
+        Assert.All(waiting, m => Assert.Equal((0, _time.GetUtcNow() + TimeSpan.FromSeconds(5)), (m.Attempts, m.NextAttemptAt)));
     }
 
     [Fact]
@@ -765,6 +846,12 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Empty(offenders);
         Assert.Contains(handlers, static h => typeof(IIntegrationEvent).IsAssignableFrom(h.Contract.GetGenericArguments()[0]));
     }
+
+    /// <summary>
+    /// The operator's tool for a context the test gives it.
+    /// </summary>
+    /// <returns>The tool.</returns>
+    private OutboxAdministration Administration() => new(null!, null!, _time, NullLogger<OutboxAdministration>.Instance);
 
     /// <summary>
     /// Sends a request through the pipeline in a scope of its own.

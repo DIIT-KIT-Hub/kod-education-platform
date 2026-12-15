@@ -188,7 +188,8 @@ interface PartProps {
 }
 
 /**
- * Explains why some data is missing: a suspended organization, an outdated database or one that could not be read.
+ * Explains why some data is missing: a suspended organization, an outdated database, one that could not be read or a
+ * deletion under way (with the failure of its last attempt).
  * @param props The props.
  * @returns The notice, or nothing for an organization that works.
  */
@@ -224,7 +225,13 @@ function StateNotice({ organization }: PartProps) {
     }
 
     if (organization.state === "Deleting") {
-        return <Alert tone="outline">{t`Організація видаляється: сервер завершить це під час наступного запуску.`}</Alert>;
+        return organization.deletionFailedAt ? (
+            <Alert tone="danger">
+                {t`Організація видаляється, але остання спроба (${formatDateTime(organization.deletionFailedAt)}) не вдалася: ${organization.deletionError ?? "—"}. Сервер повторює спроби сам, щоразу з довшою паузою, щонайбільше годину; подробиці — у журналі сервера.`}
+            </Alert>
+        ) : (
+            <Alert tone="outline">{t`Організація видаляється: сервер завершує це у фоні. Сторінка оновиться сама.`}</Alert>
+        );
     }
 
     return null;

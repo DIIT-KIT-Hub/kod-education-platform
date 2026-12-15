@@ -127,7 +127,7 @@ public sealed class MasterDatabaseTests
     [Fact]
     public void The_application_role_writes_only_the_models_tables_and_only_adds_to_the_trail_and_the_keys()
     {
-        var model = new HashSet<string>(["users", "organizations", "audit_entries", "data_protection_keys", "platform_secrets"], StringComparer.Ordinal);
+        var model = new HashSet<string>(["users", "organizations", "audit_entries", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"], StringComparer.Ordinal);
 
         Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("users", model));
         Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("organizations", model));
@@ -136,6 +136,12 @@ public sealed class MasterDatabaseTests
         Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("audit_entries", model));
         Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("data_protection_keys", model));
         Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("platform_secrets", model));
+
+        // Review R2-Y05: so are the evidence of bound taxpayer numbers and the approvals of trust lists.
+        Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("tax_number_confirmations", model));
+        Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("trust_list_approvals", model));
+
+        // The migrations' history is only read.
         Assert.Equal(MasterTableAccess.Read, OrganizationDatabaseAdmin.MasterAccessOf("__EFMigrationsHistory", model));
 
         // Review R2-X01: the log and any other table outside the model are the owner's alone.

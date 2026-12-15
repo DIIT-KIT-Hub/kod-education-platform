@@ -55,11 +55,13 @@ public sealed class PlatformKeyLoss(
     /// <summary>
     /// Takes the traces of the lost key out of the way and creates a new key (the class's description). Every server
     /// must be stopped and the caller holds the start's lock, so no start creates a key or writes a file meanwhile.
+    /// The lock is confirmed before anything is moved and again before the rows are forgotten (review R5-Z02).
     /// </summary>
+    /// <param name="held">The start's lock the caller holds (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>What was done.</returns>
     /// <exception cref="InvalidOperationException">When the master database holds the key: nothing is lost.</exception>
-    public async Task<PlatformKeyLossReport> DeclareLostAsync(CancellationToken cancellationToken)
+    public async Task<PlatformKeyLossReport> DeclareLostAsync(MasterLock? held, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
@@ -74,6 +76,11 @@ public sealed class PlatformKeyLoss(
         var root = StorageOptions.RootOf(storage.Value, environment);
         var platformFolder = StorageOptions.PlatformFolder(root);
         string? filesAside = null;
+        if (held is not null)
+        {
+            await held.EnsureHeldAsync(cancellationToken);
+        }
+
         if (Directory.Exists(platformFolder))
         {
             filesAside = Path.Combine(root, "platform-lost-" + moment);
@@ -86,11 +93,16 @@ public sealed class PlatformKeyLoss(
         if (archives.Count > 0)
         {
             archivesAside = Path.Combine(archivesFolder, "lost-" + moment);
-            Directory.CreateDirectory(archivesAside);
+            DurableMoves.CreatePrivateFolder(archivesAside);
             foreach (var archive in archives)
             {
                 DurableMoves.MoveFile(archive, Path.Combine(archivesAside, Path.GetFileName(archive)));
             }
+        }
+
+        if (held is not null)
+        {
+            await held.EnsureHeldAsync(cancellationToken);
         }
 
         // The rows that name those files, forgotten in one save with the audit entry. A photo is taken off its account

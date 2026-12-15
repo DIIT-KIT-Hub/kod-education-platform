@@ -91,6 +91,51 @@ public sealed class DurableMovesTests : IDisposable
     }
 
     [Fact]
+    public void A_private_folder_is_created_with_the_missing_ones_above_it()
+    {
+        // Review R5-Y07: files synchronized inside a folder whose own entry never reached the disk are lost with it, so the
+        // parent of every new folder is synchronized.
+        var existing = _folder.Path;
+        var folder = Path.Combine(existing, "backups", "audit");
+
+        Assert.Equal([Path.Combine(existing, "backups"), existing], DurableMoves.ParentsOfNew(folder + Path.DirectorySeparatorChar));
+        DurableMoves.CreatePrivateFolder(folder);
+
+        Assert.True(Directory.Exists(folder));
+        Assert.Empty(DurableMoves.ParentsOfNew(folder));
+        DurableMoves.CreatePrivateFolder(folder);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(folder));
+        }
+    }
+
+    [Fact]
+    public void A_whole_tree_is_synchronized_and_stays_as_it_was()
+    {
+        var inner = Directory.CreateDirectory(Path.Combine(_folder.Path, "staged", "documents")).FullName;
+        File.WriteAllText(Path.Combine(inner, "a.bin"), "вміст");
+        File.WriteAllText(Path.Combine(_folder.Path, "staged", "b.bin"), string.Empty);
+
+        DurableMoves.SyncTree(Path.Combine(_folder.Path, "staged"));
+
+        Assert.Equal("вміст", File.ReadAllText(Path.Combine(inner, "a.bin")));
+        Assert.Throws<DirectoryNotFoundException>(() => DurableMoves.SyncTree(Path.Combine(_folder.Path, "missing")));
+    }
+
+    [Fact]
+    public void Only_a_file_system_that_cannot_synchronize_a_folder_is_forgiven()
+    {
+        // Review R5-Y07: a mounted share answers EBADF or ENOTSUP where a disk answers EINVAL; a failing disk is an error.
+        Assert.True(DurableMoves.IsUnsupported(22));
+        Assert.True(DurableMoves.IsUnsupported(9));
+        Assert.Equal(OperatingSystem.IsLinux(), DurableMoves.IsUnsupported(95));
+        Assert.False(DurableMoves.IsUnsupported(5));
+        Assert.False(DurableMoves.IsUnsupported(28));
+        Assert.False(DurableMoves.IsUnsupported(4));
+    }
+
+    [Fact]
     public void On_windows_synchronizing_a_folder_is_nothing()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Unix synchronizes the folder.");

@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatDateTime } from "@/shared/i18n/format";
 import type { Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
@@ -42,6 +43,8 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
         shortName: "ПО",
         state: "Active",
         creationStep: null,
+        deletionError: null,
+        deletionFailedAt: null,
         createdAt: "2026-11-11T21:40:00Z",
         updatedAt: "2026-11-12T08:00:00Z",
         storage: {
@@ -279,10 +282,24 @@ describe("OrganizationPage — states and details", () => {
         mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Deleting" }));
         renderOrganization();
 
-        expect(await screen.findByText(/Організація видаляється: сервер завершить це під час наступного запуску/)).toBeInTheDocument();
+        expect(await screen.findByText(/Організація видаляється: сервер завершує це у фоні/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Призупинити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Відновити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Нові паролі бази" })).not.toBeInTheDocument();
+    });
+
+    it("shows why the last attempt to finish a deletion failed and when", async () => {
+        const details = makeDetails({
+            state: "Deleting",
+            deletionError: "PostgresException: 42501: must be owner of database odc_org_org",
+            deletionFailedAt: "2026-11-12T10:30:00Z",
+        });
+        mockApi("get", "/api/v1/organizations/{code}", details);
+        renderOrganization();
+
+        const notice = await screen.findByText(/остання спроба .* не вдалася: PostgresException: 42501: must be owner/);
+        expect(notice).toHaveTextContent(formatDateTime("2026-11-12T10:30:00Z"));
+        expect(notice).toHaveTextContent("Сервер повторює спроби сам");
     });
 
     it("tells that an organization without an administrator of its own is run by the platform", async () => {

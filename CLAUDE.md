@@ -217,7 +217,9 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   whose admission was written after a whole page of its other messages would otherwise be postponed for ever). A dead
   message waits for the operator (`OutboxAdministration`, command `outbox`: `dead` lists them without the payload,
   `retry` makes one or all due again with their attempts forgotten, `discard --yes` removes one with its inbox rows; both
-  audited as `outbox.retried` / `outbox.discarded` in that database's trail, review R4-Q06). `inbox_messages` remembers
+  audited as `outbox.retried` / `outbox.discarded` in that database's trail, review R4-Q06; of a discarded one an
+  organization's trail names only the event's type and the exception, the platform's trail and the log the whole error:
+  review R4-W05). `inbox_messages` remembers
   which handler had which message, so a retry runs only the others; a row lives as long as its message (processed ones
   go after 7 days, dead ones after 30, the inbox rows of a message only with it: review R4-W04 — a retry of a dead
   message in the weeks between ran every handler again). It keeps a retry from repeating a handler that succeeded, not
@@ -358,7 +360,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
   platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
-  database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
+  database (`pg_database_size`, read as its application role, as the owner only while it is not active: review R4-X07) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
   start finishes an interrupted creation or deletion. **One lifecycle lock per organization** (`MasterLocks.LifecycleOf`,
@@ -371,7 +373,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   organization off (`OrganizationSchema.Deferred`: 503 `organization_unavailable`, a warning), prepares the others and
   goes on, and `OrganizationCreationService` prepares it once the lock is free (`DatabaseInitializer.PrepareDeferredAsync`,
   every round); `migrate` names it and exits 1. Every lock is a session of its own (`MasterLock`: out of the pool, TCP
-  keepalive 30 s, `idle_session_timeout` and `idle_in_transaction_session_timeout` off for it), and an irreversible step
+  keepalive of the system every 30 s on both ends, also while it waits for the lock — not over a Unix socket —,
+  `idle_session_timeout` and `idle_in_transaction_session_timeout` off for it; the start's, `MasterLocks.Start`, is one
+  too, always taken in the master itself: reviews R5-Z02, R5-Z03), and an irreversible step
   — a database dropped, a restored one swapped in, archived entries deleted — first checks that it is still held
   (`MasterLock.EnsureHeldAsync`, review R5-W02). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
   by one suspension at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
@@ -382,11 +386,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `organizations.trail-exported`; operator command `audit-archive show platform FILE`), and the operator's earlier
   archives of its trail are encrypted again with the platform's key under the same names (`AdoptArchivesOfAsync`:
   read back first; `show` falls back to the platform's key, also under the former code); one its key does not read
-  whole (truncated, damaged) is audited as `organizations.archive-damaged` and moved aside unchanged as `….damaged` —
+  whole (truncated, damaged) is audited as `organizations.archive-damaged` (with the number of the entries that still
+  read, kept with the platform's key as `….partial.jsonl.odc`: review R4-X07) and moved aside unchanged as `….damaged` —
   still the organization's key, which goes with it, so the cabinet cannot read it — instead of failing every attempt of
   the deletion (reviews R4-V05, R5-V05; the trail's own export must still read back). The request that deletes it
   works under a lock of that organization (`FinishDeletionAsync`); one cut off (a client or a proxy that gave up) or
-  failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s — one that keeps failing after
+  failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s (one whose trail the operator is
+  archiving at its next round: the deletion waits for the trail's lock only as long as a request may, the background
+  work not at all, review R4-W05; why the last attempt failed and when — `Organization.DeletionError`,
+  `DeletionFailedAt`, the secrets masked by `DeletionFailure` — shows on the card, review R5-V05) — one that keeps failing after
   pauses that double from 30 s up to an hour, per organization in the server's memory (review R4-V04) —, and the client
   asks again while one is `Deleting`. The export has one name per organization (`<code>-deleted-<id>.jsonl.odc`): a
   deletion tried again reuses an archive of the same content (`AuditArchive.Reused`, no second
@@ -431,19 +439,24 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the owner (`GrantMasterAsync`: `CONNECT`, `USAGE` on `public` — accepted without a grant when `PUBLIC` already
   gives them —, then in one transaction the privileges of every table the owner owns by `MasterAccessOf`: DML on the
   tables of the master's model (`GetRelationalModel` of an owner context) and every sequence, only `SELECT`/`INSERT`
-  on `audit_entries`, `data_protection_keys` and `platform_secrets` (review R2-X02: nothing of the cabinet updates or
+  on `audit_entries`, `data_protection_keys`, `platform_secrets`, `tax_number_confirmations` and
+  `trust_list_approvals` (reviews R2-X02, R2-Y05: nothing of the cabinet updates or
   deletes a key or a secret — Data Protection adds keys and revocations, `FileKeys` the platform's key once —, and a
   changed key would forge a session key), only `SELECT` on `__EFMigrationsHistory`, nothing of any other table —
   the log, whatever an operator created (review R2-X01) —, and no default privileges (those an earlier version set are
   revoked), so a table the owner creates later — the log the sink creates at any time — gives it nothing; what the
-  role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`,
-  `pg_write_all_data`, `pg_read_all_data`); refused too: a role that is or belongs to the owner or the trail's owner);
+  role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`);
+  `CREATE` on the schema `public` is taken from `PUBLIC`, or the start refuses naming the SQL when the schema is not the
+  owner's; refused too: a role that is the owner or a member of any role — the owner's, the trail's owner's,
+  `pg_write_all_data` —, like the organizations' roles (`RefuseMembershipsAsync`, review R2-X04));
   `PrepareLogTableAsync` revokes the log table from it again as it creates it. The operator's commands repair the role first
   (they run without the start), under the start's advisory lock (`DatabaseInitializer.RepairMasterRoleAsync`, review
   R4-X03: a server starting meanwhile changes the same role), and wait for a start under way; they never touch a
   master a newer version migrated (`KnownMigrations`) and grant only what their own model needs — a table they do not
-  know keeps its privileges and refuses nothing (reviews R2-Y04, R5-Y02). A missing master is created by the start and
-  the commands with the administration account, owned by the owner (`OrganizationDatabaseAdmin.EnsureMasterDatabaseAsync`:
+  know keeps its privileges and refuses nothing (reviews R2-Y04, R5-Y02), and nothing is revoked nor the role's
+  connection limit lowered (`onlyAdd`, review R5-Z05: the servers running may be of the version before). A missing master is created by the start and
+  `migrate` with the administration account, owned by the owner (`OrganizationDatabaseAdmin.EnsureMasterDatabaseAsync`:
+  the master is opened first, the database `postgres` only when the server says it does not exist — review R5-Z03 —,
   the account takes `SET` on the owner's role for the statement and gives it back; one that may not stops the start
   naming the `CREATE DATABASE` a superuser runs; review R5-N07), and a server older than PostgreSQL 16 stops the start
   and every command (`DatabaseInitializer.ServerVersionRefusal`, review R5-N10). `Database:SeparateRole=false` or an owner's connection string without a password (or a
@@ -497,7 +510,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
   (`fsync` of the directory on Unix through libc's `open`/`fsync`/`close` with the system's `O_DIRECTORY` flags —
-  `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, nothing on Windows), so a crash right after it cannot lose the new name.
+  `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, nothing on Windows), so a crash right after it cannot lose the new name; a new private folder
+  is durable with its parents (`CreatePrivateFolder`) and files a library unpacked before they take their place (`SyncTree`).
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
   its lifecycle lock, read again: one deleted meanwhile is left alone) repairs the roles and
@@ -522,8 +536,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
-  the exception in the log), a second ends the process. A restore writes `<files folder>.restoring` before it swaps
-  the database and removes it once the files are in place; a start, a resumption or the next restore first finishes one
+  the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
+  a second ends the process. Settings the start would refuse end a command with exit 2 and their messages (R4-W05). A restore writes `<files folder>.restoring` before it swaps
+  the database and removes it once the files are in place; a start, a resumption, the next restore or a backup (which
+  would pair the restored database with the old files: review R5-Z01) first finishes one
   cut off in between (`OrganizationBackups.SettleInterruptedRestoreAsync`, review R5-N08). Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
   repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
   restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles

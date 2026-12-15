@@ -121,6 +121,10 @@ export function Content() {
                 archive of the platform, and the audit log gets an <Ui>Audit trail saved before the database was dropped</Ui> entry naming
                 the file. The server's operator can read the archive.
             </p>
+            <p>
+                When the server could not finish the deletion at once, the organization stays <Ui>Being deleted</Ui> and the server keeps
+                trying on its own. Its page shows when and why the last attempt failed: tell the server's operator.
+            </p>
             <p>Each of these actions is recorded in the platform's audit log.</p>
         </>
     );

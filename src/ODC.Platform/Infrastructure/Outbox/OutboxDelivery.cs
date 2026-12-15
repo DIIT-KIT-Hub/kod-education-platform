@@ -183,7 +183,9 @@ internal sealed partial class OutboxDelivery(
         var waiting = await FindWaitedForAsync(database, messages, ids, cancellationToken);
         var processed = 0;
 
-        // The first messages of their batches before the others (a stable order: the rest keep theirs).
+        // The first messages of their batches before the others (a stable order: the rest keep theirs). What waits is
+        // decided once, after the last of them: none of the rest changes it.
+        var postponed = false;
         foreach (var (message, known) in messages.OrderBy(static m => m.Message.GoesFirst ? 0 : 1).ToList())
         {
             if (cancellationToken.IsCancellationRequested)
@@ -191,13 +193,14 @@ internal sealed partial class OutboxDelivery(
                 break;
             }
 
-            if (!message.GoesFirst && waiting.TryGetValue(message.Batch, out var until))
+            if (!message.GoesFirst && !postponed)
             {
-                // Its batch's first message (an admission of guests) is still due: this one waits for it, no attempt
-                // counted, and is delivered when that one is tried again (review R4-Q01).
-                message.Postpone(until > time.GetUtcNow() ? until : time.GetUtcNow());
-                schedule.Expect(key, message.NextAttemptAt);
-                await database.SaveChangesAsync(CancellationToken.None);
+                postponed = true;
+                await PostponeAsync(database, key, messages.Select(static m => m.Message), waiting);
+            }
+
+            if (!message.GoesFirst && waiting.ContainsKey(message.Batch))
+            {
                 continue;
             }
 
@@ -340,6 +343,36 @@ internal sealed partial class OutboxDelivery(
     /// <param name="error">What failed last.</param>
     [LoggerMessage(Level = LogLevel.Critical, Message = "Outbox message {Type} {Id} is dead after {Attempts} attempts: {Error}")]
     private static partial void LogDead(ILogger logger, string type, Guid id, int attempts, string error);
+
+    /// <summary>
+    /// Postpones the messages that wait for the first one of their batch (an admission of guests still due) to the moment
+    /// that one is tried again, no attempt counted (review R4-Q01) — all of them in one save (review R4-V07: a page of
+    /// waiting messages took a save each, before anything else was delivered). A cancellation does not undo it.
+    /// </summary>
+    /// <param name="database">The bookkeeping context.</param>
+    /// <param name="key">The database in the schedule.</param>
+    /// <param name="messages">The messages of the delivery.</param>
+    /// <param name="waiting">When the first message of each batch that waits is tried next.</param>
+    /// <returns>A task.</returns>
+    private async Task PostponeAsync(DbContext database, Guid key, IEnumerable<OutboxMessage> messages, Dictionary<Guid, DateTimeOffset> waiting)
+    {
+        var now = time.GetUtcNow();
+        var any = false;
+        foreach (var message in messages.Where(static m => !m.GoesFirst))
+        {
+            if (waiting.TryGetValue(message.Batch, out var until))
+            {
+                message.Postpone(until > now ? until : now);
+                schedule.Expect(key, message.NextAttemptAt);
+                any = true;
+            }
+        }
+
+        if (any)
+        {
+            await database.SaveChangesAsync(CancellationToken.None);
+        }
+    }
 
     /// <summary>
     /// Runs the handlers of one message that did not have it yet, each in a scope of its own.

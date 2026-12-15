@@ -4,22 +4,46 @@ using System.Text;
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>
-/// Renames that survive a power failure (review R5-V06). A file flushed to the disk and renamed is safe only once the
+/// Renames and new folders that survive a power failure (review R5-V06). A file flushed to the disk and renamed is safe only once the
 /// folder's new entry is on the disk too: until then a crash may bring back the old name — an audit archive under the
 /// name of a key the deletion already removed, a backup folder still called <c>.tmp</c>. Every rename here is followed by
 /// a synchronization of the folders it changed: on Unix the folder is opened read-only as a folder and <c>fsync</c>ed
 /// through the C library's own <c>open</c>, <c>fsync</c> and <c>close</c> (review R5-Y07 = R7-Y06: the runtime's shim
 /// <c>libSystem.Native</c> is no public interface and may change with any release), with the flags of the system and
 /// processor it runs on (<see cref="DirectoryOpenFlags"/>); on Windows nothing is needed (NTFS journals its metadata, and
-/// a folder cannot be flushed there).
+/// a folder cannot be flushed there). A folder is new the same way: its own entry is in its parent
+/// (<see cref="CreatePrivateFolder"/>), and a whole tree written by a library that flushes nothing is made durable before
+/// it takes its place (<see cref="SyncTree"/>).
 /// </summary>
 internal static class DurableMoves
 {
     /// <summary>
-    /// The error number of a file system that cannot synchronize a folder (<c>EINVAL</c>, the same on Linux and macOS):
-    /// nothing more can be done there, and the rename itself succeeded.
+    /// The error number of a call a signal interrupted (<c>EINTR</c>, the same on every Unix): it is made again.
     /// </summary>
-    private const int Unsupported = 22;
+    private const int Interrupted = 4;
+
+    /// <summary>
+    /// Creates a folder only the server's account may enter (<c>0700</c> on Unix; on Windows it inherits the access rules
+    /// of its parent, which the operator restricts) with the folders above it that are missing, and writes the entry of
+    /// each new one to the disk: files synchronized inside a folder whose own name is lost are lost with it.
+    /// </summary>
+    /// <param name="folder">The folder (nothing is done when it exists).</param>
+    public static void CreatePrivateFolder(string folder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(folder);
+            return;
+        }
+
+        var parents = ParentsOfNew(folder);
+        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        foreach (var parent in parents)
+        {
+            Sync(parent);
+        }
+    }
 
     /// <summary>
     /// Renames a file and synchronizes the folders it left and entered.
@@ -45,6 +69,29 @@ internal static class DurableMoves
     }
 
     /// <summary>
+    /// Writes every file of a folder and the entries of every folder in it to the disk (files another component wrote
+    /// without flushing them: an archive unpacked).
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    public static void SyncTree(string folder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            // Opened for writing: Windows flushes only such a handle.
+            using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.Read);
+            RandomAccess.FlushToDisk(handle);
+        }
+
+        foreach (var inner in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories))
+        {
+            Sync(inner);
+        }
+
+        Sync(folder);
+    }
+
+    /// <summary>
     /// Writes a folder's entries (names created, renamed or removed in it) to the disk. Nothing on Windows.
     /// </summary>
     /// <param name="folder">The folder.</param>
@@ -58,15 +105,16 @@ internal static class DurableMoves
         }
 
         var path = Encoding.UTF8.GetBytes(Path.GetFullPath(folder) + "\0");
-        var descriptor = Native.Open(path, DirectoryOpenFlags());
+        var (descriptor, refused) = Repeat(() => Native.Open(path, DirectoryOpenFlags()));
         if (descriptor < 0)
         {
-            throw new IOException($"The folder {folder} cannot be opened to write its entries to the disk (error {Marshal.GetLastPInvokeError()}).");
+            throw new IOException($"The folder {folder} cannot be opened to write its entries to the disk (error {refused}).");
         }
 
         try
         {
-            if (Native.FSync(descriptor) != 0 && Marshal.GetLastPInvokeError() is var error && error != Unsupported)
+            var (result, error) = Repeat(() => Native.FSync(descriptor));
+            if (result != 0 && !IsUnsupported(error))
             {
                 throw new IOException($"The entries of the folder {folder} cannot be written to the disk (error {error}).");
             }
@@ -75,6 +123,37 @@ internal static class DurableMoves
         {
             _ = Native.Close(descriptor);
         }
+    }
+
+    /// <summary>
+    /// Whether an error of <c>fsync</c> says that the file system does not synchronize folders at all: nothing more can be
+    /// done there, and the rename itself succeeded. <c>EINVAL</c> (22) is the documented answer; network and user space
+    /// file systems (a mounted share is the usual place of the backups) also answer <c>EBADF</c> (9: no synchronization of
+    /// a descriptor opened for reading) or <c>ENOTSUP</c>/<c>EOPNOTSUPP</c> (95 on Linux, 45 and 102 on macOS, 45 on
+    /// FreeBSD). Everything else — <c>EIO</c>, a full disk — is a failure.
+    /// </summary>
+    /// <param name="error">The error number.</param>
+    /// <returns><see langword="true"/> when the file system cannot do it.</returns>
+    internal static bool IsUnsupported(int error)
+        => error is 22 or 9 || (OperatingSystem.IsLinux() ? error == 95 : error is 45 or 102);
+
+    /// <summary>
+    /// The folders that get a new entry when a folder is created: the parent of each missing one, from the innermost up to
+    /// the first that exists.
+    /// </summary>
+    /// <param name="folder">The folder to create.</param>
+    /// <returns>The parents (none when the folder exists).</returns>
+    internal static List<string> ParentsOfNew(string folder)
+    {
+        List<string> parents = [];
+        var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        while (!Directory.Exists(current) && Path.GetDirectoryName(current) is { } parent)
+        {
+            parents.Add(parent);
+            current = parent;
+        }
+
+        return parents;
     }
 
     /// <summary>
@@ -100,6 +179,24 @@ internal static class DurableMoves
         }
 
         return OperatingSystem.IsFreeBSD() ? 0x20000 | 0x100000 : 0;
+    }
+
+    /// <summary>
+    /// Makes a system call again while a signal interrupts it.
+    /// </summary>
+    /// <param name="call">The call (negative: failed).</param>
+    /// <returns>Its result and, when it failed, the error number.</returns>
+    private static (int Result, int Error) Repeat(Func<int> call)
+    {
+        while (true)
+        {
+            var result = call();
+            var error = result < 0 ? Marshal.GetLastPInvokeError() : 0;
+            if (error != Interrupted)
+            {
+                return (result, error);
+            }
+        }
     }
 
     /// <summary>

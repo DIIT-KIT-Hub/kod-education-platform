@@ -6,14 +6,18 @@ using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using ODC.Modules.Organizations.Organizations.Commands.DeleteOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
 using ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
@@ -164,6 +168,12 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         Assert.Equal(0, await background.FinishDeletionsAsync(token));
         Assert.Equal((1, time.GetUtcNow() + OrganizationCreationService.Period), background.DeletionPauseOf(b.Id));
 
+        // Review R5-V05: why it failed and when, for the organization's card — never the connection's password.
+        var failed = _world.Master.Organizations.AsNoTracking().Single(o => o.Id == b.Id);
+        Assert.Matches("^[A-Za-z]+Exception: .+", failed.DeletionError);
+        Assert.DoesNotContain("Password=none", failed.DeletionError, StringComparison.Ordinal);
+        Assert.InRange(DateTimeOffset.UtcNow - failed.DeletionFailedAt!.Value, TimeSpan.Zero, TimeSpan.FromMinutes(5));
+
         // Within the pause nothing is tried: the count stays.
         time.Advance(OrganizationCreationService.Period - TimeSpan.FromSeconds(1));
         await background.FinishDeletionsAsync(token);
@@ -173,6 +183,87 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         await background.FinishDeletionsAsync(token);
         Assert.Equal((2, time.GetUtcNow() + (OrganizationCreationService.Period * 2)), background.DeletionPauseOf(b.Id));
         Assert.Equal(OrganizationState.Deleting, State(b.Id));
+    }
+
+    [Fact]
+    public async Task A_deletion_does_not_wait_for_an_archive_of_its_trail_under_way()
+    {
+        // Review R4-W05: the background work waited without a bound while the operator archived the trail, and with it
+        // every creation and every other deletion. It leaves the organization for its next round: no failure, no pause.
+        var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
+        b.Suspend();
+        _world.Master.SaveChanges();
+        var services = As(_world.Admin, configure: UseTheMaster);
+        var background = new OrganizationCreationService(services.Get<IServiceScopeFactory>(), new OrganizationCreationQueue(), TimeProvider.System, NullLogger<OrganizationCreationService>.Instance);
+        var provisioning = services.Get<OrganizationProvisioning>();
+        provisioning.RequestWait = TimeSpan.FromMilliseconds(200);
+        var token = TestContext.Current.CancellationToken;
+
+        await using var archiving = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.ArchivesOf(b.Id), wait: true, token);
+        Assert.NotNull(archiving);
+
+        // The administrator's request decides the deletion and leaves the rest to the background work.
+        Assert.True((await provisioning.DeleteAsync(b.Id, token)).IsSuccess);
+        Assert.Equal(OrganizationState.Deleting, State(b.Id));
+
+        Assert.Equal(0, await background.FinishDeletionsAsync(token).WaitAsync(TimeSpan.FromSeconds(30), token));
+        Assert.Null(background.DeletionPauseOf(b.Id));
+        var left = _world.Master.Organizations.AsNoTracking().Single(o => o.Id == b.Id);
+        Assert.Equal((OrganizationState.Deleting, (string?)null), (left.State, left.DeletionError));
+    }
+
+    [Fact]
+    public async Task A_deletion_tried_again_records_an_empty_trail_once()
+    {
+        // Review R5-V05: an empty trail leaves no archive to recognize, so every attempt of a deletion that kept failing
+        // wrote its entry again. Here every attempt fails right before the database is dropped: its lock was lost.
+        var token = TestContext.Current.CancellationToken;
+        using var folder = new TemporaryFolder();
+        var name = $"odc_t_trail_{Guid.NewGuid():N}"[..24];
+        var connectionString = new NpgsqlConnectionStringBuilder(MasterConnection) { Database = name, Pooling = false, CommandTimeout = 300 }.ConnectionString;
+        await using var server = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres" }.ConnectionString);
+        await server.OpenAsync(token);
+        try
+        {
+            await using (var created = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().Options))
+            {
+                await created.Database.EnsureCreatedAsync(token);
+            }
+
+            var services = As(_world.Admin, configure: added =>
+            {
+                UseTheMaster(added);
+                added.AddSingleton<IHostEnvironment>(folder.Environment);
+                added.AddSingleton<IAuditLogger>(new MasterAudit(_world.Master));
+            });
+            var organization = new Organization(Guid.NewGuid(), "TRAIL", "Порожній журнал", name);
+            organization.KeepFilesWith(services.Get<OrganizationSecrets>().ProtectFileKey(OrganizationSecrets.OwnerOf(organization.Id), EncryptedFile.NewKey()));
+            organization.Suspend();
+            organization.BeginDeletion();
+            _world.Master.Organizations.Add(organization);
+            _world.Master.SaveChanges();
+
+            var provisioning = services.Get<OrganizationProvisioning>();
+            await using var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.LifecycleOf(organization.Id), wait: true, token);
+            await using (var end = new NpgsqlCommand($"SELECT pg_terminate_backend({held!.ProcessId})", server))
+            {
+                await end.ExecuteNonQueryAsync(token);
+            }
+
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var lost = await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.RemoveAsync(organization, held, TimeSpan.Zero, token));
+                Assert.Contains("was lost", lost.Message, StringComparison.Ordinal);
+            }
+
+            var entity = organization.Id.ToString();
+            var entry = Assert.Single(await _world.Master.AuditEntries.AsNoTracking().Where(e => e.EntityId == entity).ToListAsync(token));
+            Assert.Equal(("organizations.trail-exported", "Журнал аудиту організації TRAIL порожній: зберігати нічого"), (entry.Action, entry.Details));
+        }
+        finally
+        {
+            await TestDatabases.DropAsync(server, name, CancellationToken.None);
+        }
     }
 
     [Fact]
@@ -305,13 +396,27 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="identity">A scripted identity service, if the test reads its calls.</param>
+    /// <param name="configure">Replaces services after the provisioning's.</param>
     /// <returns>The services.</returns>
-    private TwoOrganizations.Services As(ODC.Platform.Shared.Domain.Users.User user, ScriptedIdentity? identity = null)
+    private TwoOrganizations.Services As(ODC.Platform.Shared.Domain.Users.User user, ScriptedIdentity? identity = null, Action<IServiceCollection>? configure = null)
         => _world.As(user, services =>
         {
             identity?.Register(services);
             AddProvisioning(services);
+            configure?.Invoke(services);
         });
+
+    /// <summary>
+    /// Gives the provisioning the server of the tests instead of the address nothing opens: the locks of the trails'
+    /// archives and the databases of organizations are there.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private void UseTheMaster(IServiceCollection services)
+    {
+        var connection = MasterConnection;
+        services.AddSingleton(new MasterDatabase(connection, new DatabaseOptions()));
+        services.AddSingleton(provider => new OrganizationDatabases(connection, provider.GetRequiredService<OrganizationSecrets>(), Options.Create(new OrganizationOptions())));
+    }
 
     /// <summary>
     /// Reads the state of an organization from the registry.
@@ -319,4 +424,25 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     /// <param name="id">The organization.</param>
     /// <returns>The state.</returns>
     private OrganizationState State(Guid id) => _world.Master.Organizations.AsNoTracking().Single(o => o.Id == id).State;
+
+    /// <summary>
+    /// Writes the entries of the platform's trail with the next save of the master, as the cabinet's logger does.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    private sealed class MasterAudit(MasterDbContext master) : IAuditLogger
+    {
+        /// <inheritdoc />
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+            => master.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, action, null, null, entityType, entityId, details, null));
+
+        /// <inheritdoc />
+        public void AddFor(string action, Guid userId, string? userName, string? details = null) => Add(action, entityId: userId.ToString(), details: details);
+
+        /// <inheritdoc />
+        public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
+        {
+            Add(action, entityId: userId?.ToString(), details: details);
+            return master.SaveChangesAsync(cancellationToken);
+        }
+    }
 }

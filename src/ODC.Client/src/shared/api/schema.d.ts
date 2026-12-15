@@ -6515,6 +6515,16 @@ export interface components {
             state: components["schemas"]["OrganizationState"];
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /**
+             * @description Why the last attempt to finish its deletion failed, without secrets; nothing while none
+             *     failed.
+             */
+            deletionError: null | string;
+            /**
+             * Format: date-time
+             * @description When that attempt failed (the server tries again on its own).
+             */
+            deletionFailedAt: null | string;
+            /**
              * Format: date-time
              * @description When it was created.
              */
