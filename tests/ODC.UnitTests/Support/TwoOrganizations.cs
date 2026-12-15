@@ -543,9 +543,11 @@ internal sealed class TwoOrganizations : IDisposable
     }
 
     /// <summary>
-    /// Records the e-mails instead of sending them.
+    /// Records the e-mails instead of sending them. A test whose units of work save several times tells it of every
+    /// save (<see cref="Saved"/>): like the real outbox, it then never takes a saved e-mail back.
     /// </summary>
-    internal sealed class RecordedEmails : IEmailOutbox
+    /// <param name="sent">The list the e-mails go to (a list of its own when not given).</param>
+    internal sealed class RecordedEmails(List<EmailMessage>? sent = null) : IEmailOutbox
     {
         /// <summary>
         /// The e-mails <see cref="Enqueue"/> added since the last <see cref="Discard"/>.
@@ -555,7 +557,7 @@ internal sealed class TwoOrganizations : IDisposable
         /// <summary>
         /// Gets the queued e-mails.
         /// </summary>
-        public List<EmailMessage> Sent { get; } = [];
+        public List<EmailMessage> Sent { get; } = sent ?? [];
 
         /// <inheritdoc />
         public bool IsEnabled => true;
@@ -577,6 +579,11 @@ internal sealed class TwoOrganizations : IDisposable
 
             _enqueued.Clear();
         }
+
+        /// <summary>
+        /// The unit of work was saved with its e-mails: no <see cref="Discard"/> takes them back.
+        /// </summary>
+        public void Saved() => _enqueued.Clear();
 
         /// <inheritdoc />
         public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
