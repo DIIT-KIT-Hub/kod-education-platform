@@ -32,7 +32,7 @@ internal sealed class SubmitTicketEndpoint : IEndpoint
         CancellationToken cancellationToken)
     {
         var result = await FormFiles.RunWithUploadsAsync(files, uploads => handler.HandleAsync(
-            new SubmitTicketCommand(form.Category, form.Priority, form.Subject, form.Description, uploads),
+            new SubmitTicketCommand(form.Category!.Value, form.Priority!.Value, form.Subject, form.Description, uploads),
             cancellationToken));
         return result.IsSuccess
             ? TypedResults.Created($"{ApiEndpoints.Base}/tickets/{result.Value}", new TicketIdResponseDto(result.Value))

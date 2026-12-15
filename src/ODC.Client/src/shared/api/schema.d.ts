@@ -7650,10 +7650,8 @@ export interface components {
         };
         /** @description Multipart form of `POST /api/v1/tickets`. */
         SubmitTicketFormDto: {
-            /** @description Gets or sets what the request is about. */
-            category: components["schemas"]["TicketCategory"];
-            /** @description Gets or sets how urgent it is. */
-            priority: components["schemas"]["TicketPriority"];
+            category: null | components["schemas"]["TicketCategory"];
+            priority: null | components["schemas"]["TicketPriority"];
             /** @description Gets or sets the subject. */
             subject: string;
             /** @description Gets or sets the description. */
@@ -7781,10 +7779,8 @@ export interface components {
         TicketCategory: "Bug" | "Suggestion" | "Question" | "Access" | "Other";
         /** @description Body of `PUT /api/v1/tickets/{id}/classification`. */
         TicketClassificationRequestDto: {
-            /** @description What the request is about. */
-            category: components["schemas"]["TicketCategory"];
-            /** @description How urgent it is. */
-            priority: components["schemas"]["TicketPriority"];
+            category: null | components["schemas"]["TicketCategory"];
+            priority: null | components["schemas"]["TicketPriority"];
         };
         /** @description A request with its whole history and what the current user may do with it. */
         TicketDetailsDto: {
@@ -7929,8 +7925,7 @@ export interface components {
         TicketStatus: "New" | "InProgress" | "WaitingForAuthor" | "Resolved" | "Closed";
         /** @description Body of `PUT /api/v1/tickets/{id}/status`. */
         TicketStatusRequestDto: {
-            /** @description The new state. */
-            status: components["schemas"]["TicketStatus"];
+            status: null | components["schemas"]["TicketStatus"];
         };
         /** @description Full information about an organization unit. */
         UnitDetailsDto: {

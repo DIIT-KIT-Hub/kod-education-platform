@@ -7,4 +7,4 @@ namespace ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 /// Body of <c>PUT /api/v1/tickets/{id}/status</c>.
 /// </summary>
 /// <param name="Status">The new state.</param>
-public sealed record TicketStatusRequestDto([Required] TicketStatus Status);
+public sealed record TicketStatusRequestDto([Display(Name = "Стан")][Required] TicketStatus? Status);

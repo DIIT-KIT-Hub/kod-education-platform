@@ -8,4 +8,4 @@ namespace ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
 /// </summary>
 /// <param name="Category">What the request is about.</param>
 /// <param name="Priority">How urgent it is.</param>
-public sealed record TicketClassificationRequestDto([Required] TicketCategory Category, [Required] TicketPriority Priority);
+public sealed record TicketClassificationRequestDto([Display(Name = "Категорія")][Required] TicketCategory? Category, [Display(Name = "Пріоритет")][Required] TicketPriority? Priority);

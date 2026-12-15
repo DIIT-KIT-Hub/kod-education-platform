@@ -52,8 +52,6 @@ internal static class WebServiceCollectionExtensions
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag])
                 .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag]);
 
-            // Minimal API validation (.NET 10, source generated): the data annotations of request records answer 400.
-            services.AddValidation();
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>
             {

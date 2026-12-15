@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 
@@ -11,8 +12,8 @@ namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 /// the challenge's <c>data</c>.
 /// </param>
 public sealed record ConfirmTaxNumberRequestDto(
-    [Required][MaxLength(1024)] string Challenge,
-    [Required][MaxLength(ConfirmTaxNumberRequestDto.MaxSignatureLength)] string Signature)
+    [Display(Name = "Запит на підтвердження")][Required][MaxLength(TaxNumberChallenges.MaxTokenLength)] string Challenge,
+    [Display(Name = "Підпис")][Required][MaxLength(ConfirmTaxNumberRequestDto.MaxSignatureLength)] string Signature)
 {
     /// <summary>
     /// The longest signature accepted, in base64 characters (2 MiB: a confirmation holds a short text, the certificates

@@ -56,6 +56,11 @@ internal sealed class TaxNumberChallenges(IDataProtectionProvider dataProtection
     public const int MaxSiteLength = EmailOptions.SiteUrlMaxLength;
 
     /// <summary>
+    /// The longest token read: the fixed part and both addresses at their longest in UTF-8, protected and in base64url, with room.
+    /// </summary>
+    public const int MaxTokenLength = 4096;
+
+    /// <summary>
     /// The version of the token's layout.
     /// </summary>
     private const byte Version = 3;
@@ -71,11 +76,6 @@ internal sealed class TaxNumberChallenges(IDataProtectionProvider dataProtection
     /// e-mail in UTF-8 to the end.
     /// </summary>
     private const int FixedLength = 1 + 16 + 8 + NonceLength + TaxNumber.Length + sizeof(ushort);
-
-    /// <summary>
-    /// The longest token read: the fixed part and both addresses at their longest in UTF-8, protected and in base64url, with room.
-    /// </summary>
-    private const int MaxTokenLength = 4096;
 
     /// <summary>
     /// How far in the future a token's moment may lie (another server's clock).

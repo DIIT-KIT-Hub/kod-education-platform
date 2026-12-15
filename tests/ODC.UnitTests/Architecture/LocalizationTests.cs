@@ -24,6 +24,7 @@ public sealed partial class LocalizationTests
             var texts = TranslatedLiteral().Matches(source)
                 .Concat(ValidationMessageLiteral().Matches(source))
                 .Concat(GuardFieldLiteral().Matches(source))
+                .Concat(ContractFieldLiteral().Matches(source))
                 .Select(static m => Unescape(m.Groups["text"].Value));
             foreach (var text in texts.Where(static t => !Texts.HasTranslation(t, Languages.English)))
             {
@@ -106,4 +107,10 @@ public sealed partial class LocalizationTests
     /// </summary>
     [GeneratedRegex("""(?:\bGuard\.(?:Optional)?Text\(|\bText\(value, )[^;]*?,\s*"(?<text>[^"]+)"\)""")]
     private static partial Regex GuardFieldLiteral();
+
+    /// <summary>
+    /// The field name of a request contract, <c>[Display(Name = "…")]</c> (translated by <c>RequestContracts</c>).
+    /// </summary>
+    [GeneratedRegex("""\[Display\(Name\s*=\s*"(?<text>[^"]+)"\)\]""")]
+    private static partial Regex ContractFieldLiteral();
 }

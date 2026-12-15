@@ -14,9 +14,9 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 /// <param name="PhoneNumber">The contact phone number.</param>
 /// <param name="AuthenticatorCode">The current authenticator code: required to change the e-mail (the sign-in name).</param>
 public sealed record ProfileUpdateRequestDto(
-    [MaxLength(User.NamePartMaxLength)] string? LastName,
-    [MaxLength(User.NamePartMaxLength)] string? FirstName,
-    [MaxLength(User.NamePartMaxLength)] string? MiddleName,
-    [EmailAddress][MaxLength(User.EmailMaxLength)] string? Email,
-    [Phone][MaxLength(32)] string? PhoneNumber,
-    [MaxLength(16)] string? AuthenticatorCode = null);
+    [Display(Name = "Прізвище")][MaxLength(User.NamePartMaxLength)] string? LastName,
+    [Display(Name = "Ім'я")][MaxLength(User.NamePartMaxLength)] string? FirstName,
+    [Display(Name = "По батькові")][MaxLength(User.NamePartMaxLength)] string? MiddleName,
+    [Display(Name = "Електронна пошта")][EmailAddress][MaxLength(User.EmailMaxLength)] string? Email,
+    [Display(Name = "Телефон")][Phone][MaxLength(32)] string? PhoneNumber,
+    [Display(Name = "Код")][MaxLength(16)] string? AuthenticatorCode = null);

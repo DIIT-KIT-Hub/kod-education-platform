@@ -7,4 +7,4 @@ namespace ODC.Modules.Communication.Chats.Commands.ForwardChatMessages;
 /// </summary>
 /// <param name="SourceChatId">The chat of the messages.</param>
 /// <param name="MessageIds">The messages to forward.</param>
-public sealed record ForwardChatMessagesRequestDto(Guid SourceChatId, [Required][MinLength(1)][MaxLength(100)] IReadOnlyList<Guid> MessageIds);
+public sealed record ForwardChatMessagesRequestDto(Guid SourceChatId, [Display(Name = "Повідомлення")][Required][MinLength(1)][MaxLength(100)] IReadOnlyList<Guid> MessageIds);

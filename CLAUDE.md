@@ -931,7 +931,9 @@ e-mail is configured.
   (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before ClosedXML opens it
   (`WorkbookGuard`: parts, unpacked size, compression ratio, at most 10 001 × 100 cells); CSV export neutralizes formulas
   except plain phone numbers; Markdown renders without raw HTML or generic attributes and through the sanitizer.
-  The `/api/v1` group refuses U+0000 in every value an endpoint binds (`NulCharacters`, 400 `invalid_characters`;
+  The `/api/v1` group holds every bound request to the annotations of its contract (`RequestContracts`, 400
+  `validation` naming the field by its `[Display]`; not `AddValidation`, whose generator sees only one assembly) and
+  refuses U+0000 in every value an endpoint binds (`NulCharacters`, 400 `invalid_characters`;
   PostgreSQL cannot store it), and `ApiExceptionHandler` maps a refused character from PostgreSQL to the same answer.
 - **Profile photo is mandatory**: claim `odc:photo` (claims factory) → `AccountSetupMiddleware` (API 403) and the client
   guard `requireReadyUser` (→ `/account/photo`). The photo goes to `PUT /api/v1/profile/photo` (multipart, crop fractions
@@ -1103,7 +1105,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - Server translations: `src/ODC.Platform/Shared/Localization/en/*.json` (flat `{ "uk": "en" }`, embedded automatically by
   `Directory.Build.props`; the file names `domain`, `application`, `infrastructure`, `web`, `common` follow the former
   projects — any of them works).
-- Data-annotation `ErrorMessage` stays a Ukrainian constant (translated when shown).
+- The fields of request contracts are named by `[Display(Name = "Назва")]` (Ukrainian, translated by `RequestContracts`);
+  data-annotation `ErrorMessage` elsewhere stays a Ukrainian constant (translated when shown).
 - `Guard.Text(value, max, "Назва")` translates the field name itself — add the name to a catalog.
 - `PermissionDefinition.Title/Description` and `SystemRoleDefinition.Name/Description` are translated properties; the
   Ukrainian source is `Source*` (used for seeding). Seeded role and unit-type names are translated in display-only DTOs
@@ -1118,7 +1121,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `src/ODC.Client/src/locales/{uk,en}/messages.po`; after changing texts run `pnpm i18n:extract` and fill every English
   `msgstr`. The production build fails on a missing translation. Dates in Kyiv time through `shared/i18n/format.ts`,
   enum names through `shared/i18n/display.ts`.
-- `LocalizationTests` fails for any `T(…)`, `In(…)`, `ErrorMessage` or Guard field name literal in the C# sources without
+- `LocalizationTests` fails for any `T(…)`, `In(…)`, `ErrorMessage`, contract `[Display]` or Guard field name literal in the C# sources without
   an English translation. Tests run in uk-UA (`TestCulture` module initializer).
 
 ## Security invariants (do not break)

@@ -9,5 +9,5 @@ namespace ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 /// <param name="Title">The title, or empty to show the members' names.</param>
 /// <param name="MemberIds">The other members.</param>
 public sealed record CreateGroupChatRequestDto(
-    [MaxLength(Chat.TitleMaxLength)] string? Title,
-    [Required][MaxLength(Chat.MaxMembers)] IReadOnlyList<Guid> MemberIds);
+    [Display(Name = "Назва чату")][MaxLength(Chat.TitleMaxLength)] string? Title,
+    [Display(Name = "Учасники")][Required][MaxLength(Chat.MaxMembers)] IReadOnlyList<Guid> MemberIds);

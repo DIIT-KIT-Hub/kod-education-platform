@@ -1,9 +1,6 @@
 using System.Collections;
 using System.Collections.Concurrent;
-using System.IO.Pipelines;
 using System.Reflection;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http.Metadata;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -35,12 +32,6 @@ public static class NulCharacters
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> Properties = new();
 
     /// <summary>
-    /// The types an endpoint receives from the framework, never from the request's values.
-    /// </summary>
-    private static readonly HashSet<Type> FrameworkTypes =
-        [typeof(CancellationToken), typeof(HttpContext), typeof(HttpRequest), typeof(HttpResponse), typeof(ClaimsPrincipal), typeof(Stream), typeof(PipeReader)];
-
-    /// <summary>
     /// The error of the refusal.
     /// </summary>
     /// <returns>The error.</returns>
@@ -53,29 +44,7 @@ public static class NulCharacters
     /// <param name="next">The next filter.</param>
     /// <returns>The filter.</returns>
     public static EndpointFilterDelegate Filter(EndpointFilterFactoryContext context, EndpointFilterDelegate next)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(next);
-        var services = context.ApplicationServices.GetService<IServiceProviderIsService>();
-        var bound = context.MethodInfo.GetParameters().Where(p => IsBound(p, services)).Select(static p => p.Position).ToArray();
-        if (bound.Length == 0)
-        {
-            return next;
-        }
-
-        return invocation =>
-        {
-            foreach (var index in bound)
-            {
-                if (index < invocation.Arguments.Count && Contains(invocation.Arguments[index], 0))
-                {
-                    return ValueTask.FromResult<object?>(Refusal().ToProblem());
-                }
-            }
-
-            return next(invocation);
-        };
-    }
+        => BoundArguments.Check(context, next, static value => Contains(value, 0) ? Refusal().ToProblem() : null);
 
     /// <summary>
     /// Whether a value holds U+0000 anywhere a request could have put it.
@@ -117,12 +86,12 @@ public static class NulCharacters
 
         // Only the contracts of this application are walked (records and classes of request values of its assemblies).
         var type = value.GetType();
-        if (depth >= MaxDepth || type.IsPrimitive || type.IsEnum || type.Assembly.GetName().Name?.StartsWith("ODC.", StringComparison.Ordinal) != true)
+        if (depth >= MaxDepth || !BoundArguments.IsContract(type))
         {
             return false;
         }
 
-        foreach (var property in Properties.GetOrAdd(type, Readable))
+        foreach (var property in Properties.GetOrAdd(type, BoundArguments.Readable))
         {
             if (Contains(property.GetValue(value), depth + 1))
             {
@@ -132,31 +101,4 @@ public static class NulCharacters
 
         return false;
     }
-
-    /// <summary>
-    /// Whether a parameter is bound from the request (not a service, not an object of the framework).
-    /// </summary>
-    /// <param name="parameter">The parameter.</param>
-    /// <param name="services">Tells services apart.</param>
-    /// <returns>The result.</returns>
-    private static bool IsBound(ParameterInfo parameter, IServiceProviderIsService? services)
-    {
-        var type = parameter.ParameterType;
-        if (FrameworkTypes.Contains(type) || parameter.GetCustomAttributes().Any(static a => a is IFromServiceMetadata or FromKeyedServicesAttribute))
-        {
-            return false;
-        }
-
-        return services is null || !services.IsService(type);
-    }
-
-    /// <summary>
-    /// The public instance properties of a type that can be read without arguments (streams are skipped).
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>The properties.</returns>
-    private static PropertyInfo[] Readable(Type type)
-        => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(static p => p.CanRead && p.GetIndexParameters().Length == 0 && !typeof(Stream).IsAssignableFrom(p.PropertyType))
-            .ToArray();
 }

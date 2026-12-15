@@ -7,4 +7,4 @@ namespace ODC.Modules.Communication.Chats.Commands.AddChatMembers;
 /// Body of <c>POST /api/v1/chats/{id}/members</c>.
 /// </summary>
 /// <param name="UserIds">The people to add.</param>
-public sealed record ChatMembersRequestDto([Required][MinLength(1)][MaxLength(Chat.MaxMembers)] IReadOnlyList<Guid> UserIds);
+public sealed record ChatMembersRequestDto([Display(Name = "Учасники")][Required][MinLength(1)][MaxLength(Chat.MaxMembers)] IReadOnlyList<Guid> UserIds);

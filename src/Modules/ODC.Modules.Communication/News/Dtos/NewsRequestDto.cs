@@ -17,9 +17,9 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="OrganizationId">The organization of the article; omitted for news of the whole cabinet.</param>
 /// <param name="AllowComments">Whether readers may comment (default: yes).</param>
 public sealed record NewsRequestDto(
-    [Required][MaxLength(NewsArticle.TitleMaxLength)] string Title,
-    [Required][MaxLength(NewsArticle.SummaryMaxLength)] string Summary,
-    [Required][MaxLength(NewsArticle.BodyMaxLength)] string Body,
+    [Display(Name = "Заголовок")][Required][MaxLength(NewsArticle.TitleMaxLength)] string Title,
+    [Display(Name = "Анонс")][Required][MaxLength(NewsArticle.SummaryMaxLength)] string Summary,
+    [Display(Name = "Текст")][Required][MaxLength(NewsArticle.BodyMaxLength)] string Body,
     NewsCategory Category,
     bool IsPinned,
     bool Publish,

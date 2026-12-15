@@ -1,0 +1,69 @@
+using System.Net;
+using System.Text.Json;
+
+namespace ODC.IntegrationTests.Platform;
+
+/// <summary>
+/// The annotations of the modules' request contracts hold at the edge of the API: a request that breaks one answers 400
+/// <c>validation</c> naming the field, whatever module its endpoint lives in, JSON body or form alike. (They were checked for
+/// the host's own endpoints only, which have none: a search by a blank taxpayer number listed everyone.)
+/// </summary>
+/// <param name="app">The application.</param>
+[Collection(IntegrationCollection.Name)]
+public sealed class RequestContractTests(OdcApplication app)
+{
+    [Fact]
+    public async Task A_broken_contract_of_every_module_answers_400_with_the_field()
+    {
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        var nowhere = Guid.NewGuid();
+
+        // People: a JSON body.
+        await RefusedAsync(await director.PostAsync("/api/v1/users/searches", new { taxNumber = " " }), "Поле «РНОКПП» є обов'язковим.");
+        await RefusedAsync(await director.PostAsync("/api/v1/users/searches", new { page = 1 }), "Поле «РНОКПП» є обов'язковим.");
+
+        // Documents: a body and a form. The contract is checked before the document is looked up.
+        await RefusedAsync(await director.PostAsync($"/api/v1/documents/{nowhere}/rejections", new { reason = new string('a', 1001) }), "Поле «Причина відмови» не може бути довшим за 1000 символів.");
+        await RefusedAsync(
+            await director.SendFormAsync(HttpMethod.Post, "/api/v1/documents", [("title", new string('a', 301)), ("organizationUnitId", nowhere.ToString())], UploadedFile.Text("file", "a.txt", "a")),
+            "Поле «Назва» не може бути довшим за 300 символів.");
+
+        // Communication: a list, a nullable value type and a form.
+        await RefusedAsync(await director.PostAsync($"/api/v1/chats/{nowhere}/forward", new { sourceChatId = nowhere, messageIds = Array.Empty<Guid>() }), "Кількість елементів у полі «Повідомлення» не може бути меншою за 1.");
+        await RefusedAsync(await director.PutAsync($"/api/v1/tickets/{nowhere}/status", new { }), "Поле «Стан» є обов'язковим.");
+        await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, "/api/v1/tickets", [("priority", "Normal"), ("subject", "a"), ("description", "b")]), "Поле «Категорія» є обов'язковим.");
+
+        // Identity: a signed-in person's profile and a visitor's activation.
+        await RefusedAsync(await director.SendJsonAsync(HttpMethod.Patch, "/api/v1/profile", new { phoneNumber = "подзвоніть" }), "Некоректний номер телефону.");
+        using var visitor = app.CreateApiClient();
+        await RefusedAsync(await visitor.PostAsync("/api/v1/auth/activation", new { email = string.Empty }), "Поле «Електронна пошта» є обов'язковим.");
+    }
+
+    [Fact]
+    public async Task The_antiforgery_token_is_asked_for_before_the_contract()
+    {
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+
+        using var response = await director.SendJsonAsync(HttpMethod.Post, "/api/v1/users/searches", new { taxNumber = " " }, antiforgery: false);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("antiforgery", await ApiClient.ProblemCodeAsync(response));
+    }
+
+    /// <summary>
+    /// Checks that an answer refuses a request by its contract.
+    /// </summary>
+    /// <param name="response">The answer (disposed here).</param>
+    /// <param name="message">The message.</param>
+    /// <returns>A task.</returns>
+    private static async Task RefusedAsync(HttpResponseMessage response, string message)
+    {
+        using (response)
+        {
+            await ApiClient.ExpectAsync(response, HttpStatusCode.BadRequest);
+            using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            Assert.Equal("validation", problem.RootElement.GetProperty("code").GetString());
+            Assert.Equal(message, problem.RootElement.GetProperty("detail").GetString());
+        }
+    }
+}

@@ -27,5 +27,5 @@ internal sealed class ChangeTicketStatusEndpoint : IEndpoint
         TicketStatusRequestDto status,
         IRequestHandler<ChangeTicketStatusCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ChangeTicketStatusCommand(id, status.Status), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new ChangeTicketStatusCommand(id, status.Status!.Value), cancellationToken)).ToNoContent();
 }

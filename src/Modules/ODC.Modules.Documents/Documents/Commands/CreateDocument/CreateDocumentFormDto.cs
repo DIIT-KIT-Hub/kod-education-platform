@@ -11,6 +11,7 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the title.
     /// </summary>
+    [Display(Name = "Назва")]
     [Required]
     [MaxLength(Document.TitleMaxLength)]
     public string Title { get; set; } = string.Empty;
@@ -18,6 +19,7 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the description.
     /// </summary>
+    [Display(Name = "Опис")]
     [MaxLength(Document.DescriptionMaxLength)]
     public string? Description { get; set; }
 
@@ -29,6 +31,7 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the unit the document belongs to.
     /// </summary>
+    [Display(Name = "Підрозділ")]
     [Required]
     public Guid OrganizationUnitId { get; set; }
 
@@ -50,6 +53,7 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the signature level (none: B-LT).
     /// </summary>
+    [Display(Name = "Рівень підпису")]
     [MaxLength(8)]
     public string? SignatureLevel { get; set; }
 

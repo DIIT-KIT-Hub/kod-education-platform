@@ -11,6 +11,7 @@ public sealed class TicketMessageFormDto
     /// <summary>
     /// Gets or sets the text.
     /// </summary>
+    [Display(Name = "Текст")]
     [MaxLength(TicketMessage.BodyMaxLength)]
     public string? Body { get; set; }
 }

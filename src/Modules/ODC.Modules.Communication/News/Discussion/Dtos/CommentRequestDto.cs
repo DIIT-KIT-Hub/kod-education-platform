@@ -9,5 +9,5 @@ namespace ODC.Modules.Communication.News.Discussion.Dtos;
 /// <param name="Body">The plain text.</param>
 /// <param name="ParentId">The comment to reply to (ignored when editing).</param>
 public sealed record CommentRequestDto(
-    [Required][MaxLength(NewsComment.BodyMaxLength)] string Body,
+    [Display(Name = "Коментар")][Required][MaxLength(NewsComment.BodyMaxLength)] string Body,
     Guid? ParentId = null);

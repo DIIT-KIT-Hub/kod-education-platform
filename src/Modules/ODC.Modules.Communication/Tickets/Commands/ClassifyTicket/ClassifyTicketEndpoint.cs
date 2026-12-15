@@ -28,5 +28,5 @@ internal sealed class ClassifyTicketEndpoint : IEndpoint
         TicketClassificationRequestDto classification,
         IRequestHandler<ClassifyTicketCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ClassifyTicketCommand(id, classification.Category, classification.Priority), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new ClassifyTicketCommand(id, classification.Category!.Value, classification.Priority!.Value), cancellationToken)).ToNoContent();
 }

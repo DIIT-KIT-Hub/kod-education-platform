@@ -11,18 +11,21 @@ public sealed class SubmitTicketFormDto
     /// <summary>
     /// Gets or sets what the request is about.
     /// </summary>
+    [Display(Name = "Категорія")]
     [Required]
-    public TicketCategory Category { get; set; }
+    public TicketCategory? Category { get; set; }
 
     /// <summary>
     /// Gets or sets how urgent it is.
     /// </summary>
+    [Display(Name = "Пріоритет")]
     [Required]
-    public TicketPriority Priority { get; set; }
+    public TicketPriority? Priority { get; set; }
 
     /// <summary>
     /// Gets or sets the subject.
     /// </summary>
+    [Display(Name = "Тема")]
     [Required]
     [MaxLength(Ticket.SubjectMaxLength)]
     public string Subject { get; set; } = string.Empty;
@@ -30,6 +33,7 @@ public sealed class SubmitTicketFormDto
     /// <summary>
     /// Gets or sets the description.
     /// </summary>
+    [Display(Name = "Опис")]
     [Required]
     [MaxLength(TicketMessage.BodyMaxLength)]
     public string Description { get; set; } = string.Empty;

@@ -17,7 +17,7 @@ through their public `IModule` and the platform's public types.
 | --- | --- |
 | **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddApplication` → `AddInfrastructure` → `AddWebServices`, the settings check, the operator commands |
 | `Composition/ApplicationModules.cs` | the six modules in the order of their dependencies (services and seeds go in this order) |
-| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, validation, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiEndpoints(ModuleCatalog.Assemblies)`, every module's `MapEndpoints`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
+| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiEndpoints(ModuleCatalog.Assemblies)`, every module's `MapEndpoints`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
 | `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`; the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
 | `Logging/` | Serilog: console, daily file, the `logs` table, the request log (`LoggingExtensions`, `LoggingOptions`) |
 | `Spa/` | hosting of the React client (`SpaHostingExtensions`, `SpaOptions`) |
@@ -75,7 +75,13 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
     (root `CLAUDE.md`, "Every command is audited");
   - `DomainEventsDecorator` delivers domain events after the handler succeeded (below).
 - Contracts: records; validation attributes on the primary constructor parameters (`[Required] string Email`), never
-  `[property: …]`. Built-in minimal API validation (`AddValidation`) answers 400 problem details. Optional query values
+  `[property: …]`. The platform's `RequestContracts` (a filter of the `/api/v1` group, after the antiforgery token and
+  U+0000) checks every bound contract of every module, nested ones too, and answers 400 `validation` with the message
+  `Guard` would give; the framework's `AddValidation` is not used (its generator sees only the assembly that calls it).
+  Every annotated field has a Ukrainian `[Display(Name = "…")]` (translated in the message: add it to a catalog), only
+  annotations the filter knows (`IsSupported`) and no `ErrorMessage`; a `[Required]` value type is nullable (an
+  identifier may stay `Guid`: an empty one counts as missing) — `ApiContractTests`. A limit of a contract must fit what
+  the server itself issues (a token's length). Optional query values
   are nullable (a non-nullable value type in `[AsParameters]` becomes required) — `PageRequest` normalizes them in
   `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier
   (`.ThenById()` on an EF query, `ThenBy(x => x.Id)` in memory), so equal keys never repeat or skip a row between

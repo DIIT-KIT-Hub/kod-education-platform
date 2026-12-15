@@ -20,7 +20,8 @@ public static class ApiEndpoints
         /// Maps every <see cref="IEndpoint"/> of the assemblies under <c>/api/v1</c>. The group is secure by default:
         /// signed-in users only (anonymous endpoints opt out with <c>AllowAnonymous</c>) and the antiforgery token is
         /// required for every state-changing request; a value holding U+0000 is refused before any handler runs
-        /// (<see cref="NulCharacters"/>).
+        /// (<see cref="NulCharacters"/>), and so is one that breaks the annotations of its contract
+        /// (<see cref="RequestContracts"/>).
         /// </summary>
         /// <param name="assemblies">The assemblies with the slices (the modules).</param>
         /// <returns>The API group.</returns>
@@ -31,7 +32,8 @@ public static class ApiEndpoints
             var api = app.MapGroup(Base)
                 .RequireAuthorization()
                 .RequireAntiforgeryToken()
-                .AddEndpointFilterFactory(NulCharacters.Filter);
+                .AddEndpointFilterFactory(NulCharacters.Filter)
+                .AddEndpointFilterFactory(RequestContracts.Filter);
 
             foreach (var type in assemblies.SelectMany(FindEndpoints))
             {

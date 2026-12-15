@@ -1,6 +1,21 @@
 {
   "Поле «{0}» є обов'язковим.": "The “{0}” field is required.",
   "Поле «{0}» не може бути довшим за {1} символів.": "The “{0}” field cannot be longer than {1} characters.",
+  "Поле «{0}» не може бути коротшим за {1} символів.": "The “{0}” field cannot be shorter than {1} characters.",
+  "Кількість елементів у полі «{0}» не може бути більшою за {1}.": "The “{0}” field cannot hold more than {1} items.",
+  "Кількість елементів у полі «{0}» не може бути меншою за {1}.": "The “{0}” field cannot hold fewer than {1} items.",
+  "Значення поля «{0}» має бути від {1} до {2}.": "The “{0}” field must be between {1} and {2}.",
+  "Поле «{0}» має некоректне значення.": "The “{0}” field has an invalid value.",
+  "Некоректний номер телефону.": "Invalid phone number.",
+  "Учасники": "Members",
+  "Повідомлення": "Messages",
+  "Номер повідомлення": "Message number",
+  "Ідентифікатор повідомлення": "Message identifier",
+  "Стан": "Status",
+  "Підрозділ": "Unit",
+  "Запит на підтвердження": "Confirmation request",
+  "Підпис": "Signature",
+  "РНОКПП": "Taxpayer number",
   "Код може містити лише латинські літери, цифри, «-» та «_».": "The code may contain only Latin letters, digits, “-” and “_”.",
   "Непідтримувана мова інтерфейсу.": "Unsupported interface language."
 }

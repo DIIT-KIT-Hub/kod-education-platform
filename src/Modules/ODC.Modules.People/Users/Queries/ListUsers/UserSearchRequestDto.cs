@@ -16,7 +16,7 @@ namespace ODC.Modules.People.Users.Queries.ListUsers;
 /// <param name="UnitId">The unit filter; users with a position in the unit or any of its descendants match.</param>
 /// <param name="RoleId">The role filter.</param>
 public sealed record UserSearchRequestDto(
-    [Required][MaxLength(32)] string TaxNumber,
+    [Display(Name = "РНОКПП")][Required][MaxLength(32)] string TaxNumber,
     int? Page = null,
     int? PageSize = null,
     string? Search = null,

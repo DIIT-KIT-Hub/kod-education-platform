@@ -13,7 +13,7 @@ namespace ODC.Modules.People.Users.Queries.ExportUsers;
 /// <param name="UnitId">The unit filter; users with a position in the unit or any of its descendants match.</param>
 /// <param name="RoleId">The role filter.</param>
 public sealed record UserExportRequestDto(
-    [Required][MaxLength(32)] string TaxNumber,
+    [Display(Name = "РНОКПП")][Required][MaxLength(32)] string TaxNumber,
     SpreadsheetFormat Format,
     string? Search = null,
     UserStatusFilter? Status = null,
