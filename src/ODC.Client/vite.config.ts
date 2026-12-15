@@ -89,6 +89,8 @@ export default defineConfig(({ mode }) => ({
         setupFiles: ["src/test/setup.ts"],
         // Long flows (activation, the manual's search) take several seconds when the whole suite runs in parallel.
         testTimeout: 20_000,
+        // As long as Testing Library waits (src/test/setup.ts): a busy machine takes more than the default second.
+        expect: { poll: { timeout: 5000 } },
         coverage: {
             provider: "v8",
             include: ["src/**/*.{ts,tsx}"],

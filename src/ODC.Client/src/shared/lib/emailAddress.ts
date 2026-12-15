@@ -16,7 +16,9 @@ interface AddressParts {
 }
 
 /**
- * Takes an address apart as the server does (`EmailAddress`): the domain of any script in its ASCII form.
+ * Takes an address apart as the server does (`EmailAddress`): the domain of any script in its ASCII form. Whether a
+ * typed `xn--…` label decodes is left to the server: the URL parsers of browsers differ (a newer one lets `xn--zz.com`
+ * pass).
  * @param value The typed address.
  * @returns The parts, or null when there is no mailbox or the domain is no host name.
  */

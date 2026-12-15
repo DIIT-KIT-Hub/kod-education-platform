@@ -25,7 +25,8 @@ describe("TokenKeyFields", () => {
     it("reads the key on the chosen carrier with its PIN and clears the field", async () => {
         const { user, onRead } = renderFields();
 
-        expect(await screen.findByRole("combobox", { name: "Носій ключа" })).toHaveTextContent("е.ключ ІІТ Алмаз-1К — 0001");
+        // The carriers are listed first and the first one is chosen right after.
+        await waitFor(() => expect(screen.getByRole("combobox", { name: "Носій ключа" })).toHaveTextContent("е.ключ ІІТ Алмаз-1К — 0001"));
         const pin = screen.getByLabelText("PIN-код носія");
         await user.type(pin, "1234{Enter}");
 

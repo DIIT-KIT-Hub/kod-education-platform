@@ -1558,6 +1558,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing/tax-number-evidence/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxNumberEvidenceDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing/files": {
         parameters: {
             query?: never;
@@ -1666,6 +1703,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing/tax-number-evidence/{userId}/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing/files/{id}/signature": {
         parameters: {
             query?: never;
@@ -1726,81 +1799,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/signing/tax-number-evidence/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TaxNumberEvidenceDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/signing/tax-number-evidence/{userId}/{id}/signature": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    userId: string;
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/octet-stream": string;
-                    };
                 };
             };
         };
@@ -2010,82 +2008,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/v1/profile/email/code": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["SendEmailConfirmationRequestDto"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EmailConfirmationDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profile/email/confirmation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ConfirmEmailRequestDto"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/profile/tax-number": {
         parameters: {
             query?: never;
@@ -2197,6 +2119,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/email/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SendEmailConfirmationRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailConfirmationDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile/recovery-codes": {
         parameters: {
             query?: never;
@@ -2227,6 +2188,43 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["RecoveryCodesResponseDto"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/email/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmEmailRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -6564,7 +6562,7 @@ export interface components {
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /**
              * @description Why the last attempt to finish its deletion failed, without secrets; nothing while none
-             *     failed.
+             *                 failed.
              */
             deletionError: null | string;
             /**
@@ -7277,7 +7275,7 @@ export interface components {
             canEditTaxNumber: boolean;
             /**
              * @description Whether the owner proved the address (the activation or the code e-mailed to a changed
-             *     one, review R1-X01); until then the account's e-mails to it name nobody and the profile offers the code.
+             *                 one, review R1-X01); until then the account's e-mails to it name nobody and the profile offers the code.
              */
             emailConfirmed: boolean;
         };
@@ -7428,7 +7426,10 @@ export interface components {
         };
         /** @description A request for a new code confirming the account's address (the body is optional). */
         SendEmailConfirmationRequestDto: {
-            /** @description The token of the code the browser holds: the new token accepts that code too, while it is in force (review R1-Y03). */
+            /**
+             * @description The token of the code the browser holds: the new token accepts that code too, while it is in
+             *                 force (review R1-Y03).
+             */
             previousToken: null | string;
         };
         /** @enum {unknown} */
@@ -7691,26 +7692,29 @@ export interface components {
              */
             expiresAt: null | string;
         };
-        /** @description A signed statement that bound a taxpayer number to an account (review R2-V03), as a platform administrator reads it. */
+        /** @description One confirmation of a taxpayer number by a signature of the cabinet's statement (review R2-V03). */
         TaxNumberEvidenceDto: {
             /**
              * Format: uuid
-             * @description The evidence row (its signature downloads at `GET /api/v1/signing/tax-number-evidence/{userId}/{id}/signature`).
+             * @description The evidence (its signature file: `GET /api/v1/signing/tax-number-evidence/{userId}/{id}/signature`).
              */
             id: string;
             /**
              * Format: date-time
-             * @description When the signature bound the number.
+             * @description When the signature confirmed the number.
              */
             confirmedAt: string;
-            /** @description The issuer of the certificate the statement was signed with. */
+            /** @description The issuer of the certificate the signature was verified with. */
             certificateIssuer: string;
             /** @description The serial number of that certificate. */
             certificateSerialNumber: string;
-            /** @description The statement that was signed, as text. */
+            /** @description The statement the owner signed, as the browser showed it (UTF-8 text). */
             statement: string;
         };
-        /** @description Another account holding the same taxpayer number as the one on the card (review R2-V03), shown to a platform administrator only. */
+        /**
+         * @description Another account holding the same taxpayer number as the one on the card (review R2-V03), shown to a platform
+         *     administrator only.
+         */
         TaxNumberHolderDto: {
             /**
              * Format: uuid
@@ -8280,7 +8284,7 @@ export interface components {
             /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody. */
             emailConfirmed: boolean;
             /** @description Whether the owner bound the taxpayer number to this account by a signature of the cabinet's statement (review R2-W03); shown with the number only (null where the number is not shown). */
-            taxNumberConfirmed: boolean | null;
+            taxNumberConfirmed: null | boolean;
             /**
              * Format: date-time
              * @description When that signature bound it, shown with the number only.

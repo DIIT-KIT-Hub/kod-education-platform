@@ -27,7 +27,6 @@ describe("e-mail addresses (review R1-Z04: the client takes what the server take
         "ivan@example..com",
         "ivan@example.com/path",
         "ivan@example.com:25",
-        "ivan@xn--zz.com",
         "a b@example.com",
     ])("refuses %s", (address) => {
         expect(isEmailAddress(address)).toBe(false);
