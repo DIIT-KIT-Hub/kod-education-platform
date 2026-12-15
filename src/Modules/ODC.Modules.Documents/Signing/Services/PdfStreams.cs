@@ -6,6 +6,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// Decodes the data of object and cross-reference streams: no filter or Flate, with the PNG predictors cross-reference
 /// streams use. Inflation stops at <see cref="PdfLimits.MaxStreamBytes"/> per stream and counts against the check's
 /// <see cref="PdfLimits.MaxDecodedBytes"/> (review R3-T02: a small stream must not inflate into the server's memory).
+/// <para>
+/// A dictionary two viewers decode differently is refused (review R6-Z01): the keys <c>/F</c> and <c>/DP</c> (and
+/// <c>/BPC</c> of the parameters), which pdf.js takes before <c>/Filter</c>, <c>/DecodeParms</c> and
+/// <c>/BitsPerComponent</c> — and <c>/F</c> names the data of another file for the others —, and parameters in an array
+/// for a filter that is a name or the other way round, which pdf.js ignores.
+/// </para>
 /// </summary>
 internal static class PdfStreams
 {
@@ -25,6 +31,11 @@ internal static class PdfStreams
     /// <returns>The decoded bytes.</returns>
     public static byte[] Decode(byte[] data, int start, int length, PdfValue dictionary, PdfBudget budget)
     {
+        if (dictionary["F"] is not null || dictionary["DP"] is not null)
+        {
+            throw PdfStructureException.Malformed("A stream names its data or parameters in a way viewers read differently.");
+        }
+
         var filter = dictionary["Filter"] switch
         {
             null => null,
@@ -41,6 +52,11 @@ internal static class PdfStreams
             { Kind: PdfValueKind.Array, Items: [var first] } when first.IsDictionary || first.Kind == PdfValueKind.Null => first.IsDictionary ? first : null,
             _ => throw PdfStructureException.Malformed("A stream has decoding parameters the check does not read."),
         };
+
+        if (parameters is not null && (parameters["BPC"] is not null || dictionary["Filter"] is { IsArray: true } != dictionary["DecodeParms"] is { IsArray: true }))
+        {
+            throw PdfStructureException.Malformed("A stream has decoding parameters viewers read differently.");
+        }
 
         byte[] decoded;
         if (filter is null)

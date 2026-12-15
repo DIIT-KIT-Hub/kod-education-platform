@@ -2,7 +2,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// The objects of an object stream (ISO 32000-2 §7.5.7): the decoded data with its header of number–offset pairs.
-/// Each object is read from its own slot, which must hold exactly one value.
+/// Each object is read from its own slot, which must hold exactly one value. An object stream has generation 0 (ISO
+/// 32000-2 §7.5.8.3: an entry of type 2 names its number alone, "the generation number of the object stream shall be
+/// implicitly 0"; review R6-Z01): pdf.js asks for generation 0, finds another one, rebuilds the cross-reference from the
+/// text of the file and shows objects no check saw.
 /// </summary>
 internal sealed class PdfObjectStream
 {
@@ -70,6 +73,11 @@ internal sealed class PdfObjectStream
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentNullException.ThrowIfNull(budget);
+        if (container.Generation != 0)
+        {
+            throw PdfStructureException.Malformed("An object stream of a generation other than 0.");
+        }
+
         if (!container.IsStream || container.Type != "ObjStm" || container.Value["Extends"] is not null
             || container.Value["N"] is not { } n || !n.TryInteger(out var count) || count < 0 || count > budget.Limits.MaxObjects
             || container.Value["First"] is not { } f || !f.TryInteger(out var first) || first < 0)
@@ -123,9 +131,9 @@ internal sealed class PdfObjectStream
     /// </summary>
     /// <param name="index">The index.</param>
     /// <param name="build">Whether to build the value.</param>
-    /// <param name="references">Called with the numbers it refers to, or <see langword="null"/>.</param>
+    /// <param name="references">Called with the numbers and generations it refers to, or <see langword="null"/>.</param>
     /// <returns>The object.</returns>
-    public PdfObject Read(int index, bool build, Action<int>? references = null)
+    public PdfObject Read(int index, bool build, Action<int, int>? references = null)
     {
         var number = NumberAt(index);
         if (build && _built.TryGetValue(index, out var known))

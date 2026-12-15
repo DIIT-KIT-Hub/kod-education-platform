@@ -45,6 +45,9 @@ export const placeholder = "[0 AAAAAAAAAA BBBBBBBBBB CCCCCCCCCC]";
 /** A /Contents hex string (the signature value). */
 export const signatureValue = "<3082ABCDEF0123456789>";
 
+/** The entry of a page or a form that gives its text the standard font Helvetica as /F1, so a viewer draws it. */
+export const helvetica = " /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >>";
+
 /** The signing time the signature dictionaries claim. */
 export const claimedTime = "D:20261208120000+02'00'";
 
@@ -104,6 +107,20 @@ export interface RevisionOptions {
      * computes (review R6-Y03).
      */
     readonly size?: string;
+    /** The whole cross-reference table as written, from `xref` to before `trailer`, given where the objects start. */
+    readonly table?: (start: number) => string;
+}
+
+/** What an update whose catalog stands in an object stream may vary (review R6-Z01). */
+export interface StoredCatalogOptions {
+    /** The generation of the object stream, in its header and its entry. */
+    readonly generation?: number;
+    /** The object stream's number (the next free one by default), given where the update starts. */
+    readonly container?: (start: number) => number;
+    /** More entries of the object stream's dictionary. */
+    readonly entries?: string;
+    /** The certificate's bytes. */
+    readonly certificate?: string;
 }
 
 /** What a signature or a time-stamp update may vary. */
@@ -150,11 +167,14 @@ export class PdfBuilder {
      * Writes the document: a catalog, a page tree with one page and its content, the information.
      * @param content The page's content.
      * @param catalogEntries More entries of the catalog.
+     * @param pageEntries More entries of the page.
      */
     constructor(
         content = "BT (order) Tj ET",
         readonly catalogEntries = "",
+        pageEntries = "",
     ) {
+        this.pageEntries = pageEntries;
         if (content === "") {
             // A document another helper writes.
             return;
@@ -162,7 +182,7 @@ export class PdfBuilder {
 
         this.revise(
             `1 0 obj\n<< /Type /Catalog /Pages 2 0 R${catalogEntries} >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n` +
-                `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n` +
+                `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${pageEntries} /Contents 4 0 R >>\nendobj\n` +
                 `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n`,
         );
     }
@@ -228,6 +248,7 @@ export class PdfBuilder {
             table += `${number} 1\n0000000000 ${String(generation).padStart(5, "0")} f \n`;
         }
 
+        table = options.table?.(start) ?? table;
         const previous = this.xref === null ? "" : ` /Prev ${this.xref}`;
         const computed = `/Size ${this.sizeFor(objects, [...entries.keys(), ...(options.free?.keys() ?? [])])}`;
         const size = options.size ?? computed;
@@ -241,15 +262,15 @@ export class PdfBuilder {
      * @param number Its object number.
      * @param at Where it is written.
      * @param entries The entries by object number.
-     * @param options Whether to write the rows with the PNG Up predictor, more entries of its dictionary, and the
-     * objects of its revision (for its /Size).
+     * @param options Whether to write the rows with the PNG Up predictor, or without compression, more entries of its
+     * dictionary, and the objects of its revision (for its /Size).
      * @returns The object.
      */
     xrefStream(
         number: number,
         at: number,
         entries: ReadonlyMap<number, StreamEntry>,
-        options: { predictor?: boolean; trailer?: string; objects?: string } = {},
+        options: { predictor?: boolean; plain?: boolean; trailer?: string; objects?: string } = {},
     ): string {
         const all = new Map(entries).set(number, [1, at, 0]);
         if (this.xref === null) {
@@ -275,13 +296,13 @@ export class PdfBuilder {
             previous = row;
         }
 
-        const data = flate(rows);
+        const data = options.plain ? rows : flate(rows);
         const index = sorted.map(([n]) => `${n} 1`).join(" ");
         const parameters = options.predictor ? " /DecodeParms << /Predictor 12 /Columns 7 >>" : "";
         const prev = this.xref === null ? "" : ` /Prev ${this.xref}`;
         return (
             `${number} 0 obj\n<< /Type /XRef /Size ${this.sizeFor(options.objects ?? "", all.keys())} /Index [${index}] /W [1 4 2] /Root 1 0 R /Info 5 0 R${prev}${options.trailer ?? ""}` +
-            ` /Filter /FlateDecode${parameters} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`
+            `${options.plain ? "" : ` /Filter /FlateDecode${parameters}`} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`
         );
     }
 
@@ -289,10 +310,14 @@ export class PdfBuilder {
      * Writes a revision whose cross-reference is a stream: its objects, the stream and `startxref`.
      * @param objects The objects.
      * @param entries The entries (by default every object header that starts a line, in the file).
-     * @param options Whether to use the PNG predictor.
+     * @param options Whether to use the PNG predictor, or no compression.
      * @returns The builder.
      */
-    reviseWithStream(objects: string, entries?: ReadonlyMap<number, StreamEntry>, options: { predictor?: boolean } = {}): this {
+    reviseWithStream(
+        objects: string,
+        entries?: ReadonlyMap<number, StreamEntry>,
+        options: { predictor?: boolean; plain?: boolean } = {},
+    ): this {
         const start = this.text.length;
         const at = start + objects.length;
         const listed = entries ?? new Map([...offsetsOf(objects, start)].map(([n, offset]) => [n, [1, offset, 0] as const]));
@@ -362,6 +387,37 @@ export class PdfBuilder {
     }
 
     /**
+     * Adds validation data whose catalog stands in an object stream, written without compression (review R6-Z01).
+     * @param options What to vary.
+     * @returns The builder.
+     */
+    storedCatalog(options: StoredCatalogOptions = {}): this {
+        const start = this.text.length;
+        const generation = options.generation ?? 0;
+        const certificate = options.certificate ?? "CERT";
+        const n = this.size;
+        const container = options.container?.(start) ?? n + 2;
+        this.store = n;
+        const [, catalog = ""] = /^1 0 obj\n(.*)\nendobj\n$/s.exec(this.catalog()) ?? [];
+        const data = `1 0 ${catalog}`;
+        const objects =
+            `${n} 0 obj\n<< /Type /DSS /Certs [${n + 1} 0 R] >>\nendobj\n` +
+            `${n + 1} 0 obj\n<< /Length ${certificate.length} >>\nstream\n${certificate}\nendstream\nendobj\n`;
+        const stream = `${container} ${generation} obj\n<< /Type /ObjStm /N 1 /First 4${options.entries ?? ""} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+        this.size = Math.max(n + 2, container + 1);
+        return this.reviseWithStream(
+            objects + stream,
+            new Map<number, StreamEntry>([
+                [1, [2, container, 0]],
+                [n, [1, start, 0]],
+                [n + 1, [1, start + objects.indexOf(`\n${n + 1} 0 obj`) + 1, 0]],
+                [container, [1, start + objects.length, generation]],
+            ]),
+            { plain: true },
+        );
+    }
+
+    /**
      * Adds an update nobody signed.
      * @param objects Its objects.
      * @param options What to vary.
@@ -376,27 +432,40 @@ export class PdfBuilder {
  * Writes the document of {@link PdfBuilder} the way newer writers do: the catalog, the page tree and the page in a
  * compressed object stream, the content and the information in the file, a cross-reference stream (or, in a hybrid
  * file, a table for the objects in the file whose trailer names a cross-reference stream for the compressed ones).
- * @param options Whether to write the stream's rows with the PNG predictor, and whether to write a hybrid file.
+ * @param options Whether to write the stream's rows with the PNG predictor, whether to write a hybrid file and more
+ * entries of its cross-reference stream, whether to write without compression, and more objects of the object stream
+ * that no entry names.
  * @returns The builder, ready for the signers.
  */
-export function compressedDocument(options: { predictor?: boolean; hybrid?: boolean } = {}): PdfBuilder {
-    const pdf = new PdfBuilder("");
+export function compressedDocument(
+    options: {
+        predictor?: boolean;
+        hybrid?: boolean;
+        trailer?: string;
+        plain?: boolean;
+        more?: readonly (readonly [number, string])[];
+    } = {},
+): PdfBuilder {
+    const pdf = new PdfBuilder("", "", helvetica);
     const inner = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>",
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>`,
     ];
     let header = "";
     let body = "";
-    inner.forEach((object, index) => {
-        header += `${index + 1} ${body.length} `;
+    const held = [...inner.map((object, index) => [index + 1, object] as const), ...(options.more ?? [])];
+    for (const [number, object] of held) {
+        header += `${number} ${body.length} `;
         body += `${object}\n`;
-    });
-    const data = flate(header + body);
-    const content = "BT (order) Tj ET";
+    }
+
+    const data = options.plain ? header + body : flate(header + body);
+    const filter = options.plain ? "" : " /Filter /FlateDecode";
+    const content = "BT /F1 24 Tf 72 700 Td (order) Tj ET";
     const objects =
         `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
-        `6 0 obj\n<< /Type /ObjStm /N 3 /First ${header.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+        `6 0 obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${filter} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
     const start = pdf.text.length;
     const inFile = offsetsOf(objects, start);
     const compressed = new Map<number, StreamEntry>([
