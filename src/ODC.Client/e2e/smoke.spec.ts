@@ -83,6 +83,27 @@ test.describe("smoke", () => {
         await expect(page).toHaveTitle(/Сторінку не знайдено/);
     });
 
+    test("a long term of a description list leaves its values room", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.admin);
+        await page.goto("/admin/organizations");
+        await page.locator("#main a[href*='/admin/organizations/']").first().click();
+        const list = page.locator("#main dl").first();
+        await expect(list).toBeVisible();
+
+        // The terms of a signature's report are whole sentences: they once squeezed the values to a letter a line.
+        const share = await list.evaluate((element) => {
+            const [term, value] = element.firstElementChild?.children ?? [];
+            if (!term || !value) {
+                return 0;
+            }
+
+            term.textContent = "Час підпису (підтверджено кваліфікованою позначкою часу для підпису від Надавача)";
+            return value.getBoundingClientRect().width / element.getBoundingClientRect().width;
+        });
+        expect(share).toBeGreaterThan(0.4);
+    });
+
     test("the organizations open at their own addresses", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.admin);

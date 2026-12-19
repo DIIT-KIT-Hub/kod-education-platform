@@ -586,11 +586,12 @@
             bottom var(--_sidebar-move);
     }
     :global([data-sidebar="collapsed"]) .sidebar .user {
-        height: calc(3.5rem + 2 * var(--_action));
+        /* The photo, then the two buttons with room between all three (their hover fills are full circles). */
+        height: calc(3.5rem + 2 * var(--_action) + 0.75rem);
     }
     :global([data-sidebar="collapsed"]) .sidebar .userTheme {
         right: 0;
-        bottom: var(--_action);
+        bottom: calc(var(--_action) + 0.25rem);
     }
 
     .sidebarToggle {

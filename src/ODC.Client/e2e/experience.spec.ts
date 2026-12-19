@@ -145,6 +145,19 @@ test.describe("experience", () => {
             }, again);
 
         const collapse = await follow();
+        // On the rail the photo, the theme switch and the sign-out stand one under another without touching.
+        const card = await page.locator("#app-sidebar").evaluate((sidebar) => {
+            const photo = sidebar.querySelector('a[href$="/profile"]:has(+ div) > :first-child');
+            const buttons = photo?.closest("a")?.nextElementSibling?.querySelectorAll("button") ?? [];
+            return [photo, ...buttons]
+                .map((part) => part?.getBoundingClientRect())
+                .map((box) => ({ top: box?.top ?? 0, bottom: box?.bottom ?? 0 }));
+        });
+        expect(card).toHaveLength(3);
+        for (const [index, part] of card.slice(1).entries()) {
+            expect(part.top - (card[index]?.bottom ?? 0)).toBeGreaterThanOrEqual(3);
+        }
+
         const expand = await follow();
         // No icon leaves its place and the right edge of the page stands still in every frame, also in the last one.
         for (const frames of [collapse, expand]) {
