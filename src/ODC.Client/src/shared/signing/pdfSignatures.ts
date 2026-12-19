@@ -435,7 +435,12 @@ function isHarmlessTimeStamp(change: Change, range: PdfByteRange): boolean {
         }
     }
 
-    return signatures === 1;
+    if (signatures !== 1) {
+        return false;
+    }
+
+    change.before.checkObjects();
+    return true;
 }
 
 /**
@@ -446,15 +451,19 @@ function isHarmlessTimeStamp(change: Change, range: PdfByteRange): boolean {
  * @returns Whether it is validation data only.
  */
 function isValidationData(change: Change): boolean {
-    return (
+    const accepted =
         trailersKeep(change) &&
         change.update.objects.every((defined) =>
             change.before.everUsed(defined.number)
                 ? isAllowedRedefinition(change, defined, true)
                 : isAllowedNewObject(change, defined, true),
         ) &&
-        servesTheStore(change)
-    );
+        servesTheStore(change);
+    if (accepted) {
+        change.before.checkObjects();
+    }
+
+    return accepted;
 }
 
 /**

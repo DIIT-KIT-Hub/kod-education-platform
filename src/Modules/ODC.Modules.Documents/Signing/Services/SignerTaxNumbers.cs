@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Domain;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -35,13 +36,15 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="outbox">The e-mail outbox (the notice to the other holders of a number confirmed).</param>
 /// <param name="emailOptions">The e-mail settings (the cabinet's address in the notice).</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="saves">Asks whether the sign-in of the request stands (a confirmation changes the account).</param>
 internal sealed class SignerTaxNumbers(
     MasterDbContext master,
     ICurrentUser currentUser,
     IAuditLogger audit,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    AccountSaves saves)
 {
     /// <summary>
     /// The error code of "the account has no taxpayer number" (the signing window shows the message in its step).
@@ -206,6 +209,9 @@ internal sealed class SignerTaxNumbers(
                 {
                     // An attempt the execution strategy repeats starts from nothing the failed one left in the unit of work.
                     Forget();
+
+                    // Only while the sign-in of the request stands (review R1-A02).
+                    await saves.EnsureSignInStandsAsync(userId, SignInLock.FamilyAndAccount, ct);
                     var stamp = Guid.NewGuid().ToString();
                     var changed = await master.Users
                         .Where(u => u.Id == userId && u.TaxNumber == taxNumber && u.TaxNumberConfirmedAt == null)

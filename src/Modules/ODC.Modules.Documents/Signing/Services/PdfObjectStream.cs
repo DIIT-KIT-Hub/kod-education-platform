@@ -6,6 +6,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// 32000-2 §7.5.8.3: an entry of type 2 names its number alone, "the generation number of the object stream shall be
 /// implicitly 0"; review R6-Z01): pdf.js asks for generation 0, finds another one, rebuilds the cross-reference from the
 /// text of the file and shows objects no check saw.
+/// <para>
+/// pdf.js reads the header and every slot of an object stream it opens, also those no entry names, and gives the whole
+/// stream up when one of them cannot be read (review R6-A01). So <see cref="PdfFile"/> reads every slot of every object
+/// stream an entry names, <see cref="PdfUpdate"/> every one of the update's, and only white space may stand between the
+/// header's last pair and the first object, which pdf.js reads ahead with the header.
+/// </para>
 /// </summary>
 internal sealed class PdfObjectStream
 {
@@ -112,6 +118,16 @@ internal sealed class PdfObjectStream
             }
 
             pairs[i] = ((int)number, (int)offset);
+        }
+
+        var gap = data.AsSpan(parser.Position, (int)first + (pairs.Length > 0 ? pairs[0].Offset : 0) - parser.Position);
+        budget.Bytes(gap.Length);
+        foreach (var b in gap)
+        {
+            if (!PdfParser.IsWhite(b))
+            {
+                throw PdfStructureException.Malformed("An object stream holds something between its header and its first object.");
+            }
         }
 
         return new PdfObjectStream(container.Number, data, (int)first, pairs, budget);

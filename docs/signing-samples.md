@@ -175,21 +175,29 @@ node tools/SigningSamples/archive.mjs unpack   # навпаки: перевір�
 
 Власник репозиторію (Settings, потрібні права адміністратора) робить один раз, **саме в цьому порядку**:
 
-1. **Settings → Environments → `signing-samples`.** Середовище вже є: GitHub сам створив його першим запуском, який
+1. **Найперше — захист обох гілок, `develop` і `KOD/full-refactoring`**: лише через pull request з обов'язковими
+   перевірками, без прямих push і force push, без винятків для адміністраторів; схвалення рецензента — відколи рецензентів
+   двоє (`CONTRIBUTING.md`, «Repository settings», п. 1). Середовище довіряє гілці лише доти, доки в неї не можна покласти
+   код повз ці правила: запуск push виконує workflow **із самої гілки**, тож поки у `KOD/full-refactoring` можна писати
+   напряму, один push зі зміненим `ci.yml` отримує ключ без жодного pull request-у й перевірки. Захистити лише
+   `develop` недостатньо: обмеження п. 3 пускає в середовище обидві гілки. Перевірте захист, а не лише налаштуйте його:
+   прямий `git push` порожнього коміту в кожну з них має бути відхилений (`protected branch` / `repository rule
+   violations`).
+2. **Settings → Environments → `signing-samples`.** Середовище вже є: GitHub сам створив його першим запуском, який
    його назвав, — без жодних обмежень. Нового не створюйте, відкрийте це.
-2. **Обов'язково, до секрету: Deployment branches and tags → Selected branches and tags**: додати `develop` і
+3. **Обов'язково, до секрету: Deployment branches and tags → Selected branches and tags**: додати `develop` і
    `KOD/full-refactoring` (лише їх, без тегів). Тоді навіть змінений у гілці workflow, що назве це середовище, ключа не
    отримає: GitHub не пустить у середовище завдання іншої гілки чи pull request-у. Без цього обмеження такий workflow
    отримав би ключ, і перевірка «Signing samples key exposed» цього не помітила б: вона бачить лише секрет, що доходить
    до запуску поза середовищем.
-3. (Бажано) **Required reviewers**: власник ключа — тоді кожен запуск захищеної гілки чекає його схвалення, перш ніж
-   отримає ключ; без цього пункту достатньо обмеження гілок і захисту самих гілок (п. 5).
-4. Лише після п. 2: **Environment secrets → Add secret** `SIGNING_SAMPLES_KEY` (значення — ключ із `archive.mjs key`). Потім
+4. (Бажано) **Required reviewers**: власник ключа — тоді кожен запуск захищеної гілки чекає його схвалення, перш ніж
+   отримає ключ; без цього пункту достатньо обмеження гілок (п. 3) і захисту самих гілок (п. 1).
+5. Лише після п. 1 і п. 3: **Environment secrets → Add secret** `SIGNING_SAMPLES_KEY` (значення — ключ із `archive.mjs key`). Потім
    **видалити** секрет `SIGNING_SAMPLES_KEY` у Settings → Secrets and variables → Actions → Repository secrets (і в
    секретах організації, якщо він там є): поки він там, кожен pull request падає з «Signing samples key exposed».
-5. Захист гілок `develop` і `KOD/full-refactoring` (лише через pull request з обов'язковими перевірками, без прямих push
-   і force push; схвалення рецензента — відколи рецензентів двоє) — `CONTRIBUTING.md`, «Repository settings»:
-   середовище довіряє гілці лише доти, доки в неї не можна покласти код повз ці правила.
+
+Коли `KOD/full-refactoring` більше не потрібна (злита й видалена), приберіть її з дозволених гілок середовища **раніше**,
+ніж знімете захист чи видалите гілку: інакше будь-хто з правом push створить гілку з цією назвою знову й отримає ключ.
 
 Перевірка: запуск pull request-у пише «Signing samples skipped», запуск push у захищену гілку розпаковує зразки
 (`ODC_SIGNING_SAMPLES=signed,dstu`) і проходить їхні тести; без секрету середовища він падає з «Signing samples key

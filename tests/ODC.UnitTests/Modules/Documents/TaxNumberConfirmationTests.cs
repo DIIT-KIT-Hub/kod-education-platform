@@ -15,6 +15,8 @@ using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Queries.DownloadTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Queries.ListTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -184,6 +186,40 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         Assert.Equal(SignerTaxNumbers.EmailUnconfirmedCode, answered.Error?.Code);
         Assert.Null(World.Verifier.Last);
         Assert.Null(ConfirmedAt(World.SignerA));
+    }
+
+    [Fact]
+    public async Task A_statement_binds_nothing_for_a_sign_in_that_was_ended_meanwhile()
+    {
+        // Review R1-A02: an administrator ended the sessions after the request was authenticated, and its statement still
+        // bound the number to the account.
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+        var stored = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
+        stored.SecurityStamp = "STAMP";
+        var family = new RefreshTokenFamily(stored.Id, [1], "STAMP", "mfa", false, World.Clock.Now, World.Clock.Now.AddHours(1), null, null);
+        World.World.Master.RefreshTokenFamilies.Add(family);
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        World.As(World.SignerA).Get<AccountSaves>().Authenticated(stored.Id, family.Id);
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        using var key = keys.Issue(number);
+        var signature = Sign(Convert.FromBase64String(issued.Data!), key, World.Clock.Now.AddMinutes(-1));
+        await SetStampAsync("ADMINISTRATOR");
+
+        await Assert.ThrowsAsync<SignInEndedException>(() => ConfirmAsync(issued, signature));
+
+        Assert.Null(ConfirmedAt(World.SignerA));
+        Assert.Empty(World.World.Master.Set<TaxNumberConfirmation>().AsNoTracking().ToList());
+        Assert.DoesNotContain(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+
+        // While the sign-in stands the same statement binds it.
+        await SetStampAsync("STAMP");
+        var confirmed = await ConfirmAsync(issued, signature);
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+        Assert.Equal(World.Clock.Now, ConfirmedAt(World.SignerA));
+
+        Task<int> SetStampAsync(string stamp)
+            => World.World.Master.Users.Where(u => u.Id == World.SignerA.Id).ExecuteUpdateAsync(s => s.SetProperty(static u => u.SecurityStamp, stamp), TestContext.Current.CancellationToken);
     }
 
     [Fact]

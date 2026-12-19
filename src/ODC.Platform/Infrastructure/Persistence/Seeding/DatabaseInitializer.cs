@@ -164,7 +164,7 @@ public sealed partial class DatabaseInitializer(
         // Several servers starting at once take turns: the start creates roles, migrates and seeds, none of which may
         // run twice at the same time. The lock is always the master's own, on a session of its own like every other
         // lock, and confirmed before the steps that change what another start may be changing (review R5-Z02).
-        // A server older than PostgreSQL 16 stops the start here, before it changes anything (review R5-N10).
+        // A server older than PostgreSQL 16 stops the start here, before anything is asked of it (reviews R5-N10, R5-A01).
         await using var startLock = await TakeStartLockAsync(cancellationToken);
 
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then
@@ -704,30 +704,14 @@ public sealed partial class DatabaseInitializer(
 
     /// <summary>
     /// Takes the start's lock in the master database (<see cref="MasterLocks.Start"/>: waiting while another start or an
-    /// operator's repair of the master's role holds it) and stops on a PostgreSQL server older than 16 (review R5-N10,
-    /// <see cref="ServerVersionRefusal"/>).
+    /// operator's repair of the master's role holds it), which stops on a PostgreSQL server older than 16 before it asks
+    /// anything of it (reviews R5-N10, R5-A01: <see cref="ServerVersionRefusal"/>).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The lock (disposing it releases it).</returns>
     /// <exception cref="InvalidOperationException">When the server is too old.</exception>
     private async Task<MasterLock> TakeStartLockAsync(CancellationToken cancellationToken)
-    {
-        var taken = (await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.Start, wait: true, cancellationToken))!;
-        try
-        {
-            if (ServerVersionRefusal(await taken.GetServerVersionAsync(cancellationToken)) is { } refusal)
-            {
-                throw new InvalidOperationException(refusal);
-            }
-
-            return taken;
-        }
-        catch
-        {
-            await taken.DisposeAsync();
-            throw;
-        }
-    }
+        => (await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.Start, wait: true, cancellationToken))!;
 
     /// <summary>
     /// The migrator of the organizations' databases: brings each to the latest migration as its owner (a few at a time),

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -9,12 +10,21 @@ namespace ODC.UnitTests.Architecture;
 /// another one — <c>#line 1 "&lt;id&gt;.cs"</c> before a third part of the partial class in the model snapshot's file
 /// made its methods look like the migration's own. So no source of the server holds a directive that could change the
 /// recorded document and no build file maps paths, names sources by hand, adds a source generator or passes the
-/// compiler a response file. The CI gate (<c>.github/migrations/compiled-sources.mjs</c>) applies the same rules to the
+/// compiler a response file. Nor does any source name an interceptor (<c>[InterceptsLocation]</c>, review R7-A01): from
+/// any file of ODC.Web it would replace a call of a released migration, and the OpenAPI package already turns the
+/// feature on for a namespace anyone may declare; no build file turns it on, or has the SDK import a file this check
+/// does not read. What a package brings is beyond this check; <see cref="MigrationAssemblyTests"/> reads the IL the
+/// migrations were compiled to. The CI gate (<c>.github/migrations/compiled-sources.mjs</c>) applies the same rules to the
 /// revision it judges; keep the two alike. The check reads text: a directive inside a raw string or a comment is refused
 /// too, which is the safe side.
 /// </summary>
 public sealed partial class CompiledSourceTests
 {
+    /// <summary>
+    /// The folder of the tools next to the solution: programs of their own, no part of the server.
+    /// </summary>
+    private const string ToolsFolder = "tools";
+
     /// <summary>
     /// Reads sources strictly: what is not UTF-8 the compiler would read by guessing, where this check would not.
     /// </summary>
@@ -40,7 +50,7 @@ public sealed partial class CompiledSourceTests
         var buildFiles = BuildFiles(root);
         foreach (var file in buildFiles)
         {
-            problems.AddRange(BuildFileProblems(Path.GetFileName(file), File.ReadAllText(file)).Select(p => $"{Path.GetRelativePath(root, file)} {p}"));
+            problems.AddRange(BuildFileProblems(Path.GetFileName(file), Utf8.GetString(File.ReadAllBytes(file))).Select(p => $"{Path.GetRelativePath(root, file)} {p}"));
         }
 
         // The scan found what it is for: the host's sources, its project and what every project imports.
@@ -48,7 +58,8 @@ public sealed partial class CompiledSourceTests
         Assert.Contains(buildFiles, static f => Path.GetFileName(f) == "ODC.Web.csproj");
         Assert.Contains(buildFiles, static f => Path.GetFileName(f) == "Directory.Build.props");
         Assert.Contains(buildFiles, static f => Path.GetFileName(f) == "ODC.Server.props");
-        Assert.True(problems.Count == 0, "The compiled server could name other files than it was built from: " + string.Join("; ", problems));
+        Assert.DoesNotContain(buildFiles, static f => Path.GetFileName(f) == "SampleSigner.csproj");
+        Assert.True(problems.Count == 0, "The compiled server could name other files than it was built from, or run other code in a migration than its files say: " + string.Join("; ", problems));
     }
 
     [Fact]
@@ -115,15 +126,70 @@ public sealed partial class CompiledSourceTests
     [InlineData("<Import Project=\"x.xml\" />")]
     [InlineData("<Import Project='*' />")]
     [InlineData("<Import Sdk=\"x\" />")]
+    [InlineData("<InterceptorsNamespaces>$(InterceptorsNamespaces);ODC.Web</InterceptorsNamespaces>")]
+    [InlineData("<interceptorspreviewnamespaces>ODC.Web</interceptorspreviewnamespaces>")]
+    [InlineData("<Features>$(Features);$(Hidden)=ODC.Web</Features>")]
+    [InlineData("<Exec Command=\"dotnet build -p:InterceptorsNamespaces=ODC.Web\" />")]
+    [InlineData("<Output TaskParameter=\"Value\" PropertyName=\"Interceptors$(Nothing)Namespaces\" />")]
+    [InlineData("<Output TaskParameter=\"Value\" PropertyName=\"&#x49;nterceptorsNamespaces\" />")]
+    [InlineData("<Output TaskParameter=\"Value\" PropertyName=\"&#0000073;nterceptorsNamespaces\" />")]
+    [InlineData("<Output TaskParameter=\"Lines\" ItemName=\"Compile\" />")]
+    [InlineData("<CustomAfterMicrosoftCommonTargets>x.xml</CustomAfterMicrosoftCommonTargets>")]
+    [InlineData("<DirectoryBuildTargetsPath>x.xml</DirectoryBuildTargetsPath>")]
+    [InlineData("<AfterMicrosoftNETSdkTargets>x.xml</AfterMicrosoftNETSdkTargets>")]
+    [InlineData("<CscToolPath>x</CscToolPath>")]
+    [InlineData("<RoslynTargetsPath>x</RoslynTargetsPath>")]
+    [InlineData("<MSBuildProjectExtensionsPath>x</MSBuildProjectExtensionsPath>")]
+    [InlineData("<MSBuild Projects=\"x.xml\" />")]
+    [InlineData("<Sdk Name=\"Other.Sdk\" />")]
+    [InlineData("<Import Project=\"a.props\" Sdk=\"Other.Sdk\" />")]
+    [InlineData("<Import Project=\"a.props\" Condition=\"'a' > 'b'\" Sdk='Other.Sdk' />")]
+    [InlineData("<Import Project=\"../../tools/Hidden/a.targets\" />")]
+    [InlineData("<Import Project=\"..\\..\\Tools\\a.props\" />")]
+    [InlineData("<Import Project=\"$(Folder)/a.props\" />")]
+    [InlineData("<Import Project=\"/elsewhere/a.props\" />")]
+    [InlineData("<Import Project=\"C:\\elsewhere\\a.props\" />")]
+    [InlineData("<Import Project=\"%74ools/a.props\" />")]
+    [InlineData("<Import Project=\"&#116;ools/a.props\" />")]
+    [InlineData("<Import Condition='&apos;a&apos; != &apos; Project=\"a.props\"&apos;' Project=\"x.xml\" />")]
     public void A_build_file_that_could_change_what_is_compiled_is_refused(string element)
     {
         Assert.NotEmpty(BuildFileProblems("A.props", $"<Project>\n  {element}\n</Project>"));
-        Assert.Empty(BuildFileProblems("A.props", "<Project>\n  <Import Project=\"../../ODC.Server.props\" />\n  <Exec Command=\"pnpm build\" />\n</Project>"));
+        Assert.Empty(BuildFileProblems("A.props", "<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <Import Project=\"../../ODC.Server.props\" Condition=\"'$(A)' > '1'\" />\n  <Exec Command=\"pnpm build\"><Output TaskParameter=\"ExitCode\" PropertyName=\"ClientExitCode\" /></Exec>\n  <OutputType>Exe</OutputType>\n</Project>"));
+        Assert.NotEmpty(BuildFileProblems("A.props", "<Project Sdk=\"Microsoft.NET.Sdk;Other.Sdk/1.0\" />"));
         Assert.Single(BuildFileProblems("Directory.Build.rsp", string.Empty));
     }
 
+    [Fact]
+    public void An_interceptor_is_found_however_the_name_of_its_attribute_is_written()
+    {
+        // Review R7-A01: every form the compiler reads as the same identifier (its unicode escapes, the invisible
+        // formatting characters it leaves out, a verbatim name, an alias, the attribute's own declaration).
+        string[] named =
+        [
+            "[System.Runtime.CompilerServices.InterceptsLocation(1, \"x\")]",
+            "[InterceptsLocationAttribute(1, \"x\")]",
+            "[@InterceptsLocation(1, \"x\")]",
+            "[\\u0049nterceptsLocation(1, \"x\")]",
+            "[Intercepts\\U0000004Cocation(1, \"x\")]",
+            "[Intercepts\\u004cocation(1, \"x\")]",
+            "[Intercepts\u200DLocation(1, \"x\")]",
+            "[Intercepts\u00ADLocation(1, \"x\")]",
+            "[Intercepts\\u200DLocation(1, \"x\")]",
+            "[Inter\\U0000200Cce\\u0070tsLocation(1, \"x\")]",
+            "global using Other = System.Runtime.CompilerServices.InterceptsLocationAttribute;",
+            "namespace System.Runtime.CompilerServices { sealed class InterceptsLocationAttribute(int version, string data) : Attribute; }",
+        ];
+        Assert.All(named, static n => Assert.Contains("interceptor", Assert.Single(SourceProblems(Utf8.GetBytes($"class A {{ }}\n{n}\n"))), StringComparison.Ordinal));
+
+        // EF Core's interceptors are none, and a malformed or far escape stays text.
+        string[] others = ["class AuditInterceptor : SaveChangesInterceptor { }", "var a = \"\\u00\" + \"\\UFFFFFFFF\";", "// intercepts a location"];
+        Assert.All(others, static o => Assert.Empty(SourceProblems(Utf8.GetBytes(o))));
+    }
+
     /// <summary>
-    /// What in a source could make the compiler record another file than the source.
+    /// What in a source could make the compiler record another file than the source, or a migration run other code than
+    /// its own (an interceptor, its name read as the compiler reads identifiers).
     /// </summary>
     /// <param name="content">The source's bytes.</param>
     /// <returns>A description of each problem.</returns>
@@ -149,11 +215,18 @@ public sealed partial class CompiledSourceTests
             problems.Add("is not plain UTF-8 text (it holds U+0000)");
         }
 
+        var identifiers = FormattingPattern().Replace(EscapePattern().Replace(text, static m => ((char)int.Parse(m.Groups["code"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString()), string.Empty);
+        if (identifiers.Contains("InterceptsLocation", StringComparison.Ordinal))
+        {
+            problems.Add("names InterceptsLocation: an interceptor could replace a call of a migration");
+        }
+
         return problems;
     }
 
     /// <summary>
-    /// What in a build file could change the files the compiler reads or records.
+    /// What in a build file could change the files the compiler reads or records, or turn interceptors on. A character
+    /// reference (<c>&amp;#73;</c>) is read as the character it stands for.
     /// </summary>
     /// <param name="name">The file's name.</param>
     /// <param name="text">Its content.</param>
@@ -165,27 +238,61 @@ public sealed partial class CompiledSourceTests
             return ["is a response file: it passes arguments to the build unseen"];
         }
 
-        var problems = ForbiddenInBuildFilesPattern().Matches(text).Select(static m => $"holds {m.Value}").ToList();
-        problems.AddRange(ImportPattern().Matches(text)
-            .Where(static m => !ImportedFilePattern().IsMatch(m.Groups["project"].Value))
-            .Select(static m => $"imports a file that is no .props or .targets: {m.Value}"));
+        var read = ReferencePattern().Replace(text, static m =>
+        {
+            var code = m.Groups["hex"].Success
+                ? int.Parse(m.Groups["hex"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                : int.Parse(m.Groups["number"].Value, CultureInfo.InvariantCulture);
+
+            // A quote or a bracket written as a reference is part of a value: it ends neither the value nor the tag.
+            return Rune.IsValid(code) && code is not ('"' or '\'' or '<' or '>') ? new Rune(code).ToString() : m.Value;
+        });
+        var problems = ForbiddenInBuildFilesPattern().Matches(read).Select(static m => $"holds {m.Value}").ToList();
+        problems.AddRange(ImportPattern().Matches(read)
+            .Where(static m => !ImportsCheckedFiles(m.Value))
+            .Select(static m => $"imports a file that is no .props or .targets of the repository: {m.Value}"));
         return problems;
     }
 
     /// <summary>
-    /// The MSBuild and response files that decide how the server is built, as they lie on this disk: next to the
-    /// solution, in the folders of the projects and in those between.
+    /// Whether an import names build files this check reads: a <c>.props</c> or <c>.targets</c> file by a relative path
+    /// written out (no property, wildcard or escape that would make it another one) outside the tools' folder.
+    /// </summary>
+    /// <param name="element">The import's tag.</param>
+    /// <returns><see langword="true"/> when every file it names is one.</returns>
+    private static bool ImportsCheckedFiles(string element)
+    {
+        var projects = ImportedProjectPattern().Matches(element).Select(static m => m.Groups["project"].Value).ToList();
+        return projects.Count > 0 && projects.TrueForAll(static p => ImportedFilePattern().IsMatch(p)
+            && !p.Split('/', '\\').Contains(ToolsFolder, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The MSBuild and response files of the repository as they lie on this disk, wherever they are — an import may name
+    /// any of them —, but those of the tools, which are no part of the server.
     /// </summary>
     /// <param name="root">The repository's root.</param>
     /// <returns>The files.</returns>
     private static List<string> BuildFiles(string root)
     {
-        string[] endings = ["proj", ".props", ".targets", ".user", ".projitems", ".rsp"];
-        string[] folders = [root, Path.Combine(root, "src"), Path.Combine(root, "src", "Modules"), .. ServerAssemblies.SourceProjects(), Path.Combine(root, "tests"), .. Directory.EnumerateDirectories(Path.Combine(root, "tests"))];
-        return folders
-            .SelectMany(static f => Directory.EnumerateFiles(f))
-            .Where(f => endings.Any(e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        string[] endings = ["proj", ".props", ".targets", ".user", ".projitems", ".pubxml", ".rsp"];
+        var files = new List<string>();
+        var folders = new Stack<string>([root]);
+        while (folders.TryPop(out var folder))
+        {
+            files.AddRange(Directory.EnumerateFiles(folder).Where(f => endings.Any(e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase))));
+            foreach (var inner in Directory.EnumerateDirectories(folder))
+            {
+                // What git ignores (built, installed, of the tools a developer uses) is no file of the repository.
+                var isTools = folder == root && Path.GetFileName(inner) == ToolsFolder;
+                if (!isTools && Path.GetFileName(inner) is not ("bin" or "obj" or "node_modules" or "TestResults" or "artifacts" or "publish" or "App_Data" or ".git" or ".claude" or ".vs" or ".idea"))
+                {
+                    folders.Push(inner);
+                }
+            }
+        }
+
+        return files;
     }
 
     /// <summary>
@@ -204,24 +311,61 @@ public sealed partial class CompiledSourceTests
     private static partial Regex HarmlessPattern();
 
     /// <summary>
-    /// What a build file may not hold: a path map, a response file, a source named by hand, a source generator, a
-    /// compiler call or a task of its own, a document type (its entities hide elements).
+    /// A unicode escape of an identifier (<c>\u0049</c>, <c>\U00000049</c>); C# knows no identifier character beyond U+FFFF.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"PathMap|ResponseFile|OutputItemType|<\s*(?:Compile|Analyzer|Csc|CreateItem|UsingTask)\b|<!\s*(?:DOCTYPE|ENTITY)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\\(?:u|U0000)(?<code>[0-9A-Fa-f]{4})", RegexOptions.CultureInvariant)]
+    private static partial Regex EscapePattern();
+
+    /// <summary>
+    /// The invisible formatting characters an identifier may hold and the compiler leaves out of its name.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"\p{Cf}", RegexOptions.CultureInvariant)]
+    private static partial Regex FormattingPattern();
+
+    /// <summary>
+    /// A character reference of XML.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("&#(?:x0*(?<hex>[0-9a-f]{1,6})|0*(?<number>[0-9]{1,7}));", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReferencePattern();
+
+    /// <summary>
+    /// What a build file may not hold: a path map, a response file, a source named by hand or put out by a task, a
+    /// source generator, a compiler call, a build or a task of its own, the namespaces of interceptors or other features
+    /// of the compiler, a property whose name is computed or names a build file for the SDK to import, another MSBuild
+    /// SDK than .NET's, a document type (its entities hide elements).
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(
+        @"PathMap|ResponseFile|OutputItemType|Interceptors\w*Namespaces"
+        + @"|<\s*(?:Compile|Analyzer|Csc\w*|CreateItem|UsingTask|MSBuild(?:\w*Path\w*)?|Features|Sdk)\b"
+        + @"|<\s*Output\b(?:""[^""]*""|'[^']*'|[^>""'])*?\s(?:ItemName\s*=|PropertyName\s*=(?!\s*(?:""\w+""|'\w+')))"
+        + @"|<\s*(?:\w*(?:Targets|Props)(?:Path|File)?|AdditionalImport|Roslyn\w*)(?![\w.])"
+        + @"|\sSdk\s*=(?!\s*(?:""Microsoft\.NET\.Sdk(?:\.Web)?""|'Microsoft\.NET\.Sdk(?:\.Web)?'))"
+        + @"|<!\s*(?:DOCTYPE|ENTITY)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ForbiddenInBuildFilesPattern();
 
     /// <summary>
-    /// An import of a build file, with the file it names.
+    /// The tag of an import up to its end: an attribute's value may hold <c>&gt;</c>.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"<\s*Import\b(?:[^>]*?\bProject\s*=\s*(?:""(?<project>[^""]*)""|'(?<project>[^']*)'))?[^>]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"<\s*Import\b(?:""[^""]*""|'[^']*'|[^>""'])*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ImportPattern();
 
     /// <summary>
-    /// A file an import may name: one this check reads too.
+    /// A file an import names.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^[^*?]+\.(?:props|targets)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bProject\s*=\s*(?:""(?<project>[^""]*)""|'(?<project>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ImportedProjectPattern();
+
+    /// <summary>
+    /// The path of a file an import may name: relative and written out.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:[\w.-]+[\\/])*[\w.-]+\.(?:props|targets)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ImportedFilePattern();
 }

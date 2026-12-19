@@ -15,7 +15,7 @@ internal enum SmtpRefusal
     /// <summary>
     /// For good, for this message or its recipient (an unknown mailbox, an address refused, a policy refusing it, its
     /// content): this message alone is dropped — once its session showed the refusal was not the same for other
-    /// recipients (review R4-V03).
+    /// recipients (review R4-V03) and did not end with it before anything was delivered (review R4-A02).
     /// </summary>
     Permanent,
 

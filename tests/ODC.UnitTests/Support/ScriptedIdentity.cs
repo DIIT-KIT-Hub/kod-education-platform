@@ -22,6 +22,9 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     /// <summary>Gets or sets the number of recovery codes left.</summary>
     public int RecoveryCodesLeft { get; set; } = 7;
 
+    /// <summary>Gets or sets the new recovery codes (none: their save failed).</summary>
+    public IReadOnlyList<string> NewRecoveryCodes { get; set; } = ["AAAAA-11111", "BBBBB-22222"];
+
     /// <summary>Gets the calls in order (method name and user e-mail).</summary>
     public List<string> Calls { get; } = [];
 
@@ -160,6 +163,14 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
+    public Task EndOtherSessionsAsync(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        Calls.Add($"EndOtherSessions {user.Email}");
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> VerifyAuthenticatorCodeAsync(User user, string code)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -177,7 +188,7 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"GenerateRecoveryCodes {user.Email}");
-        return Task.FromResult<IReadOnlyList<string>>(["AAAAA-11111", "BBBBB-22222"]);
+        return Task.FromResult(NewRecoveryCodes);
     }
 
     /// <inheritdoc />

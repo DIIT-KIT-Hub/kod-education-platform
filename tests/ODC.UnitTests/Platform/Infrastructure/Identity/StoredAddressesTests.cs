@@ -138,6 +138,11 @@ public sealed class StoredAddressesTests : IClassFixture<PostgresDatabase>, IAsy
         var warning = Assert.Single(_log.Messages, static m => m.Contains("could not be rewritten", StringComparison.Ordinal));
         Assert.Contains("4 account(s)", warning, StringComparison.Ordinal);
         Assert.DoesNotContain(_log.Messages, static m => m.Contains('@', StringComparison.Ordinal));
+
+        // Review round 10: the warning says what such an account cannot do until its address is changed (the next test).
+        Assert.Contains("cannot sign in", warning, StringComparison.Ordinal);
+        Assert.Contains("cannot be blocked", warning, StringComparison.Ordinal);
+        Assert.Contains("change its address first", warning, StringComparison.Ordinal);
     }
 
     /// <summary>

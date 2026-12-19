@@ -178,6 +178,49 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.Equal(user.Id, (await Users.FindByNameAsync(typed))?.Id);
     }
 
+    [Theory]
+    [InlineData("ivan@пошта.укр", true)]
+    [InlineData("іван@example.com", false)]
+    public async Task An_account_left_with_an_old_address_is_out_of_reach_until_the_address_changes(string address, bool taken)
+    {
+        // Review round 10: what the start's warning about such accounts says (StoredAddresses) is what Identity does. Another
+        // account has the address in the cabinet's form, or the mailbox is outside ASCII.
+        var holder = await CreateAsync("ivan@xn--80a1acn3a.xn--j1amh");
+        var key = new UpperInvariantLookupNormalizer().NormalizeEmail(address);
+        var id = Guid.Empty;
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var old = new User(address, "Стара", "Адреса", null) { NormalizedEmail = key, NormalizedUserName = key, SecurityStamp = Guid.NewGuid().ToString() };
+            master.Users.Add(old);
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            id = old.Id;
+        }
+
+        // The address finds the other account, so this one neither signs in nor activates; where it finds this one, the
+        // second factor fails, since the mark of the used code is not saved.
+        Assert.Equal(taken ? holder.Id : id, (await Users.FindByEmailAsync(address))?.Id);
+        var user = (await Users.FindByIdAsync(id.ToString()))!;
+        Assert.False((await Users.SetAuthenticationTokenAsync(user, "provider", "name", "value")).Succeeded);
+
+        // It is neither blocked nor are its sessions ended or its password removed.
+        user.SetActive(false);
+        Assert.False((await Identity.UpdateAsync(user)).IsSuccess);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Identity.InvalidateSessionsAsync(user));
+        Assert.False((await Identity.RemovePasswordAsync(user)).IsSuccess);
+        Assert.True((await StoredAsync(id)).IsActive);
+
+        // With another address, what the user's card saves, it is an account like any other.
+        await using var later = _services.CreateAsyncScope();
+        var users = later.ServiceProvider.GetRequiredService<UserManager<User>>();
+        user = (await users.FindByIdAsync(id.ToString()))!;
+        user.ChangeEmail("stara@example.com");
+        user.SetActive(false);
+        Assert.True((await later.ServiceProvider.GetRequiredService<IIdentityService>().UpdateAsync(user)).IsSuccess);
+        await later.ServiceProvider.GetRequiredService<IIdentityService>().InvalidateSessionsAsync(user);
+        Assert.False((await StoredAsync(id)).IsActive);
+    }
+
     [Fact]
     public async Task A_second_account_with_the_same_e_mail_is_refused_in_Ukrainian()
     {

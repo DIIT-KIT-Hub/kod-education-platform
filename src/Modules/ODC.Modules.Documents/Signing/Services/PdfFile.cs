@@ -26,16 +26,23 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// the file (<see cref="IsReferenced"/>) and laid beside the other objects —, so it sees at least what any viewer sees. An update that defines such a number again therefore changes that object, never adds a new one
 /// (<see cref="PdfIncrement"/> compares it with its last definition). A hybrid file's table and its <c>/XRefStm</c> are
 /// one revision: a number free in the table and in use in the stream is in use (the stream decides, as ISO 32000-2
-/// §7.5.8.4 and PDFium read it: the way Word writes such files), while one in use in the table and free in the stream,
-/// or in use in both at different places, is read differently by different viewers and refused.
+/// §7.5.8.4 and PDFium read it), while one in use in the table and free in the stream,
+/// or in use in both at different places, is read differently by different viewers and refused. pdf.js keeps the first
+/// entry it reads, the table's, so for it a number the table frees stays free: the file is refused when anything refers
+/// to such a number (review R6-A02, <see cref="CheckFreedByTable"/>). What Word writes is not such a file: its newest
+/// section is an empty table whose stream comes before the older table with the free rows, for pdf.js too.
 /// </para>
 /// <para>
-/// A structure that sends pdf.js to rebuild the cross-reference from the text of the file is refused too (review
-/// R6-Z01): the rebuilt file may show an object no entry names, which refers to a number an update adds later, unseen by
-/// the check. Besides what the sections and streams refuse: a reference of an object in use or of a trailer to an object
-/// in use under another generation (a <c>/Length</c>'s too), a hybrid file's <c>/XRefStm</c> with a <c>/Prev</c> of its
-/// own (pdf.js follows it, others do not), and an object stream holding a number that its entry places elsewhere in a way
-/// pdf.js, which compares an entry's offset alone, takes for that stream.
+/// The structures known to send pdf.js to rebuild the cross-reference from the text of the file are refused too (reviews
+/// R6-Z01, R6-A01, R6-A02, found in the source of pdf.js 6.5): the rebuilt file may show an object no entry names, which
+/// refers to a number an update adds later, unseen by the check. Besides what the sections and streams refuse: a
+/// reference of an object in use or of a trailer to an object in use under another generation (a <c>/Length</c>'s too);
+/// a hybrid file's <c>/XRefStm</c> with a <c>/Prev</c> of its own (pdf.js follows it, others do not); an object stream
+/// with a slot that is not exactly one value, whether or not an entry names the slot; one holding a number that its
+/// entry places elsewhere in a way pdf.js, which compares an entry's offset alone, takes for that stream; a catalog or a
+/// root of the page tree that is no dictionary; and, after one of these two, an object stream or a section, a token
+/// pdf.js cannot read (it reads ahead). Nothing proves this list complete, so an update is refused as well when its own
+/// bytes hold what such a rebuilding would take for an object or a trailer (<see cref="PdfUpdate"/>).
 /// </para>
 /// </summary>
 internal sealed class PdfFile
@@ -81,6 +88,12 @@ internal sealed class PdfFile
     /// The trailers of the sections, newest first.
     /// </summary>
     private readonly List<PdfValue> _trailers = [];
+
+    /// <summary>
+    /// The numbers a hybrid file's table frees while its <c>/XRefStm</c> places them (review R6-A02): in use for this
+    /// reader and for PDFium, free for pdf.js.
+    /// </summary>
+    private readonly HashSet<int> _freedByTable = [];
 
     /// <summary>
     /// The numbers of the <c>/Length</c> objects being resolved (review R3-W01).
@@ -434,6 +447,12 @@ internal sealed class PdfFile
     }
 
     /// <summary>
+    /// Checks every object a viewer may read (review R6-A01, <see cref="ScanReferences"/>), whether or not a rule asked
+    /// what refers to what, so no update is accepted over a signed version read in part.
+    /// </summary>
+    public void CheckObjects() => ScanReferences();
+
+    /// <summary>
     /// The entry of a number's last definition: its current entry, or under a free one the last entry in use.
     /// </summary>
     /// <param name="kept">What the number has.</param>
@@ -489,7 +508,8 @@ internal sealed class PdfFile
     /// Takes an entry of a section read now: it becomes the number's entry unless a newer section already named it.
     /// The file may name at most <see cref="PdfLimits.MaxObjects"/> numbers in all its sections together. Under a newer
     /// free entry the newest older entry in use is kept as the number's last definition (review R3-X01). Within one
-    /// revision a hybrid file's <c>/XRefStm</c> decides a number its table lists free; a number one revision lists in use
+    /// revision a hybrid file's <c>/XRefStm</c> decides a number its table lists free, which is remembered
+    /// (<see cref="CheckFreedByTable"/>); a number one revision lists in use
     /// and again at another place or free (a hybrid file's table and stream, or a section listing it twice) is
     /// refused: viewers would take different objects. Both free, whatever their generations, is no difference.
     /// </summary>
@@ -504,6 +524,8 @@ internal sealed class PdfFile
                 if (_mergingStream && !kept.Entry.InUse && entry.InUse)
                 {
                     _entries[number] = kept with { Entry = entry };
+                    _freedByTable.Add(number);
+                    _budget.OffsetsKept(1);
                 }
                 else if ((kept.Entry.InUse || entry.InUse) && kept.Entry != entry)
                 {
@@ -536,9 +558,9 @@ internal sealed class PdfFile
     }
 
     /// <summary>
-    /// Reads every object in use and the last definition of each freed number, each where its entry says, and counts
-    /// the numbers they refer to (the trailers' apart). Nothing is built: the scan costs time linear in the file and no
-    /// memory per value.
+    /// Reads every object in use and the last definition of each freed number, each where its entry says, with every slot
+    /// of the object streams that hold them, and counts the numbers they refer to (the trailers' apart). Only the catalog
+    /// and the root of the page tree are built: the scan costs time linear in the file and no memory per value.
     /// </summary>
     private void ScanReferences()
     {
@@ -579,7 +601,7 @@ internal sealed class PdfFile
 
         void CountFormer(int number, int generation) => Count(number);
 
-        var compressed = new Dictionary<int, List<(int Index, int Number)>>();
+        var compressed = new Dictionary<int, Dictionary<int, int>>();
         foreach (var (number, kept) in _entries)
         {
             // A freed number's last definition counts too: PDFium keeps that object and follows its references.
@@ -596,7 +618,11 @@ internal sealed class PdfFile
                     compressed[entry.Value] = slots = [];
                 }
 
-                slots.Add((entry.Extra, number));
+                if (!slots.TryAdd(entry.Extra, number))
+                {
+                    throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
+                }
+
                 _budget.EntriesKept(1);
             }
         }
@@ -605,39 +631,128 @@ internal sealed class PdfFile
         {
             // Decoded once for the scan and let go: only the streams of the objects read later stay in memory.
             var stream = _streams.GetValueOrDefault(container) ?? OpenObjectStream(container);
-            foreach (var (index, number) in slots)
-            {
-                if (stream.Read(index, build: false, InUse(number) ? Follow : CountFormer).Number != number)
-                {
-                    throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
-                }
-            }
-
-            CheckHeld(container, stream);
+            ReadSlots(stream, slots, number => InUse(number) ? Follow : CountFormer);
         }
 
+        CheckFreedByTable(counts, trailers);
+        CheckCatalog();
         _trailerReferences = trailers;
         _references = counts;
     }
 
     /// <summary>
-    /// Checks the numbers an object stream holds as pdf.js takes them (review R6-Z01): reading one object of the stream,
-    /// it keeps every object of it whose entry's offset equals the stream's number, whatever the entry's type and index.
-    /// So a number listed at another index than its entry names, or one that stands in the file at that very offset,
-    /// would be another object for it.
+    /// Reads every slot of an object stream once (review R6-A01): pdf.js reads them all when it opens the stream, and one
+    /// it cannot read makes it give up the stream, whether or not an entry names the slot. What a slot no entry names
+    /// refers to counts for nothing: it is no object of the file.
     /// </summary>
-    /// <param name="container">The object stream's number.</param>
     /// <param name="stream">The object stream.</param>
-    private void CheckHeld(int container, PdfObjectStream stream)
+    /// <param name="slots">The numbers the entries place in it, by index.</param>
+    /// <param name="sinkOf">What counts the references of the object of a number.</param>
+    private void ReadSlots(PdfObjectStream stream, Dictionary<int, int> slots, Func<int, Action<int, int>> sinkOf)
     {
+        var named = 0;
         for (var index = 0; index < stream.Count; index++)
         {
             _budget.Step();
-            if (_entries.TryGetValue(stream.NumberAt(index), out var kept) && LastEntry(kept) is { InUse: true } entry
-                && entry.Value == container && (entry.Type == 1 || entry.Extra != index))
+            var held = stream.NumberAt(index);
+            Action<int, int>? sink = null;
+            if (slots.TryGetValue(index, out var number))
             {
-                throw PdfStructureException.Malformed("An object stream holds a number its entry places elsewhere.");
+                named++;
+                sink = number == held
+                    ? sinkOf(number)
+                    : throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
             }
+
+            stream.Read(index, build: false, sink);
+            CheckHeld(stream.Container, held, index);
+        }
+
+        if (named != slots.Count)
+        {
+            throw PdfStructureException.Malformed("An index outside the object stream.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses a number a hybrid file's table frees and its <c>/XRefStm</c> places when anything refers to it (review
+    /// R6-A02): an object in use, the last definition of a freed number, a trailer, or an entry that places an object in
+    /// it. For pdf.js the number is free: without the catalog, the page tree or an object stream it rebuilds the
+    /// cross-reference from the text of the file, and without any other object it shows another document than PDFium. A
+    /// number nothing refers to shows nothing in either.
+    /// </summary>
+    /// <param name="counts">The numbers the objects refer to.</param>
+    /// <param name="trailers">The numbers the trailers refer to.</param>
+    private void CheckFreedByTable(Dictionary<int, int> counts, HashSet<int> trailers)
+    {
+        foreach (var number in _freedByTable)
+        {
+            _budget.Step();
+            if (counts.ContainsKey(number) || trailers.Contains(number) || IsContainer(number))
+            {
+                throw PdfStructureException.Malformed("A hybrid file's table frees an object its cross-reference stream places.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks the catalog and the root of the page tree as pdf.js opens a file (review R6-A01): when one is no
+    /// dictionary, or cannot be read with the token after it, pdf.js rebuilds the cross-reference from the text of the file.
+    /// </summary>
+    private void CheckCatalog() => CheckDictionary(CheckDictionary(Trailer["Root"])["Pages"]);
+
+    /// <summary>
+    /// Checks that a value is a dictionary, or names one pdf.js can read with the token after its object.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The dictionary.</returns>
+    private PdfValue CheckDictionary(PdfValue? value)
+    {
+        var found = value is { IsReference: true } ? Get(value.ObjectNumber) : null;
+        if (Resolve(value) is not { IsDictionary: true } dictionary || found is { IsStream: true })
+        {
+            throw PdfStructureException.Malformed("The catalog or the root of the page tree is no dictionary.");
+        }
+
+        if (found is { Container: < 0 })
+        {
+            CheckReadAhead(found);
+        }
+
+        return dictionary;
+    }
+
+    /// <summary>
+    /// Checks the token after an object of the file, which pdf.js reads with it (<see cref="PdfParser.CheckReadAhead"/>).
+    /// </summary>
+    /// <param name="found">The object, built.</param>
+    private void CheckReadAhead(PdfObject found) => new PdfParser(_pdf, found.End, Length, _budget).CheckReadAhead(1);
+
+    /// <summary>
+    /// Checks a number an object stream holds as pdf.js takes it (review R6-Z01): reading one object of the stream, it
+    /// keeps every object of it whose entry's offset equals the stream's number, whatever the entry's type. So a number
+    /// listed at another index than its entry names, or one that stands in the file at that very offset, would be another
+    /// object for it; and a number whose free entry names the stream as the next free object, its generation being the
+    /// index, would be in use (review R6-A01).
+    /// </summary>
+    /// <param name="container">The object stream's number.</param>
+    /// <param name="number">The number it holds.</param>
+    /// <param name="index">Where it holds it.</param>
+    private void CheckHeld(int container, int number, int index)
+    {
+        if (!_entries.TryGetValue(number, out var kept))
+        {
+            return;
+        }
+
+        if (LastEntry(kept) is { InUse: true } entry && entry.Value == container && (entry.Type == 1 || entry.Extra != index))
+        {
+            throw PdfStructureException.Malformed("An object stream holds a number its entry places elsewhere.");
+        }
+
+        if (!kept.Entry.InUse && kept.Entry.Value == container && kept.Entry.Extra == index)
+        {
+            throw PdfStructureException.Malformed("An object stream holds a number whose free entry names that very place.");
         }
     }
 
@@ -685,6 +800,7 @@ internal sealed class PdfFile
             throw PdfStructureException.Malformed("No cross-reference where startxref or /Prev points.");
         }
 
+        parser.CheckReadAhead(1);
         var data = PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget);
         return PdfXrefSection.ReadStream(start, stream.Number, stream.Value, data, _budget, Merge);
     }
@@ -782,6 +898,7 @@ internal sealed class PdfFile
         }
 
         CheckAlone(entry.Value, found.End);
+        CheckReadAhead(found);
         if (kept is { } known)
         {
             return known.Stream;

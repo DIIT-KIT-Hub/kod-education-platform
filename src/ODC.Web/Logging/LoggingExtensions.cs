@@ -82,8 +82,10 @@ internal static partial class LoggingExtensions
         /// owner leaves the role no default privileges, and every grant of the role's privileges — at a start and before
         /// every operator command — takes from it whatever it holds of a table outside the master's model
         /// (<c>OrganizationDatabaseAdmin.GrantMasterAsync</c>), so a log table the sink creates at any time gives it
-        /// nothing; the revocation here, in the statement that creates the table, keeps it so whatever the order. A
-        /// failure is logged and the start goes on.
+        /// nothing; the revocation here, in the statement that creates the table, keeps it so whatever the order. It runs only
+        /// while the role holds something: this step comes after the start's lock is given back, and a revocation changes the
+        /// table's row in the catalog even when there is nothing to take, so it met the grants of another server's start
+        /// and ended that start with "tuple concurrently updated" (review R4-X03). A failure is logged and the start goes on.
         /// </summary>
         /// <returns>A task that completes when done.</returns>
         public async Task PrepareLogTableAsync()
@@ -99,7 +101,7 @@ internal static partial class LoggingExtensions
             var inMaster = string.IsNullOrWhiteSpace(logs)
                 || (DatabaseOptions.LogsOnTheMasterServer(master.OwnerConnectionString, logs) && new NpgsqlConnectionStringBuilder(logs).Database == master.DatabaseName);
             var revoke = master.SeparateRole && inMaster
-                ? $"REVOKE ALL ON TABLE \"{table}\" FROM \"{master.ApplicationRole.Replace("\"", "\"\"", StringComparison.Ordinal)}\";"
+                ? RevokeHeld(table, master.ApplicationRole)
                 : string.Empty;
             try
             {
@@ -140,6 +142,24 @@ internal static partial class LoggingExtensions
             return app;
         }
     }
+
+    /// <summary>
+    /// The statement that takes from a role whatever was granted to it on a table, and touches nothing when nothing was.
+    /// </summary>
+    /// <param name="table">The table (a plain name: <see cref="TableName"/>).</param>
+    /// <param name="role">The role.</param>
+    /// <returns>The statement.</returns>
+    internal static string RevokeHeld(string table, string role)
+        => $"""
+            DO $revoke$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a JOIN pg_roles r ON r.oid = a.grantee
+                           WHERE c.oid = to_regclass('"{table}"') AND r.rolname = '{role.Replace("'", "''", StringComparison.Ordinal)}') THEN
+                    REVOKE ALL ON TABLE "{table}" FROM "{role.Replace("\"", "\"\"", StringComparison.Ordinal)}";
+                END IF;
+            END
+            $revoke$;
+            """;
 
     /// <summary>
     /// Logs that the log table could not be prepared.

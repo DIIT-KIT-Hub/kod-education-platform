@@ -124,6 +124,30 @@ public sealed class MasterDatabaseTests
         }
     }
 
+    [Theory]
+    [InlineData("13.22", 130022)]
+    [InlineData("15.14 (Debian 15.14-1.pgdg12+1)", 150014)]
+    public async Task An_old_server_is_refused_before_anything_is_asked_of_it(string version, int number)
+    {
+        // Review R5-A01: every start and command takes a lock first, and its session sets idle_session_timeout, which
+        // PostgreSQL 13 does not know: 42704 instead of the refusal of the version.
+        await using var server = new OldPostgresServer(version);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => MasterLocks.TakeAsync(server.ConnectionString, MasterLocks.Start, TimeSpan.Zero, TestContext.Current.CancellationToken));
+
+        Assert.Contains("PostgreSQL 16 or newer", refused.Message, StringComparison.Ordinal);
+        Assert.Contains($"server_version_num {number}", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(server.Asked);
+    }
+
+    [Fact]
+    public void A_database_of_the_cabinet_is_never_a_copy_of_template1()
+    {
+        // Review R2-A01: template1 of a server brought from PostgreSQL 14 or older still lets PUBLIC create in public.
+        Assert.Equal("CREATE DATABASE \"odc_org_a\" OWNER \"odc_org_a_owner\" TEMPLATE template0", OrganizationDatabaseAdmin.DatabaseStatement("odc_org_a", "odc_org_a_owner", string.Empty));
+        Assert.Equal("CREATE DATABASE \"odc_org_a\" TEMPLATE template0 ENCODING 'UTF8'", OrganizationDatabaseAdmin.DatabaseStatement("odc_org_a", null, " ENCODING 'UTF8'"));
+    }
+
     [Fact]
     public void The_application_role_writes_only_the_models_tables_and_only_adds_to_the_trail_and_the_keys()
     {

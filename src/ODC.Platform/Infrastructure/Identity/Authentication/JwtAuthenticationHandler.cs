@@ -45,8 +45,11 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// profile, "sign out on other devices" — changing requests all, so each was authenticated against the database): the
 /// family is bound to the account's stamp only when that is the stamp the request was authenticated under or one its own
 /// change set on top of it (<see cref="AccountSaves.OwnsStamp"/>), by one conditional statement
-/// (<see cref="RefreshTokenStore.RebindAsync"/>). When that fails nothing is issued and no new family ever begins: the
-/// browser keeps the cookies it has, which a sign-in that was ended can renew no more.
+/// (<see cref="RefreshTokenStore.RebindAsync"/>). A family already bound to the account's stamp goes on as well: the
+/// person's own change bound it in its own transaction (<see cref="AccountSaves.SaveOwnAsync"/>, review R1-A03), this
+/// request's or a parallel one of the same browser; an administrator's change binds no family. When neither holds nothing
+/// is issued and no new family ever begins: the browser keeps the cookies it has, which a sign-in that was ended can renew
+/// no more.
 /// </para>
 /// </remarks>
 /// <param name="options">The scheme options.</param>
@@ -58,7 +61,7 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="claimsFactory">Builds the user's claims.</param>
 /// <param name="identityOptions">The Identity options (claim types).</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="saves">The security stamps this request's own changes set.</param>
+/// <param name="saves">The security stamps this request's own changes set; told which sign-in the request has.</param>
 public sealed partial class JwtAuthenticationHandler(
     IOptionsMonitor<JwtAuthenticationOptions> options,
     ILoggerFactory logger,
@@ -118,6 +121,8 @@ public sealed partial class JwtAuthenticationHandler(
                     {
                         return AuthenticateResult.NoResult();
                     }
+
+                    saves.Authenticated(userId, signIn.Id);
                 }
 
                 if (!renew)
@@ -161,13 +166,15 @@ public sealed partial class JwtAuthenticationHandler(
         RefreshResult? family;
         if (properties.Items.ContainsKey(ContinuationItem))
         {
-            family = currentSignIn is not null && sameUser && _authenticatedStamp is { } stamp && saves.OwnsStamp(userId, stamp, securityStamp)
-                ? await refreshTokens.RebindAsync(currentSignIn.Id, userId, stamp, securityStamp, Context.RequestAborted)
+            // From the stamp the request was authenticated under when its own changes lead to the account's; otherwise only a
+            // family bound to the account's stamp already goes on (a parallel change of this browser, review R1-A03).
+            family = currentSignIn is not null && sameUser && _authenticatedStamp is { } stamp
+                ? await refreshTokens.RebindAsync(currentSignIn.Id, userId, saves.OwnsStamp(userId, stamp, securityStamp) ? stamp : securityStamp, securityStamp, Context.RequestAborted)
                 : null;
             if (family is null)
             {
-                // The sign-in was ended since the request was authenticated (or a parallel request of this browser bound it
-                // to its own change meanwhile): the cookies stay as they are, and the next renewal decides.
+                // The sign-in was ended since the request was authenticated (or a parallel request of this browser changed the
+                // account once more and goes on itself): the cookies stay as they are, and the next renewal decides.
                 LogNotContinued(Logger, userId);
                 return;
             }
@@ -276,14 +283,24 @@ public sealed partial class JwtAuthenticationHandler(
 
         // The user is read afresh: a blocked account or a new security stamp ends the sign-in here.
         var user = await userManager.FindByIdAsync(refreshed.UserId!.Value.ToString());
-        if (user is null || !user.IsActive || user.SecurityStamp != refreshed.SecurityStamp)
+        var stamp = refreshed.SecurityStamp;
+        if (user is { IsActive: true } && user.SecurityStamp != stamp)
+        {
+            // A change of the same browser (a new password) may have bound the family to its new stamp while the token was
+            // rotated (review R1-A03): then the sign-in stands. The family of one an administrator ended is bound to the old
+            // stamp still.
+            stamp = await refreshTokens.FindCurrentStampAsync(refreshed.SignIn!.Id, user.Id, Context.RequestAborted);
+        }
+
+        if (user is null || !user.IsActive || stamp is null)
         {
             await refreshTokens.RevokeAsync(refreshed.SignIn!.Id, Context.RequestAborted);
             DeleteCookies();
             return AuthenticateResult.Fail("The sign-in is no longer valid.");
         }
 
-        _authenticatedStamp = refreshed.SecurityStamp;
+        _authenticatedStamp = stamp;
+        saves.Authenticated(user.Id, refreshed.SignIn!.Id);
         var principal = await claimsFactory.CreateAsync(user);
         var issued = tokens.IssueAccessToken(principal.Claims, refreshed.SignIn!, refreshed.ExpiresAt, TimeProvider.GetUtcNow());
         AppendCookies(refreshed, issued);

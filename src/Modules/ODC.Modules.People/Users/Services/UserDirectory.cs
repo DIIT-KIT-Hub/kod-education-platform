@@ -771,6 +771,38 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
+    /// Calls the owner of an account being unblocked to the activation, when the account awaits it (when e-mail is
+    /// configured; review R1-A01): while it was blocked the notice of a password reset carried no call and an invitation
+    /// was not sent at all, so nobody ever told the owner that a password has to be chosen. One that was never activated
+    /// gets the invitation, one whose password was reset that notice, now with its call. Call it once the account is
+    /// active again and before the save that unblocks it, which writes the e-mail, and <see cref="DiscardNotices"/> when
+    /// that save is refused. Like a new invitation it forgets the wrong activation codes entered so far.
+    /// </summary>
+    /// <param name="user">The user (active again).</param>
+    /// <returns>Whether an e-mail was queued.</returns>
+    public bool QueueActivationCall(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (!user.AwaitsActivation)
+        {
+            return false;
+        }
+
+        user.ResetActivationFailures();
+        if (!outbox.IsEnabled)
+        {
+            return false;
+        }
+
+        // The activation proves the address; a sign-in tells of one even when the address was changed since.
+        var activated = user.EmailConfirmed || user.LastSignInAt is not null;
+        outbox.Enqueue(activated
+            ? AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl)
+            : AccountEmails.Invitation(user, emailOptions.Value.SiteUrl));
+        return true;
+    }
+
+    /// <summary>
     /// Queues the notice to the former address that an administrator changed the e-mail of the account (review R4-Q03):
     /// call it before the save of the change, which writes the notice with it. Only an address the owner proved (the
     /// activation confirms it) learns the person and the new address; one nobody proved gets a notice that names neither

@@ -23,7 +23,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <remarks>
 /// The owner role (<c>&lt;database&gt;_owner</c>) owns the database and runs the migrations; the application role
 /// (<c>&lt;database&gt;_app</c>) reads and writes the data of the tables the owner creates (default privileges), without
-/// DDL, only reads and adds entries of the audit trail and only reads the migrations' history (review R5-07). Nobody else may connect: <c>CONNECT</c> is revoked from
+/// DDL — no <c>CREATE</c> on the schema or the database, checked after the grants and after every migration (reviews R2-A01,
+/// R2-A02) —, only reads and adds entries of the audit trail and only reads the migrations' history (review R5-07). Nobody else may connect: <c>CONNECT</c> is revoked from
 /// <c>PUBLIC</c>. Both roles get only <c>LOGIN</c>, a connection limit and a password; an existing role with more
 /// (superuser, creating databases or roles, replication, bypassing row security) is refused, not changed — a
 /// non-superuser cannot change those attributes and must not keep such a role.
@@ -111,6 +112,23 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         return $"{(exists ? "ALTER" : "CREATE")} ROLE {Quote(role)} WITH {attributes}";
+    }
+
+    /// <summary>
+    /// The statement that creates a database of the cabinet: copied from <c>template0</c>, which nobody changes (review
+    /// R2-A01). <c>template1</c> of a server brought from PostgreSQL 14 or older still has a schema <c>public</c> of the
+    /// superuser's with <c>CREATE</c> for <c>PUBLIC</c>, and any server's may hold objects somebody added there.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="owner">Its owner (null: the account that runs the statement).</param>
+    /// <param name="locale">The encoding and locale clauses (<see cref="ReadLocaleAsync"/>; empty: those of
+    /// <c>template0</c>).</param>
+    /// <returns>The statement.</returns>
+    public static string DatabaseStatement(string database, string? owner, string locale)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(database);
+        ArgumentNullException.ThrowIfNull(locale);
+        return $"CREATE DATABASE {Quote(database)}{(owner is null ? string.Empty : $" OWNER {Quote(owner)}")} TEMPLATE template0{locale}";
     }
 
     /// <summary>
@@ -230,7 +248,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             try
             {
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-                await RestrictOrganizationAppAsync(connection, OrganizationDatabases.AppRole(organization.DatabaseName), cancellationToken);
+                await RestrictOrganizationAppAsync(connection, organization, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             finally
@@ -565,7 +583,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var database = Quote(master.DatabaseName);
         var owner = master.OwnerName ?? throw new InvalidOperationException(
             $"The master database {master.DatabaseName} does not exist and ConnectionStrings:Database names no account to own it: create it (CREATE DATABASE {database} OWNER <the owner's account>) and start again.");
-        var superuserStatement = $"CREATE DATABASE {database} OWNER {Quote(owner)}";
+        var superuserStatement = DatabaseStatement(master.DatabaseName, owner, await ReadLocaleAsync(connection, cancellationToken));
         if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @owner)", cancellationToken, ("owner", owner)))
         {
             throw new InvalidOperationException(
@@ -573,6 +591,36 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         if (await ExecuteScalarAsync<bool>(connection, "SELECT current_user = @owner::name OR pg_has_role(current_user, @owner::name, 'SET')", cancellationToken, ("owner", owner)))
+        {
+            await CreateMasterAsync();
+            return true;
+        }
+
+        try
+        {
+            await ExecuteAsync(connection, $"GRANT {Quote(owner)} TO CURRENT_USER WITH INHERIT FALSE, SET TRUE", cancellationToken);
+        }
+        catch (PostgresException refused) when (refused.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            throw new InvalidOperationException(
+                $"The master database {master.DatabaseName} does not exist, and the administration account may not create it for {owner} (it holds no ADMIN OPTION on that role). Let a superuser run: {superuserStatement}; then start again (docs/DEPLOYMENT.md).",
+                refused);
+        }
+
+        try
+        {
+            await CreateMasterAsync();
+        }
+        finally
+        {
+            // Only the membership this account granted itself goes; one another role granted stays.
+            await ExecuteAsync(connection, $"REVOKE {Quote(owner)} FROM CURRENT_USER", CancellationToken.None);
+        }
+
+        return true;
+
+        // Creates the database; a refusal is the missing CREATEDB, whichever way the account may act for the owner.
+        async Task CreateMasterAsync()
         {
             try
             {
@@ -584,32 +632,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                     $"The master database {master.DatabaseName} does not exist, and the account that would create it holds no CREATEDB (set ConnectionStrings:Administration to the administration account). Or let a superuser run: {superuserStatement}; then start again (docs/DEPLOYMENT.md).",
                     refused);
             }
-
-            return true;
         }
-
-        try
-        {
-            await ExecuteAsync(connection, $"GRANT {Quote(owner)} TO CURRENT_USER WITH INHERIT FALSE, SET TRUE", cancellationToken);
-        }
-        catch (PostgresException refused) when (refused.SqlState == PostgresErrorCodes.InsufficientPrivilege)
-        {
-            throw new InvalidOperationException(
-                $"The master database {master.DatabaseName} does not exist, and the administration account may not create it for {owner} (it holds no ADMIN OPTION on that role: a role it did not create). Let a superuser run: {superuserStatement}; then start again (docs/DEPLOYMENT.md).",
-                refused);
-        }
-
-        try
-        {
-            await ExecuteAsync(connection, superuserStatement, cancellationToken);
-        }
-        finally
-        {
-            // Only the membership this account granted itself goes; one another role granted stays.
-            await ExecuteAsync(connection, $"REVOKE {Quote(owner)} FROM CURRENT_USER", CancellationToken.None);
-        }
-
-        return true;
     }
 
     /// <summary>
@@ -617,17 +640,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// migration, at every start and before an operator's command): it connects, uses the schema, reads and writes the
     /// data of the tables of the master's model and every sequence, only reads and adds entries of the platform's audit
     /// trail, keys of the Data Protection key ring and the platform's secrets, only reads the migrations' history and has
-    /// nothing of any other table (the log; <see cref="MasterAccessOf"/>); no <c>CREATE</c> on the schema. The grants
+    /// nothing of any other table (the log; <see cref="MasterAccessOf"/>); no <c>CREATE</c> on the schema or the database. The grants
     /// follow the model at every start, so no default privileges are left: a table the owner creates later — the log's,
     /// which the sink may create at any time (review R2-X01) — gives the role nothing until a start that knows it.
     /// <c>CREATE</c> on the schema is taken from <c>PUBLIC</c> (review R2-X04: a database brought from PostgreSQL 14 or
     /// older keeps that grant, and whoever may create there may put a table or function of their own in the way of the
-    /// cabinet's). Refused (the start stops): an application role that is the owner or a member of the owner's role or of
+    /// cabinet's), and on the database from <c>PUBLIC</c> and the role (review R2-A02: a schema named like the owner comes
+    /// before <c>public</c> in the owner's search path). Refused (the start stops): an application role that is the owner or a member of the owner's role or of
     /// the role owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete) or of any
     /// other role (review R2-X04: whatever that role may do, now or later, the requests could; the account that created
     /// the role is a member of it, never the other way round), one that still holds
     /// what it must not after the revocation (a grant to <c>PUBLIC</c>, a grant on a table of another owner), one that may
-    /// still create in the schema, and one that may not connect or use the schema when
+    /// still create in the schema or schemas in the database, and one that may not connect or use the schema when
     /// the owner may not grant it (the owner does not own the database or the schema; <c>PUBLIC</c>'s other rights are left
     /// as they are). The grants, the revocations and their check are one transaction, so another server's requests never see
     /// the trail writable.
@@ -712,6 +736,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                 $"The master database's application role {role} may create tables and functions in the schema public of {master.DatabaseName} (a grant to PUBLIC, as databases made before PostgreSQL 15 have it), and the owner of ConnectionStrings:Database does not own the schema, so it cannot take that back. Let the schema's owner or a superuser run in that database: GRANT USAGE, CREATE ON SCHEMA public TO {Quote(master.OwnerName ?? "<the owner's account>")}; REVOKE CREATE ON SCHEMA public FROM PUBLIC; then start again (docs/DEPLOYMENT.md).",
                 role,
                 cancellationToken);
+            await TryChangePrivilegesAsync(connection, $"REVOKE CREATE ON DATABASE {Quote(master.DatabaseName)} FROM PUBLIC, {app}", cancellationToken);
+            await RefuseCreateOnDatabaseAsync(connection, role, master.OwnerName ?? "<the owner's account>", cancellationToken);
         }
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -873,19 +899,94 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <returns>A task.</returns>
     private static async Task GrantOrCheckAsync(NpgsqlConnection connection, string grant, string check, string refusal, string role, CancellationToken cancellationToken)
     {
-        try
-        {
-            await ExecuteAsync(connection, grant, cancellationToken);
-        }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
-        {
-            // Checked below.
-        }
-
+        await TryChangePrivilegesAsync(connection, grant, cancellationToken);
         if (!await ExecuteScalarAsync<bool>(connection, check, cancellationToken, ("app", role)))
         {
             throw new InvalidOperationException(refusal);
         }
+    }
+
+    /// <summary>
+    /// Runs a <c>GRANT</c> or <c>REVOKE</c> that an account without rights on the object may not run: the refusal is
+    /// nothing yet, since the caller checks what the role holds afterwards (PostgreSQL often only warns, too).
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="statement">The statement.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task TryChangePrivilegesAsync(NpgsqlConnection connection, string statement, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExecuteAsync(connection, statement, cancellationToken);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            // Checked by the caller.
+        }
+    }
+
+    /// <summary>
+    /// Refuses an application role that may create schemas in the connection's database (review R2-A02), the master's or an
+    /// organization's: a schema named like the owner's account comes before <c>public</c> in the owner's search path, so
+    /// its functions would run as the owner at the next migration. Whoever granted it is named with the statement: a
+    /// revocation by the owner, or by a superuser acting as the owner, leaves another account's grant in place.
+    /// </summary>
+    /// <param name="connection">A connection inside the database.</param>
+    /// <param name="role">The application role.</param>
+    /// <param name="owner">The account that should own the database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">The role may.</exception>
+    private static async Task RefuseCreateOnDatabaseAsync(NpgsqlConnection connection, string role, string owner, CancellationToken cancellationToken)
+    {
+        const string Remedy = """
+            SELECT CASE WHEN has_database_privilege(@app::name, d.oid, 'CREATE') THEN coalesce(
+                (SELECT string_agg(DISTINCT format('SET ROLE %I; REVOKE CREATE ON DATABASE %I FROM %s; RESET ROLE;', pg_get_userbyid(a.grantor), d.datname,
+                                                   CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)::text) END), ' ')
+                 FROM aclexplode(d.datacl) a
+                 WHERE a.privilege_type = 'CREATE' AND NOT pg_has_role(@app::name, d.datdba, 'USAGE')
+                   AND CASE WHEN a.grantee = 0 THEN true ELSE pg_has_role(@app::name, a.grantee, 'USAGE') END),
+                format('ALTER DATABASE %I OWNER TO %I;', d.datname, @owner::text)) ELSE '' END
+            FROM pg_database d WHERE d.datname = current_database()
+            """;
+        if (await ExecuteScalarAsync<string>(connection, Remedy, cancellationToken, ("app", role), ("owner", owner)) is { Length: > 0 } remedy)
+        {
+            throw new InvalidOperationException(
+                $"The application role {role} may create schemas in the database {connection.Database}, and the start cannot take that back (the database is another account's, or another account granted it): what it puts there would run as the database's owner. Let a superuser run: {remedy} Then start again (docs/DEPLOYMENT.md).");
+        }
+    }
+
+    /// <summary>
+    /// The encoding and locale of a new database, as clauses of <c>CREATE DATABASE</c>: those of <c>template1</c>, which a
+    /// database without a named template gets, where they differ from those of <c>template0</c> (an administrator who
+    /// replaced <c>template1</c>) — so copying <c>template0</c> (<see cref="DatabaseStatement"/>) changes neither how text
+    /// is sorted nor how it is compared.
+    /// </summary>
+    /// <param name="connection">A connection to the server.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The clauses, beginning with a space, or an empty text.</returns>
+    private static Task<string> ReadLocaleAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        // The locale of the ICU and builtin providers is daticulocale in PostgreSQL 16 and datlocale since 17.
+        const string Locale = """
+            WITH template AS (
+                SELECT d.datname, d.encoding, d.datcollate, d.datctype, d.datlocprovider,
+                       coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') AS locale, d.daticurules AS rules
+                FROM pg_database d WHERE d.datname IN ('template0', 'template1'))
+            SELECT coalesce((
+                SELECT format(' ENCODING %L LC_COLLATE %L LC_CTYPE %L', pg_encoding_to_char(t.encoding), t.datcollate, t.datctype)
+                    || CASE t.datlocprovider
+                           WHEN 'i' THEN format(' LOCALE_PROVIDER icu ICU_LOCALE %L', t.locale) || CASE WHEN t.rules <> '' THEN format(' ICU_RULES %L', t.rules) ELSE '' END
+                           WHEN 'b' THEN format(' LOCALE_PROVIDER builtin BUILTIN_LOCALE %L', t.locale)
+                           ELSE ' LOCALE_PROVIDER libc'
+                       END
+                FROM template t JOIN template o ON o.datname = 'template0'
+                WHERE t.datname = 'template1'
+                  AND (t.encoding, t.datcollate, t.datctype, t.datlocprovider, t.locale, t.rules)
+                      IS DISTINCT FROM (o.encoding, o.datcollate, o.datctype, o.datlocprovider, o.locale, o.rules)), '')
+            """;
+        return ExecuteScalarAsync<string>(connection, Locale, cancellationToken);
     }
 
     /// <summary>
@@ -1009,17 +1110,27 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// Keeps the audit trail of an organization's database append-only and its migrations' history read-only for the
     /// application role (review R5-07: a forged or deleted migration in the history makes the organization unavailable
     /// at the next start), whichever of them exists yet, and checks it — in the caller's transaction: right after the
-    /// grants (the default privileges give the role every table the owner creates) and after every migration.
+    /// grants (the default privileges give the role every table the owner creates) and after every migration. It also
+    /// checks that the role creates nothing: neither in the schema <c>public</c> (review R2-A01) nor schemas in the
+    /// database (review R2-A02).
     /// </summary>
     /// <param name="connection">A connection inside the database (the administration account or the owner).</param>
-    /// <param name="role">The application role.</param>
+    /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     /// <exception cref="InvalidOperationException">The role still holds such a privilege (through <c>PUBLIC</c> or a
     /// role it belongs to).</exception>
-    private static async Task RestrictOrganizationAppAsync(NpgsqlConnection connection, string role, CancellationToken cancellationToken)
+    private static async Task RestrictOrganizationAppAsync(NpgsqlConnection connection, Organization organization, CancellationToken cancellationToken)
     {
+        var (role, owner) = (OrganizationDatabases.AppRole(organization.DatabaseName), OrganizationDatabases.OwnerRole(organization.DatabaseName));
         var app = Quote(role);
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT has_schema_privilege(@app::name, 'public', 'CREATE')", cancellationToken, ("app", role)))
+        {
+            throw new InvalidOperationException(
+                $"The application role {role} may create tables and functions in the schema public of {connection.Database} (a grant to PUBLIC, as databases brought from PostgreSQL 14 or older have it), which would run as the database's owner, and {owner} does not own the schema, so the start cannot take that back. {SchemaRemedy(connection.Database, owner, role)}");
+        }
+
+        await RefuseCreateOnDatabaseAsync(connection, role, owner, cancellationToken);
         if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('audit_entries') IS NOT NULL", cancellationToken))
         {
             await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {app}", cancellationToken);
@@ -1047,6 +1158,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// What an operator runs when the schema <c>public</c> of an organization's database is not its owner's (review
+    /// R2-A01: <c>pg_upgrade</c> from PostgreSQL 14 or older leaves it to the superuser), so the start can change nothing
+    /// there.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="owner">The owner role.</param>
+    /// <param name="role">The application role.</param>
+    /// <returns>The sentences with the statements.</returns>
+    private static string SchemaRemedy(string database, string owner, string role)
+        => $"Let the schema's owner or a superuser run in the database {database}: GRANT USAGE, CREATE ON SCHEMA public TO {Quote(owner)}; GRANT USAGE ON SCHEMA public TO {Quote(role)}; REVOKE CREATE ON SCHEMA public FROM PUBLIC, {Quote(role)}; then start again or resume the organization (docs/DEPLOYMENT.md).";
+
+    /// <summary>
     /// Makes the administration account a member of a role it created, so it can act as the owner (create its database,
     /// set its default privileges, drop it) and end the application role's connections without being a superuser.
     /// </summary>
@@ -1058,7 +1181,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         if (!await ExecuteScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @role, 'USAGE')", cancellationToken, ("role", role)))
         {
-            await AsAdministratorOfAsync(connection, role, () => ExecuteAsync(connection, $"GRANT {Quote(role)} TO CURRENT_USER", cancellationToken));
+            await AsAdministratorOfAsync(connection, role, exists: true, () => ExecuteAsync(connection, $"GRANT {Quote(role)} TO CURRENT_USER", cancellationToken));
         }
     }
 
@@ -1067,13 +1190,16 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <c>CREATEROLE</c> covers only the roles an account created itself: after a move to another administration account
     /// (<c>ConnectionStrings:Administration</c>) — or the first one, where the master's owner created the roles before —
     /// the roles the previous one created are refused with a message that names the statement the operator runs and
-    /// every role it is needed for (reviews R5-N07, R5-X05; docs/DEPLOYMENT.md).
+    /// every role it is needed for (reviews R5-N07, R5-X05; docs/DEPLOYMENT.md). The same refusal of PostgreSQL has another
+    /// cause when the account holds no <c>CREATEROLE</c> at all: it cannot create a role that does not exist yet, nor change
+    /// one of its own, and the message says that instead of naming another creator.
     /// </summary>
     /// <param name="connection">The administration connection.</param>
     /// <param name="role">The role.</param>
+    /// <param name="exists">Whether the role exists (else the change creates it).</param>
     /// <param name="change">The change.</param>
     /// <returns>A task.</returns>
-    private static async Task AsAdministratorOfAsync(NpgsqlConnection connection, string role, Func<Task> change)
+    private static async Task AsAdministratorOfAsync(NpgsqlConnection connection, string role, bool exists, Func<Task> change)
     {
         try
         {
@@ -1082,23 +1208,41 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
         {
             var administrator = new NpgsqlConnectionStringBuilder(connection.ConnectionString).Username;
+            List<string> reasons = [];
+            if (!await ExecuteScalarAsync<bool>(connection, "SELECT rolcreaterole OR rolsuper FROM pg_roles WHERE rolname = current_user", CancellationToken.None))
+            {
+                reasons.Add($"it holds no CREATEROLE. Name the administration account in ConnectionStrings:Administration (without it the master's owner does this work), or let a superuser run ALTER ROLE \"{administrator}\" CREATEROLE");
+            }
+
+            if (exists && !await ExecuteScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @role::name, 'MEMBER WITH ADMIN OPTION')", CancellationToken.None, ("role", role)))
+            {
+                reasons.Add(
+                    "since PostgreSQL 16 CREATEROLE covers only the roles an account created itself, and it holds no ADMIN OPTION on this one, which another account created "
+                    + "(a former administration account, or the master's owner while ConnectionStrings:Administration was not set) or whose grant was revoked. "
+                    + $"Let the account that created it (or a superuser) run GRANT \"{role}\" TO \"{administrator}\" WITH ADMIN OPTION, and the same for every other role it created "
+                    + "(each organization's <database>_owner and <database>_app, the master's <master>_app)");
+            }
+
+            if (reasons.Count == 0)
+            {
+                reasons.Add($"PostgreSQL refused it ({exception.MessageText})");
+            }
+
             throw new InvalidOperationException(
-                $"The administration account {administrator} may not administer the role {role}: since PostgreSQL 16 CREATEROLE covers only the roles an account created itself, "
-                + "and this one was created by another account (a former administration account, or the master's owner while ConnectionStrings:Administration was not set). "
-                + $"Let the account that created it (or a superuser) run GRANT \"{role}\" TO \"{administrator}\" WITH ADMIN OPTION, and the same for every other role it created "
-                + "(each organization's <database>_owner and <database>_app, the master's <master>_app), then start again (docs/DEPLOYMENT.md, docs/ORGANIZATION-DATABASES.md).",
+                $"The administration account {administrator} may not {(exists ? "administer" : "create")} the role {role}: {string.Join("; also, ", reasons)}. Then start again (docs/DEPLOYMENT.md, docs/ORGANIZATION-DATABASES.md).",
                 exception);
         }
     }
 
     /// <summary>
-    /// The statements that let only the organization's roles connect to one of its databases.
+    /// The statements that let only the organization's roles connect to one of its databases, and its application role do
+    /// nothing else with it (review R2-A02: no schema of its own, no temporary table).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="database">The database.</param>
     /// <returns>The statements.</returns>
     private static string ConnectPrivileges(Organization organization, string database)
-        => $"REVOKE ALL ON DATABASE {Quote(database)} FROM PUBLIC; GRANT CONNECT, TEMPORARY ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))}; GRANT CONNECT ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}";
+        => $"REVOKE ALL ON DATABASE {Quote(database)} FROM PUBLIC; REVOKE CREATE, TEMPORARY ON DATABASE {Quote(database)} FROM {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}; GRANT CONNECT, TEMPORARY ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))}; GRANT CONNECT ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}";
 
     /// <summary>
     /// Creates a database of the organization (owned by its owner role when it has one) with its connection privileges.
@@ -1113,7 +1257,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var separate = Separate(organization);
         await ExecuteAsync(
             connection,
-            separate ? $"CREATE DATABASE {Quote(database)} OWNER {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))}" : $"CREATE DATABASE {Quote(database)}",
+            DatabaseStatement(database, separate ? OrganizationDatabases.OwnerRole(organization.DatabaseName) : null, await ReadLocaleAsync(connection, cancellationToken)),
             cancellationToken);
         if (separate)
         {
@@ -1172,7 +1316,10 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// Sets the schema privileges and the owner's default privileges for the application role inside a database of the
     /// organization, then takes from it the writing of the audit trail and of the migrations' history
     /// (<see cref="RestrictOrganizationAppAsync"/>) and checks it — one transaction (review R5-07), so another server's
-    /// requests never see the history or the trail writable in between.
+    /// requests never see the history or the trail writable in between. A schema that is not the owner's (review R2-A01: a
+    /// database <c>pg_upgrade</c> brought from PostgreSQL 14 or older, where it stays the superuser's) changes nothing for
+    /// these statements — PostgreSQL only warns —, so what the roles hold there is read back: the owner must create in it,
+    /// the application role use it and create nothing, or the organization stays unavailable with the statements to run.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="database">The database.</param>
@@ -1180,23 +1327,34 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <returns>A task.</returns>
     private async Task GrantAsync(Organization organization, string database, CancellationToken cancellationToken)
     {
-        var owner = Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName));
-        var app = Quote(OrganizationDatabases.AppRole(organization.DatabaseName));
+        var (ownerRole, appRole) = (OrganizationDatabases.OwnerRole(organization.DatabaseName), OrganizationDatabases.AppRole(organization.DatabaseName));
+        var owner = Quote(ownerRole);
+        var app = Quote(appRole);
         await using var inside = await OpenAsync(database, cancellationToken);
+
+        // The grants before the revocation: the application role never loses the schema it uses through PUBLIC.
+        var unusable = $"The schema public of the database {database} is not {ownerRole}'s, and the rights the organization's roles need there are missing. {SchemaRemedy(database, ownerRole, appRole)}";
+        await GrantOrCheckAsync(
+            inside,
+            $"GRANT USAGE, CREATE ON SCHEMA public TO {owner}",
+            "SELECT has_schema_privilege(@app::name, 'public', 'USAGE') AND has_schema_privilege(@app::name, 'public', 'CREATE')",
+            unusable,
+            ownerRole,
+            cancellationToken);
+        await GrantOrCheckAsync(inside, $"GRANT USAGE ON SCHEMA public TO {app}", "SELECT has_schema_privilege(@app::name, 'public', 'USAGE')", unusable, appRole, cancellationToken);
+        await TryChangePrivilegesAsync(inside, $"REVOKE ALL ON SCHEMA public FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM {app}", cancellationToken);
+
         await using var transaction = await inside.BeginTransactionAsync(cancellationToken);
         await ExecuteAsync(
             inside,
             $"""
-            REVOKE ALL ON SCHEMA public FROM PUBLIC;
-            GRANT USAGE, CREATE ON SCHEMA public TO {owner};
-            GRANT USAGE ON SCHEMA public TO {app};
             ALTER DEFAULT PRIVILEGES FOR ROLE {owner} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app};
             ALTER DEFAULT PRIVILEGES FOR ROLE {owner} IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {app};
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {app};
             GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
             """,
             cancellationToken);
-        await RestrictOrganizationAppAsync(inside, OrganizationDatabases.AppRole(organization.DatabaseName), cancellationToken);
+        await RestrictOrganizationAppAsync(inside, organization, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -1224,7 +1382,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         var renew = !exists || await TrySignInAsync(role, password, database, cancellationToken) == PostgresErrorCodes.InvalidPassword;
-        await AsAdministratorOfAsync(connection, role, () => ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken));
+        await AsAdministratorOfAsync(connection, role, exists, () => ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken));
     }
 
     /// <summary>

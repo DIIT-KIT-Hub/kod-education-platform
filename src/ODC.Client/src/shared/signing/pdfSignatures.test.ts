@@ -312,7 +312,8 @@ describe("the reading through the cross-reference (R6-Q01, M25)", () => {
         expect(await verdict(pdf)).toBe("unreadable");
         expect(await pdfSignedToTheEnd(pdf.bytes, 1)).toBe(false);
 
-        // Not pointed at, it is nothing but data: no viewer reads it.
+        // Not pointed at, it is nothing but data until a viewer rebuilds the cross-reference from the text of the file:
+        // the update may not hide it (the defence in depth of reviews R6-A01 and R6-A02).
         const unlisted = new PdfBuilder().sign();
         const n = unlisted.size;
         unlisted.store = n;
@@ -323,7 +324,7 @@ describe("the reading through the cross-reference (R6-Q01, M25)", () => {
         const entries = offsetsOf(objects, unlisted.text.length);
         expect(entries.has(4), "a text search finds the hidden definition").toBe(true);
         entries.delete(4);
-        expect(await verdict(unlisted.update(objects, { entries }))).toBe("signed");
+        expect(await verdict(unlisted.update(objects, { entries }))).toBe("unreadable");
     });
 
     it("refuses a definition the cross-reference does not list, or lists elsewhere", async () => {
@@ -349,8 +350,10 @@ describe("the reading through the cross-reference (R6-Q01, M25)", () => {
 
     it("never counts a signature dictionary only a text search finds", async () => {
         // A certificate's data holds a dictionary written exactly like a signer's, its range reaching the end of the
-        // file; no cross-reference lists it, so it is no object of the file and no signature.
-        const pdf = new PdfBuilder().sign().validationData("", `CERT 99 0 obj ${forgedSignature(99).slice("99 0 obj\n".length)}`);
+        // file; no cross-reference lists it, so it is no object of the file and no signature. (With the header of an
+        // object before it or `endobj` after it the update is refused: review R6-A01.)
+        const forged = forgedSignature(99).slice("99 0 obj\n".length, -"endobj\n".length);
+        const pdf = new PdfBuilder().sign().validationData("", `CERT ${forged}`);
         pdf.text = sealed(pdf.text);
         const reading = await readPdfSignatures(pdf.bytes);
         expect(reading).toEqual({ readable: true, signatures: 1, timeStamps: 0, signedToTheEnd: true, signingTimes: [claimedTime] });
@@ -581,8 +584,9 @@ describe("the startxref a viewer takes (R6-V01)", () => {
         expect(viewer.get(4)?.offset).toBe(pdf.text.indexOf("4 0 obj", pdf.text.lastIndexOf("stream\n4 0 obj")));
         expect(await verdict(commented)).toBe("unreadable");
 
-        // Without the comment no viewer reaches it: it is nothing but a certificate's data.
-        expect(await verdict(pdf)).toBe("signed");
+        // Without the comment only a viewer that rebuilds the cross-reference reaches it: the update may not hide it
+        // either (the defence in depth of reviews R6-A01 and R6-A02).
+        expect(await verdict(pdf)).toBe("unreadable");
     });
 
     it("refuses any other way of making a viewer take another startxref", async () => {
@@ -1061,7 +1065,7 @@ describe("a number a newer section frees (R3-X01)", () => {
             ),
             "both free it",
         ).toBe("signed");
-        // What Word writes: the table frees what its stream places, and the stream decides.
+        // The table frees what its stream places, and nothing refers to the number: no viewer shows it (R6-A02).
         for (const generation of [0, 1, 65535]) {
             expect(
                 await hybrid(() => ({ entries: new Map(), free: new Map([[17, generation]]) }), inUse),
@@ -1069,10 +1073,10 @@ describe("a number a newer section frees (R3-X01)", () => {
             ).toBe("signed");
         }
 
-        const word = hybridDocument(() => ({ entries: new Map(), free: new Map([[17, 0]]) }), inUse);
-        const file = await PdfFile.read(word.bytes, word.bytes.length, new PdfBudget());
+        const freed = hybridDocument(() => ({ entries: new Map(), free: new Map([[17, 0]]) }), inUse);
+        const file = await PdfFile.read(freed.bytes, freed.bytes.length, new PdfBudget());
         expect(file.inUse(17), "the stream's object").toBe(true);
-        expect(await verdict(word.validationData("17 0 obj\n<< /Unused false >>\nendobj\n")), "defined again").toBe("changed");
+        expect(await verdict(freed.validationData("17 0 obj\n<< /Unused false >>\nendobj\n")), "defined again").toBe("changed");
 
         // A table that places what its stream frees or places elsewhere: viewers would not read it alike.
         expect(
@@ -1126,6 +1130,166 @@ describe("a number a newer section frees (R3-X01)", () => {
             await verdict(new PdfBuilder().sign().validationData(copy("<< /Producer (IIT) /Length 4 >>\nstream\nq Q\nendstream"))),
             "a stream",
         ).toBe("changed");
+    });
+});
+
+describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () => {
+    /** The update a viewer reads as the signed version's: validation data alone. */
+    const followed = (pdf: PdfBuilder) => verdict(pdf.sign().validationData());
+
+    it("reads every slot of the object streams, also those no entry names", async () => {
+        const holding = (object: string, number = 30) => followed(compressedDocument({ more: [[number, object]] }));
+        expect(await holding("<< /A 1 >>"), "a dictionary").toBe("signed");
+        expect(await holding("null % a comment"), "a value and a comment").toBe("signed");
+        for (const broken of ["<< /A [", "<< /A 1", "[ 1 2", ")", "(open", "<< >> << >>", "1 2", "", "% nothing", "endobj"]) {
+            expect(await holding(broken), `a slot holding ${broken}`).toBe("unreadable");
+        }
+
+        // What an unnamed slot refers to is no reference of the file: nothing reads it.
+        expect(await holding("<< /A 40 0 R /B 4 9 R >>"), "references of a slot nothing names").toBe("signed");
+    });
+
+    it("takes nothing but white space between an object stream's header and its first object", async () => {
+        const gap = (text: string) => {
+            const pdf = compressedDocument({ plain: true });
+            pdf.text = pdf.text.replace(/(\/Type \/ObjStm \/N 3 \/First )(\d+)( \/Length )(\d+)( >>\nstream\n1 0 2 \d+ 3 \d+ )/, (...m) =>
+                [m[1], String(Number(m[2]) + text.length), m[3], String(Number(m[4]) + text.length), m[5], text].join(""),
+            );
+            // The cross-reference stream after it moves on.
+            const at = pdf.text.lastIndexOf("\n7 0 obj") + 1;
+            const rows = pdf.xrefStream(
+                7,
+                at,
+                new Map<number, StreamEntry>([
+                    ...[0, 1, 2].map((index) => [index + 1, [2, 6, index]] as const),
+                    ...[4, 5, 6].map((n) => [n, [1, pdf.text.indexOf(`\n${n} 0 obj`) + 1, 0]] as const),
+                ]),
+                { plain: true },
+            );
+            pdf.text = `${pdf.text.slice(0, at)}${rows.replace(/ \/Prev \d+/, "")}startxref\n${at}\n%%EOF\n`;
+            pdf.xref = at;
+            return followed(pdf);
+        };
+        expect(await gap(" \n "), "white space").toBe("signed");
+        expect(await gap(") "), "a parenthesis").toBe("unreadable");
+        expect(await gap("% a comment\n"), "a comment").toBe("unreadable");
+    });
+
+    it("refuses a free entry that names an object stream and the index of the number in it", async () => {
+        // pdf.js compares the entry's numbers alone: 30 would be in use, the object at the index 3.
+        const more = [[30, "<< /A 1 >>"]] as const;
+        const free = (row: string) => ({ table: () => `xref\n${row}` });
+        const signed = (row: string) => followed(compressedDocument({ more }).update("", free(row)));
+        expect(await signed("30 1\n0000000006 00003 f \n"), "in the signed version").toBe("unreadable");
+        expect(await signed("30 1\n0000000006 00002 f \n"), "another index").toBe("signed");
+        expect(await signed("30 1\n0000000007 00003 f \n"), "no object stream").toBe("signed");
+
+        // In the update after it, whatever the index.
+        const after = (row: string) => verdict(compressedDocument({ more }).sign().update("", free(row)).stamp());
+        expect(await after("30 1\n0000000006 00002 f \n"), "in the update").toBe("unreadable");
+    });
+
+    it("refuses a hybrid file whose table frees a number its stream places, when anything refers to it", async () => {
+        const freeing = (number: number, more: readonly (readonly [number, string])[] = []) =>
+            followed(compressedDocument({ hybrid: true, freed: new Map([[number, 0]]), more }));
+        expect(await freeing(2), "the page tree").toBe("unreadable");
+        // The signature's update wrote the catalog and the page again: its entries are the newest for every viewer.
+        expect(await freeing(1), "the catalog, written again since").toBe("signed");
+        expect(await freeing(3), "the page, written again since").toBe("signed");
+        expect(await freeing(30), "a number neither places").toBe("signed");
+        expect(await freeing(30, [[30, "<< /A 1 >>"]]), "a number the object stream holds, unplaced").toBe("signed");
+    });
+
+    it("needs a catalog and a page tree that are dictionaries", async () => {
+        const replaced = (was: string, now: string) => {
+            const pdf = new PdfBuilder();
+            expect(now).toHaveLength(was.length);
+            pdf.text = pdf.text.replace(was, now);
+            return followed(pdf);
+        };
+        expect(await replaced("<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "[ /Type /Pages /Kids [3 0 R] /Count 1   ]"), "an array").toBe(
+            "unreadable",
+        );
+        // pdf.js reads the token after `endobj` with the object.
+        const after = (token: string) => {
+            const pdf = new PdfBuilder("");
+            return followed(
+                pdf.revise(
+                    `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n${token}\n` +
+                        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                        "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n",
+                ),
+            );
+        };
+        expect(await after("% a comment"), "a comment").toBe("signed");
+        expect(await after("(a string with \\) and (pairs))"), "a string").toBe("signed");
+        expect(await after("x".repeat(128)), "a long word").toBe("signed");
+        expect(await after("-1 .5"), "numbers").toBe("signed");
+        for (const broken of [")", "+", "-x", ".", "x".repeat(129)]) {
+            expect(await after(broken), `the token ${broken.slice(0, 5)}`).toBe("unreadable");
+        }
+
+        // It reads two tokens after a trailer's dictionary with it.
+        const trailed = (tokens: string) => {
+            const pdf = new PdfBuilder();
+            expect(pdf.text).toContain("\nstartxref\n");
+            pdf.text = pdf.text.replace("\nstartxref\n", `\n${tokens}\nstartxref\n`);
+            return followed(pdf);
+        };
+        expect(await trailed("% a comment"), "a comment after a trailer").toBe("signed");
+        expect(await trailed(")"), "the first token after a trailer").toBe("unreadable");
+        expect(await trailed("null )"), "the second").toBe("unreadable");
+        expect(await trailed("null null )"), "the third").toBe("signed");
+    });
+
+    it("refuses an update that hides an object or a trailer, wherever it stands", async () => {
+        const hiding = (certificate: string) => verdict(new PdfBuilder().sign().validationData("", certificate, false));
+        for (const hidden of [
+            "4 0 obj",
+            "\r4\t0\n\fobj<<",
+            "x-12\u00a0345 obj(",
+            "endobj",
+            "/endobj",
+            "trailer<</Root 1 0 R>>",
+            "trailer \n\u00a0<< ",
+            "xref 0 0 trailer%\n<< >>",
+        ]) {
+            expect(await hiding(`CERT ${hidden} DATA`), JSON.stringify(hidden)).toBe("unreadable");
+        }
+
+        for (const harmless of [
+            "4 0 object",
+            "x4 0 obj",
+            "4 x0 obj",
+            "4 0obj",
+            "40 obj",
+            "endobjx",
+            "xendobj",
+            "trailer",
+            "trailer < <",
+            "xref",
+            "startxre",
+            "trailer xref",
+        ]) {
+            expect(await hiding(`CERT ${harmless} DATA`), JSON.stringify(harmless)).toBe("signed");
+        }
+
+        // In a string, a name and a comment of the update's objects.
+        const information = (producer: string) =>
+            verdict(new PdfBuilder().sign().validationData(`5 0 obj\n<< /Producer ${producer} >>\nendobj\n`));
+        expect(await information("(Word 4 0 object)"), "words in a string").toBe("signed");
+        expect(await information("(Word \r4 0 obj)"), "an object in a string").toBe("unreadable");
+        expect(await information("(Word) % endobj\n"), "an end in a comment").toBe("unreadable");
+        expect(await information("(/XRef )"), "a cross-reference stream's type in an object").toBe("unreadable");
+        expect(await information("(/XRefStm)"), "another name").toBe("signed");
+    });
+
+    it("looks for hidden objects in time linear in the update", async () => {
+        // A megabyte of digits and white space before every `obj`: each byte is looked at a bounded number of times.
+        const started = performance.now();
+        const digits = `${"1".repeat(300_000)}${" ".repeat(300_000)}objx`.repeat(3);
+        expect(await verdict(new PdfBuilder().sign().validationData("", digits, false))).toBe("signed");
+        expect(performance.now() - started).toBeLessThan(5_000);
     });
 });
 

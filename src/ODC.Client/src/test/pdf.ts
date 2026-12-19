@@ -39,6 +39,24 @@ export function flate(data: string): string {
     return textOf(deflateSync(bytes(data)));
 }
 
+/**
+ * Writes data as Flate without compressing it (one stored block of RFC 1951), so its bytes never depend on the version
+ * of zlib.
+ * @param data The data, a character per byte (at most 65535).
+ * @returns The Flate data, a character per byte.
+ */
+export function storedFlate(data: string): string {
+    let [a, b] = [1, 0];
+    for (const byte of bytes(data)) {
+        a = (a + byte) % 65521;
+        b = (b + a) % 65521;
+    }
+
+    const { length } = data;
+    const header = [0x78, 0x01, 0x01, length & 255, length >> 8, ~length & 255, (~length >> 8) & 255];
+    return String.fromCharCode(...header) + data + String.fromCharCode(b >> 8, b & 255, a >> 8, a & 255);
+}
+
 /** The byte range of a signature before its numbers are known (the same width as the numbers written later). */
 export const placeholder = "[0 AAAAAAAAAA BBBBBBBBBB CCCCCCCCCC]";
 
@@ -119,6 +137,10 @@ export interface StoredCatalogOptions {
     readonly container?: (start: number) => number;
     /** More entries of the object stream's dictionary. */
     readonly entries?: string;
+    /** Writes the object stream's data (as they are by default), as its `entries` say (review R6-A03). */
+    readonly encode?: (data: string) => string;
+    /** More objects the object stream holds and no entry names, each a number and its text (review R6-A01). */
+    readonly more?: readonly (readonly [number, string])[];
     /** The certificate's bytes. */
     readonly certificate?: string;
 }
@@ -373,17 +395,20 @@ export class PdfBuilder {
      * certificate, the catalog written again with its /DSS.
      * @param extra More objects written in the update.
      * @param certificate The certificate's bytes.
+     * @param listed Whether the cross-reference lists the objects a certificate's bytes hold (else only a viewer that
+     * rebuilds the cross-reference finds them: review R6-A01).
      * @returns The builder.
      */
-    validationData(extra = "", certificate = "CERT"): this {
+    validationData(extra = "", certificate = "CERT", listed = true): this {
         const n = this.size;
         this.store = n;
         this.size = n + 2;
-        return this.revise(
-            `${n} 0 obj\n<< /Type /DSS /Certs [${n + 1} 0 R] >>\nendobj\n${n + 1} 0 obj\n<< /Length ${certificate.length} >>\nstream\n${certificate}\nendstream\nendobj\n` +
-                this.catalog() +
-                extra,
-        );
+        const catalog = this.catalog();
+        const write = (data: string) =>
+            `${n} 0 obj\n<< /Type /DSS /Certs [${n + 1} 0 R] >>\nendobj\n${n + 1} 0 obj\n<< /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n${catalog}${extra}`;
+        return this.revise(write(certificate), {
+            entries: offsetsOf(write(listed ? certificate : " ".repeat(certificate.length)), this.text.length),
+        });
     }
 
     /**
@@ -399,11 +424,20 @@ export class PdfBuilder {
         const container = options.container?.(start) ?? n + 2;
         this.store = n;
         const [, catalog = ""] = /^1 0 obj\n(.*)\nendobj\n$/s.exec(this.catalog()) ?? [];
-        const data = `1 0 ${catalog}`;
+        const held = [[1, catalog] as const, ...(options.more ?? [])];
+        let header = "";
+        let body = "";
+        for (const [number, object] of held) {
+            header += `${number} ${body.length} `;
+            body += `${object}\n`;
+        }
+
+        const written = header + body.slice(0, -1);
+        const data = options.encode?.(written) ?? written;
         const objects =
             `${n} 0 obj\n<< /Type /DSS /Certs [${n + 1} 0 R] >>\nendobj\n` +
             `${n + 1} 0 obj\n<< /Length ${certificate.length} >>\nstream\n${certificate}\nendstream\nendobj\n`;
-        const stream = `${container} ${generation} obj\n<< /Type /ObjStm /N 1 /First 4${options.entries ?? ""} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+        const stream = `${container} ${generation} obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${options.entries ?? ""} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
         this.size = Math.max(n + 2, container + 1);
         return this.reviseWithStream(
             objects + stream,
@@ -432,9 +466,10 @@ export class PdfBuilder {
  * Writes the document of {@link PdfBuilder} the way newer writers do: the catalog, the page tree and the page in a
  * compressed object stream, the content and the information in the file, a cross-reference stream (or, in a hybrid
  * file, a table for the objects in the file whose trailer names a cross-reference stream for the compressed ones).
- * @param options Whether to write the stream's rows with the PNG predictor, whether to write a hybrid file and more
- * entries of its cross-reference stream, whether to write without compression, and more objects of the object stream
- * that no entry names.
+ * @param options Whether to write the stream's rows with the PNG predictor, whether to write a hybrid file, more
+ * entries of its cross-reference stream and the numbers its table frees (with their generations), whether to write
+ * without compression, more objects of the object stream that no entry names, and the entries of the page that name its
+ * resources and content (a font and the content 4 by default).
  * @returns The builder, ready for the signers.
  */
 export function compressedDocument(
@@ -442,15 +477,18 @@ export function compressedDocument(
         predictor?: boolean;
         hybrid?: boolean;
         trailer?: string;
+        freed?: ReadonlyMap<number, number>;
         plain?: boolean;
         more?: readonly (readonly [number, string])[];
+        page?: string;
     } = {},
 ): PdfBuilder {
-    const pdf = new PdfBuilder("", "", helvetica);
+    const page = options.page ?? helvetica;
+    const pdf = new PdfBuilder("", "", page);
     const inner = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${page} /Contents 4 0 R >>`,
     ];
     let header = "";
     let body = "";
@@ -486,5 +524,5 @@ export function compressedDocument(
     const at = start + objects.length;
     pdf.size = 8;
     const stream = pdf.xrefStream(7, at, compressed, options);
-    return pdf.revise(objects + stream, { entries: inFile, trailer: ` /XRefStm ${at}` });
+    return pdf.revise(objects + stream, { entries: inFile, trailer: ` /XRefStm ${at}`, ...(options.freed && { free: options.freed }) });
 }

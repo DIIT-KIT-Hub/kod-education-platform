@@ -28,5 +28,5 @@ internal sealed class SetUserStatusEndpoint : IEndpoint
         UserStatusRequestDto status,
         IRequestHandler<SetUserStatusCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new SetUserStatusCommand(id, status.IsActive), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new SetUserStatusCommand(id, status.IsActive!.Value), cancellationToken)).ToNoContent();
 }

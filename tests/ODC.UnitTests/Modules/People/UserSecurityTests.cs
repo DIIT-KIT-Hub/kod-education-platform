@@ -6,6 +6,7 @@ using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;
+using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
@@ -507,6 +508,61 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         var notice = outbox.Stored().Single(static m => m.To == "taken.over@example.com");
         Assert.Contains("Обліковий запис зараз заблоковано", notice.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("/account/activate", notice.Html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, "Ваш обліковий запис у КОД створено")]
+    [InlineData(true, "Пароль до КОД скинуто")]
+    public async Task An_unblocked_account_that_awaits_activation_is_called_to_it_by_the_save_that_unblocks_it(bool activatedBefore, string subject)
+    {
+        // Review R1-A01: an account reset or invited while it was blocked got no call to the activation, and unblocking it
+        // told nobody, so the owner never learned that a password has to be chosen.
+        var person = _world.AddPerson("waiting@example.com", (_world.AHr, _world.Employee, true));
+        person.EmailConfirmed = activatedBefore;
+        person.RecordActivationFailure(DateTimeOffset.UtcNow, 1, 0, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        person.SetActive(false);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        // The save loses its first race to a parallel check of a code: the e-mail is written once.
+        _identity.BeforeSave = attempt => attempt == 1 ? ChangeElsewhereAsync(person.Id, static _ => { }) : Task.CompletedTask;
+        var result = await As(_world.Admin, outbox).SendAsync(new SetUserStatusCommand(person.Id, true));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.IsActive)) && save.Notices == 1);
+        var call = Assert.Single(outbox.Stored());
+        Assert.Equal((person.Email, subject), (call.To, call.Subject));
+        Assert.Contains("/account/activate", call.Html, StringComparison.Ordinal);
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserStatusChanged);
+        await _world.Master.Entry(person).ReloadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal((true, 0, false), (person.IsActive, person.ActivationFailures, person.LongActivationCodes));
+
+        // Unblocked already: no second call.
+        _identity.BeforeSave = null;
+        Assert.True((await As(_world.Admin, outbox).SendAsync(new SetUserStatusCommand(person.Id, true))).IsSuccess);
+        Assert.Single(outbox.Stored());
+    }
+
+    [Fact]
+    public async Task Blocking_an_account_unblocking_one_with_a_password_and_a_refused_unblocking_call_nobody()
+    {
+        var waiting = _world.AddPerson("still.waiting@example.com", (_world.AHr, _world.Employee, true));
+        var owner = _world.AddPerson("with.password@example.com", (_world.AHr, _world.Employee, true));
+        owner.PasswordHash = "hash";
+        owner.SetActive(false);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var admin = As(_world.Admin, outbox);
+
+        Assert.True((await admin.SendAsync(new SetUserStatusCommand(owner.Id, true))).IsSuccess);
+        Assert.True((await admin.SendAsync(new SetUserStatusCommand(waiting.Id, false))).IsSuccess);
+        Assert.Empty(outbox.Stored());
+        Assert.Contains($"InvalidateSessions {waiting.Email}", _identity.Calls);
+
+        _identity.Outcome = Error.Validation("Не вдалося.");
+        Assert.False((await admin.SendAsync(new SetUserStatusCommand(waiting.Id, true))).IsSuccess);
+        Assert.Equal(0, outbox.Pending());
+        Assert.Empty(outbox.Stored());
     }
 
     [Fact]

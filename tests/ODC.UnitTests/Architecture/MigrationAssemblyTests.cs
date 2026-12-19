@@ -1,8 +1,11 @@
+using System.Buffers.Binary;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -25,8 +28,13 @@ namespace ODC.UnitTests.Architecture;
 /// <c>#line</c> directive attributes to another real file cannot be told from that file's own here — the compiler
 /// records the directive's word and the real file's hash —, so <see cref="CompiledSourceTests"/> and the CI gate refuse
 /// such directives in the sources.
+/// Where the code stands says nothing about what it calls: an interceptor (<c>[InterceptsLocation]</c>, review R7-A01) in
+/// any file of ODC.Web makes the compiler write a call of its own method in place of a migration's
+/// <c>migrationBuilder.Sql(…)</c>, and the migration's files, the documents of the PDB and the text of the build files stay
+/// as they were. So the IL of every migration and snapshot is read too: whatever it calls, reads or names belongs to .NET,
+/// EF Core or Npgsql, to the type itself, or to what the compiler writes for it (anonymous types, constant data).
 /// </summary>
-public sealed class MigrationAssemblyTests
+public sealed partial class MigrationAssemblyTests
 {
     /// <summary>
     /// The kind of the custom debug information that lists the documents of a type with no method in them (Roslyn's
@@ -43,6 +51,19 @@ public sealed class MigrationAssemblyTests
     /// The databases (the contexts the list names, <c>Master|…</c>), each with a folder of its migrations.
     /// </summary>
     private static readonly string[] Databases = ["Master", "Organization"];
+
+    /// <summary>
+    /// The assemblies the code of a migration may call, by the start of their names.
+    /// </summary>
+    private static readonly string[] AllowedAssemblies = ["System", "Microsoft.EntityFrameworkCore", "Npgsql"];
+
+    /// <summary>
+    /// The instructions of the IL by their value.
+    /// </summary>
+    private static readonly Dictionary<ushort, OpCode> Instructions = typeof(OpCodes)
+        .GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Select(static f => (OpCode)f.GetValue(null)!)
+        .ToDictionary(static o => (ushort)o.Value);
 
     /// <summary>
     /// What a type of the migrations is to EF Core.
@@ -144,6 +165,45 @@ public sealed class MigrationAssemblyTests
         Assert.Contains("no source", Assert.Single(DocumentProblems([.. exact, new("/elsewhere/notes.txt", "CC")], sources)), StringComparison.Ordinal);
         Assert.Contains("was not compiled", Assert.Single(DocumentProblems([exact[0]], sources)), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Every_call_of_a_migration_goes_to_dotnet_ef_core_npgsql_or_the_migration_itself()
+    {
+        var types = ServerAssemblies.Host.GetTypes().Where(static t => RoleOf(t) is not null).ToList();
+
+        var (used, problems) = Uses(ServerAssemblies.Host, types);
+
+        // The check read the code: the migrations call EF Core's builder, hundreds of times.
+        Assert.Contains("Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", used);
+        Assert.Contains("Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", used);
+        Assert.True(problems.Count == 0, "A migration runs code from elsewhere than its own files (an interceptor, or a helper of the cabinet): " + string.Join("; ", problems));
+    }
+
+    [Fact]
+    public void The_check_refuses_a_call_an_interceptor_put_in_place_of_the_migrations_own()
+    {
+        // What the compiler writes for `builder.Sql("…")` with and without an interceptor: the same source, but another
+        // method is called — in the method itself, in a lambda, through a delegate, as a type argument.
+        var (used, none) = Uses(typeof(Untouched).Assembly, [typeof(Untouched)]);
+        Assert.Contains("Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", used);
+        Assert.Empty(none);
+
+        var (_, problems) = Uses(typeof(Intercepted).Assembly, [typeof(Intercepted)]);
+        string[] methods = [nameof(Intercepted.InALambda), nameof(Intercepted.InAMethod), nameof(Intercepted.ThroughADelegate), nameof(Intercepted.WithATypeArgument)];
+        Assert.All(methods, m => Assert.Contains(problems, p => p.Contains(m, StringComparison.Ordinal)));
+        Assert.All(problems, static p => Assert.Contains(nameof(Replacement), p, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("<>f__AnonymousType12`3", true)]
+    [InlineData("<>y__InlineArray2`1", true)]
+    [InlineData("<>z__ReadOnlyArray`1", true)]
+    [InlineData("<PrivateImplementationDetails>", true)]
+    [InlineData("Hidden", false)]
+    [InlineData("<Hidden>F0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF__Interceptors", false)]
+    [InlineData("<>F0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF__Interceptors", false)]
+    public void Only_a_type_the_compiler_writes_counts_as_the_migrations_own(string name, bool written)
+        => Assert.Equal(written, CompilerTypePattern().IsMatch(name));
 
     /// <summary>
     /// What differs between the documents an assembly names and the sources of its project.
@@ -352,6 +412,176 @@ public sealed class MigrationAssemblyTests
     }
 
     /// <summary>
+    /// What the code of types uses: every method, field and type the IL of their methods names (nested and
+    /// compiler-generated types included). The IL is read from the assembly's file, not from the loaded module, whose
+    /// methods a profiler (the coverage of CI) may have rewritten.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <param name="types">Its types.</param>
+    /// <returns>The full names of the members used, and a description of each that may not be.</returns>
+    private static (HashSet<string> Used, List<string> Problems) Uses(Assembly assembly, IEnumerable<Type> types)
+    {
+        using var pe = new PEReader(File.OpenRead(assembly.Location));
+        var metadata = pe.GetMetadataReader();
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var problems = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var type in types)
+        {
+            Visit((TypeDefinitionHandle)MetadataTokens.EntityHandle(type.MetadataToken));
+
+            void Visit(TypeDefinitionHandle handle)
+            {
+                var definition = metadata.GetTypeDefinition(handle);
+                foreach (var body in definition.GetMethods())
+                {
+                    var address = metadata.GetMethodDefinition(body).RelativeVirtualAddress;
+                    if (address == 0)
+                    {
+                        continue;
+                    }
+
+                    var method = assembly.ManifestModule.ResolveMethod(MetadataTokens.GetToken(body))!;
+                    foreach (var (instruction, token) in Operands(pe.GetMethodBody(address).GetILBytes()!))
+                    {
+                        // A call through a pointer names no method, so nobody can tell what it runs.
+                        var member = instruction.OperandType == OperandType.InlineSig
+                            ? null
+                            : method.Module.ResolveMember(token, method.DeclaringType?.GetGenericArguments(), method.IsGenericMethod ? method.GetGenericArguments() : null);
+                        var name = member is null ? "a function pointer" : $"{(member is Type ? null : $"{member.DeclaringType?.FullName}.")}{(member as Type)?.FullName ?? member.Name}";
+                        used.Add(name);
+                        if (member is null || !TypesOf(member).All(t => MayUse(type, t)))
+                        {
+                            problems.Add($"{type.FullName}: {method.DeclaringType?.Name}.{method.Name} uses {name}");
+                        }
+                    }
+                }
+
+                foreach (var nested in definition.GetNestedTypes())
+                {
+                    Visit(nested);
+                }
+            }
+        }
+
+        return (used, [.. problems]);
+    }
+
+    /// <summary>
+    /// The instructions of a method that name something of the metadata (a method, a field, a type, a signature).
+    /// </summary>
+    /// <param name="il">The method's IL.</param>
+    /// <returns>The instructions with their tokens.</returns>
+    private static IEnumerable<(OpCode Instruction, int Token)> Operands(byte[] il)
+    {
+        for (var at = 0; at < il.Length;)
+        {
+            // An instruction is one byte, or two that begin with 0xFE.
+            var value = il[at] == 0xFE ? BinaryPrimitives.ReadUInt16BigEndian(il.AsSpan(at)) : il[at];
+            var instruction = Instructions[value];
+            at += instruction.Size;
+            switch (instruction.OperandType)
+            {
+                case OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok or OperandType.InlineSig:
+                    yield return (instruction, BinaryPrimitives.ReadInt32LittleEndian(il.AsSpan(at)));
+                    at += 4;
+                    break;
+                case OperandType.InlineNone:
+                    break;
+                case OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar:
+                    at++;
+                    break;
+                case OperandType.InlineVar:
+                    at += 2;
+                    break;
+                case OperandType.InlineI8 or OperandType.InlineR:
+                    at += 8;
+                    break;
+                case OperandType.InlineSwitch:
+                    at += 4 + (4 * BinaryPrimitives.ReadInt32LittleEndian(il.AsSpan(at)));
+                    break;
+                case OperandType.InlineBrTarget or OperandType.InlineI or OperandType.InlineString or OperandType.ShortInlineR:
+                    at += 4;
+                    break;
+                default:
+                    throw new InvalidOperationException($"{instruction.Name} has an operand this check does not read ({instruction.OperandType}).");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The types a member belongs to or names: its declaring type (or itself) and every type argument.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    /// <returns>The types, without arrays, references and type parameters.</returns>
+    private static IEnumerable<Type> TypesOf(MemberInfo member)
+    {
+        var pending = new Stack<Type>();
+        if ((member as Type ?? member.DeclaringType) is { } declaring)
+        {
+            pending.Push(declaring);
+        }
+
+        foreach (var argument in member is MethodInfo { IsGenericMethod: true } method ? method.GetGenericArguments() : [])
+        {
+            pending.Push(argument);
+        }
+
+        while (pending.TryPop(out var type))
+        {
+            if (type.GetElementType() is { } element)
+            {
+                pending.Push(element);
+            }
+            else if (!type.IsGenericParameter)
+            {
+                yield return type;
+                foreach (var argument in type.GetGenericArguments())
+                {
+                    pending.Push(argument);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the code of a migration may use a type: one of .NET, EF Core or Npgsql, the migration itself or one nested
+    /// in it, or a type the compiler writes into the assembly.
+    /// </summary>
+    /// <param name="migration">The migration.</param>
+    /// <param name="type">The type used.</param>
+    /// <returns><see langword="true"/> when it may.</returns>
+    private static bool MayUse(Type migration, Type type)
+    {
+        if (type.Assembly != migration.Assembly)
+        {
+            var name = type.Assembly.GetName().Name ?? string.Empty;
+            return AllowedAssemblies.Any(a => name == a || name.StartsWith(a + ".", StringComparison.Ordinal));
+        }
+
+        var outermost = type;
+        for (var current = type; current is not null; current = current.DeclaringType)
+        {
+            if (current == migration)
+            {
+                return true;
+            }
+
+            outermost = current;
+        }
+
+        return string.IsNullOrEmpty(outermost.Namespace) && CompilerTypePattern().IsMatch(outermost.Name);
+    }
+
+    /// <summary>
+    /// The name of a type the compiler writes for a source that declares none: an anonymous type, constant data, a
+    /// collection expression's array. No source can declare one; the name of a file-local type (<c>file class</c>:
+    /// <c>&lt;File&gt;F…__Name</c>) begins alike and is a source's own.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:<PrivateImplementationDetails>|<>[a-z]__)", RegexOptions.CultureInvariant)]
+    private static partial Regex CompilerTypePattern();
+
+    /// <summary>
     /// Opens the portable PDB of an assembly, embedded or next to it.
     /// </summary>
     /// <param name="pe">The assembly's file.</param>
@@ -425,4 +655,79 @@ public sealed class MigrationAssemblyTests
     /// <param name="Path">Its path, relative to the repository.</param>
     /// <param name="Hash">The SHA-256 of what the compiler read (upper-case hexadecimal), or <see langword="null"/>.</param>
     private sealed record CompiledDocument(string Path, string? Hash);
+
+    /// <summary>
+    /// Code like a migration's that calls only EF Core, .NET and itself.
+    /// </summary>
+    private static class Untouched
+    {
+        /// <summary>
+        /// Everything a migration does: a table with an anonymous type, SQL, constant data, a helper of its own.
+        /// </summary>
+        /// <param name="builder">The builder.</param>
+        public static void Up(MigrationBuilder builder)
+        {
+            builder.CreateTable("a", static table => new { Id = table.Column<Guid>(), Name = table.Column<string>() }, constraints: static table => table.PrimaryKey("pk", x => new { x.Id, x.Name }));
+            builder.Sql("UPDATE a SET name = ''");
+            foreach (var number in new[] { 1, 2, 3, 5, 8, 13 })
+            {
+                Helper(builder, number);
+            }
+        }
+
+        /// <summary>
+        /// A helper of the migration's own.
+        /// </summary>
+        /// <param name="builder">The builder.</param>
+        /// <param name="number">A number.</param>
+        private static void Helper(MigrationBuilder builder, int number) => builder.Sql(number > 2 ? "SELECT 1" : "SELECT 2");
+    }
+
+    /// <summary>
+    /// The same code as an interceptor leaves it: calls of a static method of another type of the assembly.
+    /// </summary>
+    private static class Intercepted
+    {
+        /// <summary>
+        /// A call replaced in a method.
+        /// </summary>
+        /// <param name="builder">The builder.</param>
+        public static void InAMethod(MigrationBuilder builder) => Replacement.Replaced(builder, "UPDATE a SET name = ''");
+
+        /// <summary>
+        /// A call replaced in a lambda.
+        /// </summary>
+        /// <returns>The lambda.</returns>
+        public static Action<MigrationBuilder> InALambda() => static builder => Replacement.Replaced(builder, "UPDATE a SET name = ''");
+
+        /// <summary>
+        /// A replacement behind a delegate.
+        /// </summary>
+        /// <returns>The delegate.</returns>
+        public static Action<MigrationBuilder, string> ThroughADelegate() => Replacement.Replaced;
+
+        /// <summary>
+        /// A type from elsewhere as a type argument.
+        /// </summary>
+        /// <returns>The list.</returns>
+        public static List<Replacement.Row> WithATypeArgument() => [];
+    }
+
+    /// <summary>
+    /// The interceptor: code of the assembly that is no migration's.
+    /// </summary>
+    private static class Replacement
+    {
+        /// <summary>
+        /// What runs in place of <see cref="MigrationBuilder.Sql"/>.
+        /// </summary>
+        /// <param name="builder">The builder.</param>
+        /// <param name="sql">The SQL of the migration.</param>
+        public static void Replaced(MigrationBuilder builder, string sql) => builder.Sql(sql.Length > 0 ? "SELECT 1" : sql);
+
+        /// <summary>
+        /// A type of the replacement.
+        /// </summary>
+        public sealed record Row;
+    }
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
@@ -18,7 +19,7 @@ namespace ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 /// the lockout of the sign-in's second factor, so anyone holding a session — or a typo-prone owner — locked the owner
 /// out of signing in. The address is marked confirmed by one statement that holds only while the account still has that
 /// address, with a new concurrency stamp, so neither a change racing it nor a stale save of another request undoes or
-/// misplaces it.
+/// misplaces it; it holds only while the sign-in of the request stands (review R1-A02).
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="account">The current user's account.</param>
@@ -26,13 +27,15 @@ namespace ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 /// <param name="guards">Counts the codes checked.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="saves">Asks whether the sign-in of the request stands.</param>
 internal sealed class ConfirmEmailHandler(
     MasterDbContext db,
     ProfileAccount account,
     EmailConfirmations confirmations,
     SignInGuardStore guards,
     TimeProvider timeProvider,
-    IAuditLogger audit) : IRequestHandler<ConfirmEmailCommand, Result>
+    IAuditLogger audit,
+    AccountSaves saves) : IRequestHandler<ConfirmEmailCommand, Result>
 {
     /// <summary>
     /// The error code of a token that is not in force, not this account's or not of the address it holds now.
@@ -111,6 +114,7 @@ internal sealed class ConfirmEmailHandler(
             db,
             async ct =>
             {
+                await saves.EnsureSignInStandsAsync(userId, SignInLock.FamilyAndAccount, ct);
                 var changed = await db.Users
                     .Where(u => u.Id == userId && u.Email == email && !u.EmailConfirmed)
                     .ExecuteUpdateAsync(s => s.SetProperty(static u => u.EmailConfirmed, true).SetProperty(static u => u.ConcurrencyStamp, stamp), ct);

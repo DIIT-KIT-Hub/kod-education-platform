@@ -18,7 +18,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.Users.Commands.ImportUsers;
 
 /// <summary>
-/// Validates every row, then creates and updates the accounts in one transaction and sends the invitations.
+/// Validates every row, then creates and updates the accounts in one transaction and sends the invitations. An account the
+/// import unblocks while it awaits activation is called to it by the save that unblocks it (review R1-A01).
 /// </summary>
 /// <param name="db">The master database (accounts, roles).</param>
 /// <param name="organization">The organization's database (units).</param>
@@ -253,6 +254,7 @@ internal sealed class ImportUsersHandler(
         {
             var assigned = new List<(User User, IReadOnlyList<PositionInputDto> Positions)>();
             var attempt = 0;
+            var called = 0;
             var invited = await db.InTransactionAsync<List<User>>(
                 async ct =>
                 {
@@ -260,6 +262,7 @@ internal sealed class ImportUsersHandler(
                     // attempt were rolled back, so they are forgotten and the existing ones read again.
                     if (attempt++ > 0)
                     {
+                        directory.DiscardNotices();
                         db.DiscardChanges();
                         var reloaded = await db.Users
                             .Where(u => emails.Contains(u.NormalizedEmail!))
@@ -275,6 +278,7 @@ internal sealed class ImportUsersHandler(
                     }
 
                     assigned.Clear();
+                    called = 0;
                     var issued = new List<User>();
                     foreach (var plan in plans)
                     {
@@ -293,7 +297,16 @@ internal sealed class ImportUsersHandler(
                             }
 
                             var blocked = user.IsActive && !plan.IsActive;
+                            var unblocked = !user.IsActive && plan.IsActive;
                             user.SetActive(plan.IsActive);
+
+                            // Unblocked while it awaits activation: told by the save that unblocks it, as in the card
+                            // (review R1-A01).
+                            if (unblocked && directory.QueueActivationCall(user))
+                            {
+                                called++;
+                            }
+
                             var updated = await identity.UpdateAsync(user);
                             if (!updated.IsSuccess)
                             {
@@ -351,10 +364,11 @@ internal sealed class ImportUsersHandler(
             // The invitations go only after the transaction is committed, stored in one save before the answer.
             await directory.InviteAsync([.. invited.Where(static u => u.IsActive)], cancellationToken);
 
-            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0);
+            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) + called : 0);
         }
         catch (DomainException exception)
         {
+            directory.DiscardNotices();
             return Error.Validation(exception.Message);
         }
     }

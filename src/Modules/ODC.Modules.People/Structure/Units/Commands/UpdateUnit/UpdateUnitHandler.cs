@@ -83,7 +83,7 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         {
             unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);
             unit.MoveTo(data.ParentId, descendants);
-            unit.SetActive(data.IsActive);
+            unit.SetActive(data.IsActive!.Value);
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Змінено {unit.Code} «{unit.Name}»");
 
             // The registry first: it refuses a code another organization has, before the root unit takes it.

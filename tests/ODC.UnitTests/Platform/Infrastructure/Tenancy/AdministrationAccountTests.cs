@@ -88,6 +88,7 @@ public sealed class AdministrationAccountTests
             Assert.Contains("<database>_app", refusal.Message, StringComparison.Ordinal);
             Assert.Contains("<master>_app", refusal.Message, StringComparison.Ordinal);
             Assert.Contains("docs/DEPLOYMENT.md", refusal.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("holds no CREATEROLE", refusal.Message, StringComparison.Ordinal);
 
             // What the operator does, as the message says: the account that created the roles grants them with the admin option.
             foreach (var role in new[] { owner, OrganizationDatabases.AppRole(organization.DatabaseName) })
@@ -102,6 +103,109 @@ public sealed class AdministrationAccountTests
         {
             await first.DropAsync(organization, CancellationToken.None);
             await setup.DropAccountAsync(second);
+        }
+    }
+
+    [Fact]
+    public async Task An_account_without_createrole_is_told_so_and_not_that_another_account_created_the_role()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R5-X05: PostgreSQL refuses to create a role that does not exist yet with the same 42501 as to change
+        // another account's, and the message named an account that had created it.
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var account = await setup.CreateAccountAsync(cancellationToken);
+        await setup.ExecuteAsync($"ALTER ROLE \"{account}\" NOCREATEROLE", cancellationToken);
+        var (organization, admin, _) = setup.Organization(account);
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.CreateAsync(organization, cancellationToken));
+
+        Assert.Contains($"may not create the role {OrganizationDatabases.OwnerRole(organization.DatabaseName)}", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains($"ALTER ROLE \"{account}\" CREATEROLE", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("ConnectionStrings:Administration", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("another account", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ADMIN OPTION", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_application_role_creates_nothing_in_a_database_brought_from_an_older_server()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Reviews R2-A01, R2-A02: pg_upgrade from PostgreSQL 14 or older leaves the schema public to the superuser, with
+        // CREATE for PUBLIC. An account of its own stands for that superuser here: neither the organization's owner nor the
+        // administration account may change the schema, which is all that matters.
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var account = await setup.CreateAccountAsync(cancellationToken);
+        var superuser = await setup.CreateAccountAsync("postgres", cancellationToken);
+        var (organization, admin, databases) = setup.Organization(account);
+        var database = organization.DatabaseName;
+        var (owner, app) = (OrganizationDatabases.OwnerRole(database), OrganizationDatabases.AppRole(database));
+        var mayCreate = $"SELECT has_schema_privilege('{app}', 'public', 'CREATE')";
+        var mayCreateSchemas = $"SELECT has_database_privilege('{app}', current_database(), 'CREATE')";
+        try
+        {
+            await admin.CreateAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+            await using var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
+            await asOwner.OpenAsync(cancellationToken);
+
+            // While the schema is the database owner's, the start takes the grants back, the database's too.
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON SCHEMA public TO PUBLIC, \"{app}\"; GRANT CREATE ON DATABASE \"{database}\" TO PUBLIC, \"{app}\"", cancellationToken);
+            Assert.True(await ScalarAsync<bool>(asOwner, mayCreate, cancellationToken));
+            Assert.True(await ScalarAsync<bool>(asOwner, mayCreateSchemas, cancellationToken));
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, mayCreate, cancellationToken));
+            Assert.False(await ScalarAsync<bool>(asOwner, mayCreateSchemas, cancellationToken));
+
+            // The state pg_upgrade leaves.
+            await setup.ExecuteAsync($"GRANT \"{superuser}\" TO \"{owner}\"", cancellationToken);
+            await ExecuteAsync(asOwner, $"GRANT CONNECT, CREATE ON DATABASE \"{database}\" TO \"{superuser}\" WITH GRANT OPTION", cancellationToken);
+            await ExecuteAsync(asOwner, $"ALTER SCHEMA public OWNER TO \"{superuser}\"", cancellationToken);
+            await setup.ExecuteAsync($"REVOKE \"{superuser}\" FROM \"{owner}\"", cancellationToken);
+            await using var asSuperuser = new NpgsqlConnection(setup.ConnectionStringOf(superuser, database));
+            await asSuperuser.OpenAsync(cancellationToken);
+            await ExecuteAsync(asSuperuser, $"REVOKE ALL ON SCHEMA public FROM \"{owner}\", \"{app}\"; GRANT USAGE, CREATE ON SCHEMA public TO PUBLIC", cancellationToken);
+
+            // The organization is refused at its preparation and after a migration, with the statements that repair it.
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            Assert.True(await ScalarAsync<bool>(asOwner, mayCreate, cancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => admin.MigrateAsync(organization, cancellationToken));
+            var remedy = $"GRANT USAGE, CREATE ON SCHEMA public TO \"{owner}\"; GRANT USAGE ON SCHEMA public TO \"{app}\"; REVOKE CREATE ON SCHEMA public FROM PUBLIC, \"{app}\";";
+            Assert.Contains($"in the database {database}: {remedy}", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("docs/DEPLOYMENT.md", refusal.Message, StringComparison.Ordinal);
+
+            // Only PUBLIC's grant taken away (what one would do by hand): the roles lack what they need, the same remedy.
+            await ExecuteAsync(asSuperuser, "REVOKE ALL ON SCHEMA public FROM PUBLIC", cancellationToken);
+            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            Assert.Contains(remedy, refusal.Message, StringComparison.Ordinal);
+
+            await ExecuteAsync(asSuperuser, remedy, cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, mayCreate, cancellationToken));
+            Assert.True(await ScalarAsync<bool>(asOwner, $"SELECT has_schema_privilege('{app}', 'public', 'USAGE') AND has_table_privilege('{app}', 'organization_units', 'UPDATE')", cancellationToken));
+
+            // A grant on the database by another account survives the revocation: refused, with its grantor named.
+            await ExecuteAsync(asSuperuser, $"GRANT CREATE ON DATABASE \"{database}\" TO \"{app}\"", cancellationToken);
+            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            remedy = $"SET ROLE {superuser}; REVOKE CREATE ON DATABASE {database} FROM {app}; RESET ROLE;";
+            Assert.Contains(remedy, refusal.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asSuperuser, remedy, cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, mayCreateSchemas, cancellationToken));
+        }
+        finally
+        {
+            await admin.DropAsync(organization, CancellationToken.None);
+            await setup.DropAccountAsync(superuser);
+            await setup.DropAccountAsync(account);
         }
     }
 
@@ -272,13 +376,30 @@ public sealed class AdministrationAccountTests
         /// </summary>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The account's name.</returns>
-        public async Task<string> CreateAccountAsync(CancellationToken cancellationToken)
+        public Task<string> CreateAccountAsync(CancellationToken cancellationToken) => CreateAccountAsync("admin", cancellationToken);
+
+        /// <summary>
+        /// Creates an account like <see cref="CreateAccountAsync(CancellationToken)"/> that stands for something else.
+        /// </summary>
+        /// <param name="kind">What it stands for (a part of its name).</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The account's name.</returns>
+        public async Task<string> CreateAccountAsync(string kind, CancellationToken cancellationToken)
         {
-            var name = $"odc_t_admin_{_suffix}";
+            var name = $"odc_t_{kind}_{_suffix}";
             await ExecuteAsync($"CREATE ROLE \"{name}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{AccountPassword}'", cancellationToken);
             _accounts.Add(name);
             return name;
         }
+
+        /// <summary>
+        /// The connection of an account the test created.
+        /// </summary>
+        /// <param name="account">The account.</param>
+        /// <param name="database">The database.</param>
+        /// <returns>The connection string (no pool).</returns>
+        public string ConnectionStringOf(string account, string database)
+            => new NpgsqlConnectionStringBuilder(configured) { Database = database, Username = account, Password = AccountPassword, Pooling = false, Timeout = 60 }.ConnectionString;
 
         /// <summary>
         /// Builds an organization (state Creating, with the passwords of its roles) and the database administration of an

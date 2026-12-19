@@ -1,5 +1,6 @@
 using System.Globalization;
 using Npgsql;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
@@ -106,12 +107,21 @@ internal static class MasterLocks
     /// until it is free (only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The lock, or <see langword="null"/> when another one held it all the while.</returns>
+    /// <exception cref="InvalidOperationException">When the server is older than PostgreSQL 16.</exception>
     public static async Task<MasterLock?> TakeAsync(string masterConnectionString, string key, TimeSpan wait, CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(SessionOf(masterConnectionString));
         try
         {
             await connection.OpenAsync(cancellationToken);
+
+            // Before anything is asked of the server (reviews R5-N10, R5-A01): PostgreSQL 13 does not know
+            // idle_session_timeout, and the start and every command failed there with 42704 instead of this refusal. The
+            // server tells its version as the session begins.
+            if (DatabaseInitializer.ServerVersionRefusal(VersionNumberOf(connection.PostgreSqlVersion)) is { } tooOld)
+            {
+                throw new InvalidOperationException(tooOld);
+            }
 
             // The session holds the lock while it sits idle for hours (a backup): the server must not end it for being
             // idle (review R5-W02), whatever the role's or the database's settings say. The server probes its end too
@@ -165,6 +175,13 @@ internal static class MasterLocks
         await connection.DisposeAsync();
         return null;
     }
+
+    /// <summary>
+    /// The version a server told when the session began, as its <c>server_version_num</c> writes it.
+    /// </summary>
+    /// <param name="version">The version, e.g. 16.4.</param>
+    /// <returns>The number, e.g. 160004.</returns>
+    private static int VersionNumberOf(Version version) => (version.Major * 10000) + Math.Max(version.Minor, 0);
 
     /// <summary>
     /// Whether a connection string's host names a Unix domain socket (a path, or an abstract name after <c>@</c>), as

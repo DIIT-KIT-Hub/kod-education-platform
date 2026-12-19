@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Modules.People.Structure.Units.Dtos;
 
 /// <summary>
@@ -9,7 +11,7 @@ namespace ODC.Modules.People.Structure.Units.Dtos;
 /// <param name="TypeId">The unit type identifier.</param>
 /// <param name="ParentId">The parent unit, <see langword="null"/> for a top-level organization.</param>
 /// <param name="SortOrder">The display order among siblings.</param>
-/// <param name="IsActive">Whether the unit is active.</param>
+/// <param name="IsActive">Whether the unit is active; required, so a form without it deactivates nothing (review R4-A02).</param>
 public sealed record UnitFormDto(
     string Code,
     string Name,
@@ -17,4 +19,4 @@ public sealed record UnitFormDto(
     Guid TypeId,
     Guid? ParentId,
     int SortOrder,
-    bool IsActive);
+    [Display(Name = "Стан")][Required] bool? IsActive);

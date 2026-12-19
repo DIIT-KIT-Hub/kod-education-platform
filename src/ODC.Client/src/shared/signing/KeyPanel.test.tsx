@@ -37,11 +37,11 @@ beforeEach(() => {
 });
 
 describe("KeyPanel", () => {
-    it("offers the file key only, with the other kinds unavailable", () => {
+    it("offers the file key only, with the cloud key unavailable", () => {
         renderPanel();
 
         expect(screen.getByRole("radio", { name: /Файловий ключ/ })).toBeChecked();
-        expect(screen.getByRole("radio", { name: /Захищений носій/ })).toBeDisabled();
+        expect(screen.getAllByRole("radio")).toHaveLength(2);
         expect(screen.getByRole("radio", { name: /Хмарний/ })).toBeDisabled();
     });
 

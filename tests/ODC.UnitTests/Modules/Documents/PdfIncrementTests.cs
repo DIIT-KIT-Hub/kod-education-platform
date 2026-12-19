@@ -533,8 +533,9 @@ public sealed class PdfIncrementTests
         Assert.Contains("Pay 900", Encoding.Latin1.GetString(viewer.Decode(viewer.Get(4)!)), StringComparison.Ordinal);
         Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(pdf, range)));
 
-        // Without the comment no viewer reaches the hidden revision: it is nothing but a certificate's data.
-        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(hidden), range)));
+        // Without the comment only a viewer that rebuilds the cross-reference from the text of the file reaches the
+        // hidden revision: the update may not hide it either (the defence in depth of reviews R6-A01 and R6-A02).
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(hidden), range)));
 
         // A comment between startxref and its offset, a comment naming startxref anywhere after the signed bytes.
         var last = signed.LastIndexOf("startxref\n", StringComparison.Ordinal);
@@ -670,23 +671,29 @@ public sealed class PdfIncrementTests
     public void A_hybrid_files_stream_decides_what_its_table_frees()
     {
         // A table and its /XRefStm are one revision (review R3-X01). A number free in the table and in use in the stream
-        // is in use, as Word writes such files and PDFium reads them; in use in both at two places, or in use in the
-        // table and free in the stream, it is read differently by different viewers.
+        // is in use, as PDFium reads it; in use in both at two places, or in use in the table and free in the stream, it
+        // is read differently by different viewers.
         var basis = FormBasis();
         var original = PdfFixture.OffsetOf(basis, 16);
-        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(basis, table: null, stream: true)));
+
+        // pdf.js keeps the table's row: for it 16, which the page draws through, is free (review R6-A02). A number nothing
+        // refers to is drawn by no viewer.
+        var unused = BasisOf([(16, "<< /Fm 5 0 R >>"), (15, "<< /Unused true >>")]);
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(basis, table: null, stream: true)));
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(unused, table: null, stream: true)));
         Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(basis, table: -1, stream: true)));
         Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(basis, table: original, stream: true)));
         Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(basis, table: -1, stream: false)));
 
         // What the stream decides is the object an update is compared with.
-        var (pdf, signedLength) = SignedThen(Hybrid(basis, table: null, stream: true), FormAttack);
-        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(Hybrid(unused, table: null, stream: true), Trailer, Signer));
+        var text = PdfFixture.Append(Encoding.Latin1.GetString(signed), Trailer, [.. LongTerm, (16, "<< /Fm 17 0 R >>")]);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(text), signed.Length));
 
         // A cross-reference stream that frees 16 after the section that uses it: signed as usual, and 16 is compared
         // with its last definition afterwards.
         Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: FreedByStream(basis)));
-        (pdf, signedLength) = SignedThen(FreedByStream(basis), FormAttack);
+        var (pdf, signedLength) = SignedThen(FreedByStream(basis), FormAttack);
         Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
         (pdf, signedLength) = SignedThen(FreedByStream(basis), LongTerm);
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
@@ -847,6 +854,125 @@ public sealed class PdfIncrementTests
 
         Assert.Equal(PdfCheck.Accepted, Stored(LongTerm[..1]));
         Assert.Equal(PdfCheck.Malformed, Stored([(1, "<< /Type /Catalog >>"), LongTerm[0]]));
+    }
+
+    [Fact]
+    public void Every_slot_of_an_object_stream_is_read()
+    {
+        // Review R6-A01: pdf.js reads every slot of an object stream it opens, also one no entry names; one it cannot read
+        // makes it rebuild the cross-reference from the text of the file.
+        static PdfCheck Holding(string slot, string gap = "") => Check(
+            Signature,
+            basis: StreamRevision(Basis, [], [(13, "<< /A 1 >>"), (14, slot)], 20, unlisted: 14, gap: gap));
+
+        Assert.Equal(PdfCheck.Accepted, Holding("<< /A 1 >>"));
+        Assert.Equal(PdfCheck.Accepted, Holding("null % a comment"));
+        foreach (var broken in (string[])["<< /A [", "<< /A 1", "[ 1 2", ")", "(open", "<< >> << >>", "1 2", string.Empty, "% nothing", "endobj"])
+        {
+            Assert.True(Holding(broken) == PdfCheck.Malformed, $"a slot holding {broken}");
+        }
+
+        // What a slot no entry names refers to is no reference of the file: nothing reads it.
+        Assert.Equal(PdfCheck.Accepted, Holding("<< /A 40 0 R /B 4 9 R >>"));
+
+        // Only white space stands between the header and the first object: pdf.js reads it with the header.
+        Assert.Equal(PdfCheck.Accepted, Holding("<< /A 1 >>", gap: " \n "));
+        Assert.Equal(PdfCheck.Malformed, Holding("<< /A 1 >>", gap: ") "));
+        Assert.Equal(PdfCheck.Malformed, Holding("<< /A 1 >>", gap: "% a comment\n"));
+    }
+
+    [Fact]
+    public void A_free_entry_may_not_name_an_object_stream_holding_its_number()
+    {
+        // Review R6-A01: pdf.js keeps an object of a stream for its number when the entry's next free object is the
+        // stream's number and its generation the index, without asking whether the entry is free. 14 stands at index 1.
+        var basis = StreamRevision(Basis, [], [(13, "<< /A 1 >>"), (14, "<< /A 1 >>")], 20, unlisted: 14);
+        static string Row(int next, int generation) => string.Create(CultureInfo.InvariantCulture, $"14 1\n{next:D10} {generation:D5} f \n");
+        PdfCheck Freed(int next, int generation) => Check(Signature, basis: PdfFixture.Append(basis, Trailer, [], entries: Row(next, generation)));
+        Assert.Equal(PdfCheck.Malformed, Freed(20, 1));
+        Assert.Equal(PdfCheck.Accepted, Freed(20, 0));
+        Assert.Equal(PdfCheck.Accepted, Freed(21, 1));
+
+        // In an update, whatever the index; another number is harmless.
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: basis, entries: Row(20, 0)));
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: basis, entries: Row(0, 0)));
+    }
+
+    [Fact]
+    public void An_update_never_uses_the_number_of_its_object_stream_again()
+    {
+        // The objects that stream holds would stand in another object for a viewer that opens it later (review R6-A01).
+        var text = StreamRevision(Signed(), LongTerm[1..], LongTerm[..1], 20);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(text), Signed().Length));
+        text = PdfFixture.Append(text, Trailer, [(20, "<< /Producer (IIT) >>")]);
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(text), Signed().Length));
+    }
+
+    [Fact]
+    public void The_catalog_and_the_page_tree_are_dictionaries_pdf_js_can_read()
+    {
+        // Review R6-A01: without them pdf.js rebuilds the cross-reference from the text of the file. It reads the token
+        // after their endobj with them.
+        const string Tree = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+        static PdfCheck Holding(string body) => Check(Signature, basis: BasisOf([(2, body)]));
+        Assert.Equal(PdfCheck.Accepted, Holding(Tree));
+        Assert.Equal(PdfCheck.Malformed, Holding("[/Type /Pages]"));
+        foreach (var token in (string[])["% a comment", "(a string with \\) and (pairs))", new('x', 128), "-1 .5"])
+        {
+            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Accepted, $"the token {token}");
+        }
+
+        foreach (var token in (string[])[")", "+", "-x", ".", new('x', 129)])
+        {
+            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Malformed, $"the token {token}");
+        }
+
+        // It reads two tokens after a trailer's dictionary with it.
+        static PdfCheck Followed(string tokens) => Check(Signature, basis: Basis.Replace("\nstartxref\n", $"\n{tokens}\nstartxref\n", StringComparison.Ordinal));
+        Assert.Equal(PdfCheck.Accepted, Followed("% a comment"));
+        Assert.Equal(PdfCheck.Malformed, Followed(")"));
+        Assert.Equal(PdfCheck.Malformed, Followed("null )"));
+        Assert.Equal(PdfCheck.Accepted, Followed("null null )"));
+    }
+
+    [Fact]
+    public void An_update_hides_no_object_and_no_trailer()
+    {
+        // The defence in depth of reviews R6-A01 and R6-A02: what a viewer that rebuilds the cross-reference from the text
+        // of the file would find in the bytes of a certificate, wherever else it stands too.
+        static PdfCheck Certificate(string data) => ValidationData(
+            [.. LongTerm.Select(o => o.Number == 12 ? (12, PdfFixture.Stream(string.Empty, Encoding.Latin1.GetBytes($"CERT {data} DATA"))) : o)]);
+        string[] hidden =
+        [
+            "4 0 obj", "\r4\t0\n\fobj<<", "x-12\u00a0345 obj(", "endobj", "/endobj", "trailer<</Root 1 0 R>>",
+            "trailer \n\u00a0<< ", "xref 0 0 trailer%\n<< >>",
+        ];
+        foreach (var data in hidden)
+        {
+            Assert.True(Certificate(data) == PdfCheck.Malformed, $"hidden: {data}");
+        }
+
+        string[] harmless =
+        [
+            "4 0 object", "x4 0 obj", "4 x0 obj", "4 0obj", "40 obj", "endobjx", "xendobj", "trailer", "trailer < <", "xref",
+            "startxre", "trailer xref",
+        ];
+        foreach (var data in harmless)
+        {
+            Assert.True(Certificate(data) == PdfCheck.Accepted, $"harmless: {data}");
+        }
+
+        // In a string, a comment and a name of the update's objects.
+        static PdfCheck Information(string producer) => ValidationData([.. LongTerm[..4], (7, $"<< /Producer {producer} >>")]);
+        Assert.Equal(PdfCheck.Accepted, Information("(Word 4 0 object)"));
+        Assert.Equal(PdfCheck.Malformed, Information("(Word \r4 0 obj)"));
+        Assert.Equal(PdfCheck.Malformed, Information("(Word) % endobj\n"));
+        Assert.Equal(PdfCheck.Malformed, Information("(/XRef )"));
+        Assert.Equal(PdfCheck.Accepted, Information("(/XRefStm)"));
+
+        // Nearly two megabytes of digits and white space before every "obj" are read in time linear in the update: the
+        // check ends within its deadline.
+        Assert.Equal(PdfCheck.Accepted, Certificate(string.Concat(Enumerable.Repeat(new string('1', 300_000) + new string(' ', 300_000) + "objx", 3))));
     }
 
     [Fact]
@@ -1587,8 +1713,16 @@ public sealed class PdfIncrementTests
     /// <param name="objects">The plain objects.</param>
     /// <param name="compressed">The objects of the object stream.</param>
     /// <param name="container">The number of the object stream; the cross-reference stream takes the next one.</param>
+    /// <param name="unlisted">A number of the object stream the cross-reference stream leaves out, if any.</param>
+    /// <param name="gap">What stands between the object stream's header and its first object.</param>
     /// <returns>The file as text.</returns>
-    private static string StreamRevision(string pdf, (int Number, string Body)[] objects, (int Number, string Body)[] compressed, int container)
+    private static string StreamRevision(
+        string pdf,
+        (int Number, string Body)[] objects,
+        (int Number, string Body)[] compressed,
+        int container,
+        int? unlisted = null,
+        string gap = "")
     {
         var text = new StringBuilder(pdf);
         var rows = new SortedDictionary<int, byte[]>();
@@ -1604,8 +1738,13 @@ public sealed class PdfIncrementTests
         {
             header.Append(CultureInfo.InvariantCulture, $"{compressed[i].Number} {bodies.Length} ");
             bodies.Append(compressed[i].Body).Append(' ');
-            rows[compressed[i].Number] = XrefRow(2, container, i);
+            if (compressed[i].Number != unlisted)
+            {
+                rows[compressed[i].Number] = XrefRow(2, container, i);
+            }
         }
+
+        header.Append(gap);
 
         rows[container] = XrefRow(1, text.Length, 0);
         var data = Encoding.Latin1.GetBytes(header.ToString() + bodies);

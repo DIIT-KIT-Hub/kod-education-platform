@@ -28,8 +28,9 @@ public sealed class PdfParityTests
         Assert.Equal(named.Order(StringComparer.Ordinal), present);
 
         // The cases the review asked for are there (R6-Y01 with its control, R6-Y02, R6-Y03, R7-Y05,
-        // and R6-Z01: every structure that sends pdf.js to rebuild the cross-reference).
-        foreach (var review in (string[])["R6-Y01", "R6-Y02", "R6-Y03", "R6-Z01", "R7-Y05"])
+        // R6-Z01, R6-A01 and R6-A02: the structures known to send pdf.js to rebuild the cross-reference, and R6-A03:
+        // the rules no file held).
+        foreach (var review in (string[])["R6-Y01", "R6-Y02", "R6-Y03", "R6-Z01", "R6-A01", "R6-A02", "R6-A03", "R7-Y05"])
         {
             Assert.Contains(Manifest(), entry => entry.GetProperty("review").GetString() == review);
         }

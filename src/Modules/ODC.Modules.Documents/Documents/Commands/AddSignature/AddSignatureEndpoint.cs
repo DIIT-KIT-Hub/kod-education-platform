@@ -41,10 +41,10 @@ internal sealed class AddSignatureEndpoint : IEndpoint
         var result = await handler.HandleAsync(
             new AddSignatureCommand(
                 id,
-                form.Format,
-                form.Packaging,
+                form.Format!.Value,
+                form.Packaging!.Value,
                 form.Level,
-                form.KeyMedia,
+                form.KeyMedia!.Value,
                 new FileUpload(content, signature.FileName, signature.ContentType, signature.Length),
                 form.BaseSignatureId),
             cancellationToken);

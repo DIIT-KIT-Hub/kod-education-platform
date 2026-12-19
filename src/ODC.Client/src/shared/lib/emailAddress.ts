@@ -7,6 +7,13 @@ const MAILBOX = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)
 /** A label of a host name in its ASCII form. */
 const LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
+/**
+ * A last label added to the domain while the URL parser reads it. Without it the parser takes a domain that ends in a
+ * number for an IPv4 address: it refuses `example.123` and turns `1234` into `0.0.4.210`, whose dots let it pass for a full
+ * domain, while the server reads both as they are typed (review R6-A05).
+ */
+const LAST_LABEL = ".a";
+
 /** An address taken apart. */
 interface AddressParts {
     /** The part before the last "@". */
@@ -34,7 +41,7 @@ function partsOf(value: string): AddressParts | null {
 
     let domain: string;
     try {
-        domain = new URL(`http://${typed}`).hostname;
+        domain = new URL(`http://${typed}${LAST_LABEL}`).hostname.slice(0, -LAST_LABEL.length);
     } catch {
         return null;
     }

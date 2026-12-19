@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -17,6 +18,12 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// confirmation code that locks the account is audited as a lock (review R1-W04), like a wrong code of a sign-in: without
 /// e-mail the owner is told nothing of it, so the trail is where the growth of the locks shows.
 /// </summary>
+/// <remarks>
+/// A change of the request person's own account holds only while the sign-in the request was authenticated with stands,
+/// asked in the transaction of its save (<see cref="AccountSaves.SaveOwnAsync"/>, review R1-A02); an ended one throws
+/// <see cref="SignInEndedException"/> (401). Ending sessions and lifting a lock ask nothing: they give an ended sign-in
+/// nothing to keep.
+/// </remarks>
 /// <param name="userManager">The user manager.</param>
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
@@ -37,7 +44,14 @@ internal sealed class IdentityService(
 
     /// <inheritdoc />
     public async Task<Result> UpdateAsync(User user)
-        => ToResult(await userManager.UpdateAsync(user));
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        // The unsaved changes are made already and the caller may hold a transaction of its own, so the sign-in is only
+        // asked about: a change of the account after it fails the save on the concurrency stamp (review R1-A02).
+        await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
+        return ToResult(await userManager.UpdateAsync(user));
+    }
 
     /// <inheritdoc />
     public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
@@ -50,6 +64,9 @@ internal sealed class IdentityService(
             async first =>
             {
                 refusal = null;
+
+                // The request person's own account: only while their sign-in stands, its family locked first (review R1-A02).
+                await saves.EnsureSignInStandsAsync(user.Id, SignInLock.Family, CancellationToken.None);
                 if (!first)
                 {
                     // A check of an activation code changes the account under the lock of its address (it counts itself
@@ -57,6 +74,9 @@ internal sealed class IdentityService(
                     // again and again while someone guesses. From the second run the lock comes first, then the account.
                     await activationRequests.LockAddressAsync(user.Email, CancellationToken.None);
                     await saves.RefreshAsync(user, CancellationToken.None);
+
+                    // Asked again after the account was read again: a stamp an administrator set before that is on it now.
+                    await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
                 }
 
                 var decided = await change();
@@ -76,7 +96,7 @@ internal sealed class IdentityService(
     public async Task<Result> RemovePasswordAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var result = await saves.SaveAsync(
+        var result = await saves.SaveOwnAsync(
             user,
             () =>
             {
@@ -94,6 +114,7 @@ internal sealed class IdentityService(
                 // refresh token family of the user stops working.
                 return user.AwaitsActivation ? userManager.UpdateSecurityStampAsync(user) : userManager.RemovePasswordAsync(user);
             },
+            continues: false,
             CancellationToken.None);
 
         if (result.Succeeded)
@@ -117,7 +138,18 @@ internal sealed class IdentityService(
         }
 
         await RefreshIfChangedAsync(user, reservation);
-        var result = await saves.SaveAsync(user, () => userManager.ChangePasswordAsync(user, currentPassword, newPassword), CancellationToken.None);
+        IdentityResult result;
+        try
+        {
+            result = await saves.SaveOwnAsync(user, () => userManager.ChangePasswordAsync(user, currentPassword, newPassword), continues: true, CancellationToken.None);
+        }
+        catch (SignInEndedException)
+        {
+            // Refused before a password was compared, or after the right one: the attempt does not count.
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
+            throw;
+        }
+
         if (!result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
         {
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
@@ -134,41 +166,48 @@ internal sealed class IdentityService(
     /// <inheritdoc />
     public async Task<Result> ResetAuthenticatorAsync(User user)
     {
-        var disabled = await saves.SaveAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, false), CancellationToken.None);
+        var disabled = await saves.SaveOwnAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, false), continues: false, CancellationToken.None);
         if (!disabled.Succeeded)
         {
             return ToResult(disabled);
         }
 
         // Identity answers null only when its save of the (no) codes failed.
-        var dropped = await saves.SaveAsync(
+        var dropped = await saves.SaveOwnAsync(
             user,
             async () => await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0) is null ? AccountSaves.Conflict : IdentityResult.Success,
+            continues: false,
             CancellationToken.None);
         if (!dropped.Succeeded)
         {
             return ToResult(dropped);
         }
 
-        return ToResult(await saves.SaveAsync(user, () => userManager.ResetAuthenticatorKeyAsync(user), CancellationToken.None));
+        return ToResult(await saves.SaveOwnAsync(user, () => userManager.ResetAuthenticatorKeyAsync(user), continues: false, CancellationToken.None));
     }
 
     /// <inheritdoc />
     public async Task InvalidateSessionsAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var result = await saves.SaveAsync(user, () => userManager.UpdateSecurityStampAsync(user), CancellationToken.None);
-        if (!result.Succeeded)
-        {
-            // Fail closed: the caller must not report sessions ended that were not (review R1-V04).
-            throw new InvalidOperationException($"The sessions of account {user.Id} could not be ended: {string.Join(" ", result.Errors.Select(static e => e.Code))}");
-        }
+        EnsureEnded(user, await saves.SaveAsync(user, () => userManager.UpdateSecurityStampAsync(user), CancellationToken.None));
+    }
+
+    /// <inheritdoc />
+    public async Task EndOtherSessionsAsync(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        EnsureEnded(user, await saves.SaveOwnAsync(user, () => userManager.UpdateSecurityStampAsync(user), continues: true, CancellationToken.None));
     }
 
     /// <inheritdoc />
     public async Task<bool> VerifyAuthenticatorCodeAsync(User user, string code)
     {
+        ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(code);
+
+        // A sign-in that was ended uses up no code (review R1-A02); the change the code confirms asks again in its save.
+        await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
 
         // Failed confirmations count toward the lockout like failed sign-ins, so a stolen session cannot guess codes; each
         // is counted before it is checked (review R1-Q01).
@@ -196,7 +235,7 @@ internal sealed class IdentityService(
     public async Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user)
     {
         IReadOnlyList<string> codes = [];
-        await saves.SaveAsync(
+        var saved = await saves.SaveOwnAsync(
             user,
             async () =>
             {
@@ -204,8 +243,9 @@ internal sealed class IdentityService(
                 codes = [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? []];
                 return codes.Count > 0 ? IdentityResult.Success : AccountSaves.Conflict;
             },
+            continues: false,
             CancellationToken.None);
-        return codes;
+        return saved.Succeeded ? codes : [];
     }
 
     /// <inheritdoc />
@@ -232,6 +272,20 @@ internal sealed class IdentityService(
 
         // The lock of unknown devices after guessing from everywhere, and the failures that led to it.
         await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Fails closed when the new security stamp was not saved: the caller must not report sessions ended that were not
+    /// (review R1-V04).
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="result">The result of the save.</param>
+    private static void EnsureEnded(User user, IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"The sessions of account {user.Id} could not be ended: {string.Join(" ", result.Errors.Select(static e => e.Code))}");
+        }
     }
 
     /// <summary>

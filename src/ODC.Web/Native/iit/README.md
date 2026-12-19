@@ -3,13 +3,23 @@
 The 64-bit modules of «ІІТ Користувач ЦСК» for C# (EUSignCP-CS, release 20260824) from the vendor's site
 (`https://iit.com.ua/download/EUSignCP-CS-20260824.zip`, SHA-256
 `b383e9811d59414a21c47dab9b1bc6c0225b8ef5978065b3ce3e1b6352bc7304`): `Modules/Windows/64` → `windows-x64`,
-`Modules/Linux/64` → `linux-x64`. Whether IIT permits this use is not confirmed in the repository
+`Modules/Linux/64` → `linux-x64`, without the drivers of hardware keys (below). Whether IIT permits this use is not confirmed in the repository
 (`THIRD-PARTY-NOTICES.md`, "The IIT signing library"; review L45). The Windows modules carry the vendor's
-Authenticode signature (AT "IIT"), all but `KM.PKCS11.dll` (it serves hardware keys, which the server never opens).
-The unsigned module and the unsigned trust list bundle (`wwwroot/lib/eusign/data/CACertificates.p7b`) are accepted as
-they are: IIT is the official supplier of the software and both come from its site (decided 2026-12-04; not a finding).
+Authenticode signature (AT "IIT"). The unsigned trust list bundle (`wwwroot/lib/eusign/data/CACertificates.p7b`) is
+accepted as it is: IIT is the official supplier and it comes from its site (decided 2026-12-04; not a finding).
 
-`ODC.Web.csproj` copies the modules of the target platform to `iit/` next to the app;
+**No hardware keys.** IIT licenses signing with hardware keys (tokens, smart cards, ID cards, the network crypto module
+Гряда-301) apart, for a fee, so the cabinet supports file keys only and ships nothing that serves the others (the owner's
+decision of 2026-12-18): no EndUser library of the browser, and of the archive's modules not the drivers
+`km.eka1c.so`, `km.ekc1.so`, `km.ncmg301.so`, `km.pkcs11.so` (Windows: `KM.EKeyAlmaz1C`, `KM.EKeyCrystal1`,
+`KM.EPassport`, `KM.IDCard`, `KM.NCMGryada301`, `KM.PKCS11`, `KM.TCTEllipseSCard`) nor the modules only they load
+(`ekc1.so`, `ncmg301.so`, `nchcp.so`; `EPCP`, `ISCP`, `NCHostCP`, `NCMGryada301`). The main module (`EUSignCP.dll`,
+`euscp.so`) names none of them; it takes the drivers it finds beside it. `provenance.json` lists them as `leftOut` and
+`IitManifestTests` fails when one comes back.
+
+`ODC.Web.csproj` copies the modules of the target platform to `iit/` next to the app (`IitModules.targets`, which also removes
+a module an earlier version left in the output or the publish folder: the server loads the library only from a folder
+with exactly the modules of the manifest);
 `ODC.Modules.Documents/Signing/Services/IitLibrary` binds the few functions the server needs to verify ДСТУ 4145
 signatures, and `IitSignInfo` mirrors the vendor's packed `EU_SIGN_INFO` (164 bytes on x64: `IitSignInfoLayoutTests` pins
 its size and offsets, as the vendor's C# binding `Usage/EUSignCP.cs` reads them). Terms of use: `THIRD-PARTY-NOTICES.md`. `linux-x64/ospus.ini` is an empty settings
@@ -26,9 +36,8 @@ start says so in its log when the variable does not name that folder.
 
 ## The manifest
 
-`manifest.json` pins the SHA-256 of every file the cabinet ships of the library: the browser library, its bundled
-trust list and the EndUser library of the page for hardware tokens (`browser`: `wwwroot/lib/eusign`, the last one
-`web/euscp.enduser.js`, which the client runs with that SHA-256 as its `<script integrity>`) and the modules of each platform (`linux-x64`, `windows-x64`). It is
+`manifest.json` pins the SHA-256 of every file the cabinet ships of the library: the browser library and its bundled
+trust list (`browser`: `wwwroot/lib/eusign`) and the modules of each platform (`linux-x64`, `windows-x64`). It is
 embedded into the Documents module. At start the server refuses to load native modules whose folder is not exactly the
 release (a module missing, changed or added: `/health/ready` degraded, every ДСТУ signature refused with 503
 `signature_unverifiable`), and checks the files it gives to browsers (`SigningLibraryIntegrity`: an error in the log and
@@ -39,7 +48,7 @@ the ДСТУ 4145 curves it caches (`*.cap`), which the server removes before it
 table it did not compute itself. `IitManifestTests` fails
 when the manifest and the files differ.
 
-A new release: replace both folders with the new archive's modules (keep the empty `ospus.ini`), update the release and
+A new release: replace both folders with the new archive's modules (without the drivers of hardware keys; keep the empty `ospus.ini`), update the release and
 hash above and the archive in `provenance.json` (below), rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/ODC.UnitTests -c Lead --no-build --
 --filter-class ODC.UnitTests.Modules.Documents.IitManifestTests`, then build again so the server, the client and
 `tools/SampleSigner` embed it), review the diff of `manifest.json` (git shows it as text: `.gitattributes`) and sign a test document with a real key: its card must say «Перевірено
@@ -54,14 +63,11 @@ hash above and the archive in `provenance.json` (below), rewrite the manifest (`
 IIT publishes no JavaScript distribution (its site has the installers of «ІІТ Користувач ЦСК» and the C# archive
 above; integrators get EUSignCP-JS on request from supp@iit.org.ua). The browser files the cabinet ships come
 from the public ID.GOV.UA sign widget v20260209, recorded on 2026-12-11 (review R7-V06): three scripts cut unchanged
-from its worker, and the EndUser library, which the widget publishes only inside its page script — the module as that
-script carries it (so minified once more by the widget's build), inside the comment and
-the UMD wrapper that `provenance.json` records word for word:
+from its worker:
 
 | Source | Size | SHA-256 | Gives |
 | --- | --- | --- | --- |
 | `https://id.gov.ua/sign-widget/v20260209/js/euscp.worker.ex.js` (Last-Modified 2026-08-31 09:41 GMT) | 16 735 569 | `03f983d9d5c6b20fde103c45b5a5d6be21fcda0aed6eaa3d091e9354183d1231` | `euscpt.js`, `euscpm.js`, `euscp.ex.js` (EUSignCP-JS): each part of the worker from the comment `//./src/ExtLibrary/euscp/<name>` to the next one, the line break after the comment dropped, CR LF as LF |
-| `https://id.gov.ua/sign-widget/v20260209/assets/index.php-D6piJpZW.js` (Last-Modified 2026-08-31 11:09 GMT) | 728 677 | `dd14136af0cdb9245d9b65493bed47818521eb666de0c18e84da60b6693d2401` | `web/euscp.enduser.js`: the bundled EndUser module (classVersion 1.3.108) inside the wrapper `provenance.json` pins (the comment and the UMD lines) |
 
 The trust list's fallback (`data/CAs.json`, `data/CACertificates.p7b`) is IIT's
 (`https://iit.com.ua/download/productfiles/…`; the same bytes on 2026-12-11); the server replaces it with the list it
@@ -69,15 +75,15 @@ downloads and its operator approves.
 
 ### The native modules
 
-The 45 modules of `linux-x64` and `windows-x64` are the files of those names in the vendor's archive named at the top
+The 27 modules of `linux-x64` and `windows-x64` are the files of those names in the vendor's archive named at the top
 (review R7-Z02; compared on 2026-12-15, all the same bytes). `provenance.json` names the archive with its size and
-SHA-256, the folder of each group and the files of those folders that are not shipped (`osplm.ini`).
+SHA-256, the folder of each group and the files of those folders that are not shipped (`osplm.ini` and the drivers of hardware keys).
 
 ### The check
 
-`node tools/IitProvenance/verify.mjs` downloads the widget's two files and the archive, some 70 MB (nothing is written;
+`node tools/IitProvenance/verify.mjs` downloads the widget's worker and the archive, some 70 MB (nothing is written;
 `--save DIR` keeps them in a new folder, `--from DIR` reads them from one), checks their size and SHA-256, rebuilds the
-four scripts, takes every native module out of the archive and compares each with `manifest.json` and the shipped file; a
+three scripts, takes every native module out of the archive and compares each with `manifest.json` and the shipped file; a
 module the archive does not hold and a file of its folders nobody named fail too. Nothing downloaded is run. `--data`
 also compares the trust list's fallback with IIT's copy (information only). It exits 0 when every file matches, 1 on a
 difference, 2 when a source cannot be read; the workflow `iit-provenance.yml` runs it on every change of these files.
@@ -87,8 +93,7 @@ run the tool.
 
 Every file the browser runs is pinned (review R6-Q03/Q05): the worker loads exactly the three scripts of the group
 (`euscp.ex.js` is asm.js: no `.wasm` or `.mem` file beside it) and runs them from `blob:` addresses of the checked
-bytes; the page loads `web/euscp.enduser.js` with its SHA-256 as the `integrity`. Neither library is given an address
-to load anything from: both get the trust list as data, from `/api/v1/eusign/providers` and `/certificates`, and the
+bytes. The library is given no address to load anything from: it gets the trust list as data, from `/api/v1/eusign/providers` and `/certificates`, and the
 browser checks each file against the SHA-256 the server sends as its entity tag before it hands it over
 (`shared/signing/trustList.ts`, review R6-V02). The `data/` files of the group are the server's fallback, checked by the
 server (`SigningLibraryIntegrity`), never fetched by a browser.

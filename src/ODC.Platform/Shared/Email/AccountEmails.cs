@@ -52,7 +52,8 @@ public static class AccountEmails
 
     /// <summary>
     /// Builds the notice that an administrator reset the password. A blocked account is told without the call to activate
-    /// it (review R1-X02): its activation sends no code while it is blocked, so the button would lead nowhere.
+    /// it (review R1-X02): its activation sends no code while it is blocked, so the button would lead nowhere. It gets the
+    /// notice with the call once it is unblocked (review R1-A01).
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="siteUrl">The public address of the cabinet.</param>

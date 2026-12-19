@@ -12,7 +12,9 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.Users.Commands.SetUserStatus;
 
 /// <summary>
-/// Changes the state of a whole account in the scope.
+/// Changes the state of a whole account in the scope. An account that awaits activation is told of it as it is unblocked,
+/// by the save that unblocks it (review R1-A01): the password reset or the invitation that came while it was blocked called
+/// it to no activation.
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
@@ -43,16 +45,31 @@ internal sealed class SetUserStatusHandler(
             return user.Error;
         }
 
-        user.Value.SetActive(isActive);
-        audit.Add(AuditActions.UserStatusChanged, nameof(User), id.ToString(), isActive ? $"Розблоковано {user.Value.Email}" : $"Заблоковано {user.Value.Email}");
-        var result = await identity.UpdateAsync(user.Value);
+        var account = user.Value;
+        var result = await identity.UpdateAsync(account, () =>
+        {
+            // Made again on the account read again after a lost race (a parallel check of a code): what a former attempt
+            // queued goes, the attempt queues its own.
+            directory.DiscardNotices();
+            audit.Discard();
+            var unblocked = isActive && !account.IsActive;
+            account.SetActive(isActive);
+            if (unblocked)
+            {
+                directory.QueueActivationCall(account);
+            }
+
+            audit.Add(AuditActions.UserStatusChanged, nameof(User), id.ToString(), isActive ? $"Розблоковано {account.Email}" : $"Заблоковано {account.Email}");
+            return Task.FromResult(Result.Success());
+        });
         if (!result.IsSuccess)
         {
+            directory.DiscardNotices();
             audit.Discard();
         }
         else if (!isActive)
         {
-            await identity.InvalidateSessionsAsync(user.Value);
+            await identity.InvalidateSessionsAsync(account);
         }
 
         return result;

@@ -8,7 +8,6 @@ components below, which keep their own terms. Whoever distributes or deploys ODC
 | Component | Where | Terms |
 | --- | --- | --- |
 | IIT EUSignCP-JS (the browser signing library and its trust list data) | `src/ODC.Web/wwwroot/lib/eusign` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
-| IIT EndUser library 1.3.108 (the page's client of the IIT web library, for hardware tokens) | `src/ODC.Web/wwwroot/lib/eusign/web` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
 | IIT EUSignCP-CS native modules («ІІТ Користувач ЦСК») | `src/ODC.Web/Native/iit` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
 
 ### The IIT signing library
@@ -18,13 +17,11 @@ What is known, and nothing more:
 - **Owner.** The browser library (EUSignCP-JS) and the native modules (EUSignCP-CS) are software of АТ «ІІТ» (IIT),
   the vendor of «ІІТ Користувач ЦСК». They are not open source and are not
   covered by `LICENSE`.
-- **Source.** The native modules are the unchanged files of the vendor's public archive
+- **Source.** The native modules are unchanged files (all but the drivers of hardware keys) of the vendor's public archive
   `https://iit.com.ua/download/EUSignCP-CS-20260824.zip` (release and SHA-256 of the archive in
   `src/ODC.Web/Native/iit/README.md`). The browser files do not come from the vendor itself (IIT publishes no JavaScript
   distribution; its integrator copy is given on request) but from the public ID.GOV.UA sign widget v20260209: the
-  scripts `euscpt.js`, `euscpm.js` and `euscp.ex.js` are cut unchanged from its worker (but for line endings), and the
-  EndUser library `wwwroot/lib/eusign/web/euscp.enduser.js` is the module cut from its page script, as the widget's build
-  minified it, inside the comment and the UMD wrapper that `provenance.json` records. The trust list data is from
+  scripts `euscpt.js`, `euscpm.js` and `euscp.ex.js` are cut unchanged from its worker (but for line endings). The trust list data is from
   `https://iit.com.ua/download/productfiles/`. `src/ODC.Web/Native/iit/provenance.json` records the widget's files and the
   archive with their SHA-256, and `tools/IitProvenance/verify.mjs` rebuilds the scripts and compares the native modules
   with them (reviews R7-V06, R7-Z02). `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
@@ -34,6 +31,9 @@ What is known, and nothing more:
   written permission or license is in this repository, so that permission is **not confirmed** here (review L45,
   sixth round: the notice must not claim what it cannot show). Until its text is recorded below, nobody should assume a right to
   redistribute, modify or sublicense the library, or to deploy it beyond the owner's own cabinet.
+- **Hardware keys.** IIT licenses the use of hardware keys (tokens, smart cards, the network crypto module) for a fee.
+  The cabinet has no such license, so it does not support them and ships none of their files: file keys only
+  (`src/ODC.Web/Native/iit/README.md`, "No hardware keys").
 - **Missing (for the owner):** the vendor's license or written permission (who may deploy and redistribute the
   library, in which products, and any notice IIT requires to be shown). Put its text or a reference to it here.
 

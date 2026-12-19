@@ -27,7 +27,10 @@ export function Content() {
                     <tr>
                         <td>Unblock</td>
                         <td>Manage users</td>
-                        <td>Sign-in is allowed again. “Account unblocked.”</td>
+                        <td>
+                            Sign-in is allowed again. An owner who has not activated the account yet, or whose password was reset meanwhile,
+                            gets an email with the activation button. “Account unblocked.”
+                        </td>
                         <td>The employee returns.</td>
                     </tr>
                     <tr>
@@ -48,7 +51,7 @@ export function Content() {
                             the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
                             administrator never sees the new password. “The password has been reset. The user will get an e-mail with
                             instructions.” The owner of a blocked account is only told: the activation does not work until the account is
-                            unblocked.
+                            unblocked, and an email with the activation button follows then.
                         </td>
                         <td>The user forgot their password.</td>
                     </tr>
@@ -78,14 +81,14 @@ export function Content() {
                 a known phone number). Below the card are the “Created” and “Last sign-in” dates. You cannot block your own account.
             </p>
             <p>
-                When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until
-                when: <Ui>Sign-in locked until</Ui> (wrong authenticator codes), <Ui>Sign-in from new devices locked until</Ui> (password
-                guessing from many places; on devices the user has signed in on before they sign in as usual),{" "}
-                <Ui>Activation paused until</Ui> (wrong activation codes) or <Ui>Long codes only: too many wrong ones</Ui> (too many wrong
-                activation codes in total: from then on only 12-character codes that cannot be guessed are sent and there are no more
-                pauses — an outsider cannot lock the owner out). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui>{" "}
-                the activation limits; otherwise they end by themselves. The activation page does not tell the user about a pause, so an
-                outsider cannot find out whether the account exists.
+                When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until when:{" "}
+                <Ui>Sign-in locked until</Ui> (wrong authenticator codes), <Ui>Sign-in from new devices locked until</Ui> (password guessing
+                from many places; on devices the user has signed in on before they sign in as usual), <Ui>Activation paused until</Ui>{" "}
+                (wrong activation codes) or <Ui>Long codes only: too many wrong ones</Ui> (too many wrong activation codes in total: from
+                then on only 12-character codes that cannot be guessed are sent and there are no more pauses — an outsider cannot lock the
+                owner out). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui> the activation
+                limits; otherwise they end by themselves. The activation page does not tell the user about a pause, so an outsider cannot
+                find out whether the account exists.
             </p>
         </>
     );

@@ -99,7 +99,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Скрипт"), ("Kind", nameof(DocumentKind.Other)), ("OrganizationUnitId", unit.Id.ToString())],
+            [("Title", "Скрипт"), ("Kind", nameof(DocumentKind.Other)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
             new UploadedFile("file", "run.exe", [0x4D, 0x5A], "application/octet-stream"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -114,7 +114,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString())],
+            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
             new UploadedFile("file", "order.pdf", [0x4D, 0x5A, 0x90, 0x00], "application/pdf"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

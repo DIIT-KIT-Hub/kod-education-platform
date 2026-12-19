@@ -59,13 +59,12 @@ public sealed class IitManifestTests : IDisposable
     public void Every_script_given_to_browsers_has_a_recorded_source()
     {
         // Review R7-V06: provenance.json names the source of every script of the browser group (tools/IitProvenance
-        // rebuilds them from there), and the wrapper it pins around the EndUser module is the shipped file's.
+        // rebuilds them from there).
         var web = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web");
         using var provenance = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(web, "Native", "iit", "provenance.json")));
         var sources = provenance.RootElement.GetProperty("sources").EnumerateArray().ToList();
         var recorded = sources
-            .SelectMany(static s => s.TryGetProperty("sections", out var sections) ? sections.GetProperty("files").EnumerateArray().Select(static f => f.GetString()!) : [])
-            .Concat(sources.Where(static s => s.TryGetProperty("module", out _)).Select(static s => s.GetProperty("module").GetProperty("file").GetString()!))
+            .SelectMany(static s => s.GetProperty("sections").GetProperty("files").EnumerateArray().Select(static f => f.GetString()!))
             .ToList();
         var data = provenance.RootElement.GetProperty("data").GetProperty("files").EnumerateObject().Select(static p => p.Name);
         var manifest = IitManifest.Parse(File.ReadAllBytes(Path.Combine(web, "Native", "iit", "manifest.json")));
@@ -73,11 +72,6 @@ public sealed class IitManifestTests : IDisposable
         Assert.Equal(manifest.FilesOf(IitManifest.Browser).Keys.Order(StringComparer.Ordinal), recorded.Concat(data).Order(StringComparer.Ordinal));
         Assert.All(sources, static s => Assert.Matches("^https://[^/]+/.+$", s.GetProperty("url").GetString()!));
         Assert.All(sources, static s => Assert.Matches("^[0-9a-f]{64}$", s.GetProperty("sha256").GetString()!));
-
-        var module = sources.Single(static s => s.TryGetProperty("module", out _)).GetProperty("module");
-        var shipped = File.ReadAllText(Path.Combine(web, "wwwroot", "lib", "eusign", module.GetProperty("file").GetString()!.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.StartsWith(module.GetProperty("wrapper").GetProperty("before").GetString()!, shipped, StringComparison.Ordinal);
-        Assert.EndsWith(module.GetProperty("wrapper").GetProperty("after").GetString()!, shipped, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,11 +105,26 @@ public sealed class IitManifestTests : IDisposable
             Assert.Equal(file.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal), IitManifest.Shipped.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal));
         }
 
-        // The worker's scripts (file keys) and the page's EndUser library (keys on secure carriers, through the web library).
-        Assert.Equal(["euscp.ex.js", "euscpm.js", "euscpt.js", "web/euscp.enduser.js"], IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys.Where(static f => f.EndsWith(".js", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        // The worker's scripts and nothing for hardware keys: their use needs a license of its own.
+        Assert.Equal(["euscp.ex.js", "euscpm.js", "euscpt.js"], IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys.Where(static f => f.EndsWith(".js", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         Assert.Contains("data/CACertificates.p7b", IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys);
         Assert.Contains("EUSignCP.dll", IitManifest.Shipped.FilesOf("windows-x64").Keys);
         Assert.Contains("euscp.so", IitManifest.Shipped.FilesOf("linux-x64").Keys);
+    }
+
+    [Fact]
+    public void No_driver_of_hardware_keys_is_shipped()
+    {
+        // IIT licenses the use of hardware keys (tokens, smart cards, the network crypto module) apart, so the cabinet
+        // ships none of their drivers: of the key media modules only the manager and the file system's stay.
+        var native = IitManifest.Shipped.Groups.Where(static g => g != IitManifest.Browser).SelectMany(static g => IitManifest.Shipped.FilesOf(g).Keys).ToList();
+
+        Assert.Equal(
+            ["KM.FileSystem.dll", "KM.dll", "km.fs.so", "km.so"],
+            native.Where(static f => f.StartsWith("km", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(native, static f => f.StartsWith("nc", StringComparison.OrdinalIgnoreCase) || f.StartsWith("ek", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("ISCP.dll", native);
+        Assert.DoesNotContain("EPCP.dll", native);
     }
 
     [Fact]

@@ -28,6 +28,13 @@ public sealed class OutboxEmail : Entity
     public static readonly TimeSpan KeptDead = TimeSpan.FromDays(30);
 
     /// <summary>
+    /// The next attempt of a message the operator made due (review R4-A02): a moment past on every clock. The operator's
+    /// command writes it on one machine and the senders compare it with the clocks of theirs, so the present moment of a
+    /// clock running ahead kept the message waiting elsewhere.
+    /// </summary>
+    internal static readonly DateTimeOffset DueAtOnce = DateTimeOffset.UnixEpoch;
+
+    /// <summary>
     /// The pauses after the failed attempts (the last one repeats).
     /// </summary>
     private static readonly TimeSpan[] Pauses =
@@ -90,8 +97,8 @@ public sealed class OutboxEmail : Entity
 
     /// <summary>
     /// Gets the kind of the last failure that made it wait (no addresses or texts): its own, or the session's it was put
-    /// off with (review R4-X05: so the operator and a paused sender tell a message put off from a new one). A sender that
-    /// claims the message forgets it.
+    /// off with (review R4-X05: so the operator tells a message put off from a new one). A sender that claims the message
+    /// forgets it.
     /// </summary>
     public string? LastError { get; private set; }
 
@@ -110,7 +117,7 @@ public sealed class OutboxEmail : Entity
     /// <summary>
     /// Puts an untried message off to a moment without counting an attempt (review R4-W01): the session failed for a
     /// reason of the cabinet's side or of the connection, not of this message, so it waits with the message that met it —
-    /// until the operator resumes the waiting e-mails at the latest (<see cref="WaitsAt"/>, review R4-X05).
+    /// until the operator resumes the waiting e-mails at the latest (<see cref="Waits"/>, review R4-X05).
     /// </summary>
     /// <param name="until">When it is tried next.</param>
     /// <param name="error">The kind of the session's failure (no addresses or texts).</param>
@@ -138,11 +145,10 @@ public sealed class OutboxEmail : Entity
 
     /// <summary>
     /// Brings a dead message back (the operator's <c>email retry</c>, review R4-W02): no failed attempt counted, due at
-    /// once. Its last error stays until it is sent or fails again.
+    /// once on every server (<see cref="DueAtOnce"/>). Its last error stays until it is sent or fails again.
     /// </summary>
-    /// <param name="now">The time.</param>
     /// <returns><see langword="false"/> when the message is not dead (nothing changes).</returns>
-    public bool Revive(DateTimeOffset now)
+    public bool Revive()
     {
         if (FailedAt is null)
         {
@@ -151,7 +157,7 @@ public sealed class OutboxEmail : Entity
 
         FailedAt = null;
         Attempts = 0;
-        NextAttemptAt = now;
+        NextAttemptAt = DueAtOnce;
         return true;
     }
 
@@ -176,17 +182,12 @@ public sealed class OutboxEmail : Entity
 
     /// <summary>
     /// The messages put off to a later attempt after a failure, their own or of the session (reviews R4-X05, R4-W02): what
-    /// the operator's <c>email resume</c> makes due again. A message a sender claimed (its next attempt is the end of the
-    /// lease) is none of them, so no second server sends it meanwhile: a claim forgets the last error. One put off by
-    /// an earlier version, which kept no error then, is known by a next attempt later than any lease ends.
+    /// the operator's <c>email resume</c> makes due again. A message a sender claimed is none of them, so no second server
+    /// sends it meanwhile: a claim forgets the last error. The condition asks no clock (review R4-A02): a message whose
+    /// next attempt has come and that no sender took yet waits still, and one the operator made due does not.
     /// </summary>
-    /// <param name="now">The moment.</param>
     /// <returns>The condition.</returns>
-    internal static Expression<Func<OutboxEmail, bool>> WaitsAt(DateTimeOffset now)
-    {
-        var leased = now + SmtpEmailSender.Lease + TimeSpan.FromMinutes(1);
-        return e => e.FailedAt == null && e.NextAttemptAt > now && (e.LastError != null || e.NextAttemptAt > leased);
-    }
+    internal static Expression<Func<OutboxEmail, bool>> Waits() => static e => e.FailedAt == null && e.LastError != null && e.NextAttemptAt > DueAtOnce;
 
     /// <summary>
     /// Cuts an error to the column.

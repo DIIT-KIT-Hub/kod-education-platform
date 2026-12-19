@@ -35,7 +35,9 @@ namespace ODC.UnitTests.Platform.Infrastructure.Identity;
 /// No session outlives an administrator's change (review R1-Z01), on PostgreSQL with the real sign-in manager, both token
 /// handlers and the real use cases of the second step: a password reset, an end of all sessions or a block that comes at
 /// any moment of a sign-in — before its code is checked, between the check and the session, during the enrolment — or of a
-/// request that re-issues the tokens of its browser leaves no session behind, while the request's own changes go on.
+/// request that re-issues the tokens of its browser leaves no session behind, while the request's own changes go on — two at
+/// once too (review R1-A03) —, and a change of the person's own account by a request whose sign-in was ended meanwhile
+/// saves nothing (review R1-A02).
 /// </summary>
 public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsyncDisposable
 {
@@ -152,6 +154,47 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         /// The account is blocked.
         /// </summary>
         Blocked,
+    }
+
+    /// <summary>
+    /// What a person changes in their own account.
+    /// </summary>
+    public enum OwnChange
+    {
+        /// <summary>
+        /// The address they sign in with.
+        /// </summary>
+        Email,
+
+        /// <summary>
+        /// The taxpayer number.
+        /// </summary>
+        TaxNumber,
+
+        /// <summary>
+        /// The password.
+        /// </summary>
+        Password,
+
+        /// <summary>
+        /// The recovery codes.
+        /// </summary>
+        RecoveryCodes,
+
+        /// <summary>
+        /// The authenticator.
+        /// </summary>
+        Authenticator,
+
+        /// <summary>
+        /// The sign-ins of the other browsers.
+        /// </summary>
+        OtherSessions,
+
+        /// <summary>
+        /// Nothing yet: the code of the authenticator that confirms a change.
+        /// </summary>
+        ConfirmationCode,
     }
 
     /// <summary>
@@ -404,6 +447,253 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.False(await IsSignedInAsync());
     }
 
+    [Theory]
+    [InlineData(OwnChange.Email, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.Email, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.Email, Change.PasswordReset, false)]
+    [InlineData(OwnChange.Email, Change.Blocked, false)]
+    [InlineData(OwnChange.TaxNumber, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.TaxNumber, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.Password, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.Password, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.Password, Change.Blocked, false)]
+    [InlineData(OwnChange.RecoveryCodes, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.RecoveryCodes, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.Authenticator, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.Authenticator, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.OtherSessions, Change.SessionsEnded, false)]
+    [InlineData(OwnChange.OtherSessions, Change.SessionsEnded, true)]
+    [InlineData(OwnChange.ConfirmationCode, Change.SessionsEnded, false)]
+    public async Task A_request_whose_sign_in_was_ended_meanwhile_changes_nothing_of_the_account(OwnChange own, Change change, bool duringTheSave)
+    {
+        // Review R1-A02: the request was authenticated before the administrator's change; its save lost the race (or read the
+        // account after it), read the account again and wrote the new address, password or codes over the ended sign-in.
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        _clock.Advance(Totp.Step);
+        var tokens = await TokensAsync(id);
+        User? left = null;
+
+        await Assert.ThrowsAsync<SignInEndedException>(() => ContinueAsync(
+            id,
+            async (identity, user) =>
+            {
+                if (duringTheSave)
+                {
+                    _hook.Around(1, after: false, EndAsync);
+                }
+                else
+                {
+                    await EndAsync();
+                }
+
+                await ApplyAsync(own, identity, user, Code(secret));
+            }));
+
+        Assert.NotNull(left);
+        var stored = await StoredAsync(id);
+        Assert.Equal(
+            (left.Email, left.TaxNumber, left.PasswordHash, left.SecurityStamp, left.TwoFactorEnabled, 0),
+            (stored.Email, stored.TaxNumber, stored.PasswordHash, stored.SecurityStamp, stored.TwoFactorEnabled, stored.AccessFailedCount));
+        Assert.Equal(tokens, await TokensAsync(id));
+        Assert.False(await IsSignedInAsync());
+
+        async Task EndAsync()
+        {
+            await ChangeAsync(id, change);
+            left = await StoredAsync(id);
+        }
+    }
+
+    [Fact]
+    public async Task A_request_whose_browser_signed_out_meanwhile_changes_nothing_either()
+    {
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        var family = Assert.Single(await FamiliesAsync());
+
+        await Assert.ThrowsAsync<SignInEndedException>(() => ContinueAsync(
+            id,
+            async (identity, user) =>
+            {
+                await _services.GetRequiredService<RefreshTokenStore>().RevokeAsync(family.Id, Token);
+                await ApplyAsync(OwnChange.Email, identity, user, string.Empty);
+            }));
+
+        Assert.Equal("person@example.com", (await StoredAsync(id)).Email);
+    }
+
+    [Theory]
+    [InlineData(OwnChange.Email)]
+    [InlineData(OwnChange.TaxNumber)]
+    [InlineData(OwnChange.Password)]
+    [InlineData(OwnChange.RecoveryCodes)]
+    [InlineData(OwnChange.OtherSessions)]
+    public async Task A_change_that_met_a_harmless_parallel_one_is_made_again_while_the_sign_in_stands(OwnChange own)
+    {
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        var (before, tokens) = (await StoredAsync(id), await TokensAsync(id));
+        _hook.Around(1, after: false, () => RenameElsewhereAsync(id));
+
+        await ContinueAsync(id, (identity, user) => ApplyAsync(own, identity, user, string.Empty));
+
+        Assert.True(_hook.Ran);
+        var stored = await StoredAsync(id);
+        Assert.Equal("Паралельна", stored.LastName);
+        Assert.True(own switch
+        {
+            OwnChange.Email => stored.Email == "moved@example.com",
+            OwnChange.TaxNumber => stored.TaxNumber == "1234567899",
+            OwnChange.Password => stored.PasswordHash != before.PasswordHash,
+            OwnChange.RecoveryCodes => !tokens.SequenceEqual(await TokensAsync(id)),
+            _ => stored.SecurityStamp != before.SecurityStamp,
+        });
+        Assert.Equal(stored.SecurityStamp, Assert.Single(await FamiliesAsync()).SecurityStamp);
+        Assert.True(await IsSignedInAsync());
+    }
+
+    [Theory]
+    [InlineData(OwnChange.OtherSessions, OwnChange.Password, true)]
+    [InlineData(OwnChange.OtherSessions, OwnChange.Password, false)]
+    [InlineData(OwnChange.Password, OwnChange.OtherSessions, true)]
+    [InlineData(OwnChange.Password, OwnChange.OtherSessions, false)]
+    [InlineData(OwnChange.OtherSessions, OwnChange.OtherSessions, true)]
+    [InlineData(OwnChange.OtherSessions, OwnChange.OtherSessions, false)]
+    public async Task Two_changes_of_the_stamp_at_once_keep_the_browser_signed_in(OwnChange own, OwnChange other, bool otherFirst)
+    {
+        // Review R1-A03: both requests were authenticated under one stamp. The second change stood on the stamp of the first,
+        // which it had not been authenticated under, and the first could no longer bind the family: neither went on.
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        var family = Assert.Single(await FamiliesAsync());
+
+        await ContinueAsync(
+            id,
+            async (identity, user) =>
+            {
+                if (otherFirst)
+                {
+                    await InParallelAsync(() => ContinueAsync(id, (theirs, account) => ApplyAsync(other, theirs, account, string.Empty)));
+                }
+
+                await ApplyAsync(own, identity, user, string.Empty);
+                if (!otherFirst)
+                {
+                    await InParallelAsync(() => ContinueAsync(id, (theirs, account) => ApplyAsync(other, theirs, account, string.Empty)));
+                }
+            });
+
+        var current = Assert.Single(await FamiliesAsync());
+        Assert.Equal(family.Id, current.Id);
+        Assert.NotEqual(family.SecurityStamp, current.SecurityStamp);
+        Assert.Equal((await StoredAsync(id)).SecurityStamp, current.SecurityStamp);
+        Assert.True(await IsSignedInAsync());
+
+        // An administrator still ends it.
+        await ChangeAsync(id, Change.SessionsEnded);
+        Assert.False(await IsSignedInAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_renewal_goes_on_after_an_own_change_under_way_but_not_after_an_administrators(bool own)
+    {
+        // Review R1-A03: the token was rotated under the former stamp, and the account read after it has a new one. The
+        // person's own change bound the family to it in the same transaction, an administrator's binds none.
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        var family = Assert.Single(await FamiliesAsync());
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        _hook.AroundRotation(async () =>
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync(Token);
+            await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(static s => s.SetProperty(static u => u.SecurityStamp, "NEW"), Token);
+            if (own)
+            {
+                await db.RefreshTokenFamilies.Where(f => f.Id == family.Id).ExecuteUpdateAsync(static s => s.SetProperty(static f => f.SecurityStamp, "NEW"), Token);
+            }
+
+            await transaction.CommitAsync(Token);
+        });
+
+        var signedIn = await IsSignedInAsync();
+
+        Assert.True(_hook.Ran);
+        Assert.Equal(own, signedIn);
+        Assert.Equal(own ? 1 : 0, (await FamiliesAsync()).Count);
+        Assert.Equal(own, await IsSignedInAsync());
+    }
+
+    /// <summary>
+    /// Makes a change of the person's own account.
+    /// </summary>
+    /// <param name="own">The change.</param>
+    /// <param name="identity">The identity service of the request.</param>
+    /// <param name="user">The account as the request read it.</param>
+    /// <param name="code">The current code of the authenticator.</param>
+    /// <returns>A task.</returns>
+    private static async Task ApplyAsync(OwnChange own, IIdentityService identity, User user, string code)
+    {
+        switch (own)
+        {
+            case OwnChange.Email:
+                Assert.True((await identity.UpdateAsync(user, () =>
+                {
+                    user.ChangeEmail("moved@example.com");
+                    return Task.FromResult(Result.Success());
+                })).IsSuccess);
+                break;
+            case OwnChange.TaxNumber:
+                Assert.True((await identity.UpdateAsync(user, () =>
+                {
+                    user.SetTaxNumber("1234567899");
+                    return Task.FromResult(Result.Success());
+                })).IsSuccess);
+                break;
+            case OwnChange.Password:
+                Assert.True((await identity.ChangePasswordAsync(user, Password, "Another-Strong-Pass-77")).IsSuccess);
+                break;
+            case OwnChange.RecoveryCodes:
+                Assert.Equal(10, (await identity.GenerateRecoveryCodesAsync(user)).Count);
+                break;
+            case OwnChange.Authenticator:
+                Assert.True((await identity.ResetAuthenticatorAsync(user)).IsSuccess);
+                break;
+            case OwnChange.ConfirmationCode:
+                Assert.True(await identity.VerifyAuthenticatorCodeAsync(user, code));
+                break;
+            default:
+                await identity.EndOtherSessionsAsync(user);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Runs another request of the browser while one is under way: in an execution context of its own, because the accessor
+    /// of the HTTP context takes the context of the request it was set in away when another one is set in the same flow.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <returns>A task.</returns>
+    private static async Task InParallelAsync(Func<Task> request)
+    {
+        Task running;
+        using (ExecutionContext.SuppressFlow())
+        {
+            running = Task.Run(request, CancellationToken.None);
+        }
+
+        await running;
+    }
+
     /// <summary>
     /// Decodes an authenticator key and computes its code of now.
     /// </summary>
@@ -535,6 +825,32 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     }
 
     /// <summary>
+    /// Changes the person's name in another request, with a new concurrency stamp (a change that ends no sign-in).
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task RenameElsewhereAsync(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var user = (await users.FindByIdAsync(id.ToString()))!;
+        user.UpdatePersonalData("Паралельна", user.FirstName, user.MiddleName, user.PhoneNumber);
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
+    }
+
+    /// <summary>
+    /// Reads the tokens of an account (the authenticator's key, the used code, the recovery codes) as they are stored.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>The names and the encrypted values, in order.</returns>
+    private async Task<List<string>> TokensAsync(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var tokens = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().UserTokens.AsNoTracking().Where(t => t.UserId == id).ToListAsync(Token);
+        return [.. tokens.Select(static t => $"{t.Name}={t.Value}").Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
     /// Saves a key to the account as another sign-in of it does.
     /// </summary>
     /// <param name="id">The account.</param>
@@ -635,6 +951,11 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         private bool _after;
 
         /// <summary>
+        /// Whether a save counts.
+        /// </summary>
+        private Func<DbContext, bool> _counts = ChangesAccount;
+
+        /// <summary>
         /// Gets a value indicating whether the action ran.
         /// </summary>
         public bool Ran { get; private set; }
@@ -645,13 +966,19 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         /// <param name="save">The number of the save, from 1.</param>
         /// <param name="after">Whether to run it after the save.</param>
         /// <param name="action">What to run (its own saves are not counted).</param>
-        public void Around(int save, bool after, Func<Task> action) => (_left, _after, _action) = (save, after, action);
+        public void Around(int save, bool after, Func<Task> action) => (_left, _after, _action, _counts) = (save, after, action, ChangesAccount);
+
+        /// <summary>
+        /// Sets what to run right after the next rotation of a refresh token.
+        /// </summary>
+        /// <param name="action">What to run.</param>
+        public void AroundRotation(Func<Task> action) => (_left, _after, _action, _counts) = (1, true, action, RotatesToken);
 
         /// <inheritdoc />
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(eventData);
-            if (_action is not null && ChangesAccount(eventData.Context!) && --_left == 0 && !_after)
+            if (_action is not null && _counts(eventData.Context!) && --_left == 0 && !_after)
             {
                 await RunAsync();
             }
@@ -677,6 +1004,14 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         /// <returns><see langword="true"/> when it does.</returns>
         private static bool ChangesAccount(DbContext context)
             => context.ChangeTracker.Entries().Any(static e => e.Entity is User or IdentityUserToken<Guid> && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+        /// <summary>
+        /// Whether a save rotates a refresh token.
+        /// </summary>
+        /// <param name="context">The context.</param>
+        /// <returns><see langword="true"/> when it does.</returns>
+        private static bool RotatesToken(DbContext context)
+            => context.ChangeTracker.Entries<RefreshTokenFamily>().Any(static e => e.State is EntityState.Modified);
 
         /// <summary>
         /// Runs the action once.

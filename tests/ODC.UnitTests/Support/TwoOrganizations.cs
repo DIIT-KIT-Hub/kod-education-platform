@@ -279,6 +279,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<SignInGuardStore>();
+        services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));
         services.AddSingleton<IAuditLogger, FakeAudit>();
@@ -694,6 +695,9 @@ internal sealed class TwoOrganizations : IDisposable
 
         /// <inheritdoc />
         public Task InvalidateSessionsAsync(User user) => Task.CompletedTask;
+
+        /// <inheritdoc />
+        public Task EndOtherSessionsAsync(User user) => Task.CompletedTask;
 
         /// <inheritdoc />
         public Task<bool> VerifyAuthenticatorCodeAsync(User user, string code) => Task.FromResult(false);

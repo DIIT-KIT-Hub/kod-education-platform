@@ -21,7 +21,8 @@ namespace ODC.Platform.Endpoints;
 /// </para>
 /// <para>
 /// A field is named by its <c>[Display]</c> (Ukrainian, translated here). <c>ApiContractTests</c> keeps the
-/// contracts to the attributes this class knows (<see cref="IsSupported"/>).
+/// contracts to the attributes this class knows (<see cref="IsSupported"/>) on fields they fit (<see cref="Applies"/>), and
+/// every enum of a contract nullable, so one that was not sent is seen to be missing (review R4-A02).
 /// </para>
 /// </summary>
 public static class RequestContracts
@@ -59,6 +60,24 @@ public static class RequestContracts
     /// <returns>The result.</returns>
     public static bool IsSupported(ValidationAttribute attribute)
         => attribute is RequiredAttribute or MaxLengthAttribute or MinLengthAttribute or RangeAttribute or EmailAddressAttribute or PhoneAttribute;
+
+    /// <summary>
+    /// Whether the filter can apply an annotation to a field of a type (review R4-A02): a length belongs to a text or a
+    /// list, an address and a phone number to a text. One on another type would fail every request that holds the field.
+    /// </summary>
+    /// <param name="attribute">The annotation.</param>
+    /// <param name="type">The type of the field.</param>
+    /// <returns>The result.</returns>
+    public static bool Applies(ValidationAttribute attribute, Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return attribute switch
+        {
+            MaxLengthAttribute or MinLengthAttribute => type == typeof(string) || IsCounted(type),
+            EmailAddressAttribute or PhoneAttribute => type == typeof(string),
+            _ => true,
+        };
+    }
 
     /// <summary>
     /// Finds the annotations of a contract's field: on the parameter of the primary constructor (records) and on the property
@@ -130,14 +149,56 @@ public static class RequestContracts
     }
 
     /// <summary>
+    /// Whether a type is a list that knows how many elements it holds.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The result.</returns>
+    private static bool IsCounted(Type type)
+        => typeof(ICollection).IsAssignableFrom(type)
+            || type.GetInterfaces().Append(type).Any(static i => i.IsGenericType
+                && (i.GetGenericTypeDefinition() == typeof(ICollection<>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
+
+    /// <summary>
     /// Whether a value follows a rule. An empty identifier counts as a missing one: a form without the field leaves it so,
-    /// and <c>[Required]</c> itself never refuses a value type.
+    /// and <c>[Required]</c> itself never refuses a value type. The elements of a list are counted here: the annotations
+    /// throw for one without a <c>Count</c> of its own, and the request ended with 500 (review R4-A02).
     /// </summary>
     /// <param name="rule">The rule.</param>
     /// <param name="value">The value.</param>
     /// <returns>The result.</returns>
     private static bool Holds(ValidationAttribute rule, object? value)
-        => rule.IsValid(value) && !(rule is RequiredAttribute && value is Guid id && id == Guid.Empty);
+        => rule switch
+        {
+            RequiredAttribute when value is Guid id => id != Guid.Empty,
+            MaxLengthAttribute max when value is IEnumerable items and not string => max.Length < 0 || !HoldsMoreThan(items, max.Length),
+            MinLengthAttribute min when value is IEnumerable items and not string => min.Length <= 0 || HoldsMoreThan(items, min.Length - 1),
+            _ => rule.IsValid(value),
+        };
+
+    /// <summary>
+    /// Whether a list holds more elements than a number, reading no more of it than that takes.
+    /// </summary>
+    /// <param name="items">The list.</param>
+    /// <param name="number">The number.</param>
+    /// <returns>The result.</returns>
+    private static bool HoldsMoreThan(IEnumerable items, int number)
+    {
+        if (items is ICollection counted)
+        {
+            return counted.Count > number;
+        }
+
+        var left = number;
+        foreach (var _ in items)
+        {
+            if (--left < 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// The message of a broken rule, in the language of the request.

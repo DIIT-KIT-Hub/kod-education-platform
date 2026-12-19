@@ -29,5 +29,5 @@ internal sealed class ChangeDocumentStatusEndpoint : IEndpoint
         DocumentStatusRequestDto status,
         IRequestHandler<ChangeDocumentStatusCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ChangeDocumentStatusCommand(id, status.Status), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new ChangeDocumentStatusCommand(id, status.Status!.Value), cancellationToken)).ToNoContent();
 }

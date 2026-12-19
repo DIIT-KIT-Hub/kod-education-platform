@@ -9,13 +9,23 @@ using ODC.Modules.Communication.Chats.Commands.AddChatMembers;
 using ODC.Modules.Communication.Chats.Commands.MarkChatRead;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
+using ODC.Modules.Documents.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
+using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
+using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Shared.Domain.Users;
@@ -60,6 +70,78 @@ public sealed class RequestContractsTests
 
         var tooMany = Enumerable.Range(0, Chat.MaxMembers + 1).Select(static _ => Guid.NewGuid()).ToList();
         Assert.Equal("Кількість елементів у полі «Учасники» не може бути більшою за 250.", RequestContracts.Check(new ChatMembersRequestDto(tooMany))?.Message);
+    }
+
+    /// <summary>
+    /// A list that cannot tell its number of elements is counted (review R4-A02): the annotation itself throws for one, and
+    /// the request ended with 500.
+    /// </summary>
+    [Fact]
+    public void A_list_without_a_count_is_counted_too()
+    {
+        static IEnumerable<int> Numbers(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                yield return i;
+            }
+        }
+
+        Assert.Throws<InvalidCastException>(() => new MaxLengthAttribute(2).IsValid(Numbers(1)));
+
+        Assert.Null(RequestContracts.Check(new CountlessDto(Numbers(1))));
+        Assert.Null(RequestContracts.Check(new CountlessDto(Numbers(2))));
+        Assert.Null(RequestContracts.Check(new CountlessDto(null)));
+        Assert.Equal("Кількість елементів у полі «Учасники» не може бути більшою за 2.", RequestContracts.Check(new CountlessDto(Numbers(3)))?.Message);
+        Assert.Equal("Кількість елементів у полі «Учасники» не може бути меншою за 1.", RequestContracts.Check(new CountlessDto(Numbers(0)))?.Message);
+    }
+
+    /// <summary>
+    /// A length belongs to a text or a list that knows its number of elements, an address and a phone number to a text
+    /// (review R4-A02): the contract tests hold every contract to it.
+    /// </summary>
+    /// <param name="type">The type of a field.</param>
+    /// <param name="hasLength">Whether a length fits it.</param>
+    /// <param name="isText">Whether an address fits it.</param>
+    [Theory]
+    [InlineData(typeof(string), true, true)]
+    [InlineData(typeof(Guid[]), true, false)]
+    [InlineData(typeof(List<Guid>), true, false)]
+    [InlineData(typeof(IReadOnlyList<Guid>), true, false)]
+    [InlineData(typeof(IReadOnlyCollection<Guid>), true, false)]
+    [InlineData(typeof(ICollection<Guid>), true, false)]
+    [InlineData(typeof(HashSet<Guid>), true, false)]
+    [InlineData(typeof(IEnumerable<Guid>), false, false)]
+    [InlineData(typeof(int), false, false)]
+    public void An_annotation_fits_only_the_types_it_can_judge(Type type, bool hasLength, bool isText)
+    {
+        Assert.Equal(hasLength, RequestContracts.Applies(new MaxLengthAttribute(1), type));
+        Assert.Equal(hasLength, RequestContracts.Applies(new MinLengthAttribute(1), type));
+        Assert.Equal(isText, RequestContracts.Applies(new EmailAddressAttribute(), type));
+        Assert.Equal(isText, RequestContracts.Applies(new PhoneAttribute(), type));
+        Assert.True(RequestContracts.Applies(new RequiredAttribute(), type));
+    }
+
+    /// <summary>
+    /// An enum or a flag a request leaves out is missing, never its first value (review R4-A02).
+    /// </summary>
+    [Fact]
+    public void An_enum_that_was_not_sent_is_missing()
+    {
+        static string? Refusal(object contract) => RequestContracts.Check(contract)?.Message;
+
+        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null, false, true, false, null)));
+        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", NewsCategory.News, false, true, false, null)));
+        Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));
+        Assert.Equal("Поле «Порядок підписання» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), Kind = DocumentKind.Order }));
+        Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));
+        Assert.Equal("Поле «Стан» є обов'язковим.", Refusal(new DocumentStatusRequestDto(null)));
+        Assert.Equal("Поле «Формат підпису» є обов'язковим.", Refusal(new SignatureUploadFormDto { Packaging = SignaturePackaging.Detached, KeyMedia = KeyMediaType.File }));
+        Assert.Equal("Поле «Пакування підпису» є обов'язковим.", Refusal(new SignedFileFormDto { Format = SignatureFormat.CAdES }));
+        Assert.Equal("Поле «Носій ключа» є обов'язковим.", Refusal(new SignatureUploadFormDto { Format = SignatureFormat.CAdES, Packaging = SignaturePackaging.Detached }));
+        Assert.Equal("Поле «Формат файлу» є обов'язковим.", Refusal(new UserExportRequestDto("1234567899", null)));
+        Assert.Equal("Поле «Стан» є обов'язковим.", Refusal(new UserStatusRequestDto(null)));
+        Assert.Null(Refusal(new UserStatusRequestDto(false)));
     }
 
     [Fact]
@@ -188,6 +270,12 @@ public sealed class RequestContractsTests
         Assert.Equal("ok", await filter(new DefaultEndpointFilterInvocationContext(http, Guid.NewGuid(), new CommentRequestDto("a"), CancellationToken.None)));
         Assert.Equal(1, called);
     }
+
+    /// <summary>
+    /// A request with a list that does not tell its number of elements.
+    /// </summary>
+    /// <param name="Items">The list.</param>
+    public sealed record CountlessDto([Display(Name = "Учасники")][MinLength(1)][MaxLength(2)] IEnumerable<int>? Items);
 
     /// <summary>
     /// A request with a nested contract and a list of them.

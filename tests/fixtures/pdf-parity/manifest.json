@@ -277,7 +277,7 @@
         {
             "file": "r6-z01-object-stream-generation-0.pdf",
             "review": "R6-Z01",
-            "description": "the same file with the object stream of generation 0 (the control): no viewer searches the certificate's bytes",
+            "description": "the catalog in an object stream of generation 0, nothing hidden (the control)",
             "basisLength": 631,
             "range": [
                 766,
@@ -455,6 +455,292 @@
             ],
             "client": "unreadable",
             "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-slot.pdf",
+            "review": "R6-A01",
+            "description": "the object stream of the catalog holds an array without its end at a number no entry names (the reviewer's file): pdf.js rebuilds the file and shows the Pay 900 hidden in the certificate",
+            "basisLength": 700,
+            "range": [
+                835,
+                857,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-slot-alone.pdf",
+            "review": "R6-A01",
+            "description": "the same object stream, nothing hidden",
+            "basisLength": 700,
+            "range": [
+                835,
+                857,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-slot-of-two-values.pdf",
+            "review": "R6-A01",
+            "description": "the object stream of the catalog holds two values at a number no entry names",
+            "basisLength": 700,
+            "range": [
+                835,
+                857,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-slot-control.pdf",
+            "review": "R6-A01",
+            "description": "the object stream of the catalog holds a whole dictionary at a number no entry names (the control)",
+            "basisLength": 705,
+            "range": [
+                840,
+                862,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a01-free-row.pdf",
+            "review": "R6-A01",
+            "description": "validation data that free 30, which the page names for its resources, the next free object being the object stream 6 that holds 30 at the index 3: pdf.js takes it for the number and shows Pay 900",
+            "basisLength": 1164,
+            "range": [
+                1300,
+                1322,
+                606
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-free-row-control.pdf",
+            "review": "R6-A01",
+            "description": "the same file without the free row (the control): 30 is no object, the page shows nothing",
+            "basisLength": 1164,
+            "range": [
+                1300,
+                1322,
+                606
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a01-hidden-object.pdf",
+            "review": "R6-A01",
+            "description": "validation data whose certificate hides the content 4 written again (Pay 900), nothing else amiss",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-hidden-trailer.pdf",
+            "review": "R6-A01",
+            "description": "validation data whose certificate hides a trailer",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-hidden-in-a-comment.pdf",
+            "review": "R6-A01",
+            "description": "validation data with the header of an object in a comment after their last object",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a01-hidden-control.pdf",
+            "review": "R6-A01",
+            "description": "validation data whose certificate holds words that only begin like an object, its end or a trailer, and xref (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a02-freed-page-tree-generation-0.pdf",
+            "review": "R6-A02",
+            "description": "a hybrid file whose table frees the page tree 2 (generation 0) its stream places (the reviewer's file): pdf.js rebuilds it and shows the Pay 900 hidden in the certificate",
+            "basisLength": 836,
+            "range": [
+                971,
+                993,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a02-freed-page-tree-generation-1.pdf",
+            "review": "R6-A02",
+            "description": "a hybrid file whose table frees the page tree 2 (generation 1) its stream places (the reviewer's file): pdf.js rebuilds it and shows the Pay 900 hidden in the certificate",
+            "basisLength": 836,
+            "range": [
+                971,
+                993,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a02-freed-page-tree-alone.pdf",
+            "review": "R6-A02",
+            "description": "the same hybrid file, nothing hidden",
+            "basisLength": 836,
+            "range": [
+                971,
+                993,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a02-freed-control.pdf",
+            "review": "R6-A02",
+            "description": "a hybrid file whose table frees a number nothing uses (the control)",
+            "basisLength": 838,
+            "range": [
+                973,
+                995,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a02-word.pdf",
+            "review": "R6-A02",
+            "description": "a hybrid file as Word writes it: an older table frees the numbers the newest section's stream places",
+            "basisLength": 1143,
+            "range": [
+                1279,
+                1301,
+                698
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a03-held-twice.pdf",
+            "review": "R6-A03",
+            "description": "the document's object stream holds the page tree 2 a second time, with the page twice: pdf.js shows two pages",
+            "basisLength": 739,
+            "range": [
+                874,
+                896,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a03-trailer-generation.pdf",
+            "review": "R6-A03",
+            "description": "a trailer of the signed version names the information 5 under generation 1",
+            "basisLength": 728,
+            "range": [
+                863,
+                885,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a03-trailer-generation-control.pdf",
+            "review": "R6-A03",
+            "description": "the same trailer naming it under generation 0 (the control)",
+            "basisLength": 728,
+            "range": [
+                863,
+                885,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-a03-bits-per-component.pdf",
+            "review": "R6-A03",
+            "description": "the catalog's object stream with the parameter /BPC, which pdf.js takes before /BitsPerComponent",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a03-parameters-in-an-array.pdf",
+            "review": "R6-A03",
+            "description": "the catalog's object stream with one filter but its parameters in an array, which pdf.js ignores",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a03-filter-in-an-array.pdf",
+            "review": "R6-A03",
+            "description": "the catalog's object stream with its filter in an array but not its parameters, which pdf.js ignores",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-a03-parameters-control.pdf",
+            "review": "R6-A03",
+            "description": "the catalog's object stream with its filter and parameters in arrays (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
         }
     ]
 }

@@ -3,8 +3,8 @@ import { unwrap } from "@/shared/api/problem";
 import type { SignFile, SignResult } from "./client";
 
 /**
- * Signs bytes as an enveloped CAdES signature with the key the wizard read (a file key in the worker or a key on a
- * secure carrier): the caller picks the client and the algorithm.
+ * Signs bytes as an enveloped CAdES signature with the key the wizard read into the worker: the caller picks the
+ * algorithm.
  */
 export type ChallengeSigner = (files: SignFile[]) => Promise<SignResult>;
 

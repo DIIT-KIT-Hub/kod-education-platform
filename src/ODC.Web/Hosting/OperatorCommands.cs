@@ -40,7 +40,7 @@ namespace ODC.Web.Hosting;
 /// the address or the content) and how many only wait for a later attempt; <c>email retry ID|--all</c> brings one or
 /// every dead e-mail back (no attempt counted, due at once: a running server tries it at its next round, also while it
 /// pauses after a failure of the mail server); <c>email resume</c> makes every waiting e-mail due again once the mail
-/// server or its settings are repaired (review R4-X05); <c>email discard ID --yes</c> removes a dead one for good. The
+/// server or its settings are repaired and ends the pause of every running server (reviews R4-X05, R4-A01); <c>email discard ID --yes</c> removes a dead one for good. The
 /// changes are audited in the platform's trail (review R4-W02, <see cref="EmailAdministration"/>).</item>
 /// <item><c>platform-key lost [--yes]</c>: when the key of the platform's files is lost for good and the start stops with
 /// <c>PlatformKeyMissingException</c>, lists what it encrypted; with <c>--yes</c> moves those files and archives aside,
@@ -658,7 +658,7 @@ internal static partial class OperatorCommands
             case "resume":
                 var resumed = await email.ResumeAsync(cancellationToken);
                 var report = resumed == 0
-                    ? "No e-mail waits for a later attempt."
+                    ? "No e-mail waits for a later attempt; a server pausing after a failure of the mail server opens a new session at its next round."
                     : string.Create(CultureInfo.InvariantCulture, $"{resumed} waiting e-mail(s) are due again: a running server tries them at its next round, usually within a quarter of a minute. One that fails again waits again: the log says why.");
                 await output.WriteLineAsync(report.AsMemory(), cancellationToken);
                 return 0;

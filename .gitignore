@@ -22,11 +22,19 @@ App_Data/
 # Local secrets (production settings, certificates and keys, e-mails written by Email:PickupDirectory)
 appsettings.*.local.json
 appsettings.Production.json
+appsettings.Staging.json
+secrets.json
 *.pfx
 *.p12
 *.pem
 *.key
+*.snk
 *.eml
+# Containers of qualified keys (a person's signing key, as the cabinet reads them: Key-6, JKS, PKCS#8, ZS2)
+[Kk]ey-6.dat
+*.[Jj][Kk][Ss]
+*.[Pp][Kk]8
+*.[Zz][Ss]2
 .env
 .env.*
 

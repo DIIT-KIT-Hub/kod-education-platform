@@ -17,6 +17,7 @@ using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -109,8 +110,24 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var result = await As(_world.EmployeeA).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, null, "+380501112233")));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("+380501112233", Reload(_world.EmployeeA).PhoneNumber);
-        Assert.Empty(_identity.Calls);
+        Assert.Equal("+380501112233", Fresh(_world.EmployeeA).PhoneNumber);
+
+        // Saved like any change of the account, so it holds only while the sign-in of the request stands (review R1-A02).
+        Assert.Equal([$"Update {_world.EmployeeA.Email}"], _identity.Calls);
+    }
+
+    [Fact]
+    public async Task A_phone_saved_over_a_parallel_change_keeps_what_that_change_wrote()
+    {
+        _identity.BeforeSave = attempt => attempt == 1
+            ? ChangeElsewhereAsync(_world.EmployeeA.Id, static other => other.UpdatePersonalData("Паралельна", other.FirstName, other.MiddleName, other.PhoneNumber))
+            : Task.CompletedTask;
+
+        var result = await As(_world.EmployeeA).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, null, "+380501112233")));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var stored = Fresh(_world.EmployeeA);
+        Assert.Equal(("Паралельна", "+380501112233"), (stored.LastName, stored.PhoneNumber));
     }
 
     [Fact]
@@ -216,6 +233,43 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(SendEmailConfirmationHandler.AlreadyConfirmedCode, (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Error?.Code);
         Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code))).IsSuccess);
         Assert.Single(_world.Emails.Sent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_code_confirms_nothing_for_a_sign_in_that_was_ended_meanwhile(bool blocked)
+    {
+        // Review R1-A02: the request was authenticated before an administrator ended the sessions (or blocked the account),
+        // and its statement still marked the address as proved.
+        var person = Unproven(_world.EmployeeA, "ended@example.com");
+        person.SecurityStamp = "STAMP";
+        var family = new RefreshTokenFamily(person.Id, [1], "STAMP", "mfa", false, _clock.GetUtcNow(), _clock.GetUtcNow().AddHours(1), null, null);
+        _world.Master.RefreshTokenFamilies.Add(family);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var services = AsConfirming(person);
+        services.Get<AccountSaves>().Authenticated(person.Id, family.Id);
+        var sent = (await services.SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
+        await ChangeElsewhereAsync(person.Id, account =>
+        {
+            account.SetActive(!blocked);
+            account.SecurityStamp = blocked ? "STAMP" : "ADMINISTRATOR";
+        });
+
+        await Assert.ThrowsAsync<SignInEndedException>(() => services.SendAsync(new ConfirmEmailCommand(sent.Token, code)));
+
+        Assert.False(Fresh(person).EmailConfirmed);
+        Assert.DoesNotContain(AuditActions.EmailConfirmed, _audit.Actions());
+
+        // While it stands the same code confirms.
+        await ChangeElsewhereAsync(person.Id, static account =>
+        {
+            account.SetActive(true);
+            account.SecurityStamp = "STAMP";
+        });
+        Assert.True((await services.SendAsync(new ConfirmEmailCommand(sent.Token, code))).IsSuccess);
+        Assert.True(Fresh(person).EmailConfirmed);
     }
 
     [Fact]
@@ -546,11 +600,26 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task Recovery_codes_that_could_not_be_saved_are_no_empty_success()
+    {
+        _world.EmployeeA.TwoFactorEnabled = true;
+        _world.Db.SaveChanges();
+        _world.Master.SaveChanges();
+        _identity.NewRecoveryCodes = [];
+
+        var result = await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodesCommand("123456"));
+
+        Assert.Equal(ErrorType.Conflict, result.Failure());
+        Assert.DoesNotContain(AuditActions.RecoveryCodesGenerated, _audit.Actions());
+    }
+
+    [Fact]
     public async Task Signing_out_elsewhere_ends_the_other_sessions_and_is_audited()
     {
         Assert.True((await As(_world.EmployeeA).SendAsync(new SignOutEverywhereCommand())).IsSuccess);
 
-        Assert.Contains($"InvalidateSessions {_world.EmployeeA.Email}", _identity.Calls);
+        // The change that keeps this browser (review R1-A03), not an administrator's end of every session.
+        Assert.Equal([$"EndOtherSessions {_world.EmployeeA.Email}"], _identity.Calls);
         Assert.Contains(AuditActions.SessionRevoked, _audit.Actions());
     }
 
@@ -615,6 +684,30 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.True((await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand("1234567899"))).IsSuccess);
         Assert.True((await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand(" "))).IsSuccess);
         Assert.Null(Reload(_world.Admin).TaxNumber);
+    }
+
+    [Fact]
+    public async Task A_number_saved_over_a_parallel_change_is_audited_once_and_never_over_another_number()
+    {
+        _identity.BeforeSave = attempt => attempt == 1
+            ? ChangeElsewhereAsync(_world.Admin.Id, static other => other.UpdatePersonalData("Паралельна", other.FirstName, other.MiddleName, other.PhoneNumber))
+            : Task.CompletedTask;
+
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand("1234567899"));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var stored = Fresh(_world.Admin);
+        Assert.Equal(("Паралельна", "1234567899"), (stored.LastName, stored.TaxNumber));
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
+
+        // Another administrator entered another number meanwhile: what this one saw is no longer so.
+        _identity.BeforeSave = attempt => attempt == 1 ? ChangeElsewhereAsync(_world.Admin.Id, static other => other.SetTaxNumber("3000011113")) : Task.CompletedTask;
+
+        var stale = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand(null));
+
+        Assert.Equal(ErrorType.Conflict, stale.Failure());
+        Assert.Equal("3000011113", Fresh(_world.Admin).TaxNumber);
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
     }
 
     [Fact]

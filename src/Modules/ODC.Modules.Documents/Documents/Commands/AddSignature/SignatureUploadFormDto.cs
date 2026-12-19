@@ -11,12 +11,16 @@ public sealed class SignatureUploadFormDto
     /// <summary>
     /// Gets or sets the signature format.
     /// </summary>
-    public SignatureFormat Format { get; set; }
+    [Display(Name = "Формат підпису")]
+    [Required]
+    public SignatureFormat? Format { get; set; }
 
     /// <summary>
     /// Gets or sets the packaging.
     /// </summary>
-    public SignaturePackaging Packaging { get; set; }
+    [Display(Name = "Пакування підпису")]
+    [Required]
+    public SignaturePackaging? Packaging { get; set; }
 
     /// <summary>
     /// Gets or sets the signature level (e.g. <c>B-LT</c>).
@@ -28,7 +32,9 @@ public sealed class SignatureUploadFormDto
     /// <summary>
     /// Gets or sets the key storage type.
     /// </summary>
-    public KeyMediaType KeyMedia { get; set; }
+    [Display(Name = "Носій ключа")]
+    [Required]
+    public KeyMediaType? KeyMedia { get; set; }
 
     /// <summary>
     /// Gets or sets the signature whose file the new one was added to (from the signing session).

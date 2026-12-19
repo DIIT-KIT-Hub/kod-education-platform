@@ -19,7 +19,8 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 /// only when it changes, and refused (409 <c>tax_number_taken</c>) only when an account the person may see and manage
 /// holds it — a platform administrator sees every account. A new number starts unconfirmed (<see cref="User.SetTaxNumber"/>):
 /// it is bound to the account by the owner's signature of the cabinet's challenge. Audited like the card's change (the
-/// number itself masked).
+/// number itself masked). Saved through <see cref="IIdentityService.UpdateAsync(User, Func{Task{Result}})"/>: made again
+/// after a lost race, and only while the sign-in of the request stands (review R1-A02).
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="account">The current user's account.</param>
@@ -76,11 +77,26 @@ internal sealed class UpdateProfileTaxNumberHandler(MasterDbContext db, ProfileA
                 TakenCode);
         }
 
-        return await DomainErrors.RunGuardedAsync(async () =>
+        var replaced = user.TaxNumber;
+        var saved = await DomainErrors.RunGuardedAsync(() => identity.UpdateAsync(user, () =>
         {
+            // The entry of an attempt that lost a race goes, the next one adds its own (review R1-Z02).
+            audit.Discard();
+            if (!string.Equals(user.TaxNumber, replaced, StringComparison.Ordinal))
+            {
+                // Another administrator changed the number meanwhile: a real conflict, as on the user card.
+                return Task.FromResult<Result>(Error.Concurrency());
+            }
+
             user.SetTaxNumber(taxNumber);
             audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {user.Email} (профіль: РНОКПП)");
-            return await identity.UpdateAsync(user);
-        });
+            return Task.FromResult(Result.Success());
+        }));
+        if (!saved.IsSuccess)
+        {
+            audit.Discard();
+        }
+
+        return saved;
     }
 }

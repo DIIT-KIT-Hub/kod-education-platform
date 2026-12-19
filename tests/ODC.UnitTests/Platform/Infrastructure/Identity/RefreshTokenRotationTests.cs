@@ -260,10 +260,17 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.Null(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
         Assert.Null(await _store.RebindAsync(id, _userId, "ADMINISTRATOR", "ADMINISTRATOR", CancellationToken.None));
 
-        // Another request of the browser bound the family to its own change meanwhile.
+        // The request's own change; and one that finds the family bound to the account's stamp already — by its own
+        // transaction or a parallel request of the browser — goes on (review R1-A03: it was refused).
         await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
         Assert.NotNull(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
-        Assert.Null(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
+        Assert.NotNull(await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None));
+
+        // An administrator's stamp after that ends it again: the family is bound to another one.
+        await ChangeAsync(static user => user.SecurityStamp = "ADMINISTRATOR-2");
+        Assert.Null(await _store.RebindAsync(id, _userId, "STAMP-2", "STAMP-2", CancellationToken.None));
+        Assert.Null(await _store.RebindAsync(id, _userId, "ADMINISTRATOR-2", "ADMINISTRATOR-2", CancellationToken.None));
+        await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
 
         // A blocked account and one whose password was reset continue nothing.
         await ChangeAsync(static user => user.SetActive(false));

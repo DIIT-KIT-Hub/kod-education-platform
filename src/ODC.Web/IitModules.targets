@@ -1,0 +1,31 @@
+<Project>
+
+  <!-- The modules of the IIT library (Native/iit) that go to iit/ next to the app: those of the target platform (a runtime
+       identifier decides, else the system that builds). Imported by ODC.Web and by the tests, whose outputs get them too. -->
+  <PropertyGroup>
+    <IitModules Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">windows-x64</IitModules>
+    <IitModules Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux'))">linux-x64</IitModules>
+    <IitModules Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">windows-x64</IitModules>
+    <IitModules Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</IitModules>
+    <IitModulesSource>$(MSBuildThisFileDirectory)Native\iit\$(IitModules)\</IitModulesSource>
+  </PropertyGroup>
+
+  <!-- A copy never takes a file away, and the server loads the library only from a folder with exactly the modules of its
+       manifest (IitManifest), so a module this version no longer ships is removed from the folder it was copied to. -->
+  <Target Name="RemoveFormerIitModules" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(IitModules)' != '' and Exists('$(OutDir)iit')">
+    <ItemGroup>
+      <_IitShipped Include="$(IitModulesSource)*" />
+      <_IitFormer Include="$(OutDir)iit\*.dll;$(OutDir)iit\*.so" Exclude="@(_IitShipped->'$(OutDir)iit\%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Delete Files="@(_IitFormer)" />
+  </Target>
+
+  <Target Name="RemoveFormerPublishedIitModules" AfterTargets="CopyFilesToPublishDirectory" Condition="'$(IitModules)' != '' and Exists('$(PublishDir)iit')">
+    <ItemGroup>
+      <_IitPublished Include="$(IitModulesSource)*" />
+      <_IitFormerPublished Include="$(PublishDir)iit\*.dll;$(PublishDir)iit\*.so" Exclude="@(_IitPublished->'$(PublishDir)iit\%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Delete Files="@(_IitFormerPublished)" />
+  </Target>
+
+</Project>

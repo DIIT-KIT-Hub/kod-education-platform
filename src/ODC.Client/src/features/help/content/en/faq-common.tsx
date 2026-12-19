@@ -119,9 +119,9 @@ export function Content() {
                     <summary>My key is on a token (Almaz, Crystal) or in the cloud (Diia.Signature). Can I sign?</summary>
                     <div>
                         <p>
-                            With a key on a token, yes: choose <Ui>Hardware token</Ui> and install the IIT web library and the browser
-                            extension once (see “<Ref to="signing-keys">Keys and providers</Ref>”). Cloud keys are in development; most
-                            providers, including Diia and the State Tax Service, also issue file keys free of charge.
+                            No, the cabinet signs with file keys only (see “<Ref to="signing-keys">Keys and providers</Ref>”). Keys on
+                            tokens are not supported, cloud keys are in development. Most providers, including Diia and the State Tax
+                            Service, issue file keys free of charge.
                         </p>
                     </div>
                 </details>

@@ -51,6 +51,23 @@ public sealed class EmailAddressTests
     }
 
     [Theory]
+    [InlineData("ivan@1234", "ivan@1234")]
+    [InlineData("ivan@0x7f", "ivan@0x7f")]
+    [InlineData("ivan@１２３４", "ivan@1234")]
+    [InlineData("ivan@example.123", "ivan@example.123")]
+    [InlineData("ivan@1.2.3.4", "ivan@1.2.3.4")]
+    [InlineData("ivan@999.1.1.1", "ivan@999.1.1.1")]
+    [InlineData("ivan@example.0x1f", "ivan@example.0x1f")]
+    [InlineData("ivan@123.com", "ivan@123.com")]
+    [InlineData("ivan@example.com.", null)]
+    [InlineData("ivan@1234.", null)]
+    public void A_domain_of_digits_is_kept_as_it_is_typed(string value, string? expected)
+    {
+        // Review R6-A05: never read as an IPv4 address; the client's emailAddress.test.ts holds the forms to the same answers.
+        Assert.Equal(expected, EmailAddress.Normalize(value));
+    }
+
+    [Theory]
     [InlineData("й@example.com")]
     [InlineData("éі@example.com")]
     [InlineData("і@xn--80a.com")]

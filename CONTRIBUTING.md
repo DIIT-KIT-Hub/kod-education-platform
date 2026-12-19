@@ -24,7 +24,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    early (as a draft).
 3. CI (`.github/workflows/ci.yml`) must pass: the Release build with locked restores, the migration drift check, the
    check that the released migrations only grow and keep their files byte for byte (`.github/migrations/migration-list-gate.mjs`,
-   which also refuses `#line` and the like in the server's sources, with the self-tests of the CI gates), the runtime check, the
+   which also refuses `#line`, interceptors and the like in the server's sources, with the self-tests of the CI gates), the runtime check, the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
    and build, the end-to-end tests, CodeQL. A change of the IIT library's files (`src/ODC.Web/Native/iit/**`,
    `src/ODC.Web/wwwroot/lib/eusign/**`) or of `tools/IitProvenance` also runs `.github/workflows/iit-provenance.yml`
@@ -38,12 +38,30 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    so the pull request, the required checks and the gates are what holds, and the code is reviewed by the external
    rounds recorded in `docs/reviews/`; the rule applies as written from the moment a second reviewer joins.
 5. Squash or rebase small fix-ups before the merge; the history of `develop` should read as a list of finished changes.
-6. **Packages of a review round** (review R7-X05). The fixes of an external review may be worked on as several packages,
-   a branch each. Run the package's own tests — the classes it adds or changes, and those that cover what it touches —
-   on its branch **before** its merge. Push each merge on its own and wait for CI on it before the next one, so a red run
-   names the package that caused it. What turns out wrong after the merge is fixed on the package's branch and merged
-   again, never mixed into another package's merge. The round's status document (`docs/reviews/`) says for every finding
-   what was done and in which commit, and refers to the reviewers' reports instead of retelling them.
+6. **Packages of a review round** (reviews R7-X05, R7-Z04, R7-A03). The fixes of an external review may be worked on as
+   several packages, a branch each, merged one after another into the **integration branch** (`KOD/full-refactoring`
+   until it is merged into `develop`, then `develop`). The aim: a red run names the package that caused it, and no
+   change reaches the branch without its tests having run. So:
+   - **Before the merge** the package's own tests pass on its branch: the classes it adds or changes and those that cover
+     what it touches, and the build without warnings. What could not run there (a workflow, another operating system, a
+     real key) is named in the merge commit.
+   - **One merge, one pull request, one run.** A package is merged through a pull request (the branch is protected: below)
+     whose checks passed on the branch brought up to date; the next package is merged only once the run of the merge
+     itself has ended. Several merges are never pushed together: CI judges only the last one, and none of those before
+     it was ever seen green or red by itself.
+   - **A red run stops the merges.** Its cause is found first. One that is the package's, or appears only beside another
+     package (a test that held a string the other one changed), is fixed on the package's own branch — brought up to
+     date with the integration branch — and merged again as a pull request of its own; nothing is committed on the
+     integration branch directly, a one-line fix of a test neither. A test that fails now and then is a fault like any
+     other: the run is not simply started again until it is green.
+   - **A red run with one known cause that no code can repair** (a setting only the owner can change: the samples' key
+     missing from the environment `signing-samples`) stops nothing as long as **every other step** of that run is green;
+     the status document names the run and the cause. Anything else red beside it counts as a red run.
+   - **What no finding asked for** — an idea met on the way, a clean-up — is a branch and a pull request of its own, after
+     the round's packages or before them, not a commit between them.
+   - **The round's status document** (`docs/reviews/`) is written last. It says for every finding what was done and in
+     which commit, names every run of the round that was red and why, says where this order was not kept, and refers to
+     the reviewers' reports instead of retelling them. It claims no test, run or order that the history does not show.
 
 ## Repository settings
 
@@ -72,8 +90,11 @@ are not part of any file here). Each of them closes a gap a review found (round 
      no direct pushes (a ruleset: *Restrict updates* except through pull requests).
    A push to these branches still runs the whole workflow and is never cancelled by a newer one, so every transition of
    the branch is judged (the migration gate compares each push with the branch as it was).
+   **This comes first, before the secret of setting 2** (review round 10): the environment trusts whatever these branches
+   hold, so while anyone can push to `KOD/full-refactoring` directly, a changed `ci.yml` pushed there gets the key with no
+   check having seen it.
 2. **Environment `signing-samples`** (Settings → Environments; it exists already: GitHub created it, without any rule,
-   the first time a run named it). In this order: **first** its deployment branches, `develop` and
+   the first time a run named it). After setting 1, in this order: **first** its deployment branches, `develop` and
    `KOD/full-refactoring` only — mandatory before the secret: without it a pull request whose changed workflow names the
    environment gets the key, and no check of CI notices —, optionally the key's owner as a required reviewer, and only
    **then** the secret `SIGNING_SAMPLES_KEY`, there and **nowhere else** (delete a repository or organization secret of
@@ -126,7 +147,8 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   assembly agrees: every method of a migration comes from its two files and of a snapshot from its file, read from
   ODC.Web's PDB by `MigrationAssemblyTests` (review R7-Y02: a third part of the partial class elsewhere), and no source
   of the server holds a directive that could name another file there (`#line`, `#pragma checksum`: review R7-Z01,
-  `CompiledSourceTests` and the gate); a deliberate squash
+  `CompiledSourceTests` and the gate) or an interceptor (`InterceptsLocation`, which replaces a call of a migration from
+  any other file: review R7-A01; `MigrationAssemblyTests` also reads what the compiled migrations call); a deliberate squash
   (only before the first release: "Releases" above) records its transition — the hash of the previous list → the hash
   of the new one, as the gate prints them —, the previous list and the upgrade path in `docs/migration-squashes.md`,
   or CI refuses it.
@@ -147,4 +169,5 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 - An imperative subject (`Add …`, `Fix …`), then a blank line and the details as bullets.
 - Use the e-mail address of your GitHub account or its `noreply` address (`git config user.email`); `.mailmap` joins
   older identities.
-- Never commit secrets, `appsettings.Production.json`, certificates, keys, `.eml` files, `App_Data/` or IDE folders.
+- Never commit secrets, `appsettings.Production.json`, certificates, keys (a person's qualified key above all:
+  `Key-6.dat`, `.jks`, `.pk8`, `.zs2`; `.gitignore` knows them, a renamed one it does not), `.eml` files, `App_Data/` or IDE folders.

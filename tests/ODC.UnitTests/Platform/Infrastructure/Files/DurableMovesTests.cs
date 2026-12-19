@@ -4,8 +4,9 @@ namespace ODC.UnitTests.Platform.Infrastructure.Files;
 
 /// <summary>
 /// Renames followed by a synchronization of the folders they changed (review R5-V06): the audit archives and the backups
-/// keep their new names after a power failure. On Windows the synchronization is nothing; on Unix the folder is opened and
-/// written to the disk.
+/// keep their new names after a power failure. On Unix the folder is opened and written to the disk; on Windows — a
+/// developer's machine — it is not, and nothing is promised there about the moment a rename reaches the disk (review
+/// R5-Y07).
 /// </summary>
 public sealed class DurableMovesTests : IDisposable
 {
@@ -43,7 +44,7 @@ public sealed class DurableMovesTests : IDisposable
     [Fact]
     public void On_unix_a_folder_is_written_to_the_disk_and_a_missing_one_is_an_error()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows journals the folders' entries: there is nothing to synchronize.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The folders are synchronized only on Unix.");
 
         DurableMoves.Sync(_folder.Path);
         Assert.Throws<IOException>(() => DurableMoves.Sync(Path.Combine(_folder.Path, "missing")));
@@ -52,7 +53,7 @@ public sealed class DurableMovesTests : IDisposable
     [Fact]
     public void On_unix_a_file_is_not_synchronized_as_a_folder()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows journals the folders' entries: there is nothing to synchronize.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The folders are synchronized only on Unix.");
 
         // Review R5-Y07 = R7-Y06: the C library's own open() with O_DIRECTORY refuses a path that is no folder (ENOTDIR),
         // so a file of the folder's name is never flushed in its place.
@@ -121,6 +122,47 @@ public sealed class DurableMovesTests : IDisposable
 
         Assert.Equal("вміст", File.ReadAllText(Path.Combine(inner, "a.bin")));
         Assert.Throws<DirectoryNotFoundException>(() => DurableMoves.SyncTree(Path.Combine(_folder.Path, "missing")));
+    }
+
+    [Fact]
+    public void A_read_only_file_of_a_tree_is_synchronized_too_and_stays_read_only()
+    {
+        // Review R5-A02: a backup's files keep their permissions when they are unpacked; one without the right to write
+        // ended a restore at its last step. Root may open any file for writing, so there the first way is taken.
+        var tree = Directory.CreateDirectory(Path.Combine(_folder.Path, "staged")).FullName;
+        var file = Path.Combine(tree, "a.bin");
+        File.WriteAllText(file, "вміст");
+        File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        try
+        {
+            DurableMoves.SyncTree(tree);
+
+            Assert.True(File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly));
+            Assert.Equal("вміст", File.ReadAllText(file));
+        }
+        finally
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void A_file_of_a_tree_that_cannot_be_opened_at_all_is_an_error()
+    {
+        // Robust, not silent: nothing that was not written to the disk is reported as written.
+        var tree = Directory.CreateDirectory(Path.Combine(_folder.Path, "staged")).FullName;
+        var file = Path.Combine(tree, "a.bin");
+        File.WriteAllText(file, "x");
+        if (OperatingSystem.IsWindows())
+        {
+            using var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.ThrowsAny<IOException>(() => DurableMoves.SyncTree(tree));
+            return;
+        }
+
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Root opens every file.");
+        File.SetUnixFileMode(file, UnixFileMode.None);
+        Assert.Throws<UnauthorizedAccessException>(() => DurableMoves.SyncTree(tree));
     }
 
     [Fact]

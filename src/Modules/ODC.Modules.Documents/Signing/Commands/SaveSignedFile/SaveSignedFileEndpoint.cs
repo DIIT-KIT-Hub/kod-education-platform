@@ -80,8 +80,8 @@ internal sealed class SaveSignedFileEndpoint : IEndpoint
             streams.Add(signatureContent);
             var result = await handler.HandleAsync(
                 new SaveSignedFileCommand(
-                    form.Format,
-                    form.Packaging,
+                    form.Format!.Value,
+                    form.Packaging!.Value,
                     form.Level,
                     new FileUpload(signatureContent, signature.FileName, signature.ContentType, signature.Length),
                     uploads),

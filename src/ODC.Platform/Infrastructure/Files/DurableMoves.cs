@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace ODC.Platform.Infrastructure.Files;
 
@@ -10,8 +11,10 @@ namespace ODC.Platform.Infrastructure.Files;
 /// a synchronization of the folders it changed: on Unix the folder is opened read-only as a folder and <c>fsync</c>ed
 /// through the C library's own <c>open</c>, <c>fsync</c> and <c>close</c> (review R5-Y07 = R7-Y06: the runtime's shim
 /// <c>libSystem.Native</c> is no public interface and may change with any release), with the flags of the system and
-/// processor it runs on (<see cref="DirectoryOpenFlags"/>); on Windows nothing is needed (NTFS journals its metadata, and
-/// a folder cannot be flushed there). A folder is new the same way: its own entry is in its parent
+/// processor it runs on (<see cref="DirectoryOpenFlags"/>). On Windows — a developer's machine; the cabinet is deployed on
+/// Linux (docs/DEPLOYMENT.md) — the folders are not synchronized, and the promise is weaker (review R5-Y07): the journal of
+/// NTFS keeps a folder consistent, with the old name or the new one and never half of either, but it reaches the disk a
+/// little later, so a power failure right after a rename may still bring the old name back. A folder is new the same way: its own entry is in its parent
 /// (<see cref="CreatePrivateFolder"/>), and a whole tree written by a library that flushes nothing is made durable before
 /// it takes its place (<see cref="SyncTree"/>).
 /// </summary>
@@ -70,7 +73,8 @@ internal static class DurableMoves
 
     /// <summary>
     /// Writes every file of a folder and the entries of every folder in it to the disk (files another component wrote
-    /// without flushing them: an archive unpacked).
+    /// without flushing them: an archive unpacked, with the permissions the archive kept — a file may be read-only, review
+    /// R5-A02). Whatever cannot be written to the disk is an error.
     /// </summary>
     /// <param name="folder">The folder.</param>
     public static void SyncTree(string folder)
@@ -78,9 +82,7 @@ internal static class DurableMoves
         ArgumentException.ThrowIfNullOrEmpty(folder);
         foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
-            // Opened for writing: Windows flushes only such a handle.
-            using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.Read);
-            RandomAccess.FlushToDisk(handle);
+            SyncFile(file);
         }
 
         foreach (var inner in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories))
@@ -92,7 +94,7 @@ internal static class DurableMoves
     }
 
     /// <summary>
-    /// Writes a folder's entries (names created, renamed or removed in it) to the disk. Nothing on Windows.
+    /// Writes a folder's entries (names created, renamed or removed in it) to the disk. Nothing on Windows (see the class).
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <exception cref="IOException">When the folder cannot be opened or synchronized.</exception>
@@ -179,6 +181,56 @@ internal static class DurableMoves
         }
 
         return OperatingSystem.IsFreeBSD() ? 0x20000 | 0x100000 : 0;
+    }
+
+    /// <summary>
+    /// Writes a file's content to the disk, read-only or not (review R5-A02: a read-only file ended a restore at its last
+    /// step). Windows flushes only a handle opened for writing, so the file's read-only attribute is taken away for the
+    /// moment and given back.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <exception cref="IOException">When the content cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">When the file cannot be opened at all.</exception>
+    private static void SyncFile(string file)
+    {
+        var attributes = OperatingSystem.IsWindows() ? File.GetAttributes(file) : default;
+        var readOnly = attributes.HasFlag(FileAttributes.ReadOnly);
+        if (readOnly)
+        {
+            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+        }
+
+        try
+        {
+            using var handle = OpenToFlush(file);
+            RandomAccess.FlushToDisk(handle);
+        }
+        finally
+        {
+            if (readOnly)
+            {
+                File.SetAttributes(file, attributes);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens a file to flush it: for writing, the stronger request (a mounted share may take the flush of a descriptor
+    /// opened for reading for nothing), and on Unix for reading where the file's permissions refuse it — <c>fsync</c>
+    /// writes the file there whatever the descriptor was opened for.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The open file.</returns>
+    private static SafeFileHandle OpenToFlush(string file)
+    {
+        try
+        {
+            return File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.Read);
+        }
+        catch (UnauthorizedAccessException) when (!OperatingSystem.IsWindows())
+        {
+            return File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
     }
 
     /// <summary>

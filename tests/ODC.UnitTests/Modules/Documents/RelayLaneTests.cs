@@ -19,7 +19,8 @@ namespace ODC.UnitTests.Modules.Documents;
 /// The lane of the signing relay (review R3-X03): the exchanges the whole server holds in memory at once are bounded by
 /// <c>Signing:ProxyConcurrentRequests</c>, a request that gets no turn within the wait is refused, and a turn is given
 /// back once. Review R4-Y02 (= R3-Y01): one person holds at most <c>Signing:ProxyConcurrentRequestsPerPerson</c> turns and
-/// is refused at once beyond it while another person still gets one, the busiest person is known for the log, an answer
+/// is refused at once beyond it while another person still gets one, and all people together at most
+/// <c>Signing:ProxyExtraRequests</c> turns beyond their first one each, the busiest person is known for the log, an answer
 /// a browser does not read within <c>Signing:ProxyWriteTimeoutSeconds</c> ends the connection and gives the turn back,
 /// and an answer to a <c>GET</c> is smaller. Review R4-Z01: a body is read before the request takes a turn, within
 /// <c>Signing:ProxyReadTimeoutSeconds</c>, its place counted in the person's share, and all bodies within the memory of
@@ -41,7 +42,7 @@ public sealed class RelayLaneTests
     [Fact]
     public async Task No_more_exchanges_than_the_turns_are_under_way_and_a_late_one_is_refused_after_its_wait()
     {
-        using var lane = new RelayLane(2, 2, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(2, 2, TimeSpan.FromMilliseconds(200));
         var first = (await EnterAsync(lane, "a", Token)).Turn;
         var second = (await EnterAsync(lane, "b", Token)).Turn;
         Assert.NotNull(first);
@@ -73,7 +74,7 @@ public sealed class RelayLaneTests
     public async Task One_person_holds_no_more_than_their_share_and_another_person_still_gets_a_turn()
     {
         // Review R4-Y02: one account's slow exchanges held every turn, so nobody else could sign.
-        using var lane = new RelayLane(4, 2, TimeSpan.FromSeconds(30));
+        var lane = new RelayLane(4, 2, TimeSpan.FromSeconds(30));
         using var first = (await EnterAsync(lane, "greedy", Token)).Turn;
         using var second = (await EnterAsync(lane, "greedy", Token)).Turn;
         Assert.NotNull(first);
@@ -101,9 +102,85 @@ public sealed class RelayLaneTests
     }
 
     [Fact]
+    public async Task A_few_people_with_whole_shares_leave_turns_to_everybody_else()
+    {
+        // Review R4-Y02: four accounts with a slow provider, each within its share of four, held all sixteen turns. With
+        // the default settings the turns beyond people's first ones are at most a quarter, so twelve people are needed.
+        var lane = new RelayLane(Options.Create(new SigningOptions()), TimeProvider.System);
+        List<Task<(RelayLane.Place? Turn, bool OverShare)>> greedy = [];
+        foreach (var person in new[] { "a", "b", "c", "d" })
+        {
+            greedy.AddRange(Enumerable.Range(0, 4).Select(_ => EnterAsync(lane, person, Token)));
+        }
+
+        // Four first turns and the four extra ones; the others wait though eight turns are free.
+        Assert.Equal(8, greedy.Count(static t => t.IsCompleted));
+        Assert.Equal(8, lane.Free);
+
+        // Eight more people are served at once.
+        for (var index = 0; index < 8; index++)
+        {
+            var other = EnterAsync(lane, $"other{index}", Token);
+            Assert.True(other.IsCompleted);
+            Assert.NotNull((await other).Turn);
+        }
+
+        Assert.Equal(0, lane.Free);
+        foreach (var entering in greedy)
+        {
+            (await entering).Turn?.Dispose();
+        }
+
+        Assert.Equal(8, lane.Free);
+    }
+
+    [Fact]
+    public async Task A_turn_given_back_goes_to_a_person_without_one_before_anybodys_second()
+    {
+        var lane = new RelayLane(2, 2, TimeSpan.FromSeconds(30), extra: 1);
+        var first = (await EnterAsync(lane, "greedy", Token)).Turn!;
+        var second = (await EnterAsync(lane, "other", Token)).Turn!;
+        var further = EnterAsync(lane, "greedy", Token);
+        var later = EnterAsync(lane, "late", Token);
+
+        // The one who came later holds none yet, so the turn is theirs.
+        second.Dispose();
+        using var late = (await later).Turn;
+        Assert.NotNull(late);
+        Assert.False(further.IsCompleted);
+
+        // The person's own turn given back serves their waiting request.
+        first.Dispose();
+        var served = (await further).Turn;
+        Assert.NotNull(served);
+        Assert.Equal((0, 1), (lane.Free, lane.HeldBy("greedy")));
+        served.Dispose();
+        Assert.Equal(1, lane.Free);
+    }
+
+    [Fact]
+    public async Task A_person_gets_no_second_turn_while_the_extra_ones_are_taken()
+    {
+        var lane = new RelayLane(4, 4, TimeSpan.FromMilliseconds(200), extra: 1);
+        using var first = (await EnterAsync(lane, "a", Token)).Turn;
+        using var extra = (await EnterAsync(lane, "a", Token)).Turn;
+        Assert.NotNull(extra);
+
+        var refused = await EnterAsync(lane, "a", Token);
+        Assert.Null(refused.Turn);
+        Assert.False(refused.OverShare);
+        Assert.Equal((2, 2), (lane.Free, lane.HeldBy("a")));
+
+        // With one given back the next one is served again.
+        extra.Dispose();
+        using var again = (await EnterAsync(lane, "a", Token)).Turn;
+        Assert.NotNull(again);
+    }
+
+    [Fact]
     public async Task A_request_cancelled_while_it_waits_gives_its_place_in_the_share_back()
     {
-        using var lane = new RelayLane(1, 2, TimeSpan.FromSeconds(30));
+        var lane = new RelayLane(1, 2, TimeSpan.FromSeconds(30));
         using var held = (await EnterAsync(lane, "a", Token)).Turn;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var waiting = EnterAsync(lane, "b", cancel.Token);
@@ -113,12 +190,16 @@ public sealed class RelayLaneTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         Assert.Equal(0, lane.HeldBy("b"));
         Assert.Equal(("a", 1), lane.Busiest());
+
+        // It left the line: the turn given back is free.
+        held!.Dispose();
+        Assert.Equal(1, lane.Free);
     }
 
     [Fact]
     public void The_lane_takes_its_size_and_share_from_the_settings_and_waits_briefly()
     {
-        using var lane = new RelayLane(Options.Create(new SigningOptions { ProxyConcurrentRequests = 3 }), TimeProvider.System);
+        var lane = new RelayLane(Options.Create(new SigningOptions { ProxyConcurrentRequests = 3 }), TimeProvider.System);
 
         Assert.Equal(3, lane.Free);
         Assert.Equal(16, new SigningOptions().ProxyConcurrentRequests);
@@ -157,6 +238,20 @@ public sealed class RelayLaneTests
     }
 
     [Theory]
+    [InlineData(null, 1, true)]
+    [InlineData(0, 1, true)]
+    [InlineData(1, 1, false)]
+    [InlineData(-1, 16, false)]
+    [InlineData(15, 16, true)]
+    [InlineData(16, 16, false)]
+    public void The_turns_beyond_peoples_first_ones_are_validated_and_below_the_lane(int? extra, int turns, bool valid)
+    {
+        var options = new SigningOptions { ProxyConcurrentRequests = turns, ProxyConcurrentRequestsPerPerson = 1, ProxyExtraRequests = extra };
+
+        Assert.Equal(valid, IsValid(options));
+    }
+
+    [Theory]
     [InlineData(4, false)]
     [InlineData(5, true)]
     [InlineData(300, true)]
@@ -185,7 +280,7 @@ public sealed class RelayLaneTests
     {
         // Review R4-Z01: the body was read while the request held a turn, with no deadline, so a few accounts trickling
         // bodies kept everyone from signing. Here the only turn stays free while the body is awaited.
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var (context, _) = Request(HttpMethods.Post, new MemoryStream());
         context.Request.Body = new StallingStream();
         var provider = new AnsweringFactory([1]);
@@ -212,7 +307,7 @@ public sealed class RelayLaneTests
     [Fact]
     public async Task A_browser_that_leaves_while_it_sends_its_body_gives_the_place_back()
     {
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var (context, lifetime) = Request(HttpMethods.Post, new MemoryStream());
         lifetime.RequestAborted = leaving.Token;
@@ -229,7 +324,7 @@ public sealed class RelayLaneTests
     public async Task The_bodies_of_all_requests_share_one_memory_and_a_small_message_always_fits()
     {
         // Review R4-Z01: bodies read before a turn would otherwise hold as much memory as there are people sending them.
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var provider = new AnsweringFactory([1]);
         using (var large = lane.Join("large"))
         {
@@ -259,7 +354,7 @@ public sealed class RelayLaneTests
     [Fact]
     public async Task A_body_over_the_limit_is_refused_and_one_at_the_limit_is_sent_whole()
     {
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var provider = new AnsweringFactory([1]);
         foreach (var (length, status) in new[] { (10_000_000, StatusCodes.Status200OK), (10_000_004, StatusCodes.Status413PayloadTooLarge) })
         {
@@ -278,7 +373,7 @@ public sealed class RelayLaneTests
     {
         // Review R4-Z04: a busy lane wrote a warning for every refused request, some hundreds a minute.
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200), clock);
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200), clock);
         var log = new RecordingLogger<RelayLaneTests>();
         var (context, _) = Request(HttpMethods.Get, new MemoryStream());
         using var held = lane.Join(EuSignProxyEndpoint.PersonOf(context));
@@ -309,7 +404,7 @@ public sealed class RelayLaneTests
     {
         // Review R4-Y02: the answer was written without a deadline, so a browser reading it slowly kept the turn (and the
         // answer in memory) for as long as it liked.
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var (context, aborted) = Request(HttpMethods.Get, new StallingStream());
 
         var relay = EuSignProxyEndpoint.RelayAsync(
@@ -332,7 +427,7 @@ public sealed class RelayLaneTests
     public async Task An_answer_to_a_lookup_is_smaller_than_one_to_a_protocol_message()
     {
         // Review R4-Y02: a GET (a certificate or a revocation list) is passed on up to 10 MB, a POST up to 20 MB.
-        using var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
+        var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var answer = new byte[10_000_001];
 
         var (lookup, _) = Request(HttpMethods.Get, new MemoryStream());

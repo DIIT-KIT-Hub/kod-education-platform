@@ -272,7 +272,7 @@ function ImportReport({ report }: ImportReportProps) {
                 )
             )}
 
-            {report.applied && report.usersToCreate > 0 && (
+            {report.applied && (report.usersToCreate > 0 || report.invitationsSent > 0) && (
                 <Alert tone="outline" icon={MailCheck}>
                     {report.invitationsSent > 0
                         ? t`Нових облікових записів: ${report.usersToCreate}. Запрошення надіслано: ${report.invitationsSent}. Користувачі активують облікові записи самі — паролі ніхто не передає.`

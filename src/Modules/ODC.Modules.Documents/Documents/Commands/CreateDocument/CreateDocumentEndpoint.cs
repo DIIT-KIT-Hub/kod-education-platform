@@ -41,9 +41,9 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
             new CreateDocumentCommand(
                 form.Title,
                 form.Description,
-                form.Kind,
+                form.Kind!.Value,
                 form.OrganizationUnitId,
-                form.SigningMode,
+                form.SigningMode!.Value,
                 form.SignerIds ?? [],
                 new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel),
                 form.Submit,

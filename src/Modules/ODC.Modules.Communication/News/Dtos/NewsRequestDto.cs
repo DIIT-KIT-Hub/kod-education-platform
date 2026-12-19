@@ -20,7 +20,7 @@ public sealed record NewsRequestDto(
     [Display(Name = "Заголовок")][Required][MaxLength(NewsArticle.TitleMaxLength)] string Title,
     [Display(Name = "Анонс")][Required][MaxLength(NewsArticle.SummaryMaxLength)] string Summary,
     [Display(Name = "Текст")][Required][MaxLength(NewsArticle.BodyMaxLength)] string Body,
-    NewsCategory Category,
+    [Display(Name = "Категорія")][Required] NewsCategory? Category,
     bool IsPinned,
     bool Publish,
     bool RemoveCover,
@@ -31,5 +31,5 @@ public sealed record NewsRequestDto(
     /// Converts the request to an application command.
     /// </summary>
     /// <returns>The command.</returns>
-    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category, IsPinned, Publish, null, RemoveCover, OrganizationId, AllowComments);
+    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category!.Value, IsPinned, Publish, null, RemoveCover, OrganizationId, AllowComments);
 }

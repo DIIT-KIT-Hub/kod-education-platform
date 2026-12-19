@@ -38,6 +38,11 @@ internal sealed class RegenerateRecoveryCodesHandler(ProfileAccount account, IId
         }
 
         var codes = await identity.GenerateRecoveryCodesAsync(user);
+        if (codes.Count == 0)
+        {
+            // Not saved after every attempt: the former codes stay, and an empty list must not pass for new ones.
+            return Error.Concurrency();
+        }
 
         // Not the request's token: the codes are replaced, a cancelled request must not leave that unaudited.
         await audit.WriteAsync(AuditActions.RecoveryCodesGenerated, user.Id, user.FullName, null, CancellationToken.None);

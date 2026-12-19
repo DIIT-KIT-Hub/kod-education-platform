@@ -80,7 +80,8 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   `Guard` would give; the framework's `AddValidation` is not used (its generator sees only the assembly that calls it).
   Every annotated field has a Ukrainian `[Display(Name = "…")]` (translated in the message: add it to a catalog), only
   annotations the filter knows (`IsSupported`) and no `ErrorMessage`; a `[Required]` value type is nullable (an
-  identifier may stay `Guid`: an empty one counts as missing) — `ApiContractTests`. A limit of a contract must fit what
+  identifier may stay `Guid`: an empty one counts as missing), so is every enum (left out, it would arrive as its first
+  value), and a length stands only on a text or a list with a count (`Applies`; review R4-A02) — `ApiContractTests`. A limit of a contract must fit what
   the server itself issues (a token's length). Optional query values
   are nullable (a non-nullable value type in `[AsParameters]` becomes required) — `PageRequest` normalizes them in
   `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier
@@ -167,6 +168,9 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
   protected by a certificate (required in production; `DataProtection:PreviousCertificates` during a rotation) or,
   elsewhere, DPAPI. Identity changes go through `UserManager` (validators, security stamp); never write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.
+  A change of the request person's own account holds only while their sign-in stands (`SignInEndedException` → 401, review
+  R1-A02): save it through `IIdentityService`, or call `AccountSaves.EnsureSignInStandsAsync` in the transaction of a
+  statement of your own.
 - Side effects after the save: domain events (notifications, mail), `IEmailOutbox` (`Enqueue` adds the message to the
   master's unit of work, so it is stored encrypted in `email_outbox` with the change; `SendAsync` stores it at once —
   either way before the request answers; sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.

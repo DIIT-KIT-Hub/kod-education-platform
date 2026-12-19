@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
 
 namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
@@ -7,4 +8,4 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// Allowed transitions: Draft/Rejected → InSigning (submit), InSigning → Draft (withdraw), Signed/Rejected → Archived.
 /// </summary>
 /// <param name="Status">The target state.</param>
-public sealed record DocumentStatusRequestDto(DocumentStatus Status);
+public sealed record DocumentStatusRequestDto([Display(Name = "Стан")][Required] DocumentStatus? Status);

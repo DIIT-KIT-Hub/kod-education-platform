@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
@@ -189,6 +190,25 @@ public sealed class SettingsValidationTests
 
         Assert.Contains(failure.Failures, static message => message.Contains(nameof(RateLimitOptions.Account), StringComparison.Ordinal));
         Assert.Equal(300, new RateLimitOptions().Api);
+    }
+
+    [Fact]
+    public void The_end_to_end_server_raises_the_limit_of_the_account_forms_by_settings_the_host_takes()
+    {
+        // Review R7-A02: every spec signs in from one address, so the limit of the account forms answered 429 to a fast
+        // run. The script names the settings by hand: a misspelt one would be ignored and the limit stay as it is.
+        var script = File.ReadAllText(Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Client", "scripts", "e2e-server.mjs"));
+        var settings = script.Split('\n')
+            .Select(static line => line.Trim().TrimEnd(','))
+            .Where(static line => line.StartsWith($"{RateLimitOptions.SectionName}__", StringComparison.Ordinal))
+            .Select(static line => line.Split(':', 2))
+            .ToDictionary(static pair => pair[0].Replace("__", ":", StringComparison.Ordinal), static string? (pair) => pair[1].Trim().Trim('"'));
+        var limits = new RateLimitOptions();
+
+        new ConfigurationBuilder().AddInMemoryCollection(settings).Build().GetSection(RateLimitOptions.SectionName).Bind(limits, static binder => binder.ErrorOnUnknownConfiguration = true);
+
+        Assert.True(limits.Account >= 600, $"The end-to-end server admits {limits.Account} requests of the account forms a minute.");
+        Validator.ValidateObject(limits, new ValidationContext(limits), validateAllProperties: true);
     }
 
     [Fact]

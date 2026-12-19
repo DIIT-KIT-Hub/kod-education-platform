@@ -122,11 +122,12 @@ name). It runs the unit and integration tests
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2) and lists
 vulnerable NuGet packages — the integration tests, the coverage gate and the package list run after failed unit tests too,
-on their builds' outcome (`!cancelled()`, review R7-X04) —, and where the samples were unpacked the client's check of the
+on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
+that failed (`!cancelled()`, review R7-X04) —, and where the samples were unpacked the client's check of the
 real signed PDFs (`pnpm vitest run src/shared/signing/pdfRealSamples.test.ts`); the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
-the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet}/*.test.mjs`), then
+the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests}/*.test.mjs`), then
 `.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch as merged — `HEAD^1` of the merge commit
 checked out, review R7-W08 —, a
 push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
@@ -138,7 +139,9 @@ migration in its database's folder and the two model snapshots, nothing else (re
 `MigrationSourceTests`), and no C# source under `src/` and no build file outside `tools/` holds what could make the compiled
 assembly or its PDB name another file than the one compiled — only harmless directives (no `#line`, no `#pragma checksum`), UTF-8, no
 `PathMap`, response file or added `<Compile>` (review R7-Z01, `compiled-sources.mjs`, like `CompiledSourceTests`; no
-record allows it); CodeQL (C# and JavaScript/TypeScript) keeps its
+record allows it), nor an interceptor (`InterceptsLocation`, or a build file that turns them on), which would replace a
+call of a released migration from another file (review R7-A01; `MigrationAssemblyTests` reads the IL of the compiled
+migrations for the same); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
@@ -419,7 +422,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   migrations and backups, `<database>_app` serves the requests (data only through default privileges, no DDL; the
   audit trail only `SELECT`/`INSERT` and `__EFMigrationsHistory` only `SELECT` — review R5-07: a forged or deleted
   migration kept the organization from the next start —, revoked in the transaction of the grants and again after
-  every migration, then checked: `RestrictOrganizationAppAsync`); `CONNECT` is revoked from `PUBLIC`. Roles get
+  every migration, then checked: `RestrictOrganizationAppAsync`, which also refuses — the organization answers 503 — an
+  application role that may create in the schema `public` (a database `pg_upgrade` brought from PostgreSQL 14 or older,
+  whose schema is the superuser's; review R2-A01) or schemas in the database (a grant of another account; review R2-A02),
+  naming the SQL that repairs it); `CONNECT` is revoked from `PUBLIC`. Every database of the cabinet is created from
+  `template0` with the encoding and locale of `template1` (`DatabaseStatement`, `ReadLocaleAsync`). Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
   administration account is made a member of both roles (to create, drop and end their connections). **The master
@@ -450,9 +457,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   revoked), so a table the owner creates later — the log the sink creates at any time — gives it nothing; what the
   role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`);
   `CREATE` on the schema `public` is taken from `PUBLIC`, or the start refuses naming the SQL when the schema is not the
-  owner's; refused too: a role that is the owner or a member of any role — the owner's, the trail's owner's,
+  owner's, and `CREATE` on the database from `PUBLIC` and the role, refused when another account's grant remains (review
+  R2-A02); refused too: a role that is the owner or a member of any role — the owner's, the trail's owner's,
   `pg_write_all_data` —, like the organizations' roles (`RefuseMembershipsAsync`, review R2-X04));
-  `PrepareLogTableAsync` revokes the log table from it again as it creates it. The operator's commands repair the role first
+  `PrepareLogTableAsync` revokes the log table from it again as it creates it, only while the role holds something (it runs
+  after the start's lock, beside another server's grants: review R4-X03). The operator's commands repair the role first
   (they run without the start), under the start's advisory lock (`DatabaseInitializer.RepairMasterRoleAsync`, review
   R4-X03: a server starting meanwhile changes the same role), and wait for a start under way; they never touch a
   master a newer version migrated (`KnownMigrations`) and grant only what their own model needs — a table they do not
@@ -462,7 +471,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the master is opened first, the database `postgres` only when the server says it does not exist — review R5-Z03 —,
   the account takes `SET` on the owner's role for the statement and gives it back; one that may not stops the start
   naming the `CREATE DATABASE` a superuser runs; review R5-N07), and a server older than PostgreSQL 16 stops the start
-  and every command (`DatabaseInitializer.ServerVersionRefusal`, review R5-N10). `Database:SeparateRole=false` or an owner's connection string without a password (or a
+  and every command (`DatabaseInitializer.ServerVersionRefusal`, review R5-N10; `MasterLocks.TakeAsync` asks it by the
+  version the server tells on connecting, before any query: PostgreSQL 13 does not know `idle_session_timeout`, review
+  R5-A01). `Database:SeparateRole=false` or an owner's connection string without a password (or a
   database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning in every environment).
   Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
   account serving the requests holding a power stops the start; every start (in every environment: a developer's
@@ -513,7 +524,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
   (`fsync` of the directory on Unix through libc's `open`/`fsync`/`close` with the system's `O_DIRECTORY` flags —
-  `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, nothing on Windows), so a crash right after it cannot lose the new name; a new private folder
+  `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, so a crash right after it cannot lose the new name; nothing on
+  Windows, a developer's machine, where the journal of NTFS keeps a folder consistent but the last rename may be lost with
+  the power); a new private folder
   is durable with its parents (`CreatePrivateFolder`) and files a library unpacked before they take their place (`SyncTree`).
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
@@ -688,7 +701,22 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   under, and `RefreshTokenStore.RebindAsync` — one conditional statement — binds the family to the account's stamp only
   from that one, and only when it is the same or the request's own changes lead to it (`AccountSaves.OwnsStamp`: every
   change of a stamp goes through `AccountSaves`); otherwise nothing is issued, no cookie changes and **never** a new
-  family begins.
+  family begins. **Two own changes at once** (review R1-A03: a new password and "sign out on other devices" of one
+  browser signed it out): the person's own change of the stamp (`IIdentityService.ChangePasswordAsync`,
+  `EndOtherSessionsAsync`) binds the family to the new stamp in its own transaction (`AccountSaves.SaveOwnAsync`,
+  `continues`), and a family already bound to the account's stamp goes on (`RebindAsync`, a renewal under way too);
+  an administrator's change binds no family, so it still ends every one.
+  **No change of one's own account outlives its sign-in** (review R1-A02: a request authenticated before "end all
+  sessions" lost its save, read the account again and wrote its new address): the handler tells `AccountSaves` which
+  family the request was authenticated with (`Authenticated`), and every save of that person's account asks in its own
+  transaction whether it stands (`EnsureSignInStandsAsync`: the family exists, the account is active and has the stamp
+  the family is bound to, or one only this request set on top; `SignInLock` says what stays locked — the family first,
+  then the activation's lock of the address, then the account), else `SignInEndedException` → 401 `unauthenticated`,
+  nothing saved. Asked by `IdentityService` (both `UpdateAsync`, the password, the authenticator, the recovery codes,
+  the step-up code before it is counted) and by the two statements that write the account past Identity: the
+  confirmation of the address (`ConfirmEmailHandler`) and of the taxpayer number (`SignerTaxNumbers.ConfirmAsync`). A
+  new save of one's own account goes through `IIdentityService` or asks itself; the language and the photo, no security
+  data, do not ask, nor do the completion of a sign-in, an unlock and an end of the sessions.
 - **One rule of addresses** (review R1-Z04 = R4-Z02): the accounts keep `EmailAddress.Normalize` (lower case, an ASCII
   mailbox, the domain in its IDNA ASCII form), and every lookup by a typed address goes through it: Identity's
   `ILookupNormalizer` is `EmailLookupNormalizer` (that rule, then NFC and upper case; what the rule refuses is
@@ -697,7 +725,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   schemas use `shared/lib/emailAddress.ts`. Every start rewrites the addresses accounts kept before the rule
   (`StoredAddresses`, after the organizations are prepared: the same mailbox, so `EmailConfirmed`, the password and the
   sessions stay; a new concurrency stamp; audited as `user.updated`; the members' copies follow) and counts in one
-  warning, never naming them, those it cannot: a mailbox outside ASCII or an address another account has.
+  warning, never naming them, those it cannot: a mailbox outside ASCII or an address another account has. Such an account neither signs in nor
+  activates, and Identity refuses every save of it (not blocked, its sessions not ended, its password not reset) until an
+  administrator changes its address on the card; the warning says so.
+  The client takes a domain of digits as it is typed, like the server (review R6-A05: the URL parser of the browser reads
+  `1234` as `0.0.4.210`).
   `Seed:AdminEmail` follows the rule too (`SettingsValidation`, review R4-Z03).
 - Sign-in throttle (`SignInHandler`, settings `Authentication:SignIn`: `SignInThrottleOptions`, validated at the
   start by `SignInSettings`). Every attempt is **reserved before the password is hashed** and a right password takes
@@ -837,7 +869,10 @@ Nobody hands out passwords. Accounts are created (UI, import, seeding of the fir
 `User.AwaitsActivation` ⇔ `PasswordHash == null`. An admin "password reset" (`IIdentityService.RemovePasswordAsync`)
 removes the password and changes the security stamp; the authenticator stays and is asked for after the reset.
 Invitations / reset notices: `AccountEmails` (`Shared/Email`), sent by the user administration slices (`UserDirectory`) when
-e-mail is configured.
+e-mail is configured. An account that awaits activation is called to it when it is unblocked — on the card
+(`SetUserStatus`) or by the import —, by the save that unblocks it (`UserDirectory.QueueActivationCall`, review R1-A01:
+the reset or the invitation of a blocked account calls to nothing, and nobody told the owner afterwards): the invitation
+when it was never activated, else the notice of the reset with its button; its wrong activation codes are forgotten.
 
 - Flow (`AccountActivationService` in `ODC.Modules.Identity/Auth/Activation/Services`, slices `StartActivation`, `VerifyActivationCode`,
   `SetActivationPassword` at `/api/v1/auth/activation`, client `features/auth/pages/ActivationPage.tsx` at `/account/activate`):
@@ -996,7 +1031,8 @@ e-mail is configured.
   that caused it; `SendAsync` saves it at once, before the request answers → the master table `email_outbox`
   (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
   `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
-  `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
+  `FOR UPDATE SKIP LOCKED` (chosen in a `MATERIALIZED` query: under `IN (SELECT … LIMIT … SKIP LOCKED)` a plan may read the
+  subquery again and claim the whole queue, review R4-A03), a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
   due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by the command it answered
   first (MailKit names it: `SmtpCommandException.Command`; review R4-X01), then its reply and enhanced status code
@@ -1012,7 +1048,9 @@ e-mail is configured.
   text) for two or more different recipients of a session — different domains for a refusal about a mailbox (5.1.x,
   5.2.x), so mistyped addresses of one organization stay their own — is the server refusing the cabinet (a relay that
   refuses outside recipients, a policy against its sender): logged as an error, its messages tried again after the
-  growing pause, the session goes on for the others (review R4-V03). A full mailbox, the mail system or network (5.3.x,
+  growing pause, the session goes on for the others (review R4-V03). Nor is a refusal for good the recipient's when the
+  server closed the session with it before the session delivered anything (review R4-A02: nothing shows whose it is, and
+  the queue died a message a minute): its message counts an attempt and is tried again. A full mailbox, the mail system or network (5.3.x,
   5.4.x) and every 4xx to a transaction whose sender was accepted are tried again after the growing pause; a failure
   of the session before the server accepted the sender — the connection, TLS, the greeting or the sign-in, `MAIL FROM`
   refused for good or for now (a 4xx there is the session's, never one message's: review R4-Y03) or a sign-in demanded
@@ -1021,11 +1059,14 @@ e-mail is configured.
   counting one (`OutboxEmail.Postpone`, which keeps the failure in their `last_error`), and the sender opens no session before then (review R4-W01) — unless the
   session already delivered a message: the server works for the cabinet then, so the message that met the failure
   counts its attempt, the session ends and the untried rest is due again at once, nothing paused (review R4-X01). That pause lives in the
-  sender's memory but the database decides (review R4-X05): every round it asks whether a message brought back by the operator
-  is due or the messages it was held for no longer wait, and goes on at once. The operator's `email resume`
-  (`EmailAdministration.ResumeAsync`, audited as `email.resumed`; a message a server is sending now — claimed, no
-  `last_error` — is left alone) makes every waiting message due now with its attempts forgotten, once the cause is
-  repaired, on every running server within 15 s. A server that closes the session (a 421, or a connection gone after any answer) never costs
+  sender's memory and ends at its time or by the operator's sign alone (reviews R4-X05, R4-A01): every round the sender
+  looks for an audit entry `email.resumed` or `email.retried` that was not there before its session
+  (`EmailAdministration.SignsSinceAsync`: the identifiers decide, never the moments, so the machines' clocks do not
+  matter); no state of the rows ends it — a message another server put off looked like one brought back. The operator's
+  `email resume` (`EmailAdministration.ResumeAsync`, always audited, also when no message waits; a message a server is
+  sending now — claimed, no `last_error` — is left alone) makes every waiting message due with its attempts forgotten,
+  once the cause is repaired: due at a moment past on every clock (`OutboxEmail.DueAtOnce`, like `email retry`; review
+  R4-A02), so every running server tries at its next round, within 15 s. A server that closes the session (a 421, or a connection gone after any answer) never costs
   the next message an attempt: it is not offered to the closed connection, and a 421 after a delivery counts none at
   all (review R4-Y03). An `Email:FromAddress` that is no plain address stops the start (`SettingsValidation`, in every
   environment: the name belongs in `Email:FromName`), and met at a delivery it holds the batch for a minute, no attempt
@@ -1033,8 +1074,9 @@ e-mail is configured.
   failure MailKit raises while the session stays connected is one message's too (review R4-Y01: an
   `SmtpUtf8AddressException` — mixed scripts, an A-label domain beside a Cyrillic mailbox — formerly paused the whole
   queue): an address it cannot write (`ParseException`, `FormatException`) or its SMTPUTF8 check refuses makes that message dead at once and the session goes on
-  (`IsUnsendable`); anything else unforeseen with the connection still up counts an attempt for that message alone,
-  ends the session and gives the untried rest back at once; only a broken connection holds the batch as above. Every
+  (`IsUnsendable`); anything else unforeseen with the connection still up counts an attempt for that message alone
+  and the session goes on once it answered a `NOOP` (review R4-Z04: it ended, so a failure that repeated cost a session a
+  message); only a broken connection holds the batch as above. Every
   address the cabinet keeps is ASCII (`EmailAddress.Normalize`: the mailbox before `@` only ASCII —
   `EmailAddress.Refusal` tells the person so —, a domain of another script kept in its IDNA ASCII form, `пошта.укр` →
   `xn--80a1acn3a.xn--j1amh`, an invalid `xn--` label refused, one mailbox to MimeKit), so no e-mail of the cabinet
@@ -1127,13 +1169,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Security invariants (do not break)
 
 - The private key and its password never leave the browser: they go only to the Web Worker
-  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). A key on a hardware token never leaves the
-  carrier: the page's IIT EndUser library (`wwwroot/lib/eusign/web/euscp.enduser.js`, 1.3.108, pinned in the manifest
-  and run with its SHA-256 as `<script integrity>`; `shared/signing/token.ts`) hands the PIN through the IIT browser
-  extension to the IIT web library on the user's computer, which signs and talks to the providers (CMP, OCSP, TSP)
-  itself, outside the relay (the owner's decision of 2026-12-11; `docs/threat-model.md`). The client starts it only
-  when the extension marked the page (else it would try the sign agent on `localhost:8083`, which the CSP refuses) and
-  drops the extension's replies posted by another window. The server receives the finished signature
+  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). Only file keys are supported: IIT licenses
+  hardware keys (tokens, smart cards) for a fee, so the cabinet ships neither code nor library files for them — do not
+  bring them back (the owner's decision of 2026-12-18; `Native/iit/README.md`, "No hardware keys"). The server receives the finished signature
   file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
   `/api/v1/eusign/proxy`, and from the file signing tool — only when the user ticks "keep a copy in the cabinet", and
   only after the wizard released the key (it releases it right after signing, before any upload, documents too) — the
@@ -1172,7 +1210,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `Signing:ProxyWriteTimeoutSeconds` (30, 5–300: `EuSignProxyEndpoint.WriteTimeout`), else the connection is ended
   and the turn given back; an answer to a `GET` (a certificate or a revocation list) is at most 10 MB, one to a
   `POST` (OCSP, TSP, CMP) 20 MB; a busy lane logs the account holding the most places and their number (review
-  R4-Y02 = R3-Y01: slow exchanges of one account held every turn), one line a minute per kind of refusal with the number
+  R4-Y02 = R3-Y01: slow exchanges of one account held every turn), and everybody's first turn comes before anybody's second: the turns
+  people hold beyond their first one are together at most `Signing:ProxyExtraRequests` (a quarter of the lane by default,
+  less than the lane; review R4-Y02 of round 10: four accounts held all sixteen, now twelve are needed), and a turn given
+  back goes to the earliest request of a person who holds none (`RelayLane.GrantTurns`); one line a minute per kind of refusal with the number
   of refused requests (`RelayLane.CountRefusal`, review R4-Z04).
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
@@ -1192,15 +1233,28 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is compared with it, never added as new, and its references count wherever the references of the file do
   (`PdfFile.EverUsed` / `LastDefinition` / `LastEntry`, reviews R3-X01, R6-Y01); a hybrid file's number free in its table and in use in
   its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
-  refused as read two ways; and nothing, in the signed version or after it, that sends pdf.js to give up the
-  cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object
-  (review R6-Z01): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
+  refused as read two ways, and a number free in the table and in use in the stream of one revision is refused when an
+  object, a trailer or an entry refers to it: pdf.js keeps the table's row (review R6-A02, `PdfFile.CheckFreedByTable`;
+  what Word writes — an older table with the free rows, the stream named by a newest section with an empty table — is
+  read as the stream says by pdf.js too, and accepted); and none of the structures **known** to send pdf.js to give up
+  the cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object,
+  in the signed version or after it
+  (reviews R6-Z01, R6-A01; found in its source, nothing proves the list complete): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
   use, object 0 is never in use, a table's subsection beginning at 1 does not begin with a free row before one in use,
   a hybrid file's `/XRefStm` names no other `/Prev` than its table, an object stream holds every number only where its
-  entry says, no object of the update stands at an offset that is an object stream's number, and a stream has neither
+  entry says, every slot of an object stream an entry names is exactly one value, also a slot no entry names
+  (`ReadSlots`), with only white space before the first, no free entry names an object stream as its next free object
+  and the number's index there as its generation (in an update: none names an object stream at all), the catalog and the
+  root of the page tree are dictionaries (`CheckCatalog`), the token pdf.js reads ahead after these two, an object stream
+  or a section is one it can read (`PdfParser.CheckReadAhead`),
+  no object of the update stands at an offset that is an object stream's number, and a stream has neither
   `/F` nor `/DP`: `PdfFile.CheckGeneration`, `CheckHeld`, `PdfUpdate.CheckReferences`, `PdfStreams.Decode`,
-  `PdfXrefSection`), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
-  signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
+  `PdfXrefSection`; and as a defence in depth for whatever else makes a viewer rebuild the file, an update holds
+  nothing a rebuilding would find beside its own objects and sections — `endobj`, `12 0 obj`, a `trailer` before `<<` or
+  after an `xref` as words, wherever they stand in its raw bytes, `/XRef` in an object that is no section:
+  `PdfUpdate.CheckNothingHidden`, linear in the update; what the **signed version** hides is not searched, since real
+  files hold such bytes (an embedded PDF, an earlier revision's objects): there only the list above protects),
+  the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
   object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
   `/DSS` and an exact copy of `/Pages`, a page only its `/Annots` (grow by new signature widgets), the information only
@@ -1351,7 +1405,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `Signing:Iit:StorePath`; on Linux `LD_LIBRARY_PATH` names the modules' folder; `tools/SampleSigner` checks the same manifest): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
   degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
-  workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker and the token page hand
+  workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker hands
   the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
   review R6-V02). Where the files come from — the browser files from the ID.GOV.UA widget, the native modules from
   IIT's archive — is recorded in `Native/iit/provenance.json` and checked by `node tools/IitProvenance/verify.mjs`
@@ -1420,8 +1474,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   stands in one (`scanReferences`, `checkAlone`; reviews R6-Y01, R6-Y04), and every trailer after the signed version
   keeps a direct integer `/Size` never below the signed version's and above every number in use (R6-Y03, as
   `PdfIncrement.TrailersKeep`); in a hybrid file the `/XRefStm`
-  decides over its table (a number the table frees and the stream places is in use: what Word writes), and only a
-  table that places a number elsewhere than its stream, or one the stream frees, is unreadable (`PdfFile.merge`); a
+  decides over its table (a number the table frees and the stream places is in use, but the file is unreadable when
+  anything refers to it: `checkFreedByTable`, R6-A02), and a
+  table that places a number elsewhere than its stream, or one the stream frees, is unreadable (`PdfFile.merge`); every
+  slot of an object stream is read (`readSlots`, R6-A01) and an update hides no object and no trailer
+  (`checkNothingHidden`), as on the server; a
   linearization's header counts in any real form (`1.`), its `/L` by its value when whole (`12345`, `12345.0`,
   `+12345`), and a `/L` that is no number or no whole number (`12345.5`) is refused, never truncated (R3-X02); no
   array is spread into a call (R6-X03: `pushEach`). Its signature dictionaries are the
@@ -1524,7 +1581,9 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
 - The audit log category filter uses the address parameter `category` (the API's `Action` prefix), not `action`; the
   trail filter uses `trail` (`platform` or an organization's code: its trail and the platform's entries about it).
 - **Record contracts**: validation attributes go on the primary constructor parameters (`[Required] string Body`), never
-  `[property: Required]`. `ApiContractTests` checks every contract.
+  `[property: Required]`. An enum of a request contract is nullable (`[Required]` where the request must name it): one left
+  out would arrive as its first value. `[MaxLength]`/`[MinLength]` only on a text or a list with a count
+  (`RequestContracts.Applies`; review R4-A02). `ApiContractTests` checks every contract.
 - **API JSON**: enums are serialized as names and numbers strictly as numbers, for endpoints, SignalR and
   the OpenAPI document alike (`ConfigureJson` in `WebServiceCollectionExtensions`); otherwise the generated types say
   `number | string`. Minimal APIs bind (and document) every public property of `[AsParameters]`/`[FromForm]` types: a

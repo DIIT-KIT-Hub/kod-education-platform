@@ -50,9 +50,8 @@ import {
     signatureKind,
     type FixedParameters,
 } from "./formats";
-import { KeyPanel, OwnerCard, type KeyKind } from "./KeyPanel";
+import { KeyPanel, OwnerCard } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
-import { TokenSigningClient } from "./token";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import { SignatureReport } from "./SignatureReport";
 import { confirmTaxNumber, TaxNumberStatementDeclined, TaxNumberStatementUnreadable } from "./taxNumberConfirmation";
@@ -132,8 +131,8 @@ interface FilesResult {
 
 /**
  * Verifies a signature the wizard just made, as Дія does before it shows the result: the worker reads it back with the
- * IIT library (also one a secure carrier made), so the page shows every signer's details and offers the protocol. A
- * failure only leaves the details out: the signature was made, and a document's was verified by the server.
+ * IIT library, so the page shows every signer's details and offers the protocol. A failure only leaves the details out:
+ * the signature was made, and a document's was verified by the server.
  * @param client The worker (it needs no key to verify).
  * @param signed The signature.
  * @param fileName The name of the signed file.
@@ -219,10 +218,6 @@ async function download(url: string): Promise<ArrayBuffer> {
 export function SigningWizard({ target, active, onBusyChange, onSigned }: SigningWizardProps) {
     const { t } = useLingui();
     const [client] = useState(() => new SigningClient());
-    // A key on a secure carrier is used through the IIT web library on the computer; the worker still checks the signed
-    // version its signature is added to.
-    const [token] = useState(() => new TokenSigningClient((...check) => client.init().then(() => client.checkPrevious(...check))));
-    const [keyKind, setKeyKind] = useState<KeyKind>("file");
     const documentMode = target.kind === "document";
     const [round, setRound] = useState(0);
     const [files, setFiles] = useState<readonly DataFile[]>([]);
@@ -332,7 +327,6 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         setOwner(null);
         setKeyRound((value) => value + 1);
         client.resetKey().catch(() => undefined);
-        token.resetKey().catch(() => undefined);
     }
 
     /**
@@ -494,9 +488,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     useEffect(
         () => () => {
             client.dispose();
-            token.dispose();
         },
-        [client, token],
+        [client],
     );
 
     /**
@@ -607,10 +600,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             // (review R2-W02); declining signs nothing.
             if (target.kind === "document" || keep) {
                 const confirming = confirmTaxNumber(
-                    (challenge) =>
-                        keyKind === "token"
-                            ? token.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)
-                            : client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
+                    (challenge) => client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
                     approveStatement,
                 );
                 if (target.kind === "document") {
@@ -629,12 +619,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 }
             }
 
-            if (keyKind === "token") {
-                signed = await token.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
-            } else {
-                await client.init();
-                signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
-            }
+            await client.init();
+            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
 
             // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
             forget();
@@ -890,11 +876,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     </ButtonLink>
                 </Alert>
             )}
-            {owner ? (
-                <OwnerCard owner={owner} onForget={forget} />
-            ) : (
-                <KeyPanel key={keyRound} client={client} token={token} kind={keyKind} onKindChange={setKeyKind} onRead={setOwner} />
-            )}
+            {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
         </div>
     );
 

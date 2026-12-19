@@ -4,7 +4,10 @@ using ODC.SharedKernel.Results;
 namespace ODC.Platform.Shared.Identity;
 
 /// <summary>
-/// Credential operations backed by ASP.NET Core Identity.
+/// Credential operations backed by ASP.NET Core Identity. A change of the request person's own account holds only while
+/// the sign-in the request was authenticated with stands (review R1-A02): when an administrator ended it meanwhile, every
+/// method but <see cref="InvalidateSessionsAsync"/> and <see cref="UnlockAsync"/> throws and saves nothing, and the API
+/// answers 401.
 /// </summary>
 public interface IIdentityService
 {
@@ -76,6 +79,17 @@ public interface IIdentityService
     Task InvalidateSessionsAsync(User user);
 
     /// <summary>
+    /// Ends every sign-in of the request person's own account but the one the request was authenticated with ("sign out on
+    /// other devices"): a new security stamp, like <see cref="InvalidateSessionsAsync"/>, with this browser's sign-in bound
+    /// to it in the same save (review R1-A03: two changes of the stamp at once from one browser signed it out).
+    /// </summary>
+    /// <param name="user">The current user (saved: unsaved changes of it are lost if the save is made again).</param>
+    /// <returns>A task that completes when the stamp is changed.</returns>
+    /// <exception cref="InvalidOperationException">The stamp could not be saved, or the sign-in of the request was ended
+    /// meanwhile (review R1-A02).</exception>
+    Task EndOtherSessionsAsync(User user);
+
+    /// <summary>
     /// Verifies a code of the user's authenticator app (step-up confirmation of sensitive actions).
     /// </summary>
     /// <param name="user">The user.</param>
@@ -87,7 +101,7 @@ public interface IIdentityService
     /// Generates a new set of recovery codes.
     /// </summary>
     /// <param name="user">The user.</param>
-    /// <returns>The recovery codes.</returns>
+    /// <returns>The recovery codes; none when they could not be saved (the former codes stay then).</returns>
     Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user);
 
     /// <summary>

@@ -51,7 +51,7 @@ describe("SignFilesPage", () => {
         expect(within(tabs).getByRole("link", { name: "Перевірити" })).toHaveAttribute("href", "/signing/verify");
         expect(screen.getByText("Що підтримується")).toBeInTheDocument();
         expect(screen.getByText(/ніколи не надсилаються на сервер/)).toBeInTheDocument();
-        expect(screen.getByText("Апаратні та хмарні ключі")).toBeInTheDocument();
+        expect(screen.getByText("Хмарні ключі")).toBeInTheDocument();
         await waitFor(() => expect(signingCommands()).toContain("init"));
     });
 });

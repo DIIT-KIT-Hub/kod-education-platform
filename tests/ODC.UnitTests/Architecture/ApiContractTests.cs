@@ -1,6 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -47,6 +52,7 @@ public sealed class ApiContractTests
         Assert.Empty(fields.Where(static f => !HasName(f.Property)).Select(Describe));
         Assert.Empty(fields.Where(static f => !f.Rules.All(RequestContracts.IsSupported)).Select(Describe));
         Assert.Empty(fields.Where(static f => HasOwnMessage(f.Property)).Select(Describe));
+        Assert.Empty(fields.Where(static f => !f.Rules.All(rule => RequestContracts.Applies(rule, f.Property.PropertyType))).Select(Describe));
     }
 
     /// <summary>
@@ -60,6 +66,28 @@ public sealed class ApiContractTests
             .Select(Describe));
 
     /// <summary>
+    /// An enum a request leaves out would arrive as its first value (review R4-A02): a document without a kind became an
+    /// order, a news without a category an announcement. Every enum of a contract an endpoint binds is nullable, with
+    /// <c>[Required]</c> where the request must name it.
+    /// </summary>
+    [Fact]
+    public void An_enum_of_a_contract_can_be_seen_to_be_missing()
+    {
+        var contracts = BoundContracts();
+
+        // The scan must see bodies, forms and filters, and the lists inside them.
+        Assert.Contains(typeof(NewsRequestDto), contracts);
+        Assert.Contains(typeof(CreateDocumentFormDto), contracts);
+        Assert.Contains(typeof(UserFilterDto), contracts);
+        Assert.Contains(typeof(PositionInputDto), contracts);
+
+        Assert.Empty(contracts
+            .SelectMany(static type => BoundArguments.Readable(type))
+            .Where(static property => property.PropertyType.IsEnum)
+            .Select(static property => $"{property.DeclaringType!.Name}.{property.Name}"));
+    }
+
+    /// <summary>
     /// The filter checks the contracts an endpoint binds, not annotations on the endpoint's own parameters: one there would
     /// hold nobody to anything.
     /// </summary>
@@ -70,6 +98,42 @@ public sealed class ApiContractTests
             .SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(static method => method.GetParameters().Any(static p => p.GetCustomAttributes<ValidationAttribute>().Any()))
             .Select(static method => $"{method.DeclaringType!.Name}.{method.Name}"));
+
+    /// <summary>
+    /// Finds the contracts the handlers of the endpoints take, with those nested in their fields and lists.
+    /// </summary>
+    /// <returns>The contracts.</returns>
+    private static HashSet<Type> BoundContracts()
+    {
+        var contracts = new HashSet<Type>();
+        var waiting = new Stack<Type>(ServerAssemblies.Types()
+            .Where(static type => typeof(IEndpoint).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false })
+            .SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .SelectMany(static method => method.GetParameters())
+            .Select(static parameter => parameter.ParameterType)
+
+            // Not from the request: a service a handler takes, and an entity a private helper of an endpoint turns into a DTO.
+            .Where(static type => !type.IsInterface && type != typeof(OrganizationContext) && !typeof(IAuditable).IsAssignableFrom(type)));
+        while (waiting.TryPop(out var type))
+        {
+            foreach (var held in type.IsArray ? [type.GetElementType()!] : type.GetGenericArguments())
+            {
+                waiting.Push(held);
+            }
+
+            if (!BoundArguments.IsContract(type) || !contracts.Add(type))
+            {
+                continue;
+            }
+
+            foreach (var property in BoundArguments.Readable(type))
+            {
+                waiting.Push(property.PropertyType);
+            }
+        }
+
+        return contracts;
+    }
 
     /// <summary>
     /// Finds the annotated fields of the server's types, the settings aside (validated at the start).

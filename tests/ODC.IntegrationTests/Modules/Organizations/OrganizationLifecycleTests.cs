@@ -161,7 +161,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             var type = (types.ValueKind == JsonValueKind.Array ? types : types.GetProperty("items")).EnumerateArray().First(static t => t.GetProperty("isOrganization").GetBoolean());
             using var refused = await admin.PostAsync(
                 "/api/v1/organization-units",
-                new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90 });
+                new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90, isActive = true });
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
             Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Code == code);
             Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE rolname = @a", owner));
@@ -835,7 +835,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     {
         using var created = await admin.PostAsync(
             "/api/v1/organization-units",
-            new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId, parentId = (Guid?)null, sortOrder });
+            new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId, parentId = (Guid?)null, sortOrder, isActive = true });
         await ApiClient.ExpectAsync(created, HttpStatusCode.Accepted);
         Assert.Equal($"/api/v1/organizations/{code}", created.Headers.Location?.OriginalString);
         return (await created.Content.ReadFromJsonAsync<CreatedIdDto>(TestContext.Current.CancellationToken))!.Id;

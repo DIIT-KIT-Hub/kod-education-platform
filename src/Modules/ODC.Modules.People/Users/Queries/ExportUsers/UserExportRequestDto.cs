@@ -14,7 +14,7 @@ namespace ODC.Modules.People.Users.Queries.ExportUsers;
 /// <param name="RoleId">The role filter.</param>
 public sealed record UserExportRequestDto(
     [Display(Name = "РНОКПП")][Required][MaxLength(32)] string TaxNumber,
-    SpreadsheetFormat Format,
+    [Display(Name = "Формат файлу")][Required] SpreadsheetFormat? Format,
     string? Search = null,
     UserStatusFilter? Status = null,
     Guid? UnitId = null,

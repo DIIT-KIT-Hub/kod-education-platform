@@ -1,4 +1,4 @@
-import { compressedDocument, helvetica, offsetsOf, pad, PdfBuilder } from "@/test/pdf";
+import { compressedDocument, helvetica, offsetsOf, pad, PdfBuilder, storedFlate, type StreamEntry } from "@/test/pdf";
 
 /**
  * The cases the two PDF readers must decide alike (review R6-Y01): the client's `shared/signing/pdfSignatures.ts` and
@@ -182,15 +182,92 @@ function lengthDocument(generation: number): PdfBuilder {
 }
 
 /**
- * A case of review R6-Z01 both readers refuse to read.
+ * A hybrid file as Word writes it (review R6-A02): a table that lists the objects in the file and frees the numbers 8 and
+ * 9, which stand in the object stream 6, then an empty table whose trailer names the older one and the cross-reference
+ * stream 7 that places them. Every viewer reads the stream before the older table, so for none of them they are free.
+ * @returns The builder, ready for a signer.
+ */
+function wordDocument(): PdfBuilder {
+    const pdf = new PdfBuilder("", " /StructTreeRoot 8 0 R", helvetica);
+    const tree = "<< /Type /StructTreeRoot /K 9 0 R >>\n";
+    const header = `8 0 9 ${tree.length} `;
+    const data = `${header}${tree}<< /Type /StructElem /S /Document /P 8 0 R >>`;
+    const objects =
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 8 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+        `4 0 obj\n<< /Length ${pay100.length} >>\nstream\n${pay100}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
+        `6 0 obj\n<< /Type /ObjStm /N 2 /First ${header.length} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+    pdf.size = 10;
+    const at = pdf.text.length + objects.length;
+    const stream = pdf.xrefStream(
+        7,
+        at,
+        new Map<number, StreamEntry>([
+            [8, [2, 6, 0]],
+            [9, [2, 6, 1]],
+        ]),
+        { plain: true },
+    );
+    pdf.revise(objects + stream, {
+        table: (start) => {
+            const rows = [...offsetsOf(objects + stream, start)].map(([, offset]) => `${pad(offset)} 00000 n \n`).join("");
+            return `xref\n0 10\n0000000008 65535 f \n${rows}0000000009 65535 f \n0000000000 65535 f \n`;
+        },
+    });
+    return pdf.revise("", { table: () => "xref\n0 0\n", trailer: ` /XRefStm ${at}` });
+}
+
+/**
+ * A document whose page takes its resources from 30, a number no entry names though the object stream 6 holds it at index
+ * 3: the form 10 ("Pay 900"), which the page's content draws once the resources are there (review R6-A01).
+ * @param generation The generation of the free row validation data write for 30, its next free object 6, or null for no
+ * row: pdf.js takes the object for the number when the generation is the index.
+ * @returns The builder, signed, with the validation data.
+ */
+function freeRowDocument(generation: number | null): PdfBuilder {
+    const pdf = compressedDocument({
+        plain: true,
+        page: " /Resources 30 0 R",
+        more: [[30, `<< ${helvetica.slice(" /Resources << ".length, -" >>".length)} /XObject << /X2 10 0 R >> >>`]],
+    });
+    const content = "/X2 Do";
+    pdf.size = 11;
+    pdf.update(
+        `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n${form40().replace("40 0 obj", "10 0 obj")}`,
+    ).sign();
+    const row = `30 1\n0000000006 ${String(generation).padStart(5, "0")} f \n`;
+    const objects = storeObjects(pdf);
+    return pdf.update(objects, {
+        table: (start) =>
+            `xref\n${[...offsetsOf(objects, start)].map(([n, offset]) => `${n} 1\n${pad(offset)} 00000 n \n`).join("")}${generation === null ? "" : row}`,
+    });
+}
+
+/**
+ * A hybrid document whose table frees numbers its cross-reference stream places, with validation data that hide
+ * "Pay 900" in the certificate (review R6-A02).
+ * @param freed The numbers and their generations.
+ * @param certificate The certificate's bytes.
+ * @param more More objects of the object stream.
+ * @returns The builder.
+ */
+const freedHybrid = (
+    freed: ReadonlyMap<number, number>,
+    certificate?: string,
+    more: readonly (readonly [number, string])[] = [],
+): PdfBuilder => compressedDocument({ plain: true, hybrid: true, freed, more }).sign().validationData("", certificate, false);
+
+/**
+ * A case of reviews R6-Z01 and R6-A01 to R6-A03 both readers refuse to read.
  * @param name What the file's name adds to the review item.
  * @param description What the file holds.
  * @param build Writes the file.
+ * @param review The review item.
  * @returns The case.
  */
-const refused = (name: string, description: string, build: () => PdfBuilder): ParityCase => ({
-    name: `r6-z01-${name}`,
-    review: "R6-Z01",
+const refused = (name: string, description: string, build: () => PdfBuilder, review = "R6-Z01"): ParityCase => ({
+    name: `${review.toLowerCase()}-${name}`,
+    review,
     description,
     client: "unreadable",
     server: "signature_unreadable",
@@ -198,14 +275,15 @@ const refused = (name: string, description: string, build: () => PdfBuilder): Pa
 });
 
 /**
- * A control of review R6-Z01 both readers accept.
+ * A control of those reviews both readers accept.
  * @param name What the file's name adds to the review item.
  * @param description What the file holds.
  * @param build Writes the file.
+ * @param review The review item.
  * @returns The case.
  */
-const accepted = (name: string, description: string, build: () => PdfBuilder): ParityCase => ({
-    ...refused(name, description, build),
+const accepted = (name: string, description: string, build: () => PdfBuilder, review = "R6-Z01"): ParityCase => ({
+    ...refused(name, description, build, review),
     client: "signed",
     server: null,
 });
@@ -377,7 +455,7 @@ export const parityCases: readonly ParityCase[] = [
             return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`);
         },
     },
-    // Every structure that sends pdf.js to rebuild the cross-reference from the text of the file, with its control.
+    // The structures known to send pdf.js to rebuild the cross-reference from the text of the file, with their controls.
     refused(
         "object-stream-generation-1",
         "the catalog in an object stream of generation 1 (the reviewer's file): pdf.js rebuilds the file and shows the Pay 900 hidden in the certificate",
@@ -386,10 +464,8 @@ export const parityCases: readonly ParityCase[] = [
     refused("object-stream-generation-1-alone", "the catalog in an object stream of generation 1, nothing hidden", () =>
         payDocument().sign().storedCatalog({ generation: 1 }),
     ),
-    accepted(
-        "object-stream-generation-0",
-        "the same file with the object stream of generation 0 (the control): no viewer searches the certificate's bytes",
-        () => payDocument().sign().storedCatalog({ certificate: hidden900 }),
+    accepted("object-stream-generation-0", "the catalog in an object stream of generation 0, nothing hidden (the control)", () =>
+        payDocument().sign().storedCatalog(),
     ),
     refused("object-zero", "validation data whose certificate is the object 0", () => {
         const pdf = payDocument().sign();
@@ -429,5 +505,169 @@ export const parityCases: readonly ParityCase[] = [
         payDocument()
             .sign()
             .storedCatalog({ container: (start) => start }),
+    ),
+    // pdf.js reads every slot of an object stream it opens, also one no entry names.
+    refused(
+        "slot",
+        "the object stream of the catalog holds an array without its end at a number no entry names (the reviewer's file): pdf.js rebuilds the file and shows the Pay 900 hidden in the certificate",
+        () =>
+            compressedDocument({ plain: true, more: [[30, "<< /A ["]] })
+                .sign()
+                .validationData("", hidden900, false),
+        "R6-A01",
+    ),
+    refused(
+        "slot-alone",
+        "the same object stream, nothing hidden",
+        () =>
+            compressedDocument({ plain: true, more: [[30, "<< /A ["]] })
+                .sign()
+                .validationData(),
+        "R6-A01",
+    ),
+    refused(
+        "slot-of-two-values",
+        "the object stream of the catalog holds two values at a number no entry names",
+        () =>
+            compressedDocument({ plain: true, more: [[30, "<< >> )"]] })
+                .sign()
+                .validationData(),
+        "R6-A01",
+    ),
+    accepted(
+        "slot-control",
+        "the object stream of the catalog holds a whole dictionary at a number no entry names (the control)",
+        () =>
+            compressedDocument({ plain: true, more: [[30, "<< /A [ ] >>"]] })
+                .sign()
+                .validationData(),
+        "R6-A01",
+    ),
+    refused(
+        "free-row",
+        "validation data that free 30, which the page names for its resources, the next free object being the object stream 6 that holds 30 at the index 3: pdf.js takes it for the number and shows Pay 900",
+        () => freeRowDocument(3),
+        "R6-A01",
+    ),
+    accepted(
+        "free-row-control",
+        "the same file without the free row (the control): 30 is no object, the page shows nothing",
+        () => freeRowDocument(null),
+        "R6-A01",
+    ),
+    // The defence in depth: whatever makes a viewer rebuild the file, the update hides nothing for it to find.
+    refused(
+        "hidden-object",
+        "validation data whose certificate hides the content 4 written again (Pay 900), nothing else amiss",
+        () => payDocument().sign().validationData("", hidden900, false),
+        "R6-A01",
+    ),
+    refused(
+        "hidden-trailer",
+        "validation data whose certificate hides a trailer",
+        () => payDocument().sign().validationData("", "\ntrailer\n<< /Root 1 0 R >>\n", false),
+        "R6-A01",
+    ),
+    refused(
+        "hidden-in-a-comment",
+        "validation data with the header of an object in a comment after their last object",
+        () => payDocument().sign().validationData("% 4 0 obj\n"),
+        "R6-A01",
+    ),
+    accepted(
+        "hidden-control",
+        "validation data whose certificate holds words that only begin like an object, its end or a trailer, and xref (the control)",
+        () => payDocument().sign().validationData("", "\n4 0 objects endobjects trailers <x> xref 10 objects"),
+        "R6-A01",
+    ),
+    // A hybrid file's table and stream: pdf.js keeps the table's entry.
+    ...[0, 1].map((generation) =>
+        refused(
+            `freed-page-tree-generation-${generation}`,
+            `a hybrid file whose table frees the page tree 2 (generation ${generation}) its stream places (the reviewer's file): pdf.js rebuilds it and shows the Pay 900 hidden in the certificate`,
+            () => freedHybrid(new Map([[2, generation]]), hidden900),
+            "R6-A02",
+        ),
+    ),
+    refused("freed-page-tree-alone", "the same hybrid file, nothing hidden", () => freedHybrid(new Map([[2, 0]])), "R6-A02"),
+    accepted(
+        "freed-control",
+        "a hybrid file whose table frees a number nothing uses (the control)",
+        () => freedHybrid(new Map([[30, 0]])),
+        "R6-A02",
+    ),
+    accepted(
+        "word",
+        "a hybrid file as Word writes it: an older table frees the numbers the newest section's stream places",
+        () => wordDocument().sign().validationData(),
+        "R6-A02",
+    ),
+    // Three rules no file held.
+    refused(
+        "held-twice",
+        "the document's object stream holds the page tree 2 a second time, with the page twice: pdf.js shows two pages",
+        () =>
+            compressedDocument({ plain: true, more: [[2, "<< /Type /Pages /Kids [3 0 R 3 0 R] /Count 2 >>"]] })
+                .sign()
+                .validationData(),
+        "R6-A03",
+    ),
+    refused(
+        "trailer-generation",
+        "a trailer of the signed version names the information 5 under generation 1",
+        () =>
+            payDocument()
+                .update("", { table: () => "xref\n0 0\n", trailer: " /Copy 5 1 R" })
+                .sign()
+                .validationData(),
+        "R6-A03",
+    ),
+    accepted(
+        "trailer-generation-control",
+        "the same trailer naming it under generation 0 (the control)",
+        () =>
+            payDocument()
+                .update("", { table: () => "xref\n0 0\n", trailer: " /Copy 5 0 R" })
+                .sign()
+                .validationData(),
+        "R6-A03",
+    ),
+    ...(
+        [
+            [
+                refused,
+                "bits-per-component",
+                "the catalog's object stream with the parameter /BPC, which pdf.js takes before /BitsPerComponent",
+                "/Filter /FlateDecode /DecodeParms << /BPC 8 >>",
+            ],
+            [
+                refused,
+                "parameters-in-an-array",
+                "the catalog's object stream with one filter but its parameters in an array, which pdf.js ignores",
+                "/Filter /FlateDecode /DecodeParms [<< /Predictor 1 >>]",
+            ],
+            [
+                refused,
+                "filter-in-an-array",
+                "the catalog's object stream with its filter in an array but not its parameters, which pdf.js ignores",
+                "/Filter [/FlateDecode] /DecodeParms << /Predictor 1 >>",
+            ],
+            [
+                accepted,
+                "parameters-control",
+                "the catalog's object stream with its filter and parameters in arrays (the control)",
+                "/Filter [/FlateDecode] /DecodeParms [<< /Predictor 1 >>]",
+            ],
+        ] as const
+    ).map(([verdict, name, description, entries]) =>
+        verdict(
+            name,
+            description,
+            () =>
+                payDocument()
+                    .sign()
+                    .storedCatalog({ entries: ` ${entries}`, encode: storedFlate }),
+            "R6-A03",
+        ),
     ),
 ];

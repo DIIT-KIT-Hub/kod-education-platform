@@ -1,14 +1,13 @@
 import { sha256Hex } from "./libraryIntegrity";
 
 /**
- * The trust list both signing paths hand to the IIT library (review R6-V02): the providers (`CAs.json`: their CA names
+ * The trust list the signing worker hands to the IIT library (review R6-V02): the providers (`CAs.json`: their CA names
  * and the OCSP, TSP and CMP servers the library contacts) and the CA certificates (`CACertificates.p7b`). Neither is
  * pinned in the bundle like the library's scripts (`libraryIntegrity.ts`): the server refreshes the list from IIT and
  * serves the one its operator approved (`TrustListStore`, `TrustDecisions`; the copy shipped with the app is only its
  * fallback), so the client checks each file against what the server says it approved — the strong entity tag of the
  * answer, which is the SHA-256 of the very bytes the server's list holds (`TrustList.ETag`) — and hands the library
- * nothing else. The worker (file keys) and the page (keys on secure carriers, `token.ts`, where the native library on
- * the computer talks to the providers' servers directly, outside the relay) read it through {@link readTrustList}.
+ * nothing else. The worker reads it through {@link readTrustList}.
  */
 
 /** The providers and the CA certificates, as checked. */

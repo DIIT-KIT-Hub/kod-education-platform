@@ -29,4 +29,7 @@
     <Using Include="ODC.UnitTests.Support" />
   </ItemGroup>
 
+  <!-- The output holds the IIT modules of ODC.Web: one it no longer ships goes from there too. -->
+  <Import Project="..\..\src\ODC.Web\IitModules.targets" />
+
 </Project>

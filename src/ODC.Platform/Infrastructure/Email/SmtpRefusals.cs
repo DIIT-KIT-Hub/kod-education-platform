@@ -14,7 +14,9 @@ namespace ODC.Platform.Infrastructure.Email;
 /// tried again later — and never holds the others (formerly a protocol code such as Postfix's <c>504 5.5.2</c> to a
 /// recipient without a full domain paused all mail for some sixteen hours). A refusal for good is judged once more
 /// against the others of its session by <see cref="SmtpEmailSender"/> (review R4-V03): the same refusal for several
-/// recipients (<see cref="SameRefusal"/>) is the server refusing the cabinet, and its messages are tried again later.
+/// recipients (<see cref="SameRefusal"/>) is the server refusing the cabinet, and its messages are tried again later; so
+/// is one with which the server closed a session that had delivered nothing (review R4-A02): it shows no more about the
+/// recipient than a refusal of the session would.
 /// </summary>
 internal static partial class SmtpRefusals
 {

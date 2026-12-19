@@ -25,14 +25,8 @@
   </ItemGroup>
 
   <!-- The IIT signing library (EUSignCP-CS, the vendor's 64-bit modules; ODC.Modules.Documents, Signing/IitLibrary): the modules of the
-       target platform go to iit/ next to the app (a runtime identifier decides, else the system that builds), where
-       Signing:Iit looks for them by default. -->
-  <PropertyGroup>
-    <IitModules Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">windows-x64</IitModules>
-    <IitModules Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux'))">linux-x64</IitModules>
-    <IitModules Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">windows-x64</IitModules>
-    <IitModules Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</IitModules>
-  </PropertyGroup>
+       target platform go to iit/ next to the app (IitModules.targets), where Signing:Iit looks for them by default. -->
+  <Import Project="IitModules.targets" />
 
   <ItemGroup>
     <None Remove="Native\**" />

@@ -176,46 +176,45 @@ public sealed class IitSignatureVerifierTests : IDisposable
     [InlineData("missing")]
     public void Modules_that_are_not_the_checked_release_are_never_loaded(string tampering)
     {
+        // Every file is written once, as the test needs it, and never opened for writing or deleted again (review R7-A04):
+        // a file just written may still be read by someone else — on Windows a virus scanner opens a new DLL at once —,
+        // and a second write or the deletion then fails with a sharing violation. What the library writes into its
+        // folder is left out: the other tests' library may be writing it now.
         var modules = Directory.CreateDirectory(Path.Combine(_folder.Path, "modules")).FullName;
-        var shipped = Path.Combine(AppContext.BaseDirectory, "iit");
-        foreach (var file in Directory.EnumerateFiles(shipped))
+        var group = IitManifest.NativeGroup;
+        Assert.NotNull(group);
+        var shipped = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "iit"))
+            .Where(f => !IitManifest.IsWrittenByLibrary(group, Path.GetFileName(f)))
+            .ToList();
+        var extension = OperatingSystem.IsWindows() ? ".dll" : ".so";
+        var other = shipped.Select(Path.GetFileName).First(f => f != IitLibrary.FileName && f!.EndsWith(extension, StringComparison.Ordinal))!;
+        foreach (var file in shipped)
         {
-            File.Copy(file, Path.Combine(modules, Path.GetFileName(file)));
+            var name = Path.GetFileName(file);
+            if (name != other || tampering == "added")
+            {
+                File.Copy(file, Path.Combine(modules, name));
+            }
+            else if (tampering == "changed")
+            {
+                var bytes = File.ReadAllBytes(file);
+                bytes[^1] ^= 0x01;
+                File.WriteAllBytes(Path.Combine(modules, name), bytes);
+            }
         }
 
-        var other = Directory.EnumerateFiles(modules).Select(Path.GetFileName).First(static f => f != IitLibrary.FileName && f!.EndsWith(OperatingSystem.IsWindows() ? ".dll" : ".so", StringComparison.Ordinal))!;
-        var named = tampering switch
+        var named = other;
+        if (tampering == "added")
         {
-            "changed" => Change(Path.Combine(modules, other)),
-            "added" => Add(Path.Combine(modules, "extra" + Path.GetExtension(other))),
-            _ => Remove(Path.Combine(modules, other)),
-        };
+            named = "extra" + extension;
+            File.WriteAllBytes(Path.Combine(modules, named), [0x7F, 0x45, 0x4C, 0x46]);
+        }
 
         var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = modules }).State();
 
         Assert.False(ready);
         Assert.Contains("not the checked release", detail, StringComparison.Ordinal);
         Assert.Contains(named, detail, StringComparison.Ordinal);
-
-        static string Change(string path)
-        {
-            var bytes = File.ReadAllBytes(path);
-            bytes[^1] ^= 0x01;
-            File.WriteAllBytes(path, bytes);
-            return Path.GetFileName(path);
-        }
-
-        static string Add(string path)
-        {
-            File.WriteAllBytes(path, [0x7F, 0x45, 0x4C, 0x46]);
-            return Path.GetFileName(path);
-        }
-
-        static string Remove(string path)
-        {
-            File.Delete(path);
-            return Path.GetFileName(path);
-        }
     }
 
     [Fact]

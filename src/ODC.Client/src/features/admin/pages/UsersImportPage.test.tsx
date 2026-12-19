@@ -138,6 +138,16 @@ describe("UsersImportPage", () => {
         expect(await screen.findByText(/Надсилання листів не налаштовано: повідомте користувачів/)).toBeInTheDocument();
     });
 
+    it("tells of the owners called to the activation when the import only unblocked their accounts (review R1-A01)", async () => {
+        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, usersToCreate: 0, invitationsSent: 2 }));
+        const page = renderImport();
+
+        pick(sheet);
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(await screen.findByText(/Запрошення надіслано: 2\./)).toBeInTheDocument();
+    });
+
     it("refuses a file over 5 MB", async () => {
         renderImport();
         const big = new File(["x"], "big.xlsx");

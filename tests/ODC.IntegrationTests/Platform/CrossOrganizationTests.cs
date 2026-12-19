@@ -235,7 +235,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         using var created = await admin.PostAsync(
             "/o/FUND/api/v1/organization-units",
-            new { code, name = "Відділ аудиту", shortName = (string?)null, typeId = division.GetProperty("id").GetGuid(), parentId = fund.GetProperty("id").GetGuid(), sortOrder = 9 });
+            new { code, name = "Відділ аудиту", shortName = (string?)null, typeId = division.GetProperty("id").GetGuid(), parentId = fund.GetProperty("id").GetGuid(), sortOrder = 9, isActive = true });
         await ApiClient.ExpectAsync(created, HttpStatusCode.Created);
 
         var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?Search={Uri.EscapeDataString(code)}&PageSize=20");

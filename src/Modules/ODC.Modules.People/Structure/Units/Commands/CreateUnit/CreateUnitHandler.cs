@@ -53,7 +53,7 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
         {
             var unit = new OrganizationUnit(data.Code, data.Name, data.TypeId, data.ParentId);
             unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);
-            unit.SetActive(data.IsActive);
+            unit.SetActive(data.IsActive!.Value);
             db.OrganizationUnits.Add(unit);
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Створено {unit.Code} «{unit.Name}»");
             await db.SaveChangesAsync(cancellationToken);

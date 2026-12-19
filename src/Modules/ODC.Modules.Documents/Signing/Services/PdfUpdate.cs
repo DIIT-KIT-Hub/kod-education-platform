@@ -36,9 +36,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// knows the linearization is stale and reads the file from its end, as the check does.
 /// </para>
 /// <para>
-/// Nothing in the update may send a viewer to rebuild the cross-reference from the text of the file (review R6-Z01): a
-/// reference to an object in use names its generation, an object stream has generation 0, and an object of the update
-/// stands at no offset that is the number of an object stream (pdf.js compares the two).
+/// The update may hold none of the structures known to send a viewer to rebuild the cross-reference from the text of the
+/// file (review R6-Z01): a reference to an object in use names its generation, an object stream has generation 0 and its
+/// number is not used again, and the number of an object stream is neither the offset of an object of the update nor the
+/// next free object of a free entry (pdf.js compares these numbers alone; review R6-A01). And whatever else might make a
+/// viewer rebuild it, the update's bytes hold nothing a rebuilding would find beside the objects checked here
+/// (<see cref="CheckNothingHidden"/>).
 /// </para>
 /// <para>
 /// The update may have at most <see cref="PdfLimits.MaxRevisions"/> revisions (review R3-W02), and the entries it keeps
@@ -58,6 +61,11 @@ internal sealed class PdfUpdate
     /// The newest definition of every number the update defines.
     /// </summary>
     private readonly Dictionary<int, PdfObject> _newest = [];
+
+    /// <summary>
+    /// The numbers of the object streams of the revisions read so far.
+    /// </summary>
+    private readonly HashSet<int> _containers = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfUpdate"/> class.
@@ -137,6 +145,7 @@ internal sealed class PdfUpdate
                 }
 
                 lastStartxref = at;
+                revision.Startxref = at;
                 revision.End = parser.Position;
                 update.Close(revision, before, state, budget);
                 revision = new Revision { Start = parser.Position };
@@ -171,6 +180,7 @@ internal sealed class PdfUpdate
         }
 
         CheckViewersStartxref(pdf, from, end, lastStartxref, budget);
+        CheckNothingHidden(pdf, from, end, update.Revisions, budget);
         return update;
     }
 
@@ -316,6 +326,172 @@ internal sealed class PdfUpdate
     }
 
     /// <summary>
+    /// Refuses an update whose bytes hold what a viewer that rebuilds the cross-reference from the text of the file would
+    /// take for an object or a trailer beside the ones read here (reviews R6-A01, R6-A02): a defence in depth for the
+    /// whole class. Every such attack hid <c>4 0 obj</c> in a stream of the update (the bytes of a certificate) and found
+    /// one more structure that makes pdf.js rebuild. So wherever it stands — in a stream's data as they stand in the file,
+    /// a string, a name, a comment — the update holds none of these but where its own objects and sections stand
+    /// (<see cref="StructureOf"/>):
+    /// <list type="bullet">
+    /// <item><c>endobj</c> and <c>12 0 obj</c> as words, alternatives of the expression pdf.js 6.5 looks for while it
+    /// rebuilds, <c>\b(endobj|\d+\s+\d+\s+obj|xref|trailer\s*&lt;&lt;)\b</c>;</item>
+    /// <item><c>trailer</c> before <c>&lt;&lt;</c>, and any <c>trailer</c> after an <c>xref</c>. An <c>xref</c> alone is
+    /// let through: it only makes pdf.js look for the next <c>trailer</c>, which is the update's own, and four bytes do
+    /// occur by chance — once in some four billion bytes of random data, so in one of a few thousand large revocation
+    /// lists, which every later signature would meet;</item>
+    /// <item><c>/XRef</c> in an object that is no cross-reference stream of the update.</item>
+    /// </list>
+    /// In compressed or DER data <c>12 0 obj</c>, the likeliest of these, occurs by chance about four times in 10^14 bytes.
+    /// The time is linear in the update: no byte is looked at more than a few times.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="from">Where the update starts.</param>
+    /// <param name="end">Where the part read ends.</param>
+    /// <param name="revisions">The revisions read.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private static void CheckNothingHidden(byte[] pdf, int from, int end, List<Revision> revisions, PdfBudget budget)
+    {
+        var own = StructureOf(pdf, revisions, budget);
+        var part = pdf.AsSpan(0, end);
+        var table = false;
+        for (var at = from; at < end; at++)
+        {
+            if ((at & 0xffff) == 0)
+            {
+                budget.Bytes(0x10000);
+            }
+
+            var hidden = false;
+            if (part[at] == 'o' && part[at..].StartsWith("obj"u8) && !IsWord(pdf, at + 3))
+            {
+                var closes = at - 3 >= from && part[(at - 3)..].StartsWith("endobj"u8) && !IsWord(pdf, at - 4);
+                var start = closes ? at - 3 : HeaderBefore(pdf, at);
+                hidden = start >= 0 && !own.Contains(start);
+            }
+            else if (part[at] == 'x' && part[at..].StartsWith("xref"u8))
+            {
+                table |= !own.Contains(at);
+            }
+            else if (part[at] == 't' && part[at..].StartsWith("trailer"u8) && !own.Contains(at))
+            {
+                var next = at + "trailer".Length;
+                while (IsSpace(pdf, next))
+                {
+                    next++;
+                }
+
+                hidden = table || (next < end && part[next..].StartsWith("<<"u8));
+            }
+
+            if (hidden)
+            {
+                throw PdfStructureException.Malformed("The update hides what a viewer searching the text of the file takes for an object or a trailer.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Where the objects and sections of an update stand: the offsets of their headers, of <c>endobj</c>, <c>xref</c> (also
+    /// the one in <c>startxref</c>) and <c>trailer</c>. An object that holds <c>/XRef</c> as pdf.js looks for it
+    /// (<c>/XRefStm</c> is another name) without being the cross-reference stream of its revision is refused: a rebuilding
+    /// would read it as one.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="revisions">The revisions of the update.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The offsets.</returns>
+    private static HashSet<int> StructureOf(byte[] pdf, List<Revision> revisions, PdfBudget budget)
+    {
+        var own = new HashSet<int>();
+        foreach (var revision in revisions)
+        {
+            var section = revision.Section!;
+            own.Add(revision.Startxref + "start".Length);
+            if (section.StreamNumber < 0)
+            {
+                own.Add(section.Offset);
+                own.Add(section.TrailerOffset);
+            }
+
+            foreach (var found in revision.Objects)
+            {
+                budget.Step();
+                if (found.Container >= 0)
+                {
+                    continue;
+                }
+
+                own.Add(found.Offset);
+                own.Add(found.End - "endobj".Length);
+                if (found.Number == section.StreamNumber)
+                {
+                    continue;
+                }
+
+                budget.Bytes(found.End - found.Offset);
+                var rest = pdf.AsSpan(found.Offset, found.End - found.Offset);
+                for (var at = rest.IndexOf("/XRef"u8); at >= 0; at = rest.IndexOf("/XRef"u8))
+                {
+                    rest = rest[(at + "/XRef".Length)..];
+                    if (!rest.IsEmpty && rest[0] < 0x40)
+                    {
+                        throw PdfStructureException.Malformed("An object of the update holds /XRef: a viewer may read it as a cross-reference.");
+                    }
+                }
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>
+    /// Where the header <c>12 0 obj</c> whose keyword stands at a position begins, as the expression
+    /// <c>\b\d+\s+\d+\s+obj</c> finds it. The bytes gone over hold no keyword, so looking back from every one of them
+    /// takes time linear in the file.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="keyword">Where <c>obj</c> stands.</param>
+    /// <returns>The offset of its first digit, or -1 when the keyword ends no such header.</returns>
+    private static int HeaderBefore(byte[] pdf, int keyword)
+    {
+        var at = keyword;
+        for (var part = 0; part < 4; part++)
+        {
+            var from = at;
+            while (part % 2 == 0 ? IsSpace(pdf, at - 1) : at > 0 && char.IsAsciiDigit((char)pdf[at - 1]))
+            {
+                at--;
+            }
+
+            if (at == from)
+            {
+                return -1;
+            }
+        }
+
+        return IsWord(pdf, at - 1) ? -1 : at;
+    }
+
+    /// <summary>
+    /// Tells whether a byte of the file is a word character of a regular expression: a letter, a digit or <c>_</c>.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="at">The position, perhaps outside the file.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsWord(byte[] pdf, int at)
+        => at >= 0 && at < pdf.Length && (char.IsAsciiLetterOrDigit((char)pdf[at]) || pdf[at] == '_');
+
+    /// <summary>
+    /// Tells whether a byte of the file is white space of a regular expression: tab to carriage return, space, no-break
+    /// space.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="at">The position, perhaps outside the file.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsSpace(byte[] pdf, int at)
+        => at >= 0 && at < pdf.Length && pdf[at] is (>= 9 and <= 13) or 0x20 or 0xa0;
+
+    /// <summary>
     /// Moves past white space.
     /// </summary>
     /// <param name="pdf">The file.</param>
@@ -349,7 +525,7 @@ internal sealed class PdfUpdate
     /// <param name="before">The signed version.</param>
     /// <param name="state">The entries of the update up to this revision.</param>
     /// <param name="budget">The budget of the check.</param>
-    private static void CheckReferences(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state, PdfBudget budget)
+    private void CheckReferences(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state, PdfBudget budget)
     {
         PdfXrefEntry? Current(int number) => state.TryGetValue(number, out var entry) ? entry : before.Entry(number);
         foreach (var value in revision.Objects.Select(static o => o.Value).Append(revision.Section!.Trailer))
@@ -361,13 +537,12 @@ internal sealed class PdfUpdate
             }
         }
 
-        // An object stream among the objects an offset may name: one of the update (of the signed version, one its
-        // entries name as a container).
-        var containers = revision.Objects.Where(static o => o.Container >= 0).Select(static o => o.Container).ToHashSet();
+        // An object stream among the objects an offset may name: one of the update up to this revision (of the signed
+        // version, one its entries name as a container).
         foreach (var found in revision.Objects)
         {
             budget.Step();
-            if (found.Container < 0 && (containers.Contains(found.Offset) || before.IsContainer(found.Offset)))
+            if (found.Container < 0 && (_containers.Contains(found.Offset) || before.IsContainer(found.Offset)))
             {
                 throw PdfStructureException.Malformed("An object of the update stands at the number of an object stream.");
             }
@@ -399,6 +574,11 @@ internal sealed class PdfUpdate
                 throw PdfStructureException.Malformed("A revision defines an object twice.");
             }
 
+            if (_containers.Contains(found.Number))
+            {
+                throw PdfStructureException.Malformed("The update uses the number of one of its object streams again.");
+            }
+
             // Every object stands in the section where it is (the cross-reference stream may leave itself out).
             var listed = revision.Entries.TryGetValue(found.Number, out var entry);
             if (listed ? !Names(entry, found) : found.Number != section.StreamNumber || found.Container >= 0)
@@ -422,6 +602,12 @@ internal sealed class PdfUpdate
             if (defined.ContainsKey(number))
             {
                 continue;
+            }
+
+            if (entry is { InUse: false, Value: > 0 } && (_containers.Contains(entry.Value) || before.IsContainer(entry.Value)))
+            {
+                // pdf.js may take an object that stream holds for the number, though its entry is free (review R6-A01).
+                throw PdfStructureException.Malformed("A free entry of the update names an object stream as the next free object.");
             }
 
             var current = state.TryGetValue(number, out var earlier) ? earlier : before.Entry(number);
@@ -452,6 +638,7 @@ internal sealed class PdfUpdate
 
         revision.Entries.Clear();
         revision.Entries.TrimExcess();
+        _containers.UnionWith(revision.Objects.Where(static o => o.Container >= 0).Select(static o => o.Container));
         CheckReferences(revision, before, state, budget);
 
         foreach (var found in revision.Objects)
@@ -469,6 +656,9 @@ internal sealed class PdfUpdate
     {
         /// <summary>Gets the first byte of the revision.</summary>
         public required int Start { get; init; }
+
+        /// <summary>Gets or sets where its keyword <c>startxref</c> stands.</summary>
+        public int Startxref { get; set; } = -1;
 
         /// <summary>Gets or sets the byte after its <c>startxref</c>.</summary>
         public int End { get; set; }

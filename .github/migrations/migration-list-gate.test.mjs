@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildFileProblems, kindOf, refusedDirectives, sourceProblems } from "./compiled-sources.mjs";
+import { buildFileProblems, kindOf, namesInterceptor, refusedDirectives, sourceProblems } from "./compiled-sources.mjs";
 import { brokenContexts, changedMigrations, entriesOf, expectedFiles, judge, layoutProblems, listHash, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
 
 /** The gate's script. */
@@ -224,10 +224,53 @@ describe("the rules", () => {
         assert.deepEqual(buildFileProblems("<Project>\n  <Import Project=\"../../ODC.Server.props\" />\n  <Exec Command=\"pnpm build\" />\n  <InternalsVisibleTo Include=\"x\" />\n</Project>"), []);
     });
 
+    it("finds the attribute of an interceptor however its name is written (review R7-A01)", () => {
+        // Every form the compiler reads as the same identifier.
+        const named = [
+            "[System.Runtime.CompilerServices.InterceptsLocation(1, \"x\")]", "[InterceptsLocationAttribute(1, \"x\")]", "[@InterceptsLocation(1, \"x\")]",
+            "[\\u0049nterceptsLocation(1, \"x\")]", "[Intercepts\\U0000004Cocation(1, \"x\")]", "[Intercepts\\u004cocation(1, \"x\")]",
+            "[Intercepts\u200DLocation(1, \"x\")]", "[Intercepts\u00ADLocation(1, \"x\")]", "[Intercepts\\u200DLocation(1, \"x\")]", "[Inter\\U0000200Cce\\u0070tsLocation(1, \"x\")]",
+            "global using Other = System.Runtime.CompilerServices.InterceptsLocationAttribute;",
+            "namespace System.Runtime.CompilerServices { sealed class InterceptsLocationAttribute(int version, string data) : Attribute; }",
+        ];
+        for (const source of named) {
+            assert.equal(namesInterceptor(`class A { }\n${source}\n`), true, JSON.stringify(source));
+        }
+
+        // EF Core's interceptors are none, and a malformed or far escape stays text.
+        for (const source of ["class AuditInterceptor : SaveChangesInterceptor { }", "var a = \"\\u00\" + \"\\UFFFFFFFF\";", "// intercepts a location"]) {
+            assert.equal(namesInterceptor(source), false, source);
+        }
+    });
+
+    it("refuses build files that turn interceptors on or reach a build file this check does not read (review R7-A01)", () => {
+        const refused = [
+            "<InterceptorsNamespaces>$(InterceptorsNamespaces);ODC.Web</InterceptorsNamespaces>", "<interceptorspreviewnamespaces>ODC.Web</interceptorspreviewnamespaces>",
+            "<Features>$(Features);$(Hidden)=ODC.Web</Features>", "<Exec Command=\"dotnet build -p:InterceptorsNamespaces=ODC.Web\" />",
+            "<Output TaskParameter=\"Value\" PropertyName=\"Interceptors$(Nothing)Namespaces\" />", "<Output TaskParameter=\"Value\" PropertyName=\"&#x49;nterceptorsNamespaces\" />",
+            "<Output TaskParameter=\"Value\" PropertyName=\"&#0000073;nterceptorsNamespaces\" />", "<Output TaskParameter=\"Lines\" ItemName=\"Compile\" />",
+            "<CustomAfterMicrosoftCommonTargets>x.xml</CustomAfterMicrosoftCommonTargets>", "<DirectoryBuildTargetsPath>x.xml</DirectoryBuildTargetsPath>", "<AfterMicrosoftNETSdkTargets>x.xml</AfterMicrosoftNETSdkTargets>",
+            "<CscToolPath>x</CscToolPath>", "<RoslynTargetsPath>x</RoslynTargetsPath>", "<MSBuildProjectExtensionsPath>x</MSBuildProjectExtensionsPath>", "<MSBuild Projects=\"x.xml\" />",
+            "<Sdk Name=\"Other.Sdk\" />", "<Import Project=\"a.props\" Sdk=\"Other.Sdk\" />", "<Import Project=\"a.props\" Condition=\"'a' > 'b'\" Sdk='Other.Sdk' />",
+            "<Import Project=\"../../tools/Hidden/a.targets\" />", "<Import Project=\"..\\..\\Tools\\a.props\" />", "<Import Project=\"$(Folder)/a.props\" />", "<Import Project=\"/elsewhere/a.props\" />",
+            "<Import Project=\"C:\\elsewhere\\a.props\" />", "<Import Project=\"%74ools/a.props\" />", "<Import Project=\"&#116;ools/a.props\" />",
+            "<Import Condition='&apos;a&apos; != &apos; Project=\"a.props\"&apos;' Project=\"x.xml\" />",
+        ];
+        for (const text of refused) {
+            assert.ok(buildFileProblems(`<Project>\n  ${text}\n</Project>`).length > 0, text);
+        }
+
+        assert.ok(buildFileProblems("<Project Sdk=\"Microsoft.NET.Sdk;Other.Sdk/1.0\" />").length > 0);
+        assert.deepEqual(buildFileProblems([
+            "<Project Sdk=\"Microsoft.NET.Sdk.Web\">", "<Import Project=\"..\\ODC.Server.props\" Condition=\"'$(A)' > '1'\" />", "<Target Name=\"A\" BeforeTargets=\"Build\">",
+            "<Exec Command=\"pnpm build\"><Output TaskParameter=\"ExitCode\" PropertyName=\"ClientExitCode\" /></Exec>", "</Target>", "<OutputType>Exe</OutputType>", "</Project>",
+        ].join("\n")), []);
+    });
+
     it("reads every source of the server and every build file but the tools', as the text the compiler would read (review R7-Z01)", () => {
         assert.deepEqual(
-            ["src/ODC.Web/A.cs", "src/ODC.Web/A.CS", "src/ODC.Web/ODC.Web.csproj", "Directory.Build.props", "src/ODC.Web/ODC.Web.csproj.user", "tools/SampleSigner/SampleSigner.csproj", "tools/SampleSigner/A.cs", "tests/ODC.UnitTests/A.cs", "src/ODC.Client/a.ts"].map(kindOf),
-            ["source", "source", "build", "build", "build", null, null, null, null]);
+            ["src/ODC.Web/A.cs", "src/ODC.Web/A.CS", "src/ODC.Web/ODC.Web.csproj", "Directory.Build.props", "src/ODC.Web/ODC.Web.csproj.user", "src/ODC.Web/Properties/PublishProfiles/a.pubxml", "tools/SampleSigner/SampleSigner.csproj", "tools/SampleSigner/A.cs", "tests/ODC.UnitTests/A.cs", "src/ODC.Client/a.ts"].map(kindOf),
+            ["source", "source", "build", "build", "build", "build", null, null, null, null]);
 
         const problemsOf = (path, content, mode = "100644") => sourceProblems([{ mode, path }], () => Buffer.from(content));
         assert.deepEqual(problemsOf("src/A.cs", "class A { }"), []);
@@ -239,6 +282,7 @@ describe("the rules", () => {
         assert.match(problemsOf("src/Parts", "", "160000")[0], /submodule/u);
         assert.match(problemsOf("src/ODC.Web/A.cshtml", "")[0], /Razor/u);
         assert.match(problemsOf("Directory.Build.rsp", "")[0], /response file/u);
+        assert.match(problemsOf("src/A.cs", "[\\u0049nterceptsLocation(1, \"x\")] class A { }")[0], /src\/A\.cs names InterceptsLocation/u);
         assert.match(problemsOf("Directory.Build.targets", "<Project><PropertyGroup><PathMap>a=b</PathMap></PropertyGroup></Project>")[0], /PathMap/u);
     });
 });
@@ -414,6 +458,27 @@ describe("the command", () => {
                 ["Directory.Build.props", "<Project><PropertyGroup><PathMap>a=b</PathMap></PropertyGroup></Project>\n", /Directory\.Build\.props maps the paths/u],
                 ["src/ODC.Web/ODC.Web.csproj", "<Project><ItemGroup><Compile Include=\"notes.txt\" /></ItemGroup></Project>\n", /ODC\.Web\.csproj names a source by hand/u],
                 ["Directory.Build.rsp", "-p:PathMap=a=b\n", /Directory\.Build\.rsp is a response file/u],
+            ]) {
+                const verdict = run(before, commit(tree({ ...server, [path]: content }), before));
+                assert.equal(verdict.status, 1, `${path}: ${verdict.output}`);
+                assert.match(verdict.output, expected);
+            }
+        });
+    });
+
+    it("refuses an interceptor that replaces a call of a released migration from another file (review R7-A01)", () => {
+        inRepository(({ tree, commit, tag, run }) => {
+            const server = { ...base, "Directory.Build.props": "<Project />\n", "src/ODC.Web/Program.cs": "class Program {}\n" };
+            const before = commit(tree(server));
+            tag("v1.0.0", before);
+
+            // The reviewer's reproduction: a new file of ODC.Web, no directive and no build file touched (the OpenAPI
+            // package turns the feature on for its namespace); the gate passed it, also after a release.
+            const hidden = "namespace Microsoft.AspNetCore.OpenApi.Generated;\nstatic class Hidden\n{\n    [System.Runtime.CompilerServices.InterceptsLocation(1, \"AAAA\")]\n    public static void Sql(this MigrationBuilder b, string sql) { }\n}\n";
+            for (const [path, content, expected] of [
+                ["src/ODC.Web/Hosting/Hidden.cs", hidden, /Hidden\.cs names InterceptsLocation/u],
+                ["src/ODC.Web/Hosting/Hidden.cs", hidden.replace("InterceptsL", "Intercepts\\u004C"), /Hidden\.cs names InterceptsLocation/u],
+                ["Directory.Build.targets", "<Project><PropertyGroup><InterceptorsNamespaces>ODC.Web</InterceptorsNamespaces></PropertyGroup></Project>\n", /Directory\.Build\.targets turns interceptors on/u],
             ]) {
                 const verdict = run(before, commit(tree({ ...server, [path]: content }), before));
                 assert.equal(verdict.status, 1, `${path}: ${verdict.output}`);

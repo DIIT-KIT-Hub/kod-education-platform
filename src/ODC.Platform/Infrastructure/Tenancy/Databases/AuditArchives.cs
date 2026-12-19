@@ -657,6 +657,8 @@ public sealed class AuditArchives(
     /// <returns>The entries deleted.</returns>
     private static async Task<long> DeleteArchivedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset before, CancellationToken cancellationToken)
     {
+        // The subquery locks and skips nothing and orders the rows wholly, so it names the same rows however often a plan
+        // reads it: the batch is never larger (unlike a queue's SKIP LOCKED, review R4-A03).
         long deleted = 0;
         await using var remove = new NpgsqlCommand(
             "DELETE FROM audit_entries WHERE id IN (SELECT id FROM audit_entries WHERE occurred_at < @before ORDER BY occurred_at, id LIMIT @batch)",

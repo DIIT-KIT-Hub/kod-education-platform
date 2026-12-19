@@ -22,14 +22,16 @@ namespace ODC.Platform.Infrastructure.Email;
 /// different recipients of a session — different domains for a refusal about a mailbox — is the server refusing the
 /// cabinet (a relay that refuses outside recipients, a policy against its sender), logged as an error, and each such
 /// message is tried again later like a temporary refusal instead of being dropped; the session goes on, so a server that
-/// refuses only some recipients for the cabinet's reason still takes the others. A temporary refusal tries the message
+/// refuses only some recipients for the cabinet's reason still takes the others. So is a refusal for good with which the
+/// server closed a session that had delivered nothing (review R4-A02): nothing of the session tells the recipient's
+/// refusal from the server's of the cabinet, and one message after another died, a minute apart. A temporary refusal tries the message
 /// again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most <see cref="OutboxEmail.MaxAttempts"/>
 /// attempts, then dead). A refusal of <c>RCPT TO</c>, <c>DATA</c> or the message — the server accepted the sender — is
 /// always that message's, for good or for now, and holds no other (review R4-X01). So is a failure MailKit raises while the
 /// session stays connected (review R4-Y01): an address it cannot write or one its SMTPUTF8 check refuses makes the
-/// message dead at once (<see cref="IsUnsendable"/>), and anything else unforeseen
-/// counts an attempt for that message alone, ends the session and gives the untried rest back at once — formerly every
-/// such failure counted as a broken connection and paused the whole queue. A failure of the session itself —
+/// message dead at once (<see cref="IsUnsendable"/>), and anything else unforeseen counts an attempt for that message
+/// alone, and the session goes on with the others once it answered a <c>NOOP</c> (review R4-Z04: it used to end, so a
+/// failure that repeated opened a session per message). A failure of the session itself —
 /// the connection, TLS, the greeting or the sign-in failing, <c>MAIL FROM</c> refused (for good or, review R4-Y03, for
 /// now), the connection breaking — counts an
 /// attempt only for the message it met (the first of the batch when the connection failed: a message that causes it
@@ -39,12 +41,13 @@ namespace ODC.Platform.Infrastructure.Email;
 /// a message: the server works for the cabinet then, so the message that met the failure counts its attempt, the session
 /// ends and the untried rest is due again at once, nothing paused (review R4-X01). A server that ends the session with its
 /// refusal (a 421, or the connection closed after any answer) took nothing from the next message: it is not offered to
-/// the closed connection and counts no attempt (review R4-Y03). The pause lasts no longer than the database says
-/// (review R4-X05, <see cref="IsPausedAsync"/>): once the operator resumed the waiting e-mails (<c>email resume</c>) or
-/// brought a dead one back (<c>email retry</c>) — on any server —, the next round opens a session. A sender address that
+/// the closed connection and counts no attempt (review R4-Y03). The pause ends at its time or by the operator's sign
+/// (reviews R4-X05, R4-A01, <see cref="IsPausedAsync"/>): once the waiting e-mails were resumed (<c>email resume</c>) or
+/// a dead one brought back (<c>email retry</c>) — on any server —, the next round opens a session; nothing else ends it.
+/// A sender address that
 /// is none (<c>Email:FromAddress</c>, which the start refuses) is a failure of every session, never a message's
-/// (review R4-X06): everything waits, no attempt counted. The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
-/// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
+/// (review R4-X06): everything waits, no attempt counted. The rows are claimed for a lease in one statement
+/// (<c>FOR UPDATE SKIP LOCKED</c>, chosen once: review R4-A03), so two instances never send one message at once: a batch stops trying further messages
 /// <see cref="LeaseMargin"/> before its lease runs out, the outcome of every message is saved as soon as the server
 /// answered it, and what a stop or the lease left untried is due again at once (review R4-Q03). The one window left —
 /// the server took a message and the answer or the save did not come (a stop, a crash) — sends it again with the same
@@ -91,6 +94,12 @@ internal sealed partial class SmtpEmailSender(
     /// How often the table is looked at without a new message.
     /// </summary>
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How far back a sender looks for the operator's signs (<see cref="EmailAdministration.SignsSinceAsync"/>): more than
+    /// the clocks of two machines differ.
+    /// </summary>
+    private static readonly TimeSpan SignsWithin = TimeSpan.FromDays(1);
 
     /// <summary>
     /// When the dead messages were last cleared.
@@ -155,11 +164,14 @@ internal sealed partial class SmtpEmailSender(
         }
 
         // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
-        // instance skips them, and a crash in the middle makes them due again only after the lease. RETURNING keeps no
-        // order (the subquery's only chooses the rows), so the batch is sorted here: oldest first. The last error goes
-        // with the claim, which is how "email resume" tells a message put off from a leased one (OutboxEmail.WaitsAt).
+        // instance skips them, and a crash in the middle makes them due again only after the lease. The rows are chosen in
+        // a materialized query, read once (review R4-A03): as "id IN (SELECT … FOR UPDATE SKIP LOCKED)" a plan may read it
+        // again for every row, and each reading skips what the statement already claimed and takes the next ones, so one
+        // batch took the whole queue. RETURNING keeps no order (the query's only chooses the rows), so the batch is sorted
+        // here: oldest first. The last error goes with the claim, which is how "email resume" tells a message put off from
+        // a leased one (OutboxEmail.Waits).
         var leased = now + Lease;
-        var claimed = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased}, last_error = NULL WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
+        var claimed = await master.OutboxEmails.FromSql($"WITH batch AS MATERIALIZED (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) UPDATE email_outbox AS e SET next_attempt_at = {leased}, last_error = NULL FROM batch WHERE e.id = batch.id RETURNING e.*")
             .ToListAsync(cancellationToken);
         var due = claimed.OrderBy(static r => r.CreatedAt).ThenBy(static r => r.Id).ToList();
         if (due.Count == 0)
@@ -167,6 +179,9 @@ internal sealed partial class SmtpEmailSender(
             return 0;
         }
 
+        // The operator's signs known before the session opens: one given while it fails ends its pause (review R4-A01).
+        var since = now - SignsWithin;
+        var signs = new Signs(since, await EmailAdministration.SignsSinceAsync(master, since, cancellationToken));
         var open = due.ToHashSet();
         async Task SettleAsync(IReadOnlyList<OutboxEmail> rows, Action<OutboxEmail, DateTimeOffset>? change)
         {
@@ -192,7 +207,7 @@ internal sealed partial class SmtpEmailSender(
         try
         {
             // Another instance may claim the rows once the lease ran out: the batch stops well before.
-            await DeliverAsync(due, leased - LeaseMargin, SettleAsync, cancellationToken);
+            await DeliverAsync(due, leased - LeaseMargin, signs, SettleAsync, cancellationToken);
         }
         finally
         {
@@ -295,6 +310,15 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogRefusedFor(ILogger logger, string refusal, SmtpCommand command);
 
     /// <summary>
+    /// Logs a refusal for good with which the server closed a session that had delivered nothing (review R4-A02).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
+    /// <param name="command">What was refused.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good ({Refusal}, {Command}) and closed a session that had delivered nothing: nothing shows that it refuses the recipient and not the cabinet, so the e-mail is tried again later — check Email:* and the mail server if it repeats")]
+    private static partial void LogRefusedAndClosed(ILogger logger, string refusal, SmtpCommand command);
+
+    /// <summary>
     /// Logs a refusal of a transaction whose sender the server accepted, for now: this e-mail is tried again later, the
     /// others go on (review R4-X01).
     /// </summary>
@@ -355,21 +379,20 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogSenderInvalid(ILogger logger, int count);
 
     /// <summary>
-    /// Logs a pause lifted before its end (review R4-X05).
+    /// Logs a pause the operator ended before its time (reviews R4-X05, R4-A01).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "The e-mails put off after a failure of the mail session are due again: the pause ends")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The operator resumed the e-mails (email resume, email retry): the pause after a failure of the mail session ends")]
     private static partial void LogPauseLifted(ILogger logger);
 
     /// <summary>
-    /// Logs a failure of one e-mail that left the session standing (review R4-Y01): it is tried again later, the session
-    /// ends and nothing is paused.
+    /// Logs a failure of one e-mail that left the session standing (reviews R4-Y01, R4-Z04): it is tried again later, the
+    /// others go on.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="count">The untried messages given back.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "An e-mail failed while the session stayed open: it is tried again later, the session ends and {Count} untried e-mail(s) are due again at once")]
-    private static partial void LogFailedAlone(ILogger logger, int count, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An e-mail failed while the session stayed open: it alone is tried again later")]
+    private static partial void LogFailedAlone(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs a refusal of the cabinet's side in a session that already delivered e-mails (review R4-X01): nothing is
@@ -422,11 +445,31 @@ internal sealed partial class SmtpEmailSender(
         => exception is not (OperationCanceledException or OutOfMemoryException or IOException or System.Net.Sockets.SocketException or SmtpProtocolException or ServiceNotConnectedException or ObjectDisposedException);
 
     /// <summary>
+    /// Asks the server whether the session still stands (<c>NOOP</c>).
+    /// </summary>
+    /// <param name="client">The session.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="null"/> when it does, else the kind of the failure.</returns>
+    private static async Task<string?> FindProbeFailureAsync(SmtpClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await client.NoOpAsync(cancellationToken);
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return exception.GetType().Name;
+        }
+    }
+
+    /// <summary>
     /// Tells whether a failure of the session still holds the queue (review R4-X05): until the next attempt of the message
-    /// it met, and no longer than the database says. The pause is this server's, while the operator's commands and the
-    /// other servers speak through the rows, so every round asks them: none of the rows put off waits any more (the
-    /// operator's <c>email resume</c>, or another server sent them), or a message brought back is due (<c>email
-    /// retry</c>: no attempt counted, with its last error — a new message has none and waits for the pause).
+    /// it met, or until the operator's sign — an audit entry of <c>email resume</c> or <c>email retry</c>, given on any
+    /// server, that was not there before the session (review R4-A01). The state of the rows ends no pause: an untried
+    /// message another server put off looks, once its time has come, exactly like one the operator brought back, and
+    /// every such row opened a session to a server known to refuse. Every paused server sees the entry, whichever of
+    /// them takes the rows.
     /// </summary>
     /// <param name="master">The master database.</param>
     /// <param name="now">The moment.</param>
@@ -440,8 +483,7 @@ internal sealed partial class SmtpEmailSender(
             return false;
         }
 
-        if (await master.OutboxEmails.AnyAsync(e => e.FailedAt == null && e.Attempts == 0 && e.LastError != null && e.NextAttemptAt <= now, cancellationToken)
-            || (pause.Held.Count > 0 && !await master.OutboxEmails.AnyAsync(e => pause.Held.Contains(e.Id) && e.FailedAt == null && e.NextAttemptAt > now, cancellationToken)))
+        if (!(await EmailAdministration.SignsSinceAsync(master, pause.Signs.Since, cancellationToken)).IsSubsetOf(pause.Signs.Known))
         {
             LogPauseLifted(logger);
             _pause = null;
@@ -495,11 +537,12 @@ internal sealed partial class SmtpEmailSender(
     /// </summary>
     /// <param name="rows">The messages.</param>
     /// <param name="deadline">When the batch stops trying further messages (the lease is about to run out).</param>
+    /// <param name="signs">The operator's signs known before the session.</param>
     /// <param name="settle">Records the outcome of messages: <see langword="null"/> when they are sent (deleted), else the
     /// change of their state (a failed attempt, a refusal for good, a postponement).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task DeliverAsync(List<OutboxEmail> rows, DateTimeOffset deadline, Func<IReadOnlyList<OutboxEmail>, Action<OutboxEmail, DateTimeOffset>?, Task> settle, CancellationToken cancellationToken)
+    private async Task DeliverAsync(List<OutboxEmail> rows, DateTimeOffset deadline, Signs signs, Func<IReadOnlyList<OutboxEmail>, Action<OutboxEmail, DateTimeOffset>?, Task> settle, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var messages = new List<(OutboxEmail Row, EmailMessage Message)>();
@@ -547,16 +590,10 @@ internal sealed partial class SmtpEmailSender(
         }
 
         // Puts messages off without counting an attempt and opens no session before then (reviews R4-W01, R4-X05).
-        async Task PauseAsync(IReadOnlyList<OutboxEmail> untried, DateTimeOffset until, string error, OutboxEmail? met = null)
+        async Task PauseAsync(IReadOnlyList<OutboxEmail> untried, DateTimeOffset until, string error)
         {
             await settle(untried, (r, _) => r.Postpone(until, error));
-            var held = untried.Select(static r => r.Id).ToList();
-            if (met is { FailedAt: null })
-            {
-                held.Add(met.Id);
-            }
-
-            _pause = new Pause(until, held);
+            _pause = new Pause(until, signs);
         }
 
         // A failure of the session itself is no message's fault (review R4-W01): the message it met counts an attempt —
@@ -574,10 +611,10 @@ internal sealed partial class SmtpEmailSender(
             }
 
             var until = met.FailedAt is null ? met.NextAttemptAt : time.GetUtcNow() + OutboxEmail.FirstPause;
-            await PauseAsync([.. untried], until, error, met);
+            await PauseAsync([.. untried], until, error);
         }
 
-        // The server ended the session with an answer (review R4-Y03): the untried messages met nothing, so none of them
+        // The server ended the session (review R4-Y03): the untried messages met nothing, so none of them
         // is offered to the closed connection — the next one counted an attempt for it — and none counts one. After a
         // delivery they are due again at once (SendDueAsync), else they wait a minute.
         async Task EndedAsync(IReadOnlyList<OutboxEmail> untried, string error, int delivered)
@@ -667,7 +704,7 @@ internal sealed partial class SmtpEmailSender(
                 {
                     case SmtpRefusal.Permanent:
                         var (key, mailbox) = SmtpRefusals.SameRefusal(exception);
-                        refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, command));
+                        refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, command, closed && sent == 0));
                         if (closed)
                         {
                             await EndedAsync([.. untried], error, sent);
@@ -736,11 +773,16 @@ internal sealed partial class SmtpEmailSender(
             catch (Exception exception) when (IsMessageFailure(exception) && client.IsConnected)
             {
                 // Review R4-Y01: a failure that left the session standing is no failure of the connection, so it holds no
-                // other message: this one counts an attempt (tried again after its pause), the session ends — its state
-                // after an unforeseen failure is not trusted — and the untried rest is due again at once (SendDueAsync).
-                LogFailedAlone(logger, messages.Count - index - 1, exception);
+                // other message: this one counts an attempt (tried again after its pause). MailKit raises it before any
+                // command of the message (it closes the connection on any other), so the session goes on with the others
+                // once the server answers a NOOP (review R4-Z04); ended here, a failure that repeats cost a session each.
+                LogFailedAlone(logger, exception);
                 await settle([row], (r, now) => r.Failed(now, exception.GetType().Name));
-                stopped = true;
+                if (await FindProbeFailureAsync(client, cancellationToken) is { } failure)
+                {
+                    await EndedAsync([.. untried], failure, sent);
+                    stopped = true;
+                }
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {
@@ -770,8 +812,9 @@ internal sealed partial class SmtpEmailSender(
     /// Settles the refusals for good of a session (review R4-V03): one refusal that reached
     /// <see cref="SameRefusalSpread"/> or more different recipients (domains, for a refusal about a mailbox) is the server
     /// refusing the cabinet — logged as an error, and each of its messages tried again later like a temporary refusal (an
-    /// attempt counted: it was tried; after <see cref="OutboxEmail.MaxAttempts"/> it is dead for the operator) —; any other
-    /// is its recipient's, and its message is dead at once.
+    /// attempt counted: it was tried; after <see cref="OutboxEmail.MaxAttempts"/> it is dead for the operator) —, and so is
+    /// one with which the server closed a session that had delivered nothing (review R4-A02: <see cref="Refusal.Unproven"/>);
+    /// any other is its recipient's, and its message is dead at once.
     /// </summary>
     /// <param name="refused">The refusals for good of the session.</param>
     /// <param name="settle">Records the outcome of messages.</param>
@@ -791,19 +834,33 @@ internal sealed partial class SmtpEmailSender(
 
             foreach (var refusal in alike)
             {
-                LogRefusedFor(logger, refusal.Error, refusal.Command);
+                if (refusal.Unproven)
+                {
+                    LogRefusedAndClosed(logger, refusal.Error, refusal.Command);
+                    await settle([refusal.Row], (r, now) => r.Failed(now, refusal.Error));
+                }
+                else
+                {
+                    LogRefusedFor(logger, refusal.Error, refusal.Command);
+                    await settle([refusal.Row], (r, now) => r.Refused(now, refusal.Error));
+                }
             }
-
-            await settle([.. alike.Select(static r => r.Row)], (r, now) => r.Refused(now, first.Error));
         }
     }
+
+    /// <summary>
+    /// The operator's signs (<see cref="EmailAdministration.SignsSinceAsync"/>) there were before a session.
+    /// </summary>
+    /// <param name="Since">The moment they were read from.</param>
+    /// <param name="Known">Their identifiers.</param>
+    private sealed record Signs(DateTimeOffset Since, HashSet<Guid> Known);
 
     /// <summary>
     /// A pause after a failure of the session (<see cref="IsPausedAsync"/>).
     /// </summary>
     /// <param name="Until">Until when no session is opened.</param>
-    /// <param name="Held">The messages put off to then (empty: the time alone ends the pause).</param>
-    private sealed record Pause(DateTimeOffset Until, IReadOnlyList<Guid> Held);
+    /// <param name="Signs">The operator's signs known before the session that failed: another one ends the pause.</param>
+    private sealed record Pause(DateTimeOffset Until, Signs Signs);
 
     /// <summary>
     /// A refusal for good of a session, settled when the session showed whether it was the recipient's.
@@ -813,5 +870,7 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="Recipient">Who was refused: the address, or its domain for a refusal about a mailbox.</param>
     /// <param name="Error">The description kept with the message.</param>
     /// <param name="Command">What was refused.</param>
-    private sealed record Refusal(OutboxEmail Row, string Key, string Recipient, string Error, SmtpCommand Command);
+    /// <param name="Unproven">Whether the server closed the session with it before the session delivered anything, so
+    /// nothing shows whose refusal it is (review R4-A02).</param>
+    private sealed record Refusal(OutboxEmail Row, string Key, string Recipient, string Error, SmtpCommand Command, bool Unproven);
 }

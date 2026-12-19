@@ -98,18 +98,25 @@ jobs:
       # Restores run in locked mode on the build server (Directory.Build.props: RestoreLockedMode when CI=true). The
       # builds have ids: every later step that needs their output runs when its build succeeded, whatever the steps in
       # between did (review R7-Y01, R7-X04: a red unit test must not hide the integration tests, the coverage or the
-      # vulnerable packages), and none runs on a build that failed or a run that was cancelled.
+      # vulnerable packages), and none runs on a build that failed or a run that was cancelled. One build does not hide
+      # the other either: the second runs when the first one ran (it is skipped when the steps before it failed), so
+      # unit tests that do not compile leave the integration tests running.
       - id: build_unit
         run: dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
       - id: build_integration
+        if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
         run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+      # Both databases are checked whatever the first one says; ODC.Web comes with either build.
       - name: The model matches the migrations (both databases)
+        if: ${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}
         env:
           SkipClientBuild: "true"
           ConnectionStrings__Database: ${{ env.ODC_TEST_DATABASE }}
         run: |
-          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext
-          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext
+          status=0
+          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext || status=1
+          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1
+          exit "$status"
       # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
       # repository keeps them only encrypted (tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc). A run of
       # a protected branch's own code unpacks them with the key of the environment "signing-samples", and their tests must
@@ -179,12 +186,15 @@ jobs:
       # out. The minimums only catch a fall; the gate writes what it measured into the run's summary. It runs whenever
       # both builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the
       # coverage is measured and shown; a run that crashed before writing its report leaves it missing, and the gate
-      # fails on that by name (coverage measured without one of the runs would be lower and say nothing true).
+      # fails on that by name (coverage measured without one of the runs would be lower and say nothing true). Both
+      # gates always run: the server's fall does not hide what the domain's coverage is (review R7-X04).
       - name: Coverage of the server (unit + integration) and of the modules' domain
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}
         run: |
-          node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude "$GENERATED" $REPORTS
-          node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include "/Modules/**/Domain/" $REPORTS
+          status=0
+          node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude "$GENERATED" $REPORTS || status=1
+          node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include "/Modules/**/Domain/" $REPORTS || status=1
+          exit "$status"
         env:
           GENERATED: /obj/|/Migrations/|.g.cs$|/tests/
           REPORTS: TestResults/unit/coverage.cobertura.xml TestResults/integration/coverage.cobertura.xml
@@ -195,9 +205,9 @@ jobs:
           path: |
             TestResults/**/*.trx
             TestResults/**/coverage.cobertura.xml
-      # Needs only the restore of the builds, never the tests' result (review R7-Y01).
+      # Needs only the restore of the builds, never the tests' result (review R7-Y01) nor sources that compile (R7-X04).
       - name: Vulnerable NuGet packages (direct and transitive)
-        if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}
         run: |
           # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
           set -euo pipefail
@@ -216,7 +226,8 @@ jobs:
   # records that very transition (the gate prints it), and never once the base holds a release — a tag v* among its
   # ancestors (review R7-X02; CONTRIBUTING.md, "Releases"); the migrations folder must hold exactly the files of the
   # list (review R5-X01), and no source or build file of the server may hold what would name another file in the PDB
-  # MigrationAssemblyTests reads, such as #line (review R7-Z01: compiled-sources.mjs). It runs for pull requests (make
+  # MigrationAssemblyTests reads, such as #line (review R7-Z01: compiled-sources.mjs), or an interceptor, which would
+  # replace a call of a released migration (review R7-A01). It runs for pull requests (make
   # it a required check of the protected branches: CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above); a base that cannot be
   # read, or whose tags cannot be listed, fails instead of passing unseen. The self-tests of the CI gates run first.
   migrations:
@@ -233,8 +244,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
-      - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime)
-        run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs
+      - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime, coverage, test annotations)
+        run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs .github/coverage/coverage-gate.test.mjs .github/tests/trx-annotations.test.mjs
       - name: The migration list only appends to the base's and released migrations stay unchanged
         env:
           EVENT: ${{ github.event_name }}
@@ -275,16 +286,24 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Every check runs once the packages are installed, whatever the one before it said: a lint error must not hide
+      # the tests, the build or a vulnerable package (review R7-X04, like the server's job); the job fails with any.
       - run: pnpm typecheck
       - run: pnpm lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # The coverage thresholds live in vite.config.ts.
       - run: pnpm test:coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: pnpm build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # Production dependencies fail the job; the development ones (the build tools, the test runners) are reported as a
       # warning of the run, since they never reach the server's users but do run on the build machines.
       - run: pnpm audit --prod --audit-level high
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - name: Development dependencies (reported)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm audit --dev --audit-level moderate || echo "::warning title=Vulnerable development dependencies::pnpm audit --dev reports vulnerabilities (see the log of this step)"
 
   e2e:

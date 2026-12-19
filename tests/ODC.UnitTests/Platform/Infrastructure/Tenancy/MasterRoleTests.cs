@@ -299,6 +299,27 @@ public sealed class MasterRoleTests
 
             await admin.GrantMasterAsync(master, cancellationToken);
             Assert.False(await ScalarAsync<bool>(asOwner, MayCreate, cancellationToken, app));
+
+            // Review R2-A02: nor schemas in the database. What the owner granted the start takes back (an operator's
+            // command does not) …
+            const string MayCreateSchemas = "SELECT has_database_privilege(@a::name, current_database(), 'CREATE')";
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON DATABASE \"{database}\" TO PUBLIC, \"{app}\"", cancellationToken);
+            await admin.GrantMasterAsync(master, onlyAdd: true, cancellationToken);
+            Assert.True(await ScalarAsync<bool>(asOwner, MayCreateSchemas, cancellationToken, app));
+            await admin.GrantMasterAsync(master, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, MayCreateSchemas, cancellationToken, app));
+            Assert.True(await ScalarAsync<bool>(asOwner, MayCreateSchemas, cancellationToken, account));
+
+            // … and another account's grant, which no revocation by the owner touches, refuses the start with the
+            // statements that take it back.
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON DATABASE \"{database}\" TO \"{administrator}\" WITH GRANT OPTION", cancellationToken);
+            await ExecuteAsync(asSchemaOwner, $"GRANT CREATE ON DATABASE \"{database}\" TO \"{app}\"", cancellationToken);
+            refused = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.GrantMasterAsync(master, cancellationToken));
+            var statements = $"SET ROLE {administrator}; REVOKE CREATE ON DATABASE {database} FROM {app}; RESET ROLE;";
+            Assert.Contains(statements, refused.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asSchemaOwner, statements, cancellationToken);
+            await admin.GrantMasterAsync(master, cancellationToken);
+            Assert.False(await ScalarAsync<bool>(asOwner, MayCreateSchemas, cancellationToken, app));
         }
         finally
         {
@@ -439,6 +460,13 @@ public sealed class MasterRoleTests
             Assert.True(await admin.EnsureMasterDatabaseAsync(master, cancellationToken));
             Assert.Equal(account, await ScalarAsync<string>(setup, "SELECT pg_get_userbyid(datdba)::text FROM pg_database WHERE datname = @a", cancellationToken, database));
 
+            // Copied from template0 (review R2-A01) with the encoding and the locale a database gets on this server anyway.
+            const string LikeTheServers = """
+                SELECT (d.encoding, d.datcollate, d.datctype, d.datlocprovider) IS NOT DISTINCT FROM (t.encoding, t.datcollate, t.datctype, t.datlocprovider)
+                FROM pg_database d, pg_database t WHERE d.datname = @a AND t.datname = 'template1'
+                """;
+            Assert.True(await ScalarAsync<bool>(setup, LikeTheServers, cancellationToken, database));
+
             // The membership it took for the statement is given back; a second start finds the database and does nothing.
             Assert.False(await ScalarAsync<bool>(asAdministrator, $"SELECT pg_has_role(current_user, '{account}', 'SET')", cancellationToken));
             Assert.False(await admin.EnsureMasterDatabaseAsync(master, cancellationToken));
@@ -460,7 +488,7 @@ public sealed class MasterRoleTests
             await ExecuteAsync(setup, $"CREATE ROLE \"{stranger}\" LOGIN NOSUPERUSER PASSWORD '{OwnerPassword}'", cancellationToken);
             var other = Master(stranger, OwnerPassword, database + "_x");
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.EnsureMasterDatabaseAsync(other, cancellationToken));
-            Assert.Contains($"CREATE DATABASE \"{database}_x\" OWNER \"{stranger}\"", refused.Message, StringComparison.Ordinal);
+            Assert.Contains($"CREATE DATABASE \"{database}_x\" OWNER \"{stranger}\" TEMPLATE template0", refused.Message, StringComparison.Ordinal);
             Assert.False(await ScalarAsync<bool>(setup, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @a)", cancellationToken, database + "_x"));
         }
         finally

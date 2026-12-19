@@ -370,7 +370,10 @@ internal sealed class SignInFlow(
     /// parallel attempt of a second factor (another pending sign-in of the account, a guesser who knows the password)
     /// changes the account's concurrency stamp between the check and this save; the record is then made again on the
     /// account as the database holds it (review R1-V04: the lost save stayed in the change tracker, so the audit entry's
-    /// save failed too and the owner with a right code got 409). The sign-in is audited whatever the outcome.
+    /// save failed too and the owner with a right code got 409). The sign-in is audited whatever the outcome. That the
+    /// result of this save is not looked at is a decision (review R1-Y05): the record admits nobody — the codes were
+    /// checked and the session is issued by a condition of its own on the account's row —, and a right code must not fail
+    /// because the moment of the sign-in could not be written.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="method">How the user signed in (audit details).</param>

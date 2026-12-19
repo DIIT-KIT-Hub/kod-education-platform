@@ -16,11 +16,12 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 
 /// <summary>
-/// Saves the phone number at once and the personal data only when allowed. A change of the e-mail asks for the current
+/// Saves the phone number of anyone and the personal data only when allowed. A change of the e-mail asks for the current
 /// authenticator code first; that check may read the account again (a parallel attempt, an administrator's change), so
 /// the whole change is decided and made afterwards on the account as the database holds it, and made again on it when
 /// its save loses a race (<see cref="IIdentityService.UpdateAsync(User, Func{Task{Result}})"/>, review R1-Y04: the values
-/// were decided before the check and written over whatever it read).
+/// were decided before the check and written over whatever it read). Both are saved only while the sign-in of the request
+/// stands (review R1-A02).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="account">The current user's account.</param>
@@ -69,12 +70,11 @@ internal sealed class UpdateProfileHandler(
             || !string.Equals(email, user.Email, StringComparison.Ordinal);
         if (!personalDataChanged)
         {
-            return await DomainErrors.RunGuardedAsync(async () =>
+            return await DomainErrors.RunGuardedAsync(() => identity.UpdateAsync(user, () =>
             {
                 user.UpdatePersonalData(user.LastName, user.FirstName, user.MiddleName, update.PhoneNumber);
-                await db.SaveChangesAsync(cancellationToken);
-                return Result.Success();
-            });
+                return Task.FromResult(Result.Success());
+            }));
         }
 
         if (!await account.CanEditPersonalDataAsync(await account.GetPositionsAsync(cancellationToken), cancellationToken))

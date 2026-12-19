@@ -68,6 +68,16 @@ public sealed class SigningOptions : IValidatableObject
     public int ProxyConcurrentRequestsPerPerson { get; set; } = 4;
 
     /// <summary>
+    /// Gets or sets how many of the relay's turns all people together may hold beyond their first one each (review
+    /// R4-Y02): the rest of <see cref="ProxyConcurrentRequests"/> is kept for people who hold none, so a few accounts with a
+    /// slow provider cannot take the whole lane with their shares. A further request waits for its turn like any other
+    /// (503 <c>relay_busy</c> after 5 seconds). Not set: a quarter of the turns (4 of 16; none of 3 or fewer). Less than
+    /// <see cref="ProxyConcurrentRequests"/>.
+    /// </summary>
+    [Range(0, 255)]
+    public int? ProxyExtraRequests { get; set; }
+
+    /// <summary>
     /// Gets or sets how long a browser may take to send the body of a request to the relay, in seconds (review R4-Z01):
     /// it is read before the request takes a turn, and a slower one is answered 408. The largest body, 10 MB of Base64
     /// text, passes in 30 seconds at about 3 Mbit/s; the usual ones are kilobytes.
@@ -153,6 +163,14 @@ public sealed class SigningOptions : IValidatableObject
             yield return new ValidationResult(
                 "Signing:ProxyConcurrentRequestsPerPerson must not exceed Signing:ProxyConcurrentRequests.",
                 [nameof(ProxyConcurrentRequestsPerPerson)]);
+        }
+
+        if (ProxyExtraRequests >= ProxyConcurrentRequests)
+        {
+            // Review R4-Y02: nothing of the lane would be kept for people who hold no turn.
+            yield return new ValidationResult(
+                "Signing:ProxyExtraRequests must be less than Signing:ProxyConcurrentRequests.",
+                [nameof(ProxyExtraRequests)]);
         }
     }
 }

@@ -12,13 +12,18 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <c>relay_busy</c>). One person holds at most <see cref="SigningOptions.ProxyConcurrentRequestsPerPerson"/> places of it
 /// (review R4-Y02 = R3-Y01): anyone within the rate limit could send slow exchanges — a host that does not answer, a
 /// large answer read slowly — and hold every turn, so nobody else could sign; a request beyond the person's share is
-/// refused at once, never queued, so it takes no place in the lane's line either. A request joins the lane before its
+/// refused at once, never queued, so it takes no place in the lane's line either. The share alone left the whole lane to
+/// a few accounts with a slow provider (review R4-Y02 of round 10: four shares of four are its sixteen turns), so
+/// everybody's first turn comes before anybody's second: the turns people hold beyond their first one are together at most
+/// <see cref="SigningOptions.ProxyExtraRequests"/> (a quarter of the lane by default), and a turn given back goes to the
+/// earliest request of a person who holds none. <c>n</c> people therefore never hold more than <c>n</c> turns and the extra
+/// ones: with the default settings twelve accounts, not four, are needed to keep a thirteenth waiting. A request joins the lane before its
 /// body is read (<see cref="Join"/>: the person's share counts from there) and takes a turn only with the whole body
 /// (<see cref="Place.EnterAsync"/>, review R4-Z01: a body sent slowly held a turn for as long as it was trickled, so a
 /// few accounts could hold them all); the bodies of all requests are bounded together by <see cref="MaxBodyMemory"/>
 /// (<see cref="Place.TryHold"/>).
 /// </summary>
-internal sealed class RelayLane : IDisposable
+internal sealed class RelayLane
 {
     /// <summary>
     /// How long a request waits for its turn: short, since the signing library waits for the relay's answer.
@@ -36,9 +41,14 @@ internal sealed class RelayLane : IDisposable
     internal static readonly TimeSpan RefusalLogInterval = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// The turns.
+    /// The turns each person holds (by the person's key; nobody with none).
     /// </summary>
-    private readonly SemaphoreSlim _lane;
+    private readonly Dictionary<string, int> _turns = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The requests waiting for a turn, the earliest first.
+    /// </summary>
+    private readonly LinkedList<Waiter> _line = new();
 
     /// <summary>
     /// The places each person holds (by the person's key): reading a body, waiting for a turn or holding one.
@@ -51,7 +61,7 @@ internal sealed class RelayLane : IDisposable
     private readonly Dictionary<RelayRefusal, (int Unlogged, DateTimeOffset LoggedAt)> _refusals = [];
 
     /// <summary>
-    /// Guards <see cref="_held"/>, <see cref="_refusals"/> and <see cref="_bodyMemory"/>.
+    /// Guards the state of the lane: the turns, the line, the places, the refusals and the memory.
     /// </summary>
     private readonly Lock _gate = new();
 
@@ -59,6 +69,11 @@ internal sealed class RelayLane : IDisposable
     /// How many places one person may hold at once.
     /// </summary>
     private readonly int _share;
+
+    /// <summary>
+    /// How many turns all people together may hold beyond their first ones.
+    /// </summary>
+    private readonly int _extra;
 
     /// <summary>
     /// How long a request waits for its turn.
@@ -69,6 +84,11 @@ internal sealed class RelayLane : IDisposable
     /// The clock of the log's aggregation.
     /// </summary>
     private readonly TimeProvider _time;
+
+    /// <summary>
+    /// The turns nobody holds.
+    /// </summary>
+    private int _free;
 
     /// <summary>
     /// The memory the bodies hold now, beyond the first block of each.
@@ -85,7 +105,8 @@ internal sealed class RelayLane : IDisposable
             options?.Value.ProxyConcurrentRequests ?? throw new ArgumentNullException(nameof(options)),
             options.Value.ProxyConcurrentRequestsPerPerson,
             Wait,
-            time)
+            time,
+            options.Value.ProxyExtraRequests)
     {
     }
 
@@ -96,12 +117,17 @@ internal sealed class RelayLane : IDisposable
     /// <param name="share">How many places one person may hold.</param>
     /// <param name="wait">How long a request waits for its turn.</param>
     /// <param name="time">The clock (the system's by default).</param>
-    internal RelayLane(int turns, int share, TimeSpan wait, TimeProvider? time = null)
+    /// <param name="extra">How many turns all people together may hold beyond their first ones (a quarter of the turns by
+    /// default).</param>
+    internal RelayLane(int turns, int share, TimeSpan wait, TimeProvider? time = null, int? extra = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(turns, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(share, 1);
-        _lane = new SemaphoreSlim(turns, turns);
+        _free = turns;
         _share = share;
+        _extra = extra ?? turns / 4;
+        ArgumentOutOfRangeException.ThrowIfNegative(_extra, nameof(extra));
+        Size = turns;
         _wait = wait;
         _time = time ?? TimeProvider.System;
         MaxBodyMemory = (long)turns * BodyMemoryPerTurn;
@@ -116,7 +142,21 @@ internal sealed class RelayLane : IDisposable
     /// <summary>
     /// Gets how many turns are free now (for the tests).
     /// </summary>
-    internal int Free => _lane.CurrentCount;
+    internal int Free
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _free;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the number of turns.
+    /// </summary>
+    private int Size { get; }
 
     /// <summary>
     /// Takes a place for a person's request, before its body is read: refused at once when the person already holds their
@@ -183,9 +223,6 @@ internal sealed class RelayLane : IDisposable
         }
     }
 
-    /// <inheritdoc />
-    public void Dispose() => _lane.Dispose();
-
     /// <summary>
     /// Tells how many places a person holds (for the tests).
     /// </summary>
@@ -196,6 +233,88 @@ internal sealed class RelayLane : IDisposable
         lock (_gate)
         {
             return _held.GetValueOrDefault(person);
+        }
+    }
+
+    /// <summary>
+    /// Puts a person's request in the line for a turn; it gets one at once when there is one for it.
+    /// </summary>
+    /// <param name="person">The person's key.</param>
+    /// <returns>The request in the line, its turn already granted or not.</returns>
+    private Waiter Line(string person)
+    {
+        var waiter = new Waiter(person);
+        lock (_gate)
+        {
+            _line.AddLast(waiter);
+            GrantTurns();
+        }
+
+        return waiter;
+    }
+
+    /// <summary>
+    /// Takes a request that no longer waits out of the line.
+    /// </summary>
+    /// <param name="waiter">The request.</param>
+    /// <returns>Whether it held no turn; <see langword="false"/>: one was granted before, and the request has to give it
+    /// back.</returns>
+    private bool Withdraw(Waiter waiter)
+    {
+        lock (_gate)
+        {
+            return _line.Remove(waiter);
+        }
+    }
+
+    /// <summary>
+    /// Gives a person's turn back; the next request of the line gets it.
+    /// </summary>
+    /// <param name="person">The person's key.</param>
+    private void GiveTurnBack(string person)
+    {
+        lock (_gate)
+        {
+            _free++;
+            if (--_turns[person] == 0)
+            {
+                _turns.Remove(person);
+            }
+
+            GrantTurns();
+        }
+    }
+
+    /// <summary>
+    /// Grants the free turns (inside the lock): first to the earliest request of a person who holds none, else to the
+    /// earliest one while the turns beyond people's first ones stay within their bound. A turn may stay free while only
+    /// further requests of people who hold one wait: it is kept for the next person.
+    /// </summary>
+    private void GrantTurns()
+    {
+        while (_free > 0 && _line.First is { } earliest)
+        {
+            var next = earliest;
+            while (next is not null && _turns.ContainsKey(next.Value.Person))
+            {
+                next = next.Next;
+            }
+
+            if (next is null)
+            {
+                // The turns held beyond one each.
+                if (Size - _free - _turns.Count >= _extra)
+                {
+                    return;
+                }
+
+                next = earliest;
+            }
+
+            _line.Remove(next);
+            _free--;
+            _turns[next.Value.Person] = _turns.GetValueOrDefault(next.Value.Person) + 1;
+            next.Value.Granted.SetResult();
         }
     }
 
@@ -286,7 +405,21 @@ internal sealed class RelayLane : IDisposable
         /// <returns>Whether the place got one.</returns>
         public async Task<bool> EnterAsync(CancellationToken cancellationToken)
         {
-            _entered = await lane._lane.WaitAsync(lane._wait, cancellationToken);
+            var waiter = lane.Line(person);
+            try
+            {
+                await waiter.Granted.Task.WaitAsync(lane._wait, cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                // Refused below, unless the turn came at the last moment.
+            }
+            finally
+            {
+                // A turn granted while the wait ended is this place's, whatever ended it: Dispose gives it back.
+                _entered = !lane.Withdraw(waiter);
+            }
+
             return _entered;
         }
 
@@ -297,11 +430,28 @@ internal sealed class RelayLane : IDisposable
             {
                 if (_entered)
                 {
-                    lane._lane.Release();
+                    lane.GiveTurnBack(person);
                 }
 
                 lane.Leave(person, _memory);
             }
         }
+    }
+
+    /// <summary>
+    /// A request in the line for a turn.
+    /// </summary>
+    /// <param name="person">The person's key.</param>
+    private sealed class Waiter(string person)
+    {
+        /// <summary>
+        /// Gets the person's key.
+        /// </summary>
+        public string Person { get; } = person;
+
+        /// <summary>
+        /// Gets what completes when the request gets its turn (its continuation never runs inside the lock).
+        /// </summary>
+        public TaskCompletionSource Granted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

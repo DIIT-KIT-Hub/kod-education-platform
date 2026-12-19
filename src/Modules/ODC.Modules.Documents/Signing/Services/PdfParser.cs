@@ -24,6 +24,11 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     private const int MaxNumberLength = 40;
 
     /// <summary>
+    /// The longest word pdf.js reads: it gives up what it was reading at a longer one (review R6-A01).
+    /// </summary>
+    private const int MaxWordLength = 128;
+
+    /// <summary>
     /// The kinds of tokens.
     /// </summary>
     private enum TokenKind
@@ -393,6 +398,29 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     }
 
     /// <summary>
+    /// Checks the next tokens as pdf.js reads them ahead (review R6-A01): its parser holds two tokens, so it reads what
+    /// follows a trailer or the <c>endobj</c> of an object together with it, and a token it cannot read there — a closing
+    /// parenthesis nothing opened, a sign or a point without a digit, a word of more than 128 characters — makes it give
+    /// up what it was reading: with the catalog, the page tree or a cross-reference section, the whole cross-reference.
+    /// The position stays.
+    /// </summary>
+    /// <param name="tokens">How many tokens it reads ahead.</param>
+    public void CheckReadAhead(int tokens)
+    {
+        var at = Position;
+        for (var k = 0; k < tokens; k++)
+        {
+            budget.Step();
+            SkipBlank();
+            var from = Position;
+            ReadAhead();
+            budget.Bytes(Position - from);
+        }
+
+        Position = at;
+    }
+
+    /// <summary>
     /// The value of a hexadecimal digit.
     /// </summary>
     /// <param name="b">The digit.</param>
@@ -481,6 +509,82 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
         var token = Scan();
         budget.Bytes(token.End - token.Start);
         return token;
+    }
+
+    /// <summary>
+    /// Moves past one token as pdf.js reads it (<see cref="CheckReadAhead"/>).
+    /// </summary>
+    private void ReadAhead()
+    {
+        if (Position >= end)
+        {
+            return;
+        }
+
+        var b = data[Position];
+        var doubled = Position + 1 < end && data[Position + 1] == b;
+        switch (b)
+        {
+            case (byte)')':
+                throw PdfStructureException.Malformed("A parenthesis follows an object or a trailer: pdf.js gives up what it was reading.");
+            case (byte)'(':
+                var depth = 0;
+                do
+                {
+                    var c = data[Position++];
+                    Position += c == '\\' ? 1 : 0;
+                    depth += c == '(' ? 1 : c == ')' ? -1 : 0;
+                }
+                while (depth > 0 && Position < end);
+                break;
+            case (byte)'<' when !doubled:
+                // A hexadecimal string, whatever it holds.
+                while (Position < end && data[Position++] != '>')
+                {
+                }
+
+                break;
+            case (byte)'<' or (byte)'>':
+                Position += doubled ? 2 : 1;
+                break;
+            case (byte)'/':
+                Position++;
+                SkipRegular();
+                break;
+            case var delimiter when IsDelimiter(delimiter):
+                Position++;
+                break;
+            default:
+                ReadWordAhead();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Moves past a number or a word as pdf.js reads it (<see cref="CheckReadAhead"/>).
+    /// </summary>
+    private void ReadWordAhead()
+    {
+        var from = Position;
+        SkipRegular();
+        var word = data.AsSpan(from, Position - from);
+        if (word.Length > MaxWordLength)
+        {
+            throw PdfStructureException.Malformed("A word too long follows an object or a trailer: pdf.js gives up what it was reading.");
+        }
+
+        if (word[0] is not ((byte)'+' or (byte)'-' or (byte)'.'))
+        {
+            return;
+        }
+
+        // A number: "+", "-" or "--", a point, then a digit.
+        word = word.StartsWith("--"u8) ? word[2..] : word[0] == '.' ? word : word[1..];
+        word = word.StartsWith("."u8) ? word[1..] : word;
+        if (word.IsEmpty || !char.IsAsciiDigit((char)word[0]))
+        {
+            throw PdfStructureException.Malformed("A broken number follows an object or a trailer: pdf.js gives up what it was reading.");
+        }
     }
 
     /// <summary>

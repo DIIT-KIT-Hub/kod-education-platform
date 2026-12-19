@@ -5746,15 +5746,13 @@ export interface components {
             title: string;
             /** @description Gets or sets the description. */
             description?: null | string;
-            /** @description Gets or sets the document kind. */
-            kind?: components["schemas"]["DocumentKind"];
+            kind: null | components["schemas"]["DocumentKind"];
             /**
              * Format: uuid
              * @description Gets or sets the unit the document belongs to.
              */
             organizationUnitId: string;
-            /** @description Gets or sets the signing order. */
-            signingMode?: components["schemas"]["SigningMode"];
+            signingMode: null | components["schemas"]["SigningMode"];
             signatureFormat?: null | components["schemas"]["SignatureFormat"];
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: B-LT). */
@@ -6092,8 +6090,7 @@ export interface components {
          *     Allowed transitions: Draft/Rejected → InSigning (submit), InSigning → Draft (withdraw), Signed/Rejected → Archived.
          */
         DocumentStatusRequestDto: {
-            /** @description The target state. */
-            status: components["schemas"]["DocumentStatus"];
+            status: null | components["schemas"]["DocumentStatus"];
         };
         /**
          * @description A code e-mailed to the account's address: the browser sends the token back with the code the owner typed
@@ -6137,7 +6134,7 @@ export interface components {
          * @description Storage type of the private key used for signing.
          * @enum {unknown}
          */
-        KeyMediaType: "File" | "Hardware" | "Cloud";
+        KeyMediaType: "File" | "Cloud";
         /** @description A change of the interface language. */
         LanguageRequestDto: {
             /** @description The language code (`uk`, `en`). */
@@ -6403,8 +6400,7 @@ export interface components {
             summary: string;
             /** @description The HTML body (sanitized by the server; images must be uploaded through `POST /api/v1/media`). */
             body: string;
-            /** @description The category. */
-            category: components["schemas"]["NewsCategory"];
+            category: null | components["schemas"]["NewsCategory"];
             /** @description Whether the article is pinned. */
             isPinned: boolean;
             /** @description Whether the article is published. */
@@ -7455,14 +7451,11 @@ export interface components {
         };
         /** @description Multipart form of `POST /api/v1/documents/{id}/signatures`: a signature created in the browser by the IIT library. */
         SignatureUploadFormDto: {
-            /** @description Gets or sets the signature format. */
-            format?: components["schemas"]["SignatureFormat"];
-            /** @description Gets or sets the packaging. */
-            packaging?: components["schemas"]["SignaturePackaging"];
+            format: null | components["schemas"]["SignatureFormat"];
+            packaging: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (e.g. `B-LT`). */
             level?: null | string;
-            /** @description Gets or sets the key storage type. */
-            keyMedia?: components["schemas"]["KeyMediaType"];
+            keyMedia: null | components["schemas"]["KeyMediaType"];
             /**
              * Format: uuid
              * @description Gets or sets the signature whose file the new one was added to (from the signing session).
@@ -7518,10 +7511,8 @@ export interface components {
         };
         /** @description Multipart form of `POST /api/v1/signing/files`: the parameters of a signature the file signing tool made. */
         SignedFileFormDto: {
-            /** @description Gets or sets the signature format. */
-            format?: components["schemas"]["SignatureFormat"];
-            /** @description Gets or sets the packaging. */
-            packaging?: components["schemas"]["SignaturePackaging"];
+            format: null | components["schemas"]["SignatureFormat"];
+            packaging: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (e.g. `B-LT`). */
             level?: null | string;
         };
@@ -7611,10 +7602,7 @@ export interface components {
          * @enum {unknown}
          */
         SignerStatus: "Pending" | "Signed" | "Rejected";
-        /**
-         * @description Order in which signers are asked to sign.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         SigningMode: "Parallel" | "Sequential";
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {
@@ -7991,8 +7979,8 @@ export interface components {
              * @description The display order among siblings.
              */
             sortOrder: number;
-            /** @description Whether the unit is active. */
-            isActive: boolean;
+            /** @description Whether the unit is active; required, so a form without it deactivates nothing (review R4-A02). */
+            isActive: null | boolean;
         };
         /** @description A row of the unit management grid. */
         UnitListItemDto: {
@@ -8170,15 +8158,13 @@ export interface components {
             title: string;
             /** @description Gets or sets the description. */
             description?: null | string;
-            /** @description Gets or sets the kind. */
-            kind?: components["schemas"]["DocumentKind"];
+            kind: null | components["schemas"]["DocumentKind"];
             /**
              * Format: uuid
              * @description Gets or sets the unit the document belongs to.
              */
             organizationUnitId: string;
-            /** @description Gets or sets the signing order. */
-            signingMode?: components["schemas"]["SigningMode"];
+            signingMode: null | components["schemas"]["SigningMode"];
             signatureFormat?: null | components["schemas"]["SignatureFormat"];
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: kept). */
@@ -8294,8 +8280,7 @@ export interface components {
         UserExportRequestDto: {
             /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
             taxNumber: string;
-            /** @description The file format. */
-            format: components["schemas"]["SpreadsheetFormat"];
+            format: null | components["schemas"]["SpreadsheetFormat"];
             /** @description The free-text search term. */
             search?: null | string;
             status?: null | components["schemas"]["UserStatusFilter"];
@@ -8365,7 +8350,7 @@ export interface components {
             errors: components["schemas"]["ImportRowErrorDto"][];
             /**
              * Format: int32
-             * @description How many new accounts were sent the invitation to activate them.
+             * @description How many accounts were called to the activation: the new ones and those the import unblocked while they awaited it.
              */
             invitationsSent: number;
         };
@@ -8496,10 +8481,10 @@ export interface components {
         };
         /** @enum {unknown} */
         UserStatusFilter: "All" | "Active" | "Blocked" | "AwaitingActivation";
-        /** @description Body of `PUT /api/v1/users/{id}/status`. */
+        /** @description Body of `PUT /api/v1/users/{id}/status`. The state must be named: one left out used to mean a block (review R4-A02). */
         UserStatusRequestDto: {
             /** @description `true` to activate, `false` to block the account. */
-            isActive: boolean;
+            isActive: null | boolean;
         };
     };
     responses: never;

@@ -34,7 +34,9 @@ namespace ODC.Modules.Documents.Signing.Endpoints;
 /// is read before it takes a turn, within <see cref="ReadTimeout"/> (else 408) and the memory all bodies share (else 503
 /// <c>relay_busy</c>; review R4-Z01: a body trickled while holding a turn let a few accounts hold them all). One person
 /// holds at most <see cref="SigningOptions.ProxyConcurrentRequestsPerPerson"/> places, from the reading of the body to the
-/// end of the answer, and is refused at once beyond them,
+/// end of the answer, and is refused at once beyond them; all people together hold at most
+/// <see cref="SigningOptions.ProxyExtraRequests"/> turns beyond their first one each, so a few accounts never hold them
+/// all;
 /// the answer is written to the browser within <see cref="WriteTimeout"/> (else the connection is ended and the turn
 /// given back) and an answer to a <c>GET</c> is at most <see cref="MaxGetResponseSize"/> bytes (review R4-Y02 = R3-Y01:
 /// slow exchanges of one account held every turn).
@@ -622,14 +624,14 @@ internal static partial class EuSignProxyEndpoint
     private static partial void LogRejected(ILogger logger, string host);
 
     /// <summary>
-    /// Logs requests refused because every turn of the relay's lane stayed taken (review R3-X03), naming who holds the
+    /// Logs requests refused because the relay's lane had no turn for them (review R3-X03), naming who holds the
     /// most places (the account's identifier, never an address; review R4-Y02).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The refusals since the last line of this kind.</param>
     /// <param name="person">The account (or client network) holding the most places.</param>
     /// <param name="places">How many it holds.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), {Person} holds {Places}; {Count} request(s) answered 503 relay_busy since the last such line")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), or those beyond people's first ones (Signing:ProxyExtraRequests); {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
     private static partial void LogBusy(ILogger logger, int count, string person, int places);
 
     /// <summary>

@@ -2,10 +2,10 @@
 // @ts-check
 /**
  * Checks where the files of the IIT signing library come from (reviews R7-V06, R7-Z02): downloads the sources
- * `src/ODC.Web/Native/iit/provenance.json` names (the ID.GOV.UA sign widget's worker and page script), checks each
+ * `src/ODC.Web/Native/iit/provenance.json` names (the ID.GOV.UA sign widget's worker), checks each
  * against the size and SHA-256 recorded there, rebuilds the files the cabinet ships from them (the worker's parts
- * `euscpt.js`, `euscpm.js`, `euscp.ex.js`; the EndUser module wrapped as `web/euscp.enduser.js`) and compares the
- * SHA-256 of each with the group `browser` of `manifest.json` — the hashes the server, the worker and the page pin.
+ * `euscpt.js`, `euscpm.js`, `euscp.ex.js`) and compares the SHA-256 of each with the group `browser` of
+ * `manifest.json` — the hashes the server and the worker pin.
  * Then the archive of the vendor's native modules (EUSignCP-CS): its size and SHA-256 as recorded, and every module of
  * the groups `linux-x64` and `windows-x64` taken out of it and compared with the manifest and the shipped file. A
  * module the archive does not hold, and a file of its folders that neither the manifest nor the record names, fails.
@@ -39,8 +39,7 @@ const library = join(root, "src", "ODC.Web", "wwwroot", "lib", "eusign");
 
 /**
  * @typedef {{ marker: string, files: string[] }} Sections
- * @typedef {{ file: string, start: string, end: string, wrapper: { before: string, after: string } }} Module
- * @typedef {{ url: string, size: number, sha256: string, sections?: Sections, module?: Module }} Source
+ * @typedef {{ url: string, size: number, sha256: string, sections: Sections }} Source
  * @typedef {{ folder: string, leftOut: string[] }} Group
  * @typedef {{ url: string, size: number, sha256: string, groups: Record<string, Group> }} Archive
  * @typedef {{ sources: Source[], archives: Archive[], data: { files: Record<string, string> } }} Provenance
@@ -180,28 +179,6 @@ function sectionsOf(worker, sections) {
  */
 function escape(text) {
     return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-}
-
-/**
- * The EndUser module of the page script, wrapped as the cabinet ships it.
- * @param {Buffer} script The page script's bytes.
- * @param {Module} module Where the module is and its wrapper.
- * @returns {Buffer} The file.
- */
-function moduleOf(script, module) {
-    const text = script.toString("utf8");
-    const start = text.indexOf(module.start);
-    if (start < 0 || text.indexOf(module.start, start + 1) >= 0) {
-        throw new Error("The page script does not hold the EndUser module exactly once.");
-    }
-
-    const from = start + module.start.length;
-    const end = text.indexOf(module.end, from);
-    if (end < 0) {
-        throw new Error("The EndUser module does not end in the page script.");
-    }
-
-    return Buffer.from(module.wrapper.before + text.slice(from, end) + module.wrapper.after, "utf8");
 }
 
 /**
@@ -400,18 +377,14 @@ async function main() {
         /** @type {Map<string, Buffer>} */
         let files;
         try {
-            files = source.sections ? sectionsOf(bytes, source.sections) : new Map();
-            if (source.module) {
-                files.set(source.module.file, moduleOf(bytes, source.module));
-            }
+            files = sectionsOf(bytes, source.sections);
         } catch (error) {
             console.error(`DIFFERS  ${source.url}: ${error instanceof Error ? error.message : error}`);
             failed = true;
             continue;
         }
 
-        const expected = [...(source.sections?.files ?? []), ...(source.module ? [source.module.file] : [])];
-        for (const name of expected) {
+        for (const name of source.sections.files) {
             const file = files.get(name);
             const hashOf = file ? sha256(file) : "(missing)";
             const ok = file !== undefined && pinned[name] === hashOf;

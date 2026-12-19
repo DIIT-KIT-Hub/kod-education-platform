@@ -14,7 +14,9 @@ namespace ODC.Platform.Infrastructure.Email;
 /// sender takes it at its next round) or discards it (<see cref="DiscardAsync(Guid, CancellationToken)"/>). The e-mails
 /// that only wait — put off after failures, up to eight hours once the mail server was down or refused the cabinet for
 /// long — are made due again by <see cref="ResumeAsync(CancellationToken)"/> (review R4-X05). Both reach every running
-/// server through the rows: a sender pausing after a failure of its session looks at them every round. The lists
+/// server whatever its clock says: the rows become due at a moment past on every clock
+/// (<see cref="OutboxEmail.DueAtOnce"/>, review R4-A02), and a sender pausing after a failure of its session looks for
+/// their audit entry every round (<see cref="SignsSinceAsync"/>, review R4-A01). The lists
 /// name the moments, the attempts, the last error and the recipient's domain only, never the address, subject or body
 /// (a message may hold an activation code). Every change is audited in the platform's trail
 /// (<see cref="AuditActions.EmailRetried"/>, <see cref="AuditActions.EmailDiscarded"/>,
@@ -91,7 +93,8 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         => InMasterAsync((master, _) => GetWaitingAsync(master, cancellationToken));
 
     /// <summary>
-    /// Makes every e-mail that waits after a failure due again at once, its failed attempts forgotten (review R4-X05).
+    /// Makes every e-mail that waits after a failure due again at once, its failed attempts forgotten (review R4-X05), and
+    /// ends the pause of every running sender.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many.</returns>
@@ -109,6 +112,25 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         => InMasterAsync((master, queue) => DiscardAsync(master, queue, id, cancellationToken));
 
     /// <summary>
+    /// The operator's signs to the senders (review R4-A01): the audit entries of <c>email resume</c> and
+    /// <c>email retry</c> since a moment. A sender that remembers those there were before its session ends its pause when
+    /// another one appears. The identifiers tell a new sign from an old one, never the moments: the operator's clock and
+    /// the servers' may differ, so the moment only bounds the read (by the index on the moments) and lies well back.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="since">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The identifiers of the entries.</returns>
+    internal static Task<HashSet<Guid>> SignsSinceAsync(MasterDbContext master, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        return master.AuditEntries
+            .Where(e => e.OccurredAt >= since && (e.Action == AuditActions.EmailResumed || e.Action == AuditActions.EmailRetried))
+            .Select(static e => e.Id)
+            .ToHashSetAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Lists the dead e-mails of the master database.
     /// </summary>
     /// <param name="master">The master database.</param>
@@ -124,6 +146,21 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
             .ThenBy(static e => e.Id)
             .ToListAsync(cancellationToken);
         return [.. dead.Select(e => Describe(e, queue))];
+    }
+
+    /// <summary>
+    /// Tells how many e-mails of the master database wait for a later attempt after a failure.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their number and the earliest of their next attempts.</returns>
+    internal static async Task<WaitingEmails> GetWaitingAsync(MasterDbContext master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        var waiting = master.OutboxEmails.Where(OutboxEmail.Waits());
+        return new WaitingEmails(
+            await waiting.CountAsync(cancellationToken),
+            await waiting.MinAsync(static e => (DateTimeOffset?)e.NextAttemptAt, cancellationToken));
     }
 
     /// <summary>
@@ -147,7 +184,7 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         foreach (var message in dead)
         {
             var before = Describe(message, queue);
-            if (message.Revive(now))
+            if (message.Revive())
             {
                 revived.Add(before);
                 master.Add(Entry(now, AuditActions.EmailRetried, before, string.Create(CultureInfo.InvariantCulture, $"E-mail to {before.RecipientDomain ?? "(unreadable)"} queued {before.CreatedAt:O}: dead since {before.DeadAt:O} after {before.Attempts} attempts ({before.Error}); due again at once")));
@@ -164,23 +201,10 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
     }
 
     /// <summary>
-    /// Tells how many e-mails of the master database wait for a later attempt after a failure.
-    /// </summary>
-    /// <param name="master">The master database.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Their number and the earliest of their next attempts.</returns>
-    internal async Task<WaitingEmails> GetWaitingAsync(MasterDbContext master, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(master);
-        var waiting = master.OutboxEmails.Where(OutboxEmail.WaitsAt(time.GetUtcNow()));
-        return new WaitingEmails(
-            await waiting.CountAsync(cancellationToken),
-            await waiting.MinAsync(static e => (DateTimeOffset?)e.NextAttemptAt, cancellationToken));
-    }
-
-    /// <summary>
     /// Makes the waiting e-mails due again and audits it in the same transaction. One statement decides on each row as it
-    /// is then, so a message a running server claimed meanwhile stays that server's.
+    /// is then, so a message a running server claimed meanwhile stays that server's. The audit entry is written even when
+    /// none waits: it is the operator's sign that ends the senders' pauses (review R4-A01), and a server may pause while the
+    /// queue holds only new e-mails, which wait for nothing but the pause.
     /// </summary>
     /// <param name="master">The master database.</param>
     /// <param name="queue">The wake signal of a sender of this process.</param>
@@ -194,28 +218,22 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         {
             master.ChangeTracker.Clear();
             await using var transaction = await master.Database.BeginTransactionAsync(cancellationToken);
-            var now = time.GetUtcNow();
-            var waiting = master.OutboxEmails.Where(OutboxEmail.WaitsAt(now));
+            var waiting = master.OutboxEmails.Where(OutboxEmail.Waits());
             var latest = await waiting.MaxAsync(static e => (DateTimeOffset?)e.NextAttemptAt, cancellationToken);
 
-            // The last error stays: it tells a sender's pause that the operator brought the message back.
+            // The last error stays until a sender takes the message.
             var count = await waiting.ExecuteUpdateAsync(
-                set => set.SetProperty(static e => e.NextAttemptAt, now).SetProperty(static e => e.Attempts, 0),
+                set => set.SetProperty(static e => e.NextAttemptAt, OutboxEmail.DueAtOnce).SetProperty(static e => e.Attempts, 0),
                 cancellationToken);
-            if (count > 0)
-            {
-                master.Add(new AuditEntry(now, AuditActions.EmailResumed, null, Operator, nameof(OutboxEmail), null, string.Create(CultureInfo.InvariantCulture, $"{count} waiting e-mail(s) due again at once, their attempts forgotten; the latest was planned for {latest:O}"), null));
-                await master.SaveChangesAsync(cancellationToken);
-            }
-
+            var details = count == 0
+                ? "No e-mail waited; the senders' pauses end"
+                : string.Create(CultureInfo.InvariantCulture, $"{count} waiting e-mail(s) due again at once, their attempts forgotten; the latest was planned for {latest:O}");
+            master.Add(new AuditEntry(time.GetUtcNow(), AuditActions.EmailResumed, null, Operator, nameof(OutboxEmail), null, details, null));
+            await master.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return count;
         });
-        if (resumed > 0)
-        {
-            queue.Wake();
-        }
-
+        queue.Wake();
         return resumed;
     }
 

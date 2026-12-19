@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -117,6 +118,43 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         var blocked = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id);
         Assert.Equal((false, "+380501112233"), (blocked.IsActive, blocked.PhoneNumber));
         Assert.Contains($"InvalidateSessions {_world.EmployeeA.Email}", identity.Calls);
+    }
+
+    [Fact]
+    public async Task An_account_the_import_unblocks_while_it_awaits_activation_is_called_to_it_by_its_save()
+    {
+        // Review R1-A01: the import unblocked it and invited only the accounts it created.
+        var waiting = _world.AddPerson("waiting@example.com", (_world.AHr, _world.Employee, true));
+        var owner = _world.AddPerson("with.password@example.com", (_world.AHr, _world.Employee, true));
+        owner.PasswordHash = "hash";
+        waiting.SetActive(false);
+        owner.SetActive(false);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var identity = new ScriptedIdentity(_world.Master);
+        _world.SheetRows = [Row(2, waiting.Email!, "A-HR"), Row(3, owner.Email!, "A-HR"), Row(4, "created@example.com", "A-HR"), Row(5, _world.EmployeeA.Email!, "A-HR")];
+
+        // Refused: nobody is told of anything.
+        identity.Outcome = Error.Validation("Не вдалося.");
+        Assert.False((await Import()).IsSuccess);
+        Assert.Equal(0, outbox.Pending());
+        Assert.Empty(outbox.Stored());
+
+        identity.Outcome = Result.Success();
+        _world.Master.ChangeTracker.Clear();
+        var report = (await Import()).Ok();
+
+        Assert.True(report.Applied);
+        Assert.Equal(2, report.InvitationsSent);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.IsActive)) && save.Notices == 1);
+        Assert.Equal(["created@example.com", "waiting@example.com"], outbox.Stored().Select(static m => m.To).Order(StringComparer.Ordinal));
+        Assert.All(_world.Master.Users.AsNoTracking().Where(u => u.Id == waiting.Id || u.Id == owner.Id), static u => Assert.True(u.IsActive));
+
+        Task<Result<UserImportReportDto>> Import() => _world.As(_world.HrA, services =>
+        {
+            identity.Register(services);
+            outbox.Register(services);
+        }).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false));
     }
 
     [Fact]

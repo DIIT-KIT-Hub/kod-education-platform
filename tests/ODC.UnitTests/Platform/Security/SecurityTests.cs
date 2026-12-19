@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Security;
@@ -167,6 +168,7 @@ public sealed class SecurityTests
     [InlineData("domain", 400, "validation")]
     [InlineData("bad-request", 413, "bad_request")]
     [InlineData("forbidden", 403, "forbidden")]
+    [InlineData("sign-in-ended", 401, "unauthenticated")]
     [InlineData("concurrency", 409, "concurrency")]
     [InlineData("duplicate", 409, "duplicate")]
     [InlineData("other", 500, "internal_error")]
@@ -177,6 +179,7 @@ public sealed class SecurityTests
             "domain" => new DomainException("Назва обов'язкова."),
             "bad-request" => new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge),
             "forbidden" => new UnauthorizedAccessException("needs roles.manage"),
+            "sign-in-ended" => new SignInEndedException("secret account"),
             "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
             "duplicate" => new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", new Npgsql.PostgresException("duplicate key secret", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.UniqueViolation)),
             _ => new InvalidOperationException("Connection string password=secret"),

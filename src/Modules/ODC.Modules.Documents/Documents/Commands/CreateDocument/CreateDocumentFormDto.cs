@@ -26,7 +26,9 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the document kind.
     /// </summary>
-    public DocumentKind Kind { get; set; }
+    [Display(Name = "Вид документа")]
+    [Required]
+    public DocumentKind? Kind { get; set; }
 
     /// <summary>
     /// Gets or sets the unit the document belongs to.
@@ -38,7 +40,9 @@ public sealed class CreateDocumentFormDto
     /// <summary>
     /// Gets or sets the signing order.
     /// </summary>
-    public SigningMode SigningMode { get; set; }
+    [Display(Name = "Порядок підписання")]
+    [Required]
+    public SigningMode? SigningMode { get; set; }
 
     /// <summary>
     /// Gets or sets the signature format every signer signs with (none: PAdES for a PDF, else CAdES).

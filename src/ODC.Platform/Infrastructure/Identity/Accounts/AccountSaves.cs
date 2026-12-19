@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -22,6 +23,15 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// request used meanwhile stays refused), a recovery code is looked for again among the codes left. A change that only
 /// sets values (a security stamp, the moment of a sign-in) is simply made again. Unsaved changes of the account made
 /// before the call are lost with the reload: call it with the account saved, and make the whole change inside it.
+/// <para>
+/// It also knows the sign-in the request was authenticated with (<see cref="Authenticated"/>, told by the token handler),
+/// because a change of one's own account must not outlive it (review R1-A02): a request authenticated before an
+/// administrator's "end all sessions" read the account again after it and still saved its new address or password.
+/// <see cref="SaveOwnAsync"/> asks in the transaction of the save whether that sign-in still stands — its family exists and
+/// is bound to the security stamp the account has now — and throws <see cref="SignInEndedException"/> otherwise;
+/// <see cref="EnsureSignInStandsAsync"/> asks for a change saved in another way.
+/// The completion of a sign-in asks none of this: it ends the family the browser had before.
+/// </para>
 /// </remarks>
 /// <param name="db">The master database context of the request (Identity's store uses the same one).</param>
 /// <param name="logger">The logger.</param>
@@ -42,6 +52,18 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
     /// The security stamps the changes of this request replaced, in order (<see cref="OwnsStamp"/>).
     /// </summary>
     private readonly List<(Guid UserId, string? From, string? To)> _stamps = [];
+
+    /// <summary>
+    /// The account's security stamp the change under way started from: the one it had when the attempt began, or when the
+    /// attempt read the account again (<see cref="RefreshAsync"/>).
+    /// </summary>
+    private string? _startedFrom;
+
+    /// <summary>
+    /// The person and the refresh token family the request was authenticated with; none for a request without a sign-in and
+    /// for the server's own work.
+    /// </summary>
+    private (Guid UserId, Guid FamilyId)? _signIn;
 
     /// <summary>
     /// Gets the result of a change whose save lost a race (the code Identity gives a concurrency failure).
@@ -66,6 +88,14 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         => result is { Succeeded: false } && result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
 
     /// <summary>
+    /// Tells which sign-in the request was authenticated with, checked against the database (a changing request, a renewed
+    /// sign-in): the changes of that person's own account hold only while it stands (review R1-A02).
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="familyId">The refresh token family of the sign-in.</param>
+    public void Authenticated(Guid userId, Guid familyId) => _signIn = (userId, familyId);
+
+    /// <summary>
     /// Runs a change that ends in a save of the account; when the save loses a race to another change of the account, reads
     /// the account again and runs the change again. Whatever the outcome, the request's change tracker holds no stale state
     /// of the account afterwards, so its later saves go through.
@@ -82,7 +112,7 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         for (var attempt = 1; ; attempt++)
         {
             IdentityResult result;
-            var stamp = user.SecurityStamp;
+            _startedFrom = user.SecurityStamp;
             try
             {
                 result = await change();
@@ -94,9 +124,9 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
 
             if (!IsConflict(result))
             {
-                if (result.Succeeded && user.SecurityStamp != stamp)
+                if (result.Succeeded && user.SecurityStamp != _startedFrom)
                 {
-                    _stamps.Add((user.Id, stamp, user.SecurityStamp));
+                    _stamps.Add((user.Id, _startedFrom, user.SecurityStamp));
                 }
 
                 return result;
@@ -171,6 +201,110 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
     }
 
     /// <summary>
+    /// Runs a change of an account like <see cref="SaveAsync"/>; when it is the account of the person the request is
+    /// authenticated as, only while their sign-in stands (review R1-A02), asked in the transaction of the save: the
+    /// family's row is locked until the commit, so a sign-out waits for the change or comes before it, and an
+    /// administrator's change of the account after the question fails the save on the concurrency stamp — the next
+    /// attempt asks again and finds the sign-in ended.
+    /// </summary>
+    /// <remarks>
+    /// A change of the stamp the browser goes on after (<paramref name="continues"/>: a new password, "sign out on other
+    /// devices") binds the family to the new stamp in the same transaction (review R1-A03: bound only after the commit, two
+    /// such changes of one browser at once signed it out — the first one's stamp was gone when it bound the family, and the
+    /// second had not been authenticated under it). The second one waits for the family, finds it bound to the account's
+    /// stamp and goes on from there; a stamp an administrator set is bound to no family, so it still ends every sign-in
+    /// (review R1-Z01).
+    /// </remarks>
+    /// <param name="user">The account.</param>
+    /// <param name="change">Makes the change on the account as it is now and saves it.</param>
+    /// <param name="continues">Whether the sign-in of the request goes on under the security stamp the change sets.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The change's result, as <see cref="SaveAsync"/> returns it.</returns>
+    /// <exception cref="SignInEndedException">The sign-in of the request was ended; nothing was saved.</exception>
+    public Task<IdentityResult> SaveOwnAsync(User user, Func<Task<IdentityResult>> change, bool continues, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(change);
+        if (_signIn is not { } signIn || signIn.UserId != user.Id)
+        {
+            return SaveAsync(user, change, cancellationToken);
+        }
+
+        var saved = false;
+        return SaveInTransactionAsync(
+            user,
+            async first =>
+            {
+                if (saved)
+                {
+                    // The connection was lost between the save and the commit, and the execution strategy runs the attempt
+                    // again: what the request added to the save (the audit entry, the notice) counts as written and would
+                    // be missing from a second one, so the change fails as a whole.
+                    throw new InvalidOperationException($"The commit of a change of account {user.Id} was lost.");
+                }
+
+                if (!first)
+                {
+                    await RefreshAsync(user, cancellationToken);
+                }
+
+                await EnsureSignInStandsAsync(user.Id, SignInLock.Family, cancellationToken);
+                var result = await change();
+                saved = result.Succeeded;
+                if (continues && result.Succeeded && user.SecurityStamp is { } stamp)
+                {
+                    await db.RefreshTokenFamilies
+                        .Where(f => f.Id == signIn.FamilyId && f.UserId == signIn.UserId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(static f => f.SecurityStamp, stamp), cancellationToken);
+                }
+
+                return result;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Refuses a change of the request person's own account when their sign-in was ended since the request was
+    /// authenticated (review R1-A02), as the database holds it at this moment: its family must exist and be bound to the
+    /// account's security stamp (or only this request's own changes lie between them, <see cref="OwnsStamp"/>), and the
+    /// account must be active. The account the change is made on must have been read before the question. The family is
+    /// locked before the account is read, so a parallel change of the same browser is seen whole, with the family it
+    /// bound. Another person's account is not asked about.
+    /// </summary>
+    /// <param name="userId">The account being changed.</param>
+    /// <param name="locks">What stays locked until the end of the transaction.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="SignInEndedException">The sign-in was ended.</exception>
+    public async Task EnsureSignInStandsAsync(Guid userId, SignInLock locks, CancellationToken cancellationToken)
+    {
+        if (_signIn is not { } signIn || signIn.UserId != userId)
+        {
+            return;
+        }
+
+        if (locks != SignInLock.None)
+        {
+            await db.Database.SqlQuery<int>($"SELECT 1 AS \"Value\" FROM refresh_token_families WHERE id = {signIn.FamilyId} FOR UPDATE").ToListAsync(cancellationToken);
+        }
+
+        if (locks == SignInLock.FamilyAndAccount)
+        {
+            await db.Database.SqlQuery<int>($"SELECT 1 AS \"Value\" FROM users WHERE id = {userId} FOR NO KEY UPDATE").ToListAsync(cancellationToken);
+        }
+
+        var state = await db.RefreshTokenFamilies.AsNoTracking()
+            .Where(f => f.Id == signIn.FamilyId && f.UserId == userId)
+            .Join(db.Users, static f => f.UserId, static u => u.Id, static (f, u) => new { Bound = f.SecurityStamp, Current = u.SecurityStamp, u.IsActive })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (state is not { IsActive: true, Current: { } current } || !OwnsStamp(userId, state.Bound, current))
+        {
+            LogEnded(logger, userId);
+            throw new SignInEndedException();
+        }
+    }
+
+    /// <summary>
     /// Reads the account and the rows of it the request tracks (tokens, logins, claims) again, as the database holds them
     /// now: what the request changed and did not save is forgotten. Called after a lost race, and when an attempt of a
     /// second factor found the account changed since the request read it (<see cref="LockoutReservation.Current"/>, review
@@ -193,6 +327,10 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         }
 
         await db.Entry(user).ReloadAsync(cancellationToken);
+
+        // Read again inside an attempt (the execution strategy runs it again): the change starts from this stamp, never
+        // from the one the attempt began with — a stamp an administrator set in between is not the request's own.
+        _startedFrom = user.SecurityStamp;
     }
 
     /// <summary>
@@ -211,6 +349,14 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
 
         await entry.ReloadAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Logs a change refused because the sign-in of its request was ended.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The account.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The sign-in of account {UserId} was ended since the request was authenticated: its change of the account was refused")]
+    private static partial void LogEnded(ILogger logger, Guid userId);
 
     /// <summary>
     /// Logs a change that lost every race.

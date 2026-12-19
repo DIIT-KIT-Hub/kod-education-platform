@@ -67,7 +67,7 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         var untried = new OutboxEmail([1, 2, 3], Now);
         untried.Postpone(Now.AddMinutes(5), "SocketException");
         Assert.Equal((0, Now.AddMinutes(5), (DateTimeOffset?)null, "SocketException"), (untried.Attempts, untried.NextAttemptAt, untried.FailedAt, untried.LastError));
-        Assert.False(untried.Revive(Now));
+        Assert.False(untried.Revive());
 
         // Review R4-W02: a refusal for good keeps the message dead for the operator, who brings it back with its
         // attempts forgotten and its last error kept until it is sent or fails again.
@@ -75,9 +75,10 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         refused.Refused(Now, "SmtpCommandException 550 5.1.1");
         Assert.Equal((1, (DateTimeOffset?)Now, "SmtpCommandException 550 5.1.1"), (refused.Attempts, refused.FailedAt, refused.LastError));
 
-        Assert.True(refused.Revive(Now.AddDays(3)));
-        Assert.Equal((0, (DateTimeOffset?)null, Now.AddDays(3), "SmtpCommandException 550 5.1.1"), (refused.Attempts, refused.FailedAt, refused.NextAttemptAt, refused.LastError));
-        Assert.False(refused.Revive(Now.AddDays(4)));
+        // Review R4-A02: due at a moment past on every server's clock.
+        Assert.True(refused.Revive());
+        Assert.Equal((0, (DateTimeOffset?)null, OutboxEmail.DueAtOnce, "SmtpCommandException 550 5.1.1"), (refused.Attempts, refused.FailedAt, refused.NextAttemptAt, refused.LastError));
+        Assert.False(refused.Revive());
     }
 
     [Fact]

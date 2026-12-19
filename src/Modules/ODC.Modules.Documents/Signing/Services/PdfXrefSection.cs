@@ -29,6 +29,11 @@ internal sealed class PdfXrefSection
     public int StreamNumber { get; init; } = -1;
 
     /// <summary>
+    /// Gets the offset of a table's keyword <c>trailer</c>, or -1 for a cross-reference stream.
+    /// </summary>
+    public int TrailerOffset { get; init; } = -1;
+
+    /// <summary>
     /// Gets the offset of the previous section (<c>/Prev</c>), or <see langword="null"/>.
     /// </summary>
     public long? Previous => Trailer["Prev"] is { } previous
@@ -73,7 +78,7 @@ internal sealed class PdfXrefSection
 
                 var entry = parser.TryReadKeyword("n"u8)
                     ? PdfXrefEntry.InFile((int)position, (int)generation)
-                    : parser.TryReadKeyword("f"u8) ? PdfXrefEntry.Free((int)generation) : throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
+                    : parser.TryReadKeyword("f"u8) ? PdfXrefEntry.Free((int)position, (int)generation) : throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
                 shifted |= first == 1 && k == 0 && !entry.InUse;
                 if (entry.InUse && (shifted || first + k == 0))
                 {
@@ -85,13 +90,16 @@ internal sealed class PdfXrefSection
         }
 
         ranges.CheckDisjoint();
+        var keyword = parser.Position - "trailer".Length;
         var trailer = parser.ReadValue(build: true);
         if (!trailer.IsDictionary)
         {
             throw PdfStructureException.Malformed("The trailer is no dictionary.");
         }
 
-        return new PdfXrefSection { Offset = offset, Trailer = trailer };
+        // pdf.js reads two tokens after the dictionary with it (review R6-A01).
+        parser.CheckReadAhead(2);
+        return new PdfXrefSection { Offset = offset, Trailer = trailer, TrailerOffset = keyword };
     }
 
     /// <summary>
@@ -150,7 +158,7 @@ internal sealed class PdfXrefSection
 
                 var entry = type switch
                 {
-                    0 => PdfXrefEntry.Free((int)third),
+                    0 => PdfXrefEntry.Free((int)second, (int)third),
                     1 => PdfXrefEntry.InFile((int)second, (int)third),
                     2 => PdfXrefEntry.Compressed((int)second, (int)third),
                     _ => throw PdfStructureException.Malformed("A cross-reference stream entry of an unknown type."),

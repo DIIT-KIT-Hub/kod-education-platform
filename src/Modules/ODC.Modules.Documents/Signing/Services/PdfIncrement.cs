@@ -259,7 +259,13 @@ internal static class PdfIncrement
             }
         }
 
-        return signatures == 1;
+        if (signatures != 1)
+        {
+            return false;
+        }
+
+        change.Before.CheckObjects();
+        return true;
     }
 
     /// <summary>
@@ -278,9 +284,15 @@ internal static class PdfIncrement
         }
 
         var store = change.ValidationDataObjects();
-        return change.Update.Objects.All(defined => change.Before.EverUsed(defined.Number)
+        var accepted = change.Update.Objects.All(defined => change.Before.EverUsed(defined.Number)
             ? IsAllowedRedefinition(change, defined, validationData: true)
             : store.Contains(defined.Number) && IsAllowedNewObject(change, defined, validationData: true));
+        if (accepted)
+        {
+            change.Before.CheckObjects();
+        }
+
+        return accepted;
     }
 
     /// <summary>

@@ -171,16 +171,17 @@ public sealed partial class RefreshTokenStore(
     /// <summary>
     /// Continues a live family under the security stamp of the request's own change (the password was changed in this
     /// browser), so this sign-in goes on while the user's other families can no longer be refreshed. One conditional
-    /// statement (review R1-Z01): the family must still be bound to the stamp the request was authenticated under, and the
-    /// account must be active with a password and have exactly the new stamp. An administrator's reset or "end all
-    /// sessions" at any moment therefore ends the family: before the statement it refuses, after it the account's stamp is
-    /// another one again.
+    /// statement (review R1-Z01): the family must still be bound to the stamp the request was authenticated under — or be
+    /// bound to the new one already, by the change itself in its own transaction (<c>AccountSaves.SaveOwnAsync</c>, review
+    /// R1-A03) — and the account must be active with a password and have exactly the new stamp. An administrator's reset or
+    /// "end all sessions" at any moment therefore ends the family: before the statement it refuses, after it the account's
+    /// stamp is another one again, and no family is ever bound to a stamp an administrator set.
     /// </summary>
     /// <param name="familyId">The family of the current request.</param>
     /// <param name="userId">The user.</param>
     /// <param name="authenticatedStamp">The stamp the family was bound to when the request was authenticated.</param>
     /// <param name="securityStamp">The stamp of the account now: the same one, or the one this request set
-    /// (<c>AccountSaves.OwnsStamp</c>).</param>
+    /// (<c>AccountSaves.OwnsStamp</c>); given for both, only a family bound to it already goes on.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The sign-in and the expiry of its refresh token, or <see langword="null"/> when the sign-in no longer
     /// stands.</returns>
@@ -190,7 +191,7 @@ public sealed partial class RefreshTokenStore(
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = timeProvider.GetUtcNow();
         var rebound = await db.RefreshTokenFamilies
-            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.SecurityStamp == authenticatedStamp
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && (f.SecurityStamp == authenticatedStamp || f.SecurityStamp == securityStamp)
                 && db.Users.Any(u => u.Id == userId && u.IsActive && u.PasswordHash != null && u.SecurityStamp == securityStamp))
             .ExecuteUpdateAsync(s => s.SetProperty(static f => f.SecurityStamp, securityStamp), cancellationToken);
         return rebound > 0 && await db.RefreshTokenFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken) is { } family

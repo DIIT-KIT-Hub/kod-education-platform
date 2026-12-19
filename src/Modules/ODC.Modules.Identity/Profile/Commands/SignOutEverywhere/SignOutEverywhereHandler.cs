@@ -8,7 +8,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 
 /// <summary>
-/// Changes the security stamp.
+/// Changes the security stamp; the sign-in of this browser goes on under the new one
+/// (<see cref="IIdentityService.EndOtherSessionsAsync"/>, review R1-A03).
 /// </summary>
 /// <param name="account">The current user's account.</param>
 /// <param name="identity">The identity store.</param>
@@ -26,7 +27,7 @@ internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentity
 
         // Written by the save that changes the stamp (review R4-W05).
         audit.AddFor(AuditActions.SessionRevoked, user.Id, user.FullName, "Вихід на всіх інших пристроях");
-        await identity.InvalidateSessionsAsync(user);
+        await identity.EndOtherSessionsAsync(user);
         return Result.Success();
     }
 }

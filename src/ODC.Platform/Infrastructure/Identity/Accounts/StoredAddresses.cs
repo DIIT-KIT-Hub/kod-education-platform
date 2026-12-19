@@ -16,8 +16,20 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// the keys Identity finds the account by, a new concurrency stamp (a request that loaded the account before loses its save
 /// instead of writing the old address back) and an audit entry, one save per account; the organizations' copies follow the
 /// save. What cannot be rewritten — a mailbox outside ASCII, an address another account has in its normalized form — is left
-/// as it is and counted in one warning that names no address. The second run finds nothing to do.
+/// as it is and counted in one warning that names no address. Such an account is out of reach until an administrator gives
+/// it another address: a lookup by its address finds the other account or none, and Identity refuses every save of it (a
+/// taken or an invalid user name), so it neither signs in nor activates, and it cannot be blocked nor its sessions ended —
+/// the warning says so (review round 10). The second run finds nothing to do.
 /// </summary>
+/// <remarks>
+/// What being left means (review R1-A04). The typed address of an account whose normalized form another account has leads
+/// to that other account, so its owner neither signs in nor activates it; two old spellings of one address lead to
+/// neither. Identity's validators (a unique address, a user name of its characters) refuse every save of such an account
+/// and of one with a mailbox outside ASCII, so blocking it, resetting its password and ending its sessions fail until an
+/// administrator gives it another address on its card, which makes it an account like any other. None of them can come
+/// from the cabinet itself, whose accounts were always created through those validators: only from a database written by
+/// other means.
+/// </remarks>
 /// <param name="scopes">Creates the scope of each save.</param>
 /// <param name="normalizer">The normalization Identity finds an account by.</param>
 /// <param name="logger">The logger.</param>
@@ -95,7 +107,7 @@ internal sealed partial class StoredAddresses(IServiceScopeFactory scopes, ILook
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">How many.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The e-mail addresses of {Count} account(s) are not in the form the cabinet keeps and could not be rewritten (a mailbox with characters outside ASCII, or another account has the address): no e-mail may reach them; correct them on the users' cards")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The e-mail addresses of {Count} account(s) are not in the form the cabinet keeps and could not be rewritten (a mailbox with characters outside ASCII, or another account has the address). Until an administrator changes the address on the user's card, such an account cannot sign in or be activated, no e-mail may reach it, and no change of it is saved: it cannot be blocked, its sessions cannot be ended and its password cannot be reset. To block one, change its address first (docs/DEPLOYMENT.md)")]
     private static partial void LogSkipped(ILogger logger, int count);
 
     /// <summary>

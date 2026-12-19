@@ -1039,24 +1039,6 @@ const handlers = {
     },
 
     /**
-     * Checks the signed version a signature made with a key on a secure carrier is going to be added to, as "sign" checks
-     * it for a file key (the IIT web library on the computer signs that one; this library only reads the version).
-     * @param {{format: string, previous: ArrayBuffer, document: ArrayBuffer, signatures: number}} params The format, the
-     * signed version, the document and the number of signatures the version must hold.
-     * @returns {Promise<null>} Nothing, once the version passed.
-     */
-    async check(params) {
-        await checkPrevious(
-            params.format,
-            new Uint8Array(params.previous),
-            new Uint8Array(params.document),
-            params.signatures,
-            previousChecks(),
-        );
-        return null;
-    },
-
-    /**
      * Verifies a signature container (CAdES, XAdES, PAdES or ASiC) with optional detached data.
      * @param {{files: WorkerFile[]}} params The files.
      * @returns {Promise<object>} The verification result.

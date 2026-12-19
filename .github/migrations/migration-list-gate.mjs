@@ -29,7 +29,9 @@
 //    are only appended.
 // 5. The sources of the server and the build files of the head may not make the compiler record another file than the
 //    one a method stands in (review R7-Z01, compiled-sources.mjs): `#line "<id>.cs"` in the snapshot's file would pass
-//    MigrationAssemblyTests, which tells the parts of a released migration apart by the files the assembly names. No record allows it.
+//    MigrationAssemblyTests, which tells the parts of a released migration apart by the files the assembly names. Nor may
+//    any source name an interceptor (`InterceptsLocation`), which would replace a call of a released migration from any
+//    other file, or a build file turn the feature on (review R7-A01). No record allows either.
 //
 // The base must be readable: a revision that cannot be resolved fails (a push whose previous head was not fetched must
 // not pass unseen), and so does a base commit whose release tags cannot be listed. A base that has no list yet passes
@@ -285,7 +287,7 @@ export function judge({ baseList, headList, record, baseFiles, headFiles, headLa
         return {
             ok: false,
             level: "error",
-            message: `The compiled server could name other files than it was built from: ${headSources.slice(0, 20).join("; ")}${headSources.length > 20 ? `; and ${headSources.length - 20} more` : ""}. MigrationAssemblyTests tells the parts of a released migration apart by those names, so no record allows it (.github/migrations/compiled-sources.mjs).`,
+            message: `The compiled server could name other files than it was built from, or run other code in a migration than its files say: ${headSources.slice(0, 20).join("; ")}${headSources.length > 20 ? `; and ${headSources.length - 20} more` : ""}. No record allows it (.github/migrations/compiled-sources.mjs).`,
             from,
             to,
         };

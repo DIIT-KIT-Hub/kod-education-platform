@@ -5,7 +5,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// </summary>
 internal enum RelayRefusal
 {
-    /// <summary>Every turn of the lane stayed taken.</summary>
+    /// <summary>The lane had no turn for the request: every one stayed taken, or those beyond people's first ones did.</summary>
     Busy,
 
     /// <summary>The person already holds their share of the lane.</summary>

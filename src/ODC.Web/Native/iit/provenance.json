@@ -22,23 +22,6 @@
                     "euscp.ex.js"
                 ]
             }
-        },
-        {
-            "url": "https://id.gov.ua/sign-widget/v20260209/assets/index.php-D6piJpZW.js",
-            "description": "The page script of the same widget: it bundles the IIT EndUser library (euscp.js, classVersion 1.3.108) as one minified module.",
-            "size": 728677,
-            "lastModified": "2026-08-31 11:09 GMT",
-            "sha256": "dd14136af0cdb9245d9b65493bed47818521eb666de0c18e84da60b6693d2401",
-            "module": {
-                "file": "web/euscp.enduser.js",
-                "start": "(function(n,r){e.exports=r()})(wm,(function(){return",
-                "end": "}))})(Ii)",
-                "rule": "The text between start (found once) and the first end after it is the module; the file is wrapper.before + module + wrapper.after.",
-                "wrapper": {
-                    "before": "/* The IIT EndUser library (euscp.js, classVersion 1.3.108, JSC IIT): the page uses it to sign with a key on a secure\n   carrier through the IIT web library (its browser extension and the native library on the computer). Taken unchanged\n   from the ID.GOV.UA sign widget v20260209 (assets/index.php-D6piJpZW.js, minified again by that build); to be replaced\n   with the copy IIT gives to integrators (supp@iit.org.ua). Pinned by src/ODC.Web/Native/iit/manifest.json (group\n   browser) and loaded with that SHA-256 as its integrity (shared/signing/token.ts). */\n(function (root, factory) {\n    if (typeof module === \"object\" && module.exports) {\n        module.exports = factory();\n    } else {\n        root.EUSignEndUser = factory();\n    }\n})(typeof globalThis !== \"undefined\" ? globalThis : this, function () {\n    return ",
-                    "after": ";\n});\n"
-                }
-            }
         }
     ],
     "archives": [
@@ -48,17 +31,36 @@
             "size": 53242427,
             "lastModified": "2026-08-24 17:04 GMT",
             "sha256": "b383e9811d59414a21c47dab9b1bc6c0225b8ef5978065b3ce3e1b6352bc7304",
-            "rule": "Every module of a group is the file of that name in the archive's folder; every other file of the folder is named in leftOut.",
+            "rule": "Every module of a group is the file of that name in the archive's folder; every other file of the folder is named in leftOut: the vendor's settings (osplm.ini) and the drivers of hardware keys (tokens, smart cards, the network crypto module), which the cabinet neither uses nor ships.",
             "groups": {
                 "linux-x64": {
                     "folder": "Modules/Linux/64/",
                     "leftOut": [
+                        "ekc1.so",
+                        "km.eka1c.so",
+                        "km.ekc1.so",
+                        "km.ncmg301.so",
+                        "km.pkcs11.so",
+                        "nchcp.so",
+                        "ncmg301.so",
                         "osplm.ini"
                     ]
                 },
                 "windows-x64": {
                     "folder": "Modules/Windows/64/",
-                    "leftOut": []
+                    "leftOut": [
+                        "EPCP.dll",
+                        "ISCP.dll",
+                        "KM.EKeyAlmaz1C.dll",
+                        "KM.EKeyCrystal1.dll",
+                        "KM.EPassport.dll",
+                        "KM.IDCard.dll",
+                        "KM.NCMGryada301.dll",
+                        "KM.PKCS11.dll",
+                        "KM.TCTEllipseSCard.dll",
+                        "NCHostCP.dll",
+                        "NCMGryada301.dll"
+                    ]
                 }
             }
         }
