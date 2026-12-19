@@ -53,7 +53,9 @@ export function UserMenu() {
                 </span>
             </Link>
             <div className={[layout.row, styles.userActions].join(" ")}>
-                <ThemeToggle />
+                <span className={styles.userTheme}>
+                    <ThemeToggle />
+                </span>
                 <Button variant="ghost" size="sm" iconOnly icon={LogOut} onClick={() => void signOut()}>
                     {t`Вийти`}
                 </Button>

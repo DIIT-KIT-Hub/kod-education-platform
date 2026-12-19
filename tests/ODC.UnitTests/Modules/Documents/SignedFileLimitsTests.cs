@@ -24,6 +24,9 @@ public sealed class SignedFileLimitsTests
         Assert.Equal(64L * 1024 * 1024, settings.MaxSignature());
         Assert.Equal(125L * 1024 * 1024, settings.MaxRequest());
 
+        // One person keeps at most 250 MB (the owner's decision of 2026-12-19).
+        Assert.Equal(250L * 1024 * 1024, settings.PersonQuota());
+
         settings.MaxFilesMegabytes = 10;
         Assert.Equal(14L * 1024 * 1024, settings.MaxSignature());
         Assert.Equal(25L * 1024 * 1024, settings.MaxRequest());

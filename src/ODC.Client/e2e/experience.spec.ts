@@ -105,6 +105,63 @@ test.describe("experience", () => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", before);
     });
 
+    test("the sidebar collapses to its rail and back in one motion, and turns around in the middle of it", async ({ page, problems }) => {
+        void problems;
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await signInPage(page, accounts.lviv);
+        await page.goto("/documents");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+        /**
+         * Clicks the sidebar's button and follows the move to its end, frame by frame.
+         * @param again After how many frames to click again (a person who changed their mind).
+         * @returns The places of the icons, the right edges of the page and of the panel, in every frame.
+         */
+        const follow = (again?: number) =>
+            page.evaluate(async (turn) => {
+                const sidebar = document.getElementById("app-sidebar") as HTMLElement;
+                const toggle = sidebar.nextElementSibling as HTMLElement;
+                const content = document.querySelector("#main > div") as HTMLElement;
+                const icons = [...sidebar.querySelectorAll("nav > a svg, nav > button svg, nav > div > button > svg:first-child")];
+                const frames: { icons: string; page: number; panel: number }[] = [];
+                const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+                toggle.click();
+                do {
+                    await frame();
+                    if (frames.length === turn) {
+                        toggle.click();
+                    }
+
+                    frames.push({
+                        icons: icons
+                            .map((icon) => icon.getBoundingClientRect())
+                            .map((box) => `${Math.round(box.x)}:${Math.round(box.y)}`)
+                            .join(" "),
+                        page: Math.round(content.getBoundingClientRect().right),
+                        panel: Math.round(sidebar.getBoundingClientRect().right),
+                    });
+                } while (frames.length < 5 || sidebar.getAnimations({ subtree: true }).some((move) => move.playState === "running"));
+                return frames;
+            }, again);
+
+        const collapse = await follow();
+        const expand = await follow();
+        // No icon leaves its place and the right edge of the page stands still in every frame, also in the last one.
+        for (const frames of [collapse, expand]) {
+            expect(new Set(frames.map((frame) => frame.icons)).size).toBe(1);
+            expect(Math.max(...frames.map((frame) => frame.page)) - Math.min(...frames.map((frame) => frame.page))).toBeLessThanOrEqual(1);
+        }
+
+        const wide = expand.at(-1)?.panel ?? 0;
+        const rail = collapse.at(-1)?.panel ?? 0;
+        expect(rail).toBeLessThan(wide / 3);
+
+        // A second click on the way brings the panel back from where it is.
+        const turned = await follow(5);
+        expect(turned.at(-1)?.panel).toBe(wide);
+        await expectNoHorizontalScroll(page);
+    });
+
     test("the skip link moves the focus to the content", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.lviv);

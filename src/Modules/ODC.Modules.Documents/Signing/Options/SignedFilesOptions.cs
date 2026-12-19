@@ -37,7 +37,7 @@ public sealed class SignedFilesOptions
     /// Gets or sets how many megabytes one person may keep in an organization.
     /// </summary>
     [Range(1, 1_048_576)]
-    public int PersonQuotaMegabytes { get; set; } = 500;
+    public int PersonQuotaMegabytes { get; set; } = 250;
 
     /// <summary>
     /// Gets or sets how many megabytes all the people of an organization may keep together.

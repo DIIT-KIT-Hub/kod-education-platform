@@ -140,46 +140,42 @@ describe("AppShell", () => {
         expect(field).toHaveFocus();
     });
 
-    it("slides the desktop sidebar to a rail and back, naming the entries of the rail beside them", async () => {
+    it("collapses the desktop sidebar to a rail and back, naming its sections and entries beside the icons", async () => {
         const root = document.documentElement;
         root.setAttribute("data-sidebar", "expanded");
         vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: true, media: query }) as MediaQueryList);
-        // The page's slide ends only when the test says so: the rail's layout must wait for it, never for a timer.
-        const slides: (() => void)[] = [];
-        const animate = vi.fn(() => ({ finished: new Promise<void>((resolve) => slides.push(resolve)) }));
-        /** Ends the newest slide. */
-        const finish = (): void => slides.at(-1)?.();
-        Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
         try {
             const { user } = renderShell("/", [Permissions.newsView]);
+            const menu = screen.getByRole("complementary", { name: "Головне меню" });
+            const home = within(menu).getByRole("link", { name: "Головна" });
+            const section = within(menu).getByRole("button", { name: "Комунікації" });
+
+            // The expanded menu shows the names itself.
+            await user.hover(home);
+            const names = screen.getAllByText("Головна").length;
 
             await user.click(await screen.findByRole("button", { name: "Згорнути меню" }));
-            expect(root).toHaveAttribute("data-sidebar-moving", "collapse");
-            expect(animate).toHaveBeenCalledTimes(1);
-            // A second click while the panel moves is ignored.
-            await user.click(screen.getByRole("button", { name: "Згорнути меню" }));
-            expect(animate).toHaveBeenCalledTimes(1);
-            // Long after the move's nominal 320 ms the panel still moves, and the rail's layout still waits.
-            await new Promise((resolve) => setTimeout(resolve, 500));
-            expect(root).toHaveAttribute("data-sidebar", "expanded");
-            finish();
-            await waitFor(() => expect(root).toHaveAttribute("data-sidebar", "collapsed"));
-            await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
-
-            const menu = screen.getByRole("complementary", { name: "Головне меню" });
-            const news = within(menu).getByRole("link", { name: /Новини/ });
-            const names = screen.getAllByText("Новини").length;
-            await user.hover(news);
+            expect(root).toHaveAttribute("data-sidebar", "collapsed");
+            await user.hover(home);
             // The name stands beside the icon in a tooltip of its own (hidden from screen readers: the link has it).
-            await waitFor(() => expect(screen.getAllByText("Новини")).toHaveLength(names + 1));
+            await waitFor(() => expect(screen.getAllByText("Головна")).toHaveLength(names + 1));
 
+            // The rail is the same accordion: the icon of a section opens its entries.
+            expect(section).toHaveAttribute("aria-expanded", "false");
+            await user.click(section);
+            expect(section).toHaveAttribute("aria-expanded", "true");
+            expect(
+                within(menu)
+                    .getByRole("link", { name: /Новини/ })
+                    .closest("[inert]"),
+            ).toBeNull();
+
+            // A click in the middle of a move turns it around: no state refuses it.
             await user.click(screen.getByRole("button", { name: "Розгорнути меню" }));
             expect(root).toHaveAttribute("data-sidebar", "expanded");
-            expect(root).toHaveAttribute("data-sidebar-moving", "expand");
-            finish();
-            await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
+            await user.click(screen.getByRole("button", { name: "Згорнути меню" }));
+            expect(root).toHaveAttribute("data-sidebar", "collapsed");
         } finally {
-            delete (HTMLElement.prototype as { animate?: unknown }).animate;
             vi.restoreAllMocks();
             root.removeAttribute("data-sidebar");
         }

@@ -389,38 +389,28 @@
 
 @media (min-width: 1024px) {
     /*
-     * The sidebar moves on the compositor only (no layout or paint per frame, like the sidebars of Linear or Vercel):
-     * the panel always has its full width and slides left by --_sidebar-shift while its content slides back by the
-     * same amount, so the rail is the panel's visible part and the labels are clipped, never squeezed. The page takes
-     * its new room at once (one layout) and slides from where it was (AppShell's moveSidebar, FLIP). The rail's own
-     * layout (every entry, no section headings) switches only while the panel is narrow: at the end of a collapse and
-     * at the start of an expansion, so no list opens or shuts under moving labels.
+     * The sidebar narrows to an icon rail and widens back. Both states are one layout, so nothing is switched before,
+     * during or after the move: every icon keeps its place (its centre is the centre of the rail), the same rows stay at
+     * the same heights, the labels fade and the edge of the panel clips them. Everything moves by plain CSS transitions
+     * of one length and easing that start in the same frame, so a click in the middle of a move turns it around from
+     * where it is. The panel is contained (its rows are the only layout of its width), and the page follows its edge: it
+     * is laid out at every width on the way, so its right side never leaves its place.
      */
     .shell {
         --_sidebar-width: 17.5rem;
         --_rail-width: 5.25rem;
         --_sidebar-current: var(--_sidebar-width);
-        --_sidebar-shift: calc(var(--_sidebar-current) - var(--_sidebar-width));
-        --_sidebar-transition: 320ms var(--ds-ease-in-out);
+        --_sidebar-move: 300ms cubic-bezier(0.32, 0.72, 0, 1);
+        /* The labels are gone before the edge reaches them, and come back once there is room for them. */
+        --_label-fade: 180ms ease-out 80ms;
         display: block;
         padding-left: var(--_sidebar-current);
+        transition: padding-left var(--_sidebar-move);
     }
 
-    :global([data-sidebar="collapsed"]) .shell,
-    :global([data-sidebar-moving="collapse"]) .shell {
+    :global([data-sidebar="collapsed"]) .shell {
         --_sidebar-current: var(--_rail-width);
-    }
-
-    /* While the page slides, what it pushes past the right edge is clipped (no scroll bar for a moment). */
-    :global([data-sidebar-moving]) .shell {
-        overflow-x: clip;
-    }
-
-    /* The switch between the rail's layout and the sections is instant: no list slides open or shut meanwhile. */
-    :global([data-sidebar-moving]) .groupBody,
-    :global([data-sidebar-moving]) .groupItems,
-    :global([data-sidebar-moving]) .chevron {
-        transition: none;
+        --_label-fade: 120ms ease-out;
     }
 
     .topbar,
@@ -433,27 +423,26 @@
         z-index: var(--ds-z-header);
         inset: 0 auto 0 0;
         display: block;
-        width: var(--_sidebar-width);
+        width: var(--_sidebar-current);
+        contain: strict;
         border-right: 1px solid var(--ds-color-border);
         background: var(--ds-color-surface);
         overflow-x: hidden;
         overflow-y: auto;
         /* A section opening on a short screen makes the menu scroll: the room of the thin scroll bar is kept. */
         scrollbar-gutter: stable;
-        translate: var(--_sidebar-shift) 0;
         animation: var(--ds-anim-fade-in);
-        transition: translate var(--_sidebar-transition);
+        transition: width var(--_sidebar-move);
     }
 
-    /* The content of the panel, slid back by the panel's shift so it stays in place while the panel moves. */
     .sidebarInner {
         display: flex;
         flex-direction: column;
         gap: var(--ds-space-8);
         min-height: 100%;
         padding: var(--ds-space-6) calc(var(--ds-space-4) - 6px) var(--ds-space-6) var(--ds-space-4);
-        translate: calc(-1 * var(--_sidebar-shift)) 0;
-        transition: translate var(--_sidebar-transition);
+        /* The faded labels reach past the rail: cut here, they give the panel nothing to scroll sideways. */
+        overflow-x: clip;
     }
     .sidebar::-webkit-scrollbar {
         width: 6px;
@@ -466,9 +455,6 @@
         background: transparent;
     }
 
-    .sidebar .brand {
-        padding: 0 var(--ds-space-2);
-    }
     .sidebarFooter {
         margin-top: auto;
     }
@@ -476,21 +462,142 @@
         padding: var(--ds-space-8) var(--ds-gutter) var(--ds-space-12);
     }
 
-    /* Labels stay on one line: the moving panel clips them; on the rail they stay readable for screen readers. */
-    .sidebar .brandText,
-    .sidebar .navLink > span,
-    .sidebar .userText {
-        max-width: 14rem;
+    /* The rows narrow with the panel: the columns of the menu never keep the width of their content. */
+    .sidebar .nav,
+    .sidebar .navGroup,
+    .sidebar .groupBody,
+    .sidebar .groupList {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sidebar .navLink,
+    .sidebar .groupHeader {
+        position: relative;
+        min-width: 0;
         overflow: hidden;
+    }
+
+    /* The mark (2.75rem) stands in the middle of the rail, like the icons below it. */
+    .sidebar .brand {
+        padding-left: 0.25rem;
+    }
+
+    /* Labels stay on one line and in the page (screen readers read them on the rail too); on the rail they fade out. */
+    .sidebar .brandText,
+    .sidebar .navLink > span:not(.count),
+    .sidebar .groupHeader > span:not(.count),
+    .sidebar .userText {
         white-space: nowrap;
+        transition: opacity var(--_label-fade);
+    }
+    .sidebar .navLink > span:not(.count),
+    .sidebar .groupHeader > span:not(.count) {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .sidebar .brandText {
+        flex: none;
+    }
+    .sidebar .chevron {
+        transition:
+            transform var(--ds-duration-base) var(--ds-ease-out),
+            opacity var(--_label-fade);
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .brandText,
+    :global([data-sidebar="collapsed"]) .sidebar .navLink > span:not(.count),
+    :global([data-sidebar="collapsed"]) .sidebar .groupHeader > span:not(.count),
+    :global([data-sidebar="collapsed"]) .sidebar .chevron,
+    :global([data-sidebar="collapsed"]) .sidebar .userText {
+        opacity: 0;
+    }
+
+    /* The entries of the open section move from their indent into the column of the icons; on the rail a quiet track
+       behind the section says what belongs together instead of the indent and its line. */
+    .sidebar .navGroup {
+        border-radius: 1.5rem;
+        transition: background-color var(--_sidebar-move);
+    }
+    .sidebar .groupItems {
+        transition:
+            opacity var(--_fold),
+            margin-left var(--_sidebar-move),
+            padding-left var(--_sidebar-move),
+            border-color var(--_sidebar-move);
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .navGroup[data-open] {
+        background: var(--ds-color-surface-2);
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .groupItems {
+        margin-left: -1px;
+        padding-left: 0;
+        border-color: transparent;
+    }
+
+    /* The count slides from the end of the row to the corner of the icon. */
+    .sidebar .count {
+        position: absolute;
+        top: 50%;
+        right: var(--ds-space-4);
+        margin: 0;
+        translate: 0 -50%;
+        transition:
+            top var(--_sidebar-move),
+            right var(--_sidebar-move),
+            translate var(--_sidebar-move);
+    }
+    .sidebar .groupHeader .count {
+        right: 2.75rem;
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .count {
+        top: 0.2rem;
+        right: 0.35rem;
+        translate: 0 0;
+    }
+
+    /* The user card grows upwards on the rail: the photo keeps its column, sign-out its corner, and the theme switch
+       moves from beside it to above it. */
+    .sidebar .user {
+        --_action: var(--ds-control-height-sm);
+        position: relative;
+        display: block;
+        height: 3.5rem;
+        padding: 0;
+        overflow: hidden;
+        transition: height var(--_sidebar-move);
+    }
+    .sidebar .userCard {
+        padding: 0.5rem 0.375rem;
+    }
+    .sidebar .userText {
+        flex: none;
+        width: calc(var(--_sidebar-width) - 2rem - 4rem - 2 * var(--_action));
+    }
+    .sidebar .userActions {
+        position: absolute;
+        right: calc((3.25rem - var(--_action)) / 2);
+        bottom: calc((3.5rem - var(--_action)) / 2);
+    }
+    .sidebar .userTheme {
+        position: absolute;
+        right: var(--_action);
+        bottom: 0;
+        transition:
+            right var(--_sidebar-move),
+            bottom var(--_sidebar-move);
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .user {
+        height: calc(3.5rem + 2 * var(--_action));
+    }
+    :global([data-sidebar="collapsed"]) .sidebar .userTheme {
+        right: 0;
+        bottom: var(--_action);
     }
 
     .sidebarToggle {
         position: fixed;
         z-index: calc(var(--ds-z-header) + 1);
         top: 2.35rem;
-        left: calc(var(--_sidebar-width) - 0.9rem);
-        translate: var(--_sidebar-shift) 0;
+        left: calc(var(--_sidebar-current) - 0.9rem);
         display: grid;
         place-items: center;
         width: 1.8rem;
@@ -503,7 +610,7 @@
         box-shadow: var(--ds-shadow-md);
         cursor: pointer;
         transition:
-            translate var(--_sidebar-transition),
+            left var(--_sidebar-move),
             background-color var(--ds-duration-fast),
             color var(--ds-duration-fast),
             transform var(--ds-duration-fast) var(--ds-ease-spring);
@@ -512,7 +619,7 @@
     .sidebarToggle svg {
         width: 1rem;
         height: 1rem;
-        transition: transform var(--_sidebar-transition);
+        transition: transform var(--_sidebar-move);
     }
     .sidebarToggle:hover {
         background: var(--ds-color-inverse);
@@ -528,81 +635,6 @@
     }
     :global([data-sidebar="collapsed"]) .sidebarToggle svg {
         transform: rotate(180deg);
-    }
-
-    /* Icon rail */
-    :global([data-sidebar="collapsed"]) .sidebarInner {
-        width: var(--_rail-width);
-        padding-inline: var(--ds-space-3);
-    }
-
-    /* The entries settle into the rail's column with a short fade instead of a cut. */
-    :global([data-sidebar="collapsed"]) .sidebar .nav {
-        animation: settle 180ms var(--ds-ease-out) both;
-    }
-
-    @keyframes settle {
-        from {
-            opacity: 0.35;
-        }
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .brand {
-        justify-content: center;
-        gap: 0;
-        padding: 0;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .navLink {
-        justify-content: center;
-        gap: 0;
-        padding: 0;
-    }
-
-    /* On the rail every entry shows; a line divides the sections instead of their headings. */
-    :global([data-sidebar="collapsed"]) .sidebar .groupHeader {
-        display: none;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .navGroup {
-        padding-top: 0.25rem;
-        border-top: 1px solid var(--ds-color-border);
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .groupBody {
-        grid-template-rows: 1fr;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .groupItems {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        opacity: 1;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .groupList {
-        padding: 0;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .userCard {
-        justify-content: center;
-        gap: 0;
-    }
-
-    :global([data-sidebar="collapsed"]) .sidebar .brandText,
-    :global([data-sidebar="collapsed"]) .sidebar .navLink > span:not(.count),
-    :global([data-sidebar="collapsed"]) .sidebar .userText {
-        max-width: 0;
-        opacity: 0;
-    }
-
-    /* On the rail the count sits on the corner of the icon. */
-    :global([data-sidebar="collapsed"]) .sidebar .count {
-        position: absolute;
-        top: 0.2rem;
-        right: 0.35rem;
-        margin: 0;
-    }
-
-    :global([data-sidebar="collapsed"]) .sidebar .user {
-        flex-direction: column;
-        padding: var(--ds-space-2) 0;
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .userActions {
-        flex-direction: column;
     }
 
     /* Rail tooltip: fixed to the viewport, so the scrollable sidebar does not clip it. */

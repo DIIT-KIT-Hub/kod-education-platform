@@ -111,7 +111,7 @@ export function Content() {
                 shown above the list.
             </p>
             <p>
-                Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E) and 500 MB per
+                Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E) and 250 MB per
                 person. Only you see the copies. When you leave the organization (no position there remains), your copies are deleted after
                 30 days (by default) unless you come back earlier.
             </p>

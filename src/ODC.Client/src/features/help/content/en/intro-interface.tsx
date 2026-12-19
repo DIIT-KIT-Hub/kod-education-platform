@@ -32,8 +32,8 @@ export function Content() {
                     section <Icon icon={ChevronDown} /> opens it and folds the previous one. A number next to <Ui>Chats</Ui> shows unread
                     messages (next to the section name while it is folded). At the bottom are your name (a link to your profile), the theme
                     switch and the sign-out button. The round <Icon icon={ChevronLeft} /> button on the edge of the menu next to the logo
-                    collapses it to a narrow bar of icons (the item name appears on hover) and expands it again; your choice is remembered
-                    in the browser.
+                    collapses it to a narrow bar of icons: the name appears on hover, and clicking the icon of a section opens its items
+                    there as well. The same button expands the menu again; your choice is remembered in the browser.
                 </li>
                 <li>
                     <strong>At the top of every page</strong> is the bar of the current organization: its name, code and the switch to other

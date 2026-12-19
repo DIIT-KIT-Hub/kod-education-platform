@@ -40,7 +40,7 @@ export function Content() {
                     download the signed file to your device. The files and the signature are sent to the server only when you tick{" "}
                     <Ui>Keep a copy in the cabinet</Ui>: the server verifies the signature as yours and only then keeps the copy under{" "}
                     <Ui>My signed files</Ui> below the tool — only you see it, and you can download it again or delete it there. The space
-                    for these copies is limited (500 MB per person by default); keeping and deleting them goes to the audit log. If several
+                    for these copies is limited (250 MB per person by default); keeping and deleting them goes to the audit log. If several
                     people must sign along a route, create a document in the Documents module.
                 </li>
                 <li>

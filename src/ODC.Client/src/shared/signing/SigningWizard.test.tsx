@@ -154,7 +154,7 @@ function statementData(text: string): string {
 function limits(overrides: Partial<Schemas["SignedFileLimitsDto"]> = {}): Schemas["SignedFileLimitsDto"] {
     return {
         usedBytes: 0,
-        quotaBytes: 500 * 1024 * 1024,
+        quotaBytes: 250 * 1024 * 1024,
         maxFilesBytes: 60 * 1024 * 1024,
         maxSignatureBytes: 64 * 1024 * 1024,
         maxFiles: 50,
@@ -953,7 +953,7 @@ describe("SigningWizard", () => {
         });
 
         it("explains why a copy cannot be kept and then uploads nothing", async () => {
-            mockApi("get", "/api/v1/signing/files/limits", json(limits({ usedBytes: 500 * 1024 * 1024 - 3 })));
+            mockApi("get", "/api/v1/signing/files/limits", json(limits({ usedBytes: 250 * 1024 * 1024 - 3 })));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
             // Several files: XAdES or ASiC-E, both kept by the server, but the space is gone.

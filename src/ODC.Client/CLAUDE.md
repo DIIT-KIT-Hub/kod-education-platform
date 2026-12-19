@@ -173,8 +173,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `AwaitingActivation`. No password is ever shown in the UI.
 - **Main menu** (`app/layout/navigation.ts`): `home` + sections (`NavigationGroup`) rendered by `NavGroups` as an
   accordion — the section of the current page is open until the user opens another (the choice is kept per pathname,
-  no effects); a one-item section renders as a plain link; folded sections are `inert`; on the collapsed rail every
-  entry shows. The tab bar of phones takes `navigation.items` with `tabBar`.
+  no effects); a one-item section renders as a plain link; folded sections are `inert`. The tab bar of phones takes `navigation.items` with `tabBar`.
+- **The desktop sidebar and its icon rail are one layout** (`AppShell.module.css`; `toggleSidebar` only switches
+  `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
+  nothing at the end. Everything moves by CSS transitions of one token (`--_sidebar-move`): the width of the contained
+  panel, the shell's padding (the page is laid out along the way, its right edge stays), the indent of the open section,
+  the user card. A new element of the sidebar keeps its icon centred at 2.625rem in both states, hides its label by
+  opacity and never uses `display`, another alignment or a timer for the rail. Tried and dropped: sliding the page by a
+  transform after one layout (its right side jumped off the screen at the first frame) and view transitions (dearer per
+  frame, ghosts of the controls on the right). The e2e test "the sidebar collapses…" measures it.
 - Unit type icons are stored as Lucide names (`UnitType.Icons` on the server); the client maps them to components in
   `shared/lib/unitTypeIcons.ts` — add a new icon in both places. Module names: `moduleNames` in `shared/i18n/display.ts`;
   audit event names: `auditActionNames` (context `audit`).

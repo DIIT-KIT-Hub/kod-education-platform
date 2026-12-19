@@ -17,20 +17,18 @@ export interface NavGroupsProps {
     readonly counts?: Readonly<Record<string, number>>;
     /** Called when a link is chosen (closes the drawer). */
     readonly onNavigate?: () => void;
-    /** Whether the sections show as the icon rail of the collapsed sidebar (every entry reachable). */
-    readonly rail?: boolean;
-    /** Called when the pointer or the focus reaches a link (rail tooltips). */
+    /** Called when the pointer or the focus reaches a section or a link (rail tooltips). */
     readonly onHint?: (event: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>, text: string) => void;
 }
 
 /**
  * The sections of the main menu as an accordion: one section is open at a time — the one of the current page, until the
- * user opens another (or closes it). A section with a single entry is that entry itself. On the icon rail of the
- * collapsed sidebar every entry shows, the sections divided by a line.
+ * user opens another (or closes it). A section with a single entry is that entry itself. The icon rail of the collapsed
+ * sidebar is the same accordion without its labels, so collapsing the sidebar moves no row.
  * @param props The props.
  * @returns The sections.
  */
-export function NavGroups({ groups, counts, rail, onNavigate, onHint }: NavGroupsProps) {
+export function NavGroups({ groups, counts, onNavigate, onHint }: NavGroupsProps) {
     const { t } = useLingui();
     const { pathname } = useLocation();
     const baseId = useId();
@@ -67,6 +65,7 @@ export function NavGroups({ groups, counts, rail, onNavigate, onHint }: NavGroup
         const expanded = open === group.id;
         const text = t(group.text);
         const bodyId = `${baseId}-${group.id}`;
+        const hint = onHint ? (event: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => onHint(event, text) : undefined;
         const hidden = group.items.reduce((sum, item) => sum + (counts?.[item.to] ?? 0), 0);
         return (
             <div key={group.id} className={styles.navGroup} data-open={expanded || undefined}>
@@ -77,6 +76,8 @@ export function NavGroups({ groups, counts, rail, onNavigate, onHint }: NavGroup
                     aria-controls={bodyId}
                     data-current={group.id === current || undefined}
                     onClick={() => toggle(group.id)}
+                    onMouseEnter={hint}
+                    onFocus={hint}
                 >
                     <Icon icon={group.icon} />
                     <span>{text}</span>
@@ -87,8 +88,8 @@ export function NavGroups({ groups, counts, rail, onNavigate, onHint }: NavGroup
                     )}
                     <ChevronDown className={styles.chevron} aria-hidden="true" />
                 </button>
-                {/* A folded section keeps its links out of the tab order (on the rail every entry stays reachable). */}
-                <div id={bodyId} className={styles.groupBody} role="group" aria-label={text} inert={!expanded && !rail}>
+                {/* A folded section keeps its links out of the tab order. */}
+                <div id={bodyId} className={styles.groupBody} role="group" aria-label={text} inert={!expanded}>
                     {/* The outer box folds to nothing; the spacing lives inside, so it slides with the entries. */}
                     <div className={styles.groupItems}>
                         <div className={styles.groupList}>

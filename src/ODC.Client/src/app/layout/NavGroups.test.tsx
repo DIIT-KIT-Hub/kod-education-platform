@@ -118,11 +118,14 @@ describe("NavGroups", () => {
         expect(within(header("Комунікації")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
     });
 
-    it("keeps every entry reachable on the collapsed rail", () => {
-        renderMenu("/documents", { rail: true });
+    it("names a section beside its icon, like an entry (the collapsed rail shows no labels)", () => {
+        const onHint = vi.fn();
+        renderMenu("/documents", { onHint });
 
-        expect(body("Комунікації")).not.toHaveAttribute("inert");
-        expect(body("Особисте")).not.toHaveAttribute("inert");
+        fireEvent.mouseEnter(header("Комунікації"));
+        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Комунікації");
+        fireEvent.focus(header("Особисте"));
+        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Особисте");
     });
 
     it("reports a chosen link and the hint of an entry", async () => {
