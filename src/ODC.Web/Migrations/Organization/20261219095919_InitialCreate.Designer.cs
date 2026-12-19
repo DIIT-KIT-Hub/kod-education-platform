@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261212224338_InitialCreate")]
-partial class _20261212224338_InitialCreate
+[Migration("20261219095919_InitialCreate")]
+partial class _20261219095919_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1227,8 +1227,10 @@ partial class _20261212224338_InitialCreate
                     .HasDatabaseName("ix_signed_files_remove_after")
                     .HasFilter("remove_after IS NOT NULL");
 
-                b.HasIndex("OwnerId", "CreatedAt")
+                var index = b.HasIndex("OwnerId", "CreatedAt")
                     .HasDatabaseName("ix_signed_files_owner_id_created_at");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TotalSize" });
 
                 b.ToTable("signed_files");
             });

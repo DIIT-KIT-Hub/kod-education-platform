@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261214151442_ProveTaxNumberConfirmations")]
-partial class _20261214151442_ProveTaxNumberConfirmations
+[Migration("20261219095735_InitialCreate")]
+partial class _20261219095735_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1149,6 +1149,15 @@ partial class _20261214151442_ProveTaxNumberConfirmations
                     .HasMaxLength(57)
                     .HasColumnType("character varying(57)")
                     .HasColumnName("database_name");
+
+                b.Property<string>("DeletionError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("deletion_error");
+
+                b.Property<DateTimeOffset?>("DeletionFailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deletion_failed_at");
 
                 b.Property<string>("FileKey")
                     .HasMaxLength(1024)

@@ -13,7 +13,7 @@ namespace ODC.Web.Migrations.Master;
 /// a deletion only by a member of the table owner's role and only of the rows an archiving entry of the same transaction
 /// covers. The application role (<c>&lt;master&gt;_app</c>) gets its privileges at every start, not here.
 /// </summary>
-public partial class _20261212224334_InitialCreate : Migration
+public partial class _20261219095735_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -126,6 +126,8 @@ public partial class _20261212224334_InitialCreate : Migration
                 root_sort_order = table.Column<int>(type: "integer", nullable: false),
                 creation_step = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
                 requested_by = table.Column<Guid>(type: "uuid", nullable: true),
+                deletion_error = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                deletion_failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
@@ -201,6 +203,24 @@ public partial class _20261212224334_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_sign_in_guards", x => x.key);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "tax_number_confirmations",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                statement = table.Column<byte[]>(type: "bytea", nullable: false),
+                signature = table.Column<byte[]>(type: "bytea", nullable: false),
+                statement_hash = table.Column<byte[]>(type: "bytea", nullable: true),
+                certificate_issuer = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: false),
+                certificate_serial_number = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_tax_number_confirmations", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -734,6 +754,17 @@ public partial class _20261212224334_InitialCreate : Migration
             column: "window_ends_at");
 
         migrationBuilder.CreateIndex(
+            name: "ix_tax_number_confirmations_statement_hash",
+            table: "tax_number_confirmations",
+            column: "statement_hash",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_tax_number_confirmations_user_id",
+            table: "tax_number_confirmations",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_ticket_attachments_message_id",
             table: "ticket_attachments",
             column: "message_id");
@@ -919,6 +950,9 @@ public partial class _20261212224334_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "sign_in_guards");
+
+        migrationBuilder.DropTable(
+            name: "tax_number_confirmations");
 
         migrationBuilder.DropTable(
             name: "ticket_attachments");

@@ -77,11 +77,11 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-13, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-19, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before 2026-12-13 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-19 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -1349,8 +1349,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   number, and audited in the platform's trail as `signing.tax-number-taken` with both accounts, the certificate's issuer
   and serial number, no number: review R2-Q01; 400 `tax_number_challenge_invalid` for a token that is changed,
   expired, of another account, of a number or an e-mail changed since, or used already — the SHA-256 of every kept
-  statement is unique, `ix_tax_number_confirmations_statement_hash`, review R2-W03). The migration
-  `ProveTaxNumberConfirmations` unconfirmed every number confirmed without a kept statement. The same transaction
+  statement is unique, `ix_tax_number_confirmations_statement_hash`, review R2-W03). The same transaction
   (review R2-W02) keeps the evidence — `TaxNumberConfirmation` (master, `tax_number_confirmations`, rows only added:
   the signed statement, its SHA-256 and the signature, all `[AuditMask]`, the certificate's issuer and serial number) — and queues
   `AccountEmails.TaxNumberConfirmedElsewhere` to the other accounts holding the number unconfirmed, only at an address

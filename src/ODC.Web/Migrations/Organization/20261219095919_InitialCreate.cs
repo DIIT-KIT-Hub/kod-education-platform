@@ -11,7 +11,7 @@ namespace ODC.Web.Migrations.Organization;
 /// member of the table owner's role (<c>&lt;database&gt;_owner</c>) and only of the rows an archiving entry of the same
 /// transaction covers.
 /// </summary>
-public partial class _20261212224338_InitialCreate : Migration
+public partial class _20261219095919_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -1077,7 +1077,8 @@ public partial class _20261212224338_InitialCreate : Migration
         migrationBuilder.CreateIndex(
             name: "ix_signed_files_owner_id_created_at",
             table: "signed_files",
-            columns: new[] { "owner_id", "created_at" });
+            columns: new[] { "owner_id", "created_at" })
+            .Annotation("Npgsql:IndexInclude", new[] { "total_size" });
 
         migrationBuilder.CreateIndex(
             name: "ix_signed_files_remove_after",
