@@ -59,7 +59,7 @@ internal sealed class AddSignatureHandler(
 
         if (command.Signature.Length is <= 0 or > FileRules.MaxSignatureSize)
         {
-            return Error.Validation(Texts.T("Некоректний розмір файлу підпису."));
+            return Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."));
         }
 
         var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);

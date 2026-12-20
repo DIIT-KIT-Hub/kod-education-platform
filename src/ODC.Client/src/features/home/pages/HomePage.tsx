@@ -54,7 +54,7 @@ export function HomePage() {
     const parts = user.fullName.split(" ").filter(Boolean);
     const firstName = parts.length > 1 ? parts[1] : user.fullName;
     const hour = kyivHour(new Date());
-    const greeting = hour < 5 ? t`Доброї ночі,` : hour < 12 ? t`Доброго ранку,` : hour < 18 ? t`Доброго дня,` : t`Доброго вечора,`;
+    const greeting = hour < 5 ? t`Доброго вечора,` : hour < 12 ? t`Доброго ранку,` : hour < 18 ? t`Доброго дня,` : t`Доброго вечора,`;
 
     return (
         <div className={layout.stackXl}>
@@ -64,7 +64,7 @@ export function HomePage() {
                 <h1 tabIndex={-1}>{firstName}</h1>
                 <p
                     className={styles.lead}
-                >{t`Документи, які очікують на Ваш підпис, новини організації та швидкий доступ до сервісів — в одному місці.`}</p>
+                >{t`Документи, що очікують Вашого підпису, новини організації та швидкий доступ до сервісів — в одному місці.`}</p>
                 <div className={layout.cluster}>
                     {hasPermission(user, Permissions.documentsCreate) && (
                         <ButtonLink to="/documents/new" icon={FilePlus}>
@@ -110,14 +110,14 @@ export function HomePage() {
                                 to="/documents?scope=Authored&status=InSigning"
                             />
                             <StatCard
-                                label={t`Документів підписано цього місяця`}
+                                label={t`Підписано документів цього місяця`}
                                 value={formatNumber(summary.data.signedThisMonth)}
                                 icon={BadgeCheck}
                                 to="/documents?scope=SignedByMe"
                             />
                             {hasPermission(user, Permissions.signingUse) && (
                                 <StatCard
-                                    label={t`Збережено підписаних файлів цього місяця`}
+                                    label={t`Збережено файлів цього місяця`}
                                     value={formatNumber(summary.data.filesSignedThisMonth)}
                                     icon={FileSignature}
                                     to="/signing"
@@ -138,7 +138,11 @@ export function HomePage() {
                                 }
                             >
                                 {summary.data.awaiting.length === 0 ? (
-                                    <EmptyState icon={CircleCheck} title={t`Усе підписано`} text={t`Нових документів на підпис немає.`} />
+                                    <EmptyState
+                                        icon={CircleCheck}
+                                        title={t`Немає документів на підпис`}
+                                        text={t`Коли надійде Ваша черга, документ з'явиться тут.`}
+                                    />
                                 ) : (
                                     <List>
                                         {summary.data.awaiting.map(({ document, organizationCode }) => (
@@ -166,7 +170,7 @@ export function HomePage() {
                         {canNews && (
                             <Card
                                 title={t`Новини`}
-                                subtitle={t`Останні оголошення`}
+                                subtitle={t`Останні публікації`}
                                 actions={
                                     <ButtonLink to="/news" variant="ghost" size="sm" iconEnd={ArrowRight}>
                                         {t`Усі`}

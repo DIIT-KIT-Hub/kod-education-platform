@@ -29,8 +29,7 @@
     white-space: nowrap;
     transition:
         background-color var(--ds-duration-base) var(--ds-ease-out),
-        color var(--ds-duration-base) var(--ds-ease-out),
-        box-shadow var(--ds-hover-duration) var(--ds-hover-ease);
+        color var(--ds-duration-base) var(--ds-ease-out);
 }
 
 .tab:hover {
@@ -38,7 +37,6 @@
 }
 
 .tab[aria-current="page"] {
-    background: var(--ds-color-surface);
-    color: var(--ds-color-text);
-    box-shadow: var(--ds-shadow-sm);
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
 }

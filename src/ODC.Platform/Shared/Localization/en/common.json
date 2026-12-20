@@ -15,13 +15,13 @@
   "Вид документа": "Document type",
   "Порядок підписання": "Signing order",
   "Формат підпису": "Signature format",
-  "Пакування підпису": "Signature packaging",
-  "Носій ключа": "Key carrier",
+  "Тип підпису": "Signature type",
+  "Вид ключа": "Key kind",
   "Формат файлу": "File format",
   "Підрозділ": "Unit",
   "Запит на підтвердження": "Confirmation request",
   "Підпис": "Signature",
-  "РНОКПП": "Taxpayer number",
+  "РНОКПП": "Taxpayer ID",
   "Код може містити лише латинські літери, цифри, «-» та «_».": "The code may contain only Latin letters, digits, “-” and “_”.",
   "Непідтримувана мова інтерфейсу.": "Unsupported interface language."
 }

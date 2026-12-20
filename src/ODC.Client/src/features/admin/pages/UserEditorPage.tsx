@@ -6,6 +6,8 @@ import {
     Briefcase,
     Camera,
     Check,
+    ArrowLeft,
+    Eye,
     FileWarning,
     Info,
     KeyRound,
@@ -18,6 +20,7 @@ import {
     ShieldCheck,
     Smartphone,
     Trash2,
+    UserX,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -25,6 +28,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -33,7 +37,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -59,7 +63,7 @@ export function UserEditorPage() {
     const { id } = useParams();
     const user = useCurrentUser();
     const canEditOverrides = hasPermission(user, Permissions.rolesManage);
-    const existing = useQuery({ ...userQuery(id ?? ""), enabled: id !== undefined });
+    const existing = useQuery({ ...userQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
     const units = useQuery(userUnitsQuery(true));
     const roles = useQuery(userRolesQuery);
     const permissions = useQuery({ ...permissionsQuery, enabled: canEditOverrides });
@@ -70,15 +74,30 @@ export function UserEditorPage() {
 
     const error = existing.error ?? units.error ?? roles.error ?? permissions.error;
     if (error) {
-        // The reason is a toast (the query cache); the page keeps its frame.
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
-            <PageHeader
-                title={t`Обліковий запис`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Користувачі`, to: "/admin/users" },
-                ]}
-            />
+            <>
+                <PageHeader
+                    title={t`Обліковий запис`}
+                    breadcrumbs={[
+                        { text: t`Адміністрування`, to: "/admin" },
+                        { text: t`Користувачі`, to: "/admin/users" },
+                    ]}
+                />
+                {isRefusal(existing.error) && (
+                    <Card>
+                        <EmptyState
+                            icon={UserX}
+                            title={t`Користувача не знайдено`}
+                            text={t`Обліковий запис не існує або у Вас немає до нього доступу.`}
+                        >
+                            <ButtonLink to="/admin/users" icon={ArrowLeft}>
+                                {t`До користувачів`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
         );
     }
 
@@ -136,7 +155,11 @@ function positionRows(details: UserDetailsDto | null): PositionRow[] {
         title: position.title ?? "",
         isPrimary: position.isPrimary,
         isManaged: position.isManaged,
-        description: `${position.unitName} · ${position.organization.name} · ${position.roleName}`,
+        description: [
+            position.unitName,
+            ...(position.organization.id === position.unitId ? [] : [position.organization.name]),
+            position.roleName,
+        ].join(" · "),
     }));
 }
 
@@ -171,6 +194,8 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     const [busy, setBusy] = useState(false);
     const primaryIsForeign = positions.some((position) => !position.isManaged && position.isPrimary);
     const effective = new Set(existing?.effectivePermissions ?? []);
+    // The server tells that a number is there, not which one, to whoever may not change the account as a whole.
+    const numberHidden = existing !== null && existing.hasTaxNumber && existing.taxNumber === null;
 
     const schema = z.object({
         lastName: z
@@ -414,7 +439,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                 breadcrumbs={[
                     { text: t`Адміністрування`, to: "/admin" },
                     { text: t`Користувачі`, to: "/admin/users" },
-                    { text: existing ? t`Обліковий запис` : t`Новий` },
+                    { text: existing ? t`Обліковий запис` : t`Новий користувач` },
                 ]}
             >
                 {existing && (
@@ -458,13 +483,18 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                 {existing && !existing.hasTaxNumber && (
                     <Alert tone="outline" icon={FileWarning} title={t`Не може підписувати документи`}>
                         {canEditAccount
-                            ? t`У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внесіть його в поле «РНОКПП» нижче.`
-                            : t`У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача.`}
+                            ? t`У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внесіть номер у поле «РНОКПП» нижче.`
+                            : t`У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внести номер може адміністратор, який керує всіма організаціями користувача.`}
+                    </Alert>
+                )}
+                {existing && !canEditPositions && !canEditAccount && (
+                    <Alert tone="outline" icon={Eye} title={t`Лише перегляд`}>
+                        {t`Ваших дозволів недостатньо, щоб змінювати цей обліковий запис. Це може зробити адміністратор із ширшими дозволами.`}
                     </Alert>
                 )}
                 {canEditPositions && !canEditAccount && (
                     <Alert tone="outline" icon={Info} title={t`Обліковий запис кількох організацій`}>
-                        {t`Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях; особисті дані, e-mail, статус і безпеку облікового запису змінює адміністратор, що керує всіма його організаціями.`}
+                        {t`Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях; особисті дані, електронну пошту, статус і безпеку облікового запису змінює адміністратор, що керує всіма його організаціями.`}
                     </Alert>
                 )}
 
@@ -472,10 +502,10 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                     <div className={layout.stackLg}>
                         <Card title={t`Особисті дані`}>
                             <fieldset className={styles.formGrid} disabled={!canEditAccount}>
-                                <Field label={t`Прізвище`} required error={formState.errors.lastName?.message}>
+                                <Field label={t`Прізвище`} required={canEditAccount} error={formState.errors.lastName?.message}>
                                     {(ids) => <TextInput {...ids} {...register("lastName")} maxLength={64} />}
                                 </Field>
-                                <Field label={t`Ім'я`} required error={formState.errors.firstName?.message}>
+                                <Field label={t`Ім'я`} required={canEditAccount} error={formState.errors.firstName?.message}>
                                     {(ids) => <TextInput {...ids} {...register("firstName")} maxLength={64} />}
                                 </Field>
                                 <Field label={t`По батькові`}>
@@ -488,7 +518,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 </Field>
                                 <Field
                                     label={t`РНОКПП`}
-                                    hint={t`Без РНОКПП людина не може підписувати: сервер приймає лише підпис ключем, у сертифікаті якого той самий РНОКПП. Один РНОКПП — один обліковий запис.`}
+                                    hint={
+                                        numberHidden
+                                            ? t`Номер бачать лише власник і адміністратор, який може змінювати весь обліковий запис.`
+                                            : t`Без РНОКПП людина не може підписувати: сервер звіряє його з РНОКПП у сертифікаті ключа. Один РНОКПП — один обліковий запис.`
+                                    }
                                     error={formState.errors.taxNumber?.message}
                                     className={styles.full}
                                 >
@@ -499,13 +533,15 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                             inputMode="numeric"
                                             autoComplete="off"
                                             maxLength={10}
-                                            placeholder="1234567899"
+                                            placeholder={
+                                                numberHidden ? t`Внесено, приховано` : canEditAccount ? "1234567899" : t`Не внесено`
+                                            }
                                         />
                                     )}
                                 </Field>
                                 <Field
                                     label={t`Електронна пошта (логін)`}
-                                    required
+                                    required={canEditAccount}
                                     error={formState.errors.email?.message}
                                     className={styles.full}
                                 >
@@ -558,7 +594,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                     <span className={layout.strong}>{position.title || "—"}</span>
                                                     <span className={[layout.textSm, layout.muted].join(" ")}>{position.description}</span>
                                                     <span className={[layout.textXs, layout.muted].join(" ")}>
-                                                        {t`Посада в іншій організації. Змінює адміністратор цієї організації.`}
+                                                        {t`Цю посаду змінює адміністратор організації.`}
                                                     </span>
                                                 </span>
                                                 {position.isPrimary && <Badge tone="outline">{t`Основна`}</Badge>}
@@ -600,7 +636,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                             {...ids}
                                                             value={position.title}
                                                             maxLength={128}
-                                                            placeholder={t`напр. доцент`}
+                                                            placeholder={t`Наприклад: доцент`}
                                                             onChange={(event) =>
                                                                 updatePosition(position.key, { title: event.target.value })
                                                             }
@@ -645,12 +681,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         <Field
                                             key={permission.code}
                                             label={permission.title || permission.code}
-                                            hint={effective.has(permission.code) ? t`діє зараз` : undefined}
+                                            hint={existing ? (effective.has(permission.code) ? t`Зараз діє` : t`Зараз не діє`) : undefined}
                                         >
                                             {(ids) => (
                                                 <Select
                                                     {...ids}
-                                                    compact
                                                     value={overrides.get(permission.code) ?? "inherit"}
                                                     onChange={(value) => setOverride(permission.code, value as Override)}
                                                     options={[
@@ -667,9 +702,9 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                         )}
                     </div>
 
-                    <div className={layout.stackLg}>
+                    <div className={[layout.stackLg, styles.side].join(" ")}>
                         {(canEditAccount || canEditPositions) && (
-                            <Card variant="muted">
+                            <Card>
                                 <Button type="submit" block icon={Save} busy={busy}>
                                     {existing ? t`Зберегти зміни` : t`Створити обліковий запис`}
                                 </Button>
@@ -765,7 +800,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                             ? [[t`Активацію призупинено до`, formatDateTime(existing.activationPausedUntil)] as const]
                                             : []),
                                         ...(existing.longActivationCodes
-                                            ? [[t`Активація`, t`Лише довгі коди: забагато неправильних`] as const]
+                                            ? [[t`Активація`, t`Лише довгі коди: забагато неправильних спроб`] as const]
                                             : []),
                                     ]}
                                 />

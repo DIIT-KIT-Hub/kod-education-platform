@@ -45,8 +45,8 @@ export function RolesPage() {
                 </span>
             ),
         },
-        { key: "permissions", title: t`Дозволи`, numeric: true, render: (role) => role.permissionCount },
-        { key: "users", title: t`Користувачі`, numeric: true, render: (role) => role.userCount },
+        { key: "permissions", title: t`Дозволи`, end: true, render: (role) => role.permissionCount },
+        { key: "users", title: t`Користувачі`, end: true, render: (role) => role.userCount },
         {
             key: "actions",
             title: t`Дії`,
@@ -64,7 +64,7 @@ export function RolesPage() {
             <PageHeader
                 title={t`Ролі та дозволи`}
                 subtitle={t`Роль — набір дозволів для посади. Користувач отримує дозволи всіх своїх посад.`}
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Ролі` }]}
+                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Ролі та дозволи` }]}
                 actions={
                     <ButtonLink to="/admin/roles/new" icon={Plus}>
                         {t`Нова роль`}

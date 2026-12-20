@@ -101,7 +101,7 @@ test.describe("sign-in", () => {
         const key = (await page.locator("code").first().innerText()).replace(/\s+/g, "");
         rememberAccount(email, { password, authenticatorKey: key, lastStep: 0 });
         // A complete code submits itself.
-        await page.getByLabel("Код з застосунку").fill(await nextCode(email));
+        await page.getByLabel("Код із застосунку").fill(await nextCode(email));
         await expect(page.getByRole("heading", { name: "Автентифікатор підключено" })).toBeVisible();
         await page.getByRole("button", { name: "Далі" }).click();
 

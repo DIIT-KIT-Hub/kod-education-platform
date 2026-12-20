@@ -24,13 +24,13 @@ export function Content() {
                     Click <Ui>New chat</Ui> (the pencil next to the title).
                 </li>
                 <li>
-                    In the <Ui>Name or e-mail</Ui> field type at least two characters and choose a person from the list (the position under
+                    In the <Ui>Name or email</Ui> field type at least two characters and choose a person from the list (the position under
                     the name tells namesakes apart). You can choose several people — they appear above the search, the cross removes one.
                 </li>
                 <li>
                     One person — <Ui>Start the chat</Ui>: your one-to-one chat with them opens (the same one if it already exists). Several
-                    people — <Ui>Create a group chat</Ui>; the <Ui>Chat title</Ui> field is optional, without a title the chat is named
-                    after its members.
+                    people — <Ui>Create a group chat</Ui>; the <Ui>Chat name</Ui> field is optional, without a title the chat is named after
+                    its members.
                 </li>
             </Steps>
             <p>

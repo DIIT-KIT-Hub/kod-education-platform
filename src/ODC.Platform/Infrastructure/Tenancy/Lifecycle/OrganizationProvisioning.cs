@@ -565,7 +565,7 @@ public sealed partial class OrganizationProvisioning(
 
         if (organization.OwnerPassword is null)
         {
-            return Error.Validation(Texts.T("База цієї організації працює з обліковим записом майстер-бази."));
+            return Error.Validation(Texts.T("База цієї організації працює з обліковим записом головної бази."));
         }
 
         if (organization.PendingOwnerPassword is not null)
@@ -811,7 +811,7 @@ public sealed partial class OrganizationProvisioning(
         // would drop them.
         if (await admin.ExistsAsync(organization, cancellationToken))
         {
-            return Error.Conflict(Texts.T("На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.", databaseName));
+            return Error.Conflict(Texts.T("На сервері вже є база даних або ролі «{0}». Оберіть інший код або приберіть їх.", databaseName));
         }
 
         organization.BeginCreation(

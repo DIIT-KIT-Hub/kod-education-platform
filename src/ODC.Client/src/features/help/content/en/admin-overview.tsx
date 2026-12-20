@@ -62,7 +62,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>Requests</td>
-                        <td>Bugs, suggestions and questions of users: answers, handlers, state.</td>
+                        <td>Bugs, suggestions and questions from users: answers, handlers, status.</td>
                         <td>Handling requests</td>
                     </tr>
                     <tr>

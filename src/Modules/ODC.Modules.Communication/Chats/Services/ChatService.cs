@@ -135,7 +135,7 @@ internal sealed class ChatService(
     /// <returns>The error, or <see langword="null"/> when messages may be sent.</returns>
     public async Task<Error?> CheckOpenAsync(Guid chatId, CancellationToken cancellationToken)
         => await db.Chats.AnyAsync(c => c.Id == chatId && c.Kind == ChatKind.Direct && db.Set<ChatMember>().Count(m => m.ChatId == c.Id) < 2, cancellationToken)
-            ? Error.Validation(Texts.T("Співрозмовник більше не працює в цій організації: розмова лишилась історією."))
+            ? Error.Validation(Texts.T("Співрозмовник більше не працює в цій організації, тому написати йому не можна. Попереднє листування збережено."))
             : null;
 
     /// <summary>
@@ -223,15 +223,12 @@ internal sealed class ChatService(
             .Select(static a => new { a.StorageKey, a.ThumbnailKey })
             .ToListAsync(cancellationToken);
         db.Chats.Remove(chat);
+
+        // The notifications about the chat lead nowhere now.
+        domainEvents.Raise(new ItemDeleted(chat.Id));
         await db.SaveChangesAsync(cancellationToken);
         await DeleteFilesAsync(keys.SelectMany(static k => new[] { k.StorageKey, k.ThumbnailKey }).OfType<string>(), cancellationToken);
         events.ChatRemoved(members, chat.Id);
-
-        // The unread notifications about the chat lead nowhere now.
-        foreach (var member in members)
-        {
-            domainEvents.Raise(new ItemSeen(member, chat.Id));
-        }
     }
 
     /// <summary>

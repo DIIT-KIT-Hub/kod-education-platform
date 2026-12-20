@@ -17,6 +17,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--ds-space-2);
+    max-width: 100%;
     min-height: var(--ds-control-height);
     padding: 0 var(--ds-space-6);
     border: 1.5px solid var(--_border);
@@ -50,13 +51,16 @@
     pointer-events: none;
 }
 
-.button:hover {
-    color: var(--_fill-fg);
-    border-color: var(--_fill-border);
-    box-shadow: var(--ds-shadow-md);
-}
-.button:hover::before {
-    opacity: 1;
+/* Only where a pointer hovers: a tapped button would keep the fill and look like the main action. */
+@media (hover: hover) {
+    .button:hover {
+        color: var(--_fill-fg);
+        border-color: var(--_fill-border);
+        box-shadow: var(--ds-shadow-md);
+    }
+    .button:hover::before {
+        opacity: 1;
+    }
 }
 .button:active {
     transform: scale(0.97);
@@ -93,9 +97,16 @@
 
 .danger {
     --_bg: var(--ds-color-danger);
-    --_fg: #fff;
+    --_fg: var(--ds-color-on-danger);
     --_fill: color-mix(in srgb, var(--ds-color-danger) 78%, #000);
-    --_fill-fg: #fff;
+    --_fill-fg: var(--ds-color-on-danger);
+}
+
+/* A faded red fill still reads as a button that works. */
+.danger:disabled {
+    --_bg: transparent;
+    --_fg: var(--ds-color-danger);
+    --_border: var(--ds-color-danger);
 }
 
 /* On inverse surfaces (inverse cards and alerts, the home banner) the contrast colour is the surface itself, so the fill
@@ -144,6 +155,16 @@
 }
 .iconOnly.sm {
     width: var(--ds-control-height-sm);
+}
+
+/* On phones a long label takes a second line instead of leaving the screen. */
+@media (max-width: 479.98px) {
+    .button:not(.iconOnly) {
+        padding-block: var(--ds-space-2);
+        line-height: 1.2;
+        text-align: center;
+        white-space: normal;
+    }
 }
 
 .label {

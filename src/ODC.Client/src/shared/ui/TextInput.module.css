@@ -16,22 +16,38 @@
     border-color: var(--ds-color-text-muted);
 }
 
-/* Focus is shown by the border alone: no outline and no glow ring. */
+.input[aria-invalid="true"] {
+    border-color: var(--ds-color-danger);
+}
+
+/* Focus is shown by the border alone: no glow ring, and an outline only high contrast themes draw. It stands after the
+   invalid state, so a field with an error shows its focus too. */
 .input:focus,
 .input:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     border-color: var(--ds-color-text);
     box-shadow: none;
 }
 
-.input[aria-invalid="true"] {
-    border-color: var(--ds-color-danger);
+/* A field the person may only read: also one inside a disabled fieldset. */
+.input:disabled {
+    border-color: var(--ds-color-border);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text-muted);
+    cursor: not-allowed;
 }
 
 .compact {
     min-height: var(--ds-control-height-sm);
     border-radius: var(--ds-radius-sm);
     font-size: var(--ds-fs-sm);
+}
+
+/* iOS zooms the page into a field with a font under 16 px. */
+@media (pointer: coarse) {
+    .compact {
+        font-size: max(16px, var(--ds-fs-sm));
+    }
 }
 
 .textarea {

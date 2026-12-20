@@ -80,10 +80,10 @@ export function Content() {
             <p>
                 If a person holds positions both in your organization and in another one, you see them in the list, and their card is marked
                 “Account in several organizations”. You change only their positions in your organizations; positions in other organizations
-                are shown as “Position in another organization” and cannot be edited, and if the primary position is there, it stays
-                primary. The personal details, email, status and security of such an account are changed by an administrator who manages all
-                of its organizations, or by an administrator of all organizations. Otherwise you will see: “The user also holds positions in
-                organizations you don't manage…”
+                are shown but cannot be edited (“This position is changed by the organization's administrator.”), and if the primary
+                position is there, it stays primary. The personal details, email, status and security of such an account are changed by an
+                administrator who manages all of its organizations, or by an administrator of all organizations. Otherwise you will see:
+                “The user also holds positions in organizations you don't manage…”
             </p>
             <p>
                 An account without any position belongs to no organization, so only an administrator of all organizations can see it. An

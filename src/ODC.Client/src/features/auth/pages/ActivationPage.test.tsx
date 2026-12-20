@@ -40,7 +40,7 @@ describe("ActivationPage", () => {
         await page.user.type(screen.getByRole("textbox", { name: "Електронна пошта" }), "не пошта");
         await page.user.click(screen.getByRole("button", { name: "Надіслати код" }));
         expect(await screen.findByText("Некоректна адреса електронної пошти.")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Увійдіть з паролем" })).toHaveAttribute("href", "/account/login");
+        expect(screen.getByRole("link", { name: "Увійдіть із паролем" })).toHaveAttribute("href", "/account/login");
     });
 
     it("sends a code and waits before another one can be asked for", async () => {

@@ -74,7 +74,6 @@ a.card:active {
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1;
-    font-variant-numeric: tabular-nums;
 }
 .label {
     color: var(--ds-color-text-muted);
@@ -83,4 +82,17 @@ a.card:active {
 .inverse .label {
     color: inherit;
     opacity: 0.7;
+}
+
+/* Two cards a row on phones. */
+@media (max-width: 479.98px) {
+    .card {
+        min-height: 0;
+        padding: var(--ds-space-4);
+    }
+    .label {
+        font-size: var(--ds-fs-sm);
+        overflow-wrap: break-word;
+        hyphens: auto;
+    }
 }

@@ -193,12 +193,12 @@ internal sealed class SaveSignedFileHandler(
         var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
         if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !SignatureChain.IsLevelOf(request.Format, level)))
         {
-            return Error.Validation(Texts.T("Некоректні параметри підпису."));
+            return Error.Validation(Texts.T("Параметри підпису некоректні. Перевірте формат і тип підпису та підпишіть ще раз."));
         }
 
         if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))
         {
-            return Error.Validation(Texts.T("Некоректний перелік підписаних файлів."));
+            return Error.Validation(Texts.T("Перелік підписаних файлів некоректний. Підпишіть файли ще раз."));
         }
 
         // Several files are signed at once only by XAdES and in an ASiC-E container.
@@ -213,7 +213,7 @@ internal sealed class SaveSignedFileHandler(
         }
 
         return request.Signature.Length is <= 0 || request.Signature.Length > settings.MaxSignature()
-            ? Error.Validation(Texts.T("Некоректний розмір файлу підпису."))
+            ? Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."))
             : null;
     }
 

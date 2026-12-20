@@ -68,8 +68,8 @@ export function Content() {
                     <div>
                         <p>
                             The menu shows only the modules you have permissions for. Check your permissions in <Ui>Profile</Ui> →{" "}
-                            <Ui>All my permissions</Ui> and contact the head of your unit or the administrator. Changes to permissions take
-                            effect within 5 minutes at most, without signing in again.
+                            <Ui>All my permissions</Ui> and create a request (<Ui>Requests</Ui>) or write to the administrator. Changes to
+                            permissions take effect within 5 minutes at most, without signing in again.
                         </p>
                     </div>
                 </details>
@@ -108,7 +108,7 @@ export function Content() {
                     <summary>Which signature format should I choose?</summary>
                     <div>
                         <p>
-                            Unless the recipient requires something else — the recommended <strong>ASIC-E</strong> (it is chosen at first).
+                            Unless the recipient requires something else — the recommended <strong>ASiC-E</strong> (it is chosen at first).
                             For a PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format most
                             common in Ukraine — <strong>CAdES</strong>. Details — “
                             <Ref to="signing-formats">Signature formats and levels</Ref>”.

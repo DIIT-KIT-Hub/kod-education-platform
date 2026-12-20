@@ -81,7 +81,7 @@ public sealed class UploadSafetyTests
         package.Position = 0;
         var exception = Assert.Throws<InvalidDataException>(() => new UserSpreadsheet().Read(package, SpreadsheetFormat.Xlsx));
 
-        Assert.Equal("Книга Excel розпаковується в надто великий обсяг даних.", exception.Message);
+        Assert.Equal("У файлі Excel забагато даних. Розділіть його на кілька файлів.", exception.Message);
     }
 
     [Fact]

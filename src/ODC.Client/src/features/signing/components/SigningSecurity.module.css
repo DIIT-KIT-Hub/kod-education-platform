@@ -1,0 +1,291 @@
+/* How signing keeps the key safe: the way of a signature, who sees what, and who looks after what. */
+.security {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-8);
+    margin-top: var(--ds-space-12);
+}
+
+.security h3 {
+    font-size: var(--ds-fs-lg);
+}
+
+.security h4 {
+    font-size: var(--ds-fs-md);
+    letter-spacing: -0.01em;
+}
+
+.security ul,
+.security ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.intro {
+    display: grid;
+    gap: var(--ds-space-2);
+    max-width: 44rem;
+}
+
+.intro p {
+    color: var(--ds-color-text-muted);
+}
+
+/* The way of a signature: the browser is the dark room the key never leaves. */
+.route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-6);
+}
+
+.browser {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-6);
+    padding: var(--ds-space-6) var(--ds-space-5);
+    border-radius: var(--ds-radius-xl);
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
+}
+
+.browser h3,
+.place h4 {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+}
+
+.steps {
+    display: grid;
+    gap: var(--ds-space-5);
+    counter-reset: step;
+}
+
+.steps li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-1);
+    padding-left: var(--ds-space-10);
+    counter-increment: step;
+}
+
+.steps li::before {
+    content: counter(step) / "";
+    position: absolute;
+    top: -0.1rem;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: var(--ds-fs-xs);
+    font-weight: 800;
+}
+
+/* The line from a step to the next one. */
+.steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 1.75rem;
+    bottom: calc(0.35rem - var(--ds-space-5));
+    left: 0.8125rem;
+    border-left: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.steps p {
+    color: color-mix(in srgb, currentColor 78%, transparent);
+    font-size: var(--ds-fs-sm);
+    text-wrap: pretty;
+}
+
+.outside {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-4);
+}
+
+.outside ul {
+    display: grid;
+    gap: var(--ds-space-4);
+}
+
+.place {
+    display: grid;
+    gap: var(--ds-space-2);
+    justify-items: center;
+}
+
+.place > div {
+    display: grid;
+    gap: var(--ds-space-2);
+    width: 100%;
+    padding: var(--ds-space-5);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+}
+
+.place p {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    text-wrap: pretty;
+}
+
+.across {
+    display: none;
+}
+
+/* Who sees what. */
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--ds-fs-sm);
+}
+
+.table caption {
+    padding-bottom: var(--ds-space-3);
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    text-align: left;
+}
+
+.table th,
+.table td {
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-bottom: 1px solid var(--ds-color-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.table :is(th, td):first-child {
+    padding-left: 0;
+}
+
+.table thead :is(th, td) {
+    border-bottom-color: var(--ds-color-text);
+}
+
+.table th {
+    font-weight: 700;
+}
+
+.table tbody td {
+    color: var(--ds-color-text-muted);
+}
+
+.table tbody td[data-never] {
+    color: var(--ds-color-text);
+    font-weight: 700;
+}
+
+.duties {
+    display: grid;
+    gap: var(--ds-space-8);
+}
+
+.duties > div {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-4);
+}
+
+.duties ul {
+    display: grid;
+    gap: var(--ds-space-3);
+}
+
+.duties li {
+    padding-left: var(--ds-space-4);
+    border-left: 2px solid var(--ds-color-border-strong);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    text-wrap: pretty;
+}
+
+/* Phones: every line of the table becomes a short list with the places named. */
+@media (max-width: 767.98px) {
+    .table,
+    .table caption,
+    .table tbody,
+    .table tr,
+    .table tbody th,
+    .table td {
+        display: block;
+    }
+
+    .table thead {
+        display: none;
+    }
+
+    .table tbody tr {
+        padding-block: var(--ds-space-3);
+        border-top: 1px solid var(--ds-color-border);
+    }
+
+    .table tbody :is(th, td) {
+        padding: var(--ds-space-1) 0;
+        border: 0;
+    }
+
+    .table tbody td {
+        display: grid;
+        grid-template-columns: 8.5rem minmax(0, 1fr);
+        gap: var(--ds-space-3);
+    }
+
+    .table tbody td::before {
+        content: attr(data-label);
+        color: var(--ds-color-text-subtle);
+        font-weight: 500;
+    }
+}
+
+@media (min-width: 768px) {
+    .browser {
+        padding: var(--ds-space-8);
+    }
+
+    .duties {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--ds-space-10);
+    }
+}
+
+@media (min-width: 1280px) {
+    .route {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: var(--ds-space-8);
+    }
+
+    .steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--ds-space-8) var(--ds-space-6);
+    }
+
+    .steps li:not(:last-child)::after {
+        content: none;
+    }
+
+    .outside {
+        align-content: center;
+    }
+
+    .place {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: var(--ds-space-4);
+    }
+
+    .across {
+        display: block;
+    }
+
+    .down {
+        display: none;
+    }
+}

@@ -222,7 +222,7 @@ export function HelpTopicPage() {
                     </ButtonLink>
                 </aside>
 
-                <nav className={styles.neighbours} aria-label={t`Сусідні сторінки`}>
+                <nav className={styles.neighbours} aria-label={t`Попередня й наступна сторінки`}>
                     {previous ? <Neighbour entry={previous} direction="previous" /> : <span />}
                     {next && <Neighbour entry={next} direction="next" />}
                 </nav>

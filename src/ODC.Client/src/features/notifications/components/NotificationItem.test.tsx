@@ -78,7 +78,7 @@ describe("NotificationItem", () => {
         renderItem(makeNotification({ id: "n-2", kind: "TicketStatusChanged", code: "Resolved" }));
 
         expect(screen.getByText("Нові повідомлення: 3")).toBeInTheDocument();
-        expect(screen.getByText("Стан звернення: Вирішено")).toBeInTheDocument();
+        expect(screen.getByText("Статус звернення: Вирішено")).toBeInTheDocument();
     });
 
     it("shows the actor with the preview and no unread mark for a read item", () => {

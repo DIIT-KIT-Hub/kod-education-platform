@@ -13,7 +13,7 @@ export function NotFoundPage() {
     return (
         <>
             <DocumentTitle>{t`Сторінку не знайдено`}</DocumentTitle>
-            <EmptyState icon={SearchX} title={t`Сторінку не знайдено`} text={t`Можливо, посилання застаріло або сторінку перенесено.`}>
+            <EmptyState page icon={SearchX} title={t`Сторінку не знайдено`} text={t`Можливо, посилання застаріло або сторінку перенесено.`}>
                 <ButtonLink to="/" icon={House}>
                     {t`На головну`}
                 </ButtonLink>

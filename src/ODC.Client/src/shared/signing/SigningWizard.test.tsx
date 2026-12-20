@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Schemas } from "@/test/factories";
+import { makeProfile, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem, server } from "@/test/server";
 import {
@@ -197,6 +197,8 @@ describe("SigningWizard", () => {
     beforeEach(() => {
         resetSigning();
         holdsTurn = false;
+        // The strip above the steps reads the state of the taxpayer number: bound unless a test says otherwise.
+        mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
         server.events.on("response:mocked", followTurn);
     });
 
@@ -211,6 +213,80 @@ describe("SigningWizard", () => {
         }
 
         server.events.removeListener("response:mocked", followTurn);
+    });
+
+    describe("the state of the РНОКПП above the steps", () => {
+        /**
+         * The strip with the state of the number.
+         * @returns The strip.
+         */
+        async function findStrip(): Promise<HTMLElement> {
+            return await screen.findByRole("group", { name: "РНОКПП" });
+        }
+
+        it("says before any file is chosen that the number is confirmed, and keeps saying it on every step", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            const strip = within(await findStrip());
+            expect(strip.getByText("Підтверджено")).toBeInTheDocument();
+            expect(strip.getByText("закінчується на 7899")).toBeInTheDocument();
+            expect(screen.queryByText("1234567899")).not.toBeInTheDocument();
+            expect(strip.queryByRole("link")).not.toBeInTheDocument();
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getByText("Підтверджено")).toBeVisible();
+        });
+
+        it("tells of an unconfirmed number what will be asked, for files and for a document", async () => {
+            mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899" }));
+            renderPage(<Host target={{ kind: "files" }} />);
+            let strip = within(await findStrip());
+            expect(strip.getByText("Не підтверджено")).toBeInTheDocument();
+            expect(strip.getByText(/Підписати файли можна вже зараз/)).toBeInTheDocument();
+            expect(strip.queryByRole("link")).not.toBeInTheDocument();
+            cleanup();
+
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            renderPage(<Host target={await documentTarget()} />);
+            strip = within(await findStrip());
+            expect(strip.getByText("Не підтверджено")).toBeInTheDocument();
+            expect(strip.getByText(/Перед підписом кабінет покаже коротку заяву/)).toBeInTheDocument();
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+        });
+
+        it("leads to the profile when the address must be proven first", async () => {
+            mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", emailConfirmed: false }));
+            renderPage(<Host target={{ kind: "files" }} />);
+
+            const strip = within(await findStrip());
+            expect(strip.getByRole("link", { name: "Підтвердити пошту" })).toHaveAttribute("href", "/profile");
+        });
+
+        it("says that the number is missing, who enters it, and refuses a copy before anything is signed", async () => {
+            mockApi("get", "/api/v1/profile", makeProfile());
+            mockApi("get", "/api/v1/signing/files/limits", json(limits()));
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            const strip = within(await findStrip());
+            expect(strip.getByText("Не вказано")).toBeInTheDocument();
+            expect(strip.getByText(/Попросіть адміністратора внести номер/)).toBeInTheDocument();
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
+            expect(screen.getByText("Копію не буде збережено")).toBeInTheDocument();
+            expect(screen.getByText(/без нього кабінет копій не зберігає/)).toBeInTheDocument();
+        });
+
+        it("sends an administrator who enters their own number to the profile", async () => {
+            mockApi("get", "/api/v1/profile", makeProfile({ canEditTaxNumber: true }));
+            renderPage(<Host target={{ kind: "files" }} />);
+
+            const strip = within(await findStrip());
+            expect(strip.getByRole("link", { name: "Вказати РНОКПП" })).toHaveAttribute("href", "/profile");
+        });
     });
 
     describe("a document", () => {
@@ -321,15 +397,19 @@ describe("SigningWizard", () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            // The page still shows the state it read before the address was changed elsewhere.
+            let emailConfirmed = true;
+            mockApi("get", "/api/v1/profile", () => json(makeProfile({ taxNumber: "1234567899", emailConfirmed })));
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
+            emailConfirmed = false;
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
-            expect(await screen.findByText("Підтвердьте адресу електронної пошти")).toBeInTheDocument();
-            expect(screen.getByRole("link", { name: "Підтвердити адресу в профілі" })).toHaveAttribute("href", "/profile");
+            // The refusal reads the state again: the strip above the steps now leads to the profile.
+            expect(await screen.findByRole("link", { name: "Підтвердити пошту" })).toHaveAttribute("href", "/profile");
             expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(0);
             expect(confirmations).toHaveLength(0);
             expect(uploads).toHaveLength(0);
@@ -592,7 +672,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(
                 screen.getByText(
-                    "Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.",
+                    "Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.",
                 ),
             ).toBeInTheDocument();
             await readKey(user);
@@ -618,7 +698,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(
                 screen.getByText(
-                    "Параметри підпису задав автор маршруту: кожен учасник підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.",
+                    "Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.",
                 ),
             ).toBeInTheDocument();
             await readKey(user);
@@ -851,12 +931,12 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Далі" }));
 
             // A drop-down, as in Дія: ASiC-E chosen first and marked recommended, with Дія's advice under it.
-            expect(await formatsOffered(user)).toEqual(["XAdES", "PAdES", "CAdES", "ASIC-E", "ASIC-S"]);
-            expectFormat("ASIC-E");
+            expect(await formatsOffered(user)).toEqual(["XAdES", "PAdES", "CAdES", "ASiC-E", "ASiC-S"]);
+            expectFormat("ASiC-E");
             const offered = await optionsOf(user, formatChoice);
-            expect(offered).toContain("ASIC-E. Дані та підпис зберігаються в архіві (розширений формат) (рекомендовано)");
+            expect(offered).toContain("ASiC-E. Дані та підпис зберігаються в архіві (розширений формат) (рекомендовано)");
             expect(offered).toContain("PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)");
-            expect(screen.getByText(/Рекомендуємо підписувати документи у форматі ASIC-E/)).toBeInTheDocument();
+            expect(screen.getByText(/Рекомендуємо підписувати документи у форматі ASiC-E/)).toBeInTheDocument();
             expect(await optionsOf(user, "Алгоритм підпису")).toEqual(["ДСТУ 4145 з ДСТУ 7564", "ДСТУ 4145 з ГОСТ 34.311"]);
 
             // ASiC-E holds XAdES unless the user chooses CAdES, which switches the levels.
@@ -959,11 +1039,11 @@ describe("SigningWizard", () => {
             // Several files: XAdES or ASiC-E, both kept by the server, but the space is gone.
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "a.txt"), new File(["інше"], "b.txt"));
             await user.click(screen.getByRole("button", { name: "Далі" }));
-            expect(await formatsOffered(user)).toEqual(["XAdES", "ASIC-E"]);
+            expect(await formatsOffered(user)).toEqual(["XAdES", "ASiC-E"]);
             await chooseFormat(user, "XAdES");
             await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
             expect(await screen.findByText(/Місця для Ваших підписаних файлів не вистачає/)).toBeInTheDocument();
-            await chooseFormat(user, "ASIC-E");
+            await chooseFormat(user, "ASiC-E");
             expect(await screen.findByText(/Місця для Ваших підписаних файлів не вистачає/)).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(screen.getByText("Не зберігати")).toBeInTheDocument();

@@ -40,7 +40,7 @@ export function Field({ label, hint, error, required, children, className }: Fie
     const id = useId();
     const hintId = hint ? `${id}-hint` : undefined;
     const errorId = error ? `${id}-error` : undefined;
-    const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+    const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
 
     return (
         <div className={[styles.field, className].filter(Boolean).join(" ")}>
@@ -53,14 +53,14 @@ export function Field({ label, hint, error, required, children, className }: Fie
                 )}
             </label>
             {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
-            {hint && (
-                <span id={hintId} className={styles.hint}>
-                    {hint}
-                </span>
-            )}
             {error && (
                 <span id={errorId} className={styles.error} role="alert">
                     {error}
+                </span>
+            )}
+            {hint && (
+                <span id={hintId} className={styles.hint}>
+                    {hint}
                 </span>
             )}
         </div>

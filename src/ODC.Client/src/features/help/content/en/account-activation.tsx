@@ -51,7 +51,7 @@ export function Content() {
                     (the code is not in the subject — open the email).
                 </li>
                 <li>
-                    Enter the code in the <Ui>Code from the e-mail</Ui> field and click <Ui>Confirm</Ui>.
+                    Enter the code in the <Ui>Code from the email</Ui> field and click <Ui>Confirm</Ui>.
                 </li>
             </Steps>
             <ul>
@@ -65,16 +65,16 @@ export function Content() {
                     entered.
                 </li>
                 <li>
-                    If too many wrong codes were entered for the account, only long codes of 12 letters and digits arrive from then on
-                    (for example, <Code>ABCD-2345-WXYZ</Code>): click <Ui>The e-mail has a 12-character code</Ui> and enter all of it —
-                    upper or lower case and dashes do not matter.
+                    If too many wrong codes were entered for the account, only long codes of 12 letters and digits arrive from then on (for
+                    example, <Code>ABCD-2345-WXYZ</Code>): click <Ui>The email has a 12-character code</Ui> and enter all of it — upper or
+                    lower case and dashes do not matter.
                 </li>
                 <li>
                     <Ui>Send the code again</Ui> becomes available 60 seconds after the previous email; at most 5 codes per hour can be sent
                     from one network, and at most 20 per hour to one address in all. A new code cancels all the previous ones.
                 </li>
                 <li>
-                    Mistyped the address — click <Ui>Change e-mail</Ui> and start over.
+                    Mistyped the address — click <Ui>Change email</Ui> and start over.
                 </li>
             </ul>
             <Alert tone="outline" icon={Info} title="No email?">

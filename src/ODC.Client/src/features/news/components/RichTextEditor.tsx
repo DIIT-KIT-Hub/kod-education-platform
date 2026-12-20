@@ -341,7 +341,12 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
             <div className={styles.toolbar} role="toolbar" aria-label={t`Форматування тексту`}>
                 <div className={styles.group}>
                     <Tool icon={Pilcrow} name={t`Звичайний текст`} pressed={state.paragraph} run={() => chain().setParagraph().run()} />
-                    <Tool icon={Heading2} name={t`Заголовок`} pressed={state.h2} run={() => chain().toggleHeading({ level: 2 }).run()} />
+                    <Tool
+                        icon={Heading2}
+                        name={t({ message: "Заголовок", context: "editor" })}
+                        pressed={state.h2}
+                        run={() => chain().toggleHeading({ level: 2 }).run()}
+                    />
                     <Tool icon={Heading3} name={t`Підзаголовок`} pressed={state.h3} run={() => chain().toggleHeading({ level: 3 }).run()} />
                     <Tool
                         icon={Heading4}

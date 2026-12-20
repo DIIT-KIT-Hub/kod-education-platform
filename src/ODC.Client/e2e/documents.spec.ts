@@ -106,7 +106,7 @@ async function createDocument(
     for (const email of details.signers) {
         const name = await fullNameOf(page, email);
         names.push(name);
-        await page.getByPlaceholder("Прізвище, ім'я або e-mail").fill(email);
+        await page.getByPlaceholder("Прізвище, ім'я або електронна пошта").fill(email);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await expect(page.getByRole("list").getByText(name).first()).toBeVisible();
     }
@@ -187,7 +187,7 @@ test.describe.serial("documents", () => {
         await expect(dialog.getByText("Параметри підпису задав автор маршруту", { exact: false })).toBeVisible();
         await expect(dialog.getByText("PAdES", { exact: true })).toBeVisible();
         await expect(dialog.getByText("PAdES-B-LT", { exact: true })).toBeVisible();
-        await expect(dialog.getByRole("radiogroup", { name: "Виберіть, в якому форматі підписати документ" })).toHaveCount(0);
+        await expect(dialog.getByRole("radiogroup", { name: "Оберіть, у якому форматі підписати документ" })).toHaveCount(0);
         await expect(dialog.getByRole("combobox", { name: "Алгоритм підпису" })).toHaveText("ДСТУ 4145 з ДСТУ 7564");
         await dialog.getByRole("button", { name: "Закрити" }).first().click();
         await expect(dialog).toBeHidden();
@@ -214,7 +214,7 @@ test.describe.serial("documents", () => {
         await clerk.goto(cardUrl);
         await expect(clerk.getByText("Документ відхилено").first()).toBeVisible();
         await expect(clerk.getByText(reason)).toBeVisible();
-        await expect(clerk.getByText("Відмовив(-ла)")).toBeVisible();
+        await expect(clerk.getByText(/^Відмова · /)).toBeVisible();
 
         // The notification of the rejection.
         await clerk
@@ -244,7 +244,7 @@ test.describe.serial("documents", () => {
         const renamed = `${draft} (змінено)`;
         await page.getByLabel(/^Назва/).fill(renamed);
         const name = await fullNameOf(page, accounts.deputy);
-        await page.getByPlaceholder("Прізвище, ім'я або e-mail").fill(accounts.deputy);
+        await page.getByPlaceholder("Прізвище, ім'я або електронна пошта").fill(accounts.deputy);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await page.getByRole("button", { name: "Зберегти зміни" }).click();
         await expectPlace(page, draftUrl);

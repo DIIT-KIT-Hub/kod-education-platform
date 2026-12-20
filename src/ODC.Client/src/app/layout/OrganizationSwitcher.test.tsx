@@ -18,7 +18,6 @@ describe("OrganizationSwitcher", () => {
         expect(within(bar).getByText("Моя організація")).toBeInTheDocument();
         expect(within(bar).getByText("МО")).toBeInTheDocument();
         expect(within(bar).getByText("ORG")).toBeInTheDocument();
-        expect(within(bar).getByText("Ви тут працюєте")).toBeInTheDocument();
         expect(within(bar).queryByRole("combobox")).not.toBeInTheDocument();
         expect(within(bar).queryByRole("link", { name: /Усі організації/ })).not.toBeInTheDocument();
     });

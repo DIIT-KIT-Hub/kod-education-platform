@@ -47,7 +47,7 @@ async function startChat(page: Page, searches: readonly string[], title?: string
     await page.getByRole("button", { name: "Новий чат" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Новий чат" });
     for (const search of searches) {
-        await dialog.getByPlaceholder("Ім'я, прізвище або e-mail").fill(search);
+        await dialog.getByPlaceholder("Ім'я, прізвище або електронна пошта").fill(search);
         await dialog.locator("button[aria-pressed=false]").first().click();
         await expect(dialog.getByRole("list", { name: "Обрані люди" }).getByRole("listitem")).not.toHaveCount(0);
     }
@@ -87,7 +87,7 @@ test.describe.serial("chats", () => {
         await page.goto("/chats");
         await page.getByRole("button", { name: "Новий чат" }).first().click();
         const dialog = page.getByRole("dialog", { name: "Новий чат" });
-        await dialog.getByPlaceholder("Ім'я, прізвище або e-mail").fill("hr.fun");
+        await dialog.getByPlaceholder("Ім'я, прізвище або електронна пошта").fill("hr.fun");
         await expect(dialog.getByText("Нікого не знайдено.")).toBeVisible();
         await dialog.getByRole("button", { name: "Скасувати" }).click();
 

@@ -16,12 +16,19 @@ export function Content() {
                 </thead>
                 <tbody>
                     <tr>
-                        <td>QES</td>
+                        <td>QES (КЕП)</td>
                         <td>Qualified electronic signature — the equivalent of a handwritten signature with the same legal force.</td>
                     </tr>
                     <tr>
+                        <td>AES (УЕП)</td>
+                        <td>Advanced electronic signature based on a qualified certificate — the kind of signature a file key makes.</td>
+                    </tr>
+                    <tr>
                         <td>Private key</td>
-                        <td>A file (for example, Key-6.dat) used to apply a QES. It is protected by your password, which only you know.</td>
+                        <td>
+                            A file (for example, Key-6.dat) used to apply an electronic signature. It is protected by your password, which
+                            only you know.
+                        </td>
                     </tr>
                     <tr>
                         <td>QTSP / provider</td>

@@ -18,7 +18,7 @@ public sealed class SignatureUploadFormDto
     /// <summary>
     /// Gets or sets the packaging.
     /// </summary>
-    [Display(Name = "Пакування підпису")]
+    [Display(Name = "Тип підпису")]
     [Required]
     public SignaturePackaging? Packaging { get; set; }
 
@@ -32,7 +32,7 @@ public sealed class SignatureUploadFormDto
     /// <summary>
     /// Gets or sets the key storage type.
     /// </summary>
-    [Display(Name = "Носій ключа")]
+    [Display(Name = "Вид ключа")]
     [Required]
     public KeyMediaType? KeyMedia { get; set; }
 

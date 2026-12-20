@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 /**
  * Badge looks.
  */
-export type BadgeTone = "neutral" | "inverse" | "outline" | "dashed" | "danger";
+export type BadgeTone = "neutral" | "inverse" | "outline" | "dashed" | "danger" | "success" | "warning";
 
 /**
  * Props of {@link Badge}.

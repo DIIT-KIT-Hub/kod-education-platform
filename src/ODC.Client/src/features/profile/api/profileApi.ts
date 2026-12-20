@@ -1,22 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { ProfileUpdateRequestDto } from "@/shared/api/schema";
-
-/**
- * The keys of the profile queries.
- */
-export const profileKeys = {
-    all: ["profile"] as const,
-};
-
-/**
- * The profile of the signed-in user: positions, modules, permissions and security state.
- */
-export const profileQuery = queryOptions({
-    queryKey: profileKeys.all,
-    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/profile", { signal })),
-});
 
 /**
  * Changes of the profile.

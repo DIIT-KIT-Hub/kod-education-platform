@@ -29,7 +29,7 @@ import styles from "./admin.module.css";
 const maxImportBytes = 5 * 1024 * 1024;
 
 /** The columns of the import file (the template has the same headers). */
-const importColumns = "Email, Прізвище, Ім'я, По батькові, Телефон, Код підрозділу, Код ролі, Посада, Статус";
+const importColumns = "Email, Прізвище, Ім'я, По батькові, Телефон, Код підрозділу, Код ролі, Посада, Статус, РНОКПП";
 
 /** Errors per page of the report. */
 const errorPageSize = 10;
@@ -115,7 +115,7 @@ export function UsersImportPage() {
                                     accept=".xlsx,.csv"
                                     disabled={busy}
                                     title={file?.name ?? t`Перетягніть файл XLSX або CSV`}
-                                    hint={t`До 5 МБ, до 10 000 рядків. Наявні облікові записи оновлюються за e-mail. Посади — лише в підрозділах організацій, якими Ви керуєте.`}
+                                    hint={t`До 5 МБ, до 10 000 рядків. Наявні облікові записи оновлюються за електронною поштою. Посади — лише в підрозділах організацій, якими Ви керуєте.`}
                                     onFiles={(files) => {
                                         const chosen = files[0] ?? null;
                                         setReport(null);
@@ -151,7 +151,7 @@ export function UsersImportPage() {
 
                 <div className={layout.stackLg}>
                     {canImport && (
-                        <Card title={t`Шаблон`} variant="muted">
+                        <Card title={t`Шаблон`}>
                             <p className={[layout.textSm, layout.muted].join(" ")}>{t`Стовпці: ${importColumns}.`}</p>
                             <div className={layout.cluster}>
                                 {templateFormats.map((format) => (
@@ -187,10 +187,10 @@ export function UsersImportPage() {
                     {canExport && (
                         <Card title={t`Експорт`}>
                             <p className={[layout.textSm, layout.muted].join(" ")}>
-                                {t`Вивантажує всіх користувачів у форматі, сумісному з імпортом (без паролів).`}
+                                {t`Експортує всіх користувачів у форматі, який приймає імпорт (без паролів).`}
                             </p>
                             <div className={layout.cluster}>
-                                <UserExportButtons size="sm" primaryFirst />
+                                <UserExportButtons size="sm" />
                             </div>
                         </Card>
                     )}
@@ -221,7 +221,7 @@ function ImportReport({ report }: ImportReportProps) {
 
     const columns: GridColumn<ImportRowErrorDto>[] = [
         { key: "row", title: t`Рядок`, numeric: true, render: (item) => item.row },
-        { key: "email", title: "E-mail", primary: true, render: (item) => item.email },
+        { key: "email", title: t`Електронна пошта`, primary: true, render: (item) => item.email },
         { key: "message", title: t`Помилка`, render: (item) => item.message },
     ];
 

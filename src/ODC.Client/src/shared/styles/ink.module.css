@@ -24,10 +24,13 @@
     pointer-events: none;
 }
 
-.ink:hover {
-    color: var(--_ink-fg, var(--ds-color-on-inverse));
-}
+/* Only where a pointer hovers: a tapped control would keep the fill and look chosen. */
+@media (hover: hover) {
+    .ink:hover {
+        color: var(--_ink-fg, var(--ds-color-on-inverse));
+    }
 
-.ink:hover::before {
-    opacity: 1;
+    .ink:hover::before {
+        opacity: 1;
+    }
 }

@@ -41,7 +41,7 @@ public sealed class NewsCommentDomainTests
 
         Assert.Equal(NewsComment.MaxDepth, comment.Depth);
         var failure = Assert.Throws<DomainException>(() => new NewsComment(Article, Author, comment, "Надто глибоко"));
-        Assert.Equal("Гілка обговорення надто глибока: відповідайте вище.", failure.Message);
+        Assert.Equal("Гілка обговорення задовга. Дайте відповідь на коментар вище.", failure.Message);
     }
 
     [Fact]

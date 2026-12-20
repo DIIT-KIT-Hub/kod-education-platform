@@ -21,8 +21,7 @@ export function Content() {
                 <li>Search by user name, details or IP.</li>
                 <li>
                     Log filter: <Ui>All logs</Ui>, <Ui>Platform</Ui> (accounts, catalogs, requests, organizations) or one organization — its
-                    log together with the platform's entries about it. The <Ui>The whole log</Ui> button on an organization's page leads
-                    here.
+                    log together with the platform's entries about it. The <Ui>Full log</Ui> button on an organization's page leads here.
                 </li>
                 <li>
                     Category filter: <Ui>All events</Ui>, “Authentication”, “Documents”, “Users”, “Roles”, “Structure”, “News”.
@@ -76,7 +75,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>News</td>
-                        <td>News change, News deletion.</td>
+                        <td>News article saved, News article deleted.</td>
                     </tr>
                 </tbody>
             </Table>

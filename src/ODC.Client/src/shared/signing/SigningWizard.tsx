@@ -9,9 +9,10 @@ import { ApiError, describeError, unwrap } from "@/shared/api/problem";
 import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
+import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -56,6 +57,7 @@ import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import { SignatureReport } from "./SignatureReport";
 import { confirmTaxNumber, TaxNumberStatementDeclined, TaxNumberStatementUnreadable } from "./taxNumberConfirmation";
 import { TaxNumberStatement } from "./TaxNumberStatement";
+import { TaxNumberStatus } from "./TaxNumberStatus";
 import type { ProtocolFile, ProtocolInput } from "./signatureRows";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
@@ -281,20 +283,23 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [keepCopy, setKeepCopy] = useState(false);
     // The statement binding the taxpayer number while it waits for the person's answer (review R2-W02).
     const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
-    // The server issues the statement only for an address its owner proved (review R2-Y01): the key step then points
-    // to the profile, where the address is confirmed by a code e-mailed to it.
-    const [addressUnproven, setAddressUnproven] = useState(false);
+    // Whether the taxpayer number is there and bound is told above the steps (TaxNumberStatus); a copy of files needs it.
+    const profile = useQuery(profileQuery);
     const limits = useQuery({ ...signedFileLimitsQuery(), enabled: !documentMode && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
     const keep = !documentMode && keepCopy && keepBlocked === null;
 
     /**
-     * Why a copy of this signature cannot be kept in the cabinet: several files outside XAdES and ASiC-E, files over the
-     * limits or the user's free space (the server verifies every format the wizard offers).
+     * Why a copy of this signature cannot be kept in the cabinet: an account without a taxpayer number, several files
+     * outside XAdES and ASiC-E, files over the limits or the user's free space (the server verifies every format the wizard offers).
      * @returns The reason, or null when it can be kept.
      */
     function copyRefusal(): string | null {
+        if (profile.data && !profile.data.taxNumber) {
+            return t`У Вашому обліковому записі не вказано РНОКПП, а без нього кабінет копій не зберігає.`;
+        }
+
         if (files.length > 1 && chosenFormat !== "AsicE" && chosenFormat !== "XAdES") {
             return t`Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E.`;
         }
@@ -511,13 +516,14 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     }
 
     /**
-     * Remembers that the server issues no statement until the person proves their address (review R2-Y01), so the key
-     * step points to the profile.
+     * Reads the state of the taxpayer number again when the server saw another one than the page shows: the number was
+     * taken off the account, or the server issues no statement until the person proves their address (review R2-Y01).
+     * The strip above the steps then says so and leads to the profile.
      * @param failure The failure of the confirmation.
      */
-    function noteUnprovenAddress(failure: unknown): void {
-        if (failure instanceof ApiError && failure.code === "email_unconfirmed") {
-            setAddressUnproven(true);
+    function noteTaxNumberState(failure: unknown): void {
+        if (failure instanceof ApiError && (failure.code === "email_unconfirmed" || failure.code === "tax_number_required")) {
+            void queries.invalidateQueries({ queryKey: profileKeys.all });
         }
     }
 
@@ -602,14 +608,19 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 const confirming = confirmTaxNumber(
                     (challenge) => client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
                     approveStatement,
-                );
+                ).then((boundNow) => {
+                    // The number has just been bound: the strip and the profile show it at once.
+                    if (boundNow) {
+                        void queries.invalidateQueries({ queryKey: profileKeys.all });
+                    }
+                });
                 if (target.kind === "document") {
                     await confirming;
                 } else {
                     unconfirmed = await confirming.then(
                         () => null,
                         (failure: unknown) => {
-                            noteUnprovenAddress(failure);
+                            noteTaxNumberState(failure);
                             return (
                                 statementProblem(failure, t`Ви не підписали заяву про РНОКПП.`) ??
                                 describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`)
@@ -634,7 +645,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 });
             }
         } catch (failure) {
-            noteUnprovenAddress(failure);
+            noteTaxNumberState(failure);
             const refused = statementProblem(failure, t`Ви не підписали заяву про РНОКПП, тому документ не підписано.`);
             if (refused !== null) {
                 toast(refused, { tone: failure instanceof TaxNumberStatementDeclined ? "warning" : "error" });
@@ -766,7 +777,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 {data.kind === "ready" && (
                     <>
                         <Alert tone="outline" title={t`Цілісність підтверджено`}>
-                            {t`SHA-256 файлу збігається з зареєстрованим у системі.`}
+                            {t`SHA-256 файлу збігається із зареєстрованим у кабінеті.`}
                         </Alert>
                         {data.signatures !== null && (
                             <Alert tone="outline" title={t`Підпис додається до попередніх`}>
@@ -860,28 +871,19 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             {fixed && (
                 <p className={layout.muted}>
                     {isCumulative(fixed.format)
-                        ? t`Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.`
-                        : t`Параметри підпису задав автор маршруту: кожен учасник підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
+                        ? t`Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.`
+                        : t`Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
                 </p>
             )}
             {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
             {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
-            {addressUnproven && (
-                <Alert tone="danger" title={t`Підтвердьте адресу електронної пошти`}>
-                    <p>
-                        {t`Заява про РНОКПП називає Ваш обліковий запис за адресою електронної пошти, тому сервер видає її лише для адреси, яку Ви підтвердили кодом із листа. Підтвердьте адресу в профілі й підпишіть ще раз.`}
-                    </p>
-                    <ButtonLink to="/profile" variant="secondary" size="sm">
-                        {t`Підтвердити адресу в профілі`}
-                    </ButtonLink>
-                </Alert>
-            )}
             {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
         </div>
     );
 
     return (
-        <div className={layout.stack}>
+        <div className={layout.stackLg}>
+            <TaxNumberStatus target={target.kind} />
             <Wizard
                 key={round}
                 label={documentMode ? t`Підписання документа` : t`Підписання файлів`}
@@ -904,7 +906,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: t`Формат, алгоритм і тип кваліфікованого електронного підпису, копія в кабінеті.`,
+                                  description: t`Формат, алгоритм і тип підпису, копія в кабінеті.`,
                                   content: parametersStep,
                                   complete: packagingIssue === null,
                               },

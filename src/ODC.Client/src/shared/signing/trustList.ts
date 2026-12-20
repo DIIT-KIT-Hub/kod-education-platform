@@ -34,7 +34,7 @@ export const trustListUrls = {
 
 /** A file of the trust list is not the one the server approved (its name in `args`). */
 export const trustListChanged =
-    "Файл списку довіри {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора кабінету.";
+    "Файл Довірчого списку {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора.";
 
 /** A file of the trust list could not be fetched (the address and the status in `args`). */
 export const trustListUnavailable = "Не вдалося завантажити {0} ({1}).";

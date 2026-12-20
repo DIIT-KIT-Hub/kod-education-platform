@@ -97,7 +97,7 @@ internal sealed class TaxNumberChallenges(IDataProtectionProvider dataProtection
     /// </summary>
     /// <returns>The error.</returns>
     public static Error Invalid() => Error.Validation(
-        Texts.T("Запит на підтвердження РНОКПП недійсний або застарів. Підтвердьте РНОКПП ще раз."),
+        Texts.T("Заява про РНОКПП недійсна або застаріла. Підтвердьте РНОКПП ще раз."),
         InvalidCode);
 
     /// <summary>

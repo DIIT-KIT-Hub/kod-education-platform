@@ -42,6 +42,19 @@
     align-items: center;
 }
 
+/* The other ways from a step: one secondary button, the rare ones smaller under it. */
+.choices {
+    display: grid;
+    gap: var(--ds-space-2);
+}
+
+.others {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-inline: calc(-1 * var(--ds-space-2));
+}
+
 /* The authenticator setup: the QR code beside the steps on a card wide enough, under them otherwise. */
 .enroll {
     display: grid;

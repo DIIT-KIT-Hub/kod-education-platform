@@ -248,7 +248,7 @@ describe("OwnerCard", () => {
         const term = `чинний з ${formatDate("2026-01-10T00:00:00Z")} до ${formatDate("2028-01-10T00:00:00Z")}`;
         const buttons = within(screen.getByRole("list")).getAllByRole("button");
         expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
-            "Завантажити сертифікат EU-5E984D53.cer: ЕЦП (ДСТУ 4145), Неспростовність (ДСТУ 4145)",
+            "Завантажити сертифікат EU-5E984D53.cer: Цифровий підпис (ДСТУ 4145), Неспростовність (ДСТУ 4145)",
             "Завантажити сертифікат EU-5E984D52.cer: Протоколи розподілу ключів (ДСТУ 4145)",
             "Завантажити сертифікат EU-certificate.cer: Сертифікат",
         ]);

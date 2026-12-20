@@ -244,11 +244,12 @@ describe("UnitTypeEditorPage — edge cases", () => {
         expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
     });
 
-    it("keeps the frame of the page when the type cannot be loaded", async () => {
+    it("says that a type that does not exist is not found", async () => {
         mockApi("get", "/api/v1/unit-types/{id}", () => problem(404, "not_found", "Тип не знайдено."));
         renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/:id", url: "/admin/unit-types/missing" });
 
-        await findToast("Тип не знайдено.");
+        expect(await screen.findByText("Тип підрозділу не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До типів підрозділів" })).toHaveAttribute("href", "/admin/unit-types");
         expect(screen.getByRole("heading", { level: 1, name: "Тип підрозділу" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Типи підрозділів" })).toHaveAttribute("href", "/admin/unit-types");
         expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();

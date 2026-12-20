@@ -24,6 +24,22 @@
     min-width: 0;
 }
 
+.file > a {
+    flex: none;
+}
+
+@media (max-width: 479.98px) {
+    .file {
+        flex-wrap: wrap;
+    }
+    .fileText {
+        flex: 1 1 8rem;
+    }
+    .file > a {
+        flex: 1 1 100%;
+    }
+}
+
 /* The signed file that holds every signature: outlined, so it reads as the main download once the document is signed. */
 .signed {
     background: var(--ds-color-surface);

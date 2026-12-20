@@ -17,8 +17,8 @@ export function Content() {
                     them for signing;
                 </li>
                 <li>
-                    sign documents with a <strong>qualified electronic signature</strong> right in the browser — the key and its password
-                    never leave the device;
+                    sign documents with an <strong>electronic signature</strong> right in the browser — the key and its password never leave
+                    the device;
                 </li>
                 <li>sign and verify any files;</li>
                 <li>read news and announcements;</li>

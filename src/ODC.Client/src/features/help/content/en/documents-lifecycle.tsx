@@ -24,7 +24,7 @@ export function Content() {
                         <td>The author edits it, sends it for signing or deletes it.</td>
                     </tr>
                     <tr>
-                        <td>In signing</td>
+                        <td>Being signed</td>
                         <td>The document is going through the signing route.</td>
                         <td>
                             Signers sign or decline. While there are no signatures yet, the author can withdraw the document back to drafts.

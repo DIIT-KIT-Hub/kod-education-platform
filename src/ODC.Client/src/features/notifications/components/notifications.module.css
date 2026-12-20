@@ -15,7 +15,7 @@
     border-radius: var(--ds-radius-pill);
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
-    font-size: 0.625rem;
+    font-size: var(--ds-fs-2xs);
     font-weight: 800;
     line-height: 1.15rem;
     text-align: center;
@@ -26,10 +26,11 @@
 /* The panel: a light-dismiss popover under the top bar (phones, tablets) or next to the sidebar (desktops). */
 .panel {
     position: fixed;
-    inset: calc(4.25rem + env(safe-area-inset-top)) var(--ds-gutter) auto auto;
-    width: min(26rem, calc(100vw - 2 * var(--ds-gutter)));
+    inset: calc(4.75rem + env(safe-area-inset-top)) var(--ds-gutter) auto;
+    width: auto;
+    max-width: 26rem;
     max-height: min(36rem, calc(100dvh - 6rem));
-    margin: 0;
+    margin: 0 0 0 auto;
     padding: 0;
     border: 1px solid var(--ds-color-border);
     border-radius: var(--ds-radius-lg);
@@ -48,6 +49,8 @@
 @media (min-width: 1024px) {
     .panel {
         inset: var(--ds-space-4) auto auto calc(var(--_sidebar-current, 17.5rem) + var(--ds-space-3));
+        /* A width of its own: with an automatic one the panel would shrink to the skeletons while it loads. */
+        width: 26rem;
         max-height: calc(100dvh - 2rem);
     }
 }
@@ -204,9 +207,13 @@
 .itemSubject {
     overflow: hidden;
     font-size: var(--ds-fs-sm);
-    font-weight: 600;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.item[data-unread] .itemSubject {
+    font-weight: 700;
 }
 
 .itemPreview {

@@ -196,7 +196,7 @@ export interface OwnerCardProps {
 
 /**
  * The owner of a key or a signature, from the certificate. A key read in the browser also lists every certificate of
- * the key as Дія does after reading it — what each is for («ЕЦП», «Неспростовність», «Протоколи розподілу ключів»
+ * the key as Дія does after reading it — what each is for («Цифровий підпис», «Неспростовність», «Протоколи розподілу ключів»
  * with the key type), `EU-<serial>.cer` to download — and what a certificate is.
  * @param props The props.
  * @returns The card.
@@ -293,7 +293,7 @@ function KeyCertificates({ certificates }: KeyCertificatesProps) {
                     {t`Сертифікат підтверджує, що відкритий ключ належить саме тій особі, чиї дані в ньому записано. Його видає кваліфікований надавач електронних довірчих послуг; він містить дані власника й надавача та строк чинності.`}
                 </p>
                 <p className={styles.certificateHelp}>
-                    {t`Сертифікат «Неспростовність» засвідчує кваліфікований електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить.`}
+                    {t`Сертифікат «Неспростовність» засвідчує електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить.`}
                 </p>
             </details>
         </div>

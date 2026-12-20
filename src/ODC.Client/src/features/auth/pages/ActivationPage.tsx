@@ -320,7 +320,7 @@ function EmailStep({ onSent }: EmailStepProps) {
                 <Trans>
                     Уже активували обліковий запис?{" "}
                     <Link className={layout.link} to="/account/login">
-                        Увійдіть з паролем
+                        Увійдіть із паролем
                     </Link>
                     .
                 </Trans>
@@ -479,14 +479,12 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                     <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                         {t`Підтвердити`}
                     </Button>
-                    <Button variant="ghost" onClick={() => setLongCode(true)}>
-                        {t`У листі код із 12 символів`}
-                    </Button>
                 </form>
             )}
 
-            <div className={styles.actions}>
+            <div className={styles.choices}>
                 <Button
+                    block
                     variant={expired ? "primary" : "secondary"}
                     icon={RotateCw}
                     busy={resending}
@@ -495,9 +493,16 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                 >
                     {wait > 0 ? t`Надіслати ще раз через ${minutes}:${seconds}` : t`Надіслати код ще раз`}
                 </Button>
-                <Button variant="ghost" icon={PencilLine} onClick={() => void onRestart()}>
-                    {t`Змінити пошту`}
-                </Button>
+                <div className={styles.others}>
+                    {!expired && !longCode && (
+                        <Button variant="ghost" size="sm" onClick={() => setLongCode(true)}>
+                            {t`У листі код із 12 символів`}
+                        </Button>
+                    )}
+                    <Button variant="ghost" size="sm" icon={PencilLine} onClick={() => void onRestart()}>
+                        {t`Змінити пошту`}
+                    </Button>
+                </div>
             </div>
 
             <p className={styles.note}>{t`Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора.`}</p>
@@ -636,7 +641,7 @@ function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
             <form className={styles.form} noValidate onSubmit={handleSubmit(save)}>
                 <Field
                     label={t`Новий пароль`}
-                    hint={t`Від 12 символів: великі й малі літери та цифри. Паролі з відомих витоків не приймаються.`}
+                    hint={t`Щонайменше 12 символів: великі й малі латинські літери та цифри. Паролі з відомих витоків не приймаються.`}
                     error={formState.errors.newPassword?.message}
                 >
                     {(control) => <PasswordInput {...control} {...register("newPassword")} autoComplete="new-password" autoFocus />}

@@ -28,15 +28,15 @@ export function Content() {
                 authenticator — you will set up the new one the next time you sign in.
             </p>
             <h2>Recovery codes</h2>
-            <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, generate a new set:</p>
+            <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, create a new set:</p>
             <Steps>
                 <li>
-                    Open the authenticator app and enter the current 6-digit code in the field next to the <Ui>New codes</Ui> button. This
-                    is an extra confirmation: without your phone the codes cannot be changed, even by someone who has access to your
+                    Open the authenticator app and enter the current 6-digit code in the field next to the <Ui>Create new codes</Ui> button.
+                    This is an extra confirmation: without your phone the codes cannot be changed, even by someone who has access to your
                     signed-in browser.
                 </li>
                 <li>
-                    Click <Ui>New codes</Ui> and confirm “Generate new codes? The old ones will stop working.”
+                    Click <Ui>Create new codes</Ui> and confirm “Create new codes? The old ones will stop working.”
                 </li>
                 <li>
                     10 new codes appear. Click <Ui>Copy</Ui> and save them — they will not be shown again. The old codes no longer work.

@@ -81,16 +81,18 @@ internal sealed class CreateUserHandler(
 
             // The rules of positions and permissions are checked before the account exists.
             Apply(new Member(MemberProfile.Of(user)), positions, adjustsPermissions ? command : null);
+
+            // The entry waits for the save of the positions: the trail of this organization names who was added to it.
+            audit.Add(AuditActions.UserCreated, nameof(User), user.Id.ToString(), $"Створено {user.Email} ({user.FullName})", AuditTrail.Organization);
             var created = await identity.CreateAsync(user);
             if (!created.IsSuccess)
             {
+                audit.Discard();
                 return created.Error;
             }
 
             Apply(await directory.GetMemberAsync(user, cancellationToken), positions, adjustsPermissions ? command : null);
             await directory.SaveMembersAsync(cancellationToken);
-
-            await audit.WriteAsync(AuditActions.UserCreated, currentUser.Id, currentUser.DisplayName, $"Створено {user.Email} ({user.FullName})", cancellationToken);
             await directory.InviteAsync([user], cancellationToken);
             return user.Id;
         });

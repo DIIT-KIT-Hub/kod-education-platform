@@ -38,7 +38,7 @@ internal sealed class DeleteRoleHandler(MasterDbContext db, IAcrossOrganizations
 
         if ((await across.ReadEveryCompleteAsync(organization => organization.StaffPositions.AnyAsync(p => p.RoleId == request.Id, cancellationToken), cancellationToken)).Exists(static p => p.Value))
         {
-            return Error.Conflict(Texts.T("Роль призначена користувачам — спочатку змініть їхні посади."));
+            return Error.Conflict(Texts.T("Роль призначено користувачам — спершу змініть їхні посади."));
         }
 
         db.Roles.Remove(role);

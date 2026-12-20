@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Newspaper, Pencil } from "lucide-react";
+import { useEffect } from "react";
 import { useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { newsCategoryNames } from "@/shared/i18n/display";
@@ -13,7 +14,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
-import { articleQuery } from "@/features/news/api/newsApi";
+import { articleQuery, newsApi } from "@/features/news/api/newsApi";
 import { ArticleBody } from "@/features/news/components/ArticleBody";
 import { Discussion } from "@/features/news/components/Discussion";
 import styles from "./news.module.css";
@@ -27,6 +28,22 @@ export function ArticlePage() {
     const { slug = "" } = useParams();
     // An article that was deleted or unpublished is the page's own state; other failures are a toast.
     const article = useQuery({ ...articleQuery(slug), meta: { loadErrors: "refusal-is-content" } });
+    const queryClient = useQueryClient();
+    const published = article.data?.publishedAt ? article.data.id : undefined;
+
+    // The reader counts once; a view that was not recorded is nothing to tell them.
+    useEffect(() => {
+        if (published === undefined) {
+            return;
+        }
+
+        newsApi.recordView(published).then(
+            (viewCount) => {
+                queryClient.setQueryData(articleQuery(slug).queryKey, (known) => known && { ...known, viewCount });
+            },
+            () => undefined,
+        );
+    }, [published, slug, queryClient]);
 
     if (article.isPending) {
         return <SkeletonPage variant="article" />;

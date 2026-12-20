@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -21,7 +22,8 @@ namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, IAuditLogger audit)
+/// <param name="domainEvents">Tells that the document is gone.</param>
+internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, IAuditLogger audit, DomainEvents domainEvents)
     : IRequestHandler<DeleteDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -52,6 +54,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
         {
             document.EnsureCanBeDeleted();
             db.Documents.Remove(document);
+            domainEvents.Raise(new ItemDeleted(id));
             audit.Add(AuditActions.DocumentDeleted, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber} «{document.Title}»");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();

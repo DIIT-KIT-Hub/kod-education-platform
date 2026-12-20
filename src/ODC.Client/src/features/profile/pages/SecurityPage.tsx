@@ -1,9 +1,10 @@
-import { useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, LogOut, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
+import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -15,7 +16,7 @@ import { OtpInput } from "@/shared/ui/OtpInput";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { profileApi, profileKeys, profileQuery } from "@/features/profile/api/profileApi";
+import { profileApi } from "@/features/profile/api/profileApi";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
 
@@ -34,7 +35,10 @@ export function SecurityPage() {
             {profile.isPending && <SkeletonPage header={false} />}
             {profile.data && (
                 <div className={[styles.security, layout.stagger].join(" ")}>
-                    <Card title={t`Пароль`} subtitle={t`Регулярно змінюйте пароль і не використовуйте його в інших сервісах.`}>
+                    <Card
+                        title={t`Пароль`}
+                        subtitle={t`Використовуйте пароль, якого немає в інших сервісах. Змініть його, якщо підозрюєте, що він став комусь відомий.`}
+                    >
                         <div>
                             <ButtonLink to="/account/change-password" icon={KeyRound}>
                                 {t`Змінити пароль`}
@@ -42,7 +46,7 @@ export function SecurityPage() {
                         </div>
                     </Card>
 
-                    <Card title={t`Двофакторна автентифікація`} subtitle={t`Код із застосунку-автентифікатора при кожному вході.`}>
+                    <Card title={t`Двофакторна автентифікація`} subtitle={t`Код із застосунку-автентифікатора під час кожного входу.`}>
                         <div className={layout.cluster}>
                             {profile.data.twoFactorEnabled ? (
                                 <Badge tone="inverse" icon={ShieldCheck}>
@@ -89,7 +93,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
             return;
         }
 
-        if (!(await confirm({ title: t`Згенерувати нові коди?`, text: t`Старі перестануть діяти.`, confirmText: t`Нові коди` }))) {
+        if (!(await confirm({ title: t`Створити нові коди?`, text: t`Старі перестануть діяти.`, confirmText: t`Створити коди` }))) {
             return;
         }
 
@@ -99,7 +103,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
             setCodes(result.codes);
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося згенерувати коди. Спробуйте ще раз.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося створити коди. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setCode("");
             setBusy(false);
@@ -110,7 +114,15 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
         <Card title={t`Резервні коди`} subtitle={t`Для входу без телефону. Кожен код діє один раз.`}>
             <p className={styles.counter}>
                 <span className={styles.counterValue}>{profile.recoveryCodesLeft}</span>
-                <span className={layout.muted}>{t`кодів залишилось`}</span>
+                <span className={layout.muted}>
+                    <Plural
+                        value={profile.recoveryCodesLeft}
+                        one="код залишився"
+                        few="коди залишилися"
+                        many="кодів залишилося"
+                        other="коду залишилося"
+                    />
+                </span>
             </p>
             {codes && (
                 <div className={styles.secret}>
@@ -136,11 +148,14 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
                         void regenerate();
                     }}
                 >
+                    <p
+                        className={[layout.textSm, layout.muted].join(" ")}
+                    >{t`Щоб створити нові коди, введіть код із застосунку. Попередні коди перестануть діяти.`}</p>
                     <Field label={t`Код із застосунку-автентифікатора`}>
                         {(ids) => <OtpInput {...ids} value={code} onChange={setCode} disabled={busy} />}
                     </Field>
                     <Button type="submit" variant="secondary" icon={RefreshCw} busy={busy}>
-                        {t`Нові коди`}
+                        {t`Створити нові коди`}
                     </Button>
                 </form>
             )}
@@ -178,11 +193,9 @@ function OtherDevices() {
     return (
         <Card
             title={t`Інші пристрої`}
-            subtitle={t`Залишили вхід на чужому комп'ютері або загубили телефон? Завершіть усі входи, крім цього браузера.`}
+            subtitle={t`Залишили вхід на чужому комп'ютері або загубили телефон? Завершіть усі входи, крім входу в цьому браузері.`}
         >
-            <p className={[layout.textSm, layout.muted].join(" ")}>
-                {t`Інші пристрої втратять доступ протягом кількох хвилин — щойно закінчиться строк їхнього токена доступу.`}
-            </p>
+            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Інші пристрої втратять доступ протягом кількох хвилин.`}</p>
             <div>
                 <Button variant="secondary" icon={LogOut} busy={busy} onClick={() => void signOutEverywhere()}>
                     {t`Вийти на інших пристроях`}

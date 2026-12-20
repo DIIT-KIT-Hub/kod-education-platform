@@ -37,7 +37,7 @@ export function Conversation({ chatId }: ConversationProps) {
     const me = useCurrentUser().id;
     // A chat the user left or that was deleted is the page's own state; other failures are a toast.
     const details = useQuery({ ...chatQuery(chatId), meta: { loadErrors: "refusal-is-content" } });
-    const thread = useQuery(threadQuery(chatId));
+    const thread = useQuery({ ...threadQuery(chatId), meta: { loadErrors: "refusal-is-content" } });
     const typing = useTyping(chatId).filter((user) => user.id !== me);
     const [membersOpen, setMembersOpen] = useState(false);
     const reported = useRef(0);
@@ -135,7 +135,7 @@ export function Conversation({ chatId }: ConversationProps) {
             </p>
             {peerLeft ? (
                 <p className={styles.closed}>
-                    {t`Співрозмовник більше не працює в цій організації. Листування лишається для вас історією.`}
+                    {t`Співрозмовник більше не працює в цій організації. Листування лишається для Вас історією.`}
                 </p>
             ) : (
                 <Composer chatId={chatId} />

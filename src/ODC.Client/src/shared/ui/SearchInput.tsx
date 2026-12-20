@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useNavigation } from "react-router";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import styles from "./SearchInput.module.css";
@@ -32,6 +33,8 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
     const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
     const [shown, setShown] = useState(value);
+    // The person has already chosen a row and its page is loading: a late search would cancel that and bring them back.
+    const leaving = useNavigation().state !== "idle";
 
     // The address changed elsewhere (a tab, the back button): show its search.
     if (value !== shown) {
@@ -40,13 +43,13 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
     }
 
     useEffect(() => {
-        if (text.trim() === value) {
+        if (leaving || text.trim() === value) {
             return;
         }
 
         const timer = setTimeout(() => onSearch(text.trim()), 350);
         return () => clearTimeout(timer);
-    }, [text, value, onSearch]);
+    }, [text, value, onSearch, leaving]);
 
     /**
      * Empties the field, reports it at once and keeps the focus in the field.

@@ -32,7 +32,7 @@ export function StructurePage() {
         <>
             <PageHeader
                 title={t`Структура`}
-                subtitle={t`Організації, їхні підрозділи та працівники.`}
+                subtitle={t`Підрозділи організації та їхні працівники.`}
                 actions={
                     canManage && (
                         <>

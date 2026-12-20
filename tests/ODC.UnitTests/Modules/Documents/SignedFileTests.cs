@@ -93,6 +93,23 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task The_list_is_sorted_by_name_size_or_date_and_cut_into_pages()
+    {
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("b.txt", "a rather long content"));
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("c.txt", "c"));
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "two"));
+
+        Assert.Equal(["a.txt", "c.txt", "b.txt"], await TitlesAsync(new ListSignedFilesQuery()));
+        Assert.Equal(["a.txt", "b.txt", "c.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "title" }));
+        Assert.Equal(["b.txt", "a.txt", "c.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "size", Descending = true }));
+        Assert.Equal(["b.txt", "c.txt", "a.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "created" }));
+        Assert.Equal(["a.txt", "c.txt", "b.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "unknown" }));
+        Assert.Equal(["c.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "title", Page = 2, PageSize = 2 }));
+    }
+
+    [Fact]
     public async Task A_signature_the_server_cannot_accept_as_the_signers_is_refused_and_nothing_is_kept()
     {
         World.Verifier.Refusal = Error.Validation("Сертифікат видано іншій особі.", "certificate_other_person");
@@ -170,7 +187,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     {
         World.Verifier.Refusal = Error.Validation("Позначка часу документа пошкоджена або не відповідає файлу.", "signature_timestamp");
         var broken = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"));
-        World.Verifier.Refusal = Error.Validation("Позначку часу документа видав не довірений надавач позначок часу.", "signature_timestamp_untrusted");
+        World.Verifier.Refusal = Error.Validation("Позначку часу документа видав надавач, якого немає в Довірчому списку.", "signature_timestamp_untrusted");
         var untrusted = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"));
 
         Assert.Equal("signature_timestamp", broken.Error?.Code);
@@ -565,6 +582,14 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     /// <returns>The figures.</returns>
     private Task<DashboardSummaryDto> DashboardAsync()
         => World.As(World.ToolUser, permissions: new HashSet<string>([Permissions.Signing.Use, Permissions.Documents.View])).SendAsync(new GetDashboardQuery());
+
+    /// <summary>
+    /// Lists the signed files of the tool's user.
+    /// </summary>
+    /// <param name="query">The page and the order.</param>
+    /// <returns>The titles of the page.</returns>
+    private async Task<IReadOnlyList<string>> TitlesAsync(ListSignedFilesQuery query)
+        => [.. (await World.As(World.ToolUser).SendAsync(query)).Ok().Files.Items.Select(static f => f.Title)];
 
     /// <summary>
     /// Takes every position of a person away and delivers their departure to the reactions of the module.

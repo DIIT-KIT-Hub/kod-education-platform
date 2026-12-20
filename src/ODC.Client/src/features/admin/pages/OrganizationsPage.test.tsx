@@ -92,11 +92,11 @@ describe("OrganizationsPage", () => {
         renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
 
         await rowOf("Фонд");
-        const figure = (label: string) => screen.getByText(label).parentElement as HTMLElement;
-        expect(within(figure("Організацій")).getByText("2")).toBeInTheDocument();
+        const figure = (label: string) => screen.getByText(label, { selector: "div > span" }).parentElement as HTMLElement;
+        expect(within(figure("Організації")).getByText("2")).toBeInTheDocument();
         expect(within(figure("Працюють")).getByText("1")).toBeInTheDocument();
         expect(within(figure("Призупинено")).getByText("1")).toBeInTheDocument();
-        expect(within(figure("Працівників разом")).getByText("15")).toBeInTheDocument();
+        expect(within(figure("Усього працівників")).getByText("15")).toBeInTheDocument();
     });
 
     it("suspends an organization after a confirmation", async () => {

@@ -14,8 +14,8 @@ export function Content() {
             <p>
                 The bell <Icon icon={Bell} /> (in the left menu on a computer, in the top bar on phones and tablets) opens a panel with the
                 latest notifications. Unread ones are marked with a dot; clicking a notification opens the document, the article, the chat
-                or the request. <Ui>Mark all read</Ui> <Icon icon={CheckCheck} /> marks all of them read; <Ui>All notifications</Ui> leads
-                to the full list.
+                or the request. <Ui>Mark all as read</Ui> <Icon icon={CheckCheck} /> marks all of them read; <Ui>All notifications</Ui>{" "}
+                leads to the full list.
             </p>
             <Figure
                 src={notificationsPanelImage}

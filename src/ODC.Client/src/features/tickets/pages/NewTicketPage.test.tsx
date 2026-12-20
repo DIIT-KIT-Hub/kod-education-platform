@@ -75,6 +75,11 @@ describe("NewTicketPage", () => {
         expect(screen.getByText("Опишіть звернення докладніше.")).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: /Тема/ })).toHaveAttribute("aria-invalid", "true");
         expect(calls).toHaveLength(0);
+
+        // An empty description was never begun: it is not asked to be longer.
+        await page.user.clear(screen.getByRole("textbox", { name: /Опис/ }));
+        expect(await screen.findByText("Опишіть, що сталося.")).toBeInTheDocument();
+        expect(screen.queryByText("Опишіть звернення докладніше.")).not.toBeInTheDocument();
     });
 
     it("does not count spaces as a subject", async () => {

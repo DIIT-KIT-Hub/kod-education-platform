@@ -46,7 +46,8 @@ export function Content() {
                     <tr>
                         <td>New reply in a request / Request state</td>
                         <td>
-                            An answer or a change of state in your request (see “<Ref to="requests-follow">Answers, states and closing</Ref>
+                            An answer or a change of state in your request (see “
+                            <Ref to="requests-follow">Replies, statuses and closing</Ref>
                             ”).
                         </td>
                     </tr>

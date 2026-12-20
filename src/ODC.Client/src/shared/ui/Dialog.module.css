@@ -53,6 +53,12 @@
     gap: var(--ds-space-4);
     align-items: flex-start;
 }
+/* The cross stands on the line of the title, its icon at the edge of the content. */
+.header > :last-child:not(:first-child) {
+    flex: none;
+    margin-block-start: calc((1.35 * var(--ds-fs-lg) - var(--ds-control-height-sm)) / 2);
+    margin-inline-end: calc(-1 * var(--ds-space-2));
+}
 /* A dialog asks one short question; the explanation goes under it (description), muted and smaller. */
 .title {
     font-size: var(--ds-fs-lg);
@@ -75,6 +81,9 @@
 
     .dialog[open] {
         animation: var(--ds-anim-slide-up);
+    }
+    .inner {
+        padding-bottom: calc(var(--ds-space-6) + env(safe-area-inset-bottom));
     }
     .actions > * {
         flex: 1 1 100%;

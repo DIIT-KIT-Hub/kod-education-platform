@@ -43,6 +43,11 @@ export function TwoFactorPage() {
                     .
                 </Trans>
             </p>
+            <p className={styles.note}>
+                <Link className={layout.link} to="/account/login">
+                    {t`Увійти в інший обліковий запис`}
+                </Link>
+            </p>
         </>
     );
 }

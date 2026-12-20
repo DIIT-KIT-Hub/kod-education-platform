@@ -41,7 +41,7 @@ describe("AuditPage", () => {
         );
         renderPage(<AuditPage />, { path: "/admin/audit" });
 
-        const signIn = (await screen.findByText("Вхід у систему")).closest("tr") as HTMLElement;
+        const signIn = (await screen.findByText("Вхід до кабінету")).closest("tr") as HTMLElement;
         expect(within(signIn).getByText("Chrome, Windows")).toBeInTheDocument();
         expect(within(signIn).getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
         expect(within(signIn).getByText("10.0.0.7")).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe("AuditPage", () => {
     it("filters by category (the action prefix), dates and search", async () => {
         const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
         const page = renderPage(<AuditPage />, { path: "/admin/audit", state: { view: "from=2026-11-01&to=2026-11-30" } });
-        await screen.findByText("Вхід у систему");
+        await screen.findByText("Вхід до кабінету");
         expect(lastQuery(calls)).toMatchObject({ From: "2026-11-01", To: "2026-11-30", PageSize: "50" });
 
         await choose(page.user, screen.getByRole("combobox", { name: "Категорія" }), "Документи");
@@ -89,7 +89,7 @@ describe("AuditPage", () => {
             ),
         );
         const page = renderPage(<AuditPage />, { path: "/admin/audit" });
-        await screen.findByText("Вхід у систему");
+        await screen.findByText("Вхід до кабінету");
         expect(lastQuery(calls).KnownTotal).toBeUndefined();
 
         await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
@@ -108,7 +108,7 @@ describe("AuditPage", () => {
         const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()], { page: 3, pageSize: 50, totalCount: 120 }));
         renderPage(<AuditPage />, { path: "/admin/audit", state: { view: "page=3" } });
 
-        await screen.findByText("Вхід у систему");
+        await screen.findByText("Вхід до кабінету");
         expect(lastQuery(calls)).toMatchObject({ Page: "3" });
         expect(lastQuery(calls).KnownTotal).toBeUndefined();
     });
@@ -117,9 +117,20 @@ describe("AuditPage", () => {
         mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
         renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view"] }) });
 
-        await screen.findByText("Вхід у систему");
+        await screen.findByText("Вхід до кабінету");
         expect(screen.queryByRole("combobox", { name: "Журнал" })).not.toBeInTheDocument();
         expect(screen.queryByRole("columnheader", { name: "Журнал" })).not.toBeInTheDocument();
+    });
+
+    it("offers an organization's auditor only the categories its trail holds", async () => {
+        mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
+        const page = renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view"] }) });
+
+        await screen.findByText("Вхід до кабінету");
+        await page.user.click(screen.getByRole("combobox", { name: "Категорія" }));
+        expect(screen.getByRole("option", { name: "Документи" })).toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: "Автентифікація" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: "Черга листів" })).not.toBeInTheDocument();
     });
 
     it("shows what an action changed: each entity before and after, the changed properties marked", async () => {
@@ -147,7 +158,7 @@ describe("AuditPage", () => {
         );
         const page = renderPage(<AuditPage />, { path: "/admin/audit" });
 
-        expect(await screen.findAllByText("Вхід у систему")).toHaveLength(1);
+        expect(await screen.findAllByText("Вхід до кабінету")).toHaveLength(1);
         expect(screen.getAllByRole("button", { name: /^Зміни/ })).toHaveLength(1);
         await page.user.click(screen.getByRole("button", { name: "Зміни (3)" }));
 
@@ -175,15 +186,19 @@ describe("AuditPage", () => {
         mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
         renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view", "administration.all"] }) });
 
-        await screen.findByText("Вхід у систему");
+        await screen.findByText("Вхід до кабінету");
         expect(screen.getByRole("combobox", { name: "Журнал" })).toBeInTheDocument();
     });
 
     it("shows the server's message when the log cannot be loaded", async () => {
-        mockApi("get", "/api/v1/audit-entries", () => problem(403, "forbidden", "Недостатньо прав для виконання дії."));
+        mockApi("get", "/api/v1/audit-entries", () =>
+            problem(403, "forbidden", "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."),
+        );
         renderPage(<AuditPage />, { path: "/admin/audit" });
 
-        expect(await screen.findByText("Недостатньо прав для виконання дії.")).toBeInTheDocument();
+        expect(
+            await screen.findByText("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."),
+        ).toBeInTheDocument();
     });
 });
 
@@ -325,11 +340,12 @@ describe("RoleEditorPage", () => {
         await findToast("Роль із такою назвою вже існує.");
     });
 
-    it("shows the server's message when the role cannot be loaded", async () => {
+    it("says that a role that does not exist is not found", async () => {
         mockApi("get", "/api/v1/permissions", makeCatalog());
         mockApi("get", "/api/v1/roles/{id}", () => problem(404, "not_found", "Роль не знайдено."));
         renderPage(<RoleEditorPage />, { path: "/admin/roles/:id", url: "/admin/roles/missing" });
 
-        expect(await screen.findByText("Роль не знайдено.")).toBeInTheDocument();
+        expect(await screen.findByText("Роль не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До ролей" })).toHaveAttribute("href", "/admin/roles");
     });
 });

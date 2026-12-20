@@ -77,7 +77,7 @@ describe("UsersPage", () => {
             state: { view: `search=ivan&status=Active&unit=${ids.department}&role=${ids.role}&sortBy=email&descending=true` },
         });
 
-        const field = await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" });
+        const field = await screen.findByRole("searchbox", { name: "РНОКПП" });
         await page.user.type(field, "12345{Enter}");
         expect(searches).toHaveLength(0);
 
@@ -111,7 +111,7 @@ describe("UsersPage", () => {
         await waitFor(() => expect(lastQuery(calls.users).Page).toBe("2"));
 
         // A part of a number filters nothing yet, so the page stays.
-        const field = await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" });
+        const field = await screen.findByRole("searchbox", { name: "РНОКПП" });
         await page.user.type(field, "12345{Enter}");
         expect(viewOf(page.router).get("page")).toBe("2");
 
@@ -131,9 +131,9 @@ describe("UsersPage", () => {
             state: { view: "status=Blocked" },
         });
 
-        await user.type(await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" }), "1234567899{Enter}");
+        await user.type(await screen.findByRole("searchbox", { name: "РНОКПП" }), "1234567899{Enter}");
         await screen.findByRole("link", { name: "Власник Номера" });
-        await user.click(screen.getByRole("button", { name: "CSV" }));
+        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
 
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
         expect(exports.map(({ body }) => body)).toEqual([
@@ -149,7 +149,7 @@ describe("UsersPage", () => {
         renderUsers({ user: userWith(Permissions.usersView) });
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
-        expect(screen.queryByRole("searchbox", { name: "РНОКПП (10 цифр)" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("searchbox", { name: "РНОКПП" })).not.toBeInTheDocument();
     });
 
     it("shows a user row with the name, e-mail, position, unit, last sign-in and links to the account", async () => {
@@ -239,7 +239,7 @@ describe("UsersPage", () => {
             "Не вдалося зв'язатися з сервером. Перевірте з'єднання й спробуйте ще раз.",
         );
         expect(screen.getByRole("heading", { name: "Користувачі" })).toBeInTheDocument();
-        expect(screen.getByRole("searchbox", { name: "ПІБ або e-mail" })).toBeInTheDocument();
+        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toBeInTheDocument();
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
 
@@ -264,7 +264,7 @@ describe("UsersPage", () => {
         const calls = mockUsers();
         const { user, router } = renderUsers({ state: { view: "page=3" } });
 
-        const search = await screen.findByRole("searchbox", { name: "ПІБ або e-mail" });
+        const search = await screen.findByRole("searchbox", { name: "ПІБ або електронна пошта" });
         await user.type(search, "  maria {Enter}");
 
         await waitFor(() => expect(lastQuery(calls.users).Search).toBe("maria"));
@@ -340,7 +340,7 @@ describe("UsersPage", () => {
             UnitId: ids.organization,
             RoleId: ids.role,
         });
-        expect(screen.getByRole("searchbox", { name: "ПІБ або e-mail" })).toHaveValue("ivan");
+        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toHaveValue("ivan");
         expect(screen.getByRole("combobox", { name: "Статус" })).toHaveTextContent("Заблоковані");
         await waitFor(() => expect(screen.getByRole("combobox", { name: "Підрозділ" })).toHaveTextContent("Університет"));
         expect(screen.getByRole("combobox", { name: "Роль" })).toHaveTextContent("Працівник");
@@ -414,7 +414,7 @@ describe("UsersPage", () => {
         const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.xlsx"));
         const { user } = renderUsers({ state: { view: `search=ivan&status=Blocked&unit=${ids.department}&role=${ids.role}&page=2` } });
 
-        await user.click(await screen.findByRole("button", { name: "XLSX" }));
+        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
 
         expect(await screen.findByText("Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий.")).toBeInTheDocument();
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.xlsx завантажено.")).toBeInTheDocument();
@@ -426,7 +426,7 @@ describe("UsersPage", () => {
             RoleId: ids.role,
         });
         expect(saved).toEqual([{ name: "users-20261109-1000.xlsx", href: expect.stringMatching(/^blob:/) as unknown }]);
-        expect(screen.getByRole("button", { name: "XLSX" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeEnabled();
     });
 
     it("exports every user as CSV without filters", async () => {
@@ -435,7 +435,7 @@ describe("UsersPage", () => {
         const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.csv"));
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "CSV" }));
+        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
 
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
         expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({ format: "Csv", Status: "All" });
@@ -449,7 +449,7 @@ describe("UsersPage", () => {
         const { user } = renderUsers();
 
         await choose(user, await screen.findByRole("combobox", { name: "Статус" }), "Очікують активації");
-        await user.click(screen.getByRole("button", { name: "CSV" }));
+        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
 
         await waitFor(() => expect(exports[0]?.query.get("Status")).toBe("AwaitingActivation"));
     });
@@ -467,13 +467,13 @@ describe("UsersPage", () => {
         });
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "XLSX" }));
-        await waitFor(() => expect(screen.getByRole("button", { name: "XLSX" })).toBeDisabled());
+        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeDisabled());
         expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
 
         finish();
         expect(await screen.findByText("Експорт завершено: файл users.xlsx завантажено.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "XLSX" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeEnabled();
     });
 
     it("says why the export failed and saves nothing", async () => {
@@ -482,7 +482,7 @@ describe("UsersPage", () => {
         mockApi("get", "/api/v1/user-exports", () => problem(403, "forbidden", "Недостатньо прав для експорту."));
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "XLSX" }));
+        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Недостатньо прав для експорту.");
         expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
@@ -495,7 +495,7 @@ describe("UsersPage", () => {
         mockApi("get", "/api/v1/user-exports", () => Response.error());
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "CSV" }));
+        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося експортувати користувачів. Спробуйте ще раз.");
     });
@@ -505,8 +505,8 @@ describe("UsersPage", () => {
         renderUsers();
 
         expect(await screen.findByRole("link", { name: "Імпорт" })).toHaveAttribute("href", "/admin/users/import");
-        expect(screen.getByRole("link", { name: "Додати" })).toHaveAttribute("href", "/admin/users/new");
-        expect(screen.getByRole("button", { name: "XLSX" })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Новий користувач" })).toHaveAttribute("href", "/admin/users/new");
+        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Адміністрування" })).toHaveAttribute("href", "/admin");
     });
 
@@ -514,10 +514,10 @@ describe("UsersPage", () => {
         [["users.view"], []],
         [
             ["users.view", "users.export"],
-            ["XLSX", "CSV"],
+            ["Експорт XLSX", "Експорт CSV"],
         ],
         [["users.view", "users.import"], ["Імпорт"]],
-        [["users.view", "users.manage"], ["Додати"]],
+        [["users.view", "users.manage"], ["Новий користувач"]],
         [["users.view", "users.security", "roles.manage"], []],
     ])("with %j offers only %j", async (permissions, expected) => {
         mockUsers();
@@ -525,10 +525,10 @@ describe("UsersPage", () => {
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
         for (const [name, role] of [
-            ["XLSX", "button"],
-            ["CSV", "button"],
+            ["Експорт XLSX", "button"],
+            ["Експорт CSV", "button"],
             ["Імпорт", "link"],
-            ["Додати", "link"],
+            ["Новий користувач", "link"],
         ] as const) {
             if (expected.includes(name)) {
                 expect(screen.getByRole(role, { name })).toBeInTheDocument();
@@ -542,7 +542,7 @@ describe("UsersPage", () => {
         mockUsers();
         renderUsers({ user: userWith("users.view") });
 
-        expect(await screen.findByText(/Облікові записи працівників і зовнішніх користувачів Ваших організацій/)).toBeInTheDocument();
+        expect(await screen.findByText(/Облікові записи працівників і зовнішніх користувачів Вашої організації/)).toBeInTheDocument();
     });
 
     it("says that a cabinet-wide administrator sees every organization", async () => {

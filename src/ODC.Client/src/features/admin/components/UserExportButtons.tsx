@@ -15,8 +15,8 @@ export interface UserExportButtonsProps {
     readonly filters?: UserFilters | undefined;
     /** The size of the buttons. */
     readonly size?: ButtonProps["size"];
-    /** Whether the first button (XLSX) is the primary one. */
-    readonly primaryFirst?: boolean;
+    /** Whether the buttons say that they export (outside a card about the export). */
+    readonly named?: boolean;
 }
 
 /**
@@ -24,7 +24,7 @@ export interface UserExportButtonsProps {
  * @param props The props.
  * @returns The buttons.
  */
-export function UserExportButtons({ filters, size, primaryFirst = false }: UserExportButtonsProps) {
+export function UserExportButtons({ filters, size, named = false }: UserExportButtonsProps) {
     const { t } = useLingui();
     const messages: DownloadMessages = {
         started: t`Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий.`,
@@ -32,16 +32,16 @@ export function UserExportButtons({ filters, size, primaryFirst = false }: UserE
         failed: t`Не вдалося експортувати користувачів. Спробуйте ще раз.`,
     };
 
-    return formats.map((format, index) => (
+    return formats.map((format) => (
         <DownloadButton
             key={format}
             download={(fileName) => exportUsers(filters, format, fileName)}
             fileName={`users.${format.toLowerCase()}`}
             messages={messages}
-            variant={primaryFirst && index === 0 ? "primary" : "secondary"}
+            variant="secondary"
             size={size}
         >
-            {format.toUpperCase()}
+            {named ? t`Експорт ${format.toUpperCase()}` : format.toUpperCase()}
         </DownloadButton>
     ));
 }

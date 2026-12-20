@@ -9,10 +9,10 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 internal sealed class UkrainianIdentityErrorDescriber : IdentityErrorDescriber
 {
     /// <inheritdoc />
-    public override IdentityError DefaultError() => Describe(nameof(DefaultError), Texts.T("Сталася невідома помилка."));
+    public override IdentityError DefaultError() => Describe(nameof(DefaultError), Texts.T("Сталася невідома помилка. Спробуйте ще раз."));
 
     /// <inheritdoc />
-    public override IdentityError ConcurrencyFailure() => Describe(nameof(ConcurrencyFailure), Texts.T("Дані змінено іншим користувачем, спробуйте ще раз."));
+    public override IdentityError ConcurrencyFailure() => Describe(nameof(ConcurrencyFailure), Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз."));
 
     /// <inheritdoc />
     public override IdentityError PasswordMismatch() => Describe(nameof(PasswordMismatch), Texts.T("Неправильний поточний пароль."));

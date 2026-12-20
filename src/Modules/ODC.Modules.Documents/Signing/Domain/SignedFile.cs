@@ -65,7 +65,7 @@ public sealed class SignedFile : Entity
         ArgumentNullException.ThrowIfNull(verification);
         if (names.Count == 0)
         {
-            throw new DomainException(Texts.T("Некоректний перелік підписаних файлів."));
+            throw new DomainException(Texts.T("Перелік підписаних файлів некоректний. Підпишіть файли ще раз."));
         }
 
         if (verification.Check is null || verification.Certificate is null || verification.SignedAt is null)

@@ -28,6 +28,8 @@ interface AdminSection {
     readonly to: string;
     readonly title: MessageDescriptor;
     readonly description: MessageDescriptor;
+    /** What it offers a reader who may change nothing there, with the permission to change. */
+    readonly readOnly?: { readonly permission: string; readonly description: MessageDescriptor };
     readonly icon: LucideIcon;
     /** Any of them reveals the section. */
     readonly permissions: readonly string[];
@@ -39,13 +41,14 @@ const sections: readonly AdminSection[] = [
         to: "/admin/users",
         title: msg`Користувачі`,
         description: msg`Облікові записи, посади, блокування, скидання пароля та 2FA.`,
+        readOnly: { permission: Permissions.usersManage, description: msg`Працівники, їхні посади та статуси облікових записів.` },
         icon: Users,
         permissions: [Permissions.usersView],
     },
     {
         to: "/admin/users/import",
         title: msg`Імпорт і експорт`,
-        description: msg`Масове додавання користувачів з XLSX/CSV та вивантаження.`,
+        description: msg`Масове додавання та експорт користувачів у форматах XLSX і CSV.`,
         icon: FileSpreadsheet,
         permissions: [Permissions.usersImport, Permissions.usersExport],
     },
@@ -59,7 +62,7 @@ const sections: readonly AdminSection[] = [
     {
         to: "/admin/organizations",
         title: msg`Організації`,
-        description: msg`Бази організацій: стан, призупинення, видалення, паролі.`,
+        description: msg`Бази організацій: статус, призупинення, видалення, паролі.`,
         icon: Building2,
         permissions: [Permissions.administrationAll],
     },
@@ -87,14 +90,14 @@ const sections: readonly AdminSection[] = [
     {
         to: "/admin/requests",
         title: msg`Звернення`,
-        description: msg`Помилки, пропозиції та запитання користувачів: відповіді, виконавці, стан.`,
+        description: msg`Помилки, пропозиції та запитання користувачів: відповіді, виконавці, статус.`,
         icon: LifeBuoy,
         permissions: [Permissions.ticketsManage],
     },
     {
         to: "/admin/audit",
         title: msg`Журнал аудиту`,
-        description: msg`Входи, зміни прав, підписання документів.`,
+        description: msg`Хто, коли й що змінив: права, облікові записи, документи.`,
         icon: History,
         permissions: [Permissions.auditView],
     },
@@ -110,10 +113,7 @@ export function AdminPage() {
 
     return (
         <>
-            <PageHeader
-                title={t`Адміністрування`}
-                subtitle={t`Облікові записи, ролі, організації та їхня структура, звернення користувачів, журнал подій.`}
-            />
+            <PageHeader title={t`Адміністрування`} subtitle={t`Розділи, якими Ви керуєте.`} />
             <div className={[styles.sections, layout.stagger].join(" ")}>
                 {sections
                     .filter((section) => section.permissions.some((permission) => hasPermission(user, permission)))
@@ -126,7 +126,13 @@ export function AdminPage() {
                                 <Icon icon={ArrowRight} />
                             </span>
                             <span className={styles.sectionTitle}>{t(section.title)}</span>
-                            <span className={[layout.textSm, layout.muted].join(" ")}>{t(section.description)}</span>
+                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                {t(
+                                    section.readOnly && !hasPermission(user, section.readOnly.permission)
+                                        ? section.readOnly.description
+                                        : section.description,
+                                )}
+                            </span>
                         </Link>
                     ))}
             </div>

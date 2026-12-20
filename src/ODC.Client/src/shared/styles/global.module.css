@@ -59,13 +59,11 @@
 :global(:root) {
     --ds-black: #000000;
     --ds-white: #ffffff;
-    --ds-gray-25: #fafafa;
     --ds-gray-50: #f5f5f5;
     --ds-gray-100: #ededed;
     --ds-gray-200: #e2e2e2;
     --ds-gray-300: #cfcfcf;
     --ds-gray-400: #a6a6a6;
-    --ds-gray-500: #757575;
     --ds-gray-600: #555555;
     --ds-gray-700: #393939;
     --ds-gray-800: #242424;
@@ -79,6 +77,8 @@
 
     --ds-font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --ds-font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+    /* Only for the labels of the tab bar and the numbers on icons. */
+    --ds-fs-2xs: 0.6875rem;
     --ds-fs-xs: 0.75rem;
     --ds-fs-sm: 0.875rem;
     --ds-fs-md: 1rem;
@@ -139,8 +139,15 @@
     --ds-control-height-lg: 3.5rem;
     --ds-z-header: 40;
     --ds-z-drawer: 60;
-    --ds-z-dialog: 80;
     --ds-z-toast: 100;
+    --ds-z-skip: 200;
+}
+
+/* Fingers need 44 px (WCAG 2.5.5): the small controls of phones and tablets grow to it. */
+@media (pointer: coarse) and (max-width: 1023.98px) {
+    :global(:root) {
+        --ds-control-height-sm: 2.75rem;
+    }
 }
 
 @media (min-width: 768px) {
@@ -186,6 +193,7 @@
     --ds-color-inverse: var(--ds-black);
     --ds-color-on-inverse: var(--ds-white);
     --ds-color-danger: var(--ds-red-600);
+    --ds-color-on-danger: var(--ds-white);
     --ds-color-danger-surface: var(--ds-red-50);
     --ds-color-success: var(--ds-green-600);
     --ds-color-success-surface: var(--ds-green-50);
@@ -221,6 +229,7 @@
     --ds-color-inverse: var(--ds-white);
     --ds-color-on-inverse: var(--ds-black);
     --ds-color-danger: #ff6b63;
+    --ds-color-on-danger: var(--ds-black);
     --ds-color-danger-surface: #2a0f0d;
     --ds-color-success: #4cc77a;
     --ds-color-success-surface: #0e2a18;
@@ -256,9 +265,18 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     scroll-behavior: smooth;
+    /* What takes the focus or is scrolled to never hides under the sticky bars (WCAG 2.4.11). */
+    scroll-padding-top: calc(5rem + env(safe-area-inset-top));
     interpolate-size: allow-keywords;
     /* The page keeps the room of its scrollbar, so a list that gets shorter (a filter) never shifts the layout sideways. */
     scrollbar-gutter: stable;
+}
+
+@media (max-width: 767.98px) {
+    /* The tab bar of phones covers the bottom of the page. */
+    :global(html) {
+        scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
 }
 
 :global(body) {
@@ -267,6 +285,7 @@
     font-family: var(--ds-font);
     font-size: var(--ds-fs-md);
     line-height: var(--ds-lh-normal);
+    overflow-wrap: break-word;
     font-feature-settings: "ss01", "cv11";
     color: var(--ds-color-text);
     background: var(--ds-color-bg);
@@ -287,6 +306,7 @@
     font-weight: 750;
     line-height: var(--ds-lh-tight);
     letter-spacing: -0.02em;
+    text-wrap: balance;
 }
 
 :global(h1) {
@@ -336,6 +356,16 @@
 :global(h1:focus),
 :global([tabindex="-1"]:focus) {
     outline: none;
+}
+
+/* High contrast themes replace backgrounds: what shows the current item by its fill alone gets a frame. */
+@media (forced-colors: active) {
+    :global([aria-current="page"]),
+    :global([aria-pressed="true"]),
+    :global([aria-selected="true"]) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
 }
 
 :global(::selection) {

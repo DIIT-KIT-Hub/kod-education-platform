@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { Link } from "react-router";
 import type { UnitTreeNodeDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
@@ -94,8 +94,8 @@ function NodeLabel({ node }: { readonly node: UnitTreeNodeDto }) {
             </Link>
             <span className={styles.type}>{node.type.name}</span>
             {node.staffCount > 0 && (
-                <span title={t`Працівників`}>
-                    <Badge>{node.staffCount}</Badge>
+                <span className={styles.staff} title={t`Працівники`}>
+                    <Badge icon={Users}>{node.staffCount}</Badge>
                 </span>
             )}
         </>

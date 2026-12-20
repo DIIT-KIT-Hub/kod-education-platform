@@ -11,7 +11,7 @@
 
 .skip {
     position: fixed;
-    z-index: 200;
+    z-index: var(--ds-z-skip);
     left: 1rem;
     top: -4rem;
     padding: 0.75rem 1.25rem;
@@ -35,8 +35,8 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--ds-space-4);
-    height: 4rem;
-    padding: 0 var(--ds-gutter);
+    height: calc(4rem + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) var(--ds-gutter) 0;
     border-bottom: 1px solid var(--ds-color-border);
     background: color-mix(in srgb, var(--ds-color-surface) 88%, transparent);
     backdrop-filter: blur(12px);
@@ -81,7 +81,7 @@
     width: min(100%, 30rem);
     height: 2.5rem;
     padding: 0 var(--ds-space-3);
-    border: 1px solid var(--ds-color-border);
+    border: 1px solid var(--ds-color-border-field);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-2);
     color: var(--ds-color-text-muted);
@@ -90,7 +90,7 @@
     transition: border-color var(--ds-hover-duration) var(--ds-hover-ease);
 }
 .searchButton:hover {
-    border-color: var(--ds-color-border-strong);
+    border-color: var(--ds-color-text);
 }
 .searchText {
     flex: 1;
@@ -101,7 +101,7 @@
 }
 .searchKey {
     padding: 0.1rem 0.4rem;
-    border: 1px solid var(--ds-color-border);
+    border: 1px solid var(--ds-color-border-strong);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface);
     font-family: var(--ds-font-mono);
@@ -109,11 +109,20 @@
 }
 
 @media (max-width: 767.98px) {
+    .searchKey {
+        display: none;
+    }
+    /* Only icons fit: their names stay for screen readers. */
     .brandText,
     .searchText,
-    .searchKey,
     .backText {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
     .searchButton {
         width: auto;
@@ -142,17 +151,22 @@
 .nav {
     position: fixed;
     z-index: var(--ds-z-drawer);
-    top: 4rem;
+    top: calc(4rem + env(safe-area-inset-top));
     bottom: 0;
     left: 0;
     width: min(20rem, 88vw);
     overflow-y: auto;
     border-right: 1px solid var(--ds-color-border);
     background: var(--ds-color-surface);
+    /* Closed, it is out of the tab order as well as out of sight. */
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform var(--ds-duration-base) var(--ds-ease-out);
+    transition:
+        transform var(--ds-duration-base) var(--ds-ease-out),
+        visibility var(--ds-duration-base);
 }
 .nav[data-open] {
+    visibility: visible;
     transform: none;
     box-shadow: var(--ds-shadow-lg);
 }
@@ -160,7 +174,7 @@
 .scrim {
     position: fixed;
     z-index: calc(var(--ds-z-drawer) - 1);
-    inset: 4rem 0 0;
+    inset: calc(4rem + env(safe-area-inset-top)) 0 0;
     background: var(--ds-color-overlay);
 }
 
@@ -179,6 +193,7 @@
         height: calc(100dvh - 4rem);
         border-right: 0;
         background: transparent;
+        visibility: visible;
         transform: none;
         transition: none;
     }
@@ -216,7 +231,8 @@
     background: var(--ds-color-surface-2);
 }
 .navHome[aria-current="page"] {
-    background: var(--ds-color-surface-3);
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
 }
 
 .chapters,

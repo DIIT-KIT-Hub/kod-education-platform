@@ -117,7 +117,7 @@ export function NotificationPanel() {
                 <h2 className={styles.panelTitle}>{t`Сповіщення`}</h2>
                 {unread > 0 && (
                     <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => void markAll()}>
-                        {t`Прочитати всі`}
+                        {t`Позначити всі прочитаними`}
                     </Button>
                 )}
             </div>

@@ -28,7 +28,7 @@ internal sealed class RegenerateRecoveryCodesHandler(ProfileAccount account, IId
 
         if (!user.TwoFactorEnabled)
         {
-            return Error.Validation(Texts.T("Спочатку підключіть застосунок-автентифікатор."));
+            return Error.Validation(Texts.T("Спершу підключіть застосунок-автентифікатор."));
         }
 
         if (!await identity.VerifyAuthenticatorCodeAsync(user, request.AuthenticatorCode))

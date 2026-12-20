@@ -56,7 +56,7 @@ export const formats: readonly FormatInfo[] = [
     {
         id: "AsicE",
         title: "ASiC-E",
-        label: msg`ASIC-E. Дані та підпис зберігаються в архіві (розширений формат)`,
+        label: msg`ASiC-E. Дані та підпис зберігаються в архіві (розширений формат)`,
         packaging: false,
         multiple: true,
         pdf: false,
@@ -65,7 +65,7 @@ export const formats: readonly FormatInfo[] = [
     {
         id: "AsicS",
         title: "ASiC-S",
-        label: msg`ASIC-S. Дані та підпис зберігаються в архіві (простий формат)`,
+        label: msg`ASiC-S. Дані та підпис зберігаються в архіві (простий формат)`,
         packaging: false,
         multiple: false,
         pdf: false,

@@ -33,7 +33,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
             DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
             DocumentStatus.Draft => await desk.UpdateAsAuthorAsync(request.Id, static document => document.Withdraw(), AuditActions.DocumentWithdrawn, cancellationToken),
             DocumentStatus.Archived => await ArchiveDocumentAsync(request.Id, cancellationToken),
-            _ => Result.Failure(Error.Validation(Texts.T("Недопустимий перехід стану."))),
+            _ => Result.Failure(Error.Validation(Texts.T("Цю дію не можна виконати з документом."))),
         };
     }
 

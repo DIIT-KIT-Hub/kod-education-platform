@@ -43,8 +43,8 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         {
             _ when invalidText => (StatusCodes.Status400BadRequest, NulCharacters.Refusal().Message, NulCharacters.ErrorCode),
             DomainException domain => (StatusCodes.Status400BadRequest, domain.Message, "validation"),
-            BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит."), "bad_request"),
-            UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії."), "forbidden"),
+            BadHttpRequestException bad => (bad.StatusCode, Texts.T("Запит некоректний. Оновіть сторінку та спробуйте ще раз."), "bad_request"),
+            UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."), "forbidden"),
             PendingSignInTakenException or SignInRefusedException => (StatusCodes.Status401Unauthorized, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), "no_pending_sign_in"),
             SignInEndedException => (StatusCodes.Status401Unauthorized, Texts.T("Увійдіть, щоб продовжити."), "unauthenticated"),
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній."), "no_organization"),

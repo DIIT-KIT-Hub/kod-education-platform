@@ -138,6 +138,8 @@ export const newsApi = {
     cover: (id: string, file: File) =>
         unwrap(api.PUT("/api/v1/news/{id}/cover", { params: { path: { id } }, body: { file }, bodySerializer: toFormData })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/news/{id}", { params: { path: { id } } })),
+    recordView: async (id: string): Promise<number> =>
+        (await unwrap(api.POST("/api/v1/news/{id}/views", { params: { path: { id } } }))).viewCount,
     react: (articleId: string, commentId: string | null, kind: ReactionKind) =>
         commentId
             ? unwrap(

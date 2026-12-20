@@ -225,7 +225,7 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByText("order.pdf")).toBeInTheDocument();
-        expect(screen.getByText("2 КБ · application/pdf")).toBeInTheDocument();
+        expect(screen.getByText("2 КБ · PDF")).toBeInTheDocument();
         expect(screen.getByText("ab".repeat(32))).toBeInTheDocument();
         const download = screen.getByRole("link", { name: "Завантажити" });
         expect(download).toHaveAttribute("href", "/api/v1/documents/doc-1/file");
@@ -410,12 +410,37 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByText("Перший Підписант")).toBeInTheDocument();
-        expect(screen.getByText("Підписав(-ла) · 03.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getByText("Відмовив(-ла) · 04.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("Підписано · 03.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("Відмова · 04.11.2026, 12:00")).toBeInTheDocument();
         expect(screen.getByText("Невірна дата в пункті 2.")).toBeInTheDocument();
         expect(screen.getByText("Третій Підписант")).toBeInTheDocument();
-        expect(screen.getAllByText("Очікується підпис").length).toBeGreaterThan(0);
+        // A rejected document waits for nobody.
+        expect(screen.getByText("Не підписано")).toBeInTheDocument();
+        expect(screen.queryByText("Очікується підпис")).not.toBeInTheDocument();
         expect(screen.getAllByText("Начальник відділу")).toHaveLength(2);
+    });
+
+    it.each([
+        { status: "InSigning", signingMode: "Sequential", states: ["Очікується підпис", "Очікує своєї черги"] },
+        { status: "InSigning", signingMode: "Parallel", states: ["Очікується підпис", "Очікується підпис"] },
+        { status: "Draft", signingMode: "Sequential", states: ["Ще не надіслано", "Ще не надіслано"] },
+    ] as const)("says whom a document ($status, $signingMode) waits for", async ({ status, signingMode, states }) => {
+        mockDocument(
+            makeDocument({
+                status,
+                signingMode,
+                signers: [
+                    makeSigner({ userId: "u1", fullName: "Перший Підписант" }),
+                    makeSigner({ userId: "u2", order: 2, fullName: "Другий Підписант" }),
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        const route = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("Підписант"));
+        expect(route).toHaveLength(2);
+        states.forEach((state, index) => expect(route[index]).toHaveTextContent(state));
     });
 
     it("shows no action the server does not allow", async () => {
@@ -423,7 +448,7 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "На підписання", "Відкликати", "В архів", "Видалити"]) {
+        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Видалити"]) {
             expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
         }
 
@@ -448,7 +473,7 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "На підписання", "Відкликати", "В архів", "Видалити"]) {
+        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Видалити"]) {
             expect(screen.getByRole("button", { name })).toBeInTheDocument();
         }
 
@@ -473,7 +498,7 @@ describe("DocumentPage", () => {
 
     describe("status changes", () => {
         it.each([
-            ["На підписання", "Надіслати документ на підписання?", "InSigning", "Документ надіслано на підписання", "canSubmit"],
+            ["Надіслати на підпис", "Надіслати документ на підпис?", "InSigning", "Документ надіслано на підпис", "canSubmit"],
             ["Відкликати", "Відкликати документ у чернетки?", "Draft", "Документ повернуто в чернетки", "canWithdraw"],
             ["В архів", "Перемістити документ в архів?", "Archived", "Документ переміщено в архів", "canArchive"],
         ] as const)("«%s» asks «%s» and sets the state %s", async (button, question, status, done, action) => {
@@ -500,12 +525,10 @@ describe("DocumentPage", () => {
             const { user } = renderDocument();
 
             await loaded();
-            await user.click(screen.getByRole("button", { name: "На підписання" }));
-            await user.click((await dialog("Надіслати документ на підписання?")).getByRole("button", { name: "Скасувати" }));
+            await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+            await user.click((await dialog("Надіслати документ на підпис?")).getByRole("button", { name: "Скасувати" }));
 
-            await waitFor(() =>
-                expect(screen.queryByRole("heading", { name: "Надіслати документ на підписання?" })).not.toBeInTheDocument(),
-            );
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Надіслати документ на підпис?" })).not.toBeInTheDocument());
             expect(calls).toHaveLength(0);
         });
 
@@ -515,8 +538,8 @@ describe("DocumentPage", () => {
             const { user } = renderDocument();
 
             await loaded();
-            await user.click(screen.getByRole("button", { name: "На підписання" }));
-            await user.click((await dialog("Надіслати документ на підписання?")).getByRole("button", { name: "Підтвердити" }));
+            await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+            await user.click((await dialog("Надіслати документ на підпис?")).getByRole("button", { name: "Підтвердити" }));
 
             expect(await screen.findByRole("alert")).toHaveTextContent("Додайте хоча б одного підписанта.");
         });
@@ -536,7 +559,8 @@ describe("DocumentPage", () => {
 
     describe("deleting", () => {
         it("deletes after a confirmation and returns to my documents", async () => {
-            mockDocument(makeDocument({ actions: { ...noActions, canDelete: true } }));
+            const author = makeUserRef({ id: "00000000-0000-7000-8000-000000000001" });
+            mockDocument(makeDocument({ author, actions: { ...noActions, canDelete: true } }));
             const calls = mockApi("delete", "/api/v1/documents/{id}", 204);
             const { user, router } = renderDocument();
 

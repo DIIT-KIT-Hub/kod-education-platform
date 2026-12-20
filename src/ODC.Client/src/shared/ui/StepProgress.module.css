@@ -30,7 +30,7 @@
     right: calc(-50% + var(--_marker) / 2 + var(--ds-space-1));
     height: 2px;
     border-radius: var(--ds-radius-pill);
-    background: linear-gradient(90deg, var(--ds-color-primary) 50%, var(--ds-color-border-strong) 50%) right / 200% 100% no-repeat;
+    background: linear-gradient(90deg, var(--ds-color-primary) 50%, var(--ds-color-border-field) 50%) right / 200% 100% no-repeat;
     transition: background-position var(--ds-duration-slow) var(--ds-ease-out);
 }
 
@@ -43,7 +43,7 @@
     place-items: center;
     width: var(--_marker);
     height: var(--_marker);
-    border: 2px solid var(--ds-color-border-strong);
+    border: 2px solid var(--ds-color-border-field);
     border-radius: 50%;
     background: var(--ds-color-surface);
     font-size: var(--ds-fs-xs);
@@ -106,7 +106,7 @@
     text-align: center;
 }
 
-@media (max-width: 30rem) {
+@media (max-width: 479.98px) {
     .title {
         display: none;
     }

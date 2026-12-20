@@ -117,14 +117,14 @@ export function TaxNumberCard({ user }: TaxNumberCardProps) {
     return (
         <Card
             title={t`Підтвердження РНОКПП`}
-            subtitle={t`Власник прив'язує РНОКПП до облікового запису, підписавши своїм ключем заяву кабінету; лише тоді його підписи приймаються.`}
+            subtitle={t`Власник підписує своїм ключем заяву про РНОКПП, і кабінет пов'язує номер з обліковим записом. До цього його підписи не приймаються.`}
         >
             <div className={layout.stack}>
                 {user.taxNumberConfirmed !== null && (
                     <DescriptionList
                         items={[
                             [
-                                t`Стан`,
+                                t`Статус`,
                                 user.taxNumberConfirmed && user.taxNumberConfirmedAt
                                     ? t`Підтверджено підписом власника ${formatDateTime(user.taxNumberConfirmedAt)}`
                                     : t`Не підтверджено: власник ще не підписав заяву`,

@@ -179,7 +179,7 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         var refused = await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand());
         Assert.Equal(SignerTaxNumbers.EmailUnconfirmedCode, refused.Error?.Code);
         Assert.Equal(ErrorType.Conflict, refused.Failure());
-        Assert.Contains("підтвердьте свою адресу", refused.Error!.Message, StringComparison.Ordinal);
+        Assert.Contains("підтвердьте свою електронну пошту", refused.Error!.Message, StringComparison.Ordinal);
 
         // A challenge issued before the address became unproven confirms nothing either.
         var answered = await ConfirmAsync(issued, signature);

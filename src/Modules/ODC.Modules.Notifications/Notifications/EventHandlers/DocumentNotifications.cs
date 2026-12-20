@@ -10,7 +10,8 @@ namespace ODC.Modules.Notifications.Notifications.EventHandlers;
 
 /// <summary>
 /// Tells the signers whose turn came that a document waits for them (once per sending for signing), and the author when
-/// the document got every signature or a signer declined it.
+/// the document got every signature or a signer declined it. Whoever it stopped waiting for (declined by another signer,
+/// withdrawn by the author) has their request to sign marked read.
 /// </summary>
 /// <param name="facts">Reads where the signing stands (the Documents module).</param>
 /// <param name="notifier">Creates the notifications.</param>
@@ -28,6 +29,9 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
 
         // The one who acted has seen the document: their own notifications about it are done.
         await notifier.MarkReadAsync(domainEvent.ActorId, document.Id, cancellationToken);
+
+        // A document declined, withdrawn or signed waits for nobody: the signers it asked are told so by the badge.
+        await notifier.SettleAsync(document.Id, NotificationKind.DocumentToSign, document.AwaitingSigners, cancellationToken);
 
         var subject = $"{document.RegistrationNumber} · {document.Title}";
         var link = $"/documents/{document.Id}";

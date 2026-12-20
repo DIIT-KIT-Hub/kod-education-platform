@@ -13,7 +13,7 @@ import {
     ListOrdered,
     Paperclip,
     Quote,
-    SendHorizontal,
+    Send,
     SquareCode,
     Strikethrough,
     Type,
@@ -137,7 +137,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
             attributes: {
                 class: styles.input ?? "",
                 spellcheck: "true",
-                "aria-label": t`Повідомлення`,
+                "aria-label": t({ message: "Повідомлення", context: "composer" }),
                 role: "textbox",
                 "aria-multiline": "true",
             },
@@ -407,14 +407,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                             </Button>
                         </>
                     ) : (
-                        <Button
-                            type="button"
-                            size="sm"
-                            iconOnly
-                            icon={SendHorizontal}
-                            disabled={state.empty && files.length === 0}
-                            onClick={submit}
-                        >
+                        <Button type="button" size="sm" iconOnly icon={Send} disabled={state.empty && files.length === 0} onClick={submit}>
                             {t`Надіслати`}
                         </Button>
                     )}

@@ -268,11 +268,11 @@ export async function chooseOption(user: Clicker, label: string, option: string 
 }
 
 /** The label of the format choice of `SignatureChoice` (a drop-down, as in Дія). */
-export const formatChoice = "Виберіть, в якому форматі підписати документ";
+export const formatChoice = "Оберіть, у якому форматі підписати документ";
 
 /**
  * Reads the formats the format choice offers, each by the name its option begins with (`XAdES`, `PAdES`, `CAdES`,
- * `ASIC-E`, `ASIC-S`).
+ * `ASiC-E`, `ASiC-S`).
  * @param user Clicks.
  * @returns The names, in order.
  */
@@ -283,7 +283,7 @@ export async function formatsOffered(user: Clicker): Promise<string[]> {
 /**
  * Chooses a format by the name its option begins with.
  * @param user Clicks.
- * @param name The name (`ASIC-E`).
+ * @param name The name (`ASiC-E`).
  */
 export async function chooseFormat(user: Clicker, name: string): Promise<void> {
     await chooseOption(user, formatChoice, new RegExp(`^${name}\\.`));

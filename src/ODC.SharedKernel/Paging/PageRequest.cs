@@ -95,7 +95,7 @@ public record PageRequest
         var rows = (long)CurrentPage * CurrentPageSize;
         if (rows > MaxMergedRows || (CurrentPage > 1 && rows * Math.Max(sources, 1) > MaxMergedRowsInAll))
         {
-            return Error.Validation(Texts.T("Сторінка надто далеко: звузьте список пошуком або фільтрами."), "page_too_far");
+            return Error.Validation(Texts.T("Список задовгий, щоб відкрити цю сторінку. Звузьте його пошуком або фільтрами."), "page_too_far");
         }
 
         return null;

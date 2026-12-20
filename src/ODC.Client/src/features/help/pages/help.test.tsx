@@ -74,7 +74,7 @@ describe("HelpTopicPage", { timeout: 45_000 }, () => {
         expect(breadcrumbs.getByText("Документи")).toBeInTheDocument();
         expect(screen.getByText("Доступно Вам")).toBeInTheDocument();
 
-        const neighbours = within(screen.getByRole("navigation", { name: "Сусідні сторінки" }));
+        const neighbours = within(screen.getByRole("navigation", { name: "Попередня й наступна сторінки" }));
         expect(neighbours.getByRole("link", { name: /Попередня сторінка/ })).toHaveAttribute("href", "/help/documents-lifecycle");
         expect(neighbours.getByRole("link", { name: /Наступна сторінка/ })).toHaveAttribute("href", "/help/documents-route");
         expect(screen.getByRole("link", { name: "Створити звернення" })).toHaveAttribute("href", "/requests/new");
@@ -104,7 +104,7 @@ describe("HelpTopicPage", { timeout: 45_000 }, () => {
     it("has no previous page on the first topic", async () => {
         renderPage(topicPage(), { path: "/help/:topicId", url: "/help/intro-about" });
 
-        const neighbours = within(await screen.findByRole("navigation", { name: "Сусідні сторінки" }));
+        const neighbours = within(await screen.findByRole("navigation", { name: "Попередня й наступна сторінки" }));
         expect(neighbours.queryByRole("link", { name: /Попередня сторінка/ })).not.toBeInTheDocument();
     });
 });

@@ -36,8 +36,13 @@ internal sealed class ListSignedFilesHandler(OrganizationDbContext db, ICurrentU
             mine = mine.Where(f => f.Title.Contains(term));
         }
 
-        var page = await mine
-            .OrderByDescending(static f => f.CreatedAt)
+        var page = await (request.SortBy switch
+            {
+                "title" => mine.OrderByDirection(static f => f.Title, request.IsDescending),
+                "size" => mine.OrderByDirection(static f => f.TotalSize, request.IsDescending),
+                "created" => mine.OrderByDirection(static f => f.CreatedAt, request.IsDescending),
+                _ => mine.OrderByDescending(static f => f.CreatedAt),
+            })
             .ThenById()
             .Select(static f => new SignedFileDto(
                 f.Id,

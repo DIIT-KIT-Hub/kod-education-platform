@@ -28,12 +28,13 @@ import styles from "./admin.module.css";
 export function AuditPage() {
     const { t } = useLingui();
     const { list, get, setFilter } = useListParams(50);
-    const category = auditCategories.find((item) => item.prefix === get("category"))?.prefix;
     const from = get("from");
     const to = get("to");
     const trail = get("trail");
     const { organizations } = useAuthContext();
     const everyTrail = hasPermission(useCurrentUser(), Permissions.administrationAll);
+    const categories = auditCategories.filter((item) => everyTrail || !item.platform);
+    const category = categories.find((item) => item.prefix === get("category"))?.prefix;
     const entries = useQuery(auditQuery({ ...list, category, from, to, trail }));
 
     const columns: GridColumn<AuditEntryDto>[] = [
@@ -48,7 +49,9 @@ export function AuditPage() {
                 return (
                     <span className={layout.stackSm}>
                         <span className={layout.strong}>{eventName}</span>
-                        {entry.details && <span className={[layout.textSm, layout.muted].join(" ")}>{entry.details}</span>}
+                        {entry.details && entry.action !== "data.changed" && (
+                            <span className={[layout.textSm, layout.muted].join(" ")}>{entry.details}</span>
+                        )}
                         <AuditChanges entry={entry} eventName={eventName} />
                     </span>
                 );
@@ -76,11 +79,15 @@ export function AuditPage() {
         <>
             <PageHeader
                 title={t`Журнал аудиту`}
-                subtitle={t`Входи в систему, зміни прав і облікових записів, дії з документами.`}
+                subtitle={
+                    everyTrail
+                        ? t`Входи до кабінету, зміни прав і облікових записів, дії з документами.`
+                        : t`Зміни посад, прав і структури та дії з документами Вашої організації.`
+                }
                 breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Журнал аудиту` }]}
             />
 
-            <div className={styles.toolbar}>
+            <div className={[styles.toolbar, styles.rich].join(" ")}>
                 <SearchInput
                     value={list.search ?? ""}
                     placeholder={t`Користувач, деталі або IP`}
@@ -112,29 +119,31 @@ export function AuditPage() {
                         onChange={(value) => setFilter("category", value)}
                         options={[
                             { value: "", label: t`Усі події` },
-                            ...auditCategories.map((item) => ({ value: item.prefix, label: t(item.name) })),
+                            ...categories.map((item) => ({ value: item.prefix, label: t(item.name) })),
                         ]}
                     />
                 </div>
-                <div className={styles.filter}>
-                    <DatePicker
-                        compact
-                        aria-label={t`З дати`}
-                        placeholder={t`З дати`}
-                        value={from ?? ""}
-                        max={to}
-                        onChange={(value) => setFilter("from", value)}
-                    />
-                </div>
-                <div className={styles.filter}>
-                    <DatePicker
-                        compact
-                        aria-label={t`По дату`}
-                        placeholder={t`По дату`}
-                        value={to ?? ""}
-                        min={from}
-                        onChange={(value) => setFilter("to", value)}
-                    />
+                <div className={styles.period}>
+                    <div className={styles.filter}>
+                        <DatePicker
+                            compact
+                            aria-label={t`З дати`}
+                            placeholder={t`З дати`}
+                            value={from ?? ""}
+                            max={to}
+                            onChange={(value) => setFilter("from", value)}
+                        />
+                    </div>
+                    <div className={styles.filter}>
+                        <DatePicker
+                            compact
+                            aria-label={t`По дату`}
+                            placeholder={t`По дату`}
+                            value={to ?? ""}
+                            min={from}
+                            onChange={(value) => setFilter("to", value)}
+                        />
+                    </div>
                 </div>
             </div>
 

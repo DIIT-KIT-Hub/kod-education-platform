@@ -71,7 +71,7 @@ describe("SecurityPage", () => {
         renderSecurity(makeProfile({ twoFactorEnabled: false }));
 
         expect(await screen.findByText("Не налаштовано")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Нові коди" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Створити нові коди" })).not.toBeInTheDocument();
     });
 
     it("asks for the six digits before generating new codes", async () => {
@@ -79,7 +79,7 @@ describe("SecurityPage", () => {
         const page = renderSecurity();
 
         await page.user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "123");
-        await page.user.click(screen.getByRole("button", { name: "Нові коди" }));
+        await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
 
         expect(await screen.findByText("Введіть 6 цифр із застосунку-автентифікатора.")).toBeInTheDocument();
         expect(calls).toHaveLength(0);
@@ -90,8 +90,8 @@ describe("SecurityPage", () => {
         const page = renderSecurity();
 
         await page.user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "654321");
-        await page.user.click(screen.getByRole("button", { name: "Нові коди" }));
-        await confirmDialog(page, "Згенерувати нові коди?", "Нові коди");
+        await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
+        await confirmDialog(page, "Створити нові коди?", "Створити коди");
 
         expect(await screen.findByText("AAAA-1111")).toBeInTheDocument();
         expect(screen.getByText("BBBB-2222")).toBeInTheDocument();
@@ -106,8 +106,8 @@ describe("SecurityPage", () => {
 
         const input = await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" });
         await page.user.type(input, "000000");
-        await page.user.click(screen.getByRole("button", { name: "Нові коди" }));
-        await confirmDialog(page, "Згенерувати нові коди?", "Нові коди");
+        await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
+        await confirmDialog(page, "Створити нові коди?", "Створити коди");
 
         expect(await screen.findByText("Неправильний код.")).toBeInTheDocument();
         await waitFor(() => expect(input).toHaveValue(""));

@@ -39,7 +39,7 @@ test.describe("administration", () => {
 
         // The list finds the person and the card opens from it.
         await page.goto("/admin/users");
-        await search(page, "ПІБ або e-mail", email);
+        await search(page, "ПІБ або електронна пошта", email);
         const row = page.getByRole("row", { name: new RegExp(lastName) });
         await expect(row).toBeVisible();
         await expect(row).toContainText("Інспектор e2e");
@@ -137,7 +137,7 @@ test.describe("administration", () => {
         await expect(page.getByRole("heading", { name: "2. Імпорт виконано" })).toBeVisible();
 
         await page.goto("/admin/users");
-        await search(page, "ПІБ або e-mail", email);
+        await search(page, "ПІБ або електронна пошта", email);
         await expect(page.getByRole("row", { name: new RegExp(`Імпортенко${suffix}`) })).toContainText("Інспектор імпорту");
     });
 
@@ -306,7 +306,7 @@ test.describe("administration", () => {
         await page.goto("/admin/audit");
         await search(page, "Користувач, деталі або IP", suffix);
         const entry = page.getByRole("row", { name: new RegExp(name) });
-        await expect(entry).toContainText("Зміна ролі");
+        await expect(entry).toContainText("Роль змінено");
 
         // A category that does not hold the action hides it; the right one shows it.
         await choose(page, "Категорія", "Документи");
@@ -331,6 +331,6 @@ test.describe("administration", () => {
         expect((await callApi(page.request, "DELETE", `/api/v1/roles/${id}`)).status).toBeLessThan(300);
         await page.reload();
         await search(page, "Користувач, деталі або IP", suffix);
-        await expect(page.getByRole("row", { name: new RegExp(`Видалено роль «${name}»`) })).toContainText("Видалення ролі");
+        await expect(page.getByRole("row", { name: new RegExp(`Видалено роль «${name}»`) })).toContainText("Роль видалено");
     });
 });

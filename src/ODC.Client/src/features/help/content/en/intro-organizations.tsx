@@ -15,9 +15,9 @@ export function Content() {
             </p>
             <h2>The current organization and the switcher</h2>
             <p>
-                At the top of every page the <Ui>Organization</Ui> bar shows which organization you are working in: its full name, short
-                name, code and how you work there. The structure, the document register, the organization's news and the administration are
-                about this one.
+                At the top of every page the <Ui>Organization</Ui> bar shows which organization you are working in: its name and code and,
+                where you hold no position, that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure,
+                the document register, the organization's news and the administration are about this one.
             </p>
             <Figure
                 src={organizationBarImage}
@@ -54,7 +54,7 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
-                        <td>Platform administrator</td>
+                        <td>Administrator of all organizations</td>
                         <td>
                             A system administrator may work in any organization. Every action there is recorded both in the organization's
                             log and in the platform's log.

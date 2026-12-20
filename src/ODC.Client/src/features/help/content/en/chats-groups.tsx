@@ -12,7 +12,7 @@ export function Content() {
             </p>
             <ul>
                 <li>
-                    <Ui>Chat title</Ui> — any member can change or remove the title (<Ui>Save</Ui>).
+                    <Ui>Chat name</Ui> — any member can change or remove the title (<Ui>Save</Ui>).
                 </li>
                 <li>
                     <Ui>Add people</Ui> — any member finds colleagues and clicks <Ui>Add</Ui>. New members see the whole history of the

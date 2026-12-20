@@ -5,6 +5,7 @@ import {
     formatClock,
     formatDate,
     formatDateTime,
+    formatDay,
     formatFileSize,
     formatNumber,
     formatShortMoment,
@@ -15,6 +16,16 @@ import {
 
 afterEach(() => {
     i18n.activate("uk");
+});
+
+describe("formatDay", () => {
+    it("writes a short date in Kyiv time, or a dash for none", () => {
+        i18n.activate("uk");
+        expect(formatDay("2026-10-28T23:30:00Z")).toBe("29.10.2026");
+        i18n.activate("en");
+        expect(formatDay("2026-10-28T23:30:00Z")).toBe("29 Oct 2026");
+        expect(formatDay(null)).toBe("—");
+    });
 });
 
 describe("formatDate", () => {

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Newspaper, Pencil, Pin, Plus } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
-import { formatDateTime } from "@/shared/i18n/format";
+import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -15,6 +15,16 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { newsListQuery } from "@/features/news/api/newsApi";
 import styles from "./news.module.css";
+
+/**
+ * A day, with the time in the tooltip: two moments in full would not leave the table room for its actions.
+ * @param props The props.
+ * @param props.moment The moment, or null when it has not come.
+ * @returns The day.
+ */
+function Day({ moment }: { readonly moment: string | null }) {
+    return <span title={moment ? formatDateTime(moment) : undefined}>{formatDay(moment)}</span>;
+}
 
 /**
  * Drafts and published articles of the organizations whose news the user manages.
@@ -42,7 +52,10 @@ export function NewsManagePage() {
             sortKey: "title",
             primary: true,
             render: (item) => (
-                <GridPrimary to={`/news/manage/${item.id}`} secondary={t(newsCategoryNames[item.category])}>
+                <GridPrimary
+                    to={`/news/manage/${item.id}`}
+                    secondary={`${t(newsCategoryNames[item.category])} · ${item.organization?.name ?? t`Увесь кабінет`}`}
+                >
                     {item.title}
                 </GridPrimary>
             ),
@@ -63,9 +76,8 @@ export function NewsManagePage() {
                 </div>
             ),
         },
-        { key: "published", title: t`Опубліковано`, nowrap: true, render: (item) => formatDateTime(item.publishedAt) },
-        { key: "updated", title: t`Змінено`, sortKey: "updated", nowrap: true, render: (item) => formatDateTime(item.updatedAt) },
-        { key: "organization", title: t`Організація`, render: (item) => item.organization?.name ?? t`Увесь кабінет` },
+        { key: "published", title: t`Опубліковано`, nowrap: true, render: (item) => <Day moment={item.publishedAt} /> },
+        { key: "updated", title: t`Змінено`, sortKey: "updated", nowrap: true, render: (item) => <Day moment={item.updatedAt} /> },
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
         {
             key: "actions",

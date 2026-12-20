@@ -78,8 +78,8 @@ export function Content() {
                         </td>
                         <td>
                             When the signature was made and what attests it (in brackets). Most reliable: “confirmed by a qualified
-                            signature time-stamp of the provider” or “…content time-stamp of the provider”: the provider attested the time.
-                            Shown in red: a time only the signer's computer stated (“not confirmed by a qualified signature time-stamp…”, as
+                            signature timestamp of the provider” or “…content timestamp of the provider”: the provider attested the time.
+                            Shown in red: a time only the signer's computer stated (“not confirmed by a qualified signature timestamp…”, as
                             in the basic signature formats) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the
                             signature holds no time.
                         </td>
@@ -127,8 +127,8 @@ export function Content() {
             <h2>Verification report</h2>
             <p>
                 The report is a PDF file your browser writes: the date and time, the name and size of the signature file, the files checked,
-                the result of the check and every detail of each signature. When a signing time is not attested by a qualified time-stamp,
-                the report warns about it: such a time-stamp is required for keeping electronic documents permanently. The report is named
+                the result of the check and every detail of each signature. When a signing time is not attested by a qualified timestamp,
+                the report warns about it: such a timestamp is required for keeping electronic documents permanently. The report is named
                 after the signed file (for several files, after the signature file) ending in <Code>_Validation_Report.pdf</Code>.
             </p>
         </>

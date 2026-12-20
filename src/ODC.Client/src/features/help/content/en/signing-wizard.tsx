@@ -12,6 +12,10 @@ export function Content() {
                 Open <Ui>Signing</Ui> in the menu. The <Ui>Sign</Ui> tab contains a three-step wizard. The top of the page shows which step
                 you're on; you can return to a completed step with the <Ui>Back</Ui> button or by clicking its number.
             </p>
+            <p>
+                Your <Ui>Taxpayer ID</Ui> and its state are always shown above the steps: <Ui>Confirmed</Ui>, <Ui>Not confirmed</Ui> or{" "}
+                <Ui>Not entered</Ui>, with what to do about it. The signing window of a document shows the same.
+            </p>
             <Figure src={signingFilesImage} alt="Signing files" caption="The “Signing” tool: sign any files on your computer." />
             <h2>Step 1. Files</h2>
             <Steps>
@@ -28,10 +32,10 @@ export function Content() {
             <h2>Step 2. Parameters</h2>
             <Steps>
                 <li>
-                    In the list <Ui>Choose the format to sign the document in</Ui>, choose one of the formats of a qualified signature. Only
-                    the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S only for a single file).
-                    The recommended <Ui>ASIC-E</Ui> is chosen at first: the list marks it “(recommended)”, and the hint under the field says
-                    why — it is a unified format supported in most European countries, and it signs several files at once.
+                    In the list <Ui>Choose a signing format</Ui>, choose one of the signature formats. Only the formats available for the
+                    selected files are shown (PAdES only for PDF; CAdES and ASiC-S only for a single file). The recommended <Ui>ASiC-E</Ui>{" "}
+                    is chosen at first: the list marks it “(recommended)”, and the hint under the field says why — it is a unified format
+                    supported in most European countries, and it signs several files at once.
                 </li>
                 <li>
                     Choose the <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or{" "}
@@ -39,7 +43,7 @@ export function Content() {
                 </li>
                 <li>
                     Choose the <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
-                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E and ASIC-S — the signature inside the container,{" "}
+                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E and ASiC-S — the signature inside the container,{" "}
                     <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type. In XAdES the enveloped type places the signature inside the XML
                     document itself, so it signs exactly one XML file: for another file or several files an explanation appears under the
                     field and <Ui>Next</Ui> is disabled — choose detached or another format.
@@ -105,10 +109,10 @@ export function Content() {
                 server. The server verifies the signature just like a document's (whose certificate, whether it is valid, whether it signs
                 exactly these files) and keeps only a signature it verified as yours; otherwise no copy is kept and the result shows why. A
                 copy needs a taxpayer ID confirmed by a signature: if it could not be confirmed, the files are signed all the same and can
-                be downloaded, but no copy is kept in the cabinet. Kept copies appear in the <Ui>My signed files</Ui> list below the tool
-                marked <Ui>Verified by the server</Ui> with the signer's name. With a detached signature the files themselves are kept
-                beside it. Copies kept earlier without a check are marked <Ui>Not verified by the server</Ui>. The space already used is
-                shown above the list.
+                be downloaded, but no copy is kept in the cabinet. Kept copies appear in the <Ui>My signed files</Ui> table below the tool
+                marked <Ui>Verified</Ui> with the signer's name. A page shows 10 copies; you can change the number and the order. With a
+                detached signature the files themselves are kept beside it. Copies kept earlier without a check are marked{" "}
+                <Ui>Not verified</Ui>. The space already used is shown above the table.
             </p>
             <p>
                 Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E) and 250 MB per

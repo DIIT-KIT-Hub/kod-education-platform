@@ -1,5 +1,7 @@
+using ODC.Modules.People.Structure.Units.Queries.GetUnit;
 using ODC.Modules.People.Structure.Units.Queries.GetUnitTree;
 using ODC.Modules.People.Structure.Units.Queries.ListUnitStaff;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -58,6 +60,20 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         var s = Assert.Single(all[0].Children, static n => n.Code == "S");
         Assert.False(s.IsActive);
         Assert.Single(s.Children);
+    }
+
+    [Fact]
+    public async Task The_page_of_a_unit_lists_inactive_units_inside_only_to_who_manages_the_structure()
+    {
+        _world.S.SetActive(false);
+        _world.Db.Members.Single(m => m.Id == _world.EmployeeA.Id).SetPermissionOverrides([Permissions.Structure.View], []);
+        _world.Db.SaveChanges();
+
+        var seen = (await _world.As(_world.EmployeeA).SendAsync(new GetUnitQuery(_world.A.Id))).Ok();
+        var managed = (await _world.As(_world.StewardA).SendAsync(new GetUnitQuery(_world.A.Id))).Ok();
+
+        Assert.Equal(["A-HR"], seen.Children.Select(static n => n.Code));
+        Assert.Equal(["A-HR", "S"], managed.Children.Select(static n => n.Code));
     }
 
     [Fact]

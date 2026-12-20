@@ -1,11 +1,14 @@
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -250,6 +253,34 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         (await SignAsync(World.SignerA, id)).Ok();
         Assert.False((await GetAsync(World.AuthorA, id)).Actions.CanWithdraw);
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).Failure());
+    }
+
+    [Fact]
+    public async Task A_document_one_signer_declined_asks_the_others_no_more()
+    {
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        Assert.Equal(1, await World.As(World.SignerA2).SendAsync(new CountUnreadNotificationsQuery()));
+
+        Assert.True((await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Невірні дати"))).IsSuccess);
+
+        Assert.Equal(0, await World.As(World.SignerA2).SendAsync(new CountUnreadNotificationsQuery()));
+        Assert.Contains(World.NotificationEvents.Changed, c => c.UserId == World.SignerA2.Id && c.UnreadCount == 0);
+    }
+
+    [Fact]
+    public async Task A_withdrawn_document_asks_nobody_to_sign_any_more_and_a_deleted_one_leaves_no_notification()
+    {
+        var id = await CreateAsync(submit: true);
+        var signer = World.As(World.SignerA);
+        Assert.Equal(1, await signer.SendAsync(new CountUnreadNotificationsQuery()));
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
+
+        Assert.Equal(0, await World.As(World.SignerA).SendAsync(new CountUnreadNotificationsQuery()));
+        Assert.Equal(1, (await World.As(World.SignerA).SendAsync(new ListNotificationsQuery())).TotalCount);
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
+        Assert.Equal(0, (await World.As(World.SignerA).SendAsync(new ListNotificationsQuery())).TotalCount);
     }
 
     [Fact]

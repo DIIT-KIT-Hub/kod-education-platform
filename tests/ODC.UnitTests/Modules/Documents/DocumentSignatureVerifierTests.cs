@@ -364,7 +364,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var broken = Encoding.Latin1.GetBytes(PdfBasis.Replace("startxref\n", "startxref\n1", StringComparison.Ordinal));
         var unreadable = Verifier().Verify(Evidence(SignatureFormat.PAdES, Pdf(broken, _signer), document: broken));
         Assert.Equal("signature_unreadable", Code(unreadable));
-        Assert.Contains("перехресних посилань", unreadable.Error!.Message, StringComparison.Ordinal);
+        Assert.Contains("прочитати структуру PDF", unreadable.Error!.Message, StringComparison.Ordinal);
     }
 
     [Fact]

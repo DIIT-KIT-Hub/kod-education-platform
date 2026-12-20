@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { CornerDownLeft, FileText, Search, SearchX } from "lucide-react";
+import { CornerDownLeft, FileText, Search, SearchX, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
@@ -188,12 +188,12 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
             }}
         >
             <div className={styles.panel}>
-                <label className={styles.field}>
+                <div className={styles.field}>
                     <Icon icon={Search} />
-                    <span className={styles.label}>{t`Пошук у довідці`}</span>
                     <input
                         ref={input}
                         type="search"
+                        aria-label={t`Пошук у довідці`}
                         value={query}
                         placeholder={t`Наприклад: підписати документ`}
                         onChange={(event) => {
@@ -209,7 +209,10 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
                         spellCheck={false}
                     />
                     <kbd className={styles.key}>Esc</kbd>
-                </label>
+                    <button type="button" className={styles.close} aria-label={t`Закрити`} onClick={onClose}>
+                        <Icon icon={X} />
+                    </button>
+                </div>
 
                 <div className={styles.results}>
                     {open && !ready && query.trim().length >= 2 && <SkeletonText lines={4} />}

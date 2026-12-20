@@ -73,8 +73,18 @@ function snippetOf(text: string, normalized: string, term: string): SearchHit["s
         return null;
     }
 
-    const start = Math.max(0, index - contextLength);
-    const end = Math.min(text.length, index + term.length + contextLength);
+    let start = Math.max(0, index - contextLength);
+    if (start > 0 && !/\s/.test(text[start - 1] ?? "")) {
+        const space = text.slice(start, index).search(/\s/);
+        start += space < 0 ? 0 : space;
+    }
+
+    let end = Math.min(text.length, index + term.length + contextLength);
+    if (end < text.length && !/\s/.test(text[end] ?? "")) {
+        const space = text.slice(index + term.length, end).search(/\s\S*$/);
+        end = space < 0 ? end : index + term.length + space;
+    }
+
     return {
         before: (start > 0 ? "…" : "") + text.slice(start, index).trimStart(),
         match: text.slice(index, index + term.length),

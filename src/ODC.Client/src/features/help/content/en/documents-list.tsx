@@ -40,7 +40,7 @@ export function Content() {
             <ul>
                 <li>Search box — by title or registration number; the list updates as soon as you stop typing (or at once with Enter).</li>
                 <li>
-                    Status filter — <Ui>All statuses</Ui> or one of the statuses: “Draft”, “In signing”, “Signed”, “Rejected”, “Archived”.
+                    Status filter — <Ui>All statuses</Ui> or one of the statuses: “Draft”, “Being signed”, “Signed”, “Rejected”, “Archived”.
                 </li>
                 <li>
                     Type filter — <Ui>All types</Ui> or: “Order”, “Directive”, “Memo”, “Application”, “Report”, “Minutes”, “Contract”,
@@ -72,7 +72,7 @@ export function Content() {
             <p>
                 Sort by clicking the “Document”, “Number”, “Status” and “Created” headers (clicking again reverses the order). By default,
                 the newest documents are at the top. If nothing is found, you'll see “No documents found” with a suggestion to change the
-                search or filters.
+                search or filters, and an empty section says what will appear in it.
             </p>
         </>
     );

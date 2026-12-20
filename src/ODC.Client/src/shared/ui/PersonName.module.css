@@ -12,6 +12,7 @@
 }
 
 .name {
+    padding-block: 0.125rem;
     font-weight: 650;
     /* break-word, not anywhere: a table cell keeps the width of the longest word. */
     overflow-wrap: break-word;

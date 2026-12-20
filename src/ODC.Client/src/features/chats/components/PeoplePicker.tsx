@@ -70,7 +70,7 @@ export function PeoplePicker({ selected, onChange, exclude = [], single }: Peopl
                 </ul>
             )}
 
-            <SearchInput value={term} onSearch={setTerm} placeholder={t`Ім'я, прізвище або e-mail`} autoFocus />
+            <SearchInput value={term} onSearch={setTerm} placeholder={t`Ім'я, прізвище або електронна пошта`} autoFocus />
 
             {term.length < 2 ? (
                 <p className={styles.pickerHint}>{t`Введіть щонайменше два символи.`}</p>

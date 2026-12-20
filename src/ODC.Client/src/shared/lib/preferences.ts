@@ -64,6 +64,8 @@ function sidebarCollapsed(): boolean {
 export function toggleTheme(): void {
     const theme: Theme = currentTheme() === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", theme);
+    // The bar of a mobile browser takes the background of the page (like public/theme-init.js).
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#f5f5f5");
     write("odc-theme", theme);
 }
 

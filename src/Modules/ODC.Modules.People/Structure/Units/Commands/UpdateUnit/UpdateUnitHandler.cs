@@ -72,7 +72,7 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         var root = unit.ParentId is null;
         if (root && !scope.IsCabinetWide && !string.Equals(unit.Code, data.Code.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            return Error.Forbidden(Texts.T("Код організації змінює лише адміністратор усіх організацій: за ним працюють адреси та реєстр організацій."));
+            return Error.Forbidden(Texts.T("Код організації змінює лише адміністратор усіх організацій: від коду залежать адреси сторінок і реєстр організацій."));
         }
 
         var links = await db.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.ParentId }).ToListAsync(cancellationToken);

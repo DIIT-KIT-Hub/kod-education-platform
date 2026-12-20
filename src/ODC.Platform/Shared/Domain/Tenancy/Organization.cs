@@ -250,7 +250,7 @@ public sealed class Organization : IAuditable
 
         if (State is not (OrganizationState.Active or OrganizationState.Suspended))
         {
-            throw new DomainException(Texts.T("Паролі змінюють лише в активної чи призупиненої організації."));
+            throw new DomainException(Texts.T("Змінити паролі можна лише в активної або призупиненої організації."));
         }
 
         PendingOwnerPassword = ownerPassword;
@@ -310,7 +310,7 @@ public sealed class Organization : IAuditable
     {
         if (State != OrganizationState.Suspended)
         {
-            throw new DomainException(Texts.T("Резервну копію відновлюють лише в призупинену організацію."));
+            throw new DomainException(Texts.T("Відновити резервну копію можна лише для призупиненої організації."));
         }
     }
 

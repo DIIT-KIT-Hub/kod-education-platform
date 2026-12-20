@@ -16,7 +16,7 @@ export function Content() {
             </p>
             <ul>
                 <li>
-                    <Ui>State</Ui>: <Ui>Active</Ui>, <Ui>Suspended</Ui>, <Ui>Being created</Ui> or <Ui>Being deleted</Ui>. The{" "}
+                    <Ui>Status</Ui>: <Ui>Active</Ui>, <Ui>Suspended</Ui>, <Ui>Being created</Ui> or <Ui>Being deleted</Ui>. The{" "}
                     <Ui>Database not up to date</Ui> badge means the database could not be updated at the start: the organization is
                     temporarily unavailable while the others work. Tell the server's operator.
                 </li>
@@ -24,7 +24,7 @@ export function Content() {
                     <Ui>Database</Ui>: the database's name, whether it has its own PostgreSQL roles and when it was last updated.
                 </li>
                 <li>
-                    <Ui>Staff</Ui>: how many people hold positions in the organization.
+                    <Ui>Employees</Ui>: how many people hold positions in the organization.
                 </li>
             </ul>
             <p>
@@ -113,13 +113,13 @@ export function Content() {
                 </li>
                 <li>Type the organization's code to confirm.</li>
                 <li>
-                    Click <Ui>Delete for good</Ui>.
+                    Click <Ui>Delete permanently</Ui>.
                 </li>
             </Steps>
             <p>
                 The organization's audit log does not go with it: before its database is dropped, the cabinet keeps it as an encrypted
-                archive of the platform, and the audit log gets an <Ui>Audit trail saved before the database was dropped</Ui> entry naming
-                the file. The server's operator can read the archive.
+                archive of the platform, and the audit log gets an <Ui>Audit log saved before the database was dropped</Ui> entry naming the
+                file. The server's operator can read the archive.
             </p>
             <p>
                 When the server could not finish the deletion at once, the organization stays <Ui>Being deleted</Ui> and the server keeps

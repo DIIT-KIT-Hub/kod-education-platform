@@ -1,3 +1,4 @@
+using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 
 namespace ODC.Modules.Notifications.Notifications.Services;
@@ -37,4 +38,23 @@ internal interface INotifier
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when saved.</returns>
     Task MarkReadAsync(Guid userId, Guid entityId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marks the unread notifications of one kind about something read for everyone they no longer concern (a document
+    /// that stopped waiting for their signature), in the organization of the scope.
+    /// </summary>
+    /// <param name="entityId">What they concern.</param>
+    /// <param name="kind">The kind.</param>
+    /// <param name="concerned">The people they still concern.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task SettleAsync(Guid entityId, NotificationKind kind, IReadOnlyCollection<Guid> concerned, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes every notification about something that was deleted, in the organization of the scope.
+    /// </summary>
+    /// <param name="entityId">What they concern.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task ForgetAsync(Guid entityId, CancellationToken cancellationToken);
 }

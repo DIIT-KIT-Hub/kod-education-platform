@@ -101,7 +101,7 @@ internal sealed class ImportUsersHandler(
             var typed = group.Select(static r => r.TaxNumber?.Trim()).Where(static n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.Ordinal).ToList();
             if (typed.Count > 1)
             {
-                errors.Add(new ImportRowErrorDto(first.RowNumber, email, Texts.T("Рядки однієї пошти мають різні РНОКПП.")));
+                errors.Add(new ImportRowErrorDto(first.RowNumber, email, Texts.T("У рядках з однаковою електронною поштою вказано різні РНОКПП.")));
                 continue;
             }
 

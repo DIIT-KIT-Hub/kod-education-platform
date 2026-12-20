@@ -73,7 +73,7 @@ describe("TicketsPage", () => {
         const page = renderPage(<TicketsPage />, { path: "/requests" });
         await screen.findByRole("link", { name: /Не відкривається документ/ });
 
-        await choose(page, "Стан", "Вирішено");
+        await choose(page, "Статус", "Вирішено");
         await waitFor(() => expect(lastQuery(calls).Status).toBe("Resolved"));
 
         await page.user.type(screen.getByRole("searchbox"), "документ{Enter}");

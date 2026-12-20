@@ -8,7 +8,7 @@
 /* Skip link */
 .skip {
     position: fixed;
-    z-index: 200;
+    z-index: var(--ds-z-skip);
     left: 1rem;
     top: -4rem;
     padding: 0.75rem 1.25rem;
@@ -42,6 +42,28 @@
     max-width: var(--ds-container);
     margin: 0 auto;
     animation: var(--ds-anim-fade-up);
+}
+
+/* A page that fills the window (the chats): it takes what the bar of the organization above it leaves, whatever its
+   height, so its last line stays in sight. */
+.page:has(> [data-fill]) {
+    --_around: calc(11.5rem + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--_around));
+    min-height: min-content;
+}
+
+@media (min-width: 768px) {
+    .page:has(> [data-fill]) {
+        --_around: 9.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .page:has(> [data-fill]) {
+        --_around: 5rem;
+    }
 }
 
 /* Brand */
@@ -259,7 +281,7 @@
     height: 100dvh;
     max-height: none;
     margin: 0;
-    padding: calc(var(--ds-space-4) + env(safe-area-inset-top)) var(--ds-space-4) var(--ds-space-4);
+    padding: calc(var(--ds-space-4) + env(safe-area-inset-top)) var(--ds-space-4) calc(var(--ds-space-4) + env(safe-area-inset-bottom));
     border: 0;
     border-radius: 0 var(--ds-radius-xl) var(--ds-radius-xl) 0;
     background: var(--ds-color-surface);
@@ -343,7 +365,7 @@
     padding: 0.45rem 0.25rem;
     border-radius: var(--ds-radius-lg);
     color: var(--ds-color-text-muted);
-    font-size: 0.6875rem;
+    font-size: var(--ds-fs-2xs);
     font-weight: 700;
     text-decoration: none;
     transition:
@@ -367,7 +389,7 @@
     min-width: 1rem;
     margin: 0;
     padding: 0 0.3rem;
-    font-size: 0.625rem;
+    font-size: var(--ds-fs-2xs);
 }
 
 @media (min-width: 768px) {
@@ -667,11 +689,13 @@
 @media print {
     .topbar,
     .sidebar,
+    .sidebarToggle,
     .tabbar {
         display: none !important;
     }
     .shell {
         display: block;
+        padding-left: 0;
     }
     .main {
         padding: 0;

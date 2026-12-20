@@ -35,6 +35,7 @@ import {
 } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
+import { useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
@@ -57,6 +58,15 @@ import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import styles from "./documents.module.css";
+
+/**
+ * The kind of a file as people name it: its extension in capitals (PDF, DOCX).
+ * @param fileName The file's name.
+ * @returns The kind.
+ */
+function fileKind(fileName: string): string {
+    return fileName.slice(fileName.lastIndexOf(".") + 1).toUpperCase();
+}
 
 /**
  * A document: its file and signed versions, details, signatures and the signing route, with the actions the user may
@@ -104,6 +114,7 @@ export function DocumentPage() {
  */
 function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const { t } = useLingui();
+    const user = useCurrentUser();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [signing, setSigning] = useState(false);
@@ -146,7 +157,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             queryClient.removeQueries({ queryKey: documentKeys.details(document.id) });
             await queryClient.invalidateQueries({ queryKey: documentKeys.all });
             toast(t`Документ видалено`);
-            const registry = viewTarget("/documents?scope=Authored");
+            const registry = viewTarget(`/documents?scope=${document.author.id === user.id ? "Authored" : "Accessible"}`);
             await navigate(registry.to, { replace: true, state: registry.state });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
@@ -154,18 +165,43 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
+     * Whether the document waits for this signer now: anyone who has not signed, or only the next one of a sequential route.
+     * @param signer The signer.
+     * @returns True on their turn.
+     */
+    const isTurnOf = (signer: DocumentSignerItemDto): boolean =>
+        document.status === "InSigning" &&
+        signer.status === "Pending" &&
+        (document.signingMode === "Parallel" ||
+            !document.signers.some((other) => other.status === "Pending" && other.order < signer.order));
+
+    /**
      * The state of a signer on the timeline.
      * @param signer The signer.
      * @returns The state.
      */
     const stateOf = (signer: DocumentSignerItemDto): TimelineState =>
-        signer.status === "Signed"
-            ? "done"
-            : signer.status === "Rejected"
-              ? "failed"
-              : document.status === "InSigning"
-                ? "current"
-                : "pending";
+        signer.status === "Signed" ? "done" : signer.status === "Rejected" ? "failed" : isTurnOf(signer) ? "current" : "pending";
+
+    /**
+     * What a signer did, or what the document waits for from them.
+     * @param signer The signer.
+     * @returns The text.
+     */
+    const statusOf = (signer: DocumentSignerItemDto): string => {
+        if (signer.status !== "Pending") {
+            return t(signerStatusNames[signer.status]);
+        }
+
+        switch (document.status) {
+            case "InSigning":
+                return isTurnOf(signer) ? t`Очікується підпис` : t`Очікує своєї черги`;
+            case "Draft":
+                return t`Ще не надіслано`;
+            default:
+                return t`Не підписано`;
+        }
+    };
 
     return (
         <>
@@ -194,13 +230,13 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 icon={Send}
                                 onClick={() =>
                                     void change(
-                                        t`Надіслати документ на підписання?`,
+                                        t`Надіслати документ на підпис?`,
                                         () => documentsApi.setStatus(document.id, "InSigning"),
-                                        t`Документ надіслано на підписання`,
+                                        t`Документ надіслано на підпис`,
                                     )
                                 }
                             >
-                                {t`На підписання`}
+                                {t`Надіслати на підпис`}
                             </Button>
                         )}
                         {actions.canWithdraw && (
@@ -258,7 +294,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
                     {document.status === "Rejected" && actions.canEdit && (
                         <Alert tone="outline" icon={Ban} title={t`Документ відхилено`}>
-                            {t`Причину вказано в маршруті підписання. Натисніть «Редагувати», щоб виправити файл, реквізити чи маршрут, або «На підписання», щоб надіслати документ повторно без змін. Ті, хто вже підписав поточний файл, не підписуватимуть його знову.`}
+                            {t`Причину вказано в маршруті підписання. Щоб виправити файл, реквізити чи маршрут, натисніть «Редагувати». Щоб надіслати документ без змін, натисніть «Надіслати на підпис». Хто вже підписав поточний файл, не підписуватиме його знову.`}
                         </Alert>
                     )}
 
@@ -270,7 +306,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             <span className={styles.fileText}>
                                 <span className={styles.fileName}>{document.file.fileName}</span>
                                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                                    {formatFileSize(document.file.size)} · {document.file.contentType}
+                                    {formatFileSize(document.file.size)} · {fileKind(document.file.fileName)}
                                 </span>
                             </span>
                             <ButtonLink
@@ -336,13 +372,13 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 ],
                                 [t`Створено`, formatDateTime(document.createdAt)],
                                 [t`Надіслано на підпис`, formatDateTime(document.submittedAt)],
-                                [t`Завершено`, formatDateTime(document.completedAt)],
+                                [document.status === "Rejected" ? t`Відхилено` : t`Завершено`, formatDateTime(document.completedAt)],
                             ]}
                         />
                         {document.description && <p className={styles.description}>{document.description}</p>}
                     </Card>
 
-                    <Card title={t`Підписи`} subtitle={t`Кваліфіковані електронні підписи, накладені на документ`}>
+                    <Card title={t`Підписи`} subtitle={t`Електронні підписи, накладені на документ`}>
                         {document.signatures.length === 0 ? (
                             <EmptyState icon={Signature} title={t`Підписів ще немає`} />
                         ) : (
@@ -399,7 +435,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     {document.annulledSignatures.length > 0 && (
                         <Card
                             title={t`Анульовані підписи`}
-                            subtitle={t`Підписи, які перестали діяти після змін документа. Їх файли і підписані версії збережено.`}
+                            subtitle={t`Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено.`}
                         >
                             <ul className={styles.route}>
                                 {document.annulledSignatures.map((signature) => (
@@ -444,18 +480,18 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
                 <Card title={t`Маршрут підписання`} subtitle={t(signingModeNames[document.signingMode])}>
                     {document.signers.length === 0 ? (
-                        <EmptyState icon={Users} title={t`Підписантів не додано`} />
+                        <EmptyState
+                            icon={Users}
+                            title={t`Підписантів не додано`}
+                            text={actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його на підпис.` : undefined}
+                        />
                     ) : (
                         <Timeline>
                             {document.signers.map((signer) => (
                                 <TimelineItem key={signer.userId} state={stateOf(signer)} marker={signer.order}>
-                                    <PersonName
-                                        name={signer.fullName}
-                                        photoId={signer.photoId}
-                                        meta={signer.position ?? t(signerStatusNames[signer.status])}
-                                    />
+                                    <PersonName name={signer.fullName} photoId={signer.photoId} meta={signer.position ?? undefined} />
                                     <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {t(signerStatusNames[signer.status])}
+                                        {statusOf(signer)}
                                         {signer.decidedAt && ` · ${formatDateTime(signer.decidedAt)}`}
                                     </span>
                                     {signer.comment && (

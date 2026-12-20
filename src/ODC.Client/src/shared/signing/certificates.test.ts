@@ -40,19 +40,25 @@ describe("keyTypeName", () => {
 
 describe("usageLabels", () => {
     it("names each usage with the key type, in Дія's order", () => {
-        expect(usageLabels(keyUsage.digitalSignature, "DSTU4145")).toEqual(["ЕЦП (ДСТУ 4145)"]);
+        expect(usageLabels(keyUsage.digitalSignature, "DSTU4145")).toEqual(["Цифровий підпис (ДСТУ 4145)"]);
         expect(usageLabels(keyUsage.nonRepudiation, "DSTU4145")).toEqual(["Неспростовність (ДСТУ 4145)"]);
         expect(usageLabels(keyUsage.keyAgreement, "DSTU4145")).toEqual(["Протоколи розподілу ключів (ДСТУ 4145)"]);
         expect(usageLabels(keyUsage.keyAgreement | keyUsage.nonRepudiation | keyUsage.digitalSignature, "ECDSA")).toEqual([
-            "ЕЦП (ECDSA)",
+            "Цифровий підпис (ECDSA)",
             "Неспростовність (ECDSA)",
             "Протоколи розподілу ключів (ECDSA)",
         ]);
-        expect(usageLabels(keyUsage.digitalSignature | keyUsage.nonRepudiation, "RSA")).toEqual(["ЕЦП (RSA)", "Неспростовність (RSA)"]);
+        expect(usageLabels(keyUsage.digitalSignature | keyUsage.nonRepudiation, "RSA")).toEqual([
+            "Цифровий підпис (RSA)",
+            "Неспростовність (RSA)",
+        ]);
     });
 
     it("leaves the key type out when it is unknown", () => {
-        expect(usageLabels(keyUsage.digitalSignature | keyUsage.keyAgreement, null)).toEqual(["ЕЦП", "Протоколи розподілу ключів"]);
+        expect(usageLabels(keyUsage.digitalSignature | keyUsage.keyAgreement, null)).toEqual([
+            "Цифровий підпис",
+            "Протоколи розподілу ключів",
+        ]);
         expect(usageLabels(keyUsage.nonRepudiation, undefined)).toEqual(["Неспростовність"]);
     });
 

@@ -30,8 +30,8 @@ export function Content() {
                     an authenticator yet.
                 </li>
                 <li>
-                    Buttons: <Ui>XLSX</Ui> / <Ui>CSV</Ui> — export the list with the current filters; <Ui>Import</Ui>; <Ui>Add</Ui> — a new
-                    account.
+                    Buttons: <Ui>Export XLSX</Ui> / <Ui>Export CSV</Ui> — the list with the current filters; <Ui>Import</Ui>;{" "}
+                    <Ui>New user</Ui> — a new account.
                 </li>
             </ul>
             <p>Without the “Manage users” permission, the user card opens read-only.</p>

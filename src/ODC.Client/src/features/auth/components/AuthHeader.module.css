@@ -4,6 +4,7 @@
 }
 .header p {
     color: var(--ds-color-text-muted);
+    text-wrap: pretty;
 }
 
 /* The icon stands beside the heading, which is then one step smaller, so a step keeps its height low. */

@@ -8,9 +8,9 @@ export function Content() {
     return (
         <>
             <p>
-                The cabinet offers every format, type, level and algorithm of a qualified electronic signature. First choose the format (
-                <Ui>Choose the format to sign the document in</Ui>), then the <Ui>Signature algorithm</Ui>, the <Ui>Signature type</Ui> and
-                the <Ui>Signature format</Ui>.
+                The cabinet offers every format, type, level and algorithm of an electronic signature. First choose the format (
+                <Ui>Choose a signing format</Ui>), then the <Ui>Signature algorithm</Ui>, the <Ui>Signature type</Ui> and the{" "}
+                <Ui>Signature format</Ui>.
             </p>
             <h2>Format</h2>
             <Table>
@@ -54,7 +54,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>
-                            <Ui>ASIC-E. Data and signature are stored in an archive (extended format)</Ui>
+                            <Ui>ASiC-E. Data and signature are stored in an archive (extended format)</Ui>
                         </td>
                         <td>
                             <Code>*.asice</Code>
@@ -67,13 +67,13 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>
-                            <Ui>ASIC-S. Data and signature are stored in an archive (simple format)</Ui>
+                            <Ui>ASiC-S. Data and signature are stored in an archive (simple format)</Ui>
                         </td>
                         <td>
                             <Code>*.asics</Code>
                         </td>
                         <td>
-                            A container (archive) with one file and the signature. No other signature can be added to a signed ASIC-S
+                            A container (archive) with one file and the signature. No other signature can be added to a signed ASiC-S
                             container, so this format is not offered for a new document route.
                         </td>
                     </tr>
@@ -94,8 +94,8 @@ export function Content() {
                     another file or several files an explanation appears under the field, and you cannot go on until you choose detached.
                 </li>
                 <li>
-                    For ASIC-E and ASIC-S — which signature the container holds: <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. The list of signature
-                    formats below depends on it. At first ASIC-E holds XAdES and ASIC-S holds CAdES.
+                    For ASiC-E and ASiC-S — which signature the container holds: <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. The list of signature
+                    formats below depends on it. At first ASiC-E holds XAdES and ASiC-S holds CAdES.
                 </li>
                 <li>PAdES has no type: the signature is always inside the PDF.</li>
             </ul>
@@ -114,7 +114,7 @@ export function Content() {
                             <Ui>CAdES-X Long – Long-term with full CA data for verification</Ui>
                         </td>
                         <td>
-                            A time-stamp, proof that the certificate was valid at the time of signing and the full data of the provider (CA)
+                            A timestamp, proof that the certificate was valid at the time of signing and the full data of the provider (CA)
                             for verification: the signature can be verified years later, even after the certificate has expired.
                         </td>
                     </tr>
@@ -122,19 +122,19 @@ export function Content() {
                         <td>
                             <Ui>CAdES-X Long – Long-term with full data for verification</Ui>
                         </td>
-                        <td>A time-stamp and the full data for verifying the signer's certificate.</td>
+                        <td>A timestamp and the full data for verifying the signer's certificate.</td>
                     </tr>
                     <tr>
                         <td>
                             <Ui>CAdES-C – references to the full verification data are added</Ui>
                         </td>
-                        <td>A time-stamp and references to the verification data (the data itself stays with the provider).</td>
+                        <td>A timestamp and references to the verification data (the data itself stays with the provider).</td>
                     </tr>
                     <tr>
                         <td>
                             <Ui>CAdES-T – the signing time of the file is added</Ui>
                         </td>
-                        <td>A qualified time-stamp from the provider: the exact, proven time of signing.</td>
+                        <td>A qualified timestamp from the provider: the exact, proven time of signing.</td>
                     </tr>
                     <tr>
                         <td>
@@ -157,14 +157,14 @@ export function Content() {
                         <td>
                             <Ui>XAdES-B-LTA – e-signature for long-term (archival) storage</Ui>
                         </td>
-                        <td>Everything of B-LT plus an archive time-stamp for storage over many years.</td>
+                        <td>Everything of B-LT plus an archive timestamp for storage over many years.</td>
                     </tr>
                     <tr>
                         <td>
                             <Ui>XAdES-B-LT – full verification data are added</Ui>
                         </td>
                         <td>
-                            A time-stamp, proof that the certificate was valid at the time of signing and the certificate chain: the
+                            A timestamp, proof that the certificate was valid at the time of signing and the certificate chain: the
                             signature can be verified years later.
                         </td>
                     </tr>
@@ -172,7 +172,7 @@ export function Content() {
                         <td>
                             <Ui>XAdES-B-T – the signing time of the file is added</Ui>
                         </td>
-                        <td>A qualified time-stamp from the provider.</td>
+                        <td>A qualified timestamp from the provider.</td>
                     </tr>
                     <tr>
                         <td>
@@ -183,7 +183,7 @@ export function Content() {
                 </tbody>
             </Table>
             <Tip>
-                Unless the recipient requires something else, keep what is offered: ASIC-E for files, PAdES for a PDF in a route. The
+                Unless the recipient requires something else, keep what is offered: ASiC-E for files, PAdES for a PDF in a route. The
                 summary before signing, the document card and the list of signed files show the signature format briefly: “CAdES-X Long
                 (full CA data)”, “CAdES-T”, “XAdES-B-LT”, “PAdES-B-LTA”.
             </Tip>

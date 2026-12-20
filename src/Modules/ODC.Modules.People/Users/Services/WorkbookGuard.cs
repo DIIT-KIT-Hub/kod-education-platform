@@ -110,5 +110,5 @@ internal static class WorkbookGuard
     /// The refusal of a package that unpacks into too much.
     /// </summary>
     /// <returns>The exception.</returns>
-    private static InvalidDataException TooLarge() => new(Texts.T("Книга Excel розпаковується в надто великий обсяг даних."));
+    private static InvalidDataException TooLarge() => new(Texts.T("У файлі Excel забагато даних. Розділіть його на кілька файлів."));
 }

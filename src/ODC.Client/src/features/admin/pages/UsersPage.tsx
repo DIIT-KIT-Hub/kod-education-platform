@@ -116,7 +116,7 @@ export function UsersPage() {
                             </Badge>
                         </span>
                     ) : (
-                        <Badge tone="inverse">{t`Активний`}</Badge>
+                        <Badge tone="outline">{t`Активний`}</Badge>
                     )}
                     {!item.awaitsActivation && !item.twoFactorEnabled && (
                         <span title={t`Автентифікатор ще не прив'язано`}>
@@ -131,7 +131,7 @@ export function UsersPage() {
             title: t`Останній вхід`,
             sortKey: "lastSignIn",
             nowrap: true,
-            render: (item) => formatDateTime(item.lastSignInAt),
+            render: (item) => (item.lastSignInAt ? formatDateTime(item.lastSignInAt) : t`Входів не було`),
         },
         {
             key: "actions",
@@ -152,12 +152,12 @@ export function UsersPage() {
                 subtitle={
                     hasPermission(user, Permissions.administrationAll)
                         ? t`Облікові записи працівників і зовнішніх користувачів усіх організацій кабінету. Самостійна реєстрація вимкнена.`
-                        : t`Облікові записи працівників і зовнішніх користувачів Ваших організацій. Самостійна реєстрація вимкнена.`
+                        : t`Облікові записи працівників і зовнішніх користувачів Вашої організації. Самостійна реєстрація вимкнена.`
                 }
                 breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Користувачі` }]}
                 actions={
                     <>
-                        {hasPermission(user, Permissions.usersExport) && <UserExportButtons filters={filters} />}
+                        {hasPermission(user, Permissions.usersExport) && <UserExportButtons filters={filters} named />}
                         {hasPermission(user, Permissions.usersImport) && (
                             <ButtonLink to="/admin/users/import" variant="secondary" icon={Upload}>
                                 {t`Імпорт`}
@@ -165,18 +165,22 @@ export function UsersPage() {
                         )}
                         {hasPermission(user, Permissions.usersManage) && (
                             <ButtonLink to="/admin/users/new" icon={UserPlus}>
-                                {t`Додати`}
+                                {t`Новий користувач`}
                             </ButtonLink>
                         )}
                     </>
                 }
             />
 
-            <div className={styles.toolbar}>
-                <SearchInput value={list.search ?? ""} placeholder={t`ПІБ або e-mail`} onSearch={(value) => setFilter("search", value)} />
+            <div className={[styles.toolbar, styles.rich].join(" ")}>
+                <SearchInput
+                    value={list.search ?? ""}
+                    placeholder={t`ПІБ або електронна пошта`}
+                    onSearch={(value) => setFilter("search", value)}
+                />
                 {platform && (
                     <div className={styles.filter}>
-                        <SearchInput value={taxNumber} placeholder={t`РНОКПП (10 цифр)`} onSearch={searchTaxNumber} />
+                        <SearchInput value={taxNumber} placeholder={t`РНОКПП`} onSearch={searchTaxNumber} />
                     </div>
                 )}
                 <div className={styles.filter}>

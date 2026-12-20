@@ -3,6 +3,7 @@ using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
+using ODC.Modules.Communication.News.Commands.RecordNewsView;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Communication.News.Dtos;
@@ -123,6 +124,24 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
         Assert.DoesNotContain(image.Id, _world.Storage.Stored);
         Assert.Contains(AuditActions.NewsDeleted, _audit.Actions());
         Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new DeleteNewsArticleCommand(id))).Failure());
+    }
+
+    [Fact]
+    public async Task Every_reader_counts_once_for_a_published_article_and_a_draft_counts_nobody()
+    {
+        var steward = As(_world.StewardA);
+        var id = (await steward.SendAsync(new CreateNewsArticleCommand(Article(_world.A.Id)))).Ok();
+        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new RecordNewsViewCommand(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new RecordNewsViewCommand(Guid.NewGuid()))).Failure());
+        Assert.True((await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id) with { Publish = true }))).IsSuccess);
+        var audited = _audit.Entries.Count;
+
+        Assert.Equal(1, (await steward.SendAsync(new RecordNewsViewCommand(id))).Ok().ViewCount);
+        Assert.Equal(1, (await steward.SendAsync(new RecordNewsViewCommand(id))).Ok().ViewCount);
+        Assert.Equal(2, (await As(_world.EmployeeA).SendAsync(new RecordNewsViewCommand(id))).Ok().ViewCount);
+
+        Assert.Equal(2, (await steward.SendAsync(new GetNewsArticleForEditQuery(id))).Ok().ViewCount);
+        Assert.Equal(audited, _audit.Entries.Count);
     }
 
     /// <summary>

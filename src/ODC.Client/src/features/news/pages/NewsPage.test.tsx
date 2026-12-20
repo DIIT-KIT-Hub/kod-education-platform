@@ -64,7 +64,7 @@ describe("NewsPage", () => {
         expect(covers).toEqual(expect.arrayContaining(["/media/c1/thumb", "/media/c2"]));
 
         expect(calls[0]?.query.get("Page")).toBe("1");
-        expect(calls[0]?.query.get("PageSize")).toBe("9");
+        expect(calls[0]?.query.get("PageSize")).toBe("12");
         expect(calls[0]?.query.has("Category")).toBe(false);
         expect(calls[0]?.query.has("IncludeDrafts")).toBe(false);
     });
@@ -127,12 +127,12 @@ describe("NewsPage", () => {
             within(tabs)
                 .getAllByRole("link")
                 .map((link) => link.textContent),
-        ).toEqual(["Усі", "Новини", "Оголошення", "Подія", "Навчання та розвиток", "Проєкти та досягнення"]);
+        ).toEqual(["Усі", "Новини", "Оголошення", "Події", "Навчання та розвиток", "Проєкти та досягнення"]);
 
-        await user.click(within(tabs).getByRole("link", { name: "Подія" }));
+        await user.click(within(tabs).getByRole("link", { name: "Події" }));
 
         await waitFor(() => expect(calls.at(-1)?.query.get("Category")).toBe("Event"));
-        expect(within(tabs).getByRole("link", { name: "Подія" })).toHaveAttribute("aria-current", "page");
+        expect(within(tabs).getByRole("link", { name: "Події" })).toHaveAttribute("aria-current", "page");
         expect(within(tabs).getByRole("link", { name: "Усі" })).not.toHaveAttribute("aria-current");
     });
 
@@ -170,17 +170,17 @@ describe("NewsPage", () => {
 
         expect(await screen.findByText("Сторінка 1")).toBeInTheDocument();
         const pages = screen.getByRole("navigation", { name: "Сторінки" });
-        expect(within(pages).getByText("1–9 з 30")).toBeInTheDocument();
+        expect(within(pages).getByText("1–12 з 30")).toBeInTheDocument();
 
         await user.click(within(pages).getByRole("link", { name: "Наступна сторінка" }));
         expect(await screen.findByText("Сторінка 2")).toBeInTheDocument();
         expect(calls.at(-1)?.query.get("Page")).toBe("2");
 
         await user.click(screen.getByRole("combobox", { name: "На сторінці" }));
-        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["9", "18", "36", "72"]);
-        await user.click(screen.getByRole("option", { name: "18" }));
+        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["12", "24", "48", "96"]);
+        await user.click(screen.getByRole("option", { name: "24" }));
 
-        await waitFor(() => expect(calls.at(-1)?.query.get("PageSize")).toBe("18"));
+        await waitFor(() => expect(calls.at(-1)?.query.get("PageSize")).toBe("24"));
         expect(calls.at(-1)?.query.get("Page")).toBe("1");
     });
 

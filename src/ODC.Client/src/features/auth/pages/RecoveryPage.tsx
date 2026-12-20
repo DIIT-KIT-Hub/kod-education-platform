@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import layout from "@/shared/styles/layout.module.css";
@@ -13,7 +13,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
-import { completeSignIn, useReturnUrl } from "@/features/auth/lib/flow";
+import { completeSignIn, flowUrl, useRememberMe, useReturnUrl } from "@/features/auth/lib/flow";
 import styles from "./auth.module.css";
 
 /**
@@ -25,6 +25,7 @@ export function RecoveryPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const returnUrl = useReturnUrl();
+    const rememberMe = useRememberMe();
 
     const schema = z.object({
         code: z
@@ -72,7 +73,12 @@ export function RecoveryPage() {
                 </Button>
             </form>
 
-            <p className={styles.note}>{t`Після входу згенеруйте нові резервні коди у профілі.`}</p>
+            <p className={styles.note}>{t`Після входу створіть нові резервні коди у профілі.`}</p>
+            <p className={styles.note}>
+                <Link className={layout.link} to={flowUrl("/account/login-2fa", returnUrl, rememberMe)}>
+                    {t`Увійти за кодом з автентифікатора`}
+                </Link>
+            </p>
         </>
     );
 }

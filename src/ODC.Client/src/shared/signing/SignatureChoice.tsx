@@ -34,6 +34,8 @@ export interface SignatureChoiceProps {
     readonly packagingError?: string | null;
     /** The chosen level (for ASiC it also decides the signature inside). */
     readonly level: SignLevel;
+    /** Whether the recommended format is marked and advised (signing files); a route has its own advice. */
+    readonly recommend?: boolean;
     /** Called with another format (the level is set to the format's default as well). */
     readonly onFormatChange: (format: SignFormat) => void;
     /** Called with another packaging. */
@@ -59,6 +61,7 @@ export function SignatureChoice({
     packaging,
     packagingError,
     level,
+    recommend = true,
     onFormatChange,
     onPackagingChange,
     onLevelChange,
@@ -71,10 +74,10 @@ export function SignatureChoice({
     return (
         <div className={layout.stack}>
             <Field
-                label={t`Виберіть, в якому форматі підписати документ`}
+                label={t`Оберіть, у якому форматі підписати документ`}
                 hint={
-                    offered.includes(recommendedFormat)
-                        ? t`Рекомендуємо підписувати документи у форматі ASIC-E. Це уніфікований формат, що підтримується в більшості країн Європи та дозволяє підписувати кілька файлів одночасно.`
+                    recommend && offered.includes(recommendedFormat)
+                        ? t`Рекомендуємо підписувати документи у форматі ASiC-E. Це уніфікований формат, що підтримується в більшості країн Європи та дозволяє підписувати кілька файлів одночасно.`
                         : undefined
                 }
             >
@@ -91,7 +94,7 @@ export function SignatureChoice({
                             .filter((info) => offered.includes(info.id))
                             .map((info) => ({
                                 value: info.id,
-                                label: info.recommended ? t`${t(info.label)} (рекомендовано)` : t(info.label),
+                                label: recommend && info.recommended ? t`${t(info.label)} (рекомендовано)` : t(info.label),
                             }))}
                     />
                 )}

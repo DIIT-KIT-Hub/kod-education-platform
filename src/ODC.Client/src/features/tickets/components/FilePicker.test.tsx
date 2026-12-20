@@ -60,7 +60,7 @@ describe("FilePicker", () => {
     it("tells what may be attached while there are no files", () => {
         renderPage(<Harness onChange={vi.fn()} />);
 
-        expect(screen.getByText("Знімки екрана, документи, архіви — до 10 файлів по 25 МБ.")).toBeInTheDocument();
+        expect(screen.getByText("Знімки екрана, документи, архіви — до 10 файлів, кожен до 25 МБ.")).toBeInTheDocument();
         expect(input()).toHaveAttribute("accept", expect.stringContaining(".pdf"));
     });
 

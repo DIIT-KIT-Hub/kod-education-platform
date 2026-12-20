@@ -48,11 +48,16 @@ export function AuditChanges({ entry, eventName }: AuditChangesProps) {
 
     return (
         <>
-            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-                {t`Зміни`} ({changes.length})
-            </Button>
+            <span className={styles.open}>
+                <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+                    {t`Зміни`} ({changes.length})
+                </Button>
+            </span>
             <Dialog open={open} onClose={() => setOpen(false)} title={t`Зміни: ${eventName}`} wide>
                 <div className={styles.changes}>
+                    {entry.action === "data.changed" && entry.details && (
+                        <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
+                    )}
                     {changes.map((change, index) => (
                         <ChangeTable key={`${change.entity}/${change.key ?? ""}/${String(index)}`} change={change} />
                     ))}
@@ -105,8 +110,8 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
                                 {name}
                                 {changed.has(name) && <span className={layout.visuallyHidden}> ({t(changedMark)})</span>}
                             </th>
-                            <td>{change.before ? <Value value={change.before[name]} /> : "—"}</td>
-                            <td>{change.after ? <Value value={change.after[name]} /> : "—"}</td>
+                            <td data-label={t`Було`}>{change.before ? <Value value={change.before[name]} /> : "—"}</td>
+                            <td data-label={t`Стало`}>{change.after ? <Value value={change.after[name]} /> : "—"}</td>
                         </tr>
                     ))}
                 </tbody>

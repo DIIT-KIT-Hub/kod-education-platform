@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Lock, Search } from "lucide-react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { Icon } from "@/shared/ui/Icon";
 import { Access } from "@/features/help/components/Manual";
+import { useManual } from "@/features/help/hooks/manualContext";
 import { findEntry, helpChapters, topicPath } from "@/features/help/lib/contents";
 import styles from "./HelpHomePage.module.css";
 
@@ -35,6 +36,7 @@ const startHere = [
  */
 export function HelpHomePage() {
     const { t } = useLingui();
+    const { has } = useManual();
     const location = useLocation();
     const openSearch = useOutletContext<HelpOutlet | undefined>()?.openSearch;
     const anchor = decodeURIComponent(location.hash.slice(1));
@@ -43,7 +45,10 @@ export function HelpHomePage() {
         return <Navigate to={topicPath(anchor)} replace />;
     }
 
-    const quick = startHere.map(findEntry).filter((entry) => entry !== undefined);
+    const quick = startHere
+        .map(findEntry)
+        .filter((entry) => entry !== undefined)
+        .filter(({ topic }) => topic.permissions.length === 0 || topic.permissions.some(has));
 
     return (
         <div className={styles.page}>
@@ -100,6 +105,11 @@ export function HelpHomePage() {
                                 {chapter.topics.map((topic) => (
                                     <li key={topic.id}>
                                         <Link to={topicPath(topic.id)}>{t(topic.title)}</Link>
+                                        {topic.permissions.length > 0 && !topic.permissions.some(has) && (
+                                            <span className={styles.locked} title={t`Потрібен дозвіл`}>
+                                                <Icon icon={Lock} size="sm" label={t`Потрібен дозвіл`} />
+                                            </span>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

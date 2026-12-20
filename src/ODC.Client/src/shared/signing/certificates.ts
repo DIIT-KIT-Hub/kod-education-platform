@@ -33,7 +33,7 @@ export function usageLabels(usage: number, keyType: KeyType | null | undefined):
     const suffix = type ? ` (${type})` : "";
     const labels: string[] = [];
     if (usage & keyUsage.digitalSignature) {
-        labels.push(i18n._(msg`ЕЦП`) + suffix);
+        labels.push(i18n._(msg`Цифровий підпис`) + suffix);
     }
 
     if (usage & keyUsage.nonRepudiation) {

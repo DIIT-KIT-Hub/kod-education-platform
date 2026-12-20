@@ -78,7 +78,7 @@ describe("HomePage", () => {
     });
 
     it.each([
-        ["2026-11-09T00:30:00Z", "Доброї ночі,"],
+        ["2026-11-09T00:30:00Z", "Доброго вечора,"],
         ["2026-11-09T06:00:00Z", "Доброго ранку,"],
         ["2026-11-09T12:00:00Z", "Доброго дня,"],
         ["2026-11-09T18:00:00Z", "Доброго вечора,"],
@@ -95,7 +95,7 @@ describe("HomePage", () => {
         mockApi("get", "/api/v1/dashboard", makeSummary({ awaiting: [], latestNews: [], awaitingMyDecision: 0 }));
         renderPage(<HomePage />, { path: "/" });
 
-        expect(await screen.findByText("Усе підписано")).toBeInTheDocument();
+        expect(await screen.findByText("Немає документів на підпис")).toBeInTheDocument();
         expect(screen.getByText("Новин поки немає")).toBeInTheDocument();
     });
 

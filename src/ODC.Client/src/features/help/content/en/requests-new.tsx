@@ -22,7 +22,7 @@ export function Content() {
                     Open <Ui>Requests</Ui> in the menu (the <Ui>Communication</Ui> section) and click <Ui>New request</Ui>.
                 </li>
                 <li>
-                    Choose <Ui>What happened?</Ui>: <Ui>Bug</Ui>, <Ui>Suggestion</Ui>, <Ui>Question</Ui>, <Ui>Access and rights</Ui> or{" "}
+                    Choose <Ui>What happened?</Ui>: <Ui>Bug</Ui>, <Ui>Suggestion</Ui>, <Ui>Question</Ui>, <Ui>Access and permissions</Ui> or{" "}
                     <Ui>Other</Ui>.
                 </li>
                 <li>

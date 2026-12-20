@@ -1,0 +1,89 @@
+/* The state of the person's taxpayer number above the steps of the signing window. */
+.strip {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-4);
+    min-height: 5rem;
+    padding: var(--ds-space-4) var(--ds-space-5);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+/* The placeholder has the height of the strip, so the steps under it do not jump when it arrives. */
+.strip[role="status"] {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--ds-space-2);
+}
+
+.strip[data-state="unconfirmed"] {
+    border-color: color-mix(in srgb, var(--ds-color-warning) 45%, transparent);
+}
+
+.strip[data-state="missing"] {
+    border-color: color-mix(in srgb, var(--ds-color-danger) 45%, transparent);
+}
+
+.icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface);
+    border: 1px solid var(--ds-color-border);
+}
+
+.body {
+    display: grid;
+    flex: 1;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1) var(--ds-space-3);
+}
+
+.name {
+    font-weight: 700;
+}
+
+.number {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.text {
+    max-width: 44rem;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.action {
+    flex: none;
+}
+
+/* Phones: the action goes under the text, the icon gives its room to it. */
+@media (max-width: 599.98px) {
+    .strip {
+        flex-wrap: wrap;
+        padding: var(--ds-space-4);
+    }
+
+    .icon {
+        display: none;
+    }
+
+    .body {
+        flex-basis: 100%;
+    }
+}

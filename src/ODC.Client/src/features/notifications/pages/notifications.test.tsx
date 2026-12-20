@@ -66,12 +66,12 @@ describe("notificationTitle", () => {
 
     it("names the new state of a request and falls back for an unknown one", () => {
         expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: "Resolved" }), i18n)).toBe(
-            "Стан звернення: Вирішено",
+            "Статус звернення: Вирішено",
         );
         expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: "constructor" }), i18n)).toBe(
-            "Стан звернення змінено",
+            "Статус звернення змінено",
         );
-        expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: null }), i18n)).toBe("Стан звернення змінено");
+        expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: null }), i18n)).toBe("Статус звернення змінено");
     });
 });
 
@@ -164,7 +164,7 @@ describe("NotificationsPage", () => {
         const all = mockApi("put", "/api/v1/notifications/read");
         const { user } = renderList([makeNotification()], 2);
 
-        const button = await screen.findByRole("button", { name: "Прочитати всі" });
+        const button = await screen.findByRole("button", { name: "Позначити всі прочитаними" });
         await waitFor(() => expect(button).toBeEnabled());
         await user.click(button);
 
@@ -175,14 +175,16 @@ describe("NotificationsPage", () => {
         renderList([makeNotification({ readAt: "2026-11-09T09:00:00Z" })], 0);
 
         await screen.findByText("Наказ № 12");
-        expect(screen.getByRole("button", { name: "Прочитати всі" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Позначити всі прочитаними" })).toBeDisabled();
     });
 
     it("deletes the read notifications only after confirmation", async () => {
         const removed = mockApi("delete", "/api/v1/notifications/read");
-        const { user } = renderList([makeNotification()]);
+        const { user } = renderList([makeNotification()], 0);
 
-        await user.click(await screen.findByRole("button", { name: "Видалити прочитані" }));
+        await screen.findByText("Документ очікує Вашого підпису");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Видалити прочитані" })).toBeEnabled());
+        await user.click(screen.getByRole("button", { name: "Видалити прочитані" }));
         const dialog = (await screen.findByRole("heading", { name: "Видалити прочитані сповіщення?" })).closest("dialog") as HTMLElement;
         await user.click(within(dialog).getByRole("button", { name: "Видалити" }));
 
@@ -193,7 +195,7 @@ describe("NotificationsPage", () => {
         mockApi("put", "/api/v1/notifications/read", () => problem(500, "error", "Сервер недоступний."));
         const { user } = renderList([makeNotification()], 1);
 
-        const button = await screen.findByRole("button", { name: "Прочитати всі" });
+        const button = await screen.findByRole("button", { name: "Позначити всі прочитаними" });
         await waitFor(() => expect(button).toBeEnabled());
         await user.click(button);
 

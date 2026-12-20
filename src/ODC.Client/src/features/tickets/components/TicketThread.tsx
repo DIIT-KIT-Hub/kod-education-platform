@@ -40,7 +40,7 @@ export function TicketThread({ messages }: TicketThreadProps) {
      */
     function note(message: TicketMessageDto): string {
         if (message.kind === "StatusChanged" && message.status) {
-            return t`Стан змінено на «${t(ticketStatusNames[message.status])}»`;
+            return t`Статус змінено на «${t(ticketStatusNames[message.status])}»`;
         }
 
         return message.body ? t`Виконавець: ${message.body}` : t`Виконавця знято`;
@@ -136,7 +136,7 @@ export function ReplyBox({ ticketId, placeholder }: ReplyBoxProps) {
             }}
         >
             <Textarea
-                aria-label={t`Повідомлення`}
+                aria-label={t({ message: "Повідомлення", context: "composer" })}
                 value={body}
                 rows={4}
                 maxLength={10_000}

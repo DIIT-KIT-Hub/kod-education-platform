@@ -70,8 +70,18 @@
     color: var(--ds-color-text-subtle);
 }
 
+/* A phone shows one card after another: an empty cover would only push the next one down. */
+@media (max-width: 479.98px) {
+    .media:has(.placeholder) {
+        display: none;
+    }
+}
+
 .cardBody {
-    display: grid;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--ds-space-3);
     padding: var(--ds-space-5);
 }
@@ -96,6 +106,7 @@
     justify-content: space-between;
     gap: var(--ds-space-3);
     flex-wrap: wrap;
+    margin-top: auto;
     padding-top: var(--ds-space-3);
     border-top: 1px solid var(--ds-color-border);
 }

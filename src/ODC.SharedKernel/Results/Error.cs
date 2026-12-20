@@ -30,7 +30,7 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     /// </summary>
     /// <param name="message">The user-facing message (a generic one when omitted).</param>
     /// <returns>The error.</returns>
-    public static Error Forbidden(string? message = null) => new("forbidden", message ?? Texts.T("Недостатньо прав для виконання дії."), ErrorType.Forbidden);
+    public static Error Forbidden(string? message = null) => new("forbidden", message ?? Texts.T("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."), ErrorType.Forbidden);
 
     /// <summary>
     /// Creates a conflict error.
@@ -50,11 +50,11 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     /// The error of a row another request wrote first (a unique key): 409 <c>duplicate</c>.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error Duplicate() => Conflict(Texts.T("Такий запис щойно додав інший запит. Оновіть сторінку та перевірте."), "duplicate");
+    public static Error Duplicate() => Conflict(Texts.T("Такий запис щойно додали. Оновіть сторінку та перевірте."), "duplicate");
 
     /// <summary>
     /// Creates an unauthorized error.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error Unauthorized() => new("unauthorized", Texts.T("Потрібна автентифікація."), ErrorType.Unauthorized);
+    public static Error Unauthorized() => new("unauthorized", Texts.T("Увійдіть, щоб продовжити."), ErrorType.Unauthorized);
 }

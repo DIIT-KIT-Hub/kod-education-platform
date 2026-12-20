@@ -45,7 +45,7 @@ export function UserMenu() {
 
     return (
         <div className={styles.user}>
-            <Link className={styles.userCard} to="/profile">
+            <Link className={styles.userCard} to="/profile" title={user.fullName}>
                 <Avatar name={user.fullName} photoId={user.photoId} decorative />
                 <span className={styles.userText}>
                     <span className={[layout.strong, layout.truncate].join(" ")}>{user.shortName}</span>

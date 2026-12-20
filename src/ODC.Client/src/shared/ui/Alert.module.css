@@ -19,6 +19,8 @@
     display: grid;
     gap: var(--ds-space-1);
     min-width: 0;
+    max-width: 80ch;
+    text-wrap: pretty;
 }
 .neutral {
     --_tone: neutral;

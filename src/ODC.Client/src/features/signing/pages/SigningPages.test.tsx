@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { captureDownloads } from "@/test/downloads";
+import { makePage, makeProfile } from "@/test/factories";
 import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
 import { makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
 import { SignFilesPage, VerifySignaturePage } from "./SigningPages";
 
@@ -43,15 +45,32 @@ function renderVerify() {
 
 describe("SignFilesPage", () => {
     it("offers the signing of local files beside what is supported and how the key stays safe", async () => {
+        mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
+        mockApi("get", "/api/v1/signing/files", { files: makePage([], { pageSize: 10 }), usedBytes: 0, quotaBytes: 1024 });
         renderPage(<SignFilesPage />, { path: "/signing" });
 
         expect(screen.getByRole("heading", { name: "Підписання файлів" })).toBeInTheDocument();
         const tabs = screen.getByRole("navigation", { name: "Інструменти підпису" });
         expect(within(tabs).getByRole("link", { name: "Підписати" })).toHaveAttribute("aria-current", "page");
         expect(within(tabs).getByRole("link", { name: "Перевірити" })).toHaveAttribute("href", "/signing/verify");
-        expect(screen.getByText("Що підтримується")).toBeInTheDocument();
-        expect(screen.getByText(/ніколи не надсилаються на сервер/)).toBeInTheDocument();
-        expect(screen.getByText("Хмарні ключі")).toBeInTheDocument();
+        const support = within(screen.getByRole("region", { name: "Що підтримується" }));
+        for (const chapter of ["Ключ", "Формат", "Рівень", "Алгоритм і надавач"]) {
+            expect(support.getByRole("heading", { name: chapter, level: 3 })).toBeInTheDocument();
+        }
+        for (const format of ["ASiC-E", "PAdES", "CAdES", "XAdES", "ASiC-S"]) {
+            expect(support.getByRole("heading", { name: format, level: 4 })).toBeInTheDocument();
+        }
+        // A file key makes an advanced signature: the page never calls it a qualified one.
+        expect(support.getByText(/За законом підпис файловим ключем — удосконалений/)).toBeInTheDocument();
+
+        const security = within(screen.getByRole("region", { name: "Безпека" }));
+        expect(security.getByText(/ніколи не надсилаються на сервер/)).toBeInTheDocument();
+        const key = security.getByRole("row", { name: /Особистий ключ/ });
+        expect(
+            within(key)
+                .getAllByRole("cell")
+                .map((cell) => cell.textContent),
+        ).toEqual(["Лише під час підпису", "Ніколи", "Ніколи"]);
         await waitFor(() => expect(signingCommands()).toContain("init"));
     });
 });

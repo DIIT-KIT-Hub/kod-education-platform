@@ -32,7 +32,7 @@
     gap: 0.15rem;
     height: 100%;
     padding: var(--ds-space-3) var(--ds-space-4);
-    border: 1.5px solid var(--ds-color-border-strong);
+    border: 1.5px solid var(--ds-color-border-field);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);
     font-weight: 700;
@@ -94,4 +94,14 @@
 }
 .option input:disabled + .label {
     opacity: 0.4;
+}
+
+@media (forced-colors: active) {
+    .option input:checked + .label {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+    .option input:checked + .label::after {
+        background: CanvasText;
+    }
 }

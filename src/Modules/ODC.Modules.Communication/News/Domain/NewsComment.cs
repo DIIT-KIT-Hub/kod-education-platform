@@ -45,7 +45,7 @@ public sealed class NewsComment : AuditableEntity
 
             if (parent.Depth >= MaxDepth)
             {
-                throw new DomainException(Texts.T("Гілка обговорення надто глибока: відповідайте вище."));
+                throw new DomainException(Texts.T("Гілка обговорення задовга. Дайте відповідь на коментар вище."));
             }
         }
 

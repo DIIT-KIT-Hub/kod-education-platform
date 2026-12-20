@@ -37,6 +37,14 @@
     background: var(--ds-color-danger-surface);
     color: var(--ds-color-danger);
 }
+.success {
+    background: var(--ds-color-success-surface);
+    color: var(--ds-color-success);
+}
+.warning {
+    background: var(--ds-color-warning-surface);
+    color: var(--ds-color-warning);
+}
 
 .dot::before {
     content: "";

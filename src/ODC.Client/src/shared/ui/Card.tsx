@@ -4,7 +4,7 @@ import styles from "./Card.module.css";
 /**
  * Card looks.
  */
-export type CardVariant = "default" | "muted" | "inverse" | "flush";
+export type CardVariant = "default" | "inverse" | "flush";
 
 /**
  * Props of {@link Card}.

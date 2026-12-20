@@ -24,10 +24,6 @@
     padding: 0;
     overflow: hidden;
 }
-.muted {
-    background: var(--ds-color-surface-2);
-    border-color: transparent;
-}
 .inverse {
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
@@ -38,8 +34,19 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: var(--ds-space-4);
+    gap: var(--ds-space-3) var(--ds-space-4);
     flex-wrap: wrap;
+}
+
+/* The title gives way before a short action falls to a line of its own. */
+.header > :first-child {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+/* The label of a button without a border ends where the content of the card does. */
+.header > :global([data-ghost]) {
+    margin-inline-end: calc(-1 * var(--ds-space-4));
 }
 
 .title {
@@ -51,6 +58,7 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
     margin-top: var(--ds-space-1);
+    text-wrap: pretty;
 }
 .inverse .subtitle {
     color: inherit;

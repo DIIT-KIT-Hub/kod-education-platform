@@ -20,6 +20,8 @@
     .row {
         grid-column: 1 / -1;
         grid-template-columns: subgrid;
+        align-items: baseline;
+        gap: 0 var(--ds-space-6); /* The gap of a subgrid is its own, not the list's. */
     }
 
     .row dt {

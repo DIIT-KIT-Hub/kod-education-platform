@@ -25,7 +25,7 @@
 
 /* A typed text leaves room for the clear button. */
 .search[data-filled] .input {
-    padding-right: 3rem;
+    padding-right: 3.25rem;
 }
 
 /* The browser's own clear button is replaced by the design system's. */

@@ -2,7 +2,8 @@ import { I18nProvider } from "@lingui/react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { createContext, use, useState, type ReactNode } from "react";
+import { createMemoryRouter, Link, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/shared/i18n/i18n";
 import { renderPage } from "@/test/render";
@@ -124,13 +125,37 @@ describe("Select", () => {
     });
 });
 
+/** The control under test, for the page of its router. */
+const Control = createContext<ReactNode>(null);
+
 /**
- * Gives a control its translations (the search field's clear button is translated).
- * @param props The control.
- * @returns The control inside the translations.
+ * The page the control stands on.
+ * @returns The control.
  */
-function Translated({ children }: { readonly children: ReactNode }) {
-    return <I18nProvider i18n={i18n}>{children}</I18nProvider>;
+function ControlPage() {
+    return use(Control);
+}
+
+/**
+ * Gives a control its translations (the search field's clear button is translated) and a router with a page that never
+ * finishes loading at `/slow`.
+ * @param props The control.
+ * @returns The control on a page of its own.
+ */
+function Routed({ children }: { readonly children: ReactNode }) {
+    const [router] = useState(() =>
+        createMemoryRouter([
+            { path: "/", Component: ControlPage },
+            { path: "/slow", loader: () => new Promise<null>(() => undefined), element: null },
+        ]),
+    );
+    return (
+        <I18nProvider i18n={i18n}>
+            <Control value={children}>
+                <RouterProvider router={router} />
+            </Control>
+        </I18nProvider>
+    );
 }
 
 describe("SearchInput", () => {
@@ -139,7 +164,7 @@ describe("SearchInput", () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         const onSearch = vi.fn();
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
+        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
 
         await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "  наказ ");
         expect(onSearch).not.toHaveBeenCalled();
@@ -151,10 +176,31 @@ describe("SearchInput", () => {
         expect(onSearch).toHaveBeenCalledExactlyOnceWith("наказ");
     });
 
+    it("does not search once the person has chosen a page: a late search would bring them back", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const onSearch = vi.fn();
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        render(
+            <>
+                <SearchInput value="" onSearch={onSearch} placeholder="Пошук" />
+                <Link to="/slow">Наказ</Link>
+            </>,
+            { wrapper: Routed },
+        );
+
+        await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "на");
+        await user.click(screen.getByRole("link", { name: "Наказ" }));
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(onSearch).not.toHaveBeenCalled();
+    });
+
     it("searches at once on Enter", async () => {
         const onSearch = vi.fn();
         const user = userEvent.setup();
-        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
+        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
 
         await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "акт{Enter}");
 
@@ -164,7 +210,7 @@ describe("SearchInput", () => {
     it("does not search again for the value it already shows and follows a new value from outside", () => {
         vi.useFakeTimers();
         const onSearch = vi.fn();
-        const { rerender } = render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
+        const { rerender } = render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
 
         act(() => {
             vi.advanceTimersByTime(1000);
@@ -182,7 +228,7 @@ describe("SearchInput", () => {
     it("clears the text with its own button or Escape and searches for everything at once", async () => {
         const onSearch = vi.fn();
         const user = userEvent.setup();
-        render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
+        render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
         const field = screen.getByRole("searchbox", { name: "Пошук" });
 
         await user.click(screen.getByRole("button", { name: "Очистити пошук" }));

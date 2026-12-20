@@ -276,9 +276,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     {
         PdfCheck.Changed when part == PdfPart.Signers => Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис.")),
         PdfCheck.Changed when part == PdfPart.ValidationData => Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз.")),
-        PdfCheck.Changed => Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис.")),
-        PdfCheck.Malformed => Refused("signature_unreadable", Texts.T("Не вдалося прочитати структуру PDF: таблиця перехресних посилань не відповідає його об'єктам.")),
-        PdfCheck.TooComplex => Refused("signature_unreadable", Texts.T("PDF надто складний для перевірки на сервері: вкладеність, кількість об'єктів, обсяг стиснених даних або час перевірки перевищують межі.")),
+        PdfCheck.Changed => Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис. Підпишіть останню версію ще раз.")),
+        PdfCheck.Malformed => Refused("signature_unreadable", Texts.T("Не вдалося прочитати структуру PDF: файл пошкоджений. Збережіть документ як новий PDF і спробуйте ще раз.")),
+        PdfCheck.TooComplex => Refused("signature_unreadable", Texts.T("PDF надто складний для перевірки на сервері: у ньому забагато об'єктів, рівнів вкладення або стиснених даних. Збережіть документ як новий PDF і спробуйте ще раз.")),
         PdfCheck.Busy => new Error(BusyCode, Texts.T("Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину."), ErrorType.Unavailable),
         _ => null,
     };
@@ -668,7 +668,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         if (signer is null)
         {
-            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
+            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписанта."));
         }
 
         if (read.Binding is not { } binding)
@@ -710,7 +710,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         var signer = single.SignerInfos[0];
         if (signer.Certificate is not { } certificate)
         {
-            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
+            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписанта."));
         }
 
         var attributes = signer.SignedAttributes.Cast<CryptographicAttributeObject>().ToList();
@@ -1037,7 +1037,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// The refusal of a file that is not a signature the server can read.
     /// </summary>
     /// <returns>The error.</returns>
-    private static Error Unreadable() => Refused("signature_unreadable", Texts.T("Не вдалося прочитати файл підпису."));
+    private static Error Unreadable() => Refused("signature_unreadable", Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."));
 
     /// <summary>
     /// The refusal of a signature made for other bytes.
@@ -1055,19 +1055,19 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// The refusal of a revoked certificate.
     /// </summary>
     /// <returns>The error.</returns>
-    private static Error Revoked() => Refused("certificate_revoked", Texts.T("Сертифікат ключа скасовано або блоковано."));
+    private static Error Revoked() => Refused("certificate_revoked", Texts.T("Сертифікат ключа скасовано або блоковано. Отримайте новий ключ у свого надавача."));
 
     /// <summary>
     /// The refusal of a certificate whose status is unknown.
     /// </summary>
     /// <returns>The error.</returns>
-    private static Error StatusUnknown() => Refused("certificate_status_unknown", Texts.T("Не вдалося перевірити статус сертифіката в центрі сертифікації. Спробуйте пізніше."));
+    private static Error StatusUnknown() => Refused("certificate_status_unknown", Texts.T("Не вдалося перевірити статус сертифіката в його надавача. Спробуйте пізніше."));
 
     /// <summary>
     /// The refusal of a certificate of no provider of the trust list.
     /// </summary>
     /// <returns>The error.</returns>
-    private static Error Untrusted() => Refused("certificate_untrusted", Texts.T("Сертифікат видано не кваліфікованим надавачем довірчих послуг зі списку довіри."));
+    private static Error Untrusted() => Refused("certificate_untrusted", Texts.T("Сертифікат видав надавач, якого немає в Довірчому списку. Підпишіть ключем кваліфікованого надавача електронних довірчих послуг."));
 
     /// <summary>
     /// A refusal.
@@ -1230,7 +1230,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private Error? CheckDocumentTimeStamp(byte[] pdf, PdfByteRange range, NationalSignaturePriority priority)
     {
         var broken = Refused("signature_timestamp", Texts.T("Позначка часу документа пошкоджена або не відповідає файлу."));
-        var untrusted = Refused("signature_timestamp_untrusted", Texts.T("Позначку часу документа видав не довірений надавач позначок часу."));
+        var untrusted = Refused("signature_timestamp_untrusted", Texts.T("Позначку часу документа видав надавач, якого немає в Довірчому списку."));
         if (ContentsOf(pdf, range) is not { } token || TimeStampTokens.IsNational(token) is not { } isNational)
         {
             return broken;
@@ -1327,7 +1327,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         if (signedAt < described.ValidFrom || signedAt > described.ValidTo)
         {
-            return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним."));
+            return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним. Підпишіть ключем із чинним сертифікатом."));
         }
 
         // The library verifies an ASiC container of the national algorithms as a whole: the signature inside (CAdES or

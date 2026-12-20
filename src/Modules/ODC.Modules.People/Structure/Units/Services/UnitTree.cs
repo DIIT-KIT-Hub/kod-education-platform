@@ -122,7 +122,7 @@ internal static class UnitTree
 
         if (unit.ParentId is null && !type.IsOrganization)
         {
-            return Error.Validation(Texts.T("Верхній рівень структури займають лише організації. Оберіть батьківський підрозділ або тип, позначений як організація (тип «{0}» ним не є).", Texts.T(type.Name)));
+            return Error.Validation(Texts.T("Верхній рівень структури займають лише організації. Оберіть батьківський підрозділ або тип, позначений як організація (тип «{0}» таким не є).", Texts.T(type.Name)));
         }
 
         return null;

@@ -8,8 +8,9 @@ export function Content() {
     return (
         <>
             <p>
-                ODC applies a <strong>qualified electronic signature (QES)</strong> using IIT's official “CSK User” library — the same one
-                used by the Diia portal (ID.GOV.UA). The signature has the same legal force as a handwritten one.
+                ODC applies an <strong>electronic signature based on a qualified certificate</strong> using IIT's official “CSK User”
+                library — the same one used by the Diia portal (ID.GOV.UA). The page about keys explains how a signature made with a file
+                key differs from a qualified one (QES).
             </p>
             <ul>
                 <li>
@@ -70,8 +71,8 @@ export function Content() {
                     to your account only if the key's certificate carries exactly that number. Only then is the document itself signed.
                 </li>
                 <li>
-                    This happens once: the profile then shows <Ui>Confirmed by a signature</Ui>. If the taxpayer ID on the card is changed,
-                    it must be confirmed again — the signing window does it at the next signature.
+                    This happens once: the profile then shows <Ui>Confirmed</Ui>. If the taxpayer ID on the card is changed, it must be
+                    confirmed again — the signing window does it at the next signature.
                 </li>
                 <li>One taxpayer ID can be confirmed in one account of the cabinet only: one person signs from one account.</li>
             </ul>

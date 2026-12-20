@@ -418,7 +418,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     public async Task A_signature_the_server_refuses_is_neither_stored_nor_counted()
     {
         var id = await CreateAsync(submit: true, signers: [World.SignerA]);
-        World.Verifier.Refusal = Error.Validation("Сертифікат видано не кваліфікованим надавачем довірчих послуг зі списку довіри.", "certificate_untrusted");
+        World.Verifier.Refusal = Error.Validation("Сертифікат видав надавач, якого немає в Довірчому списку. Підпишіть ключем кваліфікованого надавача електронних довірчих послуг.", "certificate_untrusted");
 
         var result = await SignAsync(World.SignerA, id);
 

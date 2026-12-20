@@ -24,7 +24,7 @@ export function Content() {
                 <li>
                     <strong>Awaiting my signature</strong> — up to 5 documents where it is currently your turn to sign, shown as “No. number
                     · type · author”. Click a document to open it, or <Ui>All</Ui> to see the full list. If the queue is empty, you will see
-                    “All signed” — “No new documents to sign.”
+                    “No documents to sign” — “When it is your turn, the document will appear here.”
                 </li>
                 <li>
                     <strong>News</strong> — the three latest posts (pinned ones first), with category and date. <Ui>All</Ui> opens the news

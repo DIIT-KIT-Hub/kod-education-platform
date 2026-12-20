@@ -46,7 +46,7 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.
             const code = notification.code;
             const status = code && Object.hasOwn(ticketStatusNames, code) ? ticketStatusNames[code as TicketStatus] : undefined;
-            return status ? i18n._(msg`Стан звернення: ${i18n._(status)}`) : i18n._(msg`Стан звернення змінено`);
+            return status ? i18n._(msg`Статус звернення: ${i18n._(status)}`) : i18n._(msg`Статус звернення змінено`);
         }
         default:
             return i18n._(titles[notification.kind]);

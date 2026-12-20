@@ -6,6 +6,7 @@ import { SignatureReport } from "@/shared/signing/SignatureReport";
 import type { ProtocolInput } from "@/shared/signing/signatureRows";
 import { DownloadButton } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
+import styles from "./VerifyPanel.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -134,9 +135,11 @@ export function VerifyPanel() {
                     </>
                 )}
             </div>
-            <Button icon={BadgeCheck} block busy={busy} disabled={files.length === 0} onClick={() => void verify()}>
-                {t`Перевірити`}
-            </Button>
+            <div className={styles.submit}>
+                <Button icon={BadgeCheck} busy={busy} disabled={files.length === 0} onClick={() => void verify()}>
+                    {t`Перевірити`}
+                </Button>
+            </div>
         </div>
     );
 }

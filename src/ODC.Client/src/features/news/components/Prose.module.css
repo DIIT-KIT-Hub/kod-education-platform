@@ -19,6 +19,10 @@
     margin-top: 1.4em;
 }
 
+.prose > :first-child {
+    margin-top: 0;
+}
+
 .prose a {
     font-weight: 650;
 }

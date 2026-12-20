@@ -1,3 +1,8 @@
+/* The label starts where the text above it does. */
+.open {
+    margin-inline-start: calc(-1 * var(--ds-space-4));
+}
+
 .changes {
     display: grid;
     gap: var(--ds-space-6);
@@ -17,7 +22,7 @@
 
 .key {
     font-family: var(--ds-font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--ds-fs-xs);
     color: var(--ds-color-text-muted);
     overflow-wrap: anywhere;
 }
@@ -25,7 +30,7 @@
 .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: var(--ds-fs-sm);
     table-layout: fixed;
 }
 
@@ -49,11 +54,11 @@
     letter-spacing: normal;
     background: none;
     font-family: var(--ds-font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--ds-fs-xs);
     font-weight: 500;
 }
 
-.changed {
+.table tbody tr.changed > * {
     background: var(--ds-color-warning-surface);
 }
 
@@ -66,7 +71,41 @@
     font-style: italic;
 }
 
+/* A phone: the two values of a property stand under its name, each with its own label. */
+@media (max-width: 479.98px) {
+    .table,
+    .table tbody,
+    .table tr,
+    .table tbody th,
+    .table td {
+        display: block;
+        width: 100%;
+    }
+
+    .table thead {
+        display: none;
+    }
+
+    .table tr {
+        border-bottom: 1px solid var(--ds-color-border);
+    }
+
+    .table tbody th,
+    .table td {
+        border-bottom: 0;
+    }
+
+    .table td::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--ds-color-text-muted);
+        font-size: var(--ds-fs-xs);
+        font-weight: 600;
+    }
+}
+
 .note {
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--ds-color-text-muted);
 }

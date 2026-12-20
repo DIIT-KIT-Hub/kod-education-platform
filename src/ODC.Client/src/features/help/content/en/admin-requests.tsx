@@ -20,10 +20,10 @@ export function Content() {
             <ul>
                 <li>
                     The <Ui>All requests</Ui> / <Ui>Open</Ui> / <Ui>Assigned to me</Ui> filter, search by number, subject or author, state
-                    and category filters; the <Ui>Priority</Ui>, <Ui>State</Ui> and <Ui>Updated</Ui> headers sort the list.
+                    and category filters; the <Ui>Priority</Ui>, <Ui>Status</Ui> and <Ui>Updated</Ui> headers sort the list.
                 </li>
                 <li>
-                    The <Ui>Awaiting answer</Ui> mark next to the number means the author wrote last — it is your turn.
+                    The <Ui>Awaiting reply</Ui> mark next to the number means the author wrote last — it is your turn.
                 </li>
             </ul>
             <p>
@@ -31,13 +31,13 @@ export function Content() {
             </p>
             <ul>
                 <li>
-                    <Ui>State</Ui>: <Ui>New</Ui>, <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui>, <Ui>Resolved</Ui>, <Ui>Closed</Ui>.
-                    The author is notified about every change. A closed request can be opened again by changing its state.
+                    <Ui>Status</Ui>: <Ui>New</Ui>, <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui>, <Ui>Resolved</Ui>, <Ui>Closed</Ui>
+                    . The author is notified about every change. A closed request can be opened again by changing its state.
                 </li>
                 <li>
                     <Ui>Handler</Ui> — who takes care of the request (only people with the “Handling requests” permission); the{" "}
-                    <Ui>Take it</Ui> button assigns you. Your first answer in a new request moves it to <Ui>In progress</Ui> and assigns you
-                    when nobody has it yet. From then on only the handler gets the author's answers.
+                    <Ui>Assign to me</Ui> button assigns you. Your first answer in a new request moves it to <Ui>In progress</Ui> and
+                    assigns you when nobody has it yet. From then on only the handler gets the author's answers.
                 </li>
                 <li>
                     <Ui>Category</Ui> and <Ui>Priority</Ui> — correct them if the author chose inaccurately.

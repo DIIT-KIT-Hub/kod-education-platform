@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -19,7 +20,8 @@ namespace ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 /// <param name="desk">The shared news rules.</param>
 /// <param name="media">The image library.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsService desk, MediaLibrary media, IAuditLogger audit) : IRequestHandler<DeleteNewsArticleCommand, Result>
+/// <param name="domainEvents">Tells that the article is gone.</param>
+internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsService desk, MediaLibrary media, IAuditLogger audit, DomainEvents domainEvents) : IRequestHandler<DeleteNewsArticleCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(DeleteNewsArticleCommand request, CancellationToken cancellationToken)
@@ -42,6 +44,7 @@ internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsSer
         }
 
         db.NewsArticles.Remove(article);
+        domainEvents.Raise(new ItemDeleted(article.Id));
         audit.Add(AuditActions.NewsDeleted, nameof(NewsArticle), article.Id.ToString(), $"Видалено «{article.Title}»");
         await db.SaveChangesAsync(cancellationToken);
         await media.SaveChangesAsync(cancellationToken);

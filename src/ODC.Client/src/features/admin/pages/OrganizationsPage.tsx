@@ -2,8 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
 import type { OrganizationListItemDto } from "@/shared/api/schema";
-import { formatDate, formatDateTime, formatNumber } from "@/shared/i18n/format";
+import { formatDate, formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
+import styles from "./admin.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
@@ -32,15 +33,17 @@ export function OrganizationsPage() {
             title: t`Організація`,
             primary: true,
             render: (organization) => (
-                <GridPrimary to={`/admin/organizations/${organization.code}`} secondary={organization.shortName}>
+                <GridPrimary
+                    to={`/admin/organizations/${organization.code}`}
+                    secondary={[organization.shortName, organization.code].filter(Boolean).join(" · ")}
+                >
                     {organization.name}
                 </GridPrimary>
             ),
         },
-        { key: "code", title: t`Код`, render: (organization) => organization.code },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (organization) => (
                 <OrganizationStateBadge state={organization.state} isCurrent={organization.isCurrent} step={organization.creationStep} />
             ),
@@ -48,24 +51,16 @@ export function OrganizationsPage() {
         {
             key: "database",
             title: t`База даних`,
-            render: (organization) => (
-                <span className={layout.stackSm}>
-                    <span>{organization.databaseName}</span>
-                    <span className={[layout.textSm, layout.muted].join(" ")}>
-                        {organization.ownRoles ? t`Власні ролі PostgreSQL` : t`Обліковий запис майстер-бази`}
-                        {organization.migratedAt && ` · ${t`оновлено ${formatDateTime(organization.migratedAt)}`}`}
-                    </span>
-                </span>
-            ),
+            render: (organization) => organization.databaseName,
         },
-        { key: "members", title: t`Працівників`, numeric: true, render: (organization) => formatNumber(organization.memberCount) },
+        { key: "members", title: t`Працівники`, end: true, render: (organization) => formatNumber(organization.memberCount) },
         { key: "created", title: t`Створено`, nowrap: true, render: (organization) => formatDate(organization.createdAt) },
         {
             key: "actions",
             title: t`Дії`,
             actions: true,
             render: (organization) => (
-                <span className={layout.cluster}>
+                <span className={styles.rowActions}>
                     <OrganizationActionButtons organization={organization} actions={actions} />
                 </span>
             ),
@@ -79,7 +74,7 @@ export function OrganizationsPage() {
                 subtitle={t`Кожна організація має власну базу даних, ролі PostgreSQL і ключ шифрування файлів. Відкрийте організацію, щоб побачити її людей, адміністраторів, дані й останні події.`}
                 breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Організації` }]}
                 actions={
-                    <ButtonLink to="/admin/units/new" icon={Plus}>
+                    <ButtonLink to="/admin/units/new?top=true" icon={Plus}>
                         {t`Нова організація`}
                     </ButtonLink>
                 }
@@ -87,8 +82,8 @@ export function OrganizationsPage() {
 
             <div className={layout.stackLg}>
                 {organizations.data && (
-                    <div className={layout.colsStats}>
-                        <StatCard icon={Building2} label={t`Організацій`} value={formatNumber(items.length)} inverse />
+                    <div className={[layout.colsStats, styles.totals].join(" ")}>
+                        <StatCard icon={Building2} label={t`Організації`} value={formatNumber(items.length)} inverse />
                         <StatCard
                             icon={CirclePlay}
                             label={t`Працюють`}
@@ -101,7 +96,7 @@ export function OrganizationsPage() {
                         />
                         <StatCard
                             icon={Users}
-                            label={t`Працівників разом`}
+                            label={t`Усього працівників`}
                             value={formatNumber(items.reduce((sum, o) => sum + o.memberCount, 0))}
                         />
                     </div>

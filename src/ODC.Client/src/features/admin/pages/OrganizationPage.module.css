@@ -5,6 +5,18 @@
     align-items: start;
 }
 
+/* The terms of both halves are as wide, so the values line up when one stands under the other. */
+.pair dt {
+    min-width: 11rem;
+}
+
+/* Nine figures: whole rows of three. */
+@media (min-width: 768px) {
+    .figures.figures {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 /* Cards of one row keep the same height. */
 .pair.even {
     align-items: stretch;

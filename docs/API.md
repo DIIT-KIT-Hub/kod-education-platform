@@ -81,6 +81,7 @@
 | `/news/organizations` | `GET` |
 | `/news/{id}` | `GET`, `PUT`, `DELETE` |
 | `/news/{id}/cover` | `PUT` |
+| `/news/{id}/views` | `POST` |
 | `/news/{slug}` | `GET` |
 
 ## Обговорення новин

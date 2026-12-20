@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { House, Lock, RotateCw, TriangleAlert } from "lucide-react";
+import { House, LifeBuoy, Lock, RotateCw, TriangleAlert } from "lucide-react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -23,10 +23,13 @@ export function RouteError() {
                     <EmptyState
                         icon={Lock}
                         title={t`У Вас немає доступу до цього розділу`}
-                        text={t`Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора.`}
+                        text={t`Якщо він потрібен для роботи, створіть звернення — його розгляне служба підтримки кабінету.`}
                     >
                         <ButtonLink to="/" icon={House}>
                             {t`На головну`}
+                        </ButtonLink>
+                        <ButtonLink to="/requests/new" variant="secondary" icon={LifeBuoy}>
+                            {t`Створити звернення`}
                         </ButtonLink>
                     </EmptyState>
                 </Card>

@@ -63,7 +63,7 @@ export function TicketsAdminPage() {
                 </span>
             ),
         },
-        { key: "status", title: t`Стан`, sortKey: "status", render: (ticket) => <TicketStatusBadge status={ticket.status} /> },
+        { key: "status", title: t`Статус`, sortKey: "status", render: (ticket) => <TicketStatusBadge status={ticket.status} /> },
         {
             key: "assignee",
             title: t`Виконавець`,
@@ -82,7 +82,7 @@ export function TicketsAdminPage() {
         <>
             <PageHeader
                 title={t`Звернення`}
-                subtitle={t`Помилки, пропозиції та запитання користувачів: відповідайте, призначайте виконавців і змінюйте стан.`}
+                subtitle={t`Помилки, пропозиції та запитання користувачів: відповідайте, призначайте виконавців і змінюйте статус.`}
                 breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Звернення` }]}
             />
 
@@ -108,11 +108,11 @@ export function TicketsAdminPage() {
                 <div className={styles.filter}>
                     <Select
                         compact
-                        aria-label={t`Стан`}
+                        aria-label={t`Статус`}
                         value={filters.status ?? ""}
                         onChange={(value) => setFilter("status", value)}
                         options={[
-                            { value: "", label: t`Усі стани` },
+                            { value: "", label: t`Усі статуси` },
                             ...Object.entries(ticketStatusNames).map(([value, name]) => ({ value, label: t(name) })),
                         ]}
                     />

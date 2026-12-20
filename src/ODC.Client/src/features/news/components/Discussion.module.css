@@ -1,7 +1,7 @@
 .discussion {
     display: grid;
     gap: var(--ds-space-5);
-    scroll-margin-top: 5rem;
+    scroll-margin-top: 0.5rem;
 }
 
 .header {
@@ -61,7 +61,7 @@
     gap: var(--ds-space-3);
     border-radius: var(--ds-radius-md);
     animation: var(--ds-anim-fade-up-fast);
-    scroll-margin-top: 6rem;
+    scroll-margin-top: 1.5rem;
 }
 
 /* The comment a link points to (a reply notification). */
@@ -272,7 +272,7 @@
     gap: var(--ds-space-2);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767.98px) {
     .comment {
         gap: var(--ds-space-2);
     }

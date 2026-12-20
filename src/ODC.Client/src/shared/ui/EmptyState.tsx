@@ -11,6 +11,8 @@ export interface EmptyStateProps {
     readonly icon: LucideIcon;
     /** The title. */
     readonly title: ReactNode;
+    /** Whether the state is the whole page: its title is then the page's heading. */
+    readonly page?: boolean;
     /** An explanation. */
     readonly text?: ReactNode;
     /** Actions. */
@@ -22,13 +24,13 @@ export interface EmptyStateProps {
  * @param props The props.
  * @returns The placeholder.
  */
-export function EmptyState({ icon, title, text, children }: EmptyStateProps) {
+export function EmptyState({ icon, title, page = false, text, children }: EmptyStateProps) {
     return (
         <div className={styles.empty}>
             <div className={styles.icon}>
                 <Icon icon={icon} size="lg" />
             </div>
-            <p className={styles.title}>{title}</p>
+            {page ? <h1 className={styles.title}>{title}</h1> : <p className={styles.title}>{title}</p>}
             {text && <p className={styles.text}>{text}</p>}
             {children && <div className={styles.actions}>{children}</div>}
         </div>

@@ -119,7 +119,7 @@ export function OrganizationPage() {
                         />
                     </span>
                 }
-                breadcrumbs={[...breadcrumbs, { text: organization.shortName ?? organization.name }]}
+                breadcrumbs={[...breadcrumbs, { text: organization.name }]}
                 actions={
                     <>
                         {open && (
@@ -248,22 +248,20 @@ function KeyFigures({ organization }: PartProps) {
     const at = (path: string) =>
         organization.state === "Active" && organization.storage.isCurrent ? `/o/${organization.code}${path}` : undefined;
     return (
-        <div className={layout.colsStats}>
-            <StatCard
-                icon={Users}
-                label={t`Працівників`}
-                value={formatNumber(organization.memberCount)}
-                href={at("/admin/users")}
-                inverse
-            />
+        <div className={[layout.colsStats, styles.figures].join(" ")}>
+            <StatCard icon={Users} label={t`Працівники`} value={formatNumber(organization.memberCount)} href={at("/admin/users")} inverse />
             <StatCard icon={UserCheck} label={t`Входили за 30 днів`} value={content ? formatNumber(content.activeLast30Days) : "—"} />
-            <StatCard icon={UsersRound} label={t`Гостей з інших організацій`} value={formatNumber(organization.guestCount)} />
-            <StatCard icon={UserRoundX} label={t`Не активували запис`} value={content ? formatNumber(content.awaitingActivation) : "—"} />
-            <StatCard icon={FileText} label={t`Документів`} value={content ? formatNumber(content.documents) : "—"} />
-            <StatCard icon={Network} label={t`Підрозділів`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
-            <StatCard icon={Newspaper} label={t`Новин`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
-            <StatCard icon={MessagesSquare} label={t`Чатів`} value={content ? formatNumber(content.chats) : "—"} />
-            <StatCard icon={FileSignature} label={t`Підписаних файлів`} value={content ? formatNumber(content.signedFiles) : "—"} />
+            <StatCard icon={UsersRound} label={t`Гості з інших організацій`} value={formatNumber(organization.guestCount)} />
+            <StatCard
+                icon={UserRoundX}
+                label={t`Не активували обліковий запис`}
+                value={content ? formatNumber(content.awaitingActivation) : "—"}
+            />
+            <StatCard icon={FileText} label={t`Документи`} value={content ? formatNumber(content.documents) : "—"} />
+            <StatCard icon={Network} label={t`Підрозділи`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
+            <StatCard icon={Newspaper} label={t`Новини`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
+            <StatCard icon={MessagesSquare} label={t`Чати`} value={content ? formatNumber(content.chats) : "—"} />
+            <StatCard icon={FileSignature} label={t`Підписані файли`} value={content ? formatNumber(content.signedFiles) : "—"} />
         </div>
     );
 }
@@ -307,7 +305,7 @@ function PeopleCard({ organization }: PartProps) {
                     "—"
                 ),
         },
-        { key: "status", title: t`Стан`, render: (person) => <PersonStatus person={person} /> },
+        { key: "status", title: t`Статус`, render: (person) => <PersonStatus person={person} /> },
         {
             key: "signIn",
             title: t`Останній вхід`,
@@ -342,7 +340,7 @@ function PeopleCard({ organization }: PartProps) {
                     <SearchInput
                         value={list.search ?? ""}
                         onSearch={(value) => setFilter("search", value)}
-                        placeholder={t`Пошук за ім'ям, поштою або посадою`}
+                        placeholder={t`Ім'я, пошта або посада`}
                     />
                 </div>
                 <DataGrid
@@ -393,7 +391,7 @@ function AdministratorsCard({ organization }: PartProps) {
             {organization.administrators.length === 0 ? (
                 <p className={[layout.textSm, layout.muted].join(" ")}>
                     {organization.content
-                        ? t`В організації немає власного адміністратора: нею керують адміністратори платформи.`
+                        ? t`В організації немає власного адміністратора: нею керують адміністратори всіх організацій.`
                         : t`Список з'явиться, коли база організації буде доступна.`}
                 </p>
             ) : (
@@ -421,7 +419,7 @@ function DocumentsCard({ organization }: PartProps) {
     const { t, i18n } = useLingui();
     const byStatus = organization.content?.documentsByStatus ?? {};
     return (
-        <Card title={t`Документи за станом`}>
+        <Card title={t`Документи за статусом`}>
             <DescriptionList
                 items={documentStates.map(
                     (state) =>
@@ -463,12 +461,13 @@ function EventsCard({ organization }: PartProps) {
                                 key={event.id}
                                 start={<Avatar name={event.userName ?? t`Система`} photoId={event.userPhotoId} size="sm" decorative />}
                                 title={name ? t(name) : event.action}
-                                meta={[event.userName, event.details].filter(Boolean).join(" · ")}
-                                end={
-                                    <span className={[layout.textSm, layout.muted].join(" ")} title={formatDateTime(event.occurredAt)}>
-                                        {formatDate(event.occurredAt)}
-                                    </span>
-                                }
+                                meta={[
+                                    formatDateTime(event.occurredAt),
+                                    event.userName,
+                                    event.action === "data.changed" ? null : event.details,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                             />
                         );
                     })}
@@ -494,7 +493,7 @@ function StorageCard({ organization }: PartProps) {
                     items={[
                         [t`База даних`, storage.databaseName],
                         [t`Розмір бази`, storage.databaseSize === null ? "—" : formatFileSize(storage.databaseSize)],
-                        [t`Ролі PostgreSQL`, storage.ownRoles ? t`Власні (власник і застосунок)` : t`Обліковий запис майстер-бази`],
+                        [t`Ролі PostgreSQL`, storage.ownRoles ? t`Власні (власник і застосунок)` : t`Обліковий запис головної бази`],
                         [
                             t`Схема`,
                             <span className={layout.stackSm}>

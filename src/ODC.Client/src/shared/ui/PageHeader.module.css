@@ -11,6 +11,7 @@
 /* The column never grows past the header: a long unbroken title (a request subject) wraps instead of widening the page. */
 .text {
     display: grid;
+    flex: 1 1 24rem; /* Narrower than a long subtitle, so the actions stay beside it. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
     min-width: 0;
@@ -22,6 +23,7 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-lg);
     max-width: 70ch;
+    text-wrap: pretty;
 }
 .actions {
     display: flex;
@@ -29,12 +31,23 @@
     flex-wrap: wrap;
 }
 
+@media (max-width: 479.98px) {
+    .actions {
+        gap: var(--ds-space-2);
+        width: 100%;
+    }
+    :where(.actions > *) {
+        flex: 1 1 auto;
+        padding-inline: var(--ds-space-4);
+    }
+}
+
 .breadcrumbs {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--ds-space-1) var(--ds-space-2);
-    margin: 0 0 var(--ds-space-2);
+    gap: 0 var(--ds-space-2);
+    margin: 0 0 var(--ds-space-1);
     padding: 0;
     list-style: none;
     font-size: var(--ds-fs-sm);
@@ -46,11 +59,14 @@
     align-items: center;
     gap: var(--ds-space-2);
 }
-.breadcrumbs li + li::before {
-    content: "/";
-    color: var(--ds-color-border-strong);
+/* After a crumb, not before the next one: a wrapped line never begins with a slash. */
+.breadcrumbs li:not(:last-child)::after {
+    content: "/" / "";
+    color: var(--ds-color-text-subtle);
 }
 .breadcrumbs a {
+    /* A target of at least 24 px (WCAG 2.2, 2.5.8). */
+    padding-block: 0.125rem;
     text-decoration: none;
     font-weight: 600;
 }

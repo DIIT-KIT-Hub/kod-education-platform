@@ -112,14 +112,14 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
                     <div className={styles.keyRow}>
                         <code className={styles.key}>{key.data.formattedKey}</code>
                         <CopyButton value={key.data.sharedKey} variant="ghost" size="sm">
-                            {t`Копіювати`}
+                            {t`Скопіювати`}
                         </CopyButton>
                     </div>
                 )}
             </div>
 
             <form className={styles.form} noValidate onSubmit={submit}>
-                <Field label={t`Код з застосунку`} error={formState.errors.code?.message}>
+                <Field label={t`Код із застосунку`} error={formState.errors.code?.message}>
                     {(ids) => (
                         <Controller
                             control={control}
@@ -144,7 +144,7 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
                     )}
                 </Field>
                 <Button type="submit" size="lg" block icon={ShieldCheck} busy={formState.isSubmitting}>
-                    {t`Підтвердити та увійти`}
+                    {t`Підтвердити й увійти`}
                 </Button>
             </form>
         </>

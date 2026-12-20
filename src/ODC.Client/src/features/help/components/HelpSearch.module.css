@@ -49,21 +49,35 @@
     display: none;
 }
 
-.label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
 .key {
     padding: 0.1rem 0.4rem;
     border: 1px solid var(--ds-color-border);
     border-radius: var(--ds-radius-sm);
     font-family: var(--ds-font-mono);
     font-size: var(--ds-fs-xs);
+}
+
+/* A touch screen has no Escape: a cross closes the search there. */
+.close {
+    display: none;
+    flex: none;
+    place-items: center;
+    width: var(--ds-control-height-sm);
+    height: var(--ds-control-height-sm);
+    border: 0;
+    border-radius: var(--ds-radius-pill);
+    background: transparent;
+    color: var(--ds-color-text);
+}
+
+@media (pointer: coarse) {
+    .key {
+        display: none;
+    }
+
+    .close {
+        display: grid;
+    }
 }
 
 .results {

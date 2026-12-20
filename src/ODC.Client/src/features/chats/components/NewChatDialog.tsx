@@ -74,7 +74,7 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
             description={t`Оберіть одну людину для особистого чату або кількох — для групового.`}
             actions={
                 <>
-                    <Button variant="ghost" onClick={close}>
+                    <Button variant="secondary" onClick={close}>
                         {t`Скасувати`}
                     </Button>
                     <Button busy={busy} disabled={people.length === 0} onClick={() => void start()}>

@@ -99,20 +99,23 @@ function UnitView({ unit }: { readonly unit: UnitDetailsDto }) {
 
             <div className={layout.stackLg}>
                 {unit.children.length > 0 && (
-                    <section className={[styles.units, layout.stagger].join(" ")} aria-label={t`Вкладені підрозділи`}>
-                        {unit.children.map((child) => (
-                            <Link key={child.id} className={styles.unit} to={`/structure/${child.id}`}>
-                                <span className={styles.tile}>
-                                    <Icon icon={unitTypeIcon(child.type.icon)} />
-                                </span>
-                                <span className={styles.unitBody}>
-                                    <span className={styles.unitName}>{child.name}</span>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {child.type.name} · {t`працівників: ${child.staffCount}`}
+                    <section>
+                        <h2 className={styles.sectionTitle}>{t`Вкладені підрозділи`}</h2>
+                        <div className={[styles.units, layout.stagger].join(" ")}>
+                            {unit.children.map((child) => (
+                                <Link key={child.id} className={styles.unit} to={`/structure/${child.id}`}>
+                                    <span className={styles.tile}>
+                                        <Icon icon={unitTypeIcon(child.type.icon)} />
                                     </span>
-                                </span>
-                            </Link>
-                        ))}
+                                    <span className={styles.unitBody}>
+                                        <span className={styles.unitName}>{child.name}</span>
+                                        <span className={[layout.textSm, layout.muted].join(" ")}>
+                                            {child.type.name} · {t`працівників: ${child.staffCount}`}
+                                        </span>
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
                     </section>
                 )}
 
@@ -162,7 +165,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
         },
         {
             key: "email",
-            title: t`E-mail`,
+            title: t`Електронна пошта`,
             render: (item) => (
                 <a className={layout.link} href={`mailto:${item.email}`}>
                     {item.email}

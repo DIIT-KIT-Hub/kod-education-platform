@@ -12,7 +12,7 @@ export function Content() {
                     Choose the signing order: <Ui>Sequential</Ui> (one after another, the default) or <Ui>Parallel</Ui> (in any order).
                 </li>
                 <li>
-                    In the <Ui>Find an employee</Ui> box, start typing a last name, first name or email (at least 2 characters). Up to 10
+                    In the <Ui>Find a signer</Ui> box, start typing a last name, first name or email (at least 2 characters). Up to 10
                     active employees with their primary positions appear.
                 </li>
                 <li>Click an employee — they are added to the end of the route with a sequence number.</li>
@@ -36,8 +36,8 @@ export function Content() {
             <h2>Signature</h2>
             <p>
                 In the <Ui>Signature</Ui> card you choose how every participant of the route signs: the format (
-                <Ui>Choose the format to sign the document in</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
-                <Ui>Signature and data in separate files (detached)</Ui> or <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E
+                <Ui>Choose a signing format</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
+                <Ui>Signature and data in separate files (detached)</Ui> or <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E
                 the signature in the container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui>
                 (for CAdES “CAdES-X Long – Long-term with full CA data for verification” at first, for PAdES and XAdES in a container B-LT).
                 Signers do not choose the format themselves: each adds their signature to the previous signer's file, so at the end of the
@@ -54,12 +54,12 @@ export function Content() {
                     signature).
                 </li>
                 <li>
-                    <strong>ASIC-E</strong> — a container (archive) holding the document and every signature (CAdES or XAdES).
+                    <strong>ASiC-E</strong> — a container (archive) holding the document and every signature (CAdES or XAdES).
                 </li>
             </ul>
             <p>
-                XAdES and ASIC-S are not offered for a new route: no next signature can be added to them, so the participants' signatures
-                are independent and do not come together in one file. A route set to XAdES or ASIC-S earlier keeps its format: every
+                XAdES and ASiC-S are not offered for a new route: no next signature can be added to them, so the participants' signatures
+                are independent and do not come together in one file. A route set to XAdES or ASiC-S earlier keeps its format: every
                 participant signs the document separately, and the card keeps each one's signature file. XAdES with the type{" "}
                 <Ui>Signature and data in one file (enveloped)</Ui> places the signature inside the document itself, so it needs an XML
                 document: for another file an explanation appears under the <Ui>Signature type</Ui> field, and the document cannot be saved

@@ -2,12 +2,14 @@
 
 .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-10);
     max-width: 72rem;
 }
 
 .hero {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--ds-space-4);
     padding: var(--ds-space-10) var(--ds-space-8);
@@ -57,6 +59,7 @@
 }
 .search span {
     flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-align: left;
     text-overflow: ellipsis;
@@ -84,6 +87,15 @@
     }
 }
 
+@media (min-width: 1600px) {
+    .page {
+        max-width: none;
+    }
+    .title {
+        max-width: 56rem;
+    }
+}
+
 .sectionTitle {
     margin: 0 0 var(--ds-space-4);
     font-size: var(--ds-fs-xl);
@@ -91,7 +103,7 @@
 
 .quick {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
     gap: var(--ds-space-3);
     margin: 0;
     padding: 0;
@@ -127,7 +139,7 @@
 
 .chapters {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
     gap: var(--ds-space-4);
     margin: 0;
     padding: 0;
@@ -157,8 +169,8 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface-3);
 }
 
 .chapterNumber {
@@ -194,6 +206,11 @@
     padding: 0;
     list-style: none;
     font-size: var(--ds-fs-sm);
+}
+/* A topic about something the reader has no permission for. */
+.locked {
+    margin-inline-start: var(--ds-space-1);
+    color: var(--ds-color-text-subtle);
 }
 .chapterTopics a {
     color: var(--ds-color-text);

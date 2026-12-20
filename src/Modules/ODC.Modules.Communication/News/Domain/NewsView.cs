@@ -3,7 +3,8 @@ using ODC.SharedKernel.Auditing;
 namespace ODC.Modules.Communication.News.Domain;
 
 /// <summary>
-/// Records that a reader opened an article (once per reader), for the view counter.
+/// Records that a reader opened an article (once per reader), for the view counter (written by
+/// <see cref="Commands.RecordNewsView.RecordNewsViewHandler"/>).
 /// </summary>
 /// <param name="articleId">The article.</param>
 /// <param name="userId">The reader.</param>

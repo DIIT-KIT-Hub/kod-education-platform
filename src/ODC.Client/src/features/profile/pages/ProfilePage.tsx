@@ -14,7 +14,9 @@ import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
+import { profileKeys, profileQuery } from "@/shared/session/profile";
 import { reloadAuthContext } from "@/shared/session/session";
+import { TaxNumberBadge, taxNumberState } from "@/shared/signing/TaxNumberStatus";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
@@ -29,7 +31,7 @@ import { Segmented } from "@/shared/ui/Segmented";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { profileApi, profileKeys, profileQuery } from "@/features/profile/api/profileApi";
+import { profileApi } from "@/features/profile/api/profileApi";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCode";
 import styles from "./profile.module.css";
@@ -53,12 +55,12 @@ export function ProfilePage() {
                         <Identity profile={profile.data} />
                         <Positions profile={profile.data} />
                         <Modules profile={profile.data} />
+                        <Language />
                     </div>
                     <div className={layout.stackLg}>
                         {!profile.data.emailConfirmed && <EmailConfirmation key={profile.data.email} profile={profile.data} />}
                         <Contacts profile={profile.data} />
                         <TaxNumber profile={profile.data} />
-                        <Language />
                     </div>
                 </div>
             )}
@@ -215,7 +217,7 @@ function TaxNumber({ profile }: ProfileCardProps) {
             toast(t`РНОКПП збережено.`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "tax_number_taken") {
-                setError("taxNumber", { message: failure.detail || t`Цей РНОКПП уже має інший обліковий запис.` });
+                setError("taxNumber", { message: failure.detail || t`Цей РНОКПП уже вказано в іншому обліковому записі.` });
                 return;
             }
 
@@ -223,23 +225,13 @@ function TaxNumber({ profile }: ProfileCardProps) {
         }
     }
 
-    const status = profile.taxNumber ? (
-        profile.taxNumberConfirmed ? (
-            <Badge tone="inverse" icon={ShieldCheck}>
-                {t`Підтверджено підписом`}
-            </Badge>
-        ) : (
-            <Badge tone="dashed">{t`Ще не підтверджено`}</Badge>
-        )
-    ) : null;
-
     return (
-        <Card title={t`РНОКПП`} actions={status}>
+        <Card title={t`РНОКПП`} actions={<TaxNumberBadge state={taxNumberState(profile)} />}>
             {profile.canEditTaxNumber ? (
                 <form className={layout.stack} noValidate onSubmit={handleSubmit(save)}>
                     <Field
-                        label={t`РНОКПП`}
-                        hint={t`Сервер приймає лише підпис ключем, у сертифікаті якого цей РНОКПП. Після зміни його треба підтвердити підписом знову.`}
+                        label={t`Номер, 10 цифр`}
+                        hint={t`Сервер звіряє цей номер із РНОКПП у сертифікаті Вашого ключа. Якщо змінити номер, його доведеться знову підтвердити підписом.`}
                         error={formState.errors.taxNumber?.message}
                     >
                         {(ids) => (
@@ -260,15 +252,15 @@ function TaxNumber({ profile }: ProfileCardProps) {
                     </div>
                 </form>
             ) : (
-                <p className={styles.taxNumber}>{profile.taxNumber ?? t`Не вказано`}</p>
+                profile.taxNumber && <p className={styles.taxNumber}>{profile.taxNumber}</p>
             )}
             <p className={[layout.textSm, layout.muted].join(" ")}>
                 {profile.canEditTaxNumber
                     ? t`Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі.`
-                    : t`РНОКПП вносить адміністратор кабінету у Вашу картку працівника.`}{" "}
+                    : t`РНОКПП у Вашу картку працівника вносить адміністратор.`}{" "}
                 {profile.taxNumberConfirmed
-                    ? t`Номер пов'язано з Вашим обліковим записом підписом Вашим ключем.`
-                    : t`Під час першого підпису вікно підписання підтвердить його саме: Ваш ключ підпише короткий запит кабінету.`}
+                    ? t`Ви підтвердили цей номер підписом свого ключа.`
+                    : t`Номер підтверджують один раз, під час першого підпису: Ви прочитаєте заяву кабінету й підпишете її своїм ключем.`}
             </p>
         </Card>
     );
@@ -348,7 +340,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
     return (
         <Card title={t`Підтвердьте адресу`} actions={<Badge tone="dashed">{t`Не підтверджено`}</Badge>}>
             <p className={[layout.textSm, layout.muted].join(" ")}>
-                {t`Адресу ${profile.email} ще не підтверджено. Доки її не підтверджено, листи кабінету на неї не містять Вашого імені, а листи про звернення на неї не надходять.`}
+                {t`Адресу ${profile.email} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення не надходять зовсім.`}
             </p>
             {token !== null && (
                 <form className={layout.stack} noValidate onSubmit={handleSubmit(confirm)}>
@@ -437,7 +429,7 @@ function Contacts({ profile }: ProfileCardProps) {
     async function save(values: z.infer<typeof schema>): Promise<void> {
         const { authenticatorCode, ...contacts } = values;
         if (emailChanged && authenticatorCode === "") {
-            setError("authenticatorCode", { message: t`Введіть код з додатка-автентифікатора.` });
+            setError("authenticatorCode", { message: t`Введіть код із застосунку-автентифікатора.` });
             return;
         }
 
@@ -499,8 +491,8 @@ function Contacts({ profile }: ProfileCardProps) {
                 </Field>
                 {emailChanged && (
                     <Field
-                        label={t`Код з додатка-автентифікатора`}
-                        hint={t`Нова адреса стане логіном: підтвердіть зміну кодом. На попередню адресу прийде повідомлення.`}
+                        label={t`Код із застосунку-автентифікатора`}
+                        hint={t`Нова адреса стане логіном: підтвердьте зміну кодом. На попередню адресу надійде повідомлення.`}
                         required
                         error={formState.errors.authenticatorCode?.message}
                     >
@@ -528,7 +520,7 @@ function Contacts({ profile }: ProfileCardProps) {
             </form>
             <p className={[layout.textSm, layout.muted].join(" ")}>
                 {editable
-                    ? t`Посади змінюються в адмініструванні користувачів.`
+                    ? t`Змінити посади можна в адмініструванні, на сторінці «Користувачі».`
                     : t`ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів.`}
             </p>
         </Card>

@@ -75,7 +75,7 @@ export const helpChapters: readonly HelpChapter[] = [
         title: msg({ message: "Вхід і безпека облікового запису", context: "help" }),
         icon: ShieldCheck,
         summary: msg({
-            message: "Активація облікового запису, двофакторна автентифікація, резервні коди, паролі та вихід із системи.",
+            message: "Активація облікового запису, двофакторна автентифікація, резервні коди, паролі та вихід із кабінету.",
             context: "help",
         }),
         permissions: [],
@@ -86,7 +86,7 @@ export const helpChapters: readonly HelpChapter[] = [
             { id: "account-lockout", title: msg({ message: "Невдалі спроби та блокування", context: "help" }), permissions: [] },
             { id: "account-forgot", title: msg({ message: "Забули пароль або змінили телефон", context: "help" }), permissions: [] },
             { id: "account-change-password", title: msg({ message: "Зміна пароля", context: "help" }), permissions: [] },
-            { id: "account-sessions", title: msg({ message: "Тривалість входу та вихід із системи", context: "help" }), permissions: [] },
+            { id: "account-sessions", title: msg({ message: "Тривалість входу та вихід із кабінету", context: "help" }), permissions: [] },
             { id: "account-security-tips", title: msg({ message: "Поради з безпеки", context: "help" }), permissions: [] },
         ],
     },
@@ -142,7 +142,7 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "signing",
         title: msg({ message: "Підписання та перевірка файлів", context: "help" }),
         icon: Signature,
-        summary: msg({ message: "Кваліфікований електронний підпис будь-яких файлів у браузері та перевірка підписів.", context: "help" }),
+        summary: msg({ message: "Електронний підпис будь-яких файлів у браузері та перевірка підписів.", context: "help" }),
         permissions: ["signing.use"],
         topics: [
             { id: "signing-how", title: msg({ message: "Як працює електронний підпис у КОД", context: "help" }), permissions: [] },

@@ -3654,6 +3654,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/{id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsViewCountDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats/people": {
         parameters: {
             query?: never;
@@ -6418,6 +6455,14 @@ export interface components {
              */
             allowComments: boolean;
         };
+        /** @description The view counter of an article after a view was recorded. */
+        NewsViewCountDto: {
+            /**
+             * Format: int32
+             * @description How many readers opened the article.
+             */
+            viewCount: number;
+        };
         /** @description A notification for display. */
         NotificationDto: {
             /**
@@ -8565,6 +8610,7 @@ export type NewsDiscussionDto = components['schemas']['NewsDiscussionDto'];
 export type NewsListItemDto = components['schemas']['NewsListItemDto'];
 export type NewsOrganizationsResponseDto = components['schemas']['NewsOrganizationsResponseDto'];
 export type NewsRequestDto = components['schemas']['NewsRequestDto'];
+export type NewsViewCountDto = components['schemas']['NewsViewCountDto'];
 export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationKind = components['schemas']['NotificationKind'];
 export type OpenDirectChatRequestDto = components['schemas']['OpenDirectChatRequestDto'];

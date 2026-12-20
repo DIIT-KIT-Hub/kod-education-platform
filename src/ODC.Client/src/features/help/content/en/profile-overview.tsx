@@ -29,20 +29,20 @@ export function Content() {
                     each permission with its description.
                 </li>
                 <li>
-                    <strong>Contacts</strong> — <Ui>Email (login)</Ui> and <Ui>Phone</Ui>. Enter the number in the +380… format and click{" "}
-                    <Ui>Save</Ui> — “Changes saved.” appears.
+                    <strong>Contacts</strong> — <Ui>Email (sign-in name)</Ui> and <Ui>Phone</Ui>. Enter the number in the +380… format and
+                    click <Ui>Save</Ui> — “Changes saved.” appears.
                 </li>
                 <li>
                     <strong>Confirm the address</strong> — this card appears while your e-mail address is not confirmed (a new or changed
-                    one). Click <Ui>Send code</Ui>, enter the six-digit code from the e-mail in <Ui>Code from the e-mail</Ui> and click{" "}
+                    one). Click <Ui>Send code</Ui>, enter the six-digit code from the e-mail in <Ui>Code from the email</Ui> and click{" "}
                     <Ui>Confirm</Ui>. The code is valid for 10 minutes; if you asked for a new one, the code from the previous e-mail works
                     too. Until the address is confirmed, the cabinet's e-mails to it do not contain your name, and your taxpayer ID cannot
                     be confirmed by a signature.
                 </li>
                 <li>
                     <strong>Taxpayer ID</strong> — your taxpayer ID (RNOKPP), without which you cannot sign (or <Ui>Not entered</Ui>), and a
-                    badge: <Ui>Confirmed by a signature</Ui> — the number is already tied to your account by a signature of your key;{" "}
-                    <Ui>Not confirmed yet</Ui> — the signing window asks for it before your first signature (see “
+                    badge: <Ui>Confirmed</Ui> — the number is already tied to your account by a signature of your key;{" "}
+                    <Ui>Not confirmed</Ui> — the signing window asks for it before your first signature (see “
                     <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). The administrator enters the number on your
                     employee card. A system administrator who manages every organization enters their own: type the 10 digits in the{" "}
                     <Ui>Taxpayer ID</Ui> field and click <Ui>Save</Ui>. A changed number must be confirmed by a signature again.
@@ -56,8 +56,8 @@ export function Content() {
                 A user administrator who manages every organization of their positions (the system administrator always) sees{" "}
                 <Ui>Personal data</Ui> instead of this card and changes their own last name, first name, middle name and email. The new
                 email becomes the login at once, so the change is confirmed with a code from the authenticator app (the{" "}
-                <Ui>Authenticator app code</Ui> field appears under the email), and the previous address is told about the change. Positions
-                are changed in the user administration.
+                <Ui>Code from the authenticator app</Ui> field appears under the email), and the previous address is told about the change.
+                Positions are changed in the user administration.
             </p>
             <p>
                 <strong>Interface language.</strong> The cabinet is available in Ukrainian and English. In the <Ui>Interface language</Ui>{" "}

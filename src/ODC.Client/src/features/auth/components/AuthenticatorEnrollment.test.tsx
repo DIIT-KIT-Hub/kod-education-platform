@@ -52,7 +52,7 @@ describe("LinkAuthenticator", () => {
         mockApi("get", "/api/v1/auth/login/authenticator", key);
         const { user } = renderLink();
 
-        await user.click(await screen.findByRole("button", { name: "Копіювати" }));
+        await user.click(await screen.findByRole("button", { name: "Скопіювати" }));
 
         expect(await screen.findByText("Скопійовано")).toBeInTheDocument();
         await expect(navigator.clipboard.readText()).resolves.toBe("JBSWY3DPEHPK3PXP");
@@ -63,7 +63,7 @@ describe("LinkAuthenticator", () => {
         const { user } = renderLink();
         vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
 
-        await user.click(await screen.findByRole("button", { name: "Копіювати" }));
+        await user.click(await screen.findByRole("button", { name: "Скопіювати" }));
 
         expect(await screen.findByText("Не вдалося скопіювати")).toBeInTheDocument();
     });
@@ -90,8 +90,8 @@ describe("LinkAuthenticator", () => {
         const enroll = mockApi("post", "/api/v1/auth/login/authenticator", { codes: [] });
         const { user } = renderLink();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "123");
-        await user.click(screen.getByRole("button", { name: "Підтвердити та увійти" }));
+        await user.type(await screen.findByLabelText("Код із застосунку"), "123");
+        await user.click(screen.getByRole("button", { name: "Підтвердити й увійти" }));
 
         expect(await screen.findByText("Код містить 6 цифр.")).toBeInTheDocument();
         expect(enroll).toHaveLength(0);
@@ -103,7 +103,7 @@ describe("LinkAuthenticator", () => {
         const context = mockSignedInContext();
         const { user, onEnrolled } = renderLink(true);
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "12a3456");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "12a3456");
 
         await waitFor(() => expect(onEnrolled).toHaveBeenCalledExactlyOnceWith(["AAAA-1111", "BBBB-2222"]));
         expect(enroll).toHaveLength(1);
@@ -117,7 +117,7 @@ describe("LinkAuthenticator", () => {
         mockApi("post", "/api/v1/auth/login/authenticator", () => problem(400, "invalid_code", "Невірний код підтвердження."));
         const { user, onEnrolled } = renderLink();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "000000");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
 
         expect(await screen.findByText("Невірний код підтвердження.")).toBeInTheDocument();
         expect(onEnrolled).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe("LinkAuthenticator", () => {
         mockApi("post", "/api/v1/auth/login/authenticator", () => Response.error());
         const { user } = renderLink();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "000000");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
 
         expect(await screen.findByText("Не вдалося зв'язатися з сервером. Спробуйте ще раз.")).toBeInTheDocument();
     });
@@ -139,7 +139,7 @@ describe("LinkAuthenticator", () => {
         mockApi("post", "/api/v1/auth/login/authenticator", () => problem(423, "locked_out", "Обліковий запис заблоковано."));
         const { user, onEnrolled } = renderLink();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "000000");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
 
         expect(await navigatedTo()).toBe("/account/lockout");
         expect(onEnrolled).not.toHaveBeenCalled();

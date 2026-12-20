@@ -148,6 +148,26 @@ internal sealed partial class Notifier(
         }
     }
 
+    /// <inheritdoc />
+    public async Task SettleAsync(Guid entityId, NotificationKind kind, IReadOnlyCollection<Guid> concerned, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(concerned);
+        var settled = await Db.Notifications
+            .Where(n => n.EntityId == entityId && n.Kind == kind && n.ReadAt == null && !concerned.Contains(n.UserId))
+            .ToListAsync(cancellationToken);
+        var moment = timeProvider.GetUtcNow();
+        settled.ForEach(n => n.MarkRead(moment));
+        await SaveForOwnersAsync(settled, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task ForgetAsync(Guid entityId, CancellationToken cancellationToken)
+    {
+        var gone = await Db.Notifications.Where(n => n.EntityId == entityId).ToListAsync(cancellationToken);
+        Db.Notifications.RemoveRange(gone);
+        await SaveForOwnersAsync(gone, cancellationToken);
+    }
+
     /// <summary>
     /// Logs notifications that could not be marked read.
     /// </summary>
@@ -266,6 +286,55 @@ internal sealed partial class Notifier(
     }
 
     /// <summary>
+    /// Saves notifications of several people that were marked read or deleted and tells their pages the new unread
+    /// counts. A failure drops them from the context and is thrown: the outbox tries the message again.
+    /// </summary>
+    /// <param name="changed">The notifications.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when handed over.</returns>
+    private async Task SaveForOwnersAsync(List<Notification> changed, CancellationToken cancellationToken)
+    {
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        var owners = changed.Select(static n => n.UserId).Distinct().ToList();
+        try
+        {
+            await Db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            Forget(changed);
+            throw;
+        }
+
+        var counts = await CountUnreadAsync(owners, cancellationToken);
+        owners.ForEach(owner => events.Changed(owner, counts(owner)));
+    }
+
+    /// <summary>
+    /// Counts the unread notifications of people in all their organizations: one read per organization, whatever the
+    /// number of people.
+    /// </summary>
+    /// <param name="users">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The count of a person.</returns>
+    private async Task<Func<Guid, int>> CountUnreadAsync(List<Guid> users, CancellationToken cancellationToken)
+    {
+        var counts = await across.ReadForEachAsync(
+            users,
+            (other, people) => other.Notifications
+                .Where(n => people.Contains(n.UserId) && n.ReadAt == null)
+                .GroupBy(static n => n.UserId)
+                .Select(static g => new { User = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(static g => g.User, static g => g.Count, cancellationToken),
+            cancellationToken);
+        return user => counts.Sum(c => c.Value.GetValueOrDefault(user));
+    }
+
+    /// <summary>
     /// Sends saved notifications to the pages of their recipients with their unread counts in all their organizations
     /// (the badge shows that total): one read per organization of the recipients, whatever their number.
     /// </summary>
@@ -283,18 +352,10 @@ internal sealed partial class Notifier(
         var notifications = (await Db.Notifications.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(NotificationRows.Dto).ToListAsync(cancellationToken))
             .Select(n => (UserId: owners[n.Id], Dto: NotificationRows.In(n, here)))
             .ToList();
-        var users = owners.Values.Distinct().ToList();
-        var counts = await across.ReadForEachAsync(
-            users,
-            (other, people) => other.Notifications
-                .Where(n => people.Contains(n.UserId) && n.ReadAt == null)
-                .GroupBy(static n => n.UserId)
-                .Select(static g => new { User = g.Key, Count = g.Count() })
-                .ToDictionaryAsync(static g => g.User, static g => g.Count, cancellationToken),
-            cancellationToken);
+        var counts = await CountUnreadAsync([.. owners.Values.Distinct()], cancellationToken);
         foreach (var (user, notification) in notifications)
         {
-            events.Received(user, notification, counts.Sum(c => c.Value.GetValueOrDefault(user)));
+            events.Received(user, notification, counts(user));
         }
     }
 }

@@ -28,9 +28,9 @@ export function Content() {
                         <td>“Created by me” + the “Draft” status</td>
                     </tr>
                     <tr>
-                        <td>My documents in signing</td>
+                        <td>My documents being signed</td>
                         <td>Your documents that others are currently signing.</td>
-                        <td>“Created by me” + “In signing”</td>
+                        <td>“Created by me” + “Being signed”</td>
                     </tr>
                     <tr>
                         <td>Documents signed this month</td>

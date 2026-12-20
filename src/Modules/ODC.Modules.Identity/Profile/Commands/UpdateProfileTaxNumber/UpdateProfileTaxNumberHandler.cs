@@ -40,7 +40,7 @@ internal sealed class UpdateProfileTaxNumberHandler(MasterDbContext db, ProfileA
         ArgumentNullException.ThrowIfNull(request);
         if (!account.CanEditTaxNumber)
         {
-            return Error.Forbidden(Texts.T("Ваш РНОКПП вносить адміністратор кабінету у Вашу картку працівника."));
+            return Error.Forbidden(Texts.T("РНОКПП у Вашу картку працівника вносить адміністратор."));
         }
 
         var user = await account.LoadAsync(cancellationToken);

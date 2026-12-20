@@ -10,11 +10,11 @@ export function Content() {
         <>
             <Steps>
                 <li>
-                    Click <Ui>Add</Ui>.
+                    Click <Ui>New user</Ui>.
                 </li>
                 <li>
                     Fill in “Personal details”: <Ui>Last name</Ui>, <Ui>First name</Ui> (required), <Ui>Middle name</Ui>, <Ui>Phone</Ui>,{" "}
-                    <Ui>Taxpayer ID</Ui>, <Ui>Email (login)</Ui> (required, unique).
+                    <Ui>Taxpayer ID</Ui>, <Ui>Email (sign-in name)</Ui> (required, unique).
                 </li>
                 <li>
                     The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits; the cabinet checks the last one, the check digit) is needed by everyone who
@@ -30,7 +30,7 @@ export function Content() {
                     the user won't have access to the modules.
                 </li>
                 <li>
-                    Click <Ui>Create account</Ui> — “The account has been created. The user will get an invitation e-mail and activate it.”
+                    Click <Ui>Create account</Ui> — “The account has been created. The user will get an invitation email and activate it.”
                 </li>
             </Steps>
             <Figure

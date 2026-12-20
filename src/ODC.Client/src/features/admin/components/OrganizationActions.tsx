@@ -4,6 +4,7 @@ import { KeyRound, Pause, Play, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { OrganizationState } from "@/shared/api/schema";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, type ButtonSize, type ButtonVariant } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -89,27 +90,34 @@ export function useOrganizationActions(onDeleted?: () => Promise<void> | void): 
     return {
         busy,
         suspend: async (organization) => {
-            const text = t`Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться.`;
-            if (await confirm({ title: t`Призупинити «${organization.name}»?`, text, confirmText: t`Призупинити`, danger: true })) {
+            const text = t`Організація перестане відповідати на запити, а люди, які працюють лише в ній, втратять доступ до кабінету. Дані збережуться.`;
+            if (
+                await confirm({
+                    title: t`Призупинити «${insideQuotes(organization.name)}»?`,
+                    text,
+                    confirmText: t`Призупинити`,
+                    danger: true,
+                })
+            ) {
                 await run(organization.id, async () => {
                     await adminApi.suspendOrganization(organization.id);
-                    return t`Організацію «${organization.name}» призупинено.`;
+                    return t`Організацію «${insideQuotes(organization.name)}» призупинено.`;
                 });
             }
         },
         resume: (organization) =>
             run(organization.id, async () => {
                 await adminApi.resumeOrganization(organization.id);
-                return t`Організація «${organization.name}» знову працює.`;
+                return t`Організація «${insideQuotes(organization.name)}» знову працює.`;
             }),
         rotate: async (organization) => {
-            const question = t`Змінити паролі бази «${organization.name}»?`;
+            const question = t`Змінити паролі бази «${insideQuotes(organization.name)}»?`;
             if (
                 await confirm({ title: question, text: t`Застосунок одразу почне користуватися новими.`, confirmText: t`Змінити паролі` })
             ) {
                 await run(organization.id, async () => {
                     await adminApi.rotateOrganizationPasswords(organization.id);
-                    return t`Паролі бази «${organization.name}» змінено.`;
+                    return t`Паролі бази «${insideQuotes(organization.name)}» змінено.`;
                 });
             }
         },
@@ -232,7 +240,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
         setBusy(true);
         try {
             await adminApi.deleteOrganization(organization.id, code.trim());
-            toast(t`Організацію «${organization.name}» видалено.`);
+            toast(t`Організацію «${insideQuotes(organization.name)}» видалено.`);
             setCode("");
             await onDeleted();
         } catch (failure) {

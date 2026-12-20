@@ -4,6 +4,7 @@ import { captureDownloads } from "@/test/downloads";
 import { makePage, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
+import { chooseOption } from "@/test/signing";
 import { SignedFiles } from "./SignedFiles";
 
 /**
@@ -40,10 +41,14 @@ function makeSignedFile(overrides: Partial<Schemas["SignedFileDto"]> = {}): Sche
  */
 function makeSignedFiles(
     items: Schemas["SignedFileDto"][],
-    overrides: { usedBytes?: number; quotaBytes?: number; totalCount?: number; page?: number } = {},
+    overrides: { usedBytes?: number; quotaBytes?: number; totalCount?: number; page?: number; pageSize?: number } = {},
 ): Schemas["SignedFilesDto"] {
     return {
-        files: makePage(items, { page: overrides.page ?? 1, pageSize: 12, totalCount: overrides.totalCount ?? items.length }),
+        files: makePage(items, {
+            page: overrides.page ?? 1,
+            pageSize: overrides.pageSize ?? 10,
+            totalCount: overrides.totalCount ?? items.length,
+        }),
         usedBytes: overrides.usedBytes ?? 2048,
         quotaBytes: overrides.quotaBytes ?? 1024 * 1024,
     };
@@ -63,7 +68,7 @@ async function findToast(text: string): Promise<HTMLElement> {
 }
 
 /**
- * Renders the card of signed files.
+ * Renders the section of signed files.
  * @returns The rendered page.
  */
 function renderFiles() {
@@ -75,13 +80,17 @@ describe("SignedFiles", () => {
         mockApi("get", "/api/v1/signing/files", makeSignedFiles([makeSignedFile()], { usedBytes: 950, quotaBytes: 1000 }));
         renderFiles();
 
-        expect(await screen.findByText("Наказ.pdf", { selector: "p" })).toBeInTheDocument();
+        expect(await screen.findByText("Наказ.pdf")).toBeInTheDocument();
         const meter = screen.getByRole("meter", { name: "Місце для підписаних файлів" });
         expect(meter).toHaveAttribute("aria-valuenow", "95");
         expect(meter).toHaveAttribute("data-full", "true");
-        expect(screen.getByText("Перевірено сервером: Іваненко Іван")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Підпис" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Наказ.pdf" })).toBeInTheDocument();
+        const row = within(within(screen.getByRole("table", { name: "Мої підписані файли" })).getAllByRole("row")[1] as HTMLElement);
+        expect(row.getByText("Наказ.pdf.p7s")).toBeInTheDocument();
+        expect(row.getByText("CAdES-BES")).toBeInTheDocument();
+        expect(row.getByText("Перевірено")).toBeInTheDocument();
+        expect(row.getByText("Іваненко Іван")).toBeInTheDocument();
+        expect(row.getByRole("button", { name: "Підпис" })).toBeInTheDocument();
+        expect(row.getByRole("button", { name: "Завантажити Наказ.pdf" })).toBeInTheDocument();
         expect(screen.getByPlaceholderText("Назва підписаного файлу")).toBeInTheDocument();
     });
 
@@ -97,12 +106,61 @@ describe("SignedFiles", () => {
         );
         renderFiles();
 
-        expect(await screen.findByText("Не перевірено сервером: сертифікат не з довіреного переліку")).toBeInTheDocument();
-        expect(screen.getByText("Не перевірено сервером: something_new")).toBeInTheDocument();
-        expect(screen.getByText("Перевірено сервером")).toBeInTheDocument();
+        expect(await screen.findByText("видавця сертифіката немає в Довірчому списку")).toBeInTheDocument();
+        expect(screen.getByText("something_new")).toBeInTheDocument();
+        expect(screen.getAllByText("Не перевірено")).toHaveLength(2);
+        expect(screen.getByText("Перевірено")).toBeInTheDocument();
     });
 
-    it("shows an empty card without the search when nothing is kept", async () => {
+    it("shows ten files at first, sorts them, and turns pages and their size", async () => {
+        const calls = mockApi("get", "/api/v1/signing/files", ({ query }) =>
+            json(
+                makeSignedFiles([makeSignedFile()], {
+                    totalCount: 45,
+                    page: Number(query.get("Page")),
+                    pageSize: Number(query.get("PageSize")),
+                }),
+            ),
+        );
+        const { user } = renderFiles();
+
+        expect(await screen.findByText("1–10 з 45")).toBeInTheDocument();
+        expect(calls[0]?.query.get("PageSize")).toBe("10");
+        expect(calls[0]?.query.has("SortBy")).toBe(false);
+
+        await user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        expect(await screen.findByText("11–20 з 45")).toBeInTheDocument();
+
+        // Another order starts from the first page.
+        await user.click(screen.getByRole("link", { name: "Розмір" }));
+        expect(await screen.findByText("1–10 з 45")).toBeInTheDocument();
+        expect(calls.at(-1)?.query.get("SortBy")).toBe("size");
+        expect(calls.at(-1)?.query.get("Descending")).toBe("false");
+        expect(screen.getByRole("columnheader", { name: "Розмір" })).toHaveAttribute("aria-sort", "ascending");
+
+        await chooseOption(user, "На сторінці", "20");
+        expect(await screen.findByText("1–20 з 45")).toBeInTheDocument();
+    });
+
+    it("lists the files of a signature over several of them in a dialog", async () => {
+        const originals = [
+            { id: "o-1", fileName: "a.txt", size: 10 },
+            { id: "o-2", fileName: "b.txt", size: 20 },
+        ];
+        mockApi("get", "/api/v1/signing/files", makeSignedFiles([makeSignedFile({ title: "a.txt, b.txt", fileCount: 2, originals })]));
+        const asked = mockApi("get", "/api/v1/signing/files/{id}/originals/{originalId}", () => file("b.txt"));
+        const saved = captureDownloads();
+        const { user } = renderFiles();
+
+        await user.click(await screen.findByRole("button", { name: "Показати підписані файли (2)" }));
+        const dialog = within((await screen.findByRole("heading", { name: "Підписані файли" })).closest("dialog") as HTMLElement);
+        expect(dialog.getByText("a.txt")).toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Завантажити b.txt" }));
+        await waitFor(() => expect(saved.map(({ name }) => name)).toEqual(["b.txt"]));
+        expect(asked[0]?.path).toBe("/api/v1/signing/files/f-1/originals/o-2");
+    });
+
+    it("shows an empty list without the search when nothing is kept", async () => {
         mockApi("get", "/api/v1/signing/files", makeSignedFiles([], { usedBytes: 0, quotaBytes: 0 }));
         renderFiles();
 
@@ -117,7 +175,7 @@ describe("SignedFiles", () => {
         );
         const { user } = renderFiles();
 
-        await screen.findByText("Наказ.pdf", { selector: "p" });
+        await screen.findByText("Наказ.pdf");
         expect(screen.getByRole("navigation", { name: /сторін/i })).toBeInTheDocument();
         await user.type(screen.getByPlaceholderText("Назва підписаного файлу"), "Звіт{Enter}");
 
@@ -130,7 +188,7 @@ describe("SignedFiles", () => {
         await user.clear(screen.getByPlaceholderText("Назва підписаного файлу"));
         await user.keyboard("{Enter}");
         // An empty search shows every file again (the first page, read before the search).
-        expect(await screen.findByText("Наказ.pdf", { selector: "p" })).toBeInTheDocument();
+        expect(await screen.findByText("Наказ.pdf")).toBeInTheDocument();
         expect(calls.every((call) => call.query.get("Page") === "1")).toBe(true);
     });
 
@@ -144,7 +202,7 @@ describe("SignedFiles", () => {
         await user.click(await screen.findByRole("button", { name: "Підпис" }));
         await waitFor(() => expect(saved.map(({ name }) => name)).toEqual(["Nakaz.pdf.p7s"]));
 
-        await user.click(screen.getByRole("button", { name: "Наказ.pdf" }));
+        await user.click(screen.getByRole("button", { name: "Завантажити Наказ.pdf" }));
         await findToast("Файл не знайдено.");
     });
 

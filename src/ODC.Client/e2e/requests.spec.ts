@@ -63,14 +63,14 @@ test.describe("requests", () => {
             await expect(admin.getByRole("button", { name: "Взяти собі" })).toBeVisible();
             await admin.getByRole("button", { name: "Взяти собі" }).click();
             await expect(admin.getByRole("button", { name: "Взяти собі" })).toBeHidden();
-            await choose(admin, "Стан", "Очікує відповіді автора");
-            await expect(admin.getByText(/Стан змінено на «Очікує відповіді автора»/)).toBeVisible();
+            await choose(admin, "Статус", "Очікує відповіді автора");
+            await expect(admin.getByText(/Статус змінено на «Очікує відповіді автора»/)).toBeVisible();
         });
 
         await test.step("the author sees the answer, the state and the notifications", async () => {
             await page.goto(`/requests/${ticketId}`);
             await expect(page.getByText(answer)).toBeVisible();
-            await expect(page.getByText(/Стан змінено на «Очікує відповіді автора»/)).toBeVisible();
+            await expect(page.getByText(/Статус змінено на «Очікує відповіді автора»/)).toBeVisible();
             await expect(page.getByText("Підтримка").first()).toBeVisible();
 
             await page.goto("/notifications");
@@ -82,7 +82,7 @@ test.describe("requests", () => {
             await page.getByLabel("Повідомлення", { exact: true }).fill(reply);
             await page.getByRole("button", { name: "Надіслати", exact: true }).click();
             await expect(page.getByText(reply)).toBeVisible();
-            await expect(page.getByText(/Стан змінено на «В роботі»/).first()).toBeVisible();
+            await expect(page.getByText(/Статус змінено на «В роботі»/).first()).toBeVisible();
             await admin.reload();
             await expect(admin.getByText(reply)).toBeVisible();
         });

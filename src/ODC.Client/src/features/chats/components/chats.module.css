@@ -4,7 +4,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-4);
-    height: calc(100dvh - 11.5rem - env(safe-area-inset-bottom));
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
     min-height: 24rem;
 }
 
@@ -16,16 +17,9 @@
     display: none;
 }
 
-@media (min-width: 768px) {
-    .page {
-        height: calc(100dvh - 9.5rem);
-    }
-}
-
 @media (min-width: 1024px) {
     .page {
         grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
-        height: calc(100dvh - 5rem);
     }
 
     .page[data-open] .sidebar {
@@ -110,7 +104,7 @@
 
 .chatActive,
 .chatActive:hover {
-    background: var(--ds-color-surface-2);
+    background: var(--ds-color-surface-3);
     box-shadow: inset 3px 0 0 var(--ds-color-text);
 }
 
@@ -689,7 +683,8 @@ a.file:hover {
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    padding: 0;
+    min-height: 1.5rem;
+    padding: 0 var(--ds-space-1);
     border: 0;
     background: none;
     color: inherit;
@@ -810,13 +805,14 @@ a.file:hover {
     gap: var(--ds-space-2);
     margin: 0 var(--ds-space-3) var(--ds-space-3);
     padding: var(--ds-space-2);
-    border: 1.5px solid var(--ds-color-border-strong);
+    border: 1.5px solid var(--ds-color-border-field);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);
     transition: border-color var(--ds-duration-fast);
 }
 
 .composer:focus-within {
+    outline: 2px solid transparent;
     border-color: var(--ds-color-text);
 }
 
@@ -1175,4 +1171,32 @@ a.file:hover {
     composes: dialogActions;
     padding-top: var(--ds-space-4);
     border-top: 1px solid var(--ds-color-border);
+}
+
+/* Phones: the message takes the width of the conversation and its actions stand under it, not beside it. */
+@media (max-width: 767.98px) {
+    .message {
+        flex-wrap: wrap;
+        padding-right: 0;
+    }
+    .message[data-mine] {
+        padding-left: 0;
+    }
+    .messageBody {
+        max-width: calc(100% - 2.5rem);
+    }
+    .message[data-mine] .messageBody {
+        max-width: 88%;
+    }
+    .actions {
+        flex: 0 0 100%;
+        padding-left: 2.5rem;
+    }
+    .message[data-mine] .actions {
+        justify-content: flex-end;
+        padding-left: 0;
+    }
+    .message:not([data-mine]) .picker {
+        left: 2.5rem;
+    }
 }

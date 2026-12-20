@@ -21,8 +21,8 @@ export function ChatsPage() {
     const [creating, setCreating] = useState(false);
 
     return (
-        <div className={styles.page} data-open={chatId ? "" : undefined}>
-            <ChatList onNew={() => setCreating(true)} />
+        <div className={styles.page} data-fill="" data-open={chatId ? "" : undefined}>
+            <ChatList open={chatId !== undefined} onNew={() => setCreating(true)} />
             <section className={styles.pane}>
                 {chatId ? (
                     <Conversation key={chatId} chatId={chatId} />

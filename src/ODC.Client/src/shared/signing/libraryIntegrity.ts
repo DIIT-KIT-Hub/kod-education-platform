@@ -11,7 +11,7 @@ export const libraryHashes: Readonly<Record<string, string>> = __EUSIGN_LIBRARY_
 
 /** A script of the library does not match the checked version. */
 export const libraryChanged =
-    "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету.";
+    "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора.";
 
 /**
  * The hexadecimal SHA-256 of bytes.
@@ -31,7 +31,11 @@ export async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string>
  * @returns The checked bytes as a JavaScript blob.
  * @throws {Error} With {@link libraryChanged} (the file name in `args`) for a file the manifest does not name or another content.
  */
-export async function verifiedScript(url: string, bytes: Uint8Array<ArrayBuffer>, hashes: Readonly<Record<string, string>> = libraryHashes): Promise<Blob> {
+export async function verifiedScript(
+    url: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    hashes: Readonly<Record<string, string>> = libraryHashes,
+): Promise<Blob> {
     const name = new URL(url).pathname.split("/").at(-1) ?? "";
     const expected = Object.hasOwn(hashes, name) ? hashes[name] : undefined;
     if (expected === undefined || (await sha256Hex(bytes)) !== expected.toLowerCase()) {

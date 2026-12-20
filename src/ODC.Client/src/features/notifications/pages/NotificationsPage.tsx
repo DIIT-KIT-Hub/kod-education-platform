@@ -66,9 +66,14 @@ export function NotificationsPage() {
                             disabled={unread === 0}
                             onClick={() => void run(notificationApi.markAllRead)}
                         >
-                            {t`Прочитати всі`}
+                            {t`Позначити всі прочитаними`}
                         </Button>
-                        <Button variant="ghost" icon={Trash2} onClick={() => void clearRead()}>
+                        <Button
+                            variant="ghost"
+                            icon={Trash2}
+                            disabled={!list.data || (!unreadOnly && list.data.totalCount <= unread)}
+                            onClick={() => void clearRead()}
+                        >
                             {t`Видалити прочитані`}
                         </Button>
                     </>

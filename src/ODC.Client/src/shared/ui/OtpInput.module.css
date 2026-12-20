@@ -72,7 +72,8 @@
     background: transparent;
     color: transparent;
     caret-color: transparent;
-    font-size: 1px;
+    /* Invisible, yet 16 px: iOS zooms the page into a field with a smaller font. */
+    font-size: max(16px, 1rem);
     cursor: text;
 }
 

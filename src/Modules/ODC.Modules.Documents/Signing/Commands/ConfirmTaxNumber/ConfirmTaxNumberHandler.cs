@@ -79,7 +79,7 @@ internal sealed class ConfirmTaxNumberHandler(
 
         if (Decode(request.Signature) is not { } signature)
         {
-            return Error.Validation(Texts.T("Не вдалося прочитати файл підпису."), "signature_unreadable");
+            return Error.Validation(Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."), "signature_unreadable");
         }
 
         var now = timeProvider.GetUtcNow();

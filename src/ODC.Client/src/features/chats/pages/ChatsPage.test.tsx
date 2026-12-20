@@ -144,7 +144,7 @@ describe("ChatsPage", () => {
 
         expect(await screen.findByText("Повідомлення 1")).toBeInTheDocument();
         expect(screen.getByText("Більше не працює в цій організації")).toBeInTheDocument();
-        expect(screen.getByText(/Листування лишається для вас історією/)).toBeInTheDocument();
+        expect(screen.getByText(/Листування лишається для Вас історією/)).toBeInTheDocument();
         expect(screen.queryByRole("textbox", { name: "Повідомлення" })).not.toBeInTheDocument();
     });
 
@@ -186,6 +186,7 @@ describe("ChatsPage", () => {
         renderChats(`/chats/${chatId}`);
 
         expect(await screen.findByText("Чат не знайдено")).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("tells the server how far the user has read", async () => {

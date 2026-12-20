@@ -21,7 +21,7 @@
     bottom: 0;
     width: 2px;
     transform: translateX(-50%);
-    background: var(--ds-color-border);
+    background: var(--ds-color-border-field);
 }
 
 .marker {
@@ -30,7 +30,7 @@
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 50%;
-    border: 2px solid var(--ds-color-border-strong);
+    border: 2px solid var(--ds-color-border-field);
     background: var(--ds-color-surface);
     font-weight: 800;
     font-size: var(--ds-fs-sm);

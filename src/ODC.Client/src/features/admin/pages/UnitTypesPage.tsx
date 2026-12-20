@@ -44,7 +44,7 @@ export function UnitTypesPage() {
             render: (type) =>
                 type.isOrganization ? <Badge tone="inverse">{t`Організація`}</Badge> : <Badge tone="outline">{t`Підрозділ`}</Badge>,
         },
-        { key: "units", title: t`Підрозділів`, numeric: true, render: (type) => type.unitCount },
+        { key: "units", title: t`Підрозділів`, end: true, render: (type) => type.unitCount },
         {
             key: "actions",
             title: t`Дії`,

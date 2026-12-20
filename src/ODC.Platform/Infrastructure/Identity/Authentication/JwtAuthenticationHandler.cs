@@ -227,7 +227,7 @@ public sealed partial class JwtAuthenticationHandler(
     /// <inheritdoc />
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
         => TypedResults.Problem(
-            detail: Texts.T("Недостатньо прав для виконання дії."),
+            detail: Texts.T("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."),
             statusCode: StatusCodes.Status403Forbidden,
             extensions: new Dictionary<string, object?> { ["code"] = "permission_required" }).ExecuteAsync(Context);
 

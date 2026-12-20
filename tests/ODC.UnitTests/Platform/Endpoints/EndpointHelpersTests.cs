@@ -118,7 +118,7 @@ public sealed class EndpointHelpersTests
 
         Assert.Equal(400, problem.StatusCode);
         Assert.Equal("antiforgery", problem.ProblemDetails.Extensions["code"]);
-        Assert.Equal("Сесію сторінки оновлено. Оновіть сторінку та повторіть дію.", problem.ProblemDetails.Detail);
+        Assert.Equal("Сторінка застаріла. Оновіть її та повторіть дію.", problem.ProblemDetails.Detail);
         Assert.Equal(1, antiforgery.Checks);
     }
 

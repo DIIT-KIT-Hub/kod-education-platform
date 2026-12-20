@@ -46,7 +46,7 @@ export interface SignedVersionReader {
 
 /** The previous version holds another number of signatures than the server knows of. */
 export const signatureCountMismatch =
-    "Остання підписана версія документа не збігається з даними системи. Оновіть сторінку й спробуйте ще раз.";
+    "Остання підписана версія документа не збігається з даними кабінету. Оновіть сторінку й спробуйте ще раз.";
 
 /** The previous version carries another document. */
 export const otherDocument = "Остання підписана версія містить інший документ. Підписання зупинено.";

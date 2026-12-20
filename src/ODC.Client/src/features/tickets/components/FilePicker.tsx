@@ -91,7 +91,7 @@ export function FilePicker({ files, onChange, disabled }: FilePickerProps) {
             {files.length === 0 ? (
                 <span
                     className={styles.pickerHint}
-                >{t`Знімки екрана, документи, архіви — до ${maxFiles} файлів по ${formatFileSize(maxFileSize)}.`}</span>
+                >{t`Знімки екрана, документи, архіви — до ${maxFiles} файлів, кожен до ${formatFileSize(maxFileSize)}.`}</span>
             ) : (
                 <ul className={styles.chips}>
                     {files.map((file, index) => (

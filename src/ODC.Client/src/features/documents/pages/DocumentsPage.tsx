@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Signature, Users } from "lucide-react";
@@ -22,6 +24,15 @@ import styles from "./documents.module.css";
 
 /** The sections of the registry. */
 const scopes: readonly DocumentScope[] = ["AwaitingMe", "Authored", "Involved", "SignedByMe", "Accessible"];
+
+/** What an empty section says while nothing is searched or filtered. */
+const emptySection: Record<DocumentScope, MessageDescriptor> = {
+    AwaitingMe: msg`Коли надійде Ваша черга, документ з'явиться тут, а Ви отримаєте сповіщення.`,
+    Authored: msg`Тут будуть документи, які Ви створите.`,
+    Involved: msg`Тут будуть документи, до маршруту яких Вас додали.`,
+    SignedByMe: msg`Тут будуть документи, які Ви підписали.`,
+    Accessible: msg`Тут будуть усі документи, які Ви можете переглядати.`,
+};
 
 /** The states, in the order of the filter. */
 const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected", "Archived"];
@@ -69,6 +80,8 @@ export function DocumentsPage() {
         descending: params.get("descending") === "true",
     };
     const result = useQuery(documentListQuery(filters));
+    const unfiltered = !filters.search && !filters.status && !filters.kind;
+    const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
 
     /**
      * Changes a filter and returns to the first page.
@@ -141,7 +154,7 @@ export function DocumentsPage() {
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Реєстр документів, маршрути погодження та підписання.`}
+                subtitle={t`Реєстр документів і їхні маршрути підписання.`}
                 actions={
                     hasPermission(user, Permissions.documentsCreate) && (
                         <ButtonLink to="/documents/new" icon={FilePlus}>
@@ -205,12 +218,10 @@ export function DocumentsPage() {
                     rowKey={(item) => item.id}
                     caption={t`Документи`}
                     emptyIcon={FileText}
-                    emptyTitle={t`Документів не знайдено`}
-                    emptyText={
-                        filters.scope === "AwaitingMe" && !filters.search
-                            ? t`Документів, що очікують Вашого підпису, немає.`
-                            : t`Спробуйте змінити параметри пошуку або фільтри.`
+                    emptyTitle={
+                        nothingToSign ? t`Немає документів на підпис` : unfiltered ? t`Документів ще немає` : t`Документів не знайдено`
                     }
+                    emptyText={unfiltered ? t(emptySection[filters.scope]) : t`Спробуйте змінити параметри пошуку або фільтри.`}
                 />
             )}
         </>

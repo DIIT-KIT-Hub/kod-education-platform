@@ -64,7 +64,8 @@ Holds what other modules may use, and nothing else:
 - requests other modules send (`ListUnitOptionsQuery`, `ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
   in the module);
 - the events the module raises: integration events (`IIntegrationEvent` + `[IntegrationEvent("module.event")]`: they go
-  through the outbox; a change of shape is a new name) and the in-process `ItemSeen` of Notifications.
+  through the outbox; a change of shape is a new name) and the in-process `ItemSeen` of Notifications (its `ItemDeleted`, raised by the module that deletes an item, goes
+  through the outbox).
 
 `ODC.Modules.Identity.Contracts` is empty: no other module needs anything of Identity (the current user is the
 platform's). Keep it: a new contract of Identity goes there.

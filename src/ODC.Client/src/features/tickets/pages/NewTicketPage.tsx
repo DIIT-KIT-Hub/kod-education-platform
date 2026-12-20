@@ -55,6 +55,7 @@ export function NewTicketPage() {
         description: z
             .string()
             .trim()
+            .min(1, t`Опишіть, що сталося.`)
             .min(10, t`Опишіть звернення докладніше.`)
             .max(10_000, t`Опис задовгий.`),
     });
@@ -81,7 +82,7 @@ export function NewTicketPage() {
 
     return (
         <>
-            <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }, { text: t`Нове` }]} />
+            <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }, { text: t`Нове звернення` }]} />
 
             <form className={layout.split} noValidate onSubmit={handleSubmit(submit)}>
                 <div className={layout.stackLg}>
@@ -143,7 +144,7 @@ export function NewTicketPage() {
                 </div>
 
                 <div className={layout.stackLg}>
-                    <Card variant="muted">
+                    <Card>
                         <div className={layout.stack}>
                             <Field label={t`Пріоритет`}>
                                 {(ids) => (
@@ -168,7 +169,7 @@ export function NewTicketPage() {
                                 {t`Надіслати звернення`}
                             </Button>
                             <span className={[layout.textSm, layout.muted].join(" ")}>
-                                {t`Звернення побачать ті, хто опрацьовує звернення. Про відповідь Ви дізнаєтеся зі сповіщення.`}
+                                {t`Звернення побачить служба підтримки кабінету. Про відповідь Ви дізнаєтеся зі сповіщення.`}
                             </span>
                         </div>
                     </Card>

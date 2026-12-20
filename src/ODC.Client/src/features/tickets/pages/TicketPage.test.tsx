@@ -104,10 +104,10 @@ describe("TicketPage", () => {
         expect(await screen.findByRole("heading", { name: "Не відкривається документ" })).toBeInTheDocument();
         expect(screen.getByText("Після натискання нічого не відбувається.")).toBeInTheDocument();
         expect(screen.getByText("Опис звернення")).toBeInTheDocument();
-        expect(screen.getByText("Стан змінено на «В роботі»")).toBeInTheDocument();
+        expect(screen.getByText("Статус змінено на «В роботі»")).toBeInTheDocument();
         expect(screen.getByText("Виконавця знято")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "maria@example.com" })).toHaveAttribute("href", "mailto:maria@example.com");
-        expect(screen.getByText("Не призначено", { selector: "dd *, dd" })).toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Виконавець" })).toHaveTextContent("Не призначено");
     });
 
     it("leads a handler back to the administration list", async () => {
@@ -174,7 +174,7 @@ describe("TicketPage", () => {
         const page = renderTicket();
         await screen.findByText("Опрацювання");
 
-        await choose(page, "Стан", "Вирішено");
+        await choose(page, "Статус", "Вирішено");
         await waitFor(() => expect(status[0]?.body).toEqual({ status: "Resolved" }));
 
         await choose(page, "Виконавець", "Бондар Олег");
@@ -201,13 +201,13 @@ describe("TicketPage", () => {
     });
 
     it("reports a refused change", async () => {
-        mockApi("put", "/api/v1/tickets/{id}/status", () => problem(400, "validation", "Неможливий перехід стану."));
+        mockApi("put", "/api/v1/tickets/{id}/status", () => problem(400, "validation", "Неможливий перехід статусу."));
         const page = renderTicket();
         await screen.findByText("Опрацювання");
 
-        await choose(page, "Стан", "Закрито");
+        await choose(page, "Статус", "Закрито");
 
-        expect(await screen.findByText("Неможливий перехід стану.")).toBeInTheDocument();
+        expect(await screen.findByText("Неможливий перехід статусу.")).toBeInTheDocument();
     });
 
     it("closes the author's own request after confirmation", async () => {
@@ -238,11 +238,13 @@ describe("TicketPage", () => {
         expect(status).toHaveLength(0);
     });
 
-    it("shows the server's message as a toast when the request cannot be loaded and keeps the way back", async () => {
+    it("says that a request that does not exist or is out of reach is not found and keeps the way back", async () => {
         mockApi("get", "/api/v1/tickets/{id}", () => problem(404, "not_found", "Звернення не знайдено."));
         renderPage(<TicketPage />, { path: "/requests/:id", url: "/requests/missing" });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Звернення не знайдено.");
+        expect(await screen.findByText("Звернення не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До звернень" })).toHaveAttribute("href", "/requests");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(screen.getByRole("heading", { level: 1, name: "Звернення" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Звернення" })).toHaveAttribute("href", "/requests");
     });

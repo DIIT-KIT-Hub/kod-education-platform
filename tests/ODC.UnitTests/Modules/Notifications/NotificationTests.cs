@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
+using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
@@ -70,6 +71,26 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Equal(_world.EmployeeB.Id, told.Notification.Actor?.Id);
         Assert.EndsWith($"#comment-{reply}", told.Notification.Link, StringComparison.Ordinal);
         Assert.Equal(1, await _world.As(_world.EmployeeA).SendAsync(new CountUnreadNotificationsQuery()));
+    }
+
+    [Fact]
+    public async Task A_deleted_article_takes_the_notifications_about_it_with_it()
+    {
+        var article = _world.News("Новина", _world.A);
+        var kept = _world.News("Інша новина", _world.A);
+        foreach (var id in new[] { article.Id, kept.Id })
+        {
+            var root = (await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(id, null, "Питання"))).Ok();
+            (await _world.As(_world.StewardA).SendAsync(new CommentOnNewsCommand(id, root, "Відповідь"))).Ok();
+        }
+
+        Assert.Equal(2, await _world.As(_world.EmployeeA).SendAsync(new CountUnreadNotificationsQuery()));
+
+        Assert.True((await _world.As(_world.StewardA).SendAsync(new DeleteNewsArticleCommand(article.Id))).IsSuccess);
+
+        var left = Assert.Single((await _world.As(_world.EmployeeA).SendAsync(new ListNotificationsQuery())).Items);
+        Assert.Contains(kept.Slug, left.Link, StringComparison.Ordinal);
+        Assert.Contains(_world.NotificationEvents.Changed, c => c.UserId == _world.EmployeeA.Id && c.UnreadCount == 1);
     }
 
     [Fact]

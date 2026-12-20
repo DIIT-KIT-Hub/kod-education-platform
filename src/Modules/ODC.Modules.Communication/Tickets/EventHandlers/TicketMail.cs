@@ -79,7 +79,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         foreach (var recipient in recipients)
         {
             messages.Add(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, new EmailContent(
-                Texts.T("Нове звернення №{0}: {1}", ticket.Number, ticket.Subject),
+                Texts.T("Нове звернення № {0}: {1}", ticket.Number, ticket.Subject),
                 Texts.T("Нове звернення"),
                 ticket.Subject,
                 Texts.T("{0} створює звернення. Відкрийте його в кабінеті, щоб відповісти або взяти в роботу.", author.Name),

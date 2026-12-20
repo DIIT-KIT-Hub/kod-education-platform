@@ -61,7 +61,11 @@ export function ChangePasswordPage() {
 
     return (
         <>
-            <AuthHeader icon={KeyRound} title={t`Зміна пароля`} text={t`Після зміни пароля всі інші сесії буде завершено.`} />
+            <AuthHeader
+                icon={KeyRound}
+                title={t`Зміна пароля`}
+                text={t`Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях.`}
+            />
 
             <form className={styles.form} noValidate onSubmit={handleSubmit(change)}>
                 <Field label={t`Поточний пароль`} error={formState.errors.currentPassword?.message}>

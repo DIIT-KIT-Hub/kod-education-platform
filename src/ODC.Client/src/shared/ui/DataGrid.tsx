@@ -6,6 +6,7 @@ import styles from "./DataGrid.module.css";
 import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";
 import { Pagination } from "./Pagination";
+import { Select } from "./Select";
 import { useViewParams } from "@/shared/lib/viewParams";
 
 /**
@@ -26,6 +27,8 @@ export interface GridColumn<T> {
     readonly actions?: boolean;
     /** Numbers: tabular figures, no wrapping. */
     readonly numeric?: boolean;
+    /** Quantities (sizes, counts): right-aligned with the header, so their digits line up. */
+    readonly end?: boolean;
     /** Keeps the cell on one line. */
     readonly nowrap?: boolean;
 }
@@ -60,6 +63,11 @@ export interface DataGridProps<T> {
     readonly emptyText?: string;
     /** Shows the pagination (off for short lists loaded at once). */
     readonly paged?: boolean;
+    /**
+     * The view parameter of the page. A grid below other content takes a name of its own: its page links then keep the
+     * scroll position instead of going to the top of the page.
+     */
+    readonly pageParam?: string;
 }
 
 /**
@@ -68,9 +76,19 @@ export interface DataGridProps<T> {
  * @param props The props.
  * @returns The grid.
  */
-export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, emptyTitle, emptyText, paged = true }: DataGridProps<T>) {
+export function DataGrid<T>({
+    columns,
+    result,
+    rowKey,
+    caption,
+    emptyIcon,
+    emptyTitle,
+    emptyText,
+    paged = true,
+    pageParam = "page",
+}: DataGridProps<T>) {
     const { t } = useLingui();
-    const [params, , link] = useViewParams();
+    const [params, setParams, link] = useViewParams();
     const sortBy = params.get("sortBy");
     const descending = params.get("descending") === "true";
 
@@ -83,8 +101,23 @@ export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, empty
         const next = new URLSearchParams(params);
         next.set("sortBy", key);
         next.set("descending", String(sortBy === key && !descending));
-        next.delete("page");
+        next.delete(pageParam);
         return link(next);
+    }
+
+    const sortable = columns.filter((column) => column.sortKey !== undefined);
+
+    /**
+     * Sorts by the choice of the phone layout, whose rows are cards without headers.
+     * @param choice The sort key and the direction (`created:desc`).
+     */
+    function chooseSort(choice: string) {
+        const [key = "", direction] = choice.split(":");
+        const next = new URLSearchParams(params);
+        next.set("sortBy", key);
+        next.set("descending", String(direction === "desc"));
+        next.delete(pageParam);
+        setParams(next);
     }
 
     if (result.items.length === 0) {
@@ -96,7 +129,22 @@ export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, empty
     }
 
     return (
-        <>
+        <div className={styles.room}>
+            {sortable.length > 0 && (
+                <div className={styles.sort}>
+                    <Select
+                        compact
+                        aria-label={t`Сортувати`}
+                        placeholder={t`Сортувати`}
+                        value={sortBy ? `${sortBy}:${descending ? "desc" : "asc"}` : ""}
+                        onChange={chooseSort}
+                        options={sortable.flatMap((column) => [
+                            { value: `${column.sortKey}:asc`, label: `${column.title} ↑` },
+                            { value: `${column.sortKey}:desc`, label: `${column.title} ↓` },
+                        ])}
+                    />
+                </div>
+            )}
             <div className={styles.grid}>
                 <table className={styles.table}>
                     <caption className={styles.caption}>{caption}</caption>
@@ -108,13 +156,13 @@ export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, empty
                                     <th
                                         key={column.key}
                                         scope="col"
-                                        className={column.actions ? styles.actions : undefined}
+                                        className={column.actions ? styles.actions : column.end ? styles.end : undefined}
                                         aria-sort={sorted ? (descending ? "descending" : "ascending") : undefined}
                                     >
                                         {column.actions ? (
                                             <span className={styles.caption}>{column.title}</span>
                                         ) : column.sortKey ? (
-                                            <Link {...sortLink(column.sortKey)} title={t`Сортувати`}>
+                                            <Link {...sortLink(column.sortKey)} preventScrollReset title={t`Сортувати`}>
                                                 {column.title}
                                                 <Icon icon={sorted ? (descending ? ArrowDown : ArrowUp) : ArrowUpDown} size="sm" />
                                             </Link>
@@ -137,7 +185,8 @@ export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, empty
                                         className={
                                             [
                                                 column.actions && styles.actions,
-                                                column.numeric && styles.numeric,
+                                                (column.numeric || column.end) && styles.numeric,
+                                                column.end && styles.end,
                                                 column.nowrap && styles.nowrap,
                                             ]
                                                 .filter(Boolean)
@@ -152,8 +201,8 @@ export function DataGrid<T>({ columns, result, rowKey, caption, emptyIcon, empty
                     </tbody>
                 </table>
             </div>
-            {paged && <Pagination page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} />}
-        </>
+            {paged && <Pagination page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} pageParam={pageParam} />}
+        </div>
     );
 }
 

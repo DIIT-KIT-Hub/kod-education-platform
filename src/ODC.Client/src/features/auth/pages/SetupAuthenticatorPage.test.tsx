@@ -41,7 +41,7 @@ describe("SetupAuthenticatorPage", () => {
 
         expect(await screen.findByRole("heading", { name: "Захистіть вхід" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До сторінки входу" })).toHaveAttribute("href", "/account/login");
-        expect(screen.queryByLabelText("Код з застосунку")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Код із застосунку")).not.toBeInTheDocument();
     });
 
     it("shows the server's message when the key cannot be loaded", async () => {
@@ -50,7 +50,7 @@ describe("SetupAuthenticatorPage", () => {
         renderSetup();
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Почніть вхід спочатку.");
-        expect(screen.getByLabelText("Код з застосунку")).toBeInTheDocument();
+        expect(screen.getByLabelText("Код із застосунку")).toBeInTheDocument();
     });
 
     it("links the authenticator, shows the recovery codes once and continues to the page the user wanted", async () => {
@@ -60,7 +60,7 @@ describe("SetupAuthenticatorPage", () => {
         mockApi("get", "/api/v1/auth/context", makeAuthContext(makeUser()));
         const { user } = renderSetup("/account/setup-authenticator?returnUrl=%2Fdocuments%2F7&rememberMe=1");
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "123456");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "123456");
 
         expect(await screen.findByRole("heading", { name: "Автентифікатор підключено" })).toBeInTheDocument();
         expect(enroll[0]?.body).toEqual({ code: "123456", rememberMe: true });
@@ -77,7 +77,7 @@ describe("SetupAuthenticatorPage", () => {
         mockApi("get", "/api/v1/auth/context", makeAuthContext(makeUser()));
         const { user } = renderSetup();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "654321");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "654321");
 
         await waitFor(() => expect(screen.getByRole("link", { name: "Перейти до кабінету" })).toHaveAttribute("href", "/"));
     });
@@ -88,7 +88,7 @@ describe("SetupAuthenticatorPage", () => {
         mockApi("post", "/api/v1/auth/login/authenticator", () => problem(400, "invalid_code", "Невірний код підтвердження."));
         const { user } = renderSetup();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "000000");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
 
         expect(await screen.findByText("Невірний код підтвердження.")).toBeInTheDocument();
         expect(screen.queryByRole("heading", { name: "Автентифікатор підключено" })).not.toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("SetupAuthenticatorPage", () => {
         mockApi("post", "/api/v1/auth/login/authenticator", () => problem(423, "locked_out", "Обліковий запис заблоковано."));
         const { user } = renderSetup();
 
-        await user.type(await screen.findByLabelText("Код з застосунку"), "000000");
+        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
 
         await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/account/lockout"));
     });

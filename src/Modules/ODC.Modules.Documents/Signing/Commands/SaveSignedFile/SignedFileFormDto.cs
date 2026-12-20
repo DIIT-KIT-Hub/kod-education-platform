@@ -18,7 +18,7 @@ public sealed class SignedFileFormDto
     /// <summary>
     /// Gets or sets the packaging.
     /// </summary>
-    [Display(Name = "Пакування підпису")]
+    [Display(Name = "Тип підпису")]
     [Required]
     public SignaturePackaging? Packaging { get; set; }
 

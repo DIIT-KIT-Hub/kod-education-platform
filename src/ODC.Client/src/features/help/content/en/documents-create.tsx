@@ -52,7 +52,7 @@ export function Content() {
             <h2>Saving</h2>
             <ul>
                 <li>
-                    <Ui>Create and send for signing</Ui> — the document immediately gets the “In signing” status, and it becomes the first
+                    <Ui>Create and send for signing</Ui> — the document immediately gets the “Being signed” status, and it becomes the first
                     signers' turn. The button is enabled only when at least one signer has been added. Message: “Document created and sent
                     for signing”.
                 </li>

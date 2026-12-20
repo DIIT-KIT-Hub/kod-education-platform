@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Info, Save } from "lucide-react";
+import { ArrowLeft, Eye, Info, Network, Save } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitDetailsDto, UnitOptionDto, UnitTypeItemDto } from "@/shared/api/schema";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -14,6 +15,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Checkbox } from "@/shared/ui/Checkbox";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Select } from "@/shared/ui/Select";
@@ -30,7 +32,7 @@ import styles from "./admin.module.css";
 export function UnitEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
-    const existing = useQuery({ ...unitQuery(id ?? ""), enabled: id !== undefined });
+    const existing = useQuery({ ...unitQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
     const options = useQuery(unitOptionsQuery);
     const types = useQuery(unitTypesQuery);
 
@@ -40,15 +42,30 @@ export function UnitEditorPage() {
 
     const error = existing.error ?? options.error ?? types.error;
     if (error) {
-        // The reason is a toast (the query cache); the page keeps its frame.
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
-            <PageHeader
-                title={t`Підрозділ`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Структура`, to: "/admin/units" },
-                ]}
-            />
+            <>
+                <PageHeader
+                    title={t`Підрозділ`}
+                    breadcrumbs={[
+                        { text: t`Адміністрування`, to: "/admin" },
+                        { text: t`Структура`, to: "/admin/units" },
+                    ]}
+                />
+                {isRefusal(existing.error) && (
+                    <Card>
+                        <EmptyState
+                            icon={Network}
+                            title={t`Підрозділ не знайдено`}
+                            text={t`Підрозділ не існує або у Вас немає до нього доступу.`}
+                        >
+                            <ButtonLink to="/admin/units" icon={ArrowLeft}>
+                                {t`До структури`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
         );
     }
 
@@ -178,7 +195,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 breadcrumbs={[
                     { text: t`Адміністрування`, to: "/admin" },
                     { text: t`Структура`, to: "/admin/units" },
-                    { text: existing ? t`Редагування` : t`Новий` },
+                    { text: existing ? t`Редагування` : t`Новий підрозділ` },
                 ]}
                 actions={
                     existing && (
@@ -285,7 +302,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 </div>
                 {!readOnly && (
                     <div className={layout.stackLg}>
-                        <Card variant="muted">
+                        <Card>
                             <Button type="submit" block icon={Save} busy={formState.isSubmitting}>
                                 {t`Зберегти`}
                             </Button>

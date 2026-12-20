@@ -137,8 +137,8 @@ public sealed class RequestContractsTests
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));
         Assert.Equal("Поле «Стан» є обов'язковим.", Refusal(new DocumentStatusRequestDto(null)));
         Assert.Equal("Поле «Формат підпису» є обов'язковим.", Refusal(new SignatureUploadFormDto { Packaging = SignaturePackaging.Detached, KeyMedia = KeyMediaType.File }));
-        Assert.Equal("Поле «Пакування підпису» є обов'язковим.", Refusal(new SignedFileFormDto { Format = SignatureFormat.CAdES }));
-        Assert.Equal("Поле «Носій ключа» є обов'язковим.", Refusal(new SignatureUploadFormDto { Format = SignatureFormat.CAdES, Packaging = SignaturePackaging.Detached }));
+        Assert.Equal("Поле «Тип підпису» є обов'язковим.", Refusal(new SignedFileFormDto { Format = SignatureFormat.CAdES }));
+        Assert.Equal("Поле «Вид ключа» є обов'язковим.", Refusal(new SignatureUploadFormDto { Format = SignatureFormat.CAdES, Packaging = SignaturePackaging.Detached }));
         Assert.Equal("Поле «Формат файлу» є обов'язковим.", Refusal(new UserExportRequestDto("1234567899", null)));
         Assert.Equal("Поле «Стан» є обов'язковим.", Refusal(new UserStatusRequestDto(null)));
         Assert.Null(Refusal(new UserStatusRequestDto(false)));
@@ -225,7 +225,7 @@ public sealed class RequestContractsTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-GB");
 
-            Assert.Equal("The “Taxpayer number” field is required.", RequestContracts.Check(new UserSearchRequestDto(" "))?.Message);
+            Assert.Equal("The “Taxpayer ID” field is required.", RequestContracts.Check(new UserSearchRequestDto(" "))?.Message);
         }
         finally
         {

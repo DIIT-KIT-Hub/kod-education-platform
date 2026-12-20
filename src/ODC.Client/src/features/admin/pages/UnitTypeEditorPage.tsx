@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Info, Layers, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcons } from "@/shared/lib/unitTypeIcons";
@@ -13,10 +14,11 @@ import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/ses
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -34,23 +36,34 @@ import styles from "./admin.module.css";
 export function UnitTypeEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
-    const existing = useQuery({ ...unitTypeQuery(id ?? ""), enabled: id !== undefined });
+    const existing = useQuery({ ...unitTypeQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
     if (id !== undefined && existing.isPending) {
         return <SkeletonPage variant="form" />;
     }
 
     if (existing.isError) {
-        // The reason is a toast (the query cache); the page keeps its frame.
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
-            <PageHeader
-                title={t`Тип підрозділу`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Структура`, to: "/admin/units" },
-                    { text: t`Типи підрозділів`, to: "/admin/unit-types" },
-                ]}
-            />
+            <>
+                <PageHeader
+                    title={t`Тип підрозділу`}
+                    breadcrumbs={[
+                        { text: t`Адміністрування`, to: "/admin" },
+                        { text: t`Структура`, to: "/admin/units" },
+                        { text: t`Типи підрозділів`, to: "/admin/unit-types" },
+                    ]}
+                />
+                {isRefusal(existing.error) && (
+                    <Card>
+                        <EmptyState icon={Layers} title={t`Тип підрозділу не знайдено`} text={t`Можливо, його вже видалено.`}>
+                            <ButtonLink to="/admin/unit-types" icon={ArrowLeft}>
+                                {t`До типів підрозділів`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
         );
     }
 
@@ -150,7 +163,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                     { text: t`Адміністрування`, to: "/admin" },
                     { text: t`Структура`, to: "/admin/units" },
                     { text: t`Типи підрозділів`, to: "/admin/unit-types" },
-                    { text: existing ? t`Редагування` : t`Новий` },
+                    { text: existing ? t`Редагування` : t`Новий тип підрозділу` },
                 ]}
             >
                 {existing && (
@@ -233,7 +246,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                 </fieldset>
                 {cabinetWide && (
                     <div className={layout.stackLg}>
-                        <Card variant="muted">
+                        <Card>
                             <div className={layout.stack}>
                                 <Button type="submit" block icon={Save} busy={formState.isSubmitting} disabled={deleting}>
                                     {t`Зберегти`}

@@ -1,19 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Save, ShieldX, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleDetailsDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
@@ -31,7 +33,7 @@ import styles from "./admin.module.css";
 export function RoleEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
-    const existing = useQuery({ ...roleQuery(id ?? ""), enabled: id !== undefined });
+    const existing = useQuery({ ...roleQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
     const permissions = useQuery(permissionsQuery);
 
     if (permissions.isPending || (id !== undefined && existing.isPending)) {
@@ -40,15 +42,26 @@ export function RoleEditorPage() {
 
     const error = existing.error ?? permissions.error;
     if (error) {
-        // The reason is a toast (the query cache); the page keeps its frame.
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
-            <PageHeader
-                title={t`Роль`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Ролі`, to: "/admin/roles" },
-                ]}
-            />
+            <>
+                <PageHeader
+                    title={t`Роль`}
+                    breadcrumbs={[
+                        { text: t`Адміністрування`, to: "/admin" },
+                        { text: t`Ролі`, to: "/admin/roles" },
+                    ]}
+                />
+                {isRefusal(existing.error) && (
+                    <Card>
+                        <EmptyState icon={ShieldX} title={t`Роль не знайдено`} text={t`Можливо, її вже видалено.`}>
+                            <ButtonLink to="/admin/roles" icon={ArrowLeft}>
+                                {t`До ролей`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
         );
     }
 
@@ -170,7 +183,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                 breadcrumbs={[
                     { text: t`Адміністрування`, to: "/admin" },
                     { text: t`Ролі`, to: "/admin/roles" },
-                    { text: existing ? t`Налаштування` : t`Нова` },
+                    { text: existing ? t`Налаштування` : t`Нова роль` },
                 ]}
             >
                 {existing && (
@@ -185,32 +198,13 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
 
             <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
                 <div className={layout.stackLg}>
-                    <Card title={t`Дозволи`}>
-                        <fieldset className={styles.fieldset} disabled={readOnly}>
-                            <PermissionModules permissions={catalog}>
-                                {(permission) => (
-                                    <Checkbox
-                                        key={permission.code}
-                                        checked={readOnly || granted.has(permission.code)}
-                                        onChange={(event) => toggle(permission.code, event.target.checked)}
-                                        hint={permission.description}
-                                    >
-                                        {permission.title || permission.code}
-                                    </Checkbox>
-                                )}
-                            </PermissionModules>
-                        </fieldset>
-                    </Card>
-                </div>
-
-                <div className={layout.stackLg}>
                     <Card title={t`Роль`}>
                         <div className={layout.stack}>
                             {!existing && (
                                 <Field
                                     label={t`Код`}
                                     required
-                                    hint={t`Латиниця, цифри, «-». Використовується в імпорті.`}
+                                    hint={t`Малі латинські літери, цифри, «-». Використовується в імпорті.`}
                                     error={formState.errors.code?.message}
                                 >
                                     {(ids) => (
@@ -238,7 +232,26 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                             </Checkbox>
                         </div>
                     </Card>
-                    <Card variant="muted">
+                    <Card title={t`Дозволи`}>
+                        <fieldset className={styles.fieldset} disabled={readOnly}>
+                            <PermissionModules permissions={catalog}>
+                                {(permission) => (
+                                    <Checkbox
+                                        key={permission.code}
+                                        checked={readOnly || granted.has(permission.code)}
+                                        onChange={(event) => toggle(permission.code, event.target.checked)}
+                                        hint={permission.description}
+                                    >
+                                        {permission.title || permission.code}
+                                    </Checkbox>
+                                )}
+                            </PermissionModules>
+                        </fieldset>
+                    </Card>
+                </div>
+
+                <div className={styles.side}>
+                    <Card>
                         <div className={layout.stack}>
                             <Button type="submit" block icon={Save} busy={formState.isSubmitting} disabled={deleting}>
                                 {t`Зберегти`}

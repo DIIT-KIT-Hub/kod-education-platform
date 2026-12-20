@@ -284,7 +284,7 @@ describe("UserEditorPage — an existing account", () => {
 
         expect(await screen.findByText("Обліковий запис кількох організацій")).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: /Прізвище/ })).toBeDisabled();
-        expect(screen.getByText("Посада в іншій організації. Змінює адміністратор цієї організації.")).toBeInTheDocument();
+        expect(screen.getByText("Цю посаду змінює адміністратор організації.")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Заблокувати" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
     });
@@ -294,13 +294,13 @@ describe("UserEditorPage — an existing account", () => {
 
         expect(await screen.findByText("Не може підписувати документи")).toBeInTheDocument();
         expect(screen.getByText("Без РНОКПП")).toBeInTheDocument();
-        expect(screen.getByText(/Внесіть його в поле «РНОКПП» нижче/)).toBeInTheDocument();
+        expect(screen.getByText(/Внесіть номер у поле «РНОКПП» нижче/)).toBeInTheDocument();
     });
 
     it("tells who enters the taxpayer number when the viewer cannot change the whole account", async () => {
         renderExisting(makeUserDetails({ hasTaxNumber: false, canEditAccount: false, canManageSecurity: false }));
 
-        expect(await screen.findByText(/Внести його може адміністратор, що керує всіма організаціями користувача/)).toBeInTheDocument();
+        expect(await screen.findByText(/Внести номер може адміністратор, який керує всіма організаціями користувача/)).toBeInTheDocument();
     });
 
     it("says nothing about the taxpayer number when the account has one, even if the viewer cannot see it", async () => {
@@ -451,12 +451,14 @@ describe("UserEditorPage — an existing account", () => {
         await findToast("Адреса вже використовується.");
     });
 
-    it("shows the server's message when the account cannot be loaded", async () => {
+    it("says that an account that does not exist or is out of reach is not found", async () => {
         mockApi("get", "/api/v1/users/{id}", () => problem(404, "not_found", "Користувача не знайдено."));
         mockChoices();
         renderPage(<UserEditorPage />, { path: "/admin/users/:id", url: "/admin/users/missing" });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Користувача не знайдено.");
+        expect(await screen.findByText("Користувача не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До користувачів" })).toHaveAttribute("href", "/admin/users");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(screen.getByRole("heading", { level: 1, name: "Обліковий запис" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Користувачі" })).toHaveAttribute("href", "/admin/users");
         expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();
@@ -572,7 +574,7 @@ describe("UserEditorPage — what the viewer may change", () => {
     it("says that an account that reached the ceiling is sent only long codes", async () => {
         renderExisting(makeUserDetails({ awaitsActivation: true, longActivationCodes: true }));
 
-        expect(await screen.findByText("Лише довгі коди: забагато неправильних")).toBeInTheDocument();
+        expect(await screen.findByText("Лише довгі коди: забагато неправильних спроб")).toBeInTheDocument();
         expect(screen.getByText("Вхід обмежено")).toBeInTheDocument();
     });
 
@@ -592,7 +594,7 @@ describe("UserEditorPage — what the viewer may change", () => {
     it("marks the permissions that are in force now", async () => {
         renderExisting(makeUserDetails({ effectivePermissions: ["documents.view"] }));
 
-        expect(await screen.findAllByText("діє зараз")).toHaveLength(1);
+        expect(await screen.findAllByText("Зараз діє")).toHaveLength(1);
     });
 
     it("offers no changes when neither the account nor the positions may be edited", async () => {
@@ -643,7 +645,7 @@ describe("UserEditorPage — what the viewer may change", () => {
             }),
         );
 
-        expect(await screen.findByText("Посада в іншій організації. Змінює адміністратор цієї організації.")).toBeInTheDocument();
+        expect(await screen.findByText("Цю посаду змінює адміністратор організації.")).toBeInTheDocument();
         expect(screen.getByText("—")).toBeInTheDocument();
         expect(screen.getAllByText("Основна")).toHaveLength(2);
         expect(screen.getByRole("radio", { name: "Основна" })).toBeDisabled();
@@ -699,6 +701,7 @@ describe("UserEditorPage — failures of the account actions", () => {
 
         await findToast("Каталог дозволів недоступний.");
         expect(screen.getByRole("heading", { level: 1, name: "Обліковий запис" })).toBeInTheDocument();
+        expect(screen.queryByText("Користувача не знайдено")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Зберегти зміни" })).not.toBeInTheDocument();
     });
 });

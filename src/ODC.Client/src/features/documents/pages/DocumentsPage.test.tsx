@@ -321,8 +321,8 @@ describe("DocumentsPage", () => {
         mockList([]);
         renderList();
 
-        expect(await screen.findByText("Документів не знайдено")).toBeInTheDocument();
-        expect(screen.getByText("Документів, що очікують Вашого підпису, немає.")).toBeInTheDocument();
+        expect(await screen.findByText("Немає документів на підпис")).toBeInTheDocument();
+        expect(screen.getByText("Коли надійде Ваша черга, документ з'явиться тут, а Ви отримаєте сповіщення.")).toBeInTheDocument();
     });
 
     it("suggests changing the filters when a search finds nothing", async () => {
@@ -333,11 +333,12 @@ describe("DocumentsPage", () => {
         expect(screen.getByText("Спробуйте змінити параметри пошуку або фільтри.")).toBeInTheDocument();
     });
 
-    it("suggests changing the filters when another section is empty", async () => {
+    it("says what another empty section is for", async () => {
         mockList([]);
         renderList({ state: { view: "scope=Authored" } });
 
-        expect(await screen.findByText("Спробуйте змінити параметри пошуку або фільтри.")).toBeInTheDocument();
+        expect(await screen.findByText("Документів ще немає")).toBeInTheDocument();
+        expect(screen.getByText("Тут будуть документи, які Ви створите.")).toBeInTheDocument();
     });
 
     it("shows the server's message when the registry fails to load", async () => {

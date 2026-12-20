@@ -147,10 +147,10 @@ describe("ProfilePage", () => {
         await page.user.clear(email);
         await page.user.type(email, "new@example.com");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
-        expect(await screen.findByText("Введіть код з додатка-автентифікатора.")).toBeInTheDocument();
+        expect(await screen.findByText("Введіть код із застосунку-автентифікатора.")).toBeInTheDocument();
         expect(calls).toHaveLength(0);
 
-        await page.user.type(screen.getByRole("textbox", { name: /Код з додатка-автентифікатора/ }), "654321");
+        await page.user.type(screen.getByRole("textbox", { name: /Код із застосунку-автентифікатора/ }), "654321");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
 
         await waitFor(() => expect(calls).toHaveLength(1));
@@ -182,7 +182,7 @@ describe("ProfilePage", () => {
         const email = await screen.findByRole("textbox", { name: /Електронна пошта/ });
         await page.user.clear(email);
         await page.user.type(email, "busy@example.com");
-        await page.user.type(screen.getByRole("textbox", { name: /Код з додатка-автентифікатора/ }), "123456");
+        await page.user.type(screen.getByRole("textbox", { name: /Код із застосунку-автентифікатора/ }), "123456");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
 
         expect(await screen.findByText("Адреса вже використовується.")).toBeInTheDocument();
@@ -335,24 +335,24 @@ describe("ProfilePage", () => {
 
             expect(await screen.findByRole("heading", { name: "РНОКПП" })).toBeInTheDocument();
             expect(screen.getByText("1234567899")).toBeInTheDocument();
-            expect(screen.getByText("Підтверджено підписом")).toBeInTheDocument();
-            expect(screen.getByText(/РНОКПП вносить адміністратор кабінету у Вашу картку працівника\./)).toBeInTheDocument();
-            expect(screen.queryByRole("textbox", { name: "РНОКПП" })).not.toBeInTheDocument();
+            expect(screen.getByText("Підтверджено")).toBeInTheDocument();
+            expect(screen.getByText(/РНОКПП у Вашу картку працівника вносить адміністратор\./)).toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: "Номер, 10 цифр" })).not.toBeInTheDocument();
         });
 
         it("says when the number is missing or not yet confirmed", async () => {
             renderProfile(makeProfile({ taxNumber: null }));
 
             expect(await screen.findByText("Не вказано")).toBeInTheDocument();
-            expect(screen.queryByText("Ще не підтверджено")).not.toBeInTheDocument();
-            expect(screen.getByText(/Під час першого підпису вікно підписання підтвердить його саме/)).toBeInTheDocument();
+            expect(screen.queryByText("Не підтверджено")).not.toBeInTheDocument();
+            expect(screen.getByText(/Номер підтверджують один раз, під час першого підпису/)).toBeInTheDocument();
         });
 
         it("lets a platform administrator enter their own number and reads the profile again", async () => {
             const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
             const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
 
-            const field = await screen.findByRole("textbox", { name: "РНОКПП" });
+            const field = await screen.findByRole("textbox", { name: "Номер, 10 цифр" });
             expect(screen.getByText(/Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі\./)).toBeInTheDocument();
             await page.user.type(field, "1234567899");
             mockApi("get", "/api/v1/profile", makeProfile({ canEditTaxNumber: true, taxNumber: "1234567899" }));
@@ -361,13 +361,13 @@ describe("ProfilePage", () => {
             expect(await screen.findByText("РНОКПП збережено.")).toBeInTheDocument();
             expect(calls[0]?.body).toEqual({ taxNumber: "1234567899" });
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
-            expect(await screen.findByText("Ще не підтверджено")).toBeInTheDocument();
+            expect(await screen.findByText("Не підтверджено")).toBeInTheDocument();
         });
 
         it("checks the length and the check digit before sending", async () => {
             const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
             const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
-            const field = await screen.findByRole("textbox", { name: "РНОКПП" });
+            const field = await screen.findByRole("textbox", { name: "Номер, 10 цифр" });
             const save = screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement;
 
             await page.user.type(field, "12345");
@@ -385,7 +385,7 @@ describe("ProfilePage", () => {
             const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
             const page = renderProfile(makeProfile({ canEditTaxNumber: true, taxNumber: "1234567899", taxNumberConfirmed: true }));
 
-            await page.user.clear(await screen.findByRole("textbox", { name: "РНОКПП" }));
+            await page.user.clear(await screen.findByRole("textbox", { name: "Номер, 10 цифр" }));
             await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
 
             await waitFor(() => expect(calls).toHaveLength(1));
@@ -400,11 +400,11 @@ describe("ProfilePage", () => {
             );
             const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
 
-            await page.user.type(await screen.findByRole("textbox", { name: "РНОКПП" }), "1234567899");
+            await page.user.type(await screen.findByRole("textbox", { name: "Номер, 10 цифр" }), "1234567899");
             await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
 
             expect(await screen.findByText("Цей РНОКПП уже вказано в іншому обліковому записі.")).toBeInTheDocument();
-            expect(screen.getByRole("textbox", { name: "РНОКПП" })).toHaveAttribute("aria-invalid", "true");
+            expect(screen.getByRole("textbox", { name: "Номер, 10 цифр" })).toHaveAttribute("aria-invalid", "true");
         });
     });
 });

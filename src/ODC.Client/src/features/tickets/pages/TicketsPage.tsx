@@ -40,7 +40,7 @@ export function TicketsPage() {
             ),
         },
         { key: "category", title: t`Категорія`, render: (ticket) => t(ticketCategoryNames[ticket.category]) },
-        { key: "status", title: t`Стан`, sortKey: "status", render: (ticket) => <TicketStatusBadge status={ticket.status} /> },
+        { key: "status", title: t`Статус`, sortKey: "status", render: (ticket) => <TicketStatusBadge status={ticket.status} /> },
         {
             key: "updated",
             title: t`Оновлено`,
@@ -71,11 +71,11 @@ export function TicketsPage() {
                 <div className={styles.filter}>
                     <Select
                         compact
-                        aria-label={t`Стан`}
+                        aria-label={t`Статус`}
                         value={filters.status ?? ""}
                         onChange={(value) => setFilter("status", value)}
                         options={[
-                            { value: "", label: t`Усі стани` },
+                            { value: "", label: t`Усі статуси` },
                             ...Object.entries(ticketStatusNames).map(([value, name]) => ({ value, label: t(name) })),
                         ]}
                     />
@@ -91,7 +91,7 @@ export function TicketsPage() {
                     caption={t`Мої звернення`}
                     emptyIcon={LifeBuoy}
                     emptyTitle={t`Звернень ще немає`}
-                    emptyText={t`Знайшли помилку чи маєте ідею? Створіть звернення — його побачать ті, хто опрацьовує звернення.`}
+                    emptyText={t`Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету.`}
                 />
             )}
         </>

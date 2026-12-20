@@ -110,12 +110,12 @@
 }
 
 .input {
-    height: 3rem;
-    border-radius: var(--ds-radius-sm);
+    height: var(--ds-control-height);
+    border-radius: var(--ds-radius-md);
 }
 
 .button {
-    height: 2.75rem;
+    height: var(--ds-control-height);
     border-radius: var(--ds-radius-pill);
 }
 
@@ -161,7 +161,7 @@
 }
 
 /* On phones DataGrid shows cards: keep the main column and one more. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .tableRow {
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }

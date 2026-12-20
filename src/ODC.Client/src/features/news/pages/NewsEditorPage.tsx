@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, ImageUp, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Eye, ImageUp, Lock, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { NewsArticleDto, NewsCategory } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
@@ -15,6 +16,7 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -38,12 +40,38 @@ const maxImageBytes = 15 * 1024 * 1024;
  * @returns The page.
  */
 export function NewsEditorPage() {
+    const { t } = useLingui();
     const { id } = useParams();
     const organizations = useQuery(newsOrganizationsQuery);
-    const existing = useQuery({ ...articleForEditQuery(id ?? ""), enabled: id !== undefined });
+    // An article that cannot be changed (missing, another organization's) is the page's own state; other failures are a toast.
+    const existing = useQuery({ ...articleForEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
     if (organizations.isPending || (id !== undefined && existing.isPending)) {
         return <SkeletonPage variant="form" />;
+    }
+
+    if (id !== undefined && existing.isError) {
+        return (
+            <>
+                <PageHeader
+                    title={t`Редагування публікації`}
+                    breadcrumbs={[{ text: t`Новини`, to: "/news" }, { text: t`Керування`, to: "/news/manage" }, { text: t`Редагування` }]}
+                />
+                {isRefusal(existing.error) && (
+                    <Card>
+                        <EmptyState
+                            icon={Lock}
+                            title={t`Публікацію не можна змінити`}
+                            text={describeError(existing.error, t`Публікації не існує або у Вас немає до неї доступу.`)}
+                        >
+                            <ButtonLink to="/news/manage" variant="secondary" icon={ArrowLeft}>
+                                {t`До керування новинами`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
+        );
     }
 
     return (
@@ -117,6 +145,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
         },
     });
     const removeCover = useWatch({ control, name: "removeCover" });
+    const everyone = useWatch({ control, name: "organizationId" }) === "";
 
     /**
      * Saves the article and its cover.
@@ -181,7 +210,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                 breadcrumbs={[
                     { text: t`Новини`, to: "/news" },
                     { text: t`Керування`, to: "/news/manage" },
-                    { text: existing ? t`Редагування` : t`Нова` },
+                    { text: existing ? t`Редагування` : t`Нова публікація` },
                 ]}
                 actions={
                     existing?.publishedAt && (
@@ -210,7 +239,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                             <Field
                                 label={t`Текст`}
                                 required
-                                hint={t`Заголовки, списки, цитати, таблиці, посилання, фото в тексті та галереї. Фото можна вставити з буфера обміну або перетягнути; вони стискаються до 10–100 КБ.`}
+                                hint={t`Заголовки, списки, цитати, таблиці, посилання, фото в тексті та галереї. Фото можна вставити з буфера обміну або перетягнути; вони стиснуться автоматично.`}
                                 error={formState.errors.body?.message}
                             >
                                 {() => (
@@ -231,7 +260,14 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                 <div className={layout.stackLg}>
                     <Card title={t`Публікація`}>
                         <div className={layout.stack}>
-                            <Field label={t`Організація`} hint={t`Редагувати новину можуть фахівці з комунікацій цієї організації.`}>
+                            <Field
+                                label={t`Організація`}
+                                hint={
+                                    everyone
+                                        ? t`Новину побачать працівники всіх організацій.`
+                                        : t`Новину побачать працівники цієї організації, редагувати її можуть її фахівці з комунікацій.`
+                                }
+                            >
                                 {(ids) => (
                                     <Controller
                                         control={control}
@@ -276,7 +312,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                                     />
                                 )}
                             </Field>
-                            <Checkbox {...register("publish")} hint={t`Новину бачать усі працівники.`}>
+                            <Checkbox {...register("publish")} hint={t`Без позначки новина лишиться чернеткою.`}>
                                 {t`Опубліковано`}
                             </Checkbox>
                             <Checkbox {...register("isPinned")}>{t`Закріпити зверху`}</Checkbox>
@@ -297,7 +333,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                             icon={ImageUp}
                             accept={imageAccept}
                             title={cover?.name ?? t`Оберіть зображення`}
-                            hint={t`JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Буде стиснуто в AVIF.`}
+                            hint={t`JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Зображення стиснеться автоматично.`}
                             onFiles={(files) => {
                                 const file = files[0] ?? null;
                                 if (file && file.size > maxImageBytes) {
@@ -310,7 +346,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                         />
                     </Card>
 
-                    <Card variant="muted">
+                    <Card>
                         <div className={layout.stack}>
                             <Button type="submit" block icon={Save} busy={busy}>
                                 {t`Зберегти`}

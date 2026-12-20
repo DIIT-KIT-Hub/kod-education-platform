@@ -92,7 +92,7 @@ export function Content() {
             <h2>This manual</h2>
             <p>
                 The manual opens apart from the cabinet's menu: on the left — the chapters with their pages (on a phone — the{" "}
-                <Icon icon={Menu} /> <Ui>Manual contents</Ui> button at the top), beside the text — “On this page” with the subheadings, at
+                <Icon icon={Menu} /> <Ui>Help contents</Ui> button at the top), beside the text — “On this page” with the subheadings, at
                 the bottom — the previous and next pages. <Icon icon={Search} /> <Ui>Search the help…</Ui> (or Ctrl + K) searches the
                 titles, subheadings and text of every page. Pages of features you have no permission for carry a lock but stay readable. The
                 address of a page is a direct link you can share with a colleague. <Ui>Back to the cabinet</Ui> opens the page you came

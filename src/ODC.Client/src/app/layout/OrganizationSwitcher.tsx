@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { ArrowRight, Building2 } from "lucide-react";
+import { ArrowRight, Building2, List } from "lucide-react";
 import { openInOrganization } from "@/shared/api/organization";
 import type { OrganizationAccess } from "@/shared/api/schema";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
@@ -24,14 +24,14 @@ export function OrganizationSwitcher() {
     }
 
     const accessNames: Record<OrganizationAccess, string> = {
-        Member: t`Ви тут працюєте`,
+        Member: "",
         Guest: t`Гість`,
-        Platform: t`Адміністратор платформи`,
+        Platform: t`Адміністратор усіх організацій`,
         System: "",
         Anonymous: "",
     };
     const label = (code: string, name: string, shortName: string | null, access: OrganizationAccess) =>
-        [shortName ? `${shortName} — ${name}` : name, access === "Member" ? "" : accessNames[access], code].filter(Boolean).join(" · ");
+        [shortName ? `${shortName} — ${name}` : name, accessNames[access], code].filter(Boolean).join(" · ");
 
     return (
         <section className={styles.bar} aria-label={t`Поточна організація`}>
@@ -43,14 +43,18 @@ export function OrganizationSwitcher() {
                 <strong className={styles.name} title={organization.name}>
                     {organization.name}
                 </strong>
-                <span className={styles.meta}>
-                    {organization.shortName && <span>{organization.shortName}</span>}
-                    <span className={styles.code}>{organization.code}</span>
-                </span>
+                {organizations.length <= 1 && (
+                    <span className={styles.meta}>
+                        {organization.shortName && <span>{organization.shortName}</span>}
+                        <span className={styles.code}>{organization.code}</span>
+                    </span>
+                )}
             </div>
             <div className={styles.actions}>
                 {accessNames[organization.access] && (
-                    <Badge tone={organization.access === "Member" ? "outline" : "inverse"}>{accessNames[organization.access]}</Badge>
+                    <span className={styles.access}>
+                        <Badge tone="inverse">{accessNames[organization.access]}</Badge>
+                    </span>
                 )}
                 {organizations.length > 1 && (
                     <div className={styles.switch}>
@@ -68,8 +72,8 @@ export function OrganizationSwitcher() {
                     </div>
                 )}
                 {platform && (
-                    <ButtonLink to="/admin/organizations" variant="secondary" iconEnd={ArrowRight}>
-                        {t`Усі організації`}
+                    <ButtonLink to="/admin/organizations" variant="secondary" icon={List} iconEnd={ArrowRight} className={styles.all}>
+                        <span>{t`Усі організації`}</span>
                     </ButtonLink>
                 )}
             </div>

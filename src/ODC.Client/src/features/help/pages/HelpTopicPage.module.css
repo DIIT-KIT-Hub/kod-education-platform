@@ -9,7 +9,7 @@
 
 @media (min-width: 1280px) {
     .layout {
-        grid-template-columns: minmax(0, 46rem) 14rem;
+        grid-template-columns: minmax(0, 43rem) 14rem;
         justify-content: start;
     }
 }

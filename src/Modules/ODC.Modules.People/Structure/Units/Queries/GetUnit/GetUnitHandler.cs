@@ -39,6 +39,8 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
         var organization = byId[OrganizationTree.OrganizationOf(parents, organizations, id)];
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
 
+        var canManage = currentUser.Has(Permissions.Structure.Manage) && scope.Contains(id);
+
         return new UnitDetailsDto(
             unit.Id,
             unit.Code,
@@ -50,8 +52,8 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
             unit.SortOrder,
             path,
             new UnitRefDto(organization.Id, organization.Name),
-            UnitTree.Build(units, id, includeInactive: true),
+            UnitTree.Build(units, id, includeInactive: canManage),
             unit.StaffCount,
-            currentUser.Has(Permissions.Structure.Manage) && scope.Contains(id));
+            canManage);
     }
 }

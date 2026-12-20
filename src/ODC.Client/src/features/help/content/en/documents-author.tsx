@@ -20,13 +20,13 @@ export function Content() {
                         <td>Send for signing</td>
                         <td>The document is “Draft” or “Rejected” and has signers.</td>
                         <td>
-                            After confirming “Send the document for signing?”, the document gets the “In signing” status. Message: “Document
-                            sent for signing”.
+                            After confirming “Send the document for signing?”, the document gets the “Being signed” status. Message:
+                            “Document sent for signing”.
                         </td>
                     </tr>
                     <tr>
                         <td>Withdraw</td>
-                        <td>The document is “In signing” and nobody has signed it yet.</td>
+                        <td>The document is “Being signed” and nobody has signed it yet.</td>
                         <td>
                             After confirming “Withdraw the document to drafts?”, the document returns to “Draft”. Message: “Document
                             returned to drafts”.

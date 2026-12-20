@@ -198,7 +198,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf(format)`, `effectivePackaging(format, packaging)`,
   `packagingProblem(format, packaging, count, xml)`: why a choice cannot be signed, never a silent change of it),
   `SignatureChoice` (every format, type, level and algorithm of a qualified signature, as Дія offers them: the format
-  — a `Select` «Виберіть, в якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» and Дія's
+  — a `Select` «Оберіть, у якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» (off in the document editor: `recommend`) and Дія's
   tip —, «Алгоритм підпису», «Тип підпису» — detached/enveloped for CAdES and XAdES alike (XAdES enveloped puts the
   signature inside the signed XML document, so it takes exactly one XML file: otherwise `packagingProblem` gives the
   field's error through the `packagingError` prop and the wizard's «Далі» / the editor's saves are disabled), or the
@@ -259,6 +259,14 @@ there is none, `GET login/pending` (password already set → the authenticator s
   (after the key was released) and shows the report under its result; `VerifyPanel` shows it for checked files.
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
   key and its password never leave the worker.
+  **The taxpayer number is shown from the start**: `TaxNumberStatus` (above the steps of `SigningWizard` in every mode:
+  files, a document) says «Підтверджено», «Не підтверджено» or «Не вказано» and what to do about it; `TaxNumberBadge` is
+  the same label in the profile. The profile's query lives in `shared/session/profile.ts`.
+  `/signing` (`features/signing`): `SignedFiles` is a `DataGrid` of 10 rows (its page in the view parameter of its own,
+  `pageParam`), `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
+  levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file
+  key makes an advanced signature (УЕП) based on a qualified certificate, never «кваліфікований» (КЕП), and no format is
+  "required".
   Only file keys: hardware keys (tokens, smart cards) need a paid IIT license, so nothing of them is here
   (`src/ODC.Web/Native/iit/README.md`, "No hardware keys").
 - **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is
@@ -297,8 +305,27 @@ there is none, `GET login/pending` (password already set → the authenticator s
 
 - Contrast: `--ds-color-text-subtle` keeps at least 4.5:1 on the background and surfaces, `--ds-color-border-field`
   (text fields, code boxes) at least 3:1 — check a new token in both themes.
+- Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for the tab bar and counters), layers from
+  `--ds-z-*`, text on a danger fill from `--ds-color-on-danger`. Small controls (`--ds-control-height-sm`) grow to 44 px on
+  touch screens below 1024 px; nothing clickable is smaller than 24 px (WCAG 2.2).
+- `SearchInput` reports a typed text after a pause, but never while a navigation is under way (`useNavigation`): a late
+  search would cancel it and bring the person back to the list. It therefore needs a data router in tests (`renderPage`).
+- A date in a table cell is `formatDay` (25.10.2026), the moment in its tooltip where the time matters; `formatDate`
+  (25 жовтня 2026) is for texts and cards.
+- `DataGrid` decides between a table and cards by its own room (the container `data-grid`), and its rules reach only its own
+  rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
+- `DataGrid`: `end` right-aligns a column of numbers; on phones rows become cards, and a «Сортувати» drop-down replaces the
+  sortable headings. `pageParam` names the page's view parameter when a page has two grids.
+- Words: «підписант», «кабінет» (not «система»), «електронна пошта», «застосунок-автентифікатор», «Довірчий список»,
+  «надіслати на підпис», «Статус»; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
+  "Could not …". A button names its action, an event of the audit log what happened («Роль змінено»).
 - Monochrome Diia-like style, Manrope (fonts in `shared/styles/fonts`), Lucide icons (`lucide-react` through `<Icon>`).
-- Buttons and button-like controls have the "ink" hover: a `::before` fill of the theme's contrast colour fades in
+- A page that fills the window (the chats) sets `data-fill` on its root: the shell gives it what the organization's bar
+  leaves. A name that may hold its own «…» goes into a quoted text through `insideQuotes` (`shared/lib/quotes.ts`).
+- An address of something that does not exist or is out of reach shows an `EmptyState` with the way back
+  (`loadErrors: "refusal-is-content"` + `isRefusal`), never an empty page with a toast.
+- `Field` shows the error right under the control, above the hint.
+- Buttons and button-like controls have the "ink" hover (only under `@media (hover: hover)`: a tapped one would keep it): a `::before` fill of the theme's contrast colour fades in
   (opacity, `--ds-hover-duration`/`--ds-hover-ease`; compose `ink` from `shared/styles/ink.module.css`). Hover shadows
   transition with the same tokens — add `box-shadow` to the `transition` of anything that gains a shadow. Inverse
   surfaces flip the fill colours (`data-inverse`). Inputs show focus with the border only.

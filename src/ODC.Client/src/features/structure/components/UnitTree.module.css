@@ -57,6 +57,12 @@ details[open] > ul {
     text-decoration: underline;
 }
 
+/* The numbers of people stand in one column. */
+.staff {
+    flex: none;
+    margin-left: auto;
+}
+
 .type {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);

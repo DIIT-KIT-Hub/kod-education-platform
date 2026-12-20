@@ -331,7 +331,7 @@ public sealed class Document : AuditableEntity
         EnsureEditable();
         if (!Enum.IsDefined(format) || (format != SignatureFormat && !SignatureChain.IsCumulative(format)))
         {
-            throw new DomainException(Texts.T("Оберіть формат, у якому підписи всіх учасників збираються в одному файлі: CAdES, PAdES або ASiC-E."));
+            throw new DomainException(Texts.T("Оберіть формат, у якому підписи всіх підписантів збираються в одному файлі: CAdES, PAdES або ASiC-E."));
         }
 
         if (format == SignatureFormat.PAdES && !File.IsPdf)
@@ -421,6 +421,7 @@ public sealed class Document : AuditableEntity
 
         Status = DocumentStatus.Draft;
         SubmittedAt = null;
+        Raise(new DocumentSigningProgressed(Id, AuthorId));
     }
 
     /// <summary>

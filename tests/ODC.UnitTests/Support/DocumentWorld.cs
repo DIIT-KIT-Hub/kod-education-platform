@@ -557,7 +557,7 @@ internal sealed class DocumentWorld : IDisposable
 
             if (Serials(evidence.Signed) is not { Length: > 0 } serials)
             {
-                return Error.Validation("Не вдалося прочитати файл підпису.", "signature_unreadable");
+                return Error.Validation("Не вдалося прочитати файл підпису. Підпишіть ще раз.", "signature_unreadable");
             }
 
             if (evidence.Previous is { } previous)

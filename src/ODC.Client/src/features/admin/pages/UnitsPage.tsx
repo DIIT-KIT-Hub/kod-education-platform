@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Layers, Network, Pencil, Plus } from "lucide-react";
+import { Layers, Network, Pencil, Plus } from "lucide-react";
 import type { UnitListItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -57,7 +57,7 @@ export function UnitsPage() {
                 </span>
             ),
         },
-        { key: "staff", title: t`Працівників`, numeric: true, render: (unit) => unit.staffCount },
+        { key: "staff", title: t`Працівників`, end: true, render: (unit) => unit.staffCount },
         {
             key: "status",
             title: t`Статус`,
@@ -84,7 +84,7 @@ export function UnitsPage() {
                         ? t`Усі організації кабінету та їхні підрозділи.`
                         : t`Організації, структурою яких Ви керуєте, та їхні підрозділи.`
                 }
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Структура` }]}
+                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Організації та підрозділи` }]}
                 actions={
                     <>
                         <ButtonLink to="/structure" variant="secondary" icon={Network}>
@@ -94,7 +94,7 @@ export function UnitsPage() {
                             {t`Типи підрозділів`}
                         </ButtonLink>
                         {cabinetWide && (
-                            <ButtonLink to="/admin/units/new?top=true" variant="secondary" icon={Building2}>
+                            <ButtonLink to="/admin/units/new?top=true" variant="secondary" icon={Plus}>
                                 {t`Нова організація`}
                             </ButtonLink>
                         )}

@@ -49,6 +49,38 @@ export function makeAuthContext(
 }
 
 /**
+ * The profile of the signed-in user: no positions, a proven address and no taxpayer number.
+ * @param overrides Changed fields.
+ * @returns The profile.
+ */
+export function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["ProfileDto"] {
+    return {
+        id: "user-1",
+        fullName: "Шевченко Тарас Григорович",
+        lastName: "Шевченко",
+        firstName: "Тарас",
+        middleName: "Григорович",
+        email: "taras@example.com",
+        phoneNumber: null,
+        positions: [],
+        modules: [],
+        permissions: [],
+        twoFactorEnabled: true,
+        recoveryCodesLeft: 8,
+        createdAt: "2026-01-10T08:00:00Z",
+        lastSignInAt: null,
+        language: "uk",
+        photoId: null,
+        canEditPersonalData: false,
+        taxNumber: null,
+        taxNumberConfirmed: false,
+        canEditTaxNumber: false,
+        emailConfirmed: true,
+        ...overrides,
+    };
+}
+
+/**
  * An organization of the user (the page's one by default: code `ORG`).
  * @param overrides Changed fields.
  * @returns The organization.

@@ -103,12 +103,11 @@ export function Content() {
             <h2>Validation and import</h2>
             <Steps>
                 <li>
-                    Drag the file into the “1. Select a file” card and click <Ui>Validate</Ui> — the file is checked without saving
-                    anything.
+                    Drag the file into the “1. Select a file” card and click <Ui>Check</Ui> — the file is checked without saving anything.
                 </li>
                 <li>
-                    The “2. Validation result” card shows “Rows in file”, “Will be created”, “Will be updated”. If there are errors, a “Row
-                    / Email / Error” table appears. Fix the file and validate again: import is possible only when there are no errors.
+                    The “2. Check result” card shows “Rows in file”, “Will be created”, “Will be updated”. If there are errors, a “Row /
+                    Email / Error” table appears. Fix the file and validate again: import is possible only when there are no errors.
                 </li>
                 <li>
                     When there are no errors, click <Ui>Import</Ui>. The import is applied completely or not at all.

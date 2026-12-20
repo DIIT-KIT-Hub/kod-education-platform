@@ -979,6 +979,9 @@ when it was never activated, else the notice of the reset with its button; its w
   `NewsBodyFormat.Markdown` until edited. `NewsService.SyncImagesAsync` attaches the images an article uses and removes
   the dropped ones. Galleries are `<div data-type="gallery">` of thumbnails with `data-full`; `ArticleBody` opens them
   in a full-screen viewer.
+- **The view counter**: the article page calls `POST /api/v1/news/{id}/views` once it shows a published article;
+  `RecordNewsViewHandler` counts each reader once with one `INSERT … ON CONFLICT DO NOTHING` (no audit entry), only people
+  the organization has a copy of.
 - **Discussion** (Reddit-like): a comment answers the article or any comment; `NewsComment` keeps `ParentId`, `RootId`
   (the top-level comment of its thread) and `Depth` (max 50), so `GET /api/v1/news/{id}/discussion?page&pageSize&sort`
   loads one page of threads with their whole branches in two queries and builds the tree in memory (`ReplyTo` names the
@@ -1110,7 +1113,10 @@ when it was never activated, else the notice of the reset with its button; its w
   or gone) marks the user's notifications about it read. `NotificationRetentionService` deletes read notifications
   after `Notifications:Retention:ReadDays` (180) and unread ones after `UnreadDays` (365) in every ready organization,
   at the start and every 6 hours (review R4-Q07). `Collect` folds chat
-  messages into one unread notification per chat (`Count`); `OnceSince` tells a signer once per submission. Titles are
+  messages into one unread notification per chat (`Count`); `INotifier.SettleAsync` marks the requests to sign read for
+  whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
+  `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
+  article or a chat) deletes every notification about it (`DeletedItems`); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not

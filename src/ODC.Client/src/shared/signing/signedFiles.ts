@@ -6,12 +6,15 @@ import { unwrap } from "@/shared/api/problem";
 import type { SignFormat, SignLevel, SignPackaging } from "./client";
 
 /**
- * The search and the page of the list of signed files.
+ * The search, the order and the page of the list of signed files.
  */
 export interface SignedFileFilters {
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
+    /** `title`, `created` or `size`; newest first without one. */
+    readonly sortBy?: string | undefined;
+    readonly descending?: boolean | undefined;
 }
 
 /**
@@ -37,7 +40,7 @@ export function signedFileLimitsQuery() {
 
 /**
  * A page of the current user's signed files with the space they take.
- * @param filters The search and the page.
+ * @param filters The search, the order and the page.
  * @returns The query.
  */
 export function signedFilesQuery(filters: SignedFileFilters) {
@@ -47,7 +50,15 @@ export function signedFilesQuery(filters: SignedFileFilters) {
             unwrap(
                 api.GET("/api/v1/signing/files", {
                     signal,
-                    params: { query: { Search: filters.search, Page: filters.page, PageSize: filters.pageSize } },
+                    params: {
+                        query: {
+                            Search: filters.search,
+                            Page: filters.page,
+                            PageSize: filters.pageSize,
+                            SortBy: filters.sortBy,
+                            Descending: filters.sortBy ? filters.descending : undefined,
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

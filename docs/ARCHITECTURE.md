@@ -45,7 +45,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, профіль, фото, коди відновлення | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
 | **Documents** | документи й маршрути підпису, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довірених, головна сторінка | org | `IDocumentFacts`, подія `documents.signing-progressed` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, індекс новин усього кабінету, `NewsSeed`, `NewsRemoval`), звернення (+ `TicketMail`), зображення новин | org + master | `ICommunicationFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
-| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено) |
+| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційна `ItemDeleted` (річ видалено) |
 
 ```mermaid
 flowchart TB
@@ -57,9 +57,9 @@ flowchart TB
     Notifications["Notifications<br/>сповіщення"]
 
     Communication -->|ListUnitOptions| People
-    Communication -->|ItemSeen| Notifications
+    Communication -->|ItemSeen, ItemDeleted| Notifications
     Documents -->|ListNews| Communication
-    Documents -->|ItemSeen| Notifications
+    Documents -->|ItemSeen, ItemDeleted| Notifications
     Notifications -->|ICommunicationFacts, ITicketFacts| Communication
     Notifications -->|IDocumentFacts| Documents
     Documents -.->|IOrganizationContent| Organizations

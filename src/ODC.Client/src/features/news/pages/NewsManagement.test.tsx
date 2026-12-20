@@ -61,10 +61,10 @@ describe("NewsManagePage", () => {
         const published = (await screen.findByRole("link", { name: /^Опублікована/ })).closest("tr") as HTMLElement;
         expect(within(published).getByText("Опубліковано")).toBeInTheDocument();
         expect(within(published).getByText("Закріплено")).toBeInTheDocument();
-        expect(within(published).getByText("Увесь кабінет")).toBeInTheDocument();
+        expect(within(published).getByText(/Увесь кабінет$/)).toBeInTheDocument();
         const draft = screen.getByRole("link", { name: /^Чернетка новини/ }).closest("tr") as HTMLElement;
         expect(within(draft).getByText("Чернетка")).toBeInTheDocument();
-        expect(within(draft).getByText("Університет")).toBeInTheDocument();
+        expect(within(draft).getByText(/Університет$/)).toBeInTheDocument();
         expect(within(draft).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/news/manage/n-2");
         expect(lastQuery(calls)).toMatchObject({ IncludeDrafts: "true", Page: "1" });
         expect(screen.getByRole("link", { name: "Нова публікація" })).toHaveAttribute("href", "/news/manage/new");

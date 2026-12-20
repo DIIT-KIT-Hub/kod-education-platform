@@ -130,14 +130,14 @@ describe("OrganizationPage", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Перша організація" })).toBeInTheDocument();
         expect(screen.getByText("Працює")).toBeInTheDocument();
         const figure = (label: string) => screen.getByText(label).parentElement as HTMLElement;
-        expect(within(figure("Працівників")).getByText("3")).toBeInTheDocument();
-        expect(figure("Працівників")).toHaveAttribute("href", "/o/ORG/admin/users");
-        expect(within(figure("Документів")).getByText("7")).toBeInTheDocument();
-        expect(within(figure("Гостей з інших організацій")).getByText("1")).toBeInTheDocument();
+        expect(within(figure("Працівники")).getByText("3")).toBeInTheDocument();
+        expect(figure("Працівники")).toHaveAttribute("href", "/o/ORG/admin/users");
+        expect(within(figure("Документи")).getByText("7")).toBeInTheDocument();
+        expect(within(figure("Гості з інших організацій")).getByText("1")).toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText("odc_org_org")).toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText(/актуальна/)).toBeInTheDocument();
         expect(within(await cardOf("Адміністратори")).getByText("Поліщук Оксана Василівна")).toBeInTheDocument();
-        expect(within(await cardOf("Документи за станом")).getByText("На підписанні").nextElementSibling).toHaveTextContent("2");
+        expect(within(await cardOf("Документи за статусом")).getByText("На підписанні").nextElementSibling).toHaveTextContent("2");
         expect(within(await cardOf("Останні події")).getByText("Призупинено організацію", { exact: false })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Призупинити" })).toBeInTheDocument();
     });
@@ -221,7 +221,7 @@ describe("OrganizationPage — states and details", () => {
         expect(screen.queryByRole("button", { name: "Перейти в організацію" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Керувати користувачами" })).not.toBeInTheDocument();
         expect(screen.getByText(/потребує оновлення/)).toBeInTheDocument();
-        expect(screen.getByText("Працівників").parentElement).not.toHaveAttribute("href");
+        expect(screen.getByText("Працівники").parentElement).not.toHaveAttribute("href");
     });
 
     it("says when the database could not be read and shows dashes for its figures", async () => {
@@ -229,9 +229,9 @@ describe("OrganizationPage — states and details", () => {
         renderOrganization();
 
         expect(await screen.findByText("Не вдалося прочитати базу організації. Подробиці — у журналі сервера.")).toBeInTheDocument();
-        expect(within(screen.getByText("Документів").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
+        expect(within(screen.getByText("Документи").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
         expect(screen.getByText("Список з'явиться, коли база організації буде доступна.")).toBeInTheDocument();
-        expect(screen.queryByRole("heading", { name: "Документи за станом" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Документи за статусом" })).not.toBeInTheDocument();
     });
 
     it("follows a creation in the background step by step until the organization works", async () => {
@@ -307,7 +307,7 @@ describe("OrganizationPage — states and details", () => {
         renderOrganization();
 
         expect(
-            await screen.findByText("В організації немає власного адміністратора: нею керують адміністратори платформи."),
+            await screen.findByText("В організації немає власного адміністратора: нею керують адміністратори всіх організацій."),
         ).toBeInTheDocument();
     });
 
@@ -331,7 +331,7 @@ describe("OrganizationPage — states and details", () => {
         renderOrganization();
 
         const storage = await cardOf("База даних і файли");
-        expect(within(storage).getByText("Обліковий запис майстер-бази")).toBeInTheDocument();
+        expect(within(storage).getByText("Обліковий запис головної бази")).toBeInTheDocument();
         expect(within(storage).getByText("handmade")).toBeInTheDocument();
         expect(within(storage).getByText("Розмір бази").nextElementSibling).toHaveTextContent("—");
         expect(within(storage).getByText("Базу оновлено").nextElementSibling).toHaveTextContent("—");

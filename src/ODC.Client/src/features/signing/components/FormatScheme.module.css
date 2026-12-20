@@ -1,0 +1,42 @@
+/* The small drawings of the signature formats: ink lines and one filled seal, in the colours of the theme. */
+.scheme {
+    width: 5.5rem;
+    height: 3.5rem;
+    fill: none;
+    stroke: var(--ds-color-text);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sheet {
+    fill: var(--ds-color-surface);
+}
+
+.line {
+    stroke: var(--ds-color-text-subtle);
+}
+
+.mark {
+    fill: var(--ds-color-text);
+    stroke: none;
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.box {
+    stroke: var(--ds-color-text-subtle);
+    stroke-dasharray: 3 3;
+}
+
+/* The ring of the surface keeps the seal apart from the sheet it lies on. */
+.seal {
+    fill: var(--ds-color-inverse);
+    stroke: var(--ds-color-surface);
+    stroke-width: 2;
+}
+
+.tick {
+    stroke: var(--ds-color-on-inverse);
+    stroke-width: 2;
+}

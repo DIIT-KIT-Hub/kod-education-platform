@@ -39,8 +39,8 @@ describe("AdminPage", () => {
             expect(link).toHaveAttribute("href", address);
         }
 
-        expect(screen.getByText("Масове додавання користувачів з XLSX/CSV та вивантаження.")).toBeInTheDocument();
-        expect(screen.getByText("Входи, зміни прав, підписання документів.")).toBeInTheDocument();
+        expect(screen.getByText("Масове додавання та експорт користувачів у форматах XLSX і CSV.")).toBeInTheDocument();
+        expect(screen.getByText("Хто, коли й що змінив: права, облікові записи, документи.")).toBeInTheDocument();
     });
 
     it.each([

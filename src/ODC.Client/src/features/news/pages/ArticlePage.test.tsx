@@ -18,8 +18,9 @@ const articleId = makeArticle().id;
  */
 function renderArticle(article = makeArticle(), discussion: Schemas["NewsDiscussionDto"] = makeDiscussion(), state?: unknown) {
     mockApi("get", "/api/v1/news/{slug}", article);
+    const views = mockApi("post", "/api/v1/news/{id}/views", { viewCount: 43 });
     const calls = mockApi("get", "/api/v1/news/{articleId}/discussion", discussion);
-    return { ...renderPage(<ArticlePage />, { path: "/news/:slug", url: `/news/${article.slug}`, state }), calls };
+    return { ...renderPage(<ArticlePage />, { path: "/news/:slug", url: `/news/${article.slug}`, state }), calls, views };
 }
 
 /**
@@ -47,16 +48,29 @@ describe("ArticlePage", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Відкриття нового корпусу" })).toBeInTheDocument();
         expect(screen.getByText("Урочисте відкриття відбудеться у п'ятницю.")).toBeInTheDocument();
         expect(screen.getByText("Текст новини")).toBeInTheDocument();
-        expect(screen.getByTitle("Переглядів")).toHaveTextContent("42");
+        await waitFor(() => expect(screen.getByTitle("Переглядів")).toHaveTextContent("43"));
         expect(screen.getByRole("link", { name: "Новини" })).toHaveAttribute("href", "/news");
         expect(screen.queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
     });
 
+    it("counts the reader once and keeps the former number when the view was not recorded", async () => {
+        const { views } = renderArticle();
+        const refused = mockApi("post", "/api/v1/news/{id}/views", () => problem(503, "unavailable", "Недоступно."));
+
+        await screen.findByRole("heading", { level: 1, name: "Відкриття нового корпусу" });
+        await waitFor(() => expect(refused).toHaveLength(1));
+        expect(refused[0]?.path).toBe(`/api/v1/news/${articleId}/views`);
+        expect(views).toHaveLength(0);
+        expect(screen.getByTitle("Переглядів")).toHaveTextContent("42");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     it("marks a draft and offers editing to its managers", async () => {
-        renderArticle(makeArticle({ publishedAt: null, canManage: true }));
+        const { views } = renderArticle(makeArticle({ publishedAt: null, canManage: true }));
 
         expect(await screen.findByText("Чернетка")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", `/news/manage/${articleId}`);
+        expect(views).toHaveLength(0);
     });
 
     it("says when the article does not exist", async () => {

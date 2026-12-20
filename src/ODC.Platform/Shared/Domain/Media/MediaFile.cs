@@ -22,7 +22,7 @@ public sealed class MediaFile : AuditableEntity
     {
         if (width <= 0 || height <= 0 || size <= 0)
         {
-            throw new DomainException(Texts.T("Некоректне зображення."));
+            throw new DomainException(Texts.T("Не вдалося обробити зображення. Оберіть інший файл."));
         }
 
         Id = id;

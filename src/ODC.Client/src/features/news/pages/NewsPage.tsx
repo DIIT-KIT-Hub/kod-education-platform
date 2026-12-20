@@ -36,7 +36,7 @@ export function NewsPage() {
     const category = categories.find((item) => item === params.get("category"));
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = Number(params.get("pageSize")) || 9;
+    const pageSize = Number(params.get("pageSize")) || 12;
     const result = useQuery(newsListQuery({ category, search, page, pageSize }));
     const canManage = hasPermission(user, Permissions.newsManage);
 
@@ -105,7 +105,7 @@ export function NewsPage() {
                             page={result.data.page}
                             pageSize={result.data.pageSize}
                             totalCount={result.data.totalCount}
-                            pageSizes={[9, 18, 36, 72]}
+                            pageSizes={[12, 24, 48, 96]}
                         />
                     </>
                 ))}
@@ -150,7 +150,8 @@ function NewsCard({ article }: { readonly article: NewsListItemDto }) {
                 <span className={styles.summary}>{article.summary}</span>
                 <span className={[layout.textSm, layout.muted].join(" ")}>
                     {formatDate(article.publishedAt)}
-                    {article.organization && ` · ${article.organization.name}`}
+                    {" · "}
+                    {article.organization?.name ?? t`Увесь кабінет`}
                 </span>
                 <span className={styles.footer}>
                     <PersonName name={article.authorName} photoId={article.authorPhotoId} />

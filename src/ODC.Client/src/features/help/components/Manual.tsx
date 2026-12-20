@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { CircleCheck, Info, Lightbulb, Lock, TriangleAlert, Users, X, ZoomIn, type LucideIcon } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/shared/ui/Badge";
 import { Icon } from "@/shared/ui/Icon";
@@ -112,14 +112,25 @@ export function Steps({ children }: ContentProps) {
 }
 
 /**
- * A table that scrolls sideways on narrow screens.
+ * A table. On phones each row is a block of its own, its first cell the heading; the titles of the columns stand over the
+ * other cells (`data-label`, read from the headings once they are drawn: a page writes plain rows).
  * @param props The rows.
  * @returns The table.
  */
 export function Table({ children }: ContentProps) {
+    const table = useRef<HTMLTableElement>(null);
+    useEffect(() => {
+        const titles = [...(table.current?.querySelectorAll("thead th") ?? [])].map((cell) => cell.textContent);
+        for (const row of table.current?.querySelectorAll("tbody tr") ?? []) {
+            [...row.children].forEach((cell, index) => cell.setAttribute("data-label", titles[index] ?? ""));
+        }
+    });
+
     return (
         <div className={styles.tableWrap}>
-            <table className={styles.table}>{children}</table>
+            <table className={styles.table} ref={table}>
+                {children}
+            </table>
         </div>
     );
 }

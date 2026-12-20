@@ -108,6 +108,7 @@ export function Button({
             disabled={disabled === true || busy === true}
             aria-busy={busy || undefined}
             data-busy={busy || undefined}
+            data-ghost={variant === "ghost" || undefined}
             title={iconOnly && typeof children === "string" ? children : rest.title}
             className={classes({ variant, size, block, iconOnly, className, children })}
         >
@@ -129,7 +130,11 @@ export function ButtonLink({ to, href, download, variant, size, block, icon, ico
             {children}
         </Content>
     );
-    const props = { className: classes({ variant, size, block, iconOnly, className, children }) };
+    const props = {
+        className: classes({ variant, size, block, iconOnly, className, children }),
+        title: iconOnly && typeof children === "string" ? children : undefined,
+        "data-ghost": variant === "ghost" || undefined,
+    };
     return to ? (
         <Link {...viewTarget(to)} {...props}>
             {content}

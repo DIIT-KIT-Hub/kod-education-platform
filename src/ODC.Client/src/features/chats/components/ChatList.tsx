@@ -21,6 +21,8 @@ import styles from "./chats.module.css";
 export interface ChatListProps {
     /** Opens the dialog of a new chat. */
     readonly onNew: () => void;
+    /** Whether a conversation is open beside the list: its title is the heading of the page then. */
+    readonly open: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface ChatListProps {
  * @param props The props.
  * @returns The list.
  */
-export function ChatList({ onNew }: ChatListProps) {
+export function ChatList({ onNew, open }: ChatListProps) {
     const { t } = useLingui();
     const me = useCurrentUser().id;
     const organization = useOrganization();
@@ -44,7 +46,7 @@ export function ChatList({ onNew }: ChatListProps) {
     return (
         <aside className={styles.sidebar} aria-label={t`Чати`}>
             <div className={styles.sidebarHeader}>
-                <h1 className={styles.sidebarTitle}>{t`Чати`}</h1>
+                {open ? <h2 className={styles.sidebarTitle}>{t`Чати`}</h2> : <h1 className={styles.sidebarTitle}>{t`Чати`}</h1>}
                 <Button variant="primary" size="sm" iconOnly icon={SquarePen} onClick={onNew}>
                     {t`Новий чат`}
                 </Button>
@@ -61,11 +63,7 @@ export function ChatList({ onNew }: ChatListProps) {
                         icon={MessagesSquare}
                         title={t`Чатів ще немає`}
                         text={t`Почніть розмову з колегою або створіть груповий чат.`}
-                    >
-                        <Button size="sm" icon={SquarePen} onClick={onNew}>
-                            {t`Новий чат`}
-                        </Button>
-                    </EmptyState>
+                    />
                 )
             ) : (
                 <nav aria-label={t`Список чатів`}>

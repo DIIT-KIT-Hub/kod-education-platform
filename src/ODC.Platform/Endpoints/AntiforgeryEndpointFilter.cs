@@ -27,7 +27,7 @@ internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEnd
         if (!await antiforgery.IsRequestValidAsync(context.HttpContext))
         {
             return TypedResults.Problem(
-                detail: Texts.T("Сесію сторінки оновлено. Оновіть сторінку та повторіть дію."),
+                detail: Texts.T("Сторінка застаріла. Оновіть її та повторіть дію."),
                 statusCode: StatusCodes.Status400BadRequest,
                 extensions: new Dictionary<string, object?> { ["code"] = "antiforgery" });
         }

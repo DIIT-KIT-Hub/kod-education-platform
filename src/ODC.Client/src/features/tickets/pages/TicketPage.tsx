@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, UserCheck } from "lucide-react";
+import { ArrowLeft, LifeBuoy, Lock, UserCheck } from "lucide-react";
 import { useParams } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { TicketCategory, TicketDetailsDto, TicketPriority, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketPriorityNames, ticketStatusNames } from "@/shared/i18n/display";
@@ -9,10 +10,11 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
@@ -31,15 +33,32 @@ import { ReplyBox, TicketThread } from "@/features/tickets/components/TicketThre
 export function TicketPage() {
     const { t } = useLingui();
     const { id = "" } = useParams();
-    const ticket = useQuery(ticketQuery(id));
+    const ticket = useQuery({ ...ticketQuery(id), meta: { loadErrors: "refusal-is-content" } });
 
     if (ticket.isPending) {
         return <SkeletonPage />;
     }
 
     if (ticket.isError) {
-        // The reason is a toast (the query cache); the page keeps its frame.
-        return <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }]} />;
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
+        return (
+            <>
+                <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }]} />
+                {isRefusal(ticket.error) && (
+                    <Card>
+                        <EmptyState
+                            icon={LifeBuoy}
+                            title={t`Звернення не знайдено`}
+                            text={t`Звернення не існує або у Вас немає до нього доступу.`}
+                        >
+                            <ButtonLink to="/requests" icon={ArrowLeft}>
+                                {t`До звернень`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
+        );
     }
 
     const data = ticket.data;
@@ -112,16 +131,21 @@ function DetailsCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
                     ...(ticket.authorEmail
                         ? [[t`Електронна пошта`, <a href={`mailto:${ticket.authorEmail}`}>{ticket.authorEmail}</a>] as const]
                         : []),
-                    [
-                        t`Виконавець`,
-                        ticket.assignee ? (
-                            <PersonName name={ticket.assignee.fullName} photoId={ticket.assignee.photoId} />
-                        ) : (
-                            t`Не призначено`
-                        ),
-                    ],
-                    [t`Категорія`, t(ticketCategoryNames[ticket.category])],
-                    [t`Пріоритет`, t(ticketPriorityNames[ticket.priority])],
+                    // Whoever handles the request reads and changes these in «Опрацювання».
+                    ...(ticket.canManage
+                        ? []
+                        : [
+                              [
+                                  t`Виконавець`,
+                                  ticket.assignee ? (
+                                      <PersonName name={ticket.assignee.fullName} photoId={ticket.assignee.photoId} />
+                                  ) : (
+                                      t`Не призначено`
+                                  ),
+                              ] as const,
+                              [t`Категорія`, t(ticketCategoryNames[ticket.category])] as const,
+                              [t`Пріоритет`, t(ticketPriorityNames[ticket.priority])] as const,
+                          ]),
                     [t`Створено`, formatDateTime(ticket.createdAt)],
                     [t`Остання зміна`, formatDateTime(ticket.lastActivityAt)],
                 ]}
@@ -155,9 +179,9 @@ function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
     }
 
     return (
-        <Card title={t`Опрацювання`} variant="muted">
+        <Card title={t`Опрацювання`}>
             <div className={layout.stack}>
-                <Field label={t`Стан`}>
+                <Field label={t`Статус`}>
                     {(ids) => (
                         <Select
                             {...ids}
@@ -252,7 +276,7 @@ function CloseCard({ ticketId }: { readonly ticketId: string }) {
     }
 
     return (
-        <Card variant="muted">
+        <Card>
             <div className={layout.stack}>
                 <span className={[layout.textSm, layout.muted].join(" ")}>{t`Питання вирішилося або звернення більше не актуальне?`}</span>
                 <Button variant="secondary" block icon={Lock} onClick={() => void close()}>

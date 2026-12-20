@@ -32,6 +32,23 @@ export function formatDate(moment: string | null | undefined): string {
 }
 
 /**
+ * Formats a moment as a short local date for a table cell (e.g. «25.10.2026», «25 Oct 2026»).
+ * @param moment The ISO moment.
+ * @returns The text, or «—» when empty.
+ */
+export function formatDay(moment: string | null | undefined): string {
+    if (!moment) {
+        return "—";
+    }
+
+    const options: Intl.DateTimeFormatOptions =
+        i18n.locale === "en"
+            ? { timeZone, day: "numeric", month: "short", year: "numeric" }
+            : { timeZone, day: "2-digit", month: "2-digit", year: "numeric" };
+    return new Intl.DateTimeFormat(formattingLocale(), options).format(new Date(moment));
+}
+
+/**
  * Formats a moment as a local date and time (e.g. «25.10.2026, 14:05», «25 Oct 2026, 14:05»).
  * @param moment The ISO moment.
  * @returns The text, or «—» when empty.

@@ -32,6 +32,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
+import { profileQuery } from "@/shared/session/profile";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
@@ -68,10 +69,12 @@ export function DocumentEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
     const units = useQuery(authorUnitsQuery);
+    // A new document starts in the unit of the author's main position.
+    const profile = useQuery({ ...profileQuery, enabled: id === undefined });
     // A document that cannot be changed (missing, not the user's) is the page's own state; other failures are a toast.
     const existing = useQuery({ ...documentEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
-    if (units.isPending || (id !== undefined && existing.isPending)) {
+    if (units.isPending || (id === undefined ? profile.isPending : existing.isPending)) {
         return <SkeletonPage variant="form" />;
     }
 
@@ -99,7 +102,14 @@ export function DocumentEditorPage() {
         );
     }
 
-    return <DocumentForm key={id ?? "new"} existing={existing.data ?? null} units={units.data ?? []} />;
+    return (
+        <DocumentForm
+            key={id ?? "new"}
+            existing={existing.data ?? null}
+            units={units.data ?? []}
+            mainUnitId={profile.data?.positions.find((position) => position.isPrimary)?.unitId ?? null}
+        />
+    );
 }
 
 /**
@@ -110,6 +120,8 @@ interface DocumentFormProps {
     readonly existing: DocumentEditModelDto | null;
     /** The units the user may register documents in. */
     readonly units: readonly UnitOptionDto[];
+    /** The unit of the author's main position: the first choice of a new document. */
+    readonly mainUnitId: string | null;
 }
 
 /**
@@ -117,7 +129,7 @@ interface DocumentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function DocumentForm({ existing, units }: DocumentFormProps) {
+function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -154,7 +166,8 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             title: existing?.title ?? "",
             description: existing?.description ?? "",
             kind: existing?.kind ?? "Memo",
-            unitId: existing?.unit.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
+            unitId:
+                existing?.unit.id ?? units.find((unit) => unit.id === mainUnitId)?.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
             mode: existing?.signingMode ?? "Sequential",
         },
     });
@@ -259,7 +272,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             toast(
                 existing
                     ? form.submit
-                        ? t`Зміни збережено, документ надіслано на підписання`
+                        ? t`Зміни збережено, документ надіслано на підпис`
                         : t`Зміни збережено`
                     : form.submit
                       ? t`Документ створено й надіслано на підпис`
@@ -283,9 +296,9 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             case "PAdES":
                 return t`Підписаний PDF: підписи вбудовано в сам документ.`;
             case "XAdES":
-                return t`Файл підпису XAdES (.xml): кожен учасник підписує документ окремо, підписи не збираються в одному файлі.`;
+                return t`Файл підпису XAdES (.xml): кожен підписант підписує документ окремо, підписи не збираються в одному файлі.`;
             case "AsicS":
-                return t`Контейнер ASiC-S: кожен учасник створює власний архів із документом і своїм підписом, підписи не збираються в одному файлі.`;
+                return t`Контейнер ASiC-S: кожен підписант створює власний архів із документом і своїм підписом, підписи не збираються в одному файлі.`;
             case "AsicE":
                 return t`Контейнер ASiC-E: документ і підписи в одному архіві з переліком файлів.`;
             default:
@@ -370,7 +383,12 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
 
                     <Card title={t`Реквізити`}>
                         <div className={styles.formGrid}>
-                            <Field label={t`Назва`} required error={formState.errors.title?.message} className={styles.full}>
+                            <Field
+                                label={t({ message: "Назва", context: "document" })}
+                                required
+                                error={formState.errors.title?.message}
+                                className={styles.full}
+                            >
                                 {(ids) => (
                                     <TextInput
                                         {...ids}
@@ -431,6 +449,31 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                             </Field>
                         </div>
                     </Card>
+
+                    <Card
+                        title={t`Підпис`}
+                        subtitle={t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}
+                    >
+                        <div className={layout.stack}>
+                            <SignatureChoice
+                                offered={offered}
+                                format={format}
+                                packaging={signature.packaging}
+                                packagingError={packagingIssue ? t(packagingIssue) : null}
+                                level={level}
+                                recommend={false}
+                                onFormatChange={setFormat}
+                                onPackagingChange={setPackaging}
+                                onLevelChange={setLevel}
+                            />
+                            <p className={[layout.textSm, layout.muted].join(" ")}>{formatHint(format)}</p>
+                            {reformatted && (
+                                <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
+                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому продовжити їх не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
+                                </Alert>
+                            )}
+                        </div>
+                    </Card>
                 </div>
 
                 <div className={layout.stackLg}>
@@ -451,9 +494,14 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                             )}
                         />
 
-                        <Field label={t`Знайти працівника`}>
+                        <Field label={t`Знайти підписанта`}>
                             {(ids) => (
-                                <SearchInput id={ids.id} value={term} placeholder={t`Прізвище, ім'я або e-mail`} onSearch={setTerm} />
+                                <SearchInput
+                                    id={ids.id}
+                                    value={term}
+                                    placeholder={t`Прізвище, ім'я або електронна пошта`}
+                                    onSearch={setTerm}
+                                />
                             )}
                         </Field>
                         {term.length >= 2 && candidates?.length === 0 && (
@@ -537,31 +585,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                         )}
                     </Card>
 
-                    <Card
-                        title={t`Підпис`}
-                        subtitle={t`Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх. Алгоритм підпису кожен обирає під час підписання.`}
-                    >
-                        <div className={layout.stack}>
-                            <SignatureChoice
-                                offered={offered}
-                                format={format}
-                                packaging={signature.packaging}
-                                packagingError={packagingIssue ? t(packagingIssue) : null}
-                                level={level}
-                                onFormatChange={setFormat}
-                                onPackagingChange={setPackaging}
-                                onLevelChange={setLevel}
-                            />
-                            <p className={layout.muted}>{formatHint(format)}</p>
-                            {reformatted && (
-                                <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
-                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову.`}
-                                </Alert>
-                            )}
-                        </div>
-                    </Card>
-
-                    <Card variant="muted">
+                    <Card>
                         <div className={layout.stack}>
                             <Button
                                 block
@@ -572,6 +596,11 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                             >
                                 {existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`}
                             </Button>
+                            {signers.length === 0 && (
+                                <p
+                                    className={[layout.textSm, layout.muted].join(" ")}
+                                >{t`Щоб надіслати документ, додайте хоча б одного підписанта.`}</p>
+                            )}
                             <Button
                                 variant="secondary"
                                 block
