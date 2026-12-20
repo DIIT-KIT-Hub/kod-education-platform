@@ -319,9 +319,9 @@ test.describe("administration", () => {
         // The entry keeps what the action changed: the new role after the save, nothing before it.
         await entry.getByRole("button", { name: /^Зміни/ }).click();
         const changes = page.getByRole("dialog", { name: /^Зміни:/ });
-        const role = changes.getByRole("region", { name: /^Role / });
+        const role = changes.getByRole("region", { name: /^Роль / });
         await expect(role).toContainText("Додано");
-        await expect(role.getByRole("row", { name: /^Name\b/ })).toContainText(name);
+        await expect(role.getByRole("row", { name: /^Назва / })).toContainText(name);
         await page.keyboard.press("Escape");
         await expect(changes).toBeHidden();
 
