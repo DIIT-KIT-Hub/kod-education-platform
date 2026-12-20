@@ -20,8 +20,7 @@
     display: none;
 }
 
-/* The bar (the brand on small screens, the language and theme switches) is the first row, so a tall card never slides
-   under it. */
+/* The brand of small screens is the first row, so a tall card never slides under it. */
 .main {
     display: grid;
     grid-template-rows: auto 1fr;
@@ -49,23 +48,10 @@
     }
 }
 
-.bar {
+.mobileBrand {
     grid-row: 1;
     justify-self: stretch;
     align-self: start;
-    display: flex;
-    gap: var(--ds-space-3);
-    align-items: center;
-    justify-content: space-between;
-}
-
-.tools {
-    display: flex;
-    gap: var(--ds-space-1);
-    align-items: center;
-    margin-inline-start: auto;
-}
-.mobileBrand {
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);

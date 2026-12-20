@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readPreference, toggleSidebar, toggleTheme, useSidebarCollapsed, useTheme } from "./preferences";
+import { readPreference, setTheme, toggleSidebar, useSidebarCollapsed, useTheme } from "./preferences";
 
 /**
  * Shows the current preferences.
@@ -26,28 +26,28 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("toggleTheme", () => {
-    it("switches from light to dark and back, remembering the choice", () => {
-        toggleTheme();
+describe("setTheme", () => {
+    it("changes the theme and remembers the choice", () => {
+        setTheme("dark");
         expect(document.documentElement).toHaveAttribute("data-theme", "dark");
         expect(window.localStorage.getItem("odc-theme")).toBe("dark");
 
-        toggleTheme();
+        setTheme("light");
         expect(document.documentElement).toHaveAttribute("data-theme", "light");
         expect(window.localStorage.getItem("odc-theme")).toBe("light");
     });
 
     it("treats an unknown theme as light", () => {
         document.documentElement.setAttribute("data-theme", "sepia");
-        toggleTheme();
-        expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+        render(<Probe />);
+        expect(screen.getByText("light expanded")).toBeInTheDocument();
     });
 
     it("still switches when the storage is blocked", () => {
         vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
             throw new Error("blocked");
         });
-        expect(() => toggleTheme()).not.toThrow();
+        expect(() => setTheme("dark")).not.toThrow();
         expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     });
 });
@@ -84,7 +84,7 @@ describe("useTheme and useSidebarCollapsed", () => {
         render(<Probe />);
         expect(screen.getByText("light expanded")).toBeInTheDocument();
 
-        act(() => toggleTheme());
+        act(() => setTheme("dark"));
         await waitFor(() => expect(screen.getByText("dark expanded")).toBeInTheDocument());
 
         act(() => toggleSidebar());

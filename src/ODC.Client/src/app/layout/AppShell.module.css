@@ -576,8 +576,7 @@
         translate: 0 0;
     }
 
-    /* The user card grows upwards on the rail: the photo keeps its column, sign-out its corner, and the theme switch
-       moves from beside it to above it. */
+    /* The user card grows upwards on the rail: the photo keeps its column and sign-out its corner. */
     .sidebar .user {
         --_action: var(--ds-control-height-sm);
         position: relative;
@@ -592,28 +591,16 @@
     }
     .sidebar .userText {
         flex: none;
-        width: calc(var(--_sidebar-width) - 2rem - 4rem - 2 * var(--_action));
+        width: calc(var(--_sidebar-width) - 2rem - 4rem - var(--_action));
     }
     .sidebar .userActions {
         position: absolute;
         right: calc((3.25rem - var(--_action)) / 2);
         bottom: calc((3.5rem - var(--_action)) / 2);
     }
-    .sidebar .userTheme {
-        position: absolute;
-        right: var(--_action);
-        bottom: 0;
-        transition:
-            right var(--_sidebar-move),
-            bottom var(--_sidebar-move);
-    }
     :global([data-sidebar="collapsed"]) .sidebar .user {
-        /* The photo, then the two buttons with room between all three (their hover fills are full circles). */
-        height: calc(3.5rem + 2 * var(--_action) + 0.75rem);
-    }
-    :global([data-sidebar="collapsed"]) .sidebar .userTheme {
-        right: 0;
-        bottom: calc(var(--_action) + 0.25rem);
+        /* The photo, then the button with room between them (its hover fill is a full circle). */
+        height: calc(3.5rem + var(--_action) + 0.5rem);
     }
 
     .sidebarToggle {

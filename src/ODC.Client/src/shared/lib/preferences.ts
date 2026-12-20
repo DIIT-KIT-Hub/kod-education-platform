@@ -59,10 +59,10 @@ function sidebarCollapsed(): boolean {
 }
 
 /**
- * Switches between the light and dark themes and remembers the choice.
+ * Changes the theme and remembers the choice.
+ * @param theme The theme.
  */
-export function toggleTheme(): void {
-    const theme: Theme = currentTheme() === "dark" ? "light" : "dark";
+export function setTheme(theme: Theme): void {
     document.documentElement.setAttribute("data-theme", theme);
     // The bar of a mobile browser takes the background of the page (like public/theme-init.js).
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#f5f5f5");

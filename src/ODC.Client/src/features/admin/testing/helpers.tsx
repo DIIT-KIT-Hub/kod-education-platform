@@ -395,7 +395,7 @@ export function makeAuditEntry(overrides: Partial<Schemas["AuditEntryDto"]> = {}
         entityId: null,
         details: "Chrome, Windows",
         ipAddress: "10.0.0.7",
-        userPhotoId: null,
+        person: null,
         organizationCode: null,
         changes: [],
         ...overrides,

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ODC.Modules.People.Audit.Services;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -18,6 +19,7 @@ public sealed class PeopleModule : IModule
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
+        services.AddScoped<AuditPeople>();
         services.AddScoped<UserDirectory>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
 

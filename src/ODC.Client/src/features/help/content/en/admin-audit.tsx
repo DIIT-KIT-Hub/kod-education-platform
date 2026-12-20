@@ -30,11 +30,15 @@ export function Content() {
                     Period: <Ui>From date</Ui> and <Ui>To date</Ui> (inclusive). Dates are calendar days in Kyiv time, as are the event
                     times in the table: “to 25.10” covers events up to 23:59 on October 25, Kyiv time.
                 </li>
-                <li>Columns “Time” (newest first), “Event” (with details), “User”, “IP”. 50 entries per page.</li>
+                <li>
+                    Columns “Time” (newest first), “Event” (with details), “User” (the photo, name and place of work: position, unit,
+                    organization), “IP”. “System” is an action of the cabinet itself. 50 entries per page.
+                </li>
                 <li>
                     The <Ui>Changes</Ui> button under an event shows what exactly the action changed: every record it added, changed or
                     removed, with all its fields <Ui>Before</Ui> and <Ui>After</Ui>; the changed fields are highlighted and listed first.
-                    Secrets (database passwords, keys, hashes, codes) never reach the log or show as <Code>***</Code>.
+                    When a record is about a person, their photo, name and place of work are shown above it. Secrets (database passwords,
+                    keys, hashes, codes) never reach the log or show as <Code>***</Code>.
                 </li>
             </ul>
             <Table>

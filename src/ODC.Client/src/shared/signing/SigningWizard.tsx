@@ -22,6 +22,7 @@ import { Progress } from "@/shared/ui/Progress";
 import { toast } from "@/shared/ui/Toast";
 import { Wizard } from "@/shared/ui/Wizard";
 import {
+    SigningCancelledError,
     SigningClient,
     type SignFile,
     type KeyOwner,
@@ -449,9 +450,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     const activate = useEffectEvent(() => {
         shown.current = true;
-        client
-            .init()
-            .catch((failure: unknown) => toast(describeError(failure, t`Не вдалося завантажити бібліотеку підпису.`), { tone: "error" }));
+        client.init().catch((failure: unknown) => {
+            // Leaving the page (the tab "Перевірити") while the library loads is no failure.
+            if (!(failure instanceof SigningCancelledError)) {
+                toast(describeError(failure, t`Не вдалося завантажити бібліотеку підпису.`), { tone: "error" });
+            }
+        });
         if (target.kind !== "document" || documentSigned) {
             return;
         }
@@ -689,6 +693,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             // The signature was made but not stored: the key is gone, so the next try reads it again.
             if (released) {
                 forget();
+            }
+
+            if (failure instanceof SigningCancelledError) {
+                return;
             }
 
             noteTaxNumberState(failure);

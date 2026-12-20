@@ -86,20 +86,27 @@ test.describe("experience", () => {
         await expect(page).toHaveURL(/\/documents$/);
     });
 
-    test("the theme toggles and is remembered", async ({ page, problems }) => {
+    test("the theme is chosen in the profile and remembered", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.lviv);
         const theme = () => page.locator("html").getAttribute("data-theme");
         const before = (await theme()) === "dark" ? "dark" : "light";
         const other = before === "dark" ? "light" : "dark";
 
-        await page.getByRole("button", { name: "Змінити тему" }).first().click();
+        const choose = (value: string) =>
+            page
+                .getByRole("radiogroup", { name: "Тема оформлення" })
+                .locator("label")
+                .filter({ hasText: value === "dark" ? "Темна" : "Світла" })
+                .click();
+        await page.goto("/profile");
+        await choose(other);
         await expect(page.locator("html")).toHaveAttribute("data-theme", other);
         await page.reload();
         await expect(page.locator("#main")).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", other);
 
-        await page.getByRole("button", { name: "Змінити тему" }).first().click();
+        await choose(before);
         await expect(page.locator("html")).toHaveAttribute("data-theme", before);
         await page.reload();
         await expect(page.locator("html")).toHaveAttribute("data-theme", before);
@@ -145,7 +152,7 @@ test.describe("experience", () => {
             }, again);
 
         const collapse = await follow();
-        // On the rail the photo, the theme switch and the sign-out stand one under another without touching.
+        // On the rail the photo and the sign-out stand one under another without touching.
         const card = await page.locator("#app-sidebar").evaluate((sidebar) => {
             const photo = sidebar.querySelector('a[href$="/profile"]:has(+ div) > :first-child');
             const buttons = photo?.closest("a")?.nextElementSibling?.querySelectorAll("button") ?? [];
@@ -153,7 +160,7 @@ test.describe("experience", () => {
                 .map((part) => part?.getBoundingClientRect())
                 .map((box) => ({ top: box?.top ?? 0, bottom: box?.bottom ?? 0 }));
         });
-        expect(card).toHaveLength(3);
+        expect(card).toHaveLength(2);
         for (const [index, part] of card.slice(1).entries()) {
             expect(part.top - (card[index]?.bottom ?? 0)).toBeGreaterThanOrEqual(3);
         }

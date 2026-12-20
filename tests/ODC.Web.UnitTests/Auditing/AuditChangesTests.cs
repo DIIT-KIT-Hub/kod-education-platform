@@ -28,6 +28,11 @@ namespace ODC.Web.UnitTests.Auditing;
 public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDisposable
 {
     /// <summary>
+    /// The test databases.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// The entries waiting for the next save.
     /// </summary>
     private readonly PendingAudit _pending = new();
@@ -55,6 +60,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(), TimeProvider.System)).Options);
         _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(), TimeProvider.System)).Options);
         _logger = new AuditLogger(_db, _pending, new Actor(), TimeProvider.System);
@@ -342,6 +348,30 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Equal("Added", Assert.Single(AuditChange.ReadAll(entry.Changes)).State);
     }
 
+    [Theory]
+    [InlineData(1, "Коваленко Марія Андріївна")]
+    [InlineData(2, null)]
+    public async Task A_request_nobody_is_signed_in_for_yet_is_audited_under_the_only_account_it_changes(int accounts, string? name)
+    {
+        // The steps of a sign-in save the account before there is a current user: the entry stood without a person.
+        var users = Enumerable.Range(0, accounts).Select(static i => new User($"person{i}@odc.local", "Коваленко", "Марія", "Андріївна")).ToList();
+        await using var anonymous = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(_database.MasterOptions)
+            .AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(isSignedIn: false), TimeProvider.System)).Options);
+        anonymous.Users.AddRange(users);
+        await anonymous.SaveChangesAsync(Token);
+
+        _pending.Begin("SignInWithPasskeyCommand");
+        users.ForEach(static u => u.TwoFactorEnabled = true);
+        await anonymous.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await anonymous.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal(AuditActions.DataChanged, entry.Action);
+        Assert.Equal(name, entry.UserName);
+        Assert.Equal(name is null ? null : users[0].Id, entry.UserId);
+        Assert.Equal("203.0.113.7", entry.IpAddress);
+    }
+
     [Fact]
     public async Task A_later_save_of_the_command_continues_its_action_in_an_entry_of_its_own()
     {
@@ -592,16 +622,17 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     /// <summary>
     /// The signed-in user of the actions.
     /// </summary>
-    private sealed class Actor : ICurrentUser
+    /// <param name="isSignedIn">Whether somebody is signed in.</param>
+    private sealed class Actor(bool isSignedIn = true) : ICurrentUser
     {
         /// <inheritdoc />
-        public bool IsAuthenticated => true;
+        public bool IsAuthenticated => isSignedIn;
 
         /// <inheritdoc />
-        public Guid? Id { get; } = Guid.NewGuid();
+        public Guid? Id { get; } = isSignedIn ? Guid.NewGuid() : null;
 
         /// <inheritdoc />
-        public string? DisplayName => "Петренко Іван";
+        public string? DisplayName => isSignedIn ? "Петренко Іван" : null;
 
         /// <inheritdoc />
         public string? IpAddress => "203.0.113.7";

@@ -60,7 +60,7 @@ export const helpChapters: readonly HelpChapter[] = [
         permissions: [],
         topics: [
             { id: "intro-about", title: msg({ message: "Що таке Кабінет організаційних документів", context: "help" }), permissions: [] },
-            { id: "intro-interface", title: msg({ message: "Інтерфейс: меню, тема, сповіщення", context: "help" }), permissions: [] },
+            { id: "intro-interface", title: msg({ message: "Інтерфейс: меню та сповіщення", context: "help" }), permissions: [] },
             { id: "intro-access", title: msg({ message: "Ролі та доступ", context: "help" }), permissions: [] },
             {
                 id: "intro-organizations",

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
@@ -208,6 +208,20 @@ describe("ProfilePage", () => {
         await page.user.click(await screen.findByRole("radio", { name: /English/ }));
 
         expect(await screen.findByText("Мова не підтримується.")).toBeInTheDocument();
+    });
+
+    it("changes the theme and remembers it in this browser", async () => {
+        const page = renderProfile();
+
+        const themes = within(await screen.findByRole("radiogroup", { name: "Тема оформлення" }));
+        expect(themes.getByRole("radio", { name: "Світла" })).toBeChecked();
+        await page.user.click(themes.getByRole("radio", { name: "Темна" }));
+
+        await waitFor(() => expect(themes.getByRole("radio", { name: "Темна" })).toBeChecked());
+        expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+        expect(window.localStorage.getItem("odc-theme")).toBe("dark");
+        await page.user.click(themes.getByRole("radio", { name: "Світла" }));
+        expect(document.documentElement).toHaveAttribute("data-theme", "light");
     });
 
     it("shows the server's message when the profile cannot be loaded", async () => {

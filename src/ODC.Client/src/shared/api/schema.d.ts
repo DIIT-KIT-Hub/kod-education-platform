@@ -5620,6 +5620,7 @@ export interface components {
             };
             /** @description The properties whose value changed (a changed entity only). */
             changed: null | string[];
+            person: null | components["schemas"]["AuditPersonDto"];
         };
         /** @description A row of the audit trail. */
         AuditEntryDto: {
@@ -5640,7 +5641,7 @@ export interface components {
              * @description The acting user identifier.
              */
             userId: null | string;
-            /** @description The acting user name. */
+            /** @description The acting user's name at the moment of the action. */
             userName: null | string;
             /** @description The affected entity type. */
             entityType: null | string;
@@ -5650,11 +5651,7 @@ export interface components {
             details: null | string;
             /** @description The client IP address. */
             ipAddress: null | string;
-            /**
-             * Format: uuid
-             * @description The current profile photo of the user.
-             */
-            userPhotoId: null | string;
+            person: null | components["schemas"]["AuditPersonDto"];
             /**
              * @description The organization whose trail holds the entry, or `null` for the
              *                 platform's trail (accounts, catalogs, requests to the support).
@@ -5662,6 +5659,26 @@ export interface components {
             organizationCode: null | string;
             /** @description What the action changed: each entity before and after (empty for an entry without a record). */
             changes: components["schemas"]["AuditChangeDto"][];
+        };
+        /** @description A person of the audit trail as they are now: who acted, or whose data an action changed. */
+        AuditPersonDto: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            id: string;
+            /** @description The full name. */
+            fullName: string;
+            /**
+             * Format: uuid
+             * @description The profile photo.
+             */
+            photoId: null | string;
+            /**
+             * @description Where they work: the position with its unit and the organization, as far as the reader may
+             *                 know them; nothing for an account without a place of work.
+             */
+            workplace: null | string;
         };
         /**
          * @description What the single-page application needs to start: the interface language, the antiforgery token of the current
@@ -8846,6 +8863,7 @@ export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
 export type AuditChangeDto = components['schemas']['AuditChangeDto'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
+export type AuditPersonDto = components['schemas']['AuditPersonDto'];
 export type AuthContextResponseDto = components['schemas']['AuthContextResponseDto'];
 export type AuthenticatorSetupResponseDto = components['schemas']['AuthenticatorSetupResponseDto'];
 export type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequestDto'];

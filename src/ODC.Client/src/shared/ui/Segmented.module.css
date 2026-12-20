@@ -78,7 +78,8 @@
     right: var(--ds-space-4);
     width: 1.25rem;
     height: 1.25rem;
-    transform: translateY(-50%);
+    /* Not transform: the animation below ends with a transform of its own. */
+    translate: 0 -50%;
     background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E")
         center / contain no-repeat;

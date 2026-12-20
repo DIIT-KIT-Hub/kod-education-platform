@@ -212,6 +212,19 @@ export class SigningError extends Error {
 }
 
 /**
+ * A call that ended because its panel was left ({@link SigningClient.dispose}): nothing failed, so nobody is told.
+ */
+export class SigningCancelledError extends SigningError {
+    /**
+     * Creates the error.
+     */
+    constructor() {
+        super(-1, i18n._(msg`Скасовано.`));
+        this.name = "SigningCancelledError";
+    }
+}
+
+/**
  * A reply of the worker.
  */
 interface WorkerReply {
@@ -335,13 +348,13 @@ export class SigningClient {
     }
 
     /**
-     * Terminates the worker and wipes every key it held.
+     * Terminates the worker and wipes every key it held. The calls still waiting end with {@link SigningCancelledError}.
      */
     dispose(): void {
         this.worker?.terminate();
         this.worker = null;
         this.ready = null;
-        this.failAll(new SigningError(-1, i18n._(msg`Скасовано.`)));
+        this.failAll(new SigningCancelledError());
     }
 
     /**

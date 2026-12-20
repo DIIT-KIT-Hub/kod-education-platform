@@ -5,6 +5,7 @@ import { makePage, makeProfile } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
 import { makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
+import { SigningCancelledError } from "@/shared/signing/client";
 import { SignFilesPage, VerifySignaturePage } from "./SigningPages";
 
 vi.mock("@/shared/signing/pdfWriter", () => ({
@@ -44,6 +45,34 @@ function renderVerify() {
 }
 
 describe("SignFilesPage", () => {
+    it("reports nothing when its tab is left while the library still loads", async () => {
+        mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
+        mockApi("get", "/api/v1/signing/files", { files: makePage([], { pageSize: 10 }), usedBytes: 0, quotaBytes: 1024 });
+        let cancel: (reason: Error) => void = () => undefined;
+        signing.loading = new Promise((_resolve, reject) => {
+            cancel = reject;
+        });
+        const page = renderPage(<SignFilesPage />, {
+            path: "/signing",
+            routes: [
+                { path: "/signing", element: <SignFilesPage /> },
+                { path: "/signing/verify", element: <VerifySignaturePage /> },
+            ],
+        });
+        await waitFor(() => expect(signingCommands()).toContain("init"));
+
+        signing.loading = null;
+        await page.user.click(screen.getByRole("link", { name: "Перевірити" }));
+        expect(await screen.findByRole("heading", { name: "Перевірка підпису" })).toBeInTheDocument();
+        expect(signingCommands()).toContain("dispose");
+        cancel(new SigningCancelledError());
+        await Promise.resolve();
+
+        // The failure would have been a toast over the next tab.
+        await expect(screen.findByText("Не вдалося завантажити бібліотеку підпису.", {}, { timeout: 200 })).rejects.toThrow();
+        expect(screen.queryByText("Скасовано.")).not.toBeInTheDocument();
+    });
+
     it("offers the signing of local files beside what is supported and how the key stays safe", async () => {
         mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
         mockApi("get", "/api/v1/signing/files", { files: makePage([], { pageSize: 10 }), usedBytes: 0, quotaBytes: 1024 });

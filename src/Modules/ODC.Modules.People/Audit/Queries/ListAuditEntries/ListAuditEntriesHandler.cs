@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Audit.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -6,6 +7,7 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
@@ -26,7 +28,8 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 /// <param name="across">Reads every organization.</param>
 /// <param name="currentUser">The signed-in user.</param>
 /// <param name="organization">The organization of the request.</param>
-internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, OrganizationContext organization)
+/// <param name="people">Describes the people of the page.</param>
+internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, OrganizationContext organization, AuditPeople people)
     : IRequestHandler<ListAuditEntriesQuery, Result<PagedResult<AuditEntryDto>>>
 {
     /// <summary>
@@ -119,21 +122,21 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         // An entry gone between the two reads (the operator archived it meanwhile, or its organization stopped answering)
         // is left out of the page.
-        List<(AuditEntry Entry, string? Code)> page = [];
+        List<(AuditEntry Entry, Organization? Source, IReadOnlyList<AuditChange> Changes)> page = [];
         foreach (var candidate in chosenPage)
         {
             if (whole.TryGetValue((candidate.Source?.Id, candidate.Id), out var entry))
             {
-                page.Add((entry, candidate.Source?.Code));
+                page.Add((entry, candidate.Source, AuditChange.ReadAll(entry.Changes)));
             }
         }
 
-        var userIds = page.Select(static e => e.Entry.UserId).OfType<Guid>().Distinct().ToList();
-        var photos = await db.Users
-            .AsNoTracking()
-            .Where(u => userIds.Contains(u.Id))
-            .Select(static u => new { u.Id, u.PhotoId })
-            .ToDictionaryAsync(static u => u.Id, static u => u.PhotoId, cancellationToken);
+        var named = page
+            .SelectMany(static p => p.Changes.Select(PersonOf).Append(p.Entry.UserId).OfType<Guid>().Select(user => (user, p.Source)))
+            .DistinctBy(static p => (p.user, p.Source?.Id))
+            .ToList();
+        var described = await people.DescribeAsync(named, cancellationToken);
+        AuditPersonDto? Person(Guid? user, Organization? source) => user is { } id ? described.GetValueOrDefault((id, source?.Id)) : null;
 
         return new PagedResult<AuditEntryDto>(
             page.ConvertAll(p => new AuditEntryDto(
@@ -146,12 +149,24 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
                 p.Entry.EntityId,
                 p.Entry.Details,
                 p.Entry.IpAddress,
-                p.Entry.UserId is { } user ? photos.GetValueOrDefault(user) : null,
-                p.Code,
-                AuditChange.ReadAll(p.Entry.Changes).Select(static c => new AuditChangeDto(c.Entity, c.Key, c.State, c.Before, c.After, c.Changed)).ToList())),
+                Person(p.Entry.UserId, p.Source),
+                p.Source?.Code,
+                [.. p.Changes.Select(c => new AuditChangeDto(c.Entity, c.Key, c.State, c.Before, c.After, c.Changed, Person(PersonOf(c), p.Source)))])),
             request.CurrentPage,
             size,
             total);
+    }
+
+    /// <summary>
+    /// Whose data a recorded change is: the account or its copy in an organization by its key, anything else by the person
+    /// it belongs to (a position, a passkey, a signer of a route).
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <returns>The person, or null.</returns>
+    private static Guid? PersonOf(AuditChange change)
+    {
+        var id = change.Entity is nameof(User) or nameof(Member) ? change.Key : (change.After ?? change.Before)?.GetValueOrDefault("UserId");
+        return Guid.TryParse(id, out var person) ? person : null;
     }
 
     /// <summary>

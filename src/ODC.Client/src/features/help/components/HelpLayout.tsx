@@ -8,7 +8,6 @@ import { hasPermission, useCurrentUser } from "@/shared/session/session";
 import { BrandMark } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
-import { ThemeToggle } from "@/shared/ui/ThemeToggle";
 import { helpPermissionsQuery } from "@/features/help/api/helpApi";
 import styles from "./HelpLayout.module.css";
 import { HelpNav } from "./HelpNav";
@@ -95,7 +94,6 @@ export function HelpLayout() {
                         <kbd className={styles.searchKey}>Ctrl K</kbd>
                     </button>
                     <div className={styles.headerEnd}>
-                        <ThemeToggle />
                         <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={backToCabinet} className={styles.back}>
                             <span className={styles.backText}>{t`Повернутися до кабінету`}</span>
                         </Button>

@@ -35,8 +35,11 @@ describe("AuditPage", () => {
             "get",
             "/api/v1/audit-entries",
             makePage([
-                makeAuditEntry(),
+                makeAuditEntry({
+                    person: { id: "u-1", fullName: "Коваленко Марія", photoId: "p-1", workplace: "Директор, Дирекція · Академія" },
+                }),
                 makeAuditEntry({ id: "e-2", action: "custom.unknown", userName: null, ipAddress: null, details: null }),
+                makeAuditEntry({ id: "e-3", action: "custom.anonymous", userName: null, details: null }),
             ]),
         );
         renderPage(<AuditPage />, { path: "/admin/audit" });
@@ -45,8 +48,12 @@ describe("AuditPage", () => {
         expect(within(signIn).getByText("Chrome, Windows")).toBeInTheDocument();
         expect(within(signIn).getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
         expect(within(signIn).getByText("10.0.0.7")).toBeInTheDocument();
+        expect(within(signIn).getByText("Директор, Дирекція · Академія")).toBeInTheDocument();
         const unknown = screen.getByText("custom.unknown").closest("tr") as HTMLElement;
-        expect(within(unknown).getAllByText("—")).toHaveLength(2);
+        expect(within(unknown).getByText("Система")).toBeInTheDocument();
+        expect(within(unknown).getAllByText("—")).toHaveLength(1);
+        const anonymous = screen.getByText("custom.anonymous").closest("tr") as HTMLElement;
+        expect(within(anonymous).getAllByText("—")).toHaveLength(1);
     });
 
     it("never takes a code that matches an object member for an event name", async () => {
@@ -148,9 +155,27 @@ describe("AuditPage", () => {
                             before: { Name: "Відділ", Code: "DEPT", Description: null },
                             after: { Name: "Управління", Code: "DEPT", Description: "Опис" },
                             changed: ["Description", "Name"],
+                            person: null,
                         },
-                        { entity: "OrganizationUnit", key: "o-1", state: "Added", before: null, after: { Name: "Кадри" }, changed: null },
-                        { entity: "…", key: null, state: "Truncated", before: null, after: null, changed: null },
+                        {
+                            entity: "OrganizationUnit",
+                            key: "o-1",
+                            state: "Added",
+                            before: null,
+                            after: { Name: "Кадри" },
+                            changed: null,
+                            person: null,
+                        },
+                        {
+                            entity: "User",
+                            key: "u-1",
+                            state: "Modified",
+                            before: { "Certificate.SerialNumber": "1", UpdatedAt: "а", Unknown: "x" },
+                            after: { "Certificate.SerialNumber": "1", UpdatedAt: "б", Unknown: "x" },
+                            changed: ["UpdatedAt"],
+                            person: { id: "u-1", fullName: "Адміністратор Системний", photoId: null, workplace: "Адміністратор, Дирекція" },
+                        },
+                        { entity: "…", key: null, state: "Truncated", before: null, after: null, changed: null, person: null },
                     ],
                 }),
                 makeAuditEntry({ id: "e-2" }),
@@ -160,25 +185,36 @@ describe("AuditPage", () => {
 
         expect(await screen.findAllByText("Вхід до кабінету")).toHaveLength(1);
         expect(screen.getAllByRole("button", { name: /^Зміни/ })).toHaveLength(1);
-        await page.user.click(screen.getByRole("button", { name: "Зміни (3)" }));
+        await page.user.click(screen.getByRole("button", { name: "Зміни (4)" }));
 
         const dialog = (await screen.findByRole("heading", { name: "Зміни: custom.changed" })).closest("dialog") as HTMLElement;
-        const unitType = within(dialog).getByRole("region", { name: "UnitType u-1" });
+        const unitType = within(dialog).getByRole("region", { name: "Тип підрозділу u-1" });
         expect(within(unitType).getByText("Змінено")).toBeInTheDocument();
-        const name = within(unitType).getByRole("rowheader", { name: /^Name/ }).closest("tr") as HTMLElement;
+        const name = within(unitType)
+            .getByRole("rowheader", { name: /^Назва/ })
+            .closest("tr") as HTMLElement;
         expect(within(name).getByText("Відділ")).toBeInTheDocument();
         expect(within(name).getByText("Управління")).toBeInTheDocument();
         expect(within(name).getByText("(змінено)", { exact: false })).toBeInTheDocument();
-        const code = within(unitType).getByRole("rowheader", { name: "Code" }).closest("tr") as HTMLElement;
+        const code = within(unitType).getByRole("rowheader", { name: "Код" }).closest("tr") as HTMLElement;
         expect(within(code).queryByText("(змінено)", { exact: false })).not.toBeInTheDocument();
         const rows = within(unitType)
             .getAllByRole("rowheader")
             .map((cell) => cell.textContent);
-        expect(rows[0]).toMatch(/^Description/);
+        expect(rows[0]).toMatch(/^Назва/);
+        expect(rows[1]).toMatch(/^Опис/);
         expect(within(unitType).getByText("null")).toBeInTheDocument();
-        const added = within(dialog).getByRole("region", { name: "OrganizationUnit o-1" });
+        const added = within(dialog).getByRole("region", { name: "Підрозділ o-1" });
         expect(within(added).getByText("Додано")).toBeInTheDocument();
         expect(within(added).getByText("—")).toBeInTheDocument();
+
+        // An account stands with its person, never as "User" and an identifier.
+        const account = within(dialog).getByRole("region", { name: "Обліковий запис Адміністратор Системний" });
+        expect(within(account).getByText("Адміністратор, Дирекція")).toBeInTheDocument();
+        expect(within(account).queryByText("u-1")).not.toBeInTheDocument();
+        expect(within(account).getByRole("rowheader", { name: /^Змінено/ })).toBeInTheDocument();
+        expect(within(account).getByRole("rowheader", { name: "Сертифікат: Серійний номер" })).toBeInTheDocument();
+        expect(within(account).getByRole("rowheader", { name: "Unknown" })).toBeInTheDocument();
         expect(within(dialog).getByText("Решту змін не записано: запис завеликий.")).toBeInTheDocument();
     });
 

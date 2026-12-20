@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, ChevronLeft, Menu, Moon, Search, Sun } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, Menu, Search } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 import homeImage from "@/features/help/images/en/home.webp";
@@ -20,7 +20,7 @@ export function Content() {
             <Figure
                 src={sidebarImage}
                 alt="The main menu of the cabinet"
-                caption="The main menu: sections fold and unfold; your profile, the theme and sign-out are at the bottom."
+                caption="The main menu: sections fold and unfold; your profile and sign-out are at the bottom."
             />
             <ul>
                 <li>
@@ -30,10 +30,10 @@ export function Content() {
                     <Ui>Organization</Ui> (<Ui>Structure</Ui>, <Ui>Administration</Ui>) and <Ui>Personal</Ui> (<Ui>Profile</Ui>,{" "}
                     <Ui>Help</Ui>). One section is open at a time — the one of the page you are viewing; clicking the name of another
                     section <Icon icon={ChevronDown} /> opens it and folds the previous one. A number next to <Ui>Chats</Ui> shows unread
-                    messages (next to the section name while it is folded). At the bottom are your name (a link to your profile), the theme
-                    switch and the sign-out button. The round <Icon icon={ChevronLeft} /> button on the edge of the menu next to the logo
-                    collapses it to a narrow bar of icons: the name appears on hover, and clicking the icon of a section opens its items
-                    there as well. The same button expands the menu again; your choice is remembered in the browser.
+                    messages (next to the section name while it is folded). At the bottom are your name (a link to your profile) and the
+                    sign-out button. The round <Icon icon={ChevronLeft} /> button on the edge of the menu next to the logo collapses it to a
+                    narrow bar of icons: the name appears on hover, and clicking the icon of a section opens its items there as well. The
+                    same button expands the menu again; your choice is remembered in the browser.
                 </li>
                 <li>
                     <strong>At the top of every page</strong> is the bar of the current organization: its name, code and the switch to other
@@ -58,10 +58,10 @@ export function Content() {
                 The number on the bell <Icon icon={Bell} /> is your unread notifications; it changes at once, without reloading the page.
                 See “<Ref to="notifications-kinds">Notifications</Ref>” for details.
             </p>
-            <h2>Theme</h2>
+            <h2>Language and theme</h2>
             <p>
-                The <Icon icon={Moon} /> / <Icon icon={Sun} /> button switches between the light and dark themes. Your choice is remembered
-                in the browser. By default the theme follows your system settings.
+                The interface language and the light or dark theme are chosen in your profile — see “
+                <Ref to="profile-overview">My profile</Ref>”.
             </p>
             <h2>Notifications and confirmations</h2>
             <ul>

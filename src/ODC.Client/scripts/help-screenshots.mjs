@@ -448,7 +448,7 @@ function shots(ids) {
         },
         { name: "notifications-page", path: "/notifications", ready: { uk: "Сповіщення", en: "Notifications" } },
         { name: "structure", path: "/structure", ready: { uk: "Структура", en: "Structure" } },
-        { name: "structure-unit", path: `/structure/${ids.unitId}`, ready: { uk: "Працівники", en: "Staff" } },
+        { name: "structure-unit", path: `/structure/${ids.unitId}`, ready: { uk: "Працівники", en: "Employees" } },
         { name: "profile", path: "/profile", ready: { uk: "Мій профіль", en: "My profile" } },
         { name: "profile-security", path: "/profile/security", ready: { uk: "Безпека", en: "Security" } },
         { name: "admin", path: "/admin", ready: { uk: "Адміністрування", en: "Administration" } },

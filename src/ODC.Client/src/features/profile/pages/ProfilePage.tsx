@@ -13,6 +13,7 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
+import { setTheme, useTheme, type Theme } from "@/shared/lib/preferences";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import { reloadAuthContext } from "@/shared/session/session";
@@ -28,7 +29,7 @@ import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Segmented } from "@/shared/ui/Segmented";
+import { Segmented, type SegmentedOption } from "@/shared/ui/Segmented";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
@@ -38,7 +39,7 @@ import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCod
 import styles from "./profile.module.css";
 
 /**
- * The profile overview: personal data, positions, modules and permissions, contacts and the interface language.
+ * The profile overview: personal data, positions, modules and permissions, contacts, the interface language and the theme.
  * @returns The page.
  */
 export function ProfilePage() {
@@ -57,6 +58,7 @@ export function ProfilePage() {
                         <Positions profile={profile.data} />
                         <Modules profile={profile.data} />
                         <Language />
+                        <Appearance />
                     </div>
                     <div className={layout.stackLg}>
                         {!profile.data.emailConfirmed && <EmailConfirmation key={profile.data.email} profile={profile.data} />}
@@ -570,6 +572,28 @@ function Language() {
             </fieldset>
             <p className={[layout.textSm, layout.muted].join(" ")}>
                 {t`Мова зберігається у профілі й застосовується на всіх Ваших пристроях.`}
+            </p>
+        </Card>
+    );
+}
+
+/**
+ * The colour theme: remembered in this browser and applied at once (the system's one until the person chooses).
+ * @returns The card.
+ */
+function Appearance() {
+    const { t } = useLingui();
+    const theme = useTheme();
+    const options: readonly SegmentedOption<Theme>[] = [
+        { value: "light", label: t`Світла` },
+        { value: "dark", label: t`Темна` },
+    ];
+
+    return (
+        <Card title={t`Тема оформлення`}>
+            <Segmented label={t`Тема оформлення`} value={theme} options={options} onChange={setTheme} />
+            <p className={[layout.textSm, layout.muted].join(" ")}>
+                {t`Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона відповідає налаштуванням системи.`}
             </p>
         </Card>
     );

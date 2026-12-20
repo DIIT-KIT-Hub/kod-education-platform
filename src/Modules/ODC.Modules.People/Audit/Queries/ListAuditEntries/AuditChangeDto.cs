@@ -9,10 +9,12 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 /// <param name="Before">The entity before the action (null for an added one).</param>
 /// <param name="After">The entity after the action (null for a removed one).</param>
 /// <param name="Changed">The properties whose value changed (a changed entity only).</param>
+/// <param name="Person">Whose data it is: the account itself, or the person the entity belongs to (none for other data).</param>
 public sealed record AuditChangeDto(
     string Entity,
     string? Key,
     string State,
     IReadOnlyDictionary<string, string?>? Before,
     IReadOnlyDictionary<string, string?>? After,
-    IReadOnlyList<string>? Changed);
+    IReadOnlyList<string>? Changed,
+    AuditPersonDto? Person);

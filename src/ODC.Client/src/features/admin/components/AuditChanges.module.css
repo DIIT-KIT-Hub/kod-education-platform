@@ -53,8 +53,6 @@
     text-transform: none;
     letter-spacing: normal;
     background: none;
-    font-family: var(--ds-font-mono);
-    font-size: var(--ds-fs-xs);
     font-weight: 500;
 }
 

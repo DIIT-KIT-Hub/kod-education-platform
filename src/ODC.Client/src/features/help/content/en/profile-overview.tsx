@@ -12,7 +12,7 @@ export function Content() {
                 Open <Ui>Profile</Ui> in the menu or click your name at the bottom of the side menu. The profile has two tabs:{" "}
                 <Ui>Profile</Ui> and <Ui>Security</Ui>.
             </p>
-            <Figure src={profileImage} alt="The profile page" caption="My profile: the photo, contacts, positions and language." />
+            <Figure src={profileImage} alt="The profile page" caption="My profile: the photo, contacts, positions, language and theme." />
             <p>
                 On the <Ui>Profile</Ui> tab:
             </p>
@@ -62,8 +62,11 @@ export function Content() {
             <p>
                 <strong>Interface language.</strong> The cabinet is available in Ukrainian and English. In the <Ui>Interface language</Ui>{" "}
                 card, choose <Ui>Українська</Ui> or <Ui>English</Ui> — the language changes at once, without reloading the page. The
-                language is saved in your profile and applies on all your devices. Before signing in, you can change the language with the
-                button in the top-right corner of the sign-in page.
+                language is saved in your profile and applies on all your devices.
+            </p>
+            <p>
+                <strong>Theme.</strong> In the <Ui>Theme</Ui> card, choose <Ui>Light</Ui> or <Ui>Dark</Ui>. Your choice is remembered in
+                this browser; until you choose, the theme follows your system settings.
             </p>
         </>
     );

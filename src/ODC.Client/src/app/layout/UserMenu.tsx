@@ -10,12 +10,11 @@ import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { ThemeToggle } from "@/shared/ui/ThemeToggle";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./AppShell.module.css";
 
 /**
- * The signed-in user's card: profile link, theme and sign-out.
+ * The signed-in user's card: profile link and sign-out.
  * @returns The card.
  */
 export function UserMenu() {
@@ -53,9 +52,6 @@ export function UserMenu() {
                 </span>
             </Link>
             <div className={[layout.row, styles.userActions].join(" ")}>
-                <span className={styles.userTheme}>
-                    <ThemeToggle />
-                </span>
                 <Button variant="ghost" size="sm" iconOnly icon={LogOut} onClick={() => void signOut()}>
                     {t`Вийти`}
                 </Button>

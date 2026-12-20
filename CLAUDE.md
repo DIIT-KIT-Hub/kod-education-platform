@@ -623,12 +623,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   reactions, hidden messages, news reactions and views) records only keys, foreign keys and the names of the changed
   properties; what a type records is read from the model once (`AuditChanges.ShapeOf`). A value the database
   generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
-  ("Зміни": field, before, after). A new entity holding a secret needs one of the attributes.
+  ("Зміни": field, before, after; the names of entities and fields are in the client's `shared/i18n/auditNames.ts`, which
+  `AuditNamesTests` holds complete) and names people with their place of work (`AuditPeople`; an organization's auditor
+  sees positions only in their own organizations). A new entity holding a secret needs one of the attributes.
 - **Every command is audited** (`AuditScopeDecorator` marks `PendingAudit.Command` while the outermost command and
   the reactions to its events run): a save that changes recorded data and finds no waiting entry still writes one with
   its own changes — the action of the command's first entry again (a later step of the same action: the second phase
   of a rotation of passwords), else `data.changed` with the command's name in the details (category "Інші зміни
-  даних"), naming the first entity that save changed. The reactions to integration events are audited the same way,
+  даних"), naming the first entity that save changed, under the only account it changed when nobody is signed in yet
+  (a sign-in being completed). The reactions to integration events are audited the same way,
   as the system with the event's name. The trail is only added to, never updated. Outside a command or a reaction
   (background services, the server's own scopes, sign-in events written with `WriteAsync`) nothing is added.
   **One successful attempt leaves one entry** (reviews R1-Y04, R1-Z02, R2-Z02; `PendingAuditInterceptor`): the entries of
@@ -1181,7 +1184,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   via `StoredText.Display` (never in edit models — a translated name must not be saved back).
 - Database data (audit details, user-entered names, seed data) is not translated.
 - Culture: `LanguageCultureProvider` (claim `odc:lang` from the profile, then cookie `__Host-odc.lang`, else uk-UA);
-  `UseRequestLocalization` runs **after** authentication. Language switch: `PUT /api/v1/auth/language` (saves the
+  `UseRequestLocalization` runs **after** authentication. Language switch, only in the profile (like the theme, kept per browser): `PUT /api/v1/auth/language` (saves the
   profile, sets the cookie, re-issues the tokens).
 - **React client**: Lingui with Ukrainian source texts — ``t`Зберегти` `` / `<Trans>` from `@lingui/react/macro`,
   ``msg`…` `` for module-level descriptors (shown with `t(descriptor)`), `msg({ message, context })` for the same word

@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { BadgeCheck, FileSignature, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { revealTop } from "@/shared/lib/reveal";
-import { SigningClient, type VerifyResult } from "@/shared/signing/client";
+import { SigningCancelledError, SigningClient, type VerifyResult } from "@/shared/signing/client";
 import { SignatureReport } from "@/shared/signing/SignatureReport";
 import type { ProtocolInput } from "@/shared/signing/signatureRows";
 import { DownloadButton } from "@/shared/signing/SigningWizard";
@@ -85,7 +85,10 @@ export function VerifyPanel() {
             setResult(verified);
             setProtocol(protocolOf(verified, files, verifiedAt()));
         } catch (failure) {
-            toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
+            // Leaving the page during a verification is no failure.
+            if (!(failure instanceof SigningCancelledError)) {
+                toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
+            }
         } finally {
             setBusy(false);
         }

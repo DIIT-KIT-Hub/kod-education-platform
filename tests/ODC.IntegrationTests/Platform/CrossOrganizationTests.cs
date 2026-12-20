@@ -253,6 +253,27 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task The_log_shows_who_acted_and_whose_data_changed_with_their_place_of_work()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var admin = await app.Accounts.AdminAsync();
+
+        // The sign-in of the engineer: the save before the session existed stands under the engineer too.
+        var name = engineer.Context!.User!.FullName;
+        var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?trail=platform&Search={Uri.EscapeDataString(name)}&PageSize=100");
+        var changed = trail.Items.First(static e => e.Action == "data.changed");
+        Assert.Equal(engineer.Context.User.Id, changed.UserId);
+        Assert.Equal(name, changed.Person!.FullName);
+        Assert.Matches("^Провідний інженер.*, .+ · .+$", changed.Person.Workplace);
+        var account = Assert.Single(changed.Changes, static c => c.Entity == "User");
+        Assert.Equal(changed.Person, account.Person);
+
+        // Nothing a sign-in saved is left without its person.
+        var data = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=platform&Action=data.&PageSize=100");
+        Assert.DoesNotContain(data.Items, static e => e.UserId is null && e.IpAddress is not null);
+    }
+
+    [Fact]
     public async Task An_organizations_auditor_reads_only_its_own_trail()
     {
         using var director = await app.Accounts.SignInAsync(Demo.Director);
@@ -260,7 +281,11 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         await DocumentRegistry.SubmitAsync(director, title, "Текст", director.Context!.User!.Id);
 
         var own = await director.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?PageSize=100");
-        Assert.Contains(own.Items, e => e.Details?.Contains(title, StringComparison.Ordinal) == true);
+        var submitted = own.Items.First(e => e.Details?.Contains(title, StringComparison.Ordinal) == true);
+
+        // The person stands with the position here; the organization would only repeat itself.
+        Assert.StartsWith("Генеральний директор, ", submitted.Person!.Workplace, StringComparison.Ordinal);
+        Assert.DoesNotContain(" · ", submitted.Person.Workplace, StringComparison.Ordinal);
         Assert.DoesNotContain(own.Items, e => e.OrganizationCode is not null && e.OrganizationCode != "ORG");
 
         using var platform = await director.GetAsync("/api/v1/audit-entries?trail=platform");

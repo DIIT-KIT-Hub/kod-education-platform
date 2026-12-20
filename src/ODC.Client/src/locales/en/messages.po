@@ -200,6 +200,16 @@ msgstr "CAdES. Data and signature are stored in a CMS file (*.p7s)"
 msgid "Ctrl+Enter — надіслати, Enter — новий рядок"
 msgstr "Ctrl+Enter to send, Enter for a new line"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "E-mail"
+msgstr "E-mail"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "E-mail підтверджено"
+msgstr "E-mail confirmed"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "ECDSA та RSA"
 msgstr "ECDSA and RSA"
@@ -320,6 +330,11 @@ msgstr "Authentication"
 msgid "Автор"
 msgstr "Author"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Автор"
+msgstr "Author"
+
 #: src/shared/i18n/display.ts
 msgid "автор обрав інший формат підпису"
 msgstr "the author chose another signature format"
@@ -374,6 +389,11 @@ msgstr "Administration within organizations"
 msgid "Адреса"
 msgstr "Address"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Адреса новини"
+msgstr "Article address"
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Адреса посилання"
@@ -407,6 +427,11 @@ msgstr "Activation locked after failed codes"
 msgid "Активацію призупинено до"
 msgstr "Activation paused until"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Активацію призупинено до"
+msgstr "Activation paused until"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Активація"
 msgstr "Activation"
@@ -431,6 +456,11 @@ msgstr "Account activation, two-factor authentication, recovery codes, passwords
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Активний"
+msgstr "Active"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Активний стан"
 msgstr "Active"
 
 #: src/shared/i18n/display.ts
@@ -466,6 +496,11 @@ msgstr "Summary"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс не може бути довшим за 500 символів."
 msgstr "The summary cannot be longer than 500 characters."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Анульований підпис"
+msgstr "Annulled signature"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Анульовані підписи"
@@ -508,6 +543,11 @@ msgstr "Audit"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
+msgid "База даних"
+msgstr "Database"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "База даних"
 msgstr "Database"
 
@@ -614,6 +654,11 @@ msgstr "No longer works in this organization"
 #: src/features/chats/components/Composer.tsx
 msgid "Блок коду"
 msgstr "Code block"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Блокування ввімкнено"
+msgstr "Lockout enabled"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -730,6 +775,11 @@ msgstr "Type at least two characters. Titles, subheadings and the text of every 
 msgid "Вводите пароль"
 msgstr "You enter the password"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Версія бази"
+msgstr "Database version"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Версія після цього підпису"
 msgstr "Version after this signature"
@@ -770,12 +820,32 @@ msgstr "You: {content}"
 msgid "Вид"
 msgstr "Type"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Вид"
+msgstr "Kind"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Вид дозволу"
+msgstr "Kind of permission"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Вид документа"
 msgstr "Document type"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Видавець"
+msgstr "Issuer"
+
 #: src/features/admin/components/TaxNumberCard.tsx
+msgid "Видавець сертифіката"
+msgstr "Certificate issuer"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Видавець сертифіката"
 msgstr "Certificate issuer"
 
@@ -790,6 +860,11 @@ msgstr "Deleting chats and messages"
 
 #: src/features/admin/components/AuditChanges.tsx
 msgctxt "audit"
+msgid "Видалено"
+msgstr "Deleted"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Видалено"
 msgstr "Deleted"
 
@@ -841,6 +916,11 @@ msgstr "Delete the organization permanently?"
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Видалити підписаний файл?"
 msgstr "Delete the signed file?"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Видалити після"
+msgstr "Remove after"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Видалити повідомлення?"
@@ -984,6 +1064,11 @@ msgstr "Resolved"
 msgid "Високий"
 msgstr "High"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Висота"
+msgstr "Height"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Вихід із кабінету"
@@ -997,6 +1082,11 @@ msgstr "Signing out on other devices"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Вище"
 msgstr "Move up"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Вищий рівень"
+msgstr "Parent"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відкликати"
@@ -1020,6 +1110,11 @@ msgstr "Open"
 #: src/features/tickets/components/TicketAttachments.tsx
 msgid "Відкрити фото {0}"
 msgstr "Open photo {0}"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Відкритий ключ"
+msgstr "Public key"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Відкриті"
@@ -1070,6 +1165,11 @@ msgstr "Sending of the emails waiting in the queue resumed"
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Відомості"
 msgstr "Details"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Відповідальна особа"
+msgstr "Assignee"
 
 #: src/features/news/components/Discussion.tsx
 msgid "відповідей: {replyCount}"
@@ -1225,6 +1325,16 @@ msgstr "Nested units"
 msgid "Вкладення"
 msgstr "Attachment"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Вкладення звернення"
+msgstr "Request attachment"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Вкладення чату"
+msgstr "Chat attachment"
+
 #: src/features/chats/lib/display.ts
 msgid "Вкладень: {attachmentCount}"
 msgstr "Attachments: {attachmentCount}"
@@ -1234,6 +1344,11 @@ msgid "Власна"
 msgstr "Custom"
 
 #: src/features/chats/components/MembersDialog.tsx
+msgid "Власник"
+msgstr "Owner"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Власник"
 msgstr "Owner"
 
@@ -1381,6 +1496,11 @@ msgstr "Group chats and members"
 msgid "Далі"
 msgstr "Next"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Дані автентифікатора"
+msgstr "Authenticator data"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Дані для перевірки"
 msgstr "Validation data"
@@ -1393,6 +1513,11 @@ msgstr "Data changed"
 #: src/shared/signing/signatureRows.ts
 msgid "Дата та час"
 msgstr "Date and time"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Двоетапну перевірку ввімкнено"
+msgstr "Two-step verification enabled"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Двофакторна автентифікація"
@@ -1627,6 +1752,16 @@ msgstr "Attach files"
 msgid "Дозвіл"
 msgstr "Permission"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Дозвіл"
+msgstr "Permission"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Дозвіл ролі"
+msgstr "Role permission"
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Дозволи"
@@ -1639,6 +1774,16 @@ msgstr "Allow comments"
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/shared/signing/SigningWizard.tsx
+msgid "Документ"
+msgstr "Document"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Документ"
+msgstr "Document"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Документ"
 msgstr "Document"
 
@@ -1803,6 +1948,11 @@ msgstr "No documents yet"
 msgid "Документообіг"
 msgstr "Document workflow"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Допущено"
+msgstr "Admitted"
+
 #: src/shared/i18n/display.ts
 msgid "Доступ і права"
 msgstr "Access and permissions"
@@ -1898,9 +2048,19 @@ msgstr "Electronically sign any file in the browser and verify signatures."
 msgid "Електронні підписи, накладені на документ"
 msgstr "Electronic signatures on the document"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Етап створення"
+msgstr "Creation step"
+
 #: src/features/help/components/RoleReference.tsx
 msgid "Є"
 msgstr "Yes"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Є організацією"
+msgstr "Is an organization"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "ЄДРПОУ"
@@ -2013,6 +2173,11 @@ msgstr "Blocked"
 msgid "Заблоковано"
 msgstr "Blocked"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Заблоковано до"
+msgstr "Locked until"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
 msgstr "Block"
@@ -2109,12 +2274,22 @@ msgstr "Sign out all sessions"
 msgid "Завершити всі сесії користувача?"
 msgstr "Sign out all of this user's sessions?"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Загальний розмір"
+msgstr "Total size"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Заголовки, списки, цитати, таблиці, посилання, фото в тексті та галереї. Фото можна вставити з буфера обміну або перетягнути; вони стиснуться автоматично."
 msgstr "Headings, lists, quotes, tables, links, photos in the text and galleries. Paste photos from the clipboard or drag them in; they are compressed automatically."
 
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
+msgid "Заголовок"
+msgstr "Title"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Заголовок"
 msgstr "Title"
 
@@ -2175,6 +2350,11 @@ msgstr "Pin to top"
 msgid "Закріплено"
 msgstr "Pinned"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Закріплено"
+msgstr "Pinned"
+
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Залишили вхід на чужому комп'ютері або загубили телефон? Завершіть усі входи, крім входу в цьому браузері."
 msgstr "Left yourself signed in on someone else's computer or lost your phone? End every sign-in except the one in this browser."
@@ -2190,6 +2370,11 @@ msgstr "Remember me on this device"
 #: src/shared/i18n/display.ts
 msgid "Запис кореневого підрозділу"
 msgstr "Writing the root unit"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Запис підписаного файлу"
+msgstr "Signed file record"
 
 #: src/shared/i18n/display.ts
 msgid "Запитання"
@@ -2322,6 +2507,16 @@ msgstr "Enlarge the image: {alt}"
 msgid "Звернення"
 msgstr "Requests"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Звернення"
+msgstr "Request"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Звернення"
+msgstr "Request"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Звернення"
@@ -2425,6 +2620,11 @@ msgctxt "audit"
 msgid "Змінено"
 msgstr "Modified"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Змінено"
+msgstr "Changed at"
+
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Зміни"
 msgstr "Changes"
@@ -2480,10 +2680,6 @@ msgstr "You can change positions in the administration, on the “Users” page.
 msgid "Змінити пошту"
 msgstr "Change email"
 
-#: src/shared/ui/ThemeToggle.tsx
-msgid "Змінити тему"
-msgstr "Change theme"
-
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Змінити фото"
 msgstr "Change photo"
@@ -2513,10 +2709,25 @@ msgstr "Find a signer"
 msgid "Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету."
 msgstr "Found a bug or have an idea? Create a request — the cabinet's support team will see it."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Значення"
+msgstr "Value"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Значок"
+msgstr "Icon"
+
 #. placeholder {0}: formatFileSize(maxFileSize)
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Знімки екрана, документи, архіви — до {maxFiles} файлів, кожен до {0}."
 msgstr "Screenshots, documents, archives — up to {maxFiles} files, {0} each at most."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Зображення"
+msgstr "Image"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зображення не може бути більшим за 15 МБ."
@@ -2526,6 +2737,11 @@ msgstr "The image cannot be larger than 15 MB."
 msgid "Зчитати ключ"
 msgstr "Read key"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ідентифікатор"
+msgstr "Identifier"
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Іконка"
 msgstr "Icon"
@@ -2534,6 +2750,16 @@ msgstr "Icon"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ім'я"
 msgstr "First name"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ім’я"
+msgstr "First name"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ім’я для входу"
+msgstr "Sign-in name"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Ім'я, пошта або посада"
@@ -2579,6 +2805,11 @@ msgstr "Nothing was imported. Errors found: {errors}."
 msgid "Імпортувати"
 msgstr "Import"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Індивідуальний дозвіл"
+msgstr "Individual permission"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Індивідуальні дозволи"
 msgstr "Individual permissions"
@@ -2598,8 +2829,8 @@ msgstr "Signature tools"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
-msgid "Інтерфейс: меню, тема, сповіщення"
-msgstr "Interface: menu, theme, notifications"
+msgid "Інтерфейс: меню та сповіщення"
+msgstr "Interface: menu and notifications"
 
 #: src/shared/i18n/display.ts
 msgctxt "ticket-category"
@@ -2630,6 +2861,11 @@ msgstr "Other devices"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Інші пристрої втратять доступ протягом кількох хвилин."
 msgstr "Other devices lose access within a few minutes."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Історію очищено до повідомлення"
+msgstr "History cleared up to message"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Історія зникне у Вас, а чат повернеться до списку з новим повідомленням."
@@ -2677,6 +2913,11 @@ msgstr "Categories"
 msgid "Категорія"
 msgstr "Category"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Категорія"
+msgstr "Category"
+
 #: src/shared/signing/signatureRows.ts
 msgid "Кваліфікований"
 msgstr "Qualified"
@@ -2692,6 +2933,11 @@ msgstr "Leadership"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Керівна посада"
 msgstr "Leadership position"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Керівна роль"
+msgstr "Leadership role"
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Керівник"
@@ -2738,6 +2984,11 @@ msgstr "Several organizations in one cabinet"
 msgid "Кілька файлів у форматі XAdES підписуються лише з типом «Підпис та дані в окремих файлах (detached)»."
 msgstr "Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Кількість файлів"
+msgstr "Number of files"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Ключ"
 msgstr "Key"
@@ -2749,6 +3000,11 @@ msgstr "The key is removed from memory right after signing, and when you close t
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Ключ відкривається у фоновому процесі браузера, окремо від сторінки."
 msgstr "The key is opened in a background process of the browser, apart from the page."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Ключ доступу"
+msgstr "Passkey"
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Ключ доступу видалено"
@@ -2798,6 +3054,11 @@ msgctxt "audit"
 msgid "Ключ файлів платформи створено"
 msgstr "Platform file key created"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ключ шифрування файлів"
+msgstr "File encryption key"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Ключі доступу"
@@ -2821,6 +3082,11 @@ msgstr "No passkeys yet."
 #: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/news/components/RichTextEditor.tsx
+msgid "Код"
+msgstr "Code"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Код"
 msgstr "Code"
 
@@ -2961,6 +3227,11 @@ msgstr "When you sign several files or are not sure what to choose."
 msgid "Команда сервера: {0}"
 msgstr "Server command: {0}"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коментар"
+msgstr "Comment"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Коментар видалено"
@@ -2969,6 +3240,16 @@ msgstr "Comment deleted"
 #: src/features/news/components/Discussion.tsx
 msgid "Коментар видалено."
 msgstr "The comment was deleted."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Коментар до новини"
+msgstr "News comment"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коментар до новини"
+msgstr "News comment"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Коментар: {authorName}"
@@ -2981,6 +3262,11 @@ msgstr "Comments"
 #: src/features/news/components/Discussion.tsx
 msgid "Коментарі до цієї новини вимкнено."
 msgstr "Comments on this post are turned off."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коментарі дозволено"
+msgstr "Comments allowed"
 
 #: src/features/news/pages/NewsPage.tsx
 msgid "Коментарів"
@@ -3014,6 +3300,16 @@ msgstr "A PKCS#12 container: the key and its certificates can be in one file."
 msgid "Контейнер PKCS#8: лише ключ. Сертифікат кабінет шукає в надавача."
 msgstr "A PKCS#8 container: the key only. The cabinet looks up the certificate at the provider."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Контрольна сума SHA-256"
+msgstr "SHA-256 checksum"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Контрольна сума заяви"
+msgstr "Statement checksum"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
 msgstr "The checksum of the latest signed version does not match the registered one: it was changed after signing. Signing is not allowed."
@@ -3036,6 +3332,11 @@ msgstr "Copy in the cabinet"
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
+msgid "Користувач"
+msgstr "User"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Користувач"
 msgstr "User"
 
@@ -3097,6 +3398,11 @@ msgstr "No users found"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Користувачів: {0}"
 msgstr "Users: {0}"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Короткий зміст"
+msgstr "Summary"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Короткий зміст або коментар для підписантів."
@@ -3185,6 +3491,11 @@ msgstr "Email retried from the queue"
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Лише геш для позначки часу"
 msgstr "Only a hash, for the timestamp"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Лише довгі коди активації"
+msgstr "Long activation codes only"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Лише довгі коди: забагато неправильних спроб"
@@ -3294,19 +3605,43 @@ msgctxt "help"
 msgid "Мій профіль"
 msgstr "My profile"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Мініатюра у сховищі"
+msgstr "Thumbnail in the storage"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Місце для підписаних файлів"
 msgstr "Space for signed files"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Місце у сховищі"
+msgstr "Place in the storage"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Місця для Ваших підписаних файлів не вистачає: вільно {left}. Видаліть непотрібні файли в розділі «Мої підписані файли»."
 msgstr "There is not enough space for your signed files: {left} free. Delete the files you no longer need under “My signed files”."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Мітка безпеки"
+msgstr "Security stamp"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Мітка списку"
+msgstr "List tag"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Мова"
+msgstr "Language"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мова зберігається у профілі й застосовується на всіх Ваших пристроях."
 msgstr "The language is saved in your profile and applies on all your devices."
 
-#: src/features/auth/components/LanguageSwitch.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мова інтерфейсу"
 msgstr "Interface language"
@@ -3342,6 +3677,11 @@ msgstr "The link may be out of date. Use the search or the contents on the left.
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Можна додати не більше {maxFiles} файлів."
 msgstr "You can attach at most {maxFiles} files."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Можна синхронізувати"
+msgstr "Can be synchronized"
 
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Мої звернення"
@@ -3480,6 +3820,11 @@ msgstr "Back"
 msgid "Назва"
 msgstr "Name"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Назва"
+msgstr "Name"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgctxt "document"
 msgid "Назва"
@@ -3512,6 +3857,11 @@ msgstr "Name of the signed file"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Назва посади"
 msgstr "Position title"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Назва файлу"
+msgstr "File name"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Назва файлу без підпису"
@@ -3788,7 +4138,6 @@ msgstr "Could not reach the server. Try again."
 msgid "Не вдалося змінити звернення."
 msgstr "Could not change the request."
 
-#: src/features/auth/components/LanguageSwitch.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не вдалося змінити мову."
 msgstr "Could not change the language."
@@ -3931,6 +4280,11 @@ msgstr "Not set up"
 msgid "Не перевірено"
 msgstr "Not verified"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Не перевірено"
+msgstr "Not verified"
+
 #: src/shared/i18n/display.ts
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Not verified by the server: accepted without a cryptographic check"
@@ -3986,6 +4340,11 @@ msgstr "Failed sign-in attempt"
 msgctxt "audit"
 msgid "Невдале створення організації"
 msgstr "Organization creation failed"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Невдалі спроби підтвердження"
+msgstr "Failed confirmation attempts"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -4061,6 +4420,11 @@ msgstr "Invalid taxpayer ID: the check digit does not match."
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Неправильних кодів поспіль"
 msgstr "Wrong codes in a row"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Неправильні коди активації"
+msgstr "Wrong activation codes"
 
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Непрочитане"
@@ -4215,6 +4579,16 @@ msgstr "New user"
 msgid "Новий пароль"
 msgstr "New password"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Новий пароль власника бази"
+msgstr "Database owner's new password"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Новий пароль застосунку до бази"
+msgstr "Application's new database password"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Новий підрозділ"
@@ -4250,6 +4624,26 @@ msgstr "No news yet"
 #: src/features/news/pages/ArticlePage.tsx
 msgid "Новина"
 msgstr "Post"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Новина"
+msgstr "News article"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Новина"
+msgstr "Article"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Новина всього кабінету"
+msgstr "News of the whole cabinet"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Новина із зображенням"
+msgstr "Article with the image"
 
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/AdminPage.tsx
@@ -4335,6 +4729,11 @@ msgstr "New messages: {0}"
 msgid "Номер"
 msgstr "Number"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Номер"
+msgstr "Number"
+
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Номер або тема"
 msgstr "Number or subject"
@@ -4342,6 +4741,16 @@ msgstr "Number or subject"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Номер бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
 msgstr "Only the owner and an administrator who may change the whole account see the number."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Номер ключа доступу"
+msgstr "Passkey number"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Номер надсилання"
+msgstr "Sending number"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Номер підтверджують один раз, під час першого підпису: Ви прочитаєте заяву кабінету й підпишете її своїм ключем."
@@ -4351,6 +4760,11 @@ msgstr "The number is confirmed once, at your first signature: you read the cabi
 msgid "Номер сертифіката"
 msgstr "The certificate number"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Номер у чаті"
+msgstr "Number in the chat"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Номер, 10 цифр"
 msgstr "Number, 10 digits"
@@ -4358,6 +4772,11 @@ msgstr "Number, 10 digits"
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Номер, тема або автор"
 msgstr "Number, subject or author"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Носій ключа"
+msgstr "Key storage"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -4429,7 +4848,17 @@ msgstr "Select…"
 msgid "Обкладинка"
 msgstr "Cover image"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Обкладинка"
+msgstr "Cover image"
+
 #: src/features/admin/pages/UserEditorPage.tsx
+msgid "Обліковий запис"
+msgstr "Account"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
 msgid "Обліковий запис"
 msgstr "Account"
 
@@ -4534,6 +4963,11 @@ msgstr "One file holds both the document and the signature, so they cannot be se
 msgid "Один файл, що містить документ і всі накладені підписи."
 msgstr "One file that holds the document and every signature applied to it."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Ознака облікового запису"
+msgstr "Account claim"
+
 #: src/shared/i18n/display.ts
 msgid "окремо від даних (зовнішній)"
 msgstr "separate from the data (detached)"
@@ -4553,6 +4987,11 @@ msgstr "Updated"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/tickets/pages/NewTicketPage.tsx
+msgid "Опис"
+msgstr "Description"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Опис"
 msgstr "Description"
 
@@ -4683,6 +5122,16 @@ msgstr "organization"
 msgid "Організація"
 msgstr "Organization"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Організація"
+msgstr "Organization"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Організація"
+msgstr "Organization"
+
 #. placeholder {0}: insideQuotes(organization.name)
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Організація «{0}» знову працює."
@@ -4691,6 +5140,11 @@ msgstr "The organization “{0}” works again."
 #: src/shared/signing/signatureRows.ts
 msgid "Організація (установа)"
 msgstr "Organization (institution)"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Організація в сертифікаті"
+msgstr "Organization in the certificate"
 
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Організація верхнього рівня"
@@ -4723,6 +5177,11 @@ msgstr "Organization: {0}"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Основна"
 msgstr "Primary"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Основна посада"
+msgstr "Primary position"
 
 #: src/app/layout/navigation.ts
 msgid "Особисте"
@@ -4784,6 +5243,11 @@ msgstr "Last sign-in: {0}"
 msgid "Останній крок: колеги бачать Ваше фото в документах, новинах і структурі."
 msgstr "The last step: colleagues see your photo in documents, news and the structure."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Остання активність"
+msgstr "Last activity"
+
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Остання відповідь — від автора"
 msgstr "Last reply from the author"
@@ -4831,6 +5295,11 @@ msgstr "Clear the search"
 msgid "Очікує активації"
 msgstr "Awaiting activation"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Очікує активації"
+msgstr "Awaits activation"
+
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Очікує відповіді"
 msgstr "Awaiting reply"
@@ -4861,6 +5330,11 @@ msgstr "Awaiting my signature"
 msgid "П.І.Б."
 msgstr "Full name"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Пакування підпису"
+msgstr "Signature packaging"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Панель адміністрування"
@@ -4870,6 +5344,11 @@ msgstr "Administration dashboard"
 msgctxt "help"
 msgid "Панель і сторінка сповіщень"
 msgstr "The notification panel and page"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Пара співрозмовників"
+msgstr "Pair of people"
 
 #: src/shared/i18n/display.ts
 msgid "Паралельно"
@@ -4908,6 +5387,21 @@ msgstr "Passwords don't match."
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Пароль"
 msgstr "Password"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Пароль"
+msgstr "Password"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Пароль власника бази"
+msgstr "Database owner's password"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Пароль застосунку до бази"
+msgstr "Application's database password"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Пароль захисту ключа"
@@ -4990,6 +5484,11 @@ msgstr "Verification"
 msgid "Перевірка підпису"
 msgstr "Signature verification"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Перевірка підпису"
+msgstr "Signature check"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Перевірка підпису"
@@ -5022,6 +5521,11 @@ msgstr "Review the file and click “Sign”. Your key and password are used onl
 #: src/shared/signing/SigningWizard.tsx
 msgid "Перевіряємо, що файл не змінювався після реєстрації."
 msgstr "Checking that the file hasn't changed since registration."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Перегляд новини"
+msgstr "News view"
 
 #: src/features/news/components/ArticleBody.tsx
 msgid "Перегляд фото"
@@ -5079,6 +5583,11 @@ msgstr "List of permissions"
 msgid "Перемістити документ в архів?"
 msgstr "Move the document to the archive?"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Переслано від"
+msgstr "Forwarded from"
+
 #. placeholder {0}: shortName(message.forwardedFrom.fullName)
 #: src/features/chats/components/MessageItem.tsx
 msgid "Переслано від {0}"
@@ -5120,6 +5629,11 @@ msgstr "Is the issue resolved, or is the request no longer relevant?"
 msgid "ПІБ або електронна пошта"
 msgstr "Full name or email"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "ПІБ у сертифікаті"
+msgstr "Full name in the certificate"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів."
 msgstr "Your name, email and positions are changed by the administrator of your organization or the HR department."
@@ -5152,6 +5666,11 @@ msgstr "Underline (Ctrl+U)"
 msgid "Підпис"
 msgstr "Signature"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підпис"
+msgstr "Signature"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "підпис PDF охоплює не весь файл"
 msgstr "the PDF signature does not cover the whole file"
@@ -5167,6 +5686,11 @@ msgstr "The signature is valid"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
 msgstr "Your signature joins the previous ones"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підпис документа"
+msgstr "Document signature"
 
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Підпис заяви збережено: {name}"
@@ -5244,6 +5768,11 @@ msgstr "Signature and data in separate files (XAdES detached)"
 msgid "Підписана версія"
 msgstr "Signed version"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підписана заява"
+msgstr "Signed statement"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписаний PDF"
 msgstr "Signed PDF"
@@ -5255,6 +5784,16 @@ msgstr "Signed PDF file (PAdES)"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Підписаний PDF: підписи вбудовано в сам документ."
 msgstr "A signed PDF: the signatures are embedded in the document itself."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підписаний файл"
+msgstr "Signed file"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підписаний файл"
+msgstr "Signed file"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5330,6 +5869,11 @@ msgstr "Signed"
 #: src/features/home/pages/HomePage.tsx
 msgid "Підписано документів цього місяця"
 msgstr "Documents signed this month"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підписант"
+msgstr "Signer"
 
 #: src/shared/i18n/display.ts
 msgid "підписанта прибрано з маршруту"
@@ -5454,6 +5998,16 @@ msgstr "Sign a file and tick “Keep a copy in the cabinet”, and it will appea
 msgid "Підрозділ"
 msgstr "Unit"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підрозділ"
+msgstr "Unit"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підрозділ"
+msgstr "Unit"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Підрозділ збережено"
 msgstr "Unit saved"
@@ -5505,6 +6059,11 @@ msgstr "Sign-in confirmation"
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Підтвердження РНОКПП"
 msgstr "Taxpayer ID confirmation"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підтвердження РНОКПП"
+msgstr "Tax number confirmation"
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Підтверджено"
@@ -5563,6 +6122,11 @@ msgstr "Platform"
 msgid "По батькові"
 msgstr "Middle name"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "По батькові"
+msgstr "Middle name"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "По дату"
 msgstr "To date"
@@ -5599,6 +6163,11 @@ msgstr "Back to the cabinet"
 #: src/features/chats/components/MessageList.tsx
 msgid "Повідомлення"
 msgstr "Messages"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Повідомлення"
+msgstr "Message"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/tickets/components/TicketThread.tsx
@@ -5646,6 +6215,16 @@ msgstr "Reports of bugs, suggestions and questions to the people who look after 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Повідомлення та його файли зникнуть в усіх учасників чату."
 msgstr "The message and its files disappear for all members of the chat."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Повідомлення у зверненні"
+msgstr "Request message"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Повідомлення чату"
+msgstr "Chat message"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -5700,6 +6279,11 @@ msgid "Подію повернуто в чергу"
 msgstr "Outbox event retried"
 
 #: src/features/admin/pages/AuditPage.tsx
+msgid "Подія"
+msgstr "Event"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Подія"
 msgstr "Event"
 
@@ -5786,6 +6370,11 @@ msgctxt "ticket-category"
 msgid "Помилка"
 msgstr "Bug"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Помилка видалення"
+msgstr "Deletion error"
+
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Помилки імпорту"
 msgstr "Import errors"
@@ -5818,6 +6407,11 @@ msgstr "Previous month"
 msgid "Попередній перегляд фото"
 msgstr "Photo preview"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Попередній підпис"
+msgstr "Previous signature"
+
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній рік"
 msgstr "Previous year"
@@ -5848,6 +6442,11 @@ msgctxt "help"
 msgid "Поради з безпеки"
 msgstr "Security tips"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Порядок"
+msgstr "Position"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Порядок відображення"
 msgstr "Display order"
@@ -5856,14 +6455,29 @@ msgstr "Display order"
 msgid "Порядок коментарів"
 msgstr "Comment order"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Порядок кореневого підрозділу"
+msgstr "Root unit's order"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "Порядок підписання"
+msgstr "Signing order"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Порядок підписання"
 msgstr "Signing order"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Порядок у списках"
 msgstr "Order in lists"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Порядок у списку"
+msgstr "Order in the list"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Посад не призначено"
@@ -5874,6 +6488,11 @@ msgstr "No positions assigned"
 #: src/features/structure/pages/UnitPage.tsx
 #: src/shared/signing/KeyPanel.tsx
 #: src/shared/signing/signatureRows.ts
+msgid "Посада"
+msgstr "Position"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
 msgid "Посада"
 msgstr "Position"
 
@@ -5898,6 +6517,11 @@ msgstr "Sequential"
 #: src/features/news/components/ReactionBar.tsx
 msgid "Поставити реакцію"
 msgstr "React"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Постачальник входу"
+msgstr "Sign-in provider"
 
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Поточна організація"
@@ -5932,6 +6556,11 @@ msgstr "Permission required: {required}"
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Почати чат"
 msgstr "Start the chat"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Початок гілки"
+msgstr "Start of the thread"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -5990,6 +6619,11 @@ msgstr "Searching…"
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Працівник"
 msgstr "Employee"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Працівник"
+msgstr "Staff member"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
@@ -6074,6 +6708,11 @@ msgstr "Assigned to me"
 msgid "Призначення"
 msgstr "Purpose"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Призначення"
+msgstr "Purpose"
+
 #: src/shared/i18n/display.ts
 msgctxt "organization-state"
 msgid "Призупинена"
@@ -6092,7 +6731,17 @@ msgstr "Suspend"
 msgid "Призупинити «{0}»?"
 msgstr "Suspend “{0}”?"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Приховане повідомлення"
+msgstr "Hidden message"
+
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "Причина"
+msgstr "Reason"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Причина"
 msgstr "Reason"
 
@@ -6109,6 +6758,11 @@ msgstr "The reason is shown in the signing route. To fix the file, details or ro
 msgid "Прізвище"
 msgstr "Last name"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Прізвище"
+msgstr "Last name"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Прізвище, ім'я або електронна пошта"
 msgstr "Last name, first name or email"
@@ -6116,6 +6770,11 @@ msgstr "Last name, first name or email"
 #: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
+msgid "Пріоритет"
+msgstr "Priority"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Пріоритет"
 msgstr "Priority"
 
@@ -6240,6 +6899,16 @@ msgstr "Reactions"
 msgid "Реакція"
 msgstr "React"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Реакція в чаті"
+msgstr "Chat reaction"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Реакція на новину"
+msgstr "News reaction"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -6279,6 +6948,11 @@ msgid "Реєстр документів: вкладки, пошук, фільт
 msgstr "Document registry: tabs, search, filters"
 
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "Реєстраційний номер"
+msgstr "Registration number"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Реєстраційний номер"
 msgstr "Registration number"
 
@@ -6328,6 +7002,21 @@ msgstr "The remaining changes were not recorded: the record is too large."
 msgid "Рівень"
 msgstr "Level"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рівень вкладеності"
+msgstr "Nesting level"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рівень підпису"
+msgstr "Signature level"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рівень підпису документа"
+msgstr "Document signature level"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
@@ -6336,6 +7025,11 @@ msgstr "Level"
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "РНОКПП"
 msgstr "Taxpayer ID"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "РНОКПП"
+msgstr "Tax number"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "РНОКПП збережено."
@@ -6346,6 +7040,11 @@ msgstr "Taxpayer ID saved."
 msgid "РНОКПП має складатися з 10 цифр."
 msgstr "The taxpayer ID must consist of 10 digits."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "РНОКПП підтверджено"
+msgstr "Tax number confirmed at"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "РНОКПП підтверджено підписом"
@@ -6354,6 +7053,16 @@ msgstr "Taxpayer ID confirmed by signature"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "РНОКПП у Вашу картку працівника вносить адміністратор."
 msgstr "An administrator enters the taxpayer ID on your employee card."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "РНОКПП у сертифікаті"
+msgstr "Tax number in the certificate"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Робота в організації"
+msgstr "Membership"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -6398,6 +7107,11 @@ msgid "Розділювач"
 msgstr "Divider"
 
 #: src/features/signing/components/SignedFiles.tsx
+msgid "Розмір"
+msgstr "Size"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Розмір"
 msgstr "Size"
 
@@ -6464,6 +7178,16 @@ msgstr "Roles and the permission matrix"
 msgid "Роль"
 msgstr "Role"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Роль"
+msgstr "Role"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Роль"
+msgstr "Role"
+
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Роль — набір дозволів для посади. Користувач отримує дозволи всіх своїх посад."
 msgstr "A role is a set of permissions for a position. A user gets the permissions of all their positions."
@@ -6499,6 +7223,11 @@ msgstr "Role not found"
 msgid "Роль посади визначає дозволи; підрозділ — область доступу до документів і організацію, у якій діють адміністративні дозволи ролі."
 msgstr "A position's role defines its permissions; its unit defines the scope of document access and the organization where the role's administrative permissions apply."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Роль у чаті"
+msgstr "Role in the chat"
+
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Рядки з однаковою електронною поштою — це кілька посад одного користувача."
 msgstr "Rows with the same email are multiple positions of one user."
@@ -6511,6 +7240,10 @@ msgstr "Rows in file"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Рядок"
 msgstr "Row"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Світла"
+msgstr "Light"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Сервер звіряє цей номер із РНОКПП у сертифікаті Вашого ключа. Якщо змінити номер, його доведеться знову підтвердити підписом."
@@ -6532,13 +7265,28 @@ msgstr "The server removed everything it had created. The reason is in the audit
 msgid "Серійний номер"
 msgstr "Serial number"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Серійний номер"
+msgstr "Serial number"
+
 #: src/features/admin/components/TaxNumberCard.tsx
+msgid "Серійний номер сертифіката"
+msgstr "Certificate serial number"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Серійний номер сертифіката"
 msgstr "Certificate serial number"
 
 #: src/features/signing/components/SigningSupport.tsx
 #: src/shared/signing/KeyPanel.tsx
 #: src/shared/signing/signatureRows.ts
+msgid "Сертифікат"
+msgstr "Certificate"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Сертифікат"
 msgstr "Certificate"
 
@@ -6603,6 +7351,7 @@ msgstr "Sessions signed out."
 msgid "Синхронізується"
 msgstr "Synced"
 
+#: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Система"
 msgstr "System"
@@ -6610,6 +7359,11 @@ msgstr "System"
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Системна"
 msgstr "System"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Системна роль"
+msgstr "System role"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Системний адміністратор завжди має всі дозволи."
@@ -6673,6 +7427,11 @@ msgstr "Copy codes"
 msgid "Скорочена назва"
 msgstr "Short name"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Скорочена назва"
+msgstr "Short name"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Словник термінів"
@@ -6732,6 +7491,16 @@ msgstr "Notifications, unread: {unread}"
 msgid "Сповіщень немає"
 msgstr "No notifications"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Спосіб пакування"
+msgstr "Packaging"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Способи з’єднання"
+msgstr "Connection methods"
+
 #: src/shared/signing/client.ts
 msgid "Спочатку зчитайте ключ."
 msgstr "Read the key first."
@@ -6764,6 +7533,11 @@ msgstr "Something went wrong"
 msgid "Стало"
 msgstr "After"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Стан"
+msgstr "State"
+
 #: src/features/help/components/RoleReference.tsx
 msgid "Стандартні дозволи"
 msgstr "Default permissions"
@@ -6794,10 +7568,20 @@ msgstr "The old ones stop working."
 msgid "Статус"
 msgstr "Status"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Статус"
+msgstr "Status"
+
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Статус до архіву"
 msgstr "Status before the archive"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Статус до архіву"
+msgstr "Status before archiving"
 
 #: src/features/notifications/lib/display.ts
 msgid "Статус звернення змінено"
@@ -6872,6 +7656,11 @@ msgstr "Creating the database tables"
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Створено"
 msgstr "Created"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Створено"
+msgstr "Created at"
 
 #: src/features/chats/components/MembersDialog.tsx
 #: src/features/chats/components/NewChatDialog.tsx
@@ -6990,6 +7779,11 @@ msgstr "Doubtful"
 msgid "Сумно"
 msgstr "Sad"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Схвалення довірчого списку"
+msgstr "Trust list approval"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Схема"
 msgstr "Schema"
@@ -7048,6 +7842,16 @@ msgstr "The help has no such page"
 msgid "Текст"
 msgstr "Text"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Текст"
+msgstr "Text"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Текст без оформлення"
+msgstr "Plain text"
+
 #: src/shared/signing/TaxNumberStatement.tsx
 msgid "Текст заяви"
 msgstr "Text of the statement"
@@ -7070,9 +7874,20 @@ msgstr "Message text"
 msgid "Телефон"
 msgstr "Phone"
 
-#: src/shared/ui/ThemeToggle.tsx
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Телефон"
+msgstr "Phone"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Телефон підтверджено"
+msgstr "Phone confirmed"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Тема"
-msgstr "Theme"
+msgstr "Subject"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgctxt "ticket"
@@ -7082,6 +7897,18 @@ msgstr "Subject"
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Тема задовга."
 msgstr "The subject is too long."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона відповідає налаштуванням системи."
+msgstr "The theme is remembered in this browser. Until you choose one, it follows your system settings."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Тема оформлення"
+msgstr "Theme"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Темна"
+msgstr "Dark"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Тимчасово заблоковано"
@@ -7094,9 +7921,19 @@ msgstr "Temporarily locked"
 msgid "Тип"
 msgstr "Type"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тип"
+msgstr "Type"
+
 #: src/shared/signing/formats.ts
 msgid "Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)»."
 msgstr "The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself: choose an XML file or the type “Signature and data in separate files (detached)”."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тип вмісту"
+msgstr "Content type"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Тип ключа"
@@ -7105,6 +7942,11 @@ msgstr "Key type"
 #: src/shared/signing/signatureRows.ts
 msgid "Тип контейнера"
 msgstr "Container type"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тип кореневого підрозділу"
+msgstr "Root unit's type"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
@@ -7117,6 +7959,11 @@ msgid "Тип підпису"
 msgstr "Signature type"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
+msgid "Тип підрозділу"
+msgstr "Unit type"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
 msgid "Тип підрозділу"
 msgstr "Unit type"
 
@@ -7392,6 +8239,11 @@ msgstr "Those of every qualified provider on the Trusted List: Diia, the State T
 msgid "Усього працівників"
 msgstr "Employees in total"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Учасник чату"
+msgstr "Chat member"
+
 #: src/features/chats/components/Conversation.tsx
 msgid "Учасники"
 msgstr "Members"
@@ -7407,12 +8259,22 @@ msgstr "Chat members"
 msgid "Учасників: {0}"
 msgstr "Members: {0}"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Участь в іншій організації"
+msgstr "Participation in another organization"
+
 #: src/features/chats/components/MessageList.tsx
 msgid "Учора"
 msgstr "Yesterday"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
+msgid "Файл"
+msgstr "File"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Файл"
 msgstr "File"
 
@@ -7492,6 +8354,11 @@ msgstr "XAdES signature file (.xml): every signer signs the document separately;
 msgid "Файл підпису лежить поруч із документом. Надсилайте обидва: без незміненого документа підпис не перевірити."
 msgstr "The signature file sits beside the document. Send both: the signature cannot be checked without the unchanged document."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Файл, який підписано"
+msgstr "File that was signed"
+
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Файл, який підписуєте"
 msgstr "The file you sign"
@@ -7546,6 +8413,11 @@ msgstr "File key"
 msgid "Формат"
 msgstr "Format"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Формат"
+msgstr "Format"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
 msgstr "A key format of certain providers, including ЦСК «Україна»."
@@ -7555,6 +8427,16 @@ msgstr "A key format of certain providers, including ЦСК «Україна»."
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат підпису"
 msgstr "Signature format"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Формат підпису"
+msgstr "Signature format"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Формат тексту"
+msgstr "Text format"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат, алгоритм і тип підпису, копія в кабінеті."
@@ -7579,6 +8461,11 @@ msgid "Форматування тексту, фото та галереї"
 msgstr "Text formatting, photos and galleries"
 
 #: src/features/auth/pages/ActivationPage.tsx
+msgid "Фото"
+msgstr "Photo"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Фото"
 msgstr "Photo"
 
@@ -7616,6 +8503,21 @@ msgstr "Cloud keys and tokens"
 msgctxt "help"
 msgid "Хто бачить чати і файли"
 msgstr "Who sees chats and files"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто замовив створення"
+msgstr "Creation requested by"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто зараз підписує"
+msgstr "Who is signing now"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто створив"
+msgstr "Created by"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Хто що бачить"
@@ -7682,6 +8584,56 @@ msgstr "An administrator of the organization changes this position."
 msgid "Час"
 msgstr "Time"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час анулювання"
+msgstr "Annulled at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час виходу"
+msgstr "Left at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час допуску"
+msgstr "Admitted at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час завершення"
+msgstr "Completed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час закриття"
+msgstr "Closed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час надсилання на підпис"
+msgstr "Sent for signing at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час невдалого видалення"
+msgstr "Deletion failed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час оновлення бази"
+msgstr "Database updated at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час перегляду"
+msgstr "Viewed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час підписання"
+msgstr "Signed at"
+
 #: src/shared/signing/signatureRows.ts
 msgid "Час підпису"
 msgstr "Signing time"
@@ -7706,6 +8658,46 @@ msgstr "Signing time (confirmed by a qualified signature timestamp of the provid
 msgid "час підпису не збігається з часом збереження"
 msgstr "the signing time does not match the time it was saved"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час підтвердження"
+msgstr "Confirmed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час приєднання"
+msgstr "Joined at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час приховання"
+msgstr "Hidden at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час публікації"
+msgstr "Published at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час реакції"
+msgstr "Reacted at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час редагування"
+msgstr "Edited at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час рішення"
+msgstr "Decided at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час схвалення"
+msgstr "Approved at"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Частину підписів буде анульовано"
 msgstr "Some signatures will be annulled"
@@ -7716,6 +8708,16 @@ msgid "Часті запитання"
 msgstr "Frequently asked questions"
 
 #: src/features/chats/lib/display.ts
+msgid "Чат"
+msgstr "Chat"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Чат"
+msgstr "Chat"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Чат"
 msgstr "Chat"
 
@@ -7764,9 +8766,19 @@ msgstr "No chats yet"
 msgid "Черга листів"
 msgstr "Email queue"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Черга підписання діє до"
+msgstr "Signing turn valid until"
+
 #: src/shared/i18n/display.ts
 msgid "Черга подій"
 msgstr "Event outbox"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Черговість"
+msgstr "Order"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Через кабінет отримує два запити: чи чинний сертифікат і позначка часу для підпису. Самого файлу в них немає."
@@ -7794,6 +8806,16 @@ msgstr "Whose documents you see"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Чиї ключі приймає кабінет"
 msgstr "Whose keys the cabinet accepts"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Чинний від"
+msgstr "Valid from"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Чинний до"
+msgstr "Valid until"
 
 #. placeholder {0}: formatDate(certificate.validFrom)
 #. placeholder {1}: formatDate(certificate.validTo)
@@ -7825,6 +8847,11 @@ msgstr "Preparing the template for download."
 #: src/app/layout/AppShell.tsx
 msgid "Швидка навігація"
 msgstr "Quick navigation"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ширина"
+msgstr "Width"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Шифрування файлів"

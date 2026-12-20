@@ -352,3 +352,11 @@
     margin: 0;
     color: var(--ds-color-text-muted);
 }
+
+/* Who acted, in the audit log: the place of work takes one or two lines beside the photo, not four. */
+@media (min-width: 1280px) {
+    .auditPerson {
+        display: block;
+        min-width: 16rem;
+    }
+}

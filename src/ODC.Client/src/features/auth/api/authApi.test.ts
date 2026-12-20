@@ -25,15 +25,6 @@ describe("authApi", () => {
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 
-    it("saves the language", async () => {
-        const calls = mockApi("put", "/api/v1/auth/language", 204);
-
-        await authApi.language("en");
-
-        expect(calls[0]?.body).toEqual({ language: "en" });
-        expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-    });
-
     it("reads the pending sign-in without the antiforgery header", async () => {
         const calls = mockApi("get", "/api/v1/auth/login/pending", { twoFactorEnabled: true });
 

@@ -2,9 +2,11 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { AuditChangeDto, AuditEntryDto } from "@/shared/api/schema";
+import { auditEntityNames, auditFieldName } from "@/shared/i18n/auditNames";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
+import { PersonName } from "@/shared/ui/PersonName";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./AuditChanges.module.css";
 
@@ -68,7 +70,8 @@ export function AuditChanges({ entry, eventName }: AuditChangesProps) {
 }
 
 /**
- * One entity's change: its name, key and state, then a row per property with the value before and after.
+ * One entity's change: its name and state, the person whose data it is (their photo, name and place of work) or else its
+ * key, then a row per property with the value before and after.
  * @param props The props.
  * @param props.change The change.
  * @returns The table.
@@ -79,22 +82,26 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
         return <p className={styles.note}>{t`Решту змін не записано: запис завеликий.`}</p>;
     }
 
+    const entity = Object.hasOwn(auditEntityNames, change.entity) ? auditEntityNames[change.entity] : undefined;
+    const entityName = entity ? t(entity) : change.entity;
+    const fieldName = (name: string) => auditFieldName(name, t);
     const changed = new Set(change.changed ?? []);
     const names = [...new Set([...Object.keys(change.before ?? {}), ...Object.keys(change.after ?? {})])].sort((a, b) => {
         // The changed properties first, then the rest in the order of their names.
         const order = Number(changed.has(b)) - Number(changed.has(a));
-        return order === 0 ? a.localeCompare(b) : order;
+        return order === 0 ? fieldName(a).localeCompare(fieldName(b)) : order;
     });
 
     return (
-        <section className={styles.change} aria-label={`${change.entity} ${change.key ?? ""}`}>
+        <section className={styles.change} aria-label={`${entityName} ${change.person?.fullName ?? change.key ?? ""}`.trim()}>
             <header className={styles.title}>
-                <strong>{change.entity}</strong>
-                {change.key && <code className={styles.key}>{change.key}</code>}
+                <strong>{entityName}</strong>
+                {change.key && !change.person && <code className={styles.key}>{change.key}</code>}
                 <Badge tone={change.state === "Deleted" ? "danger" : change.state === "Added" ? "inverse" : "outline"}>
                     {t(Object.hasOwn(stateNames, change.state) ? stateNames[change.state as keyof typeof stateNames] : stateNames.Modified)}
                 </Badge>
             </header>
+            {change.person && <PersonName name={change.person.fullName} photoId={change.person.photoId} meta={change.person.workplace} />}
             <table className={styles.table}>
                 <thead>
                     <tr>
@@ -107,7 +114,7 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
                     {names.map((name) => (
                         <tr key={name} className={changed.has(name) ? styles.changed : undefined}>
                             <th scope="row">
-                                {name}
+                                {fieldName(name)}
                                 {changed.has(name) && <span className={layout.visuallyHidden}> ({t(changedMark)})</span>}
                             </th>
                             <td data-label={t`Було`}>{change.before ? <Value value={change.before[name]} /> : "—"}</td>

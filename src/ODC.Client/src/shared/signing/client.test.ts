@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
-import { SigningClient, SigningError } from "./client";
+import { SigningCancelledError, SigningClient, SigningError } from "./client";
 import { libraryChanged } from "./libraryIntegrity";
 
 /**
@@ -278,8 +278,17 @@ describe("SigningClient", () => {
         const signing = other.sign("CAdES", "Detached", "BES", "DSTU7564", [], null);
         const current = worker();
         other.dispose();
-        await expect(signing).rejects.toThrow("Скасовано.");
+        await expect(signing).rejects.toBeInstanceOf(SigningCancelledError);
         expect(current.terminated).toBe(true);
         await expect(other.resetKey()).resolves.toBeUndefined();
+    });
+
+    it("tells a load given up with its page from a library that does not load", async () => {
+        const client = new SigningClient();
+        const ready = client.init();
+        client.dispose();
+
+        await expect(ready).rejects.toBeInstanceOf(SigningCancelledError);
+        await expect(ready).rejects.toThrow("Скасовано.");
     });
 });

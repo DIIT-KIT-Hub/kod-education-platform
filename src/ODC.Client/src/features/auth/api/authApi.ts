@@ -20,7 +20,6 @@ export const authApi = {
     logout: () => unwrap(api.POST("/api/v1/auth/logout")),
     changePassword: (currentPassword: string, newPassword: string) =>
         unwrap(api.POST("/api/v1/auth/password", { body: { currentPassword, newPassword } })),
-    language: (language: string) => unwrap(api.PUT("/api/v1/auth/language", { body: { language } })),
 };
 
 /**

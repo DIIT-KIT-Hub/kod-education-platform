@@ -11,7 +11,6 @@ import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/ses
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark, ProductName } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
-import { ThemeToggle } from "@/shared/ui/ThemeToggle";
 import styles from "./AppShell.module.css";
 import { navigationFor } from "./navigation";
 import { NavGroups } from "./NavGroups";
@@ -174,7 +173,6 @@ export function AppShell() {
                     </Link>
                     <div className={layout.row}>
                         <NotificationTrigger variant="icon" />
-                        <ThemeToggle />
                         <Button variant="ghost" size="sm" iconOnly icon={Menu} popoverTarget="app-drawer">
                             {t`Меню`}
                         </Button>

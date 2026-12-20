@@ -60,7 +60,18 @@ export function AuditPage() {
         {
             key: "user",
             title: t`Користувач`,
-            render: (entry) => (entry.userName ? <PersonName name={entry.userName} photoId={entry.userPhotoId} /> : "—"),
+            render: (entry) => {
+                if (entry.userName) {
+                    return (
+                        <span className={styles.auditPerson}>
+                            <PersonName name={entry.userName} photoId={entry.person?.photoId} meta={entry.person?.workplace} />
+                        </span>
+                    );
+                }
+
+                // Without an address nobody asked for it: the server's own work (a reaction to an event, an operator's command).
+                return entry.ipAddress ? "—" : t`Система`;
+            },
         },
         ...(everyTrail
             ? [

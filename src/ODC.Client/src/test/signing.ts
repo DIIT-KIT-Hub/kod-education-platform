@@ -92,6 +92,8 @@ export const signing = {
     providers: ["Тестовий надавач"] as readonly string[],
     /** A failure of loading the library, or null. */
     initFailure: null as Error | null,
+    /** The load under way (it ends as the test decides), or null when the library answers at once. */
+    loading: null as Promise<{ providers: string[] }> | null,
     /** A failure of reading the key, or null. */
     readKeyFailure: null as Error | null,
     /** The owner a read key names, or null for {@link makeKeyOwner}. */
@@ -114,6 +116,7 @@ export const signing = {
 export function resetSigning(): void {
     signing.providers = ["Тестовий надавач"];
     signing.initFailure = null;
+    signing.loading = null;
     signing.readKeyFailure = null;
     signing.owner = null;
     signing.signFailure = null;
@@ -146,6 +149,10 @@ export class FakeSigningClient {
      */
     init(): Promise<{ providers: string[] }> {
         signing.calls.push({ command: "init" });
+        if (signing.loading) {
+            return signing.loading;
+        }
+
         return signing.initFailure ? Promise.reject(signing.initFailure) : Promise.resolve({ providers: [...signing.providers] });
     }
 
