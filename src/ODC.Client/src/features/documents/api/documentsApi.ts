@@ -169,6 +169,7 @@ export const documentsApi = {
         ),
     setStatus: (id: string, status: "InSigning" | "Draft" | "Archived") =>
         unwrap(api.PUT("/api/v1/documents/{id}/status", { params: { path: { id } }, body: { status } })),
+    restore: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/restore", { params: { path: { id } } })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/documents/{id}", { params: { path: { id } } })),
     reject: (id: string, reason: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/rejections", { params: { path: { id } }, body: { reason } })),

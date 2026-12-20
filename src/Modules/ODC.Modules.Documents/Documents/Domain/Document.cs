@@ -158,6 +158,12 @@ public sealed class Document : AuditableEntity
     public StoredFile File { get; private set; }
 
     /// <summary>
+    /// Gets the state an archived document had, which it gets back when it is restored (<see cref="Restore"/>);
+    /// <see langword="null"/> while it is not in the archive.
+    /// </summary>
+    public DocumentStatus? ArchivedFrom { get; private set; }
+
+    /// <summary>
     /// Gets the moment the document was sent for signing.
     /// </summary>
     public DateTimeOffset? SubmittedAt { get; private set; }
@@ -601,7 +607,7 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Moves a completed document to the archive.
+    /// Moves a completed document to the archive, remembering its state.
     /// </summary>
     public void Archive()
     {
@@ -610,7 +616,22 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Архівувати можна лише підписаний або відхилений документ."));
         }
 
+        ArchivedFrom = Status;
         Status = DocumentStatus.Archived;
+    }
+
+    /// <summary>
+    /// Takes the document back from the archive into the state it was archived in.
+    /// </summary>
+    public void Restore()
+    {
+        if (Status != DocumentStatus.Archived || ArchivedFrom is not { } previous)
+        {
+            throw new DomainException(Texts.T("Повернути з архіву можна лише архівний документ."));
+        }
+
+        Status = previous;
+        ArchivedFrom = null;
     }
 
     /// <summary>

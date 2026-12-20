@@ -42,7 +42,7 @@
     overflow-wrap: anywhere;
 }
 
-/* Security: four cards, two per row from tablet widths (the cards of a row share its height). ----------------------- */
+/* Security: the cards, two per row from tablet widths (the cards of a row share its height). ----------------------- */
 
 .security {
     display: grid;

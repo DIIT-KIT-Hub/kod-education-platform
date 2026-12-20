@@ -17,6 +17,6 @@ public enum DocumentStatus
     /// <summary>A signer declined to sign the document.</summary>
     Rejected = 3,
 
-    /// <summary>The document was moved to the archive.</summary>
+    /// <summary>The document was moved to the archive (out of the working lists, until it is restored).</summary>
     Archived = 4,
 }

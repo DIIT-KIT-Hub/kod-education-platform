@@ -46,8 +46,8 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>Archived</td>
-                        <td>The final state for completed documents.</td>
-                        <td>A document cannot be restored from the archive.</td>
+                        <td>The document is out of the ordinary lists; it is on the “Archive” tab.</td>
+                        <td>The document can be restored from the archive — it gets its previous status back.</td>
                     </tr>
                 </tbody>
             </Table>

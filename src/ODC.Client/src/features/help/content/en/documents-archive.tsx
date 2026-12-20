@@ -25,8 +25,16 @@ export function Content() {
                             with annulled signatures.
                         </td>
                         <td>
-                            After confirming “Move the document to the archive?”, the status becomes “Archived”. A document cannot be
-                            restored from the archive. Message: “Document moved to the archive”.
+                            After confirming “Move the document to the archive?”, the status becomes “Archived”. The document leaves the
+                            other tabs of the register and stays on the “Archive” tab. Message: “Document moved to the archive”.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Restore from the archive</td>
+                        <td>The author or a user with the “Manage documents” permission; the document is “Archived”.</td>
+                        <td>
+                            After confirming “Restore the document from the archive?”, the document gets back the status it had before and
+                            appears on its tabs again. Message: “Document restored from the archive”.
                         </td>
                     </tr>
                     <tr>

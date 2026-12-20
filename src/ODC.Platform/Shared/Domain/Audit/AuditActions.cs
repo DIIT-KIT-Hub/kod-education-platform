@@ -23,6 +23,12 @@ public static class AuditActions
     /// <summary>Authenticator reset.</summary>
     public const string AuthenticatorReset = "auth.authenticator-reset";
 
+    /// <summary>A passkey added by the owner.</summary>
+    public const string PasskeyAdded = "auth.passkey-added";
+
+    /// <summary>A passkey removed by the owner.</summary>
+    public const string PasskeyRemoved = "auth.passkey-removed";
+
     /// <summary>Recovery codes regenerated.</summary>
     public const string RecoveryCodesGenerated = "auth.recovery-codes";
 
@@ -134,6 +140,9 @@ public static class AuditActions
 
     /// <summary>Document archived.</summary>
     public const string DocumentArchived = "documents.archived";
+
+    /// <summary>Document taken back from the archive.</summary>
+    public const string DocumentRestored = "documents.restored";
 
     /// <summary>Document deleted.</summary>
     public const string DocumentDeleted = "documents.deleted";

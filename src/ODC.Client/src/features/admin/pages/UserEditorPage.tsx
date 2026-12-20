@@ -396,7 +396,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the password after a confirmation: the owner chooses a new one through the activation.
      */
     async function resetPassword(): Promise<void> {
-        const text = t`Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться.`;
+        const text = t`Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію. Автентифікатор залишиться, ключі доступу буде видалено.`;
         if (!existing || !(await confirm({ title: t`Скинути пароль?`, text, confirmText: t`Скинути пароль`, danger: true }))) {
             return;
         }
@@ -426,7 +426,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the authenticator after a confirmation.
      */
     async function resetAuthenticator(): Promise<void> {
-        const text = t`Під час наступного входу користувач прив'яже новий.`;
+        const text = t`Під час наступного входу користувач прив'яже новий. Ключі доступу буде видалено.`;
         if (!existing || !(await confirm({ title: t`Скинути автентифікатор?`, text, confirmText: t`Скинути автентифікатор` }))) {
             return;
         }
@@ -825,6 +825,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         ...(existing.lockedOutUntil
                                             ? [[t`Вхід заблоковано до`, formatDateTime(existing.lockedOutUntil)] as const]
                                             : []),
+                                        ...(existing.passkeyCount > 0 ? [[t`Ключі доступу`, String(existing.passkeyCount)] as const] : []),
                                         ...(existing.secondFactorFailures > 0
                                             ? [[t`Неправильних кодів поспіль`, String(existing.secondFactorFailures)] as const]
                                             : []),

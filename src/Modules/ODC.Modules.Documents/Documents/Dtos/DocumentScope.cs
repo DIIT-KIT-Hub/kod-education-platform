@@ -1,7 +1,7 @@
 namespace ODC.Modules.Documents.Documents.Dtos;
 
 /// <summary>
-/// Which documents a list shows.
+/// Which documents a list shows. An archived document is only in <see cref="Archive"/>, never in a working list.
 /// </summary>
 public enum DocumentScope
 {
@@ -19,4 +19,7 @@ public enum DocumentScope
 
     /// <summary>Documents the user has signed.</summary>
     SignedByMe = 4,
+
+    /// <summary>Archived documents visible to the user.</summary>
+    Archive = 5,
 }

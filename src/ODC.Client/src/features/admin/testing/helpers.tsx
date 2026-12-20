@@ -226,6 +226,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = 
         activationPausedUntil: null,
         longActivationCodes: false,
         secondFactorFailures: 0,
+        passkeyCount: 0,
         emailConfirmed: true,
         taxNumberConfirmed: null,
         taxNumberConfirmedAt: null,

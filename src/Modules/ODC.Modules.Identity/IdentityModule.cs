@@ -42,6 +42,7 @@ public sealed class IdentityModule : IModule
         });
         services.AddScoped<SignInFlow>();
         services.AddScoped<KnownDevices>();
+        services.AddScoped<PasskeyCeremonies>();
         services.AddSingleton<SignInThrottle>();
         services.AddOptions<SignInThrottleOptions>().BindConfiguration(SignInThrottleOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SignInThrottleOptions>, SignInSettings>();

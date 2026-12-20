@@ -9,6 +9,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="CanSign">Sign now.</param>
 /// <param name="CanReject">Decline to sign now.</param>
 /// <param name="CanArchive">Move to the archive.</param>
+/// <param name="CanRestore">Take back from the archive.</param>
 /// <param name="CanDelete">Delete.</param>
 public sealed record DocumentActionsDto(
     bool CanEdit,
@@ -17,4 +18,5 @@ public sealed record DocumentActionsDto(
     bool CanSign,
     bool CanReject,
     bool CanArchive,
+    bool CanRestore,
     bool CanDelete);

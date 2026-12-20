@@ -13,10 +13,14 @@ export function Content() {
                     Never share your password, activation codes from emails, authenticator codes or recovery codes with anyone — ODC staff
                     never ask for them.
                 </li>
+                <li>
+                    Add a <Ref to="profile-security">passkey</Ref>: it needs neither the password nor the code and does not work on a fake
+                    site. Don't add one on a shared computer.
+                </li>
                 <li>On shared computers, don't check “Remember me” and always sign out when you finish.</li>
                 <li>
                     Forgot to sign out on someone else's computer or lost your phone — click <Ui>Sign out on other devices</Ui> on the{" "}
-                    <Ui>Security</Ui> tab of your profile.
+                    <Ui>Security</Ui> tab of your profile and remove the passkey of the lost device.
                 </li>
                 <li>
                     The private key of your electronic signature and its password are separate from your ODC account; they are never sent to

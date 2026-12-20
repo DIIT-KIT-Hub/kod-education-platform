@@ -1,11 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
-import { ArrowRight, UserCheck } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Fingerprint, UserCheck } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { canSignInWith } from "@/shared/lib/emailAddress";
+import { passkeyRefusal, supportsPasskeys, usePasskey as askForPasskey } from "@/shared/lib/passkeys";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Field } from "@/shared/ui/Field";
@@ -14,17 +17,19 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
-import { flowUrl, useReturnUrl } from "@/features/auth/lib/flow";
+import { completeSignIn, flowUrl, useReturnUrl } from "@/features/auth/lib/flow";
 import styles from "./auth.module.css";
 
 /**
  * The first step of signing in: e-mail and password. Then the authenticator code, or the authenticator setup for a
- * new account.
+ * new account. A passkey signs in at once, without both.
  * @returns The page.
  */
 export function LoginPage() {
     const { t } = useLingui();
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const [askingPasskey, setAskingPasskey] = useState(false);
     const returnUrl = useReturnUrl();
 
     const schema = z.object({
@@ -40,7 +45,7 @@ export function LoginPage() {
         rememberMe: z.boolean(),
     });
 
-    const { register, handleSubmit, formState } = useForm({
+    const { register, handleSubmit, getValues, formState } = useForm({
         resolver: zodResolver(schema),
         defaultValues: { email: "", password: "", rememberMe: false },
     });
@@ -60,6 +65,34 @@ export function LoginPage() {
             }
 
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
+        }
+    }
+
+    /**
+     * Signs in with a passkey of this device: the device checks the person, so neither the password nor the code is asked.
+     */
+    async function signInWithPasskey(): Promise<void> {
+        setAskingPasskey(true);
+        try {
+            const { options } = await authApi.passkeyOptions();
+            await authApi.passkey(await askForPasskey(options), getValues("rememberMe"));
+            await completeSignIn(queryClient);
+            await navigate(returnUrl, { replace: true });
+        } catch (failure) {
+            if (passkeyRefusal(failure)) {
+                toast(
+                    t`Вхід із ключем доступу не завершено. Якщо на цьому пристрої його немає, увійдіть із паролем і додайте ключ у профілі.`,
+                    {
+                        tone: "warning",
+                    },
+                );
+            } else {
+                toast(describeError(failure, t`Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть із паролем.`), {
+                    tone: "error",
+                });
+            }
+        } finally {
+            setAskingPasskey(false);
         }
     }
 
@@ -87,9 +120,22 @@ export function LoginPage() {
                 <Checkbox {...register("rememberMe")} hint={t`Не використовуйте на спільних комп'ютерах.`}>
                     {t`Запам'ятати мене на цьому пристрої`}
                 </Checkbox>
-                <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+                <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting} disabled={askingPasskey}>
                     {t`Продовжити`}
                 </Button>
+                {supportsPasskeys() && (
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        block
+                        icon={Fingerprint}
+                        busy={askingPasskey}
+                        disabled={formState.isSubmitting}
+                        onClick={() => void signInWithPasskey()}
+                    >
+                        {t`Увійти з ключем доступу`}
+                    </Button>
+                )}
             </form>
 
             <div className={styles.firstTime}>

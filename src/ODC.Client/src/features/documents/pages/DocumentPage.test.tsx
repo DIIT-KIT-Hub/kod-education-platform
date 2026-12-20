@@ -58,6 +58,7 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canSign: false,
     canReject: false,
     canArchive: false,
+    canRestore: false,
     canDelete: false,
 };
 
@@ -125,6 +126,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         kind: "Order",
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Draft",
+        archivedFrom: null,
         signingMode: "Sequential",
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
         unit: { id: "unit-1", name: "Відділ кадрів" },
@@ -448,7 +450,7 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Видалити"]) {
+        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Повернути з архіву", "Видалити"]) {
             expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
         }
 
@@ -466,6 +468,7 @@ describe("DocumentPage", () => {
                     canSign: true,
                     canReject: true,
                     canArchive: true,
+                    canRestore: true,
                     canDelete: true,
                 },
             }),
@@ -473,7 +476,7 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Видалити"]) {
+        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Повернути з архіву", "Видалити"]) {
             expect(screen.getByRole("button", { name })).toBeInTheDocument();
         }
 
@@ -516,6 +519,25 @@ describe("DocumentPage", () => {
             expect(calls[0]?.body).toEqual({ status });
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
             // The card reloads after the change.
+            await waitFor(() => expect(loads).toHaveLength(2));
+        });
+
+        it("restores an archived document after naming the state it gets back", async () => {
+            const loads = mockDocument(
+                makeDocument({ status: "Archived", archivedFrom: "Signed", actions: { ...noActions, canRestore: true } }),
+            );
+            const calls = mockApi("post", "/api/v1/documents/{id}/restore", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            expect(screen.getByText("Статус до архіву")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Повернути з архіву" }));
+            const question = await dialog("Повернути документ з архіву?");
+            expect(question.getByText("Документ знову матиме статус «Підписано».")).toBeInTheDocument();
+            await user.click(question.getByRole("button", { name: "Підтвердити" }));
+
+            expect(await screen.findByText("Документ повернуто з архіву")).toBeInTheDocument();
+            expect(calls.map((call) => call.path)).toEqual(["/api/v1/documents/doc-1/restore"]);
             await waitFor(() => expect(loads).toHaveLength(2));
         });
 

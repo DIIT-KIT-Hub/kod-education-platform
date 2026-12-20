@@ -34,6 +34,44 @@ test.describe("sign-in", () => {
         expect((await page.request.get("/api/v1/documents")).status()).toBe(401);
     });
 
+    test("a person adds a passkey, signs in with it and removes it", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.engineer);
+        // The browser's own authenticator of the DevTools protocol: a device that verifies the person at once.
+        const devtools = await page.context().newCDPSession(page);
+        await devtools.send("WebAuthn.enable");
+        await devtools.send("WebAuthn.addVirtualAuthenticator", {
+            options: {
+                protocol: "ctap2",
+                transport: "internal",
+                hasResidentKey: true,
+                hasUserVerification: true,
+                isUserVerified: true,
+                automaticPresenceSimulation: true,
+            },
+        });
+
+        await page.goto("/profile/security");
+        const form = page.getByRole("form", { name: "Новий ключ доступу" });
+        await form.getByLabel("Назва нового ключа").fill("Ключ перевірки");
+        await form.getByLabel("Код із застосунку-автентифікатора").fill(await nextCode(accounts.engineer));
+        await form.getByRole("button", { name: "Додати ключ" }).click();
+        await expect(page.getByText("Ключ доступу додано")).toBeVisible();
+
+        await page.getByRole("button", { name: "Вийти", exact: true }).click();
+        await page.getByRole("dialog", { name: "Вийти з кабінету?" }).getByRole("button", { name: "Вийти" }).click();
+        await expect(page).toHaveURL(/\/account\/login/);
+        await page.getByRole("button", { name: "Увійти з ключем доступу" }).click();
+        await expect(page.locator("#main")).toBeVisible();
+        await expect(page).not.toHaveURL(/\/account\//);
+
+        await page.goto("/profile/security");
+        await expect(page.getByText(/Останній вхід/)).toBeVisible();
+        await page.getByRole("button", { name: "Видалити ключ «Ключ перевірки»" }).click();
+        await page.getByRole("dialog", { name: "Видалити ключ «Ключ перевірки»?" }).getByRole("button", { name: "Видалити ключ" }).click();
+        await expect(page.getByText("Ключів доступу ще немає.")).toBeVisible();
+    });
+
     test("a wrong password is refused", async ({ page, problems }) => {
         problems.allow(/401|400/);
         await page.goto("/account/login");

@@ -17,6 +17,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="SignersCount">The number of signers on the route.</param>
 /// <param name="AwaitingMe">Whether the document waits for the current user's signature.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
+/// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -29,4 +30,5 @@ public sealed record DocumentListItemDto(
     int SignedCount,
     int SignersCount,
     bool AwaitingMe,
-    Guid? AuthorPhotoId);
+    Guid? AuthorPhotoId,
+    DocumentStatus? ArchivedFrom);

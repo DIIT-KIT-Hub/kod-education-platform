@@ -18,11 +18,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
+import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
 
 /**
- * Security settings: password, two-factor authentication, recovery codes and the sign-ins on other devices.
+ * Security settings: password, two-factor authentication, passkeys, recovery codes and the sign-ins on other devices.
  * @returns The page.
  */
 export function SecurityPage() {
@@ -31,7 +32,10 @@ export function SecurityPage() {
 
     return (
         <>
-            <PageHeader title={t`Безпека`} subtitle={t`Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях.`} />
+            <PageHeader
+                title={t`Безпека`}
+                subtitle={t`Пароль, двофакторна автентифікація, ключі доступу, резервні коди та входи на інших пристроях.`}
+            />
             <ProfileTabs current="security" />
             {profile.isPending && <SkeletonPage header={false} />}
             {profile.data && (
@@ -64,6 +68,7 @@ export function SecurityPage() {
                         </p>
                     </Card>
 
+                    <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <RecoveryCodes profile={profile.data} />
                     <OtherDevices />
                 </div>

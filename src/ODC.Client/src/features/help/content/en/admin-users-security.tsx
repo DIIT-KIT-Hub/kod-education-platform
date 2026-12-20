@@ -46,12 +46,12 @@ export function Content() {
                         <td>Reset password</td>
                         <td>Account security</td>
                         <td>
-                            The password is removed, the sign-ins on all devices end within a few minutes. The user receives the email “Your
-                            ODC password has been reset” and sets a new password through the activation (email → code → password → code from
-                            the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
-                            administrator never sees the new password. “The password has been reset. The user will get an email with
-                            instructions.” The owner of a blocked account is only told: the activation does not work until the account is
-                            unblocked, and an email with the activation button follows then.
+                            The password and the passkeys are removed, the sign-ins on all devices end within a few minutes. The user
+                            receives the email “Your ODC password has been reset” and sets a new password through the activation (email →
+                            code → password → code from the authenticator, which stays linked). Until then the account is marked “Awaiting
+                            activation”. The administrator never sees the new password. “The password has been reset. The user will get an
+                            email with instructions.” The owner of a blocked account is only told: the activation does not work until the
+                            account is unblocked, and an email with the activation button follows then.
                         </td>
                         <td>The user forgot their password.</td>
                     </tr>
@@ -59,8 +59,8 @@ export function Content() {
                         <td>Reset authenticator</td>
                         <td>Account security</td>
                         <td>
-                            2FA is turned off, recovery codes are revoked, the sign-ins on all devices end within a few minutes. On next
-                            sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset.”
+                            2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
+                            a few minutes. On next sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset.”
                         </td>
                         <td>The user changed or lost their phone.</td>
                     </tr>
@@ -78,7 +78,8 @@ export function Content() {
             <p>“Within a few minutes” means at most 5 minutes.</p>
             <p>
                 Before resetting a password or an authenticator, make sure the request really comes from the account owner (in person or via
-                a known phone number). Below the card are the “Created” and “Last sign-in” dates. You cannot block your own account.
+                a known phone number). Below the card are the “Created” and “Last sign-in” dates and, if the user added any, the number of
+                passkeys. You cannot block your own account.
             </p>
             <p>
                 When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until when:{" "}

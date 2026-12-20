@@ -67,6 +67,13 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
+                        <td>Passkey</td>
+                        <td>
+                            Signs you in without the password and the code: the device checks you by a fingerprint, your face or a PIN. Not
+                            to be confused with the private key of an electronic signature.
+                        </td>
+                    </tr>
+                    <tr>
                         <td>Recovery codes</td>
                         <td>One-time codes for signing in without your phone.</td>
                     </tr>

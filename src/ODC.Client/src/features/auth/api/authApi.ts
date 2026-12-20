@@ -14,6 +14,9 @@ export const authApi = {
     recovery: (code: string) => unwrap(api.POST("/api/v1/auth/login/recovery", { body: { code, rememberMe: false } })),
     authenticatorKey: (signal?: AbortSignal) => unwrap(api.GET("/api/v1/auth/login/authenticator", { signal })),
     enroll: (code: string, rememberMe: boolean) => unwrap(api.POST("/api/v1/auth/login/authenticator", { body: { code, rememberMe } })),
+    passkeyOptions: () => unwrap(api.POST("/api/v1/auth/login/passkey/options")),
+    passkey: (credential: string, rememberMe: boolean) =>
+        unwrap(api.POST("/api/v1/auth/login/passkey", { body: { credential, rememberMe } })),
     logout: () => unwrap(api.POST("/api/v1/auth/logout")),
     changePassword: (currentPassword: string, newPassword: string) =>
         unwrap(api.POST("/api/v1/auth/password", { body: { currentPassword, newPassword } })),

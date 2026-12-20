@@ -37,6 +37,7 @@ public static class DataPlacement
         typeof(IdentityUserClaim<Guid>),
         typeof(IdentityUserLogin<Guid>),
         typeof(IdentityUserToken<Guid>),
+        typeof(Passkey),
         typeof(Role),
         typeof(RolePermission),
         typeof(UnitType),

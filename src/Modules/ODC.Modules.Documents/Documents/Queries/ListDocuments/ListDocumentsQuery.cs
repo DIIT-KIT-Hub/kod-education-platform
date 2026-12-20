@@ -30,7 +30,8 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     public DocumentKind? Kind { get; init; }
 
     /// <summary>
-    /// Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them.
+    /// Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them: the
+    /// archived ones too, since they were signed all the same.
     /// </summary>
     public bool? SignedThisMonth { get; init; }
 }

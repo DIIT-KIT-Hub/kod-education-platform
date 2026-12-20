@@ -24,6 +24,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         signersCount: 3,
         awaitingMe: false,
         authorPhotoId: null,
+        archivedFrom: null,
         ...overrides,
     };
 }
@@ -115,6 +116,7 @@ describe("DocumentsPage", () => {
         ["Draft", "Чернетка"],
         ["Signed", "Підписано"],
         ["Rejected", "Відхилено"],
+        // Among the documents signed this month.
         ["Archived", "В архіві"],
     ] as const)("names the state %s", async (status, text) => {
         mockList([makeItem({ status })]);
@@ -144,6 +146,7 @@ describe("DocumentsPage", () => {
         ["Я в маршруті", "Involved"],
         ["Підписані мною", "SignedByMe"],
         ["Усі доступні", "Accessible"],
+        ["Архів", "Archive"],
         ["Очікують мого підпису", "AwaitingMe"],
     ] as const)("switches to the section «%s»", async (name, scope) => {
         const calls = mockList();
@@ -216,6 +219,27 @@ describe("DocumentsPage", () => {
         expect(screen.queryByRole("combobox", { name: "Коли підписано" })).not.toBeInTheDocument();
     });
 
+    it("shows in the archive the state a document had before, without a filter of states", async () => {
+        const calls = mockList([makeItem({ status: "Archived", archivedFrom: "Rejected" })]);
+        renderList({ state: { view: "scope=Archive&status=Draft" } });
+
+        const link = await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(within(link.closest("tr") as HTMLElement).getByText("Відхилено")).toBeInTheDocument();
+        expect(screen.getByText("Статус до архіву")).toBeInTheDocument();
+        expect(lastQuery(calls)).toEqual({ Scope: "Archive", Page: "1", PageSize: "20", Descending: "false" });
+        expect(screen.queryByRole("combobox", { name: "Статус" })).not.toBeInTheDocument();
+    });
+
+    it("says what an empty archive is for and reminds of it when a search finds nothing elsewhere", async () => {
+        mockList([]);
+        const { unmount } = renderList({ state: { view: "scope=Archive" } });
+        expect(await screen.findByText("Архів порожній")).toBeInTheDocument();
+        unmount();
+
+        renderList({ state: { view: "scope=Authored&search=наказ" } });
+        expect(await screen.findByText(/може бути у вкладці «Архів»/)).toBeInTheDocument();
+    });
+
     it("ignores unknown or invalid values of the view", async () => {
         const calls = mockList();
         renderList({ state: { view: "scope=Everything&status=Lost&kind=Poem&page=-2&pageSize=abc" } });
@@ -264,7 +288,7 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Статус" }));
         const options = screen.getAllByRole("option").map((option) => option.textContent);
-        expect(options).toEqual(["Усі статуси", "Чернетка", "На підписанні", "Підписано", "Відхилено", "В архіві"]);
+        expect(options).toEqual(["Усі статуси", "Чернетка", "На підписанні", "Підписано", "Відхилено"]);
         await user.click(screen.getByRole("option", { name: "Підписано" }));
 
         await waitFor(() => expect(lastQuery(calls).Status).toBe("Signed"));
@@ -353,7 +377,9 @@ describe("DocumentsPage", () => {
         renderList({ state: { view: "search=немає" } });
 
         expect(await screen.findByText("Документів не знайдено")).toBeInTheDocument();
-        expect(screen.getByText("Спробуйте змінити параметри пошуку або фільтри.")).toBeInTheDocument();
+        expect(
+            screen.getByText("Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів»."),
+        ).toBeInTheDocument();
     });
 
     it("says what another empty section is for", async () => {

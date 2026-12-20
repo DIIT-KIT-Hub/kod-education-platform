@@ -44,6 +44,7 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
  */
 function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile()) {
     mockApi("get", "/api/v1/profile", profile);
+    mockApi("get", "/api/v1/profile/passkeys", []);
     return renderPage(<SecurityPage />, { path: "/profile/security" });
 }
 

@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219095919_InitialCreate";
+    public override string LastMigrationId => "20261220113912_DocumentArchive";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -750,6 +750,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<string>("ArchivedFrom")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("archived_from");
 
                 b.Property<Guid>("AuthorId")
                     .HasColumnType("uuid")

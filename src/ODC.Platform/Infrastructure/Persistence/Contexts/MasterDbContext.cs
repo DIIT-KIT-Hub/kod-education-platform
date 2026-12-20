@@ -19,8 +19,8 @@ namespace ODC.Platform.Infrastructure.Persistence.Contexts;
 
 /// <summary>
 /// The master database (PostgreSQL): the accounts with the ASP.NET Core Identity user tables (<c>users</c>,
-/// <c>user_claims</c> — unused, <c>user_logins</c>, <c>user_tokens</c>: authenticator key, recovery codes), the sign-in
-/// state, the catalogs every organization shares (roles and their permissions, unit types), images, requests to the
+/// <c>user_claims</c> — unused, <c>user_logins</c>, <c>user_tokens</c>: authenticator key, recovery codes), their
+/// passkeys, the sign-in state, the catalogs every organization shares (roles and their permissions, unit types), images, requests to the
 /// platform support, the platform's audit trail and the Data Protection keys. Positions, the structure and everything an
 /// organization does live in its own database (<see cref="OrganizationDbContext"/>; see <see cref="DataPlacement"/>).
 /// </summary>
@@ -77,6 +77,11 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     /// Gets the refresh token families: one per sign-in, the only server-side state of the JWT authentication.
     /// </summary>
     public DbSet<RefreshTokenFamily> RefreshTokenFamilies => Set<RefreshTokenFamily>();
+
+    /// <summary>
+    /// Gets the passkeys of the accounts.
+    /// </summary>
+    public DbSet<Passkey> Passkeys => Set<Passkey>();
 
     /// <summary>
     /// Gets the secrets of the platform (the key of its files), encrypted with Data Protection.

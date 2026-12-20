@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Signature, Users } from "lucide-react";
+import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Signature, Users } from "lucide-react";
 import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -23,7 +23,7 @@ import { DocumentStatusBadge } from "@/features/documents/components/DocumentSta
 import styles from "./documents.module.css";
 
 /** The sections of the registry. */
-const scopes: readonly DocumentScope[] = ["AwaitingMe", "Authored", "Involved", "SignedByMe", "Accessible"];
+const scopes: readonly DocumentScope[] = ["AwaitingMe", "Authored", "Involved", "SignedByMe", "Accessible", "Archive"];
 
 /** What an empty section says while nothing is searched or filtered. */
 const emptySection: Record<DocumentScope, MessageDescriptor> = {
@@ -32,10 +32,11 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
     Involved: msg`Тут будуть документи, до маршруту яких Вас додали.`,
     SignedByMe: msg`Тут будуть документи, які Ви підписали.`,
     Accessible: msg`Тут будуть усі документи, які Ви можете переглядати.`,
+    Archive: msg`Тут будуть документи, переміщені в архів. В інших вкладках їх немає.`,
 };
 
-/** The states, in the order of the filter. */
-const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected", "Archived"];
+/** The states, in the order of the filter (the archived documents have a section of their own). */
+const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected"];
 
 /** The kinds, in the order of the filter. */
 const kinds = Object.keys(documentKindNames) as DocumentKind[];
@@ -70,9 +71,10 @@ export function DocumentsPage() {
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
     const scope = oneOf(params.get("scope"), scopes) ?? "AwaitingMe";
+    const archive = scope === "Archive";
     const filters: DocumentFilters = {
         scope,
-        status: oneOf(params.get("status"), statuses),
+        status: archive ? undefined : oneOf(params.get("status"), statuses),
         kind: oneOf(params.get("kind"), kinds),
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
         search: params.get("search") ?? undefined,
@@ -124,11 +126,11 @@ export function DocumentsPage() {
         { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => item.registrationNumber },
         {
             key: "status",
-            title: t`Статус`,
-            sortKey: "status",
+            title: archive ? t`Статус до архіву` : t`Статус`,
+            sortKey: archive ? undefined : "status",
             render: (item) => (
                 <div className={layout.cluster}>
-                    <DocumentStatusBadge status={item.status} />
+                    <DocumentStatusBadge status={archive ? (item.archivedFrom ?? item.status) : item.status} />
                     {item.awaitingMe && (
                         <Badge tone="inverse" icon={Signature}>
                             {t`Ваш підпис`}
@@ -182,6 +184,9 @@ export function DocumentsPage() {
                 <Tab to={scopeHref("Accessible")} active={filters.scope === "Accessible"} icon={Layers}>
                     {t`Усі доступні`}
                 </Tab>
+                <Tab to={scopeHref("Archive")} active={archive} icon={Archive}>
+                    {t`Архів`}
+                </Tab>
             </Tabs>
 
             <div className={styles.toolbar}>
@@ -190,16 +195,18 @@ export function DocumentsPage() {
                     placeholder={t`Назва або реєстраційний номер`}
                     onSearch={(value) => filter("search", value)}
                 />
-                <Select
-                    compact
-                    aria-label={t`Статус`}
-                    value={filters.status ?? ""}
-                    onChange={(value) => filter("status", value)}
-                    options={[
-                        { value: "", label: t`Усі статуси` },
-                        ...statuses.map((status) => ({ value: status, label: t(documentStatusNames[status]) })),
-                    ]}
-                />
+                {!archive && (
+                    <Select
+                        compact
+                        aria-label={t`Статус`}
+                        value={filters.status ?? ""}
+                        onChange={(value) => filter("status", value)}
+                        options={[
+                            { value: "", label: t`Усі статуси` },
+                            ...statuses.map((status) => ({ value: status, label: t(documentStatusNames[status]) })),
+                        ]}
+                    />
+                )}
                 <Select
                     compact
                     aria-label={t`Вид документа`}
@@ -233,9 +240,21 @@ export function DocumentsPage() {
                     caption={t`Документи`}
                     emptyIcon={FileText}
                     emptyTitle={
-                        nothingToSign ? t`Немає документів на підпис` : unfiltered ? t`Документів ще немає` : t`Документів не знайдено`
+                        nothingToSign
+                            ? t`Немає документів на підпис`
+                            : !unfiltered
+                              ? t`Документів не знайдено`
+                              : archive
+                                ? t`Архів порожній`
+                                : t`Документів ще немає`
                     }
-                    emptyText={unfiltered ? t(emptySection[filters.scope]) : t`Спробуйте змінити параметри пошуку або фільтри.`}
+                    emptyText={
+                        unfiltered
+                            ? t(emptySection[filters.scope])
+                            : archive
+                              ? t`Спробуйте змінити параметри пошуку або фільтри.`
+                              : t`Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів».`
+                    }
                 />
             )}
         </>

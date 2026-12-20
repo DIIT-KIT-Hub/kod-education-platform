@@ -48,9 +48,10 @@ export function Content() {
                     <tr>
                         <td>Authentication</td>
                         <td>
-                            Sign-in (with details: “Password + authenticator”, “Password + recovery code”), Failed sign-in attempt, Lockout
-                            after sign-in attempts, Sign-out, Authenticator connected, Authenticator reset, New recovery codes, Password
-                            change, Password reset, Activation code sent, Wrong activation code, Account activated, Sessions ended.
+                            Sign-in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
+                            Passkey removed, Failed sign-in attempt, Lockout after sign-in attempts, Sign-out, Authenticator connected,
+                            Authenticator reset, New recovery codes, Password change, Password reset, Activation code sent, Wrong activation
+                            code, Account activated, Sessions ended.
                         </td>
                     </tr>
                     <tr>
@@ -70,7 +71,7 @@ export function Content() {
                         <td>
                             Document created, Document changed (with the new file name and the number of revoked signatures), Document sent
                             for signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing
-                            declined, Document archived, Document deleted.
+                            declined, Document archived, Document restored from the archive, Document deleted.
                         </td>
                     </tr>
                     <tr>

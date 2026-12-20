@@ -71,6 +71,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             CanSign: awaitingMe,
             CanReject: awaitingMe,
             CanArchive: canManage && document.CanBeArchived,
+            CanRestore: canManage && document.Status == DocumentStatus.Archived,
             CanDelete: canManage && document.CanBeDeleted);
 
         return new DocumentDetailsDto(
@@ -102,6 +103,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
                 .Select(static s => new AnnulledSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
-                .ToList());
+                .ToList(),
+            document.ArchivedFrom);
     }
 }

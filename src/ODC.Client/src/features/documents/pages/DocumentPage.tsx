@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Archive,
+    ArchiveRestore,
     ArrowLeft,
     BadgeCheck,
     Ban,
@@ -28,6 +29,7 @@ import type { DocumentDetailsDto, DocumentSignerItemDto } from "@/shared/api/sch
 import {
     annulmentReasonNames,
     documentKindNames,
+    documentStatusNames,
     packagingNames,
     signatureCheckNames,
     signerStatusNames,
@@ -70,7 +72,7 @@ function fileKind(fileName: string): string {
 
 /**
  * A document: its file and signed versions, details, signatures and the signing route, with the actions the user may
- * take (sign, reject, edit, submit, withdraw, archive, delete).
+ * take (sign, reject, edit, submit, withdraw, archive, restore, delete).
  * @returns The page.
  */
 export function DocumentPage() {
@@ -123,15 +125,17 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const [rejecting, setRejecting] = useState(false);
     const actions = document.actions;
     const number = document.registrationNumber;
+    const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
 
     /**
      * Runs a change after a confirmation, then reloads the document.
      * @param question The question.
      * @param change The call.
      * @param done The notification.
+     * @param text What the change means, under the question.
      */
-    async function change(question: string, change: () => Promise<unknown>, done: string): Promise<void> {
-        if (!(await confirm({ title: question }))) {
+    async function change(question: string, change: () => Promise<unknown>, done: string, text?: string): Promise<void> {
+        if (!(await confirm({ title: question, text }))) {
             return;
         }
 
@@ -263,10 +267,27 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                         t`Перемістити документ в архів?`,
                                         () => documentsApi.setStatus(document.id, "Archived"),
                                         t`Документ переміщено в архів`,
+                                        t`Він залишиться лише у вкладці «Архів». Повернути його можна будь-коли.`,
                                     )
                                 }
                             >
                                 {t`В архів`}
+                            </Button>
+                        )}
+                        {actions.canRestore && (
+                            <Button
+                                variant="secondary"
+                                icon={ArchiveRestore}
+                                onClick={() =>
+                                    void change(
+                                        t`Повернути документ з архіву?`,
+                                        () => documentsApi.restore(document.id),
+                                        t`Документ повернуто з архіву`,
+                                        formerStatus && t`Документ знову матиме статус «${formerStatus}».`,
+                                    )
+                                }
+                            >
+                                {t`Повернути з архіву`}
                             </Button>
                         )}
                         {actions.canDelete && (
@@ -373,6 +394,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 [t`Створено`, formatDateTime(document.createdAt)],
                                 [t`Надіслано на підпис`, formatDateTime(document.submittedAt)],
                                 [document.status === "Rejected" ? t`Відхилено` : t`Завершено`, formatDateTime(document.completedAt)],
+                                [t`Статус до архіву`, formerStatus],
                             ]}
                         />
                         {document.description && <p className={styles.description}>{document.description}</p>}

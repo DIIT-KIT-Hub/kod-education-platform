@@ -2,6 +2,7 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -308,6 +309,47 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         Assert.Equal(DocumentStatus.Archived, (await GetAsync(World.AuthorA, first)).Status);
         Assert.Contains(AuditActions.DocumentArchived, World.Audit.Actions());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new ChangeDocumentStatusCommand(first, DocumentStatus.Archived))).Failure());
+    }
+
+    [Fact]
+    public async Task An_archived_document_is_restored_with_the_state_it_had_by_its_author_or_a_document_manager()
+    {
+        var signed = await CreateAsync(submit: true, signers: [World.SignerA]);
+        var rejected = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await SignAsync(World.SignerA, signed)).Ok();
+        Assert.True((await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(rejected, "Невірні дати"))).IsSuccess);
+        var completed = (await GetAsync(World.AuthorA, signed)).CompletedAt;
+        foreach (var id in new[] { signed, rejected })
+        {
+            Assert.False((await GetAsync(World.AuthorA, id)).Actions.CanRestore);
+            Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Archived))).IsSuccess);
+        }
+
+        var archived = await GetAsync(World.AuthorA, signed);
+        Assert.Equal((DocumentStatus.Archived, DocumentStatus.Signed), (archived.Status, archived.ArchivedFrom));
+        Assert.True(archived.Actions.CanRestore);
+        Assert.False(archived.Actions.CanArchive);
+        Assert.False((await GetAsync(World.SignerA, signed)).Actions.CanRestore);
+
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA).SendAsync(new RestoreDocumentCommand(signed))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new RestoreDocumentCommand(signed))).Failure());
+        Assert.True((await World.As(World.AuthorA).SendAsync(new RestoreDocumentCommand(signed))).IsSuccess);
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new RestoreDocumentCommand(rejected))).IsSuccess);
+
+        var restored = await GetAsync(World.AuthorA, signed);
+        Assert.Equal((DocumentStatus.Signed, null, completed), (restored.Status, restored.ArchivedFrom, restored.CompletedAt));
+        Assert.Single(restored.Signatures);
+        Assert.Equal(DocumentStatus.Rejected, (await GetAsync(World.AuthorA, rejected)).Status);
+        Assert.Contains(AuditActions.DocumentRestored, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task Only_an_archived_document_is_restored()
+    {
+        var id = await CreateAsync(submit: false);
+
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new RestoreDocumentCommand(id))).Failure());
+        Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
     }
 
     [Fact]

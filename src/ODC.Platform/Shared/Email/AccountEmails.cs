@@ -79,7 +79,7 @@ public static class AccountEmails
             Texts.T("Пароль до КОД скинуто"),
             Texts.T("Безпека"),
             Texts.T("Задайте новий пароль"),
-            Texts.T("Адміністратор скинув пароль Вашого облікового запису, усі входи завершено. Щоб знову увійти, пройдіть активацію: підтвердьте пошту одноразовим кодом і придумайте новий пароль."),
+            Texts.T("Адміністратор скинув пароль Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Щоб знову увійти, пройдіть активацію: підтвердьте пошту одноразовим кодом і придумайте новий пароль."),
             [new(Texts.T("Логін"), user.Email!)],
             null,
             Texts.T("Задати новий пароль"),
@@ -103,13 +103,39 @@ public static class AccountEmails
             Texts.T("Безпека"),
             Texts.T("Автентифікатор скинуто"),
             user.IsActive
-                ? Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено. Під час наступного входу підключіть автентифікатор знову.")
+                ? Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Під час наступного входу підключіть автентифікатор знову.")
                 : Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису. Обліковий запис зараз заблоковано, увійти не можна."),
             [new(Texts.T("Логін"), user.Email!)],
             null,
             user.IsActive ? Texts.T("Відкрити кабінет") : null,
             user.IsActive ? siteUrl.TrimEnd('/') + "/" : null,
             Texts.T("Якщо Ви цього не очікували, негайно зверніться до адміністратора."))));
+    }
+
+    /// <summary>
+    /// Builds the notice that a passkey was added to or removed from the account: one added by somebody else would sign them
+    /// in without the password, so the owner must hear of it.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="name">The passkey's name.</param>
+    /// <param name="added">Whether it was added (else removed).</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage PasskeyChanged(User user, string name, bool added, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            added ? Texts.T("До облікового запису КОД додано ключ доступу") : Texts.T("З облікового запису КОД видалено ключ доступу"),
+            Texts.T("Безпека"),
+            added ? Texts.T("Додано ключ доступу") : Texts.T("Видалено ключ доступу"),
+            added
+                ? Texts.T("У профілі Вашого облікового запису додано ключ доступу. З ним можна входити до кабінету без пароля й коду з автентифікатора.")
+                : Texts.T("У профілі Вашого облікового запису видалено ключ доступу. Увійти з ним більше не можна."),
+            [new(Texts.T("Логін"), user.Email!), new(Texts.T("Ключ доступу"), name)],
+            null,
+            Texts.T("Відкрити налаштування безпеки"),
+            siteUrl.TrimEnd('/') + "/profile/security",
+            Texts.T("Якщо це зробили не Ви, негайно змініть пароль, видаліть незнайомі ключі доступу, завершіть входи на інших пристроях і зверніться до адміністратора."))));
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219095735_InitialCreate";
+    public override string LastMigrationId => "20261220115306_Passkeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1270,6 +1270,71 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("participations");
             });
 
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Passkey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<byte[]>("CredentialId")
+                    .IsRequired()
+                    .HasMaxLength(1023)
+                    .HasColumnType("bytea")
+                    .HasColumnName("credential_id");
+
+                b.Property<bool>("IsBackedUp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_backed_up");
+
+                b.Property<bool>("IsBackupEligible")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_backup_eligible");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<byte[]>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("public_key");
+
+                b.Property<long>("SignCount")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sign_count");
+
+                b.Property<string>("Transports")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("transports");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_passkeys");
+
+                b.HasIndex("CredentialId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_passkeys_credential_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_passkeys_user_id");
+
+                b.ToTable("passkeys");
+            });
+
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -1582,6 +1647,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_participations_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Passkey", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_passkeys_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>

@@ -35,19 +35,25 @@ export function Content() {
                     <Ui>All accessible</Ui> — all documents you are allowed to see (see “
                     <Ref to="documents-visibility">Whose documents you see</Ref>”).
                 </li>
+                <li>
+                    <Ui>Archive</Ui> — documents moved to the archive. They are on no other tab; the status shown is the one the document
+                    had before it was archived.
+                </li>
             </ul>
             <h2>Search and filters</h2>
             <ul>
                 <li>Search box — by title or registration number; the list updates as soon as you stop typing (or at once with Enter).</li>
                 <li>
-                    Status filter — <Ui>All statuses</Ui> or one of the statuses: “Draft”, “Being signed”, “Signed”, “Rejected”, “Archived”.
+                    Status filter — <Ui>All statuses</Ui> or one of the statuses: “Draft”, “Being signed”, “Signed”, “Rejected”. The
+                    “Archive” tab has no such filter.
                 </li>
                 <li>
                     Type filter — <Ui>All types</Ui> or: “Order”, “Directive”, “Memo”, “Application”, “Report”, “Minutes”, “Contract”,
                     “Certificate”, “Regulation / instruction”, “Letter”, “Act”, “Other document”.
                 </li>
                 <li>
-                    On the “Signed by me” tab there is also a period: <Ui>All time</Ui> or <Ui>This month</Ui>.
+                    On the “Signed by me” tab there is also a period: <Ui>All time</Ui> or <Ui>This month</Ui>. The ones signed this month
+                    include archived documents.
                 </li>
                 <li>Filters are applied as soon as you select them.</li>
             </ul>

@@ -1,0 +1,15 @@
+/* The whole width of the page: the list and the form of three fields need it. */
+.card {
+    grid-column: 1 / -1;
+}
+
+.form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--ds-space-3);
+}
+
+.form > :first-child {
+    flex: 1 1 14rem;
+}

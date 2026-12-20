@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -24,6 +26,7 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <see cref="SignInEndedException"/> (401). Ending sessions and lifting a lock ask nothing: they give an ended sign-in
 /// nothing to keep.
 /// </remarks>
+/// <param name="db">The master database (the passkeys an administrator's reset removes).</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
@@ -31,6 +34,7 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <param name="audit">Audits the locks a wrong answer starts.</param>
 /// <param name="activationRequests">The activation's lock of an address (a change made again after a lost race).</param>
 internal sealed class IdentityService(
+    MasterDbContext db,
     UserManager<User> userManager,
     SignInGuardStore guards,
     AccountLockout lockout,
@@ -98,8 +102,11 @@ internal sealed class IdentityService(
         ArgumentNullException.ThrowIfNull(user);
         var result = await saves.SaveOwnAsync(
             user,
-            () =>
+            async () =>
             {
+                // A passkey would sign in past the reset: whoever added it, the administrator starts the account anew.
+                await RemovePasskeysAsync(user);
+
                 // A new invitation: the wrong activation codes of earlier ones no longer count.
                 user.ResetActivationFailures();
 
@@ -112,7 +119,7 @@ internal sealed class IdentityService(
 
                 // Already waiting: only end the sign-ins. RemovePasswordAsync also changes the security stamp, so every
                 // refresh token family of the user stops working.
-                return user.AwaitsActivation ? userManager.UpdateSecurityStampAsync(user) : userManager.RemovePasswordAsync(user);
+                return await (user.AwaitsActivation ? userManager.UpdateSecurityStampAsync(user) : userManager.RemovePasswordAsync(user));
             },
             continues: false,
             CancellationToken.None);
@@ -166,7 +173,17 @@ internal sealed class IdentityService(
     /// <inheritdoc />
     public async Task<Result> ResetAuthenticatorAsync(User user)
     {
-        var disabled = await saves.SaveOwnAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, false), continues: false, CancellationToken.None);
+        ArgumentNullException.ThrowIfNull(user);
+        var disabled = await saves.SaveOwnAsync(
+            user,
+            async () =>
+            {
+                // The passkeys go with the authenticator, in the same save: both prove a device the owner may have lost.
+                await RemovePasskeysAsync(user);
+                return await userManager.SetTwoFactorEnabledAsync(user, false);
+            },
+            continues: false,
+            CancellationToken.None);
         if (!disabled.Succeeded)
         {
             return ToResult(disabled);
@@ -297,6 +314,14 @@ internal sealed class IdentityService(
         => result.Succeeded
             ? Result.Success()
             : Error.Validation(string.Join(" ", result.Errors.Select(static e => e.Description)), "identity");
+
+    /// <summary>
+    /// Marks every passkey of an account removed; the next save of the account removes them.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task RemovePasskeysAsync(User user)
+        => db.Passkeys.RemoveRange(await db.Passkeys.Where(p => p.UserId == user.Id).ToListAsync(CancellationToken.None));
 
     /// <summary>
     /// Reads the account again when the reservation found it changed since the request read it (review R1-Y01): the

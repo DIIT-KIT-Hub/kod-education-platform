@@ -1,5 +1,7 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { makeAuthContext, makeUser } from "@/test/factories";
+import { forgetPasskeys, mockPasskeys } from "@/test/passkeys";
 import { mockApi, problem } from "@/test/server";
 import { navigatedTo, renderPage } from "@/test/render";
 import { LoginPage } from "./LoginPage";
@@ -13,7 +15,44 @@ function renderLogin(url = "/account/login") {
     return renderPage(<LoginPage />, { path: "/account/login", url, user: null });
 }
 
+afterEach(forgetPasskeys);
+
 describe("LoginPage", () => {
+    it("offers a passkey only in a browser that knows them", async () => {
+        renderLogin();
+
+        expect(await screen.findByRole("button", { name: "Продовжити" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Увійти з ключем доступу" })).not.toBeInTheDocument();
+    });
+
+    it("signs in with a passkey at once and returns to the wanted page", async () => {
+        mockPasskeys();
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(makeUser()));
+        mockApi("post", "/api/v1/auth/login/passkey/options", { options: JSON.stringify({ challenge: "AQ" }) });
+        const calls = mockApi("post", "/api/v1/auth/login/passkey");
+        const { user } = renderLogin("/account/login?returnUrl=%2Fdocuments");
+
+        await user.click(await screen.findByRole("checkbox"));
+        await user.click(screen.getByRole("button", { name: "Увійти з ключем доступу" }));
+
+        expect(await navigatedTo()).toBe("/documents");
+        expect(calls[0]?.body).toMatchObject({ rememberMe: true });
+        expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("explains a passkey the person did not confirm and stays on the page", async () => {
+        mockPasskeys({ get: () => Promise.reject(new DOMException("", "NotAllowedError")) });
+        mockApi("post", "/api/v1/auth/login/passkey/options", { options: JSON.stringify({ challenge: "AQ" }) });
+        const calls = mockApi("post", "/api/v1/auth/login/passkey");
+        const { user } = renderLogin();
+
+        await user.click(await screen.findByRole("button", { name: "Увійти з ключем доступу" }));
+
+        expect(await screen.findByText(/Вхід із ключем доступу не завершено/)).toBeInTheDocument();
+        expect(calls).toHaveLength(0);
+        expect(screen.getByRole("button", { name: "Продовжити" })).toBeEnabled();
+    });
+
     it("asks for the e-mail and the password before calling the server", async () => {
         const calls = mockApi("post", "/api/v1/auth/login", { next: "two-factor" });
         const { user } = renderLogin();

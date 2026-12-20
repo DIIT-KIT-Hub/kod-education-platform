@@ -9,7 +9,9 @@ using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
+using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 using ODC.Modules.Identity.Auth.Commands.SignOut;
+using ODC.Modules.Identity.Auth.Commands.StartPasskeySignIn;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
@@ -95,6 +97,34 @@ internal sealed class AuthController : ApiControllerBase
         IRequestHandler<SignInCommand, Result<LoginResponseDto>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new SignInCommand(credentials.Email, credentials.Password, credentials.RememberMe), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Begins a sign-in with a passkey.
+    /// </summary>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What to ask the browser for; the challenge is kept in an <c>HttpOnly</c> cookie for five minutes.</returns>
+    [HttpPost("login/passkey/options")]
+    [AllowAnonymous]
+    public async Task<Results<Ok<PasskeyOptionsDto>, ProblemHttpResult>> StartPasskeySignInAsync(
+        IRequestHandler<StartPasskeySignInCommand, Result<PasskeyOptionsDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new StartPasskeySignInCommand(), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Signs in with a passkey: it replaces the password and the authenticator code.
+    /// </summary>
+    /// <param name="answer">The browser's answer.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 when signed in; 400 <c>passkey_failed</c> for every refusal.</returns>
+    [HttpPost("login/passkey")]
+    [AllowAnonymous]
+    public async Task<Results<NoContent, ProblemHttpResult>> SignInWithPasskeyAsync(
+        PasskeySignInRequestDto answer,
+        IRequestHandler<SignInWithPasskeyCommand, Result> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new SignInWithPasskeyCommand(answer.Credential, answer.RememberMe), cancellationToken)).ToNoContent();
 
     /// <summary>
     /// Describes the sign-in waiting for the second factor.

@@ -29,6 +29,7 @@
   "Формат PAdES доступний лише для PDF-документів.": "The PAdES format is available only for PDF documents.",
   "Документ зараз не очікує Вашого рішення.": "The document is not awaiting your decision now.",
   "Архівувати можна лише підписаний або відхилений документ.": "Only a signed or rejected document can be archived.",
+  "Повернути з архіву можна лише архівний документ.": "Only an archived document can be restored.",
   "Документ із підписами не можна видалити — його можна лише архівувати.": "A document with signatures cannot be deleted — it can only be archived.",
   "Змінювати можна лише чернетку або відхилений документ.": "Only a draft or a rejected document can be edited.",
   "Файл порожній.": "The file is empty.",

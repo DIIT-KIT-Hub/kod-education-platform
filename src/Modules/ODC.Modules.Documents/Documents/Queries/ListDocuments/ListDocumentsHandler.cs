@@ -48,8 +48,16 @@ internal sealed class ListDocumentsHandler(
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
+            DocumentScope.Archive => documents.Where(static d => d.Status == DocumentStatus.Archived),
             _ => documents,
         };
+
+        // The archive is a section of its own: a working list leaves its documents out, unless they are asked for by
+        // their state or counted among those signed this month (the home page counts every signature).
+        if (request.Scope != DocumentScope.Archive && request.Status != DocumentStatus.Archived && request.SignedThisMonth != true)
+        {
+            documents = documents.Where(static d => d.Status != DocumentStatus.Archived);
+        }
 
         if (request.Status is { } status)
         {
@@ -98,7 +106,8 @@ internal sealed class ListDocumentsHandler(
                     && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending
                         && (d.SigningMode == SigningMode.Parallel
                             || !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Order < s.Order))),
-                d.Author.PhotoId))
+                d.Author.PhotoId,
+                d.ArchivedFrom))
             .ToPagedResultAsync(request, cancellationToken);
     }
 }

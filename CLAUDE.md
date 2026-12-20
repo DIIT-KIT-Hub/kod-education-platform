@@ -819,6 +819,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   were ended or whose account was blocked meanwhile answers 401 `no_pending_sign_in` to a right and a wrong code alike
   (`SecondFactorOutcome.Ended`), uses up no recovery code and enables no authenticator. The enrolment goes on with the
   stamp it set itself. `AppSignInManager.CanSignInAsync` refuses an account that awaits activation.
+- **Passkeys** (WebAuthn; `Passkey`, master table `passkeys`, the store's methods in `ProtectedUserStore` instead of
+  Identity's JSON column; the checks are Identity's `IPasskeyHandler<User>`): an optional sign-in without the password
+  and the code (`POST /api/v1/auth/login/passkey/options`, then `/login/passkey`: `SignInFlow.CompleteWithPasskeyAsync`,
+  `amr` mfa), since the device must verify the person. `PasskeySettings` fixes the host and the one accepted origin by
+  `Email:SiteUrl` (another host makes every passkey useless; a local server must be opened at exactly that address).
+  `PasskeyCeremonies` keeps the challenge in `__Host-odc.passkey` (5 min, its purpose and account, redeemed once through
+  `TwoFactorRedemptions`). Adding one (`/api/v1/profile/passkeys/options`, then `POST /api/v1/profile/passkeys`) needs the
+  authenticator's code; at most `Passkey.MaxPerAccount` (10); the notice and the audit entry are in the save. Every
+  refusal of a sign-in answers `passkey_failed`; no lock counts it and the second factor's lock does not stop it. An
+  administrator's reset of the password or the authenticator removes them all in its first save
+  (`IdentityService.RemovePasskeysAsync`); the owner's own password change and ended sessions keep them. The client's
+  conversions are `shared/lib/passkeys.ts`; the integration tests' authenticator is `Clients/SoftwarePasskey`.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
   Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second
@@ -1517,6 +1529,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
   deleted only when nothing refers to it (`Document.Uses`). Only a document nobody ever signed is deleted
   (`Document.CanBeDeleted`): a draft with annulled signatures is archived instead (`CanBeArchived`), so their files stay.
+  An archived document is only on the list's «Архів» tab (`DocumentScope.Archive`; no other scope shows it) and
+  remembers the status it had (`Document.ArchivedFrom`), which `RestoreDocument` gives back to whoever may archive it.
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an

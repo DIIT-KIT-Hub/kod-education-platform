@@ -18,6 +18,8 @@
 | `/auth/language` | `PUT` (без входу) |
 | `/auth/login` | `POST` (без входу) |
 | `/auth/login/authenticator` | `GET` (без входу), `POST` (без входу) |
+| `/auth/login/passkey` | `POST` (без входу) |
+| `/auth/login/passkey/options` | `POST` (без входу) |
 | `/auth/login/pending` | `GET` (без входу) |
 | `/auth/login/recovery` | `POST` (без входу) |
 | `/auth/login/two-factor` | `POST` (без входу) |
@@ -51,6 +53,7 @@
 | `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/file` | `GET` |
 | `/documents/{id}/rejections` | `POST` |
+| `/documents/{id}/restore` | `POST` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
 | `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
@@ -224,6 +227,9 @@
 | `/profile` | `GET`, `PATCH` |
 | `/profile/email/code` | `POST` |
 | `/profile/email/confirmation` | `POST` |
+| `/profile/passkeys` | `GET`, `POST` |
+| `/profile/passkeys/options` | `POST` |
+| `/profile/passkeys/{id}` | `DELETE` |
 | `/profile/photo` | `PUT` |
 | `/profile/recovery-codes` | `POST` |
 | `/profile/sign-out-everywhere` | `POST` |

@@ -305,7 +305,7 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
     }
 
     /// <summary>
-    /// Reads the account and the rows of it the request tracks (tokens, logins, claims) again, as the database holds them
+    /// Reads the account and the rows of it the request tracks (tokens, logins, claims, passkeys) again, as the database holds them
     /// now: what the request changed and did not save is forgotten. Called after a lost race, and when an attempt of a
     /// second factor found the account changed since the request read it (<see cref="LockoutReservation.Current"/>, review
     /// R1-Y01), so the request decides on the account as it is.
@@ -320,6 +320,7 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
         var related = db.ChangeTracker.Entries<IdentityUserToken<Guid>>().Where(e => e.Entity.UserId == id).Cast<EntityEntry>()
             .Concat(db.ChangeTracker.Entries<IdentityUserLogin<Guid>>().Where(e => e.Entity.UserId == id))
             .Concat(db.ChangeTracker.Entries<IdentityUserClaim<Guid>>().Where(e => e.Entity.UserId == id))
+            .Concat(db.ChangeTracker.Entries<Passkey>().Where(e => e.Entity.UserId == id))
             .ToList();
         foreach (var entry in related)
         {

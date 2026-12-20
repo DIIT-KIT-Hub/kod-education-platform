@@ -1517,6 +1517,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasskeyDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewPasskeyRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StepUpRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasskeyOptionsDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile": {
         parameters: {
             query?: never;
@@ -1864,6 +1994,78 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["LoginResponseDto"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasskeyOptionsDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasskeySignInRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -4475,7 +4677,10 @@ export interface paths {
                     Status?: components["schemas"]["DocumentStatus"];
                     /** @description Gets the kind filter. */
                     Kind?: components["schemas"]["DocumentKind"];
-                    /** @description Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them. */
+                    /**
+                     * @description Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them: the
+                     *     archived ones too, since they were signed all the same.
+                     */
                     SignedThisMonth?: boolean;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
@@ -4825,6 +5030,41 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5894,6 +6134,8 @@ export interface components {
             canReject: boolean;
             /** @description Move to the archive. */
             canArchive: boolean;
+            /** @description Take back from the archive. */
+            canRestore: boolean;
             /** @description Delete. */
             canDelete: boolean;
         };
@@ -5953,6 +6195,7 @@ export interface components {
             combinedSignatureId: null | string;
             /** @description The signatures that no longer count because the document changed after them. */
             annulledSignatures: components["schemas"]["AnnulledSignatureItemDto"][];
+            archivedFrom: null | components["schemas"]["DocumentStatus"];
         };
         /** @description The current data of a document opened in the editor. */
         DocumentEditModelDto: {
@@ -6046,9 +6289,10 @@ export interface components {
              * @description The author's profile photo.
              */
             authorPhotoId: null | string;
+            archivedFrom: null | components["schemas"]["DocumentStatus"];
         };
         /** @enum {unknown} */
-        DocumentScope: "Accessible" | "AwaitingMe" | "Authored" | "Involved" | "SignedByMe";
+        DocumentScope: "Accessible" | "AwaitingMe" | "Authored" | "Involved" | "SignedByMe" | "Archive";
         /** @description A collected signature. */
         DocumentSignatureItemDto: {
             /**
@@ -6219,6 +6463,13 @@ export interface components {
              * @description The size of both renditions in bytes.
              */
             size: number;
+        };
+        /** @description A new passkey. */
+        NewPasskeyRequestDto: {
+            /** @description The browser's answer as JSON (`RegistrationResponseJSON`). */
+            credential: string;
+            /** @description The name the person gives it. */
+            name: string;
         };
         /** @description The password the owner chooses when activating the account. */
         NewPasswordRequestDto: {
@@ -7181,6 +7432,46 @@ export interface components {
              * @description Gets the 1-based index of the last item on the page.
              */
             lastItemIndex?: number;
+        };
+        /** @description A passkey of the person's account. */
+        PasskeyDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The name the person gave it. */
+            name: string;
+            /** @description Whether the person's password manager keeps it on several devices; else it lives on one device. */
+            isSynced: boolean;
+            /**
+             * Format: date-time
+             * @description When it was added.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it last signed in, if it did.
+             */
+            lastUsedAt: null | string;
+        };
+        /**
+         * @description What the browser is asked for: a passkey to sign in with, or a new one. The browser's answer is sent back within
+         *     five minutes.
+         */
+        PasskeyOptionsDto: {
+            /**
+             * @description The WebAuthn options as JSON (`PublicKeyCredentialRequestOptionsJSON` or
+             *                 `PublicKeyCredentialCreationOptionsJSON`).
+             */
+            options: string;
+        };
+        /** @description The browser's answer to the options of a sign-in. */
+        PasskeySignInRequestDto: {
+            /** @description The answer as JSON (`AuthenticationResponseJSON`). */
+            credential: string;
+            /** @description Whether the sign-in survives the browser session. */
+            rememberMe: boolean;
         };
         /** @description A sign-in that passed the password step and waits for the second factor. */
         PendingSignInResponseDto: {
@@ -8309,6 +8600,11 @@ export interface components {
              * @description The wrong second-factor codes (and wrong current passwords) in a row: past the threshold every lock lasts twice as long, until a completed sign-in, a right code or an administrator's unlock.
              */
             secondFactorFailures: number;
+            /**
+             * Format: int32
+             * @description How many passkeys the owner added: each signs in without the password and the code; a reset of the password or the authenticator removes them all.
+             */
+            passkeyCount: number;
             /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody. */
             emailConfirmed: boolean;
             /** @description Whether the owner bound the taxpayer number to this account by a signature of the cabinet's statement (review R2-W03); shown with the number only (null where the number is not shown). */
@@ -8603,6 +8899,7 @@ export type LanguageRequestDto = components['schemas']['LanguageRequestDto'];
 export type LoginRequestDto = components['schemas']['LoginRequestDto'];
 export type LoginResponseDto = components['schemas']['LoginResponseDto'];
 export type MediaDto = components['schemas']['MediaDto'];
+export type NewPasskeyRequestDto = components['schemas']['NewPasskeyRequestDto'];
 export type NewPasswordRequestDto = components['schemas']['NewPasswordRequestDto'];
 export type NewsArticleDto = components['schemas']['NewsArticleDto'];
 export type NewsBodyFormat = components['schemas']['NewsBodyFormat'];
@@ -8636,6 +8933,9 @@ export type PagedResultOfTicketListItemDto = components['schemas']['PagedResultO
 export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfUnitListItemDto'];
 export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
 export type PagedResultOfUserListItemDto = components['schemas']['PagedResultOfUserListItemDto'];
+export type PasskeyDto = components['schemas']['PasskeyDto'];
+export type PasskeyOptionsDto = components['schemas']['PasskeyOptionsDto'];
+export type PasskeySignInRequestDto = components['schemas']['PasskeySignInRequestDto'];
 export type PendingSignInResponseDto = components['schemas']['PendingSignInResponseDto'];
 export type PermissionDto = components['schemas']['PermissionDto'];
 export type PhotoCropFormDto = components['schemas']['PhotoCropFormDto'];

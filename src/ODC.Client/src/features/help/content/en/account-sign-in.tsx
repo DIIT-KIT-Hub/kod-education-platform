@@ -29,6 +29,13 @@ export function Content() {
                 alt="The sign-in page"
                 caption="The sign-in page: e-mail, password and, on the next step, the authenticator code."
             />
+            <h2>Signing in with a passkey</h2>
+            <p>
+                If you added a passkey in your profile, click <Ui>Sign in with a passkey</Ui> and confirm the way you unlock the device:
+                with a fingerprint, your face or a PIN. The email, the password and the authenticator code are not needed then. How to add a
+                passkey is described in “<Ref to="profile-security">Security: password, 2FA, recovery codes</Ref>”.
+            </p>
+            <h2>The authenticator code</h2>
             <p>
                 Each code can be used <strong>only once</strong>. If a code has just been used (for example, you signed out and are signing
                 in again right away), wait for the next code in the app — the system will say “The code is incorrect or no longer valid. Try

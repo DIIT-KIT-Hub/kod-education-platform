@@ -3,10 +3,12 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -21,6 +23,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// the second factor against the account's lockout (<see cref="CheckAsync"/>), its completion, the stable error codes the
 /// client relies on and the record of a completed sign-in.
 /// </summary>
+/// <param name="db">The master database (the passkey signing in).</param>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="userStore">The user store (saves an enrolled authenticator key).</param>
@@ -32,6 +35,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// <param name="saves">Saves the account again after a parallel attempt changed it (review R1-V04).</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignInFlow(
+    MasterDbContext db,
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     IUserStore<User> userStore,
@@ -169,7 +173,7 @@ internal sealed class SignInFlow(
     public async Task<bool> StandsAsync(PendingSecondFactor pending)
     {
         ArgumentNullException.ThrowIfNull(pending);
-        return pending.User.SecurityStamp == pending.Stamp && await signInManager.CanSignInAsync(pending.User);
+        return await StampStandsAsync(pending.User, pending.Stamp);
     }
 
     /// <summary>
@@ -262,22 +266,59 @@ internal sealed class SignInFlow(
     /// <param name="pending">The held sign-in, its pending step already ended (<see cref="EndPendingAsync"/>).</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
     /// <returns><see langword="false"/> when the sign-in was ended meanwhile: nothing was issued.</returns>
-    public async Task<bool> IssueAsync(PendingSecondFactor pending, bool rememberMe)
+    public Task<bool> IssueAsync(PendingSecondFactor pending, bool rememberMe)
     {
-        if (!await StandsAsync(pending))
+        ArgumentNullException.ThrowIfNull(pending);
+        return IssueSessionAsync(pending.User, pending.Stamp, rememberMe);
+    }
+
+    /// <summary>
+    /// Completes a sign-in with a passkey whose answer was right: no pending step, since the device verified the person and
+    /// the passkey replaces the password and the code. The use is written first, on the account and the passkey as they
+    /// are: one the owner removed meanwhile, one removed by an administrator's reset or one whose counter did not grow
+    /// (a copy, or a parallel request) opens nothing. The session is bound to the security stamp the passkey was checked
+    /// under, like every sign-in (<see cref="IssueAsync"/>, review R1-Z01).
+    /// </summary>
+    /// <param name="user">The account the passkey belongs to.</param>
+    /// <param name="used">The passkey as the answer left it.</param>
+    /// <param name="rememberMe">Whether the session outlives the browser.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the person is signed in.</returns>
+    public async Task<bool> CompleteWithPasskeyAsync(User user, UserPasskeyInfo used, bool rememberMe, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(used);
+        if (user.SecurityStamp is not { } stamp)
         {
             return false;
         }
 
-        try
-        {
-            await signInManager.SignInWithClaimsAsync(pending.User, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
-            return true;
-        }
-        catch (SignInRefusedException)
+        var name = string.Empty;
+        var recorded = await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                // An account without an authenticator has no passkey either (the reset removed them): fail closed.
+                var passkey = await db.Passkeys.FirstOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == used.CredentialId, cancellationToken);
+                if (passkey is null
+                    || !user.TwoFactorEnabled
+                    || !await StampStandsAsync(user, stamp)
+                    || !passkey.RecordUse(used.SignCount, used.IsBackedUp, timeProvider.GetUtcNow()))
+                {
+                    return AccountSaves.Refused;
+                }
+
+                name = passkey.Name;
+                return await userManager.UpdateAsync(user);
+            },
+            cancellationToken);
+        if (!recorded.Succeeded || !await IssueSessionAsync(user, stamp, rememberMe))
         {
             return false;
         }
+
+        await RecordSignInAsync(user, $"Ключ доступу «{name}»", cancellationToken);
+        return true;
     }
 
     /// <summary>
@@ -400,6 +441,40 @@ internal sealed class SignInFlow(
 
         // Not the request's token: the session is issued, a cancelled request must not leave it unaudited.
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Whether a sign-in bound to a security stamp still stands on the account as the request knows it now.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="stamp">The stamp the sign-in is bound to.</param>
+    /// <returns><see langword="true"/> while it stands.</returns>
+    private async Task<bool> StampStandsAsync(User user, string stamp)
+        => user.SecurityStamp == stamp && await signInManager.CanSignInAsync(user);
+
+    /// <summary>
+    /// Issues the session of a completed sign-in with the multi-factor method.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="stamp">The stamp the sign-in is bound to.</param>
+    /// <param name="rememberMe">Whether the session outlives the browser.</param>
+    /// <returns><see langword="false"/> when the sign-in was ended meanwhile: nothing was issued.</returns>
+    private async Task<bool> IssueSessionAsync(User user, string stamp, bool rememberMe)
+    {
+        if (!await StampStandsAsync(user, stamp))
+        {
+            return false;
+        }
+
+        try
+        {
+            await signInManager.SignInWithClaimsAsync(user, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
+            return true;
+        }
+        catch (SignInRefusedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

@@ -477,9 +477,17 @@ msgstr "Annulled signatures"
 msgid "Анульовано {0}: {1}"
 msgstr "Annulled {0}: {1}"
 
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Архів"
+msgstr "Archive"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Архів з одним файлом і його підписом."
 msgstr "An archive with one file and its signature."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Архів порожній"
+msgstr "The archive is empty"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Архів, у якому лежать один або кілька файлів разом із підписами."
@@ -676,6 +684,7 @@ msgstr "Your reply to {authorName}…"
 msgid "Ваших дозволів недостатньо, щоб змінювати цей обліковий запис. Це може зробити адміністратор із ширшими дозволами."
 msgstr "Your permissions are not enough to change this account. An administrator with broader permissions can."
 
+#: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Введіть 6 цифр із застосунку-автентифікатора."
 msgstr "Enter the 6 digits from the authenticator app."
@@ -804,6 +813,18 @@ msgstr "Delete for all members"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Видалити документ остаточно?"
 msgstr "Delete the document permanently?"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Видалити ключ"
+msgstr "Remove passkey"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Видалити ключ «{name}»"
+msgstr "Remove the passkey “{name}”"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Видалити ключ «{name}»?"
+msgstr "Remove the passkey “{name}”?"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Видалити коментар?"
@@ -1101,6 +1122,10 @@ msgstr "None"
 msgid "Відхилено"
 msgstr "Rejected"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Він залишиться лише у вкладці «Архів». Повернути його можна будь-коли."
+msgstr "It stays only on the “Archive” tab. You can restore it at any time."
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Вітаємо, {name}!"
 msgstr "Welcome, {name}!"
@@ -1240,6 +1265,10 @@ msgstr "Install Google or Microsoft Authenticator."
 msgid "Вхід"
 msgstr "Sign in"
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Вхід без пароля й коду: за відбитком пальця, обличчям або PIN-кодом пристрою. На підробленому сайті такий ключ (passkey) не спрацює."
+msgstr "Sign in without the password and the code: with a fingerprint, your face or the device's PIN. A passkey doesn't work on a fake site."
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Вхід до кабінету"
 msgstr "Sign in to the cabinet"
@@ -1274,6 +1303,10 @@ msgstr "Sign-in locked until"
 msgctxt "help"
 msgid "Вхід і безпека облікового запису"
 msgstr "Sign-in and account security"
+
+#: src/features/auth/pages/LoginPage.tsx
+msgid "Вхід із ключем доступу не завершено. Якщо на цьому пристрої його немає, увійдіть із паролем і додайте ключ у профілі."
+msgstr "The passkey sign-in wasn't completed. If this device has no passkey, sign in with your password and add one in your profile."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Вхід обмежено"
@@ -1552,10 +1585,22 @@ msgctxt "audit"
 msgid "Додано"
 msgstr "Added"
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Додано {added} · Останній вхід {used}"
+msgstr "Added {added} · Last sign-in {used}"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Додано {added} · Ще не використовувався"
+msgstr "Added {added} · Not used yet"
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Додати"
 msgstr "Add"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Додати ключ"
+msgstr "Add passkey"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Додати людей"
@@ -1635,6 +1680,10 @@ msgctxt "audit"
 msgid "Документ змінено"
 msgstr "Document updated"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Документ знову матиме статус «{formerStatus}»."
+msgstr "The document gets the status “{formerStatus}” back."
+
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Документ маршруту або копія, яку Ви самі зберегли"
 msgstr "A document on a signing route, or a copy you saved yourself"
@@ -1687,6 +1736,15 @@ msgstr "Document signed"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ повернуто в чернетки"
 msgstr "Document returned to drafts"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Документ повернуто з архіву"
+msgstr "Document restored from the archive"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ повернуто з архіву"
+msgstr "Document restored from the archive"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -2692,6 +2750,28 @@ msgstr "The key is removed from memory right after signing, and when you close t
 msgid "Ключ відкривається у фоновому процесі браузера, окремо від сторінки."
 msgstr "The key is opened in a background process of the browser, apart from the page."
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Ключ доступу видалено"
+msgstr "Passkey removed"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ доступу видалено"
+msgstr "Passkey removed"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Ключ доступу додано"
+msgstr "Passkey added"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ доступу додано"
+msgstr "Passkey added"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Ключ доступу не створено. Щоб спробувати ще раз, введіть наступний код із застосунку."
+msgstr "The passkey wasn't created. To try again, enter the next code from the app."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ключ зчитується лише у Вашому браузері; пароль не передається на сервер."
 msgstr "The key is read only in your browser; the password is not sent to the server."
@@ -2718,10 +2798,19 @@ msgctxt "audit"
 msgid "Ключ файлів платформи створено"
 msgstr "Platform file key created"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Ключі доступу"
+msgstr "Passkeys"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Ключі та надавачі"
 msgstr "Keys and providers"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Ключів доступу ще немає."
+msgstr "No passkeys yet."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
@@ -2773,6 +2862,7 @@ msgstr "Authenticator code"
 msgid "Код із застосунку"
 msgstr "Code from the app"
 
+#: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Код із застосунку-автентифікатора"
@@ -3286,6 +3376,10 @@ msgstr "Per page"
 msgid "На цій сторінці"
 msgstr "On this page"
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "На цьому пристрої вже є ключ доступу до Вашого облікового запису."
+msgstr "This device already has a passkey for your account."
+
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Набори дозволів для посад і модулів."
 msgstr "Permission sets for positions and modules."
@@ -3407,6 +3501,10 @@ msgstr "Title or registration number"
 msgid "Назва не може бути довшою за 300 символів."
 msgstr "The title cannot be longer than 300 characters."
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Назва нового ключа"
+msgstr "Name of the new passkey"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Назва підписаного файлу"
 msgstr "Name of the signed file"
@@ -3440,6 +3538,10 @@ msgstr "Names of structure levels in your organization's vocabulary: department,
 msgid "Назви рівнів структури: організація, департамент, відділ, сектор…"
 msgstr "Names of structure levels: organization, department, division, section…"
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Назвіть ключ, щоб потім упізнати його в списку."
+msgstr "Name the passkey so you can recognize it in the list later."
+
 #: src/features/news/components/Discussion.tsx
 msgid "Найкращі"
 msgstr "Best"
@@ -3472,6 +3574,10 @@ msgstr "Type a message"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Напишіть текст новини."
 msgstr "Write the text of the post."
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Наприклад, Робочий ноутбук"
+msgstr "For example, Work laptop"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Наприклад: доцент"
@@ -3518,6 +3624,10 @@ msgstr "The existing signatures were made in another format or of another type, 
 msgid "Не активували обліковий запис"
 msgstr "Not activated"
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Не вдалося видалити ключ доступу. Спробуйте ще раз."
+msgstr "Couldn't remove the passkey. Try again."
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Не вдалося видалити організацію."
 msgstr "Could not delete the organization."
@@ -3557,6 +3667,10 @@ msgstr "Could not complete the action. Try again."
 msgid "Не вдалося вилучити людину з чату."
 msgstr "Could not remove the person from the chat."
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Не вдалося додати ключ доступу. Спробуйте ще раз."
+msgstr "Couldn't add the passkey. Try again."
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося додати людей."
 msgstr "Could not add the people."
@@ -3581,6 +3695,10 @@ msgstr "Could not load the signing library."
 #: src/shared/api/loadErrors.ts
 msgid "Не вдалося завантажити дані. Спробуйте ще раз."
 msgstr "Could not load the data. Try again."
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Не вдалося завантажити ключі доступу."
+msgstr "Couldn't load the passkeys."
 
 #: src/shared/signing/client.ts
 msgid "Не вдалося завантажити модуль підпису: кабінет міг оновитися. Перезавантажте сторінку."
@@ -3760,6 +3878,10 @@ msgstr "The organization could not be created"
 #: src/shared/signing/SignatureReport.tsx
 msgid "Не вдалося створити протокол."
 msgstr "Could not create the report."
+
+#: src/features/auth/pages/LoginPage.tsx
+msgid "Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть із паролем."
+msgstr "Couldn't sign in with the passkey. Try again or sign in with your password."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Не визначено"
@@ -4070,6 +4192,10 @@ msgstr "The new photo replaces the current one everywhere in the cabinet."
 #: src/features/home/pages/HomePage.tsx
 msgid "Новий документ"
 msgstr "New document"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Новий ключ доступу"
+msgstr "New passkey"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Новий код надіслано."
@@ -4827,8 +4953,8 @@ msgid "Пароль скинуто. Користувач отримає лист
 msgstr "The password has been reset. The user will get an email with instructions."
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
-msgstr "Password, two-factor authentication, recovery codes and sign-ins on other devices."
+msgid "Пароль, двофакторна автентифікація, ключі доступу, резервні коди та входи на інших пристроях."
+msgstr "Password, two-factor authentication, passkeys, recovery codes and sign-ins on other devices."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Перевірені файли:"
@@ -4999,8 +5125,8 @@ msgid "ПІБ, електронну пошту та посади змінює а
 msgstr "Your name, email and positions are changed by the administrator of your organization or the HR department."
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Під час наступного входу користувач прив'яже новий."
-msgstr "The user links a new one at the next sign-in."
+msgid "Під час наступного входу користувач прив'яже новий. Ключі доступу буде видалено."
+msgstr "The user links a new one at the next sign-in. The passkeys are removed."
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підзаголовок"
@@ -5453,6 +5579,14 @@ msgstr "Align right"
 msgid "По центру"
 msgstr "Align center"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Повернути документ з архіву?"
+msgstr "Restore the document from the archive?"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Повернути з архіву"
+msgstr "Restore from the archive"
+
 #: src/features/auth/pages/ChangePasswordPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
 msgid "Повернутися"
@@ -5774,8 +5908,8 @@ msgid "Поточний пароль"
 msgstr "Current password"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
-msgstr "The current password stops working and all sessions end. The user gets an email and sets a new password through the activation; the authenticator stays."
+msgid "Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію. Автентифікатор залишиться, ключі доступу буде видалено."
+msgstr "The current password stops working and all sessions end. The user gets an email and sets a new password through the activation. The authenticator stays, the passkeys are removed."
 
 #. placeholder {0}: formatFileSize(existing.file.size)
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -6465,6 +6599,10 @@ msgstr "Sessions ended"
 msgid "Сесії завершено."
 msgstr "Sessions signed out."
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Синхронізується"
+msgstr "Synced"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Система"
 msgstr "System"
@@ -6602,6 +6740,10 @@ msgstr "Read the key first."
 msgid "Спробуйте змінити параметри пошуку або фільтри."
 msgstr "Try changing your search or filters."
 
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів»."
+msgstr "Try changing the search or the filters. The document may also be on the “Archive” tab."
+
 #: src/features/news/pages/NewsPage.tsx
 msgid "Спробуйте іншу категорію або пошуковий запит."
 msgstr "Try another category or search query."
@@ -6651,6 +6793,11 @@ msgstr "The old ones stop working."
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Статус"
 msgstr "Status"
+
+#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Статус до архіву"
+msgstr "Status before the archive"
 
 #: src/features/notifications/lib/display.ts
 msgid "Статус звернення змінено"
@@ -7021,6 +7168,10 @@ msgid "Тут будуть документи, до маршруту яких В
 msgstr "Documents whose route includes you will appear here."
 
 #: src/features/documents/pages/DocumentsPage.tsx
+msgid "Тут будуть документи, переміщені в архів. В інших вкладках їх немає."
+msgstr "Documents moved to the archive appear here. The other tabs don't show them."
+
+#: src/features/documents/pages/DocumentsPage.tsx
 msgid "Тут будуть документи, які Ви підписали."
 msgstr "Documents you have signed will appear here."
 
@@ -7122,6 +7273,14 @@ msgstr "Sign in"
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Увійти в інший обліковий запис"
 msgstr "Sign in to another account"
+
+#: src/features/auth/pages/LoginPage.tsx
+msgid "Увійти з ключем доступу"
+msgstr "Sign in with a passkey"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Увійти з ним більше не вдасться. Якщо пристрій загублено, завершіть також входи на інших пристроях."
+msgstr "It will no longer sign you in. If the device is lost, also sign out on other devices."
 
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Увійти за кодом з автентифікатора"
@@ -7470,6 +7629,10 @@ msgstr "Who changed what and when: permissions, accounts, documents."
 msgid "Це зовнішній підпис: додайте також файл, який було підписано."
 msgstr "This is a detached signature: also add the file that was signed."
 
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Це найбільша кількість ключів. Щоб додати новий, видаліть непотрібний."
+msgstr "That's the most passkeys you can have. To add a new one, remove one you don't need."
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Це організація"
 msgstr "This is an organization"
@@ -7477,6 +7640,10 @@ msgstr "This is an organization"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи»."
 msgstr "This is the original without signatures. Download the signed files in the “Signatures” section."
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Цей браузер не підтримує ключі доступу. Додайте ключ в іншому браузері або оновіть цей."
+msgstr "This browser doesn't support passkeys. Add one in another browser or update this one."
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти."

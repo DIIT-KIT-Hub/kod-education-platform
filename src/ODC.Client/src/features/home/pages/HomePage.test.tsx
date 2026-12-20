@@ -28,6 +28,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     title: "Наказ про відпустки",
                     kind: "Order",
                     status: "InSigning",
+                    archivedFrom: null,
                     authorName: "Коваленко Марія",
                     unitName: "Відділ кадрів",
                     createdAt: "2026-11-01T09:00:00Z",

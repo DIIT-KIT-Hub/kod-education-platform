@@ -117,6 +117,7 @@ internal sealed class GetUserHandler(
             ActivationPausedUntil: user.AwaitsActivation && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
             LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes,
             SecondFactorFailures: user.AccessFailedCount,
+            PasskeyCount: await db.Passkeys.CountAsync(p => p.UserId == user.Id, cancellationToken),
             EmailConfirmed: user.EmailConfirmed,
             TaxNumberConfirmed: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt is not null : null,
             TaxNumberConfirmedAt: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt : null,

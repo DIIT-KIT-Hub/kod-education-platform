@@ -27,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="CombinedSignatureId">The signature whose file holds the document with every signature (the newest one of a
 /// cumulative format), or <see langword="null"/>.</param>
 /// <param name="AnnulledSignatures">The signatures that no longer count because the document changed after them.</param>
+/// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
@@ -46,4 +47,5 @@ public sealed record DocumentDetailsDto(
     IReadOnlyList<DocumentSignatureItemDto> Signatures,
     DocumentActionsDto Actions,
     Guid? CombinedSignatureId,
-    IReadOnlyList<AnnulledSignatureItemDto> AnnulledSignatures);
+    IReadOnlyList<AnnulledSignatureItemDto> AnnulledSignatures,
+    DocumentStatus? ArchivedFrom);

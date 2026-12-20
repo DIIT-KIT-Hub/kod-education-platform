@@ -1,4 +1,6 @@
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -113,6 +115,35 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.Equal("Автор Анна", item.AuthorName);
         Assert.Equal(0, item.SignedCount);
         Assert.Equal(1, item.SignersCount);
+    }
+
+    [Fact]
+    public async Task Archived_documents_are_listed_in_the_archive_alone_for_whoever_sees_them()
+    {
+        var kept = await CreateAsync(submit: true, signers: [World.SignerA]);
+        var archived = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await SignAsync(World.SignerA, kept)).Ok();
+        (await SignAsync(World.SignerA, archived)).Ok();
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(archived, DocumentStatus.Archived))).IsSuccess);
+        var signer = World.As(World.SignerA);
+        var author = World.As(World.AuthorA);
+
+        Assert.Equal([kept], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored }));
+        Assert.Equal([kept], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.Involved }));
+        Assert.Equal([kept], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.SignedByMe }));
+        Assert.Equal([kept], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Accessible }));
+        Assert.Equal([archived], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Archive }));
+        Assert.Equal([archived], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.Archive }));
+        Assert.Empty(await IdsAsync(World.As(World.ReaderA), new ListDocumentsQuery { Scope = DocumentScope.Archive }));
+        Assert.Equal(DocumentStatus.Signed, (await author.SendAsync(new ListDocumentsQuery { Scope = DocumentScope.Archive })).Ok().Items.Single().ArchivedFrom);
+
+        // The home page counts every signature of the month, and its list holds as many.
+        Assert.Equal(2, (await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.SignedByMe, SignedThisMonth = true })).Count);
+        Assert.Equal(2, (await signer.SendAsync(new GetDashboardQuery())).SignedThisMonth);
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new RestoreDocumentCommand(archived))).IsSuccess);
+        Assert.Empty(await IdsAsync(World.As(World.AuthorA), new ListDocumentsQuery { Scope = DocumentScope.Archive }));
+        Assert.Equal(2, (await IdsAsync(World.As(World.AuthorA), new ListDocumentsQuery { Scope = DocumentScope.Authored })).Count);
     }
 
     [Fact]

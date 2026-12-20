@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -197,6 +198,21 @@ internal sealed class DocumentsController : ApiControllerBase
         IRequestHandler<ChangeDocumentStatusCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ChangeDocumentStatusCommand(id, status.Status!.Value), cancellationToken)).ToNoContent();
+
+    /// <summary>
+    /// Takes a document back from the archive into the state it was archived in.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 on success.</returns>
+    [HttpPost("{id:guid}/restore")]
+    [RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage)]
+    public async Task<Results<NoContent, ProblemHttpResult>> RestoreDocumentAsync(
+        Guid id,
+        IRequestHandler<RestoreDocumentCommand, Result> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new RestoreDocumentCommand(id), cancellationToken)).ToNoContent();
 
     /// <summary>
     /// Deletes a document without signatures.

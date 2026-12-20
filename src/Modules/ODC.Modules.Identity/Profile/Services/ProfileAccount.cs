@@ -6,6 +6,8 @@ using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Profile.Services;
 
@@ -26,6 +28,13 @@ internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUse
     /// the signing slices name the profile in their refusal only to those who may (<c>SignerTaxNumbers</c>).
     /// </summary>
     public bool CanEditTaxNumber => currentUser.Has(Permissions.Administration.AllOrganizations);
+
+    /// <summary>
+    /// The refusal of one passkey too many.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error TooManyPasskeys()
+        => Error.Conflict(Texts.T("Можна мати не більше {0} ключів доступу. Видаліть непотрібний.", Passkey.MaxPerAccount));
 
     /// <summary>
     /// Re-issues the token cookies of this browser after a change the access token carries (name, e-mail, photo,

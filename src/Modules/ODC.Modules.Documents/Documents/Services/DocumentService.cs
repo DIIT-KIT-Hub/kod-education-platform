@@ -216,4 +216,40 @@ internal sealed class DocumentService(
             return Result.Success();
         });
     }
+
+    /// <summary>
+    /// Loads a document as its author or a document manager (<see cref="MayManage"/>), moves it to the archive or back
+    /// and saves it.
+    /// </summary>
+    /// <param name="id">The document identifier.</param>
+    /// <param name="mutation">The transition.</param>
+    /// <param name="auditAction">The audit action code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    public async Task<Result> UpdateAsManagerAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is null)
+        {
+            return Error.Unauthorized();
+        }
+
+        var document = await db.Documents.Include(static d => d.AnnulledSignatures).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (document is null || !await IsVisibleAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        if (!MayManage(document))
+        {
+            return Error.Forbidden();
+        }
+
+        return await DomainErrors.RunGuardedAsync(async () =>
+        {
+            mutation(document);
+            audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        });
+    }
 }
