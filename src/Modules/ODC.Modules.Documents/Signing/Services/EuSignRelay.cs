@@ -48,11 +48,6 @@ internal static partial class EuSignRelay
     public const string HttpClientName = "eusign";
 
     /// <summary>
-    /// The rate limiting policy.
-    /// </summary>
-    public const string RateLimitPolicy = "eusign-proxy";
-
-    /// <summary>
     /// The content type of Base64 payloads.
     /// </summary>
     private const string Base64ContentType = "X-user/base64-data";

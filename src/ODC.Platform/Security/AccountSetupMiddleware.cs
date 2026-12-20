@@ -1,3 +1,4 @@
+using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Security;
@@ -12,7 +13,7 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
     /// <summary>
     /// API paths that stay available during the setup: authentication (context, language, sign-out) and the photo upload.
     /// </summary>
-    private static readonly PathString[] AllowedPaths = [new("/api/v1/auth"), new("/api/v1/profile/photo")];
+    private static readonly PathString[] AllowedPaths = [new(ApiRoutes.Root + "/auth"), new(ApiRoutes.Root + "/profile/photo")];
 
     /// <summary>
     /// Processes the request.

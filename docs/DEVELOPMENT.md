@@ -7,7 +7,7 @@
 
 Потрібно: **.NET SDK 11.0.101+** (`global.json`, рантайм 11.0.1 або новіший), **PostgreSQL 16+** (як у продакшні: ролі баз організацій і `CREATEROLE` без суперкористувача поводяться за правилами 16+; CI працює на 18; розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
 
-На Linux бібліотека ІІТ (перевірка підписів ДСТУ) шукає свої модулі в теці з `LD_LIBRARY_PATH`, як у CI і в продакшні (`docs/DEPLOYMENT.md`): для запуску й тестів задайте `LD_LIBRARY_PATH=$PWD/src/ODC.Web/bin/<конфігурація>/net11.0/iit` (для тестів — `tests/ODC.UnitTests/bin/<конфігурація>/net11.0/iit` чи `tests/ODC.IntegrationTests/…`). На Windows змінна не потрібна.
+На Linux бібліотека ІІТ (перевірка підписів ДСТУ) шукає свої модулі в теці з `LD_LIBRARY_PATH`, як у CI і в продакшні (`docs/DEPLOYMENT.md`): для запуску й тестів задайте `LD_LIBRARY_PATH=$PWD/src/ODC.Web/bin/<конфігурація>/net11.0/iit` (для тестів — тека `iit` у виводі тестового проєкту: `tests/Modules/ODC.Modules.Documents.UnitTests/bin/<конфігурація>/net11.0/iit`, `tests/ODC.IntegrationTests/…`). На Windows змінна не потрібна.
 
 1. Створіть облікові записи PostgreSQL **так само, як на проді** — команди SQL і те, хто створює майстер-базу, у
    [DEPLOYMENT.md](DEPLOYMENT.md) («Облікові записи PostgreSQL»): локальний кабінет працює з тими самими ролями й
@@ -45,7 +45,7 @@
 
 Інші команди клієнта: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format`, `pnpm i18n:extract` (оновити каталоги перекладів), `pnpm api:types` (перегенерувати типи API із запущеного сервера).
 
-Міграції (інструмент встановлено локально в репозиторії; окремий набір для майстер-бази і для баз організацій, базу оновлює сам застосунок — `dotnet ef database update` не потрібен). Історію зведено в одну `InitialCreate` для кожного набору (19 грудня 2026; нові міграції додаються після неї): базу, створену раніше, не мігрувати — видаліть майстер-базу, бази `<майстер>_org_*` і їхні ролі, і запуск створить нові (або перенесіть за `docs/DEPLOYMENT.md`, «Бази, створені до зведення»). Нову міграцію допишіть у `tests/ODC.UnitTests/Architecture/MigrationList.txt` (`ODC_UPDATE_MIGRATION_LIST=1`, `MigrationListTests`); випущену не видаляйте й не перейменовуйте — CI перевіряє, що список базової гілки лишається початком нового, а навмисне зведення пропускає лише із записом у [migration-squashes.md](migration-squashes.md).
+Міграції (інструмент встановлено локально в репозиторії; окремий набір для майстер-бази і для баз організацій, базу оновлює сам застосунок — `dotnet ef database update` не потрібен). Історію зведено в одну `InitialCreate` для кожного набору (19 грудня 2026; нові міграції додаються після неї): базу, створену раніше, не мігрувати — видаліть майстер-базу, бази `<майстер>_org_*` і їхні ролі, і запуск створить нові (або перенесіть за `docs/DEPLOYMENT.md`, «Бази, створені до зведення»). Нову міграцію допишіть у `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt` (`ODC_UPDATE_MIGRATION_LIST=1`, `MigrationListTests`); випущену не видаляйте й не перейменовуйте — CI перевіряє, що список базової гілки лишається початком нового, а навмисне зведення пропускає лише із записом у [migration-squashes.md](migration-squashes.md).
 
 ```bash
 dotnet tool restore
@@ -57,15 +57,17 @@ dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbCo
 
 ```bash
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
-dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
-dotnet test tests/ODC.UnitTests -c Release --no-build          # кілька хвилин
+dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true
+dotnet test --solution tests/UnitTests.slnf -c Release --no-build --max-parallel-test-modules 1   # усі, крім інтеграційних; кілька хвилин
+dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Release --no-build                        # один проєкт
 dotnet test tests/ODC.IntegrationTests -c Release --no-build   # кілька хвилин
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
 cd src/ODC.Client && pnpm e2e                        # Playwright: сценарії у браузері, ~15 хв
 ```
 
-- **Конфігурація `Lead`** у командах цих документів (`-c Lead`) — власна конфігурація розробки, окрема від `Debug`: запущений із Visual Studio чи `dotnet run` застосунок блокує `bin/Debug`, а `Lead` збирається поруч, у `bin/Lead`. Ніде в проєктах її не оголошено: MSBuild приймає будь-яку назву, а невідома збирається з типовими параметрами (без оптимізацій), тож замість `Lead` підійде будь-яка своя. CI збирає й тестує `Release`.
+- **Тестові проєкти** повторюють проєкти сервера: `ODC.Platform.UnitTests`, `ODC.Web.UnitTests` і по одному на модуль (`tests/Modules/ODC.Modules.<Модуль>.UnitTests`); `ODC.ArchitectureTests` — правила всього сервера (межі модулів, теки, міграції, переклади, таблиця API), `ODC.IntegrationTests` — увесь застосунок через HTTP, `ODC.Testing` — спільні помічники без тестів. Перелік для запуску й CI — `tests/UnitTests.slnf`, опис — `tests/CLAUDE.md`.
+- **Конфігурація `Lead`** у командах цих документів (`-c Lead`) — власна конфігурація розробки, окрема від `Debug`: запущений із Visual Studio чи `dotnet run` застосунок блокує `bin/Debug`, а `Lead` збирається поруч, у `bin/Lead`. Її названо лише в `OrganizationalDocumentsCabinet.slnx`, щоб збирати нею рішення й `tests/UnitTests.slnf`; у проєктах її не оголошено, тож вона збирається з типовими параметрами (без оптимізацій). CI збирає й тестує `Release`.
 - Усі тести, що працюють з базою, юніт і інтеграційні, працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести працюють лише у власних базах, тож дані розробника не зачіпаються: інтеграційні створюють `odc_it_*` і видаляють їх після себе, юніт-тести тримають між запусками пул баз `odc_tests_<n>` (`_org`) і перебудовують їх лише після зміни моделей (прибрати — видалити бази `odc_tests_*`). Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
 - Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
 - Наскрізні тести (`src/ODC.Client/e2e`) працюють із власною базою `<master>_e2e`, ключами, поштою й файлами в `e2e/.state`; `--fresh` починає з нуля (опис — `src/ODC.Client/CLAUDE.md`).
@@ -96,4 +98,4 @@ cd src/ODC.Client && pnpm e2e                        # Playwright: сценар�
 - Сучасний C#: file-scoped namespaces, primary constructors, `field`, extension blocks, collection expressions, `_camelCase` для приватних полів, без `this.`.
 - Імена (перевіряє `NamingConventionTests`): `…Command` / `…Query` / `…Handler` у теці свого сценарію, `…Controller` у теці `Controllers` функції, `…Dto` для кожного типу, який читає чи пише API, `Async` у кінці кожного асинхронного методу, методи сервісів — дієсловом (Get, List, Create, Add, Update, Save, Delete…).
 - Тексти інтерфейсу пишуться українською в `T(…)` з англійським перекладом у `Localization/en`; код і документація англійською.
-- Робочі нотатки для розробників і AI-асистентів: кореневий `CLAUDE.md` (загальна картина, команди, безпека) і `CLAUDE.md` у кожному проєкті (`src/ODC.*`, `tests/ODC.UnitTests`) з його структурою, правилами та підводними каменями.
+- Робочі нотатки для розробників і AI-асистентів: кореневий `CLAUDE.md` (загальна картина, команди, безпека) і `CLAUDE.md` у кожному проєкті (`src/ODC.*`, `tests/…`; спільне для тестів — `tests/CLAUDE.md`) з його структурою, правилами та підводними каменями.

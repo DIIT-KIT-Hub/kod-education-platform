@@ -50,8 +50,8 @@ table it did not compute itself. `IitManifestTests` fails
 when the manifest and the files differ.
 
 A new release: replace both folders with the new archive's modules (without the drivers of hardware keys; keep the empty `ospus.ini`), update the release and
-hash above and the archive in `provenance.json` (below), rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/ODC.UnitTests -c Lead --no-build --
---filter-class ODC.UnitTests.Modules.Documents.IitManifestTests`, then build again so the server, the client and
+hash above and the archive in `provenance.json` (below), rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build --
+--filter-class ODC.Modules.Documents.UnitTests.Signing.IitManifestTests`, then build again so the server, the client and
 `tools/SampleSigner` embed it), review the diff of `manifest.json` (git shows it as text: `.gitattributes`) and sign a test document with a real key: its card must say «Перевірено
 сервером». A new browser library is the same: replace `wwwroot/lib/eusign`, rewrite the manifest, rebuild the client.
 
@@ -118,12 +118,12 @@ entries of `CAs.json` that are not are left out and logged) whose every address,
 taxpayer number, the IIT library with the bundled trust list). It is skipped until the sample exists. To make it once,
 with a qualified key of a provider on the trust list (a person's key whose certificate carries a РНОКПП):
 
-1. Sign `tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt` as it is (do not open and save it: the bytes
+1. Sign `tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/dstu-sample.txt` as it is (do not open and save it: the bytes
    must not change) with the cabinet's file signing tool (or «ІІТ Користувач ЦСК»): format CAdES, detached signature,
    level B-B or B-T, the key's ДСТУ 4145 signing key.
 2. Save the signature next to it as `dstu-sample.txt.p7s`. Any other document works too: save it there as
    `dstu-sample.<extension>` and its signature as `dstu-sample.<extension>.p7s` (the test takes the first such pair).
-3. Run `dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Modules.Documents.DstuSampleTests`:
+3. Run `dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build -- --filter-class ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests`:
    it must pass, not skip.
 
 The signature carries the signer's certificate — the name and the РНОКПП — so git ignores `Fixtures/signed/`

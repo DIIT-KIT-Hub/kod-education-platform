@@ -30,12 +30,6 @@ namespace ODC.Modules.Identity.Profile.Controllers;
 internal sealed class ProfileController : ApiControllerBase
 {
     /// <summary>
-    /// The rate limit of asking for a confirmation code: one person asks at most
-    /// <see cref="RateLimitOptions.EmailConfirmations"/> codes an hour, since every one is an e-mail.
-    /// </summary>
-    public const string EmailConfirmationsPolicy = "email-confirmations";
-
-    /// <summary>
     /// Gets the profile.
     /// </summary>
     /// <param name="handler">The handler.</param>
@@ -110,7 +104,7 @@ internal sealed class ProfileController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifier of the new photo (its URL is <c>/media/{id}</c>).</returns>
     [HttpPut("photo")]
-    [RequestSizeLimit(FileRules.MaxImageSize + (64 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Image)]
     public async Task<Results<Ok<Guid>, ProblemHttpResult>> SetProfilePhotoAsync(
         IFormFile? file,
         [FromForm] PhotoCropFormDto? crop,
@@ -146,7 +140,7 @@ internal sealed class ProfileController : ApiControllerBase
     /// e-mail.
     /// </returns>
     [HttpPost("email/code")]
-    [EnableRateLimiting(EmailConfirmationsPolicy)]
+    [EnableRateLimiting(RateLimitPolicies.EmailConfirmations)]
     public async Task<Results<Ok<EmailConfirmationDto>, ProblemHttpResult>> SendEmailConfirmationAsync(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SendEmailConfirmationRequestDto? body,
         IRequestHandler<SendEmailConfirmationCommand, Result<EmailConfirmationDto>> handler,

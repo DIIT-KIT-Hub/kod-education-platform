@@ -3,7 +3,7 @@ using System.Reflection;
 namespace ODC.Platform.Modules;
 
 /// <summary>
-/// The modules the host composed (set once at startup by <c>AddApplication</c>, and by the tests' module initializer):
+/// The modules the host composed (set once at startup by <c>AddApplication</c>, and by the tests' <c>TestEnvironment</c>):
 /// the platform finds their entities, handlers, controllers, integration events and translations through it without
 /// referencing any module.
 /// </summary>
@@ -23,7 +23,7 @@ public static class ModuleCatalog
     /// Gets the modules.
     /// </summary>
     public static IReadOnlyList<IModule> All => _modules
-        ?? throw new InvalidOperationException("ModuleCatalog.Use was not called: the platform does not know the modules (the host calls it in Program, before AddApplication; the tests in their module initializer).");
+        ?? throw new InvalidOperationException("ModuleCatalog.Use was not called: the platform does not know the modules (the host calls it in Program, before AddApplication; the tests in TestEnvironment).");
 
     /// <summary>
     /// Gets the platform's assembly and those of the modules.

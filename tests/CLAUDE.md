@@ -1,0 +1,113 @@
+# CLAUDE.md — tests
+
+xUnit v3 on Microsoft Testing Platform. A test project per project of the server, so a test is found by the code it
+tests; what every project shares is below, what each one tests is in its own `CLAUDE.md`.
+
+| Project | What it tests |
+| --- | --- |
+| `ODC.ArchitectureTests` | the rules of the whole server: modules and layers, folders, names, tenancy, API contracts and their table, migrations, translations, licenses |
+| `ODC.Platform.UnitTests` | `ODC.Platform` and the shared kernel |
+| `ODC.Web.UnitTests` | the host, and what only the assembled cabinet shows |
+| `Modules/ODC.Modules.<Module>.UnitTests` | a module: its slices through the real pipeline, its domain rules and services |
+| `ODC.IntegrationTests` | the whole cabinet over HTTP; one project, since every test runs the one host with all its modules |
+| `ODC.Testing` | no tests: the support the others share |
+
+```bash
+# Every project but the integration tests (UnitTests.slnf), one after another: each run takes the memory of a server.
+dotnet build tests/UnitTests.slnf -c Lead -v q -nologo -p:SkipClientBuild=true
+dotnet test --solution tests/UnitTests.slnf -c Lead --no-build --max-parallel-test-modules 1
+# One project, and one class of it (the full name; a bare class name runs nothing):
+dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
+dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build -- --filter-class ODC.Platform.UnitTests.Infrastructure.Email.EmailTests
+# Coverage (Microsoft.Testing.Extensions.CodeCoverage):
+dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build -- --coverage --coverage-output-format cobertura
+```
+
+The first run on a server also builds the test databases. A build that fails keeps the old DLL, and `dotnet test
+--no-build` then quietly runs the old tests: check the build output for `error` (analyzer ids such as `xUnit2017` are
+lower-case and easy to miss in a filtered log).
+
+## Layout
+
+- A test lives in the project of what it tests, in the folder of its feature; a namespace is the assembly and its folders,
+  and a folder holds test files or folders, never both, the project's root none (`FolderLayoutTests`). A test that needs
+  two modules or the whole host belongs to `ODC.Web.UnitTests`.
+- `TestProject.props` is what every test project imports: the executable, xUnit, the reports CI reads, `ODC.Testing` with its
+  namespaces, the run's environment (`TestEnvironment`: Ukrainian and the modules' catalog, set before the tests are
+  discovered), the pool of databases (`PostgresServer`, an assembly fixture) and only this system's native libraries.
+- `src/TestAssemblies.props` lists the assemblies that see the server's internals. A new test project: import
+  `TestProject.props`, add it there, to the solution and to `UnitTests.slnf` (CI runs what the filter lists:
+  `TestProjectTests`).
+- A helper only one project uses lives in that project's `Support/`; one that two need moves to `ODC.Testing`. A collection
+  definition must be in the assembly whose tests use it.
+
+## Support (`ODC.Testing`)
+
+`Cabinet/` (a cabinet with people), `Databases/`, `Server/` (the server's assemblies and pipeline) and `Tools/`:
+`TwoOrganizations`: two organizations as in production — `Master` with accounts, roles and unit types, `Db` with A
+(nested subsidiary S) and B and their members; `MemberSync` copies account changes into `Db` (save `Db` before
+`Master` when both are new; change accounts and roles through `Master`). `As(user)` builds a real container
+(`AddApplication()` + fakes), so `SendAsync(new XCommand(…))` runs the whole pipeline: decorators, permission checks
+and domain events. Unlike production, both organizations share `Db`: the request works in organization A
+(`OrganizationContext`), `FakeProvisioning` adds a top-level unit for a new organization, `ResolvedPermissions`
+answers `IAccountPermissions` from `Db` and `SingleOrganization` runs the work across organizations once on `Db`. Also
+`SqlRecorder` (an EF Core interceptor: the text and transaction isolation of every command a context ran — `new
+DbContextOptionsBuilder<…>(options).AddInterceptors(recorder)` — so a test shows the SQL and counts what a query
+reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `RecordingAudit`, `ResultAssertions`,
+`PostgresServer` / `PostgresDatabase` (below), `Required`, `TemporaryFolder`, `RealPipeline` (the real
+`UseWebPipeline` in Development with a client folder), `ServerAssemblies` (every server assembly and source folder:
+every scan uses it) and `TestTaxNumbers` (valid, unique taxpayer numbers: every person of `TwoOrganizations` has one,
+since nobody signs without it).
+
+## PostgreSQL tests
+
+- Every test that touches a database runs on PostgreSQL. `PostgresDatabase` is a class fixture
+  (`IClassFixture<PostgresDatabase>`; `MasterOptions`, `OrganizationOptions`, `UseMaster(builder)` for `AddDbContext`):
+  it rents a slot of the pool of `PostgresServer` (an assembly fixture) for the class, so classes run in parallel, each
+  on its own pair `odc_tests_<n>` + `odc_tests_<n>_org`; each test empties the tables of both (`Reset()`: `DELETE` in
+  dependants-first order, much faster than `TRUNCATE`).
+- The slots stay on the server between runs (creating and dropping databases is slow and serialized by the server): a
+  slot is built again (`EnsureCreated`) only when the models changed — the hash of their creation scripts is the comment
+  of the master database. A run holds a session advisory lock per slot, so two runs on one server never share one. To
+  remove them, drop the `odc_tests_*` databases.
+- The server comes from `ODC_TEST_DATABASE` (a connection string, for CI) or the user secrets of ODC.Web
+  (`ConnectionStrings:Administration`, the account with `CREATEDB` and `CREATEROLE` like CI's, else
+  `ConnectionStrings:Database`: `PostgresServer.FromUserSecrets`); only the database names are replaced, so the
+  developer's data is never touched.
+  Without either the tests are skipped. `synchronous_commit=off` keeps them fast (~2 s per test). Each slot's pool
+  holds at most 25 connections and waits up to 60 s for one: classes run one per processor and a test races up to 80
+  requests, and the whole run must stay under the server's `max_connections` (100 by default; on Windows the server
+  starts a process per connection, so opening many at once is slow).
+- `SignatureSampleTests` and `DstuSampleTests` never ask for a certificate's status (`CheckRevocation = false`): a sample
+  is checked at the moment it was signed, and no test depends on a provider's OCSP server.
+- A slice test: `database.Reset()` and `new TwoOrganizations(database.MasterOptions, database.OrganizationOptions)` in
+  the constructor. EF Core InMemory is left only where no query is under test: the Data Protection key ring of
+  `FileStorageTests` and `PlatformKeyTests` and the organizations' databases of the work across organizations in `ResilienceTests` (one per
+  organization, one of them down) — it ignores transactions, unique indexes, `xmin`, `ExecuteDelete`, raw SQL and runs
+  queries PostgreSQL cannot translate.
+- On the build server (`CI=true`) a missing server fails the test instead of skipping it (`Required.SkipWhen`); the real
+  signature samples fail instead of skipping when `ODC_SIGNING_SAMPLES` names their kind
+  (`Required.SkipWithoutSigningSamples`: CI sets it after unpacking them).
+- Time: `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) instead of hand-written clocks.
+
+## Helpers
+
+- `TwoOrganizations.As(user, configure)`: `Get<T>()` resolves a service of that container; the `configure` hook replaces services, e.g. `ScriptedIdentity.Register`
+  (records calls like `"ResetAuthenticator a@b"`, `BeforeSave` to change the account right before its save, `Outcome` to fail them, `ValidCode` "123456") and
+  `RecordingAudit.Register` (`Entries`, `Actions()`). `Written` holds what the fake spreadsheet wrote last.
+- `As(user)` resolves the user's permissions with `Task.Run` around a synchronous wait: xUnit's synchronization
+  context deadlocks a plain `.GetResult()` on EF Core async calls.
+- `Eventually.UntilAsync(condition, timeout, "what is awaited")` / `GetAsync(probe, …)` wait for background work (a
+  hosted service, a queue) with growing pauses and fail with the description; never a bare `Task.Delay`.
+- Fire-and-forget senders (`LiveChatEvents`, …) complete synchronously with fake clients that return completed tasks,
+  so a test can assert right after the call.
+
+## Rules
+
+- Tests run in `uk-UA` (`TestEnvironment`); assert Ukrainian messages or switch the culture explicitly.
+- Pass `TestContext.Current.CancellationToken` to every method that takes a token (analyzer xUnit1051 is an error).
+- StyleCop applies here too: document classes and helpers (test methods themselves need no XML docs); member order
+  (SA1201/SA1202/SA1204: fields, properties, public test methods, then private static and private helpers).
+- When an entity passed in from one scope is changed in another, load it again in that scope (EF tracking conflicts).
+- A handler with a new dependency: register it (or a fake) in `TwoOrganizations.As(...)`; the container fails to resolve
+  the handler otherwise.

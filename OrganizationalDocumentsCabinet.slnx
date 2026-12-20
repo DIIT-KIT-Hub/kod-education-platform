@@ -1,4 +1,9 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Lead" />
+    <BuildType Name="Release" />
+  </Configurations>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
@@ -10,6 +15,7 @@
   </Folder>
   <Folder Name="/src/">
     <File Path="src/ODC.Server.props" />
+    <File Path="src/TestAssemblies.props" />
     <Project Path="src/ODC.SharedKernel/ODC.SharedKernel.csproj" />
     <Project Path="src/ODC.Platform/ODC.Platform.csproj" />
     <Project Path="src/ODC.Web/ODC.Web.csproj" />
@@ -29,7 +35,21 @@
     <Project Path="src/Modules/ODC.Modules.Notifications.Contracts/ODC.Modules.Notifications.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <File Path="tests/CLAUDE.md" />
+    <File Path="tests/TestProject.props" />
+    <File Path="tests/UnitTests.slnf" />
+    <Project Path="tests/ODC.ArchitectureTests/ODC.ArchitectureTests.csproj" />
     <Project Path="tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj" />
-    <Project Path="tests/ODC.UnitTests/ODC.UnitTests.csproj" />
+    <Project Path="tests/ODC.Platform.UnitTests/ODC.Platform.UnitTests.csproj" />
+    <Project Path="tests/ODC.Testing/ODC.Testing.csproj" />
+    <Project Path="tests/ODC.Web.UnitTests/ODC.Web.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/">
+    <Project Path="tests/Modules/ODC.Modules.Communication.UnitTests/ODC.Modules.Communication.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.Documents.UnitTests/ODC.Modules.Documents.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.Identity.UnitTests/ODC.Modules.Identity.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.Notifications.UnitTests/ODC.Modules.Notifications.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.Organizations.UnitTests/ODC.Modules.Organizations.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.People.UnitTests/ODC.Modules.People.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -12,7 +12,7 @@ Rules of this project:
 
 - **It knows no module.** No reference to a module project, no module namespace in its code (the compiler sees to it:
   `ModuleArchitectureTests.Every_project_references_only_what_its_layer_may_use`). The host passes the modules to
-  `ModuleCatalog.Use` (the tests' module initializers too) before `AddApplication`; `DataPlacement` takes their entities
+  `ModuleCatalog.Use` (the tests' `TestEnvironment` too) before `AddApplication`; `DataPlacement` takes their entities
   from `IModule.Data`, `ModelRules` applies the configurations of `ModuleCatalog.Assemblies`, the pipeline and the
   controllers are found in the same assemblies, the outbox finds integration events in `ModuleCatalog.WithContracts`.
   Reading the catalog before `Use` throws.
@@ -21,7 +21,9 @@ Rules of this project:
   `PlainNamesConvention`, `RequestMetadata`, `InvariantFormValues` — and its description — `ContractDescriptions`,
   `FormModelsConvention` —; `MapApiControllers`: the antiforgery token, U+0000, the contracts' annotations). A request that
   cannot be read answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
-  (`RequestBindingTests`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules.
+  (`RequestBindingTests`). What several controllers share has a place of its own, never a constant of a controller
+  (`ControllerConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
+  `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news and the index of the news of the whole cabinet), `IOrganizationRemoval`
   (Communication: deleting an organization removes its news index and images), `ICertificateTrust` (Documents: the

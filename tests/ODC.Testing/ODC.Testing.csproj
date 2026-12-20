@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The shared support of the tests (tests/CLAUDE.md): the test databases, a cabinet with two organizations, the server's
+       assemblies and its real pipeline, fakes and recorders. It holds no tests; what only one project's tests use lives
+       in the Support folder of that project. -->
+  <Import Project="../../src/TestAssemblies.props" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ODC.Web\ODC.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="ODC.Testing.Cabinet" />
+    <Using Include="ODC.Testing.Databases" />
+    <Using Include="ODC.Testing.Server" />
+    <Using Include="ODC.Testing.Tools" />
+  </ItemGroup>
+
+</Project>

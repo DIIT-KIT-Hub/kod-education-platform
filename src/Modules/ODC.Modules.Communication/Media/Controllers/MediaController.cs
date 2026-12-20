@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,11 +27,6 @@ namespace ODC.Modules.Communication.Media.Controllers;
 internal sealed class MediaController : ApiControllerBase
 {
     /// <summary>
-    /// The caching policy of images (private: they are not public content).
-    /// </summary>
-    private const string CacheControl = "private, max-age=31536000, immutable";
-
-    /// <summary>
     /// Optimizes and stores an image (JPEG, PNG, WebP, AVIF or GIF up to 15 MB): AVIF, at most 1600 px and 100 KB,
     /// plus a thumbnail.
     /// </summary>
@@ -40,7 +36,7 @@ internal sealed class MediaController : ApiControllerBase
     /// <returns>The stored image.</returns>
     [HttpPost]
     [RequirePermission(Permissions.News.Manage)]
-    [RequestSizeLimit(FileRules.MaxImageSize + (64 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Image)]
     public async Task<Results<Ok<MediaDto>, ProblemHttpResult>> UploadNewsImageAsync(
         IFormFile file,
         IRequestHandler<UploadNewsImageCommand, Result<MediaDto>> handler,
@@ -124,8 +120,8 @@ internal sealed class MediaController : ApiControllerBase
             return Results.NotFound();
         }
 
-        Response.Headers.CacheControl = CacheControl;
+        Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
         var tag = new EntityTagHeaderValue($"\"{id:N}{(thumbnail ? "t" : "m")}\"");
-        return Results.Stream(stream, "image/avif", entityTag: tag);
+        return Results.Stream(stream, MediaTypeNames.Image.Avif, entityTag: tag);
     }
 }

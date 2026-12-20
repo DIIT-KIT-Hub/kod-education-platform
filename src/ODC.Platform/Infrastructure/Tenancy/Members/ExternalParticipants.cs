@@ -42,11 +42,6 @@ public sealed class ExternalParticipants(
     OrganizationScopes scopes)
 {
     /// <summary>
-    /// The rate limit policy of the people pickers that reach other organizations (per person).
-    /// </summary>
-    public const string SearchLimit = "people-search";
-
-    /// <summary>
     /// Gets a value indicating whether the person of the request may let people of other organizations in: a member or
     /// a platform administrator (or the server itself). A guest never admits anyone, so a chat or a document a guest
     /// takes part in brings no third person in.

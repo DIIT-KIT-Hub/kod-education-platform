@@ -24,12 +24,6 @@ namespace ODC.Modules.People.Users.Controllers;
 internal sealed class UserImportsController : ApiControllerBase
 {
     /// <summary>
-    /// The rate limit of the import: one person imports (or tries a file) at most <see cref="RateLimitOptions.UserImports"/>
-    /// times an hour (review R2-Q01).
-    /// </summary>
-    public const string RateLimitPolicy = "user-imports";
-
-    /// <summary>
     /// Imports users. Nothing is saved when any row is invalid.
     /// </summary>
     /// <param name="file">The XLSX or CSV file.</param>
@@ -38,8 +32,8 @@ internal sealed class UserImportsController : ApiControllerBase
     /// <param name="dryRun">Whether the file is only validated.</param>
     /// <returns>201 with the report when applied, 200 with the report otherwise.</returns>
     [HttpPost]
-    [EnableRateLimiting(RateLimitPolicy)]
-    [RequestSizeLimit(FileRules.MaxImportSize + (64 * 1024))]
+    [EnableRateLimiting(RateLimitPolicies.UserImports)]
+    [RequestSizeLimit(UploadRequestLimits.Import)]
     public async Task<Results<Created<UserImportReportDto>, Ok<UserImportReportDto>, ProblemHttpResult>> ImportUsersAsync(
         IFormFile file,
         IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>> handler,

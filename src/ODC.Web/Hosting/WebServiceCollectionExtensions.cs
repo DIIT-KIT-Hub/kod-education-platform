@@ -13,7 +13,6 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
-using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -181,8 +180,8 @@ internal static class WebServiceCollectionExtensions
 
                     // Requests that verify passwords or codes: the authentication API and the profile security actions.
                     if (HttpMethods.IsPost(context.Request.Method)
-                        && (context.Request.Path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase)
-                            || context.Request.Path.StartsWithSegments("/api/v1/profile", StringComparison.OrdinalIgnoreCase)))
+                        && (context.Request.Path.StartsWithSegments(ApiRoutes.Root + "/auth", StringComparison.OrdinalIgnoreCase)
+                            || context.Request.Path.StartsWithSegments(ApiRoutes.Root + "/profile", StringComparison.OrdinalIgnoreCase)))
                     {
                         return RateLimitPartition.GetFixedWindowLimiter($"account:{client}", _ => new FixedWindowRateLimiterOptions
                         {
@@ -206,9 +205,9 @@ internal static class WebServiceCollectionExtensions
                 });
 
                 // The pickers that find people of other organizations: per person, so nobody walks the addresses.
-                options.AddPolicy(ExternalParticipants.SearchLimit, context =>
+                options.AddPolicy(RateLimitPolicies.PeopleSearch, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        $"people-search:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
+                        $"{RateLimitPolicies.PeopleSearch}:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PeopleSearch, Window = TimeSpan.FromMinutes(1) }));
             });
         }

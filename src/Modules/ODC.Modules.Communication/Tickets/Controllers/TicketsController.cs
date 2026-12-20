@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Communication.Tickets.Commands.AssignTicket;
@@ -77,7 +78,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the request.</returns>
     [HttpPost]
-    [RequestSizeLimit(FileRules.MaxChatMessageSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<Created<TicketIdResponseDto>, ProblemHttpResult>> SubmitTicketAsync(
         [FromForm] SubmitTicketFormDto form,
         IFormFileCollection? files,
@@ -88,7 +89,7 @@ internal sealed class TicketsController : ApiControllerBase
             new SubmitTicketCommand(form.Category!.Value, form.Priority!.Value, form.Subject, form.Description, uploads),
             cancellationToken));
         return result.IsSuccess
-            ? TypedResults.Created($"{ApiRoot}/tickets/{result.Value}", new TicketIdResponseDto(result.Value))
+            ? TypedResults.Created($"{ApiRoutes.Root}/tickets/{result.Value}", new TicketIdResponseDto(result.Value))
             : result.Error.ToProblem();
     }
 
@@ -116,7 +117,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
     [HttpPost("{id:guid}/messages")]
-    [RequestSizeLimit(FileRules.MaxChatMessageSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<NoContent, ProblemHttpResult>> CommentOnTicketAsync(
         Guid id,
         [FromForm] TicketMessageFormDto form,
@@ -184,7 +185,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTicketAttachmentAsync(
         Guid id,
         Guid attachmentId,
@@ -201,7 +202,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The thumbnail.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}/thumb")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "image/avif")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Image.Avif)]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTicketAttachmentThumbnailAsync(
         Guid id,
         Guid attachmentId,
@@ -210,7 +211,7 @@ internal sealed class TicketsController : ApiControllerBase
         => OpenAsync(new DownloadTicketAttachmentQuery(id, attachmentId, Thumbnail: true), handler, cancellationToken);
 
     /// <summary>
-    /// Opens the file and sets the cache policy of photos.
+    /// Opens the file and sets the cache policy of photos: an attachment never changes under its identifier.
     /// </summary>
     /// <param name="query">The file.</param>
     /// <param name="handler">The handler.</param>
@@ -222,9 +223,9 @@ internal sealed class TicketsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(query, cancellationToken);
-        if (result.IsSuccess && result.Value.ContentType == "image/avif")
+        if (result.IsSuccess && result.Value.ContentType == MediaTypeNames.Image.Avif)
         {
-            Response.Headers.CacheControl = DownloadTicketAttachmentHandler.PhotoCacheControl;
+            Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
         }
 
         return result.ToFile();

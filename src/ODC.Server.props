@@ -4,6 +4,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <Import Project="TestAssemblies.props" />
   <!-- The banned APIs (src/BannedSymbols*.txt, Microsoft.CodeAnalysis.BannedApiAnalyzers): the tenancy's rules for every
        server project, and what the modules may not know on top of them (the platform's infrastructure does). -->
   <ItemGroup>

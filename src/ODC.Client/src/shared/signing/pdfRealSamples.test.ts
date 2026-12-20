@@ -5,7 +5,7 @@ import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
 
 /**
  * The real PAdES signatures of the IIT library (review R6-N02): the samples `docs/signing-samples.md` describes, made
- * with a qualified key into `tests/ODC.UnitTests/Modules/Documents/Fixtures/signed` (git ignores them; the build server
+ * with a qualified key into `tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signed` (git ignores them; the build server
  * unpacks them from `Fixtures/signing-samples.enc` with `node tools/SigningSamples/archive.mjs unpack`). The browser's
  * reading must take every one as the server does: readable, signed to its end but its long-term data, the signatures
  * and document time-stamps the name says — never «Будову PDF не вдалося перевірити» (`structureUnchecked`).
@@ -15,7 +15,7 @@ import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
  */
 
 /** The folder of the samples (the tests run in the client's folder). */
-const folder = join(process.cwd(), "..", "..", "tests", "ODC.UnitTests", "Modules", "Documents", "Fixtures", "signed");
+const folder = join(process.cwd(), "..", "..", "tests", "Modules", "ODC.Modules.Documents.UnitTests", "Fixtures", "signed");
 
 /** Whether the samples must be there: the build server unpacked them. */
 const required = (process.env.ODC_SIGNING_SAMPLES ?? "")

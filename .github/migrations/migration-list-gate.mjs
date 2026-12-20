@@ -1,6 +1,6 @@
 // The guard of the released migrations on the build server (reviews R5-N02 and R5-V01). MigrationListTests pins the
-// migrations against tests/ODC.UnitTests/Architecture/MigrationList.txt, but a developer may rewrite that file on
-// purpose (ODC_UPDATE_MIGRATION_LIST=rewrite) and the test then passes, and it never sees the content of a migration.
+// migrations against tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt, but a developer may rewrite that
+// file on purpose (ODC_UPDATE_MIGRATION_LIST=rewrite) and the test then passes, and it never sees the content of a migration.
 // This gate judges the transition from the revision a change goes into (the base) to the change (the head):
 //
 //   node .github/migrations/migration-list-gate.mjs <base revision> [<head revision>, HEAD by default]
@@ -44,7 +44,10 @@ import { fileURLToPath } from "node:url";
 import { kindOf, sourceProblems } from "./compiled-sources.mjs";
 
 /** The list, relative to the repository's root. */
-export const listPath = "tests/ODC.UnitTests/Architecture/MigrationList.txt";
+export const listPath = "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt";
+
+/** Where the list was before the tests were split into projects (2026-12-20): a base of before still holds it there. */
+export const formerListPath = "tests/ODC.UnitTests/Architecture/MigrationList.txt";
 
 /** The record of the deliberate squashes. */
 export const recordPath = "docs/migration-squashes.md";
@@ -448,7 +451,7 @@ function main(args) {
         }
     }
 
-    const baseList = fileAt(base, listPath);
+    const baseList = fileAt(base, listPath) ?? fileAt(base, formerListPath);
     if (baseList === null) {
         annotate("notice", `${base} has no ${listPath}: nothing to compare.`);
         return 0;

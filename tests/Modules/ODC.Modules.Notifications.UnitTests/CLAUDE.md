@@ -1,0 +1,16 @@
+# CLAUDE.md — ODC.Modules.Notifications.UnitTests
+
+The tests of the module Notifications. The commands, the PostgreSQL databases, the helpers and the rules every test
+project shares are in `tests/CLAUDE.md`.
+
+```bash
+dotnet build tests/Modules/ODC.Modules.Notifications.UnitTests/ODC.Modules.Notifications.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
+dotnet test tests/Modules/ODC.Modules.Notifications.UnitTests -c Lead --no-build
+```
+
+## What is tested
+
+- notifications: replies, chat messages collected, read and deleted by their recipient, a second delivery of one outbox
+  message notifying nobody twice (two deliveries at the same moment too: the unique index);
+- only members and admitted guests told of an organization (visitors only of replies under news);
+- the retention of read and unread notifications and its settings, its first round at the start (review R4-Q07).

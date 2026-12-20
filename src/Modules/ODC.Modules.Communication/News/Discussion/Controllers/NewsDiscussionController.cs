@@ -58,7 +58,7 @@ internal sealed class NewsDiscussionController : ApiControllerBase
         IRequestHandler<CommentOnNewsCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CommentOnNewsCommand(articleId, comment.ParentId, comment.Body), cancellationToken))
-            .ToCreated(_ => $"{ApiRoot}/news/{articleId}/discussion");
+            .ToCreated(_ => $"{ApiRoutes.Root}/news/{articleId}/discussion");
 
     /// <summary>
     /// Replaces the text of the current user's comment.

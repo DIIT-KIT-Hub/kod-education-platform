@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The unit tests of the module Documents (ODC.Modules.Documents): the documents, the signatures and their fixtures. -->
+  <Import Project="../../TestProject.props" />
+
+  <ItemGroup>
+    <None Include="..\..\..\src\ODC.Web\wwwroot\lib\eusign\data\*" Link="TrustList\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="ODC.Modules.Documents.UnitTests.Support" />
+  </ItemGroup>
+
+</Project>

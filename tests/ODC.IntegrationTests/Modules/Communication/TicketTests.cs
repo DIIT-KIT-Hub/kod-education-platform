@@ -49,4 +49,31 @@ public sealed class TicketTests(OdcApplication app)
         using var list = await fundHead.GetAsync("/api/v1/tickets");
         Assert.Equal(HttpStatusCode.Forbidden, list.StatusCode);
     }
+
+    [Fact]
+    public async Task A_photo_of_a_request_stays_in_the_browsers_own_cache_and_in_no_shared_one()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var submitted = await engineer.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/tickets",
+            [
+                ("Category", nameof(TicketCategory.Access)),
+                ("Priority", nameof(TicketPriority.Normal)),
+                ("Subject", "Знімок екрана"),
+                ("Description", "Додаю знімок екрана."),
+            ],
+            new UploadedFile("files", "screen.png", TestFiles.Png(), "image/png"));
+        var id = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
+
+        var photo = Assert.Single((await engineer.GetAsync<TicketDetailsDto>($"/api/v1/tickets/{id}")).Messages.SelectMany(static m => m.Attachments));
+        Assert.NotNull(photo.ThumbnailUrl);
+        foreach (var address in new[] { photo.Url, photo.ThumbnailUrl })
+        {
+            using var served = await engineer.GetAsync(address);
+            Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+            Assert.Equal("image/avif", served.Content.Headers.ContentType?.MediaType);
+            Assert.True(served.Headers.CacheControl is { Private: true, Public: false, NoStore: false, MaxAge.Days: 365 }, served.Headers.CacheControl?.ToString());
+        }
+    }
 }

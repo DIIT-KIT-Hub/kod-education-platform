@@ -116,7 +116,7 @@ internal sealed class UsersController : ApiControllerBase
     {
         var result = await handler.HandleAsync(new CreateUserCommand(user), cancellationToken);
         return result.IsSuccess
-            ? TypedResults.Created($"{ApiRoot}/users/{result.Value}", new UserIdResponseDto(result.Value))
+            ? TypedResults.Created($"{ApiRoutes.Root}/users/{result.Value}", new UserIdResponseDto(result.Value))
             : result.Error.ToProblem();
     }
 

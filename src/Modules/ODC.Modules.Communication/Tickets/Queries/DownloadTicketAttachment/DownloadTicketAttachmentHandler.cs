@@ -20,11 +20,6 @@ namespace ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
 /// <param name="files">The private file storage.</param>
 internal sealed class DownloadTicketAttachmentHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk, IFileStorage files) : IRequestHandler<DownloadTicketAttachmentQuery, Result<DownloadableFile>>
 {
-    /// <summary>
-    /// The caching policy of photos: an attachment never changes under its identifier.
-    /// </summary>
-    internal const string PhotoCacheControl = "internal, max-age=31536000, immutable";
-
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(DownloadTicketAttachmentQuery request, CancellationToken cancellationToken)
     {

@@ -33,7 +33,7 @@
 
 ## 2. Що підписує інструмент
 
-Файли з `tests/ODC.UnitTests/Modules/Documents/Fixtures/` (не редагуйте їх: підпис покриває саме ці байти):
+Файли з `tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/` (не редагуйте їх: підпис покриває саме ці байти):
 
 - `sample.txt` — CAdES, XAdES detached, ASiC-S, ASiC-E документа (один файл);
 - `sample.txt` разом із `sample-2.txt` — XAdES detached двох файлів і ASiC-E двох файлів (так підписує інструмент
@@ -80,7 +80,7 @@ dotnet run --project tools/SampleSigner
 Потім:
 
 ```powershell
-dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Modules.Documents.SignatureSampleTests
+dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build -- --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests
 ```
 
 ## 4. Назви
@@ -126,7 +126,7 @@ dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTes
 ## 7. Зашифрований архів для CI
 
 Відкриті зразки в git не потрапляють, тож CI отримує їх із зашифрованого архіву
-`tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc` (`tools/SigningSamples/archive.mjs`: AES-256-GCM
+`tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc` (`tools/SigningSamples/archive.mjs`: AES-256-GCM
 стиснутого списку файлів; ключ лише в змінній середовища `SIGNING_SAMPLES_KEY`, ніколи не аргументом). Архів містить
 `signed/*` і зразок ДСТУ (`dstu-sample.*`, крім `dstu-sample.txt`, який git тримає відкрито).
 

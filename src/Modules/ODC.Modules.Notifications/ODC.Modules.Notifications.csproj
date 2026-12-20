@@ -11,9 +11,4 @@
     <ProjectReference Include="..\ODC.Modules.Documents.Contracts\ODC.Modules.Documents.Contracts.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="ODC.UnitTests" />
-    <InternalsVisibleTo Include="ODC.IntegrationTests" />
-  </ItemGroup>
-
 </Project>

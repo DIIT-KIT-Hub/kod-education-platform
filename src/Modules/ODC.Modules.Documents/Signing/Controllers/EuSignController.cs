@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using Microsoft.Net.Http.Headers;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Signing.Controllers;
 
@@ -44,7 +46,7 @@ internal sealed class EuSignController(
     public FileContentHttpResult GetProviders()
     {
         var list = trustList.Current;
-        return Serve(list.Providers, "application/json", list.ProvidersETag, list.UpdatedAt);
+        return Serve(list.Providers, MediaTypeNames.Application.Json, list.ProvidersETag, list.UpdatedAt);
     }
 
     /// <summary>
@@ -64,7 +66,7 @@ internal sealed class EuSignController(
     /// <returns>The provider's answer.</returns>
     [HttpGet("proxy")]
     [HttpPost("proxy")]
-    [EnableRateLimiting(EuSignRelay.RateLimitPolicy)]
+    [EnableRateLimiting(RateLimitPolicies.EuSignProxy)]
     public Task<IResult> RelayAsync() => EuSignRelay.HandleAsync(HttpContext, clientFactory, options, trustList, antiforgery, lane, loggerFactory);
 
     /// <summary>
@@ -77,7 +79,7 @@ internal sealed class EuSignController(
     /// <returns>The result.</returns>
     private FileContentHttpResult Serve(byte[] content, string contentType, string etag, DateTimeOffset lastModified)
     {
-        Response.Headers.CacheControl = "private, no-cache";
+        Response.Headers.CacheControl = CachePolicies.PrivateRevalidated;
         return TypedResults.Bytes(content, contentType, lastModified: lastModified, entityTag: new EntityTagHeaderValue(etag));
     }
 }

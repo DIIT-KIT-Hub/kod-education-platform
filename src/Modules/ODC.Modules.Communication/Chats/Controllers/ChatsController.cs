@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,8 +24,8 @@ using ODC.Modules.Communication.Chats.Queries.ListChats;
 using ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
@@ -61,7 +62,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="term">The search text.</param>
     /// <returns>The people.</returns>
     [HttpGet("people")]
-    [EnableRateLimiting(ExternalParticipants.SearchLimit)]
+    [EnableRateLimiting(RateLimitPolicies.PeopleSearch)]
     public async Task<Ok<IReadOnlyList<UserLookupItemDto>>> SearchChatPeopleAsync(
         IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>> handler,
         CancellationToken cancellationToken,
@@ -99,7 +100,7 @@ internal sealed class ChatsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new CreateGroupChatCommand(group.Title, group.MemberIds), cancellationToken);
-        return result.IsSuccess ? TypedResults.Created($"{ApiRoot}/chats/{result.Value}", new ChatIdResponseDto(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Created($"{ApiRoutes.Root}/chats/{result.Value}", new ChatIdResponseDto(result.Value)) : result.Error.ToProblem();
     }
 
     /// <summary>
@@ -238,7 +239,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message as the members see it.</returns>
     [HttpPost("{id:guid}/messages")]
-    [RequestSizeLimit(FileRules.MaxChatMessageSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<Ok<ChatMessageDto>, ProblemHttpResult>> PostChatMessageAsync(
         Guid id,
         [FromForm] SendChatMessageFormDto form,
@@ -340,7 +341,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadChatAttachmentAsync(
         Guid id,
         Guid attachmentId,
@@ -357,7 +358,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The thumbnail stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}/thumb")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "image/avif")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Image.Avif)]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadChatAttachmentThumbnailAsync(
         Guid id,
         Guid attachmentId,
@@ -378,9 +379,9 @@ internal sealed class ChatsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(query, cancellationToken);
-        if (result.IsSuccess && result.Value.ContentType == "image/avif")
+        if (result.IsSuccess && result.Value.ContentType == MediaTypeNames.Image.Avif)
         {
-            Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
         }
 
         return result.ToFile();

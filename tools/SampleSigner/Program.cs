@@ -10,7 +10,7 @@
 //
 // The key: the argument, else the only *.jks, *.pfx, *.p12, *.zs2 or Key-6.dat in Downloads. The password is typed
 // here without echo and goes only to the library: never printed, logged or saved. The signatures replace the files of
-// tests/ODC.UnitTests/Modules/Documents/Fixtures/signed (git-ignored: they name the signer); .report.txt there lists
+// tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signed (git-ignored: they name the signer); .report.txt there lists
 // what was made and what the library refused.
 using System;
 using System.Collections.Generic;
@@ -26,7 +26,7 @@ internal static class Program
 {
     private static readonly string Repository = FindRepository();
 
-    private static readonly string Fixtures = Path.Combine(Repository, "tests", "ODC.UnitTests", "Modules", "Documents", "Fixtures");
+    private static readonly string Fixtures = Path.Combine(Repository, "tests", "Modules", "ODC.Modules.Documents.UnitTests", "Fixtures");
 
     private static readonly string Output = Path.Combine(Fixtures, "signed");
 

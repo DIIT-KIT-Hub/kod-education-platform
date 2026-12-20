@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,8 +16,8 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
@@ -115,7 +116,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>The people.</returns>
     [HttpGet("signers")]
     [RequirePermission(Permissions.Documents.Create)]
-    [EnableRateLimiting(ExternalParticipants.SearchLimit)]
+    [EnableRateLimiting(RateLimitPolicies.PeopleSearch)]
     public async Task<Ok<IReadOnlyList<UserLookupItemDto>>> ListSignersAsync(
         IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>> handler,
         CancellationToken cancellationToken,
@@ -132,7 +133,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>201 with the new identifier.</returns>
     [HttpPost]
     [RequirePermission(Permissions.Documents.Create)]
-    [RequestSizeLimit(FileRules.MaxDocumentSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Document)]
     public async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> CreateDocumentAsync(
         [FromForm] CreateDocumentFormDto form,
         IFormFile file,
@@ -152,7 +153,7 @@ internal sealed class DocumentsController : ApiControllerBase
                 form.Submit,
                 new FileUpload(content, file.FileName, file.ContentType, file.Length)),
             cancellationToken);
-        return result.ToCreated(static id => $"{ApiRoot}/documents/{id}");
+        return result.ToCreated(static id => $"{ApiRoutes.Root}/documents/{id}");
     }
 
     /// <summary>
@@ -167,7 +168,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>204 on success.</returns>
     [HttpPut("{id:guid}")]
     [RequirePermission(Permissions.Documents.Create)]
-    [RequestSizeLimit(FileRules.MaxDocumentSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Document)]
     public async Task<Results<NoContent, ProblemHttpResult>> UpdateDocumentAsync(
         Guid id,
         [FromForm] UpdateDocumentFormDto form,
@@ -271,7 +272,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>201 with the new identifier.</returns>
     [HttpPost("{id:guid}/signatures")]
     [RequirePermission(Permissions.Documents.Sign)]
-    [RequestSizeLimit(FileRules.MaxSignatureSize + (1024 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Signature)]
     public async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> AddSignatureAsync(
         Guid id,
         [FromForm] SignatureUploadFormDto form,
@@ -290,7 +291,7 @@ internal sealed class DocumentsController : ApiControllerBase
                 new FileUpload(content, signature.FileName, signature.ContentType, signature.Length),
                 form.BaseSignatureId),
             cancellationToken);
-        return result.ToCreated(signatureId => $"{ApiRoot}/documents/{id}/signatures/{signatureId}/file");
+        return result.ToCreated(signatureId => $"{ApiRoutes.Root}/documents/{id}/signatures/{signatureId}/file");
     }
 
     /// <summary>
@@ -310,7 +311,7 @@ internal sealed class DocumentsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new RejectDocumentCommand(id, rejection.Reason), cancellationToken);
-        return result.IsSuccess ? TypedResults.Created($"{ApiRoot}/documents/{id}") : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Created($"{ApiRoutes.Root}/documents/{id}") : result.Error.ToProblem();
     }
 
     /// <summary>
@@ -322,7 +323,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature file.</returns>
     [HttpGet("{id:guid}/annulled-signatures/{signatureId:guid}/file")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledSignatureAsync(
         Guid id,
         Guid signatureId,
@@ -339,7 +340,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The document version.</returns>
     [HttpGet("{id:guid}/annulled-signatures/{signatureId:guid}/document")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledVersionAsync(
         Guid id,
         Guid signatureId,
@@ -355,7 +356,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file.</returns>
     [HttpGet("{id:guid}/file")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadDocumentFileAsync(
         Guid id,
         IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>> handler,
@@ -371,7 +372,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature file.</returns>
     [HttpGet("{id:guid}/signatures/{signatureId:guid}/file")]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadDocumentSignatureAsync(
         Guid id,
         Guid signatureId,

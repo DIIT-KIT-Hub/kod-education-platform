@@ -25,9 +25,4 @@
     <ProjectReference Include="..\ODC.SharedKernel\ODC.SharedKernel.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="ODC.UnitTests" />
-    <InternalsVisibleTo Include="ODC.IntegrationTests" />
-  </ItemGroup>
-
 </Project>

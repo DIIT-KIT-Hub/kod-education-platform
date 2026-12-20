@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using ODC.Modules.Communication.Contracts.Queries;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Access;
@@ -26,7 +27,7 @@ public sealed class LiveHub(IServiceProvider services) : Hub
     /// <summary>
     /// The address of the hub (under the API: 401 without a sign-in, 403 until the account setup is finished).
     /// </summary>
-    public const string Route = "/api/v1/live";
+    public const string Route = ApiRoutes.Root + "/live";
 
     /// <summary>
     /// The connection item with the moment of the last typing signal.

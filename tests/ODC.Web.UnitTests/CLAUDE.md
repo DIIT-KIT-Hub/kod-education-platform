@@ -1,0 +1,40 @@
+# CLAUDE.md — ODC.Web.UnitTests
+
+The tests of the host, `ODC.Web` (`Hosting/`, `Logging/`, `Realtime/`), and of what only the assembled cabinet shows,
+with every module in it (`Endpoints/`, `Auditing/`). The commands, the PostgreSQL databases, the helpers and the rules
+every test project shares are in `tests/CLAUDE.md`.
+
+```bash
+dotnet build tests/ODC.Web.UnitTests/ODC.Web.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
+dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
+```
+
+## What is tested
+
+- the SignalR hub and live senders (`RealtimeTests`: fake hub context and clients), the runtime check
+  (`RuntimeVersionTests`: outside Development a runtime or ASP.NET Core older than 11.0.1 stops the start and is named,
+  a revision changes nothing, Development only warns, `Runtime:MinimumVersion` only raises the minimum and a value that
+  is no version stops the start; CI's `runtime-gate.mjs` steps name `RuntimeVersion.Minimum` and `global.json` pins an
+  SDK of its band — review R7-W08);
+- the readiness check (`DatabaseHealthCheckTests` on **PostgreSQL**: degraded while the outbox holds dead messages or an
+  e-mail died within the last day — review R4-Y05);
+- settings validation (`SettingsValidationTests`: what outside Development stops the start, the first administrator's
+  address by the rule of every account — R4-Z03 —, a sender address with a name refused naming `Email:FromName` — R4-X06
+  —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in
+  every environment, the connection budget term by term, rate limit ranges and the limits `e2e-server.mjs` sets — R7-A02
+  —, SCRAM verifiers of role passwords);
+- the operator commands (`OperatorCommandTests`: the command and the host's settings apart, wrong arguments exit 2 with
+  the usage — `audit-archive` too —, `trust-list` shows the held list and approves only by its tag, `outbox`, `email`
+  and `platform-key` refuse wrong arguments and keep `--yes`, a cancelled command says that what was finished stays —
+  R5-W03 —, SIGTERM, SIGHUP and SIGQUIT cancel like Ctrl+C and a second one ends the process — R5-N08 —, also when the
+  terminal they are told to is gone — R5-Z04 —, settings the start would refuse named without a stack trace — R4-W05);
+- the conventions of the controllers (`ControllerConventionsTests`: form values whatever the language, a 413 that stays
+  one, every public method mapped, form models described whole);
+- request contracts (`RequestContractsTests`: every annotation with its message in both languages, nested contracts and
+  lists, the handler never called);
+- the audit writer and its record of changes (`AuditChangesTests`: a save that lost a race, was cancelled or refused and
+  is made again writing its entry once, an attempt the command threw away or took back (`IAuditLogger.Discard`) leaving
+  none — reviews R1-Y04, R1-Z02, R2-Z02 —, added, changed and removed entities before and after, masked secrets and
+  content, complex properties under their path, brief records, the shape of a type read once, a later save naming its
+  own entity, the saves of both databases on one entry);
+- how exceptions of the API become problem details (`ApiExceptionHandlerTests`).

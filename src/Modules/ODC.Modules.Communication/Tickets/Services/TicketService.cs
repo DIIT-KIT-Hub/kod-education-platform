@@ -4,6 +4,7 @@ using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Files;
@@ -51,7 +52,7 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     /// <param name="thumbnail">Whether the thumbnail is meant.</param>
     /// <returns>The address.</returns>
     public static string GetAttachmentUrl(Guid ticketId, Guid attachmentId, bool thumbnail)
-        => $"/api/v1/tickets/{ticketId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
+        => $"{ApiRoutes.Root}/tickets/{ticketId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
 
     /// <summary>
     /// Applies the search and the filters and sorts a request list.

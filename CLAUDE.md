@@ -9,7 +9,7 @@ code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
 `src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
 `src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
-`tests/ODC.UnitTests`, `tests/ODC.IntegrationTests`. The architecture and its decisions: `docs/ARCHITECTURE.md`,
+`tests/` (the guide all test projects share) and every project in it. The architecture and its decisions: `docs/ARCHITECTURE.md`,
 `docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
@@ -28,10 +28,12 @@ platform and six modules, each an assembly of its own, in one process. There are
 ```bash
 # Build everything with tests. Use your own configuration name (Lead, Release, …): the user often runs the app
 # from bin/Debug, which locks the Debug output (what `Lead` is: docs/DEVELOPMENT.md, "Тести"). Warnings are errors ("Conventions": the analyzers).
-dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
+dotnet build tests/UnitTests.slnf -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; several minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
-dotnet test tests/ODC.UnitTests -c Lead --no-build
+# Tests (xUnit v3 on Microsoft Testing Platform; several minutes; every database test runs on PostgreSQL, see tests/CLAUDE.md):
+# every unit and architecture project one after another, or one project by its folder
+dotnet test --solution tests/UnitTests.slnf -c Lead --no-build --max-parallel-test-modules 1
+dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 
 # Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (several minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
@@ -85,7 +87,7 @@ before the squash of 2026-12-19 cannot be migrated: drop the master and every `<
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
-The migrations are pinned: `tests/ODC.UnitTests/Architecture/MigrationList.txt` names them in order
+The migrations are pinned: `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt` names them in order
 (`MigrationListTests`); a new migration is appended with `ODC_UPDATE_MIGRATION_LIST=1` on that test class, and only a
 deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`) — before the first release only (a git tag
 `v*`; the CI gate refuses a squash after it). Databases and backups made before a squash cannot be migrated or
@@ -188,9 +190,11 @@ src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind
 src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa, Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
-tests/ODC.UnitTests     Domain rules, slices through the real pipeline (PostgreSQL), domain events, architecture
-                        rules (project references, module boundaries, endpoint security), JWT, activation,
-                        localization, API contracts.
+tests/Modules/ODC.Modules.<Module>.UnitTests   A module's domain rules and slices through the real pipeline (PostgreSQL).
+tests/ODC.Platform.UnitTests, ODC.Web.UnitTests   The platform (pipeline, outbox, JWT, tenancy, files, e-mail); the host.
+tests/ODC.ArchitectureTests   The rules of the whole server: project references, module boundaries, endpoint security, API
+                        contracts, migrations, localization.
+tests/ODC.Testing       The support the test projects share (databases, a cabinet with two organizations); no tests.
 tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a throwaway PostgreSQL database: sign-in
                         with the authenticator, activation by e-mail, sessions, administration, documents, chats,
                         requests, and what one organization must not see of another.
@@ -1186,7 +1190,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `msgstr`. The production build fails on a missing translation. Dates in Kyiv time through `shared/i18n/format.ts`,
   enum names through `shared/i18n/display.ts`.
 - `LocalizationTests` fails for any `T(…)`, `In(…)`, `ErrorMessage`, contract `[Display]` or Guard field name literal in the C# sources without
-  an English translation. Tests run in uk-UA (`TestCulture` module initializer).
+  an English translation. Tests run in uk-UA (`TestEnvironment` of `tests/ODC.Testing`).
 
 ## Security invariants (do not break)
 

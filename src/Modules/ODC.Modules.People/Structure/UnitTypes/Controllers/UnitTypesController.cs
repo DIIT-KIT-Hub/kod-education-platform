@@ -59,7 +59,7 @@ internal sealed class UnitTypesController : ApiControllerBase
         UnitTypeFormDto type,
         IRequestHandler<CreateUnitTypeCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new CreateUnitTypeCommand(type), cancellationToken)).ToCreated(static id => $"{ApiRoot}/unit-types/{id}");
+        => (await handler.HandleAsync(new CreateUnitTypeCommand(type), cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/unit-types/{id}");
 
     /// <summary>
     /// Replaces a unit type.

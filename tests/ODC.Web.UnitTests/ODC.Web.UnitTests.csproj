@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The unit tests of the host, ODC.Web: what it adds itself and what only the assembled cabinet shows. -->
+  <Import Project="../TestProject.props" />
+
+</Project>

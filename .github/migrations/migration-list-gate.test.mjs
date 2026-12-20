@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildFileProblems, kindOf, namesInterceptor, refusedDirectives, sourceProblems } from "./compiled-sources.mjs";
-import { brokenContexts, changedMigrations, entriesOf, expectedFiles, judge, layoutProblems, listHash, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
+import { brokenContexts, changedMigrations, entriesOf, expectedFiles, formerListPath, judge, layoutProblems, listHash, listPath, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
 
 /** The gate's script. */
 const gate = join(dirname(fileURLToPath(import.meta.url)), "migration-list-gate.mjs");
@@ -269,7 +269,7 @@ describe("the rules", () => {
 
     it("reads every source of the server and every build file but the tools', as the text the compiler would read (review R7-Z01)", () => {
         assert.deepEqual(
-            ["src/ODC.Web/A.cs", "src/ODC.Web/A.CS", "src/ODC.Web/ODC.Web.csproj", "Directory.Build.props", "src/ODC.Web/ODC.Web.csproj.user", "src/ODC.Web/Properties/PublishProfiles/a.pubxml", "tools/SampleSigner/SampleSigner.csproj", "tools/SampleSigner/A.cs", "tests/ODC.UnitTests/A.cs", "src/ODC.Client/a.ts"].map(kindOf),
+            ["src/ODC.Web/A.cs", "src/ODC.Web/A.CS", "src/ODC.Web/ODC.Web.csproj", "Directory.Build.props", "src/ODC.Web/ODC.Web.csproj.user", "src/ODC.Web/Properties/PublishProfiles/a.pubxml", "tools/SampleSigner/SampleSigner.csproj", "tools/SampleSigner/A.cs", "tests/ODC.Platform.UnitTests/A.cs", "src/ODC.Client/a.ts"].map(kindOf),
             ["source", "source", "build", "build", "build", "build", null, null, null, null]);
 
         const problemsOf = (path, content, mode = "100644") => sourceProblems([{ mode, path }], () => Buffer.from(content));
@@ -327,7 +327,7 @@ describe("the command", () => {
 
     /** The files of a repository with the released list. */
     const base = {
-        "tests/ODC.UnitTests/Architecture/MigrationList.txt": released,
+        "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt": released,
         "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.cs": "class A {}\n",
         "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.Designer.cs": "partial class A {}\n",
         "src/ODC.Web/Migrations/Master/MasterDbContextModelSnapshot.cs": "class MasterSnapshot {}\n",
@@ -338,7 +338,7 @@ describe("the command", () => {
 
     /** The files of a squash of the released list. */
     const squash = {
-        "tests/ODC.UnitTests/Architecture/MigrationList.txt": "Master|20260105000000_InitialCreate\nOrganization|20260105000001_InitialCreate\n",
+        "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt": "Master|20260105000000_InitialCreate\nOrganization|20260105000001_InitialCreate\n",
         "src/ODC.Web/Migrations/Master/20260105000000_InitialCreate.cs": "class A2 {}\n",
         "src/ODC.Web/Migrations/Master/20260105000000_InitialCreate.Designer.cs": "partial class A2 {}\n",
         "src/ODC.Web/Migrations/Master/MasterDbContextModelSnapshot.cs": "class MasterSnapshot {}\n",
@@ -347,12 +347,27 @@ describe("the command", () => {
         "src/ODC.Web/Migrations/Organization/OrganizationDbContextModelSnapshot.cs": "class OrganizationSnapshot {}\n",
     };
 
+    it("reads the list of a base of before the tests were split where it was then", () => {
+        inRepository(({ tree, run }) => {
+            const { [listPath]: list, ...migrations } = base;
+            const before = tree({ ...migrations, [formerListPath]: list });
+            assert.equal(run(before, tree(base)).status, 0);
+
+            // Moving the list hides nothing: a migration missing from the moved one, or a list left at the former place.
+            const shorter = run(before, tree({ ...base, [listPath]: list.replace(/^Master.*\n/mu, "") }));
+            assert.equal(shorter.status, 1, shorter.output);
+            const left = run(before, tree({ ...migrations, [formerListPath]: list }));
+            assert.equal(left.status, 1, left.output);
+            assert.match(left.output, /no longer pinned/u);
+        });
+    });
+
     it("passes an appended migration and fails an edited one, an unreadable base and a list that is gone", () => {
         inRepository(({ tree, run }) => {
             const before = tree(base);
             const appended = tree({
                 ...base,
-                "tests/ODC.UnitTests/Architecture/MigrationList.txt": `${released}Master|20260102000000_Next\n`,
+                "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt": `${released}Master|20260102000000_Next\n`,
                 "src/ODC.Web/Migrations/Master/20260102000000_Next.cs": "class C {}\n",
                 "src/ODC.Web/Migrations/Master/20260102000000_Next.Designer.cs": "partial class C {}\n",
             });
@@ -430,7 +445,7 @@ describe("the command", () => {
             const appended = commit(tree({
                 ...base,
                 "README.md": "x\n",
-                "tests/ODC.UnitTests/Architecture/MigrationList.txt": `${released}Master|20260102000000_Next\n`,
+                "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt": `${released}Master|20260102000000_Next\n`,
                 "src/ODC.Web/Migrations/Master/20260102000000_Next.cs": "class C {}\n",
                 "src/ODC.Web/Migrations/Master/20260102000000_Next.Designer.cs": "partial class C {}\n",
             }), before);

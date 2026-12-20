@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The unit tests of the module Communication (ODC.Modules.Communication). -->
+  <Import Project="../../TestProject.props" />
+
+</Project>

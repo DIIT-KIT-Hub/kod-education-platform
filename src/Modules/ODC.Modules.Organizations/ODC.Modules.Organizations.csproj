@@ -9,9 +9,4 @@
     <ProjectReference Include="..\ODC.Modules.Organizations.Contracts\ODC.Modules.Organizations.Contracts.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="ODC.UnitTests" />
-    <InternalsVisibleTo Include="ODC.IntegrationTests" />
-  </ItemGroup>
-
 </Project>

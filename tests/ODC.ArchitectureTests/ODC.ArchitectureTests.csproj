@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The rules of the whole server: modules and layers, folders and names, tenancy, the API and its documentation, the
+       migrations, the translations and the licenses. -->
+  <Import Project="../TestProject.props" />
+
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+</Project>

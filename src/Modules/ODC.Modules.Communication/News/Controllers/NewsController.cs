@@ -102,7 +102,7 @@ internal sealed class NewsController : ApiControllerBase
         NewsRequestDto article,
         IRequestHandler<CreateNewsArticleCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new CreateNewsArticleCommand(article.ToCommand()), cancellationToken)).ToCreated(static id => $"{ApiRoot}/news/{id}");
+        => (await handler.HandleAsync(new CreateNewsArticleCommand(article.ToCommand()), cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/news/{id}");
 
     /// <summary>
     /// Replaces an article.
@@ -132,7 +132,7 @@ internal sealed class NewsController : ApiControllerBase
     /// <returns>204 on success.</returns>
     [HttpPut("{id:guid}/cover")]
     [RequirePermission(Permissions.News.Manage)]
-    [RequestSizeLimit(FileRules.MaxImageSize + (64 * 1024))]
+    [RequestSizeLimit(UploadRequestLimits.Image)]
     public async Task<Results<NoContent, ProblemHttpResult>> UpdateNewsCoverAsync(
         Guid id,
         IFormFile file,

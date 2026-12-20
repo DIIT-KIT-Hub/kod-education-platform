@@ -1,13 +1,11 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Identity.Auth.Activation.Controllers;
 using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
-using ODC.Modules.Identity.Profile.Controllers;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -38,7 +36,7 @@ public sealed class IdentityModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.EmailConfirmations;
-            options.AddPolicy(ProfileController.EmailConfirmationsPolicy, context => PersonRateLimits.Within(context, ProfileController.EmailConfirmationsPolicy, limit, TimeSpan.FromHours(1)));
+            options.AddPolicy(RateLimitPolicies.EmailConfirmations, context => PersonRateLimits.Within(context, RateLimitPolicies.EmailConfirmations, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignInFlow>();
         services.AddScoped<KnownDevices>();
@@ -56,9 +54,9 @@ public sealed class IdentityModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.Activation;
-            options.AddPolicy(AccountActivationController.RateLimitPolicy, context =>
+            options.AddPolicy(RateLimitPolicies.Activation, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    $"activation:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
+                    $"{RateLimitPolicies.Activation}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(10) }));
         });
     }

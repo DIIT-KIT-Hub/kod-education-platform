@@ -62,7 +62,7 @@ internal sealed class RolesController : ApiControllerBase
         RoleFormDto role,
         IRequestHandler<CreateRoleCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new CreateRoleCommand(role), cancellationToken)).ToCreated(static id => $"{ApiRoot}/roles/{id}");
+        => (await handler.HandleAsync(new CreateRoleCommand(role), cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/roles/{id}");
 
     /// <summary>
     /// Replaces a role's name, description and permissions.

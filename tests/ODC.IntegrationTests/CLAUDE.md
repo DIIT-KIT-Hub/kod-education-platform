@@ -12,7 +12,7 @@ dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build -- --filter-class ODC.IntegrationTests.Modules.Documents.DocumentTests
 ```
 
-As with the unit tests, a failed build keeps the old DLL and `--no-build` runs the old tests: check the build output.
+As in every test project, a failed build keeps the old DLL and `--no-build` runs the old tests: check the build output.
 
 ## The host (`Hosting/OdcApplication`)
 
@@ -21,7 +21,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   fails on the build server: `CI=true`, `Required.SkipWhen`). All of
   them (the master and every `…_org_*`, including organizations a test creates) are dropped at the end (`TestDatabases`:
   the sessions the account may end, then a plain drop — never `WITH (FORCE)`, which fails for an account that is no
-  superuser on an autovacuum worker cleaning a database just migrated; the unit tests have the same helper),
+  superuser on an autovacuum worker cleaning a database just migrated, of `ODC.Testing` like `Required` and `Eventually`),
   and so are their roles (`odc_it_<guid>_app`, the master's application role the host connects as, and
   `…_org_*_owner` / `_app`: roles belong to the server). The account needs `CREATEDB` and
   `CREATEROLE`. `pg_dump` / `pg_restore` come from `ODC_TEST_PG_TOOLS` or the newest PostgreSQL installation
@@ -84,8 +84,9 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 
 ## Layout
 
-Namespaces follow the folders, and a folder holds test files or folders, never both (`FolderLayoutTests` of the unit
-tests): the root holds no code, so the `TestCulture` module initializer lives in `Hosting/` with the host's helpers.
+Namespaces follow the folders, and a folder holds test files or folders, never both (`FolderLayoutTests` of
+`ODC.ArchitectureTests`), the root no code: the host and its helpers are in `Hosting/`, what the unit tests need too
+(`Required`, `Eventually`, `TestDatabases`, the run's Ukrainian) in `ODC.Testing` (`tests/CLAUDE.md`).
 
 | Folder | What is tested |
 | --- | --- |
@@ -104,7 +105,7 @@ chat partner from the fund work in the first organization as guests (`/o/ORG/…
 
 ## Rules
 
-- Same as the unit tests: `uk-UA` (`TestCulture`), `TestContext.Current.CancellationToken`, StyleCop, XML docs on
+- Same as the unit tests: `uk-UA` (`TestEnvironment`), `TestContext.Current.CancellationToken`, StyleCop, XML docs on
   classes and helpers.
 - Dispose every `ApiClient` (`using var`).
 - Never pause and hope: wait for what happens in the background with `Eventually.UntilAsync(condition, timeout,

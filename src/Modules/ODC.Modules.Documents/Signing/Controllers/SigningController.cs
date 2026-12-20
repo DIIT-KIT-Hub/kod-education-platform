@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -5,7 +6,6 @@ using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.DeleteSignedFile;
 using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
-using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Queries.DownloadSignedFile;
 using ODC.Modules.Documents.Signing.Queries.DownloadTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Queries.GetSignedFileLimits;
@@ -27,19 +27,6 @@ namespace ODC.Modules.Documents.Signing.Controllers;
 [Route("api/v1/signing")]
 internal sealed class SigningController : ApiControllerBase
 {
-    /// <summary>
-    /// The rate limit of keeping a file: one person has at most <see cref="SignedFilesOptions.ConcurrentSavesPerPerson"/>
-    /// saves under way.
-    /// </summary>
-    public const string SignedFilesPolicy = "signed-files";
-
-    /// <summary>
-    /// The rate limit of confirming a taxpayer number: one person confirms at most
-    /// <see cref="RateLimitOptions.TaxNumberConfirmations"/> times an hour, since every attempt verifies a signature on the
-    /// server.
-    /// </summary>
-    public const string TaxNumberConfirmationsPolicy = "tax-number-confirmations";
-
     /// <summary>
     /// Lists the current user's signed files.
     /// </summary>
@@ -79,7 +66,7 @@ internal sealed class SigningController : ApiControllerBase
     /// <returns>201 with the new identifier.</returns>
     [HttpPost("files")]
     [RequirePermission(Permissions.Signing.Use)]
-    [EnableRateLimiting(SignedFilesPolicy)]
+    [EnableRateLimiting(RateLimitPolicies.SignedFiles)]
     public async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> SaveSignedFileAsync(
         [FromForm] SignedFileFormDto form,
         IFormFile signature,
@@ -108,7 +95,7 @@ internal sealed class SigningController : ApiControllerBase
                     new FileUpload(signatureContent, signature.FileName, signature.ContentType, signature.Length),
                     uploads),
                 cancellationToken);
-            return result.ToCreated(id => $"{ApiRoot}/signing/files/{id}/signature");
+            return result.ToCreated(id => $"{ApiRoutes.Root}/signing/files/{id}/signature");
         }
         finally
         {
@@ -128,7 +115,7 @@ internal sealed class SigningController : ApiControllerBase
     /// <returns>The file.</returns>
     [HttpGet("files/{id:guid}/signature")]
     [RequirePermission(Permissions.Signing.Use)]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadSignedFileSignatureAsync(
         Guid id,
         IRequestHandler<GetSignedFileQuery, Result<DownloadableFile>> handler,
@@ -145,7 +132,7 @@ internal sealed class SigningController : ApiControllerBase
     /// <returns>The file.</returns>
     [HttpGet("files/{id:guid}/originals/{originalId:guid}")]
     [RequirePermission(Permissions.Signing.Use)]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadSignedFileOriginalAsync(
         Guid id,
         Guid originalId,
@@ -195,7 +182,7 @@ internal sealed class SigningController : ApiControllerBase
     /// the owner has not proven the account's e-mail.
     /// </returns>
     [HttpPost("tax-number/confirmation")]
-    [EnableRateLimiting(TaxNumberConfirmationsPolicy)]
+    [EnableRateLimiting(RateLimitPolicies.TaxNumberConfirmations)]
     public async Task<Results<NoContent, ProblemHttpResult>> ConfirmTaxNumberAsync(
         ConfirmTaxNumberRequestDto body,
         IRequestHandler<ConfirmTaxNumberCommand, Result> handler,
@@ -227,7 +214,7 @@ internal sealed class SigningController : ApiControllerBase
     /// <returns>The file; 404 when the account has no such evidence.</returns>
     [HttpGet("tax-number-evidence/{userId:guid}/{id:guid}/signature")]
     [RequirePermission(Permissions.Administration.AllOrganizations)]
-    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTaxNumberEvidenceAsync(
         Guid userId,
         Guid id,

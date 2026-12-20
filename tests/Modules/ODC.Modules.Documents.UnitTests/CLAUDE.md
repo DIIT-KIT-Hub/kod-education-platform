@@ -1,0 +1,127 @@
+# CLAUDE.md — ODC.Modules.Documents.UnitTests
+
+The tests of the module Documents: `Documents/` (the slices and the aggregate), `Signing/` (verification, trust list,
+relay, signing tool), `Support/` (worlds and files only these tests use) and `Fixtures/` (samples to sign; the real
+signatures are there only encrypted: `docs/signing-samples.md`). The commands, the PostgreSQL databases, the helpers
+and the rules every test project shares are in `tests/CLAUDE.md`.
+
+```bash
+dotnet build tests/Modules/ODC.Modules.Documents.UnitTests/ODC.Modules.Documents.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
+dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
+```
+
+## What is tested
+
+- the document slices on **PostgreSQL** (`Support/DocumentWorld` on top of `TwoOrganizations`, `DocumentTestBase`, a
+  manual clock, a scripted verifier `ScriptedSignatureVerifier` reading `SIG:serial,…` files): lifecycle, signing chains
+  and turns, annulled signatures, a document read in parts inside one repeatable-read snapshot (`DocumentReadTests`: no
+  statement joins two collections, a list is no transaction);
+- the mandatory taxpayer number (no turn, no signature without it, the verifier never asked; no signature under a number
+  the account has not confirmed — `DocumentWorld` persons are confirmed, `DocumentWorld.SetTaxNumber` changes that;
+  `TaxNumberConfirmationTests`: the statement line by line — the cabinet's name and address, the number, the account's
+  e-mail and identifier, the time —, the same bytes on a server with another `Email:SiteUrl` and a token whose lengths
+  do not fit read as nothing (review R2-X04), a statement naming a former address confirming nothing, only an enveloped
+  CAdES signature of the cabinet's challenge, made with a key of `TestAuthority` and checked by the real verifier
+  through `ScriptedSignatureVerifier.Inner`, binds it — a changed, expired or foreign token, a number changed since,
+  other bytes, a detached signature and another person's key bind nothing, a number another account confirmed is refused
+  as taken only after the key proved it, a document signature never binds; a binding keeps the signed statement and the
+  signature as evidence and tells every other account holding the number, naming neither the account nor the number —
+  review R2-W02 —, only at proven addresses and at most ten, counted in the audit entry — R2-Y02, R2-Y03 —, a refused
+  one keeps and tells nothing but is audited as `signing.tax-number-taken` — R2-Q01; a challenge only for a proven
+  address — R2-Y01 —, a statement confirming once, the statement judged at its receipt whatever time the signer's clock
+  wrote, a stale save of the account failing instead of clearing the confirmation, the signed statements read and
+  downloaded by a platform administrator only, audited — R2-W03, R2-V03);
+- access (`FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
+  leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
+  of the documents they see);
+- the domain (`DocumentTests`: routes, rejection, the signature chain); the server's signature check
+  (`DocumentSignatureVerifierTests` with `TestAuthority`: the certificate must carry the account's taxpayer number,
+  CAdES, appended chains that keep every earlier signer whole with its unsigned attributes and the certificates, PAdES,
+  ASiC-S, ASiC-E with its manifest and appended containers, RFC 3161 time stamps of a trusted or unknown authority,
+  PAdES B-LTA with document time-stamps for one and two signers and the time-stamps refused — no token, a changed
+  signature, other bytes, no time-stamping key usage, an unknown authority, a change hidden in their update —, a PDF too
+  complex or broken to read, a busy server);
+- XML signatures (`XadesSignatureTests` with real ECDSA/RSA signatures written by `Support/XadesFixture`: detached,
+  enveloping objects canonicalized or base64, escaped names, several files by name, ASiC-S/E with XAdES inside and
+  appended containers that keep every earlier signature whole, a changed value or signed property, properties not
+  covered or naming another certificate, signature wrapping among twenty thousand identifiers, a signature time-stamp —
+  `Support/TimeStamps` —, an unknown method, XML beyond its limits — size, nodes, depth, references, objects, the
+  deadline, the bytes processed — and a busy server; hundreds of references to one huge base64 object refused quickly, a
+  reference of the signed properties' type to anything else, an object bound as a file decoded within the budget; a
+  signature of the national algorithms refused by the same structural checks before the library is asked —
+  `RecordingNationalLibrary` records the calls; an appended container's signatures file kept whole with the new
+  signature inserted among the root's children — before, between or after the earlier ones —, while other line breaks or
+  a byte order mark, another root attribute or namespace, reordered signatures, text or a comment between them, a
+  signature inside an earlier one or taking its identifiers, quotes, white space in a tag or a character reference are
+  refused — and `XadesDocument.Inserted` itself);
+- real qualified signatures (`SignatureSampleTests`: every format, type, level and algorithm the cabinet offers and a
+  second signature of either algorithm appended to every cumulative one — 198, `docs/signing-samples.md` — made with a
+  qualified key by `tools/SampleSigner` into the git-ignored `Fixtures/signed`, verified with the IIT library — ASiC by
+  `ASiCVerifyData`, the XAdES signer named by `XAdESGetSignerInfo` —, an appended one against its previous version, and
+  refused for other bytes, over a version that already holds it and for another taxpayer number; skipped until a person
+  made them or the build server unpacked them from the encrypted `Fixtures/signing-samples.enc` —
+  `tools/SigningSamples/archive.mjs`, secret `SIGNING_SAMPLES_KEY` of the environment `signing-samples`, only in runs of
+  the protected branches, then they must pass: `Required.SkipWithoutSigningSamples` with `ODC_SIGNING_SAMPLES` —; a test
+  names the missing ones);
+- what a PDF signature's incremental update may change (`PdfIncrementTests` on `Support/PdfFixture`, PDFs written as
+  text with real cross-references and byte ranges: an invisible IIT-like signature and its B-LT validation data
+  accepted, B-LTA document time-stamps with validation data before and after them, one or two, accepted and every other
+  change in their update, a range that leaves anything out and a signature in their place refused, every shadow attack
+  refused, cross-references that do not list exactly the update, the limits of the reader — 300 000 nested arrays, Flate
+  bombs, values, bytes of strings, sections, the deadline —, objects laid over one another refused within little memory
+  and built once per check, a `startxref` hidden in a comment or a last `%%EOF` before it refused, a stream length
+  naming a stream or a cycle refused without a crash, the comparisons and revisions counted, the memory of a check
+  bounded, a file that does not begin with its header or end as viewers read it and a linearization claiming the whole
+  file refused — its `/L` and the first object's header in any numeric form, an `/L` no direct whole number —, a number
+  the signed version freed compared with its last definition when an update defines it again (the reviewer's free-entry
+  attack of either generation, with its control), a free entry after the signed version and a number in use given
+  another generation refused, a hybrid file's stream deciding what its table frees and the two ambiguous cases refused,
+  validation data adding only what the document security store reaches (also through a cross-reference and an object
+  stream), a trailer `/Size` that would hide an object refused, a copy of the document information taken only while
+  nothing — the update, a trailer, the signed version, a freed number's last definition — refers to it (review R7-Y05),
+  a freed number defined again only under the generation of its last definition (R6-Y02), XMP metadata compared at any
+  depth — a changing property only where properties stand —, the busy gate; `PdfParityTests`: every file of
+  `tests/fixtures/pdf-parity`, written by the client's `src/test/pdfParity.ts`, decided by `PdfInspection` with the
+  error its `manifest.json` names — the client's `pdfParity.test.ts` reads the same files, review R6-Y01);
+- the IIT library itself (`IitSignatureVerifierTests`: the shipped modules start with the trust list in a store of their
+  own, a certificate of another CA or naming other servers never reaches the library, one imitating a listed CA is
+  refused by it, the meaning of its errors, a time-stamp of an authority the list does not name never reaching it, a
+  token given to it as a detached signature of its content; only plain access points given to it — every one of the
+  shipped list is —, the servers a status check would ask, and online only when each resolves to public addresses only,
+  with a fake resolver; `IitSignInfoLayoutTests`: the packed `EU_SIGN_INFO`; `IitManifestTests`: every shipped file
+  matches `Native/iit/manifest.json` — `ODC_UPDATE_IIT_MANIFEST=1` rewrites it for a new release —, `provenance.json`
+  names a source of every browser script and an archive of every group of native modules — R7-Z02 —, the embedded copy
+  is the file, a changed or missing module is named, no settings file of the library is shipped but the empty
+  `ospus.ini`; `DstuSampleTests`: a real ДСТУ signature of `Fixtures/dstu-sample.txt` verified by the library, skipped
+  until a person signed the sample with a qualified key or the archive brought it, as above —
+  `src/ODC.Web/Native/iit/README.md`);
+- the trust list (`TrustListRefreshTests`: the bundled copy, the cache, a refresh that replaces only with a valid,
+  changed list over HTTPS within its size, a list bringing a new CA certificate or a new server of a provider held until
+  the operator approves the very list reviewed — audited, the approval kept in the master database on **PostgreSQL** (an
+  approval racing another that shares a certificate keeps the rest of its list: review R5-V08 — the other transaction
+  commits only once `pg_stat_activity` shows the approval's `INSERT` waiting for its lock, R5-Y08), then taken by
+  another server with a cache of its own, at its refresh or as soon as it is asked for the held list —, a held list
+  forgotten when the source goes back, removals without approval);
+- the relay's lane (`RelayLaneTests`: no more exchanges at once than `Signing:ProxyConcurrentRequests`, a late one
+  refused after its wait, one person refused at once beyond `Signing:ProxyConcurrentRequestsPerPerson` while another is
+  served, four people with whole shares leaving turns to eight more (`Signing:ProxyExtraRequests`), a turn given back
+  going to a person without one first, an answer the browser does not read ending the connection after
+  `Signing:ProxyWriteTimeoutSeconds` and giving the turn back, a smaller answer to a `GET`, the settings' ranges —
+  review R4-Y02; a body sent slowly holding no turn and refused at `Signing:ProxyReadTimeoutSeconds`, counted in the
+  person's share, the memory all bodies share with a small message always fitting — R4-Z01 —, one log line a minute per
+  kind of refusal — R4-Z04);
+- the relay's address check (`PublicAddressesTests`: only public addresses, also after the name is resolved);
+- the files the signing tool keeps (`SignedFileTests`: nothing kept for a signer without a taxpayer number or with one
+  they did not confirm — R7-W04 —, the index of the quotas carrying the sizes — R4-Q07 —, only verified signatures kept
+  — several files outside XAdES and ASiC-E, a level of another format and refused checks leave nothing, XAdES of several
+  files checked by name and kept with them, a broken document time-stamp or one of an unknown authority among them —, an
+  ASiC-E of several files checked against each file, quotas that parallel saves cannot pass together
+  (`ScriptedSignatureVerifier.During` holds one save in its check; eight saves under way at once on contexts of their
+  own hold no more than the quota, the rest refused, and every held one then kept; a session of `DocumentWorld.As` on a
+  context of its own gets a `MasterDbContext` of its own too, like a request — review R7-Y01 —, while the sessions
+  sharing `Db` share `World.Master`) and reservations started at the same moment — one person's against their quota,
+  several people's against the organization's — never hold more than it, reservations that expire, the server's lane
+  (`signing_busy`), the copies of a person who left deleted after the retention unless they come back, legacy unverified
+  rows not counted, owner-only access, the audit; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
+  endpoint's request size and rate limit, the per-person partition);
+- the gate of the IIT library (`IitGateTests`: document signatures before the tool).

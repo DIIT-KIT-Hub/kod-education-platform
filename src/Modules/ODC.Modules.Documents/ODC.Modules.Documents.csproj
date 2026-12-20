@@ -23,9 +23,4 @@
     <EmbeddedResource Include="..\..\ODC.Web\Native\iit\manifest.json" LogicalName="ODC.Modules.Documents.IitManifest.json" Link="Signing\IitManifest.json" Visible="false" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="ODC.UnitTests" />
-    <InternalsVisibleTo Include="ODC.IntegrationTests" />
-  </ItemGroup>
-
 </Project>

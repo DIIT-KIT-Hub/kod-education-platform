@@ -116,6 +116,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     {
         ["/api/v1/roles/{id}"] = "the role catalog is shared by every organization (roles.manage, cabinet-wide)",
         ["/api/v1/unit-types/{id}"] = "the catalog of unit types is shared by every organization",
+        ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

@@ -111,6 +111,11 @@ public sealed partial class AccountActivationService(
     public const string InvalidCode = "activation_invalid";
 
     /// <summary>
+    /// The error code of a browser without an activation.
+    /// </summary>
+    public const string NoActivationCode = "no_activation";
+
+    /// <summary>
     /// The length of a long code (sent after the ceiling of wrong codes): 60 bits.
     /// </summary>
     public const int LongCodeLength = 12;
@@ -145,6 +150,13 @@ public sealed partial class AccountActivationService(
     /// Gets the limits.
     /// </summary>
     private ActivationOptions Limits => options.Value;
+
+    /// <summary>
+    /// The error of a browser without an activation (none begun, or its time is up).
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error NotStarted()
+        => new(NoActivationCode, Texts.T("Активацію не розпочато або час на неї минув. Почніть знову."), ErrorType.NotFound);
 
     /// <summary>
     /// Requests a code for an address. Every valid address gets the same answer; only an active account waiting for

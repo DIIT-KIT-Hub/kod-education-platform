@@ -13,7 +13,7 @@
 /src/ODC.Web/Infrastructure/Persistence/                @ShpurykGleb
 /tests/ODC.IntegrationTests/Platform/                   @ShpurykGleb
 /tests/ODC.IntegrationTests/Modules/Organizations/      @ShpurykGleb
-/tests/ODC.UnitTests/Architecture/                      @ShpurykGleb
+/tests/ODC.ArchitectureTests/                           @ShpurykGleb
 
 # Identity: sign-in, 2FA, tokens, activation, permissions, security headers
 /src/ODC.Platform/Infrastructure/Identity/              @ShpurykGleb
@@ -32,7 +32,7 @@
 /src/ODC.Web/Native/                                    @ShpurykGleb
 /src/ODC.Client/src/shared/signing/                     @ShpurykGleb
 /tools/                                                 @ShpurykGleb
-/tests/ODC.UnitTests/Modules/Documents/Fixtures/        @ShpurykGleb
+/tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/ @ShpurykGleb
 
 # Migrations: a squash is a recorded decision (docs/migration-squashes.md, checked by .github/migrations)
 /src/ODC.Web/Migrations/                                @ShpurykGleb
@@ -43,6 +43,8 @@
 /.github/                                               @ShpurykGleb
 /Directory.Build.props                                  @ShpurykGleb
 /global.json                                            @ShpurykGleb
+/src/TestAssemblies.props                               @ShpurykGleb
+/tests/TestProject.props                                @ShpurykGleb
 /Directory.Packages.props                               @ShpurykGleb
 /src/ODC.Server.props                                   @ShpurykGleb
 /src/**/*.csproj                                        @ShpurykGleb

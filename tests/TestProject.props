@@ -1,0 +1,60 @@
+<Project>
+  <!-- What every test project shares (tests/CLAUDE.md): an executable of xUnit v3 on Microsoft Testing Platform with the
+       reports CI reads, the helpers of ODC.Testing (with them the whole server: they build the cabinet as the host does)
+       and the test run's environment. A project adds only what it alone needs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)ODC.Testing/ODC.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="ODC.Testing.Cabinet" />
+    <Using Include="ODC.Testing.Databases" />
+    <Using Include="ODC.Testing.Server" />
+    <Using Include="ODC.Testing.Tools" />
+  </ItemGroup>
+
+  <!-- xUnit reads both from the test assembly itself: the language and the modules' catalog set before the first test is
+       even discovered (TestEnvironment), and the pool of test databases given back at the end of the run. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="Xunit.v3.TestPipelineStartupAttribute">
+      <_Parameter1>typeof(ODC.Testing.Server.TestEnvironment)</_Parameter1>
+      <_Parameter1_IsLiteral>true</_Parameter1_IsLiteral>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Xunit.AssemblyFixtureAttribute">
+      <_Parameter1>typeof(ODC.Testing.Databases.PostgresServer)</_Parameter1>
+      <_Parameter1_IsLiteral>true</_Parameter1_IsLiteral>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- The tests run where they were built: the native libraries of the other systems (libvips for ten platforms, 190 MB in
+       the output of every test project) stay in the package cache. -->
+  <PropertyGroup>
+    <TestSystem Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</TestSystem>
+    <TestSystem Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</TestSystem>
+    <TestSystem Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</TestSystem>
+  </PropertyGroup>
+
+  <Target Name="KeepNativeLibrariesOfThisSystem" AfterTargets="ResolvePackageAssets" Condition="'$(TestSystem)' != ''">
+    <ItemGroup>
+      <_ForeignRuntime Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.AssetType)' == 'native' and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('$(TestSystem)'))" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_ForeignRuntime)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The output holds the IIT modules of ODC.Web: one it no longer ships goes from there too. -->
+  <Import Project="../src/ODC.Web/IitModules.targets" />
+</Project>

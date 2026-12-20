@@ -55,6 +55,9 @@
       модульних тестів і в `Hosting/` інтеграційних, `DocumentWorld` і `DocumentTestBase` — у `Support/`);
     - `Platform/` модульних тестів поділено, як саму платформу: `Messaging/`, `Endpoints/`, `Security/`, `Shared/`,
       `Infrastructure/<область>/` (`Auditing`, `Email`, `Files`, `Identity`, `Media`, `Outbox`, `Tenancy`, `Text`).
+  - 2026-12-20 модульні тести поділено на проєкти за проєктами сервера (`ODC.Platform.UnitTests`, `ODC.Web.UnitTests`,
+    `tests/Modules/ODC.Modules.<Модуль>.UnitTests`, правила всього сервера — `ODC.ArchitectureTests`, спільне —
+    `ODC.Testing`); теки всередині й обидва правила лишилися ті самі (`tests/CLAUDE.md`).
   - Правила тримає `FolderLayoutTests`:
     - простір імен кожного файлу сервера дорівнює назві збірки й тек;
     - у корені модуля немає зайвих файлів;

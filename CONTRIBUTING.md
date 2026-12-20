@@ -128,9 +128,9 @@ decision (`docs/migration-squashes.md`).
 ## Before you open a pull request
 
 ```bash
-dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
-dotnet test tests/ODC.UnitTests -c Release --no-build
+dotnet test --solution tests/UnitTests.slnf -c Release --no-build --max-parallel-test-modules 1
 dotnet test tests/ODC.IntegrationTests -c Release --no-build
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
@@ -141,7 +141,7 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   Lingui + `pnpm i18n:extract` in the client). `LocalizationTests` and the production client build fail on a missing
   translation.
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
-  to `tests/ODC.UnitTests/Architecture/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
+  to `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
   is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte), and the migrations
   folder holds nothing but the two files of every listed migration and the two model snapshots — and the compiled
   assembly agrees: every method of a migration comes from its two files and of a snapshot from its file, read from
@@ -154,8 +154,8 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   or CI refuses it.
 - A new endpoint (an action of the feature's controller): name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
-  of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
-  ODC.UnitTests.Architecture.ApiReferenceTests`).
+  of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.ArchitectureTests -c Release --no-build -- --filter-class
+  ODC.ArchitectureTests.Api.ApiReferenceTests`).
 - The server is a modular monolith (`docs/ARCHITECTURE.md`): a new dependency between modules is a `ProjectReference` to
   the other module's `Contracts` and a decision (an arrow in `docs/ARCHITECTURE.md`); side effects in other modules go
   through integration events (the outbox). A decision that changes the architecture gets an ADR in `docs/adr/`.

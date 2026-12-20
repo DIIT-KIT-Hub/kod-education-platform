@@ -101,8 +101,9 @@ jobs:
       # vulnerable packages), and none runs on a build that failed or a run that was cancelled. One build does not hide
       # the other either: the second runs when the first one ran (it is skipped when the steps before it failed), so
       # unit tests that do not compile leave the integration tests running.
+      # The unit tests are a project per project of the server; tests/UnitTests.slnf lists them, here and below.
       - id: build_unit
-        run: dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+        run: dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true
       - id: build_integration
         if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
         run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
@@ -118,7 +119,7 @@ jobs:
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1
           exit "$status"
       # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
-      # repository keeps them only encrypted (tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc). A run of
+      # repository keeps them only encrypted (tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc). A run of
       # a protected branch's own code unpacks them with the key of the environment "signing-samples", and their tests must
       # pass, not skip (the step names the kinds it unpacked in ODC_SIGNING_SAMPLES); without the key there the job fails,
       # so the branches are never green without the real signatures verified (review R7-Q01). Every other run (pull
@@ -154,9 +155,13 @@ jobs:
       # looks for its modules there, so the tests load the library the way the server does.
       - name: Unit tests (TRX, coverage)
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' }}
-        run: dotnet test tests/ODC.UnitTests -c Release --no-build --results-directory TestResults/unit --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.UnitTests/bin/Release/net11.0/iit
+        run: |
+          # One project after another, each with the reports and the IIT folder of its own; a red one hides no other.
+          status=0
+          for folder in $(node -p 'JSON.parse(require("fs").readFileSync("tests/UnitTests.slnf", "utf8")).solution.projects.map((p) => require("path").posix.dirname(p)).join(" ")'); do
+            LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml || status=1
+          done
+          exit "$status"
       # Runs after failed unit tests too (review R7-X04): one red test there must not leave the integration tests unrun.
       - name: Integration tests (TRX, coverage)
         if: ${{ !cancelled() && steps.build_integration.outcome == 'success' }}
@@ -181,8 +186,8 @@ jobs:
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()
-        run: node .github/tests/trx-annotations.mjs TestResults/unit/*.trx TestResults/integration/*.trx
-      # Both runs merged line by line (a line counts when either run covered it); generated code and migrations are left
+        run: node .github/tests/trx-annotations.mjs TestResults/unit/*/*.trx TestResults/integration/*.trx
+      # Every run merged line by line (a line counts when any run covered it); generated code and migrations are left
       # out. The minimums only catch a fall; the gate writes what it measured into the run's summary. It runs whenever
       # both builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the
       # coverage is measured and shown; a run that crashed before writing its report leaves it missing, and the gate
@@ -192,12 +197,15 @@ jobs:
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}
         run: |
           status=0
+          REPORTS=TestResults/integration/coverage.cobertura.xml
+          for folder in $(node -p 'JSON.parse(require("fs").readFileSync("tests/UnitTests.slnf", "utf8")).solution.projects.map((p) => require("path").posix.dirname(p)).join(" ")'); do
+            REPORTS="$REPORTS TestResults/unit/$(basename "$folder")/coverage.cobertura.xml"
+          done
           node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude "$GENERATED" $REPORTS || status=1
           node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include "/Modules/**/Domain/" $REPORTS || status=1
           exit "$status"
         env:
           GENERATED: /obj/|/Migrations/|.g.cs$|/tests/
-          REPORTS: TestResults/unit/coverage.cobertura.xml TestResults/integration/coverage.cobertura.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

@@ -53,9 +53,9 @@ osplm.ini
 DSTU4145Cache*.cap
 
 # A real ДСТУ sample signature names its signer and their taxpayer number: it stays on the machine that made it.
-tests/ODC.UnitTests/Modules/Documents/Fixtures/signed/
-tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.*
-!tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt
+tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signed/
+tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/dstu-sample.*
+!tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/dstu-sample.txt
 
 # The vendor's C# binding the sample signing tool compiles (docs/signing-samples.md)
 tools/SampleSigner/EUSignCP.cs

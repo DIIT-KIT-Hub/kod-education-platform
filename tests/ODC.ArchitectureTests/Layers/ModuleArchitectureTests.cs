@@ -1,0 +1,245 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Xml.Linq;
+using Microsoft.Extensions.DependencyInjection;
+using NetArchTest.Rules;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.Platform.Modules;
+using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Security;
+using ODC.Web.Composition;
+
+namespace ODC.ArchitectureTests.Layers;
+
+/// <summary>
+/// The rules of the modules and their slices, checked on the project files and the compiled assemblies (our own tests,
+/// no library): the kernel references nothing of the cabinet, the platform and the contracts only the kernel, a module
+/// the platform and contracts — never another module (the compiler then keeps a module's internals, entities and
+/// database sets to itself, and the platform cannot name a module at all) —, the host takes a module only through its
+/// module class, only the tests see internals, every module project is registered, handlers and endpoints stay
+/// internal and registered, the domain knows nothing of persistence or HTTP.
+/// </summary>
+public sealed class ModuleArchitectureTests
+{
+    [Fact]
+    public void Every_project_references_only_what_its_layer_may_use()
+    {
+        var violations =
+            from project in ServerAssemblies.SourceProjects()
+            let name = Path.GetFileName(project)
+            from reference in ProjectReferences(project)
+            where !MayReference(name, reference)
+            select $"{name} → {reference}";
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Every_assembly_uses_only_what_its_layer_may_use()
+    {
+        var violations =
+            from assembly in ServerAssemblies.All
+            let name = assembly.GetName().Name!
+            from reference in assembly.GetReferencedAssemblies()
+            where reference.Name!.StartsWith("ODC.", StringComparison.Ordinal) && !MayReference(name, reference.Name)
+            select $"{name} → {reference.Name}";
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void The_host_takes_a_module_only_through_its_module_class()
+    {
+        var insides = ServerAssemblies.Modules
+            .SelectMany(static a => a.GetTypes())
+            .Where(static t => !t.IsNested && t.Namespace is not null && !typeof(IModule).IsAssignableFrom(t) && ServerAssemblies.ModuleOf(t) is not null)
+            .Select(static t => t.FullName!)
+            .ToArray();
+
+        var failing = Types.InAssembly(ServerAssemblies.Host).ShouldNot().HaveDependencyOnAny(insides).GetResult().FailingTypeNames ?? [];
+
+        Assert.Empty(failing);
+    }
+
+    [Fact]
+    public void Only_the_tests_see_the_internals_of_a_server_assembly()
+    {
+        var tests = ServerAssemblies.TestProjects().Select(static p => Path.GetFileName(p)).ToHashSet(StringComparer.Ordinal);
+        var violations =
+            from assembly in ServerAssemblies.All
+            from friend in assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
+            where !tests.Contains(friend.AssemblyName)
+            select $"{assembly.GetName().Name} → {friend.AssemblyName}";
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Every_module_project_is_a_registered_module_with_its_contracts()
+    {
+        var folders = Directory.EnumerateDirectories(Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "Modules"))
+            .Select(static f => Path.GetFileName(f))
+            .ToList();
+        var registered = ApplicationModules.All.Select(static m => m.Name).Order(StringComparer.Ordinal).ToList();
+
+        Assert.Equal(registered.Select(static m => $"ODC.Modules.{m}"), folders.Where(static f => !f.EndsWith(".Contracts", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.Equal(registered.Select(static m => $"ODC.Modules.{m}.Contracts"), folders.Where(static f => f.EndsWith(".Contracts", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.All(ApplicationModules.All, static m =>
+        {
+            Assert.Equal($"ODC.Modules.{m.Name}", m.GetType().Namespace);
+            Assert.Equal($"ODC.Modules.{m.Name}", m.GetType().Assembly.GetName().Name);
+        });
+        Assert.Equal(ApplicationModules.All, ModuleCatalog.All);
+    }
+
+    [Fact]
+    public void Every_type_lives_in_the_namespace_of_its_assembly()
+    {
+        var violations = ServerAssemblies.All
+            .SelectMany(static a => a.GetTypes().Where(static t => t.Namespace is not null && !t.IsNested).Select(t => (Assembly: a.GetName().Name!, Type: t)))
+            .Where(static x => x.Type.Namespace != x.Assembly && !x.Type.Namespace!.StartsWith(x.Assembly + ".", StringComparison.Ordinal))
+            .Where(static x => !x.Type.Namespace!.StartsWith("Microsoft.", StringComparison.Ordinal) && !x.Type.Namespace.StartsWith("System.", StringComparison.Ordinal))
+            .Select(static x => $"{x.Assembly}: {x.Type.FullName}");
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Handlers_controllers_and_reactions_are_internal_and_sealed()
+    {
+        var violations =
+            from type in ServerAssemblies.Modules.SelectMany(static a => a.GetTypes())
+            where (typeof(ApiControllerBase).IsAssignableFrom(type)
+                   || type.GetInterfaces().Any(static i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>) || i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>))))
+                  && (type.IsVisible || !type.IsSealed)
+            select type.FullName;
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Every_request_names_its_permission_or_says_why_it_needs_none()
+    {
+        var unmarked = Requests()
+            .Where(static t => t.GetCustomAttribute<RequirePermissionAttribute>() is null && t.GetCustomAttribute<NoPermissionAttribute>() is null)
+            .Select(static t => t.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(unmarked.Count == 0, "Requests without [RequirePermission] or [NoPermission]: " + string.Join(", ", unmarked));
+    }
+
+    [Fact]
+    public void Every_request_has_exactly_one_handler_and_it_is_registered_with_the_pipeline()
+    {
+        var handlers = ServerAssemblies.All.SelectMany(MessagingServiceCollectionExtensions.FindHandlers).ToList();
+        var duplicates = handlers.GroupBy(static h => h.Contract).Where(static g => g.Count() > 1).Select(static g => g.Key.ToString());
+        Assert.Empty(duplicates);
+
+        var handled = handlers.Select(static h => h.Contract.GetGenericArguments()[0]).ToHashSet();
+        Assert.Empty(Requests().Where(r => !handled.Contains(r)).Select(static r => r.FullName));
+
+        var services = new ServiceCollection().AddApplication();
+        var registered = services.Where(static d => d.ImplementationFactory is not null).Select(static d => d.ServiceType).ToHashSet();
+        Assert.Empty(handlers.Where(h => !registered.Contains(h.Contract)).Select(static h => h.Handler.FullName));
+    }
+
+    [Fact]
+    public void The_domain_knows_nothing_of_persistence_http_or_the_pipeline()
+    {
+        // Checked on the compiled code: the Web SDK's implicit global usings (Microsoft.AspNetCore.Http, …) are in every
+        // file, so a source's usings would say nothing, while the IL names only what a type really uses.
+        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Mvc", "Microsoft.AspNetCore.Routing", "ODC.Platform.Infrastructure", "ODC.Platform.Endpoints", "ODC.Platform.Messaging"];
+        var violations =
+            from assembly in ServerAssemblies.All
+            let otherModules = ServerAssemblies.Modules.Where(m => m != assembly).SelectMany(static m => OwnTypeNames(m))
+            let rule = Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny([.. forbidden, .. otherModules])
+            from type in rule.GetResult().FailingTypeNames ?? []
+            where IsDomain(type.Split('+', '/')[0])
+            select $"{assembly.GetName().Name}: {type}";
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void The_domain_rule_sees_every_domain_folder()
+    {
+        // The rule above reads the compiled types: every project with a Domain folder must have them in a Domain namespace.
+        var unseen =
+            from project in ServerAssemblies.SourceProjects()
+            where ServerAssemblies.SourceFiles(project).Any(f => Path.GetRelativePath(project, f).Split(Path.DirectorySeparatorChar).Contains("Domain"))
+            let name = Path.GetFileName(project)
+            where !ServerAssemblies.All.Single(a => a.GetName().Name == name).GetTypes().Any(static t => IsDomain(t.FullName!))
+            select name;
+
+        Assert.Empty(unseen);
+    }
+
+    /// <summary>
+    /// Tells whether a type lives in a domain namespace (a segment <c>Domain</c>).
+    /// </summary>
+    /// <param name="fullName">The type's full name (an outer type).</param>
+    /// <returns>Whether it is a domain type.</returns>
+    private static bool IsDomain(string fullName) => fullName.Split('.').SkipLast(1).Contains("Domain");
+
+    /// <summary>
+    /// The names of a module's own outer types: those in its namespace. Types the compiler or a tool puts into every
+    /// assembly under one name (embedded attributes, the tracker of the code coverage's static instrumentation, which
+    /// rewrites the assemblies on Linux) are left out, or every type would seem to depend on every other module.
+    /// </summary>
+    /// <param name="module">The module's assembly.</param>
+    /// <returns>The full names.</returns>
+    private static IEnumerable<string> OwnTypeNames(Assembly module)
+    {
+        var root = module.GetName().Name + ".";
+        return module.GetTypes()
+            .Where(static t => !t.IsNested)
+            .Select(static t => t.FullName!)
+            .Where(name => name.StartsWith(root, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Decides whether a project of the server may reference another: the kernel nothing of the cabinet, the platform
+    /// and the contracts only the kernel, a module the kernel, the platform and any module's contracts, the host
+    /// everything.
+    /// </summary>
+    /// <param name="project">The referencing project (its assembly name).</param>
+    /// <param name="reference">The referenced project (its assembly name).</param>
+    /// <returns>Whether the reference is allowed.</returns>
+    private static bool MayReference(string project, string reference)
+    {
+        var contracts = reference.StartsWith("ODC.Modules.", StringComparison.Ordinal) && reference.EndsWith(".Contracts", StringComparison.Ordinal);
+        return project switch
+        {
+            "ODC.SharedKernel" => false,
+            "ODC.Platform" => reference == "ODC.SharedKernel",
+            "ODC.Web" => true,
+            _ when project.EndsWith(".Contracts", StringComparison.Ordinal) => reference == "ODC.SharedKernel",
+            _ when project.StartsWith("ODC.Modules.", StringComparison.Ordinal) => reference is "ODC.SharedKernel" or "ODC.Platform" || contracts,
+            _ => throw new InvalidOperationException($"Unknown project {project}: give it a layer here."),
+        };
+    }
+
+    /// <summary>
+    /// Reads the projects a project file references.
+    /// </summary>
+    /// <param name="project">The project folder.</param>
+    /// <returns>The referenced projects (their file names without the extension).</returns>
+    private static IEnumerable<string> ProjectReferences(string project)
+    {
+        var file = Path.Combine(project, Path.GetFileName(project) + ".csproj");
+        return XDocument.Load(file).Descendants("ProjectReference")
+            .Select(static r => Path.GetFileNameWithoutExtension(r.Attribute("Include")!.Value.Replace('\\', Path.DirectorySeparatorChar)));
+    }
+
+    /// <summary>
+    /// Lists the request types of the server (a request nested in a type outside the modules is a test's or the
+    /// platform's own helper and is left out).
+    /// </summary>
+    /// <returns>The request types.</returns>
+    private static IEnumerable<Type> Requests()
+        => ServerAssemblies.Types()
+            .Where(static t => t is { IsClass: true, IsAbstract: false } && t.GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            .Where(static t => !t.IsNested || ServerAssemblies.ModuleOf(t.DeclaringType!) is not null);
+}

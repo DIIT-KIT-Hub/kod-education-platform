@@ -120,10 +120,10 @@ internal sealed class OrganizationUnitsController : ApiControllerBase
 
         if (unit.ParentId is null)
         {
-            return TypedResults.Accepted($"{ApiRoot}/organizations/{unit.Code.Trim().ToUpperInvariant()}", new CreatedIdDto(result.Value));
+            return TypedResults.Accepted($"{ApiRoutes.Root}/organizations/{unit.Code.Trim().ToUpperInvariant()}", new CreatedIdDto(result.Value));
         }
 
-        return TypedResults.Created($"{ApiRoot}/organization-units/{result.Value}", new CreatedIdDto(result.Value));
+        return TypedResults.Created($"{ApiRoutes.Root}/organization-units/{result.Value}", new CreatedIdDto(result.Value));
     }
 
     /// <summary>

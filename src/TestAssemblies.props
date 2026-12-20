@@ -1,0 +1,18 @@
+<Project>
+  <!-- The only assemblies that see the internals of the server's projects: the tests (docs/ARCHITECTURE.md) — the shared
+       support, a project per project of the server, the architecture rules and the integration tests. Imported by every
+       project under src/ and by tests/ODC.Testing, whose helpers are internal too; ModuleArchitectureTests allows no other. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.Testing" />
+    <InternalsVisibleTo Include="ODC.ArchitectureTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+    <InternalsVisibleTo Include="ODC.Platform.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Web.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.Communication.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.Documents.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.Identity.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.Notifications.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.Organizations.UnitTests" />
+    <InternalsVisibleTo Include="ODC.Modules.People.UnitTests" />
+  </ItemGroup>
+</Project>

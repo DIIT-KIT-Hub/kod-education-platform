@@ -3,6 +3,7 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Notifications.Contracts.Events;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -99,7 +100,7 @@ internal sealed class ChatService(
     /// <param name="thumbnail">Whether the thumbnail is meant.</param>
     /// <returns>The address.</returns>
     public static string GetAttachmentUrl(string? organizationCode, Guid chatId, Guid attachmentId, bool thumbnail)
-        => $"{(organizationCode is null ? string.Empty : $"/o/{organizationCode}")}/api/v1/chats/{chatId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
+        => $"{(organizationCode is null ? string.Empty : $"/o/{organizationCode}")}{ApiRoutes.Root}/chats/{chatId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
 
     /// <summary>
     /// The error of a chat or message the current user cannot see.

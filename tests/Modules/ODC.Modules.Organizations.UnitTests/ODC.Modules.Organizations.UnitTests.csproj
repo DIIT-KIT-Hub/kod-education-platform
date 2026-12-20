@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The unit tests of the module Organizations (ODC.Modules.Organizations). -->
+  <Import Project="../../TestProject.props" />
+
+</Project>

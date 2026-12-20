@@ -12,14 +12,14 @@
 //
 // The key comes only from the environment variable SIGNING_SAMPLES_KEY (never an argument: it would stay in the shell's
 // history and in the process list) and is never printed, but by `key`. The archive is
-// tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc: "ODCSAMP1", a 12-byte nonce, the AES-256-GCM
+// tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc: "ODCSAMP1", a 12-byte nonce, the AES-256-GCM
 // ciphertext of the gzip of a JSON list of { name, data } (data in base64) and the 16-byte tag; the eight bytes in front
 // are the additional data, so another version of the format cannot be read as this one.
 //
 // unpack writes only names the tests read — signed/<file> and dstu-sample.<extension>[.p7s] (never dstu-sample.txt,
 // which git keeps), no folder, no "..", no name starting with a dot — and refuses a damaged or foreign archive before it
 // writes anything. With --github-env it appends ODC_SIGNING_SAMPLES=<kinds> (signed, dstu) to that file, so the tests of
-// the samples the archive held fail instead of skipping (tests/ODC.UnitTests/Support/Required.cs); --require fails when
+// the samples the archive held fail instead of skipping (tests/ODC.Testing/Tools/Required.cs); --require fails when
 // there is no archive.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 /** The fixtures folder of the document tests. */
-const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests", "ODC.UnitTests", "Modules", "Documents", "Fixtures");
+const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests", "Modules", "ODC.Modules.Documents.UnitTests", "Fixtures");
 
 /** The encrypted archive. */
 const archive = join(fixtures, "signing-samples.enc");

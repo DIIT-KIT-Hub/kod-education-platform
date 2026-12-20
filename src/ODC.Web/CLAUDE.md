@@ -63,7 +63,10 @@ internal sealed class ChatsController : ApiControllerBase
 
 - **To find an endpoint**: its tag in `docs/API.md` and OpenAPI is its controller (`Chats` → `ChatsController`), and an
   action is named after its use case (`RenameChatAsync` → `Commands/RenameChat/`). An action only turns the request into
-  a command or a query and the result into HTTP; rules live in the handler.
+  a command or a query and the result into HTTP; rules live in the handler. A controller declares no constants and keeps
+  no static state (`ControllerConventionsTests`): the root of the addresses, cache headers, rate limit policies and
+  request sizes come from the platform (`ApiRoutes`, `CachePolicies`, `RateLimitPolicies`, `UploadRequestLimits`), what
+  one use case needs lives in its service (`ActivationCookie`).
 
 - A command changes something (`ICommand<T>`, under `Commands/`), a query only reads (`IQuery<T>`, under `Queries/`).
   A slice with several requests of one screen keeps them in one folder (`Queries/ListTickets/`: `ListMyTicketsQuery`,

@@ -12,6 +12,7 @@ using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -20,28 +21,13 @@ namespace ODC.Modules.Identity.Auth.Activation.Controllers;
 
 /// <summary>
 /// The activation of an account by a one-time code sent by e-mail: the request, the code, the password. An encrypted
-/// <c>__Host-</c> cookie binds an activation to one browser (scripts cannot read it); the rules themselves are in
+/// cookie binds an activation to one browser (<see cref="ActivationCookie"/>); the rules themselves are in
 /// <see cref="AccountActivationService"/>.
 /// </summary>
 [Route("api/v1/auth/activation")]
 [AllowAnonymous]
 internal sealed class AccountActivationController : ApiControllerBase
 {
-    /// <summary>
-    /// The name of the rate limit policy of code requests.
-    /// </summary>
-    public const string RateLimitPolicy = "activation";
-
-    /// <summary>
-    /// The cookie that binds an activation to this browser.
-    /// </summary>
-    private const string CookieName = "__Host-odc.activation";
-
-    /// <summary>
-    /// The error code of a browser without an activation.
-    /// </summary>
-    private const string NoActivationCode = "no_activation";
-
     /// <summary>
     /// Gets the activation of this browser (after a reload of the page).
     /// </summary>
@@ -57,7 +43,7 @@ internal sealed class AccountActivationController : ApiControllerBase
     {
         if (CurrentFlow(activation) is not { } flow)
         {
-            return NoActivation().ToProblem();
+            return AccountActivationService.NotStarted().ToProblem();
         }
 
         return TypedResults.Ok(ToResponse(await handler.HandleAsync(new GetActivationStatusQuery(flow), cancellationToken)));
@@ -73,7 +59,7 @@ internal sealed class AccountActivationController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
     [HttpPost]
-    [EnableRateLimiting(RateLimitPolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Activation)]
     public async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> StartActivationAsync(
         ActivationStartRequestDto start,
         AccountActivationService activation,
@@ -86,7 +72,7 @@ internal sealed class AccountActivationController : ApiControllerBase
             return result.Error.ToProblem();
         }
 
-        WriteCookie(result.Value.Ticket);
+        ActivationCookie.Write(Response, result.Value.Ticket);
         return TypedResults.Ok(ToResponse(result.Value.Status));
     }
 
@@ -97,7 +83,7 @@ internal sealed class AccountActivationController : ApiControllerBase
     [HttpDelete]
     public NoContent CancelActivation()
     {
-        DeleteCookie();
+        ActivationCookie.Delete(Response);
         return TypedResults.NoContent();
     }
 
@@ -118,7 +104,7 @@ internal sealed class AccountActivationController : ApiControllerBase
     {
         if (CurrentFlow(activation) is not { } flow)
         {
-            return NoActivation().ToProblem();
+            return AccountActivationService.NotStarted().ToProblem();
         }
 
         var result = await handler.HandleAsync(new VerifyActivationCodeCommand(flow, code.Code), cancellationToken);
@@ -147,7 +133,7 @@ internal sealed class AccountActivationController : ApiControllerBase
     {
         if (CurrentFlow(activation) is not { } flow)
         {
-            return NoActivation().ToProblem();
+            return AccountActivationService.NotStarted().ToProblem();
         }
 
         var result = await handler.HandleAsync(new SetActivationPasswordCommand(flow, password.NewPassword), cancellationToken);
@@ -156,7 +142,7 @@ internal sealed class AccountActivationController : ApiControllerBase
             return result.Error.ToProblem();
         }
 
-        DeleteCookie();
+        ActivationCookie.Delete(Response);
         var user = result.Value;
 
         // The password step of the usual sign-in: it opens the second factor step (mandatory for everyone).
@@ -170,13 +156,6 @@ internal sealed class AccountActivationController : ApiControllerBase
     }
 
     /// <summary>
-    /// The error of a browser without an activation.
-    /// </summary>
-    /// <returns>The error.</returns>
-    private static Error NoActivation()
-        => new(NoActivationCode, Texts.T("Активацію не розпочато або час на неї минув. Почніть знову."), ErrorType.NotFound);
-
-    /// <summary>
     /// Converts a state to the response.
     /// </summary>
     /// <param name="status">The state.</param>
@@ -188,26 +167,5 @@ internal sealed class AccountActivationController : ApiControllerBase
     /// </summary>
     /// <param name="activation">The activation engine.</param>
     /// <returns>The activation, or <see langword="null"/>.</returns>
-    private ActivationFlow? CurrentFlow(AccountActivationService activation) => activation.ReadTicket(Request.Cookies[CookieName]);
-
-    /// <summary>
-    /// Binds the activation to this browser.
-    /// </summary>
-    /// <param name="ticket">The protected ticket.</param>
-    private void WriteCookie(string ticket)
-        => Response.Cookies.Append(CookieName, ticket, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/",
-            IsEssential = true,
-            MaxAge = AccountActivationService.TicketLifetime,
-        });
-
-    /// <summary>
-    /// Removes the activation cookie.
-    /// </summary>
-    private void DeleteCookie()
-        => Response.Cookies.Delete(CookieName, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/" });
+    private ActivationFlow? CurrentFlow(AccountActivationService activation) => activation.ReadTicket(ActivationCookie.Read(Request));
 }

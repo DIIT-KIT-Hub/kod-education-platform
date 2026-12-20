@@ -1,0 +1,78 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.SharedKernel.Domain;
+using ODC.Web.Hosting;
+
+namespace ODC.Web.UnitTests.Hosting;
+
+/// <summary>
+/// How exceptions of the API become problem details (RFC 9457), with a code for the client and nothing internal.
+/// </summary>
+public sealed class ApiExceptionHandlerTests
+{
+    [Theory]
+    [InlineData("domain", 400, "validation")]
+    [InlineData("bad-request", 413, "bad_request")]
+    [InlineData("forbidden", 403, "forbidden")]
+    [InlineData("sign-in-ended", 401, "unauthenticated")]
+    [InlineData("concurrency", 409, "concurrency")]
+    [InlineData("duplicate", 409, "duplicate")]
+    [InlineData("other", 500, "internal_error")]
+    public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status, string code)
+    {
+        Exception exception = kind switch
+        {
+            "domain" => new DomainException("Назва обов'язкова."),
+            "bad-request" => new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge),
+            "forbidden" => new UnauthorizedAccessException("needs roles.manage"),
+            "sign-in-ended" => new SignInEndedException("secret account"),
+            "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
+            "duplicate" => new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", new Npgsql.PostgresException("duplicate key secret", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.UniqueViolation)),
+            _ => new InvalidOperationException("Connection string password=secret"),
+        };
+        var context = Request("/api/v1/roles");
+
+        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), NullLogger<ApiExceptionHandler>.Instance)
+            .TryHandleAsync(context, exception, TestContext.Current.CancellationToken);
+
+        Assert.True(handled);
+        Assert.Equal(status, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("secret", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("roles.manage", body, StringComparison.Ordinal);
+        Assert.Equal(code, JsonElement.Parse(body).GetProperty("code").GetString());
+        if (kind == "domain")
+        {
+            Assert.Contains("Назва обов'язкова.", JsonElement.Parse(body).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Exceptions_outside_the_api_are_left_to_the_page_handler()
+    {
+        var context = Request("/documents");
+
+        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), NullLogger<ApiExceptionHandler>.Instance)
+            .TryHandleAsync(context, new InvalidOperationException(), TestContext.Current.CancellationToken);
+
+        Assert.False(handled);
+    }
+
+    /// <summary>
+    /// Builds a request whose services write problem details.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The context with a readable body.</returns>
+    private static DefaultHttpContext Request(string path)
+    {
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider() };
+        context.Request.Path = path;
+        context.Response.Body = new MemoryStream();
+        return context;
+    }
+}

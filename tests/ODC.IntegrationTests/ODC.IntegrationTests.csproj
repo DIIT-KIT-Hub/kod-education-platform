@@ -1,31 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <RootNamespace>ODC.IntegrationTests</RootNamespace>
-    <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\ODC.Web\ODC.Web.csproj" />
-  </ItemGroup>
+  <!-- The whole cabinet over HTTP: every test runs the real host with all its modules, so they stay one project. -->
+  <Import Project="../TestProject.props" />
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
-    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
-    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
     <Using Include="ODC.IntegrationTests.Clients" />
     <Using Include="ODC.IntegrationTests.Hosting" />
   </ItemGroup>
-
-  <!-- The output holds the IIT modules of ODC.Web: one it no longer ships goes from there too. -->
-  <Import Project="..\..\src\ODC.Web\IitModules.targets" />
 
 </Project>

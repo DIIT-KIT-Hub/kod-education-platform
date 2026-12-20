@@ -68,7 +68,13 @@ public sealed class PasskeyTests(OdcApplication app)
         var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?trail=platform&Search={Uri.EscapeDataString("Робочий ноутбук")}&PageSize=20");
         Assert.Equal(["auth.passkey-added", "auth.sign-in"], trail.Items.Select(static e => e.Action).Order(StringComparer.Ordinal));
         var unnamed = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=platform&category=data&PageSize=100");
-        Assert.DoesNotContain(unnamed.Items, static e => e.Details?.Contains("Passkey", StringComparison.Ordinal) == true);
+        var nameless = unnamed.Items.Where(static e => e.Details?.Contains("Passkey", StringComparison.Ordinal) == true).SelectMany(static e => e.Changes ?? []);
+
+        // What every sign-in and every code leaves without a name of its own: the account's moment of change and the marker
+        // of the code used. A passkey itself never changes there.
+        Assert.All(nameless, static c => Assert.True(
+            (c.Entity, string.Join(',', c.Changed ?? [])) is ("User", "UpdatedAt") or ("IdentityUserToken", "Value"),
+            $"{c.Entity} {c.State}: {string.Join(", ", c.Changed ?? [])}"));
 
         // Removed: it signs in no more, and the owner hears of it.
         await ApiClient.ExpectAsync(await owner.DeleteAsync($"{Passkeys}/{added.Id}"), HttpStatusCode.NoContent);
