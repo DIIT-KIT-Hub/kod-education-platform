@@ -29,7 +29,7 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         var chatId = request.ChatId;
         var sourceChatId = request.SourceChatId;
         var messageIds = request.MessageIds;
-        ArgumentNullException.ThrowIfNull(messageIds);
+        ArgumentNullException.ThrowIfNull(messageIds, nameof(request));
         if (room.Me is not { } me)
         {
             return ChatService.NotFound();

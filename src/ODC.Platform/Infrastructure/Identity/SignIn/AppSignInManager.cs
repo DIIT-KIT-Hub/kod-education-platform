@@ -31,7 +31,9 @@ internal sealed class AppSignInManager : SignInManager<User>
         IHttpContextAccessor contextAccessor,
         IUserClaimsPrincipalFactory<User> claimsFactory,
         IOptions<IdentityOptions> optionsAccessor,
+#pragma warning disable S6672 // The base class takes its own logger.
         ILogger<SignInManager<User>> logger,
+#pragma warning restore S6672
         IAuthenticationSchemeProvider schemes,
         IUserConfirmation<User> confirmation)
         : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)

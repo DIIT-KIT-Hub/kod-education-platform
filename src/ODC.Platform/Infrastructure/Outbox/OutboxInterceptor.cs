@@ -72,14 +72,14 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
     /// <param name="context">The context that was saved.</param>
     private void Commit(DbContext? context)
     {
-        foreach (var written in _pending.Where(p => p.Database == context && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
+        foreach (var written in _pending.Where(p => ReferenceEquals(p.Database, context) && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
         {
             ledger.Add(written.Database, written.Message, written.Event);
             _pending.Remove(written);
             schedule.Expect(written.Database is OrganizationDbContext ? organization.Require().Id : OutboxSchedule.Master, written.Message.NextAttemptAt);
         }
 
-        foreach (var added in _added.Where(p => p.Database == context && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
+        foreach (var added in _added.Where(p => ReferenceEquals(p.Database, context) && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
         {
             _added.Remove(added);
             schedule.Expect(added.Database is OrganizationDbContext ? organization.Require().Id : OutboxSchedule.Master, added.Message.NextAttemptAt);

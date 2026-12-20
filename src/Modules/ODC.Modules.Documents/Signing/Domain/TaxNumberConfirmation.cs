@@ -46,8 +46,8 @@ public sealed class TaxNumberConfirmation : Entity
     {
         ArgumentNullException.ThrowIfNull(statement);
         ArgumentNullException.ThrowIfNull(signature);
-        ArgumentOutOfRangeException.ThrowIfZero(statement.Length);
-        ArgumentOutOfRangeException.ThrowIfZero(signature.Length);
+        ArgumentOutOfRangeException.ThrowIfZero(statement.Length, nameof(statement));
+        ArgumentOutOfRangeException.ThrowIfZero(signature.Length, nameof(signature));
         ArgumentNullException.ThrowIfNull(certificateIssuer);
         ArgumentNullException.ThrowIfNull(certificateSerialNumber);
         UserId = userId;

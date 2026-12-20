@@ -135,7 +135,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
         // (also when the token does not carry it and the trust list does).
         var (detached, content, authority) = TimeStampTokens.Detach(token, [])!.Value;
         Assert.True(Rfc3161TimestampTokenInfo.TryDecode(content, out var info, out _));
-        Assert.Equal(SHA256.HashData(Document), info!.GetMessageHash().ToArray());
+        Assert.Equal(SHA256.HashData(Document), info.GetMessageHash().ToArray());
         Assert.Equal(service.Thumbprint, authority.Thumbprint);
         var check = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), content), detached: true);
         check.Decode(detached);

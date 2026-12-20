@@ -469,7 +469,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Reading.Of(FromCms(signature, index, document.Value, dataChecked: true));
         }
 
-        foreach (var (name, manifest) in entries.Where(static e => IsMeta(e.Key) && e.Key.Contains("manifest", StringComparison.OrdinalIgnoreCase)))
+        foreach (var (_, manifest) in entries.Where(static e => IsMeta(e.Key) && e.Key.Contains("manifest", StringComparison.OrdinalIgnoreCase)))
         {
             if (Manifest(manifest, budget) is not { } parsed)
             {
@@ -1010,7 +1010,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static Error? Unqualified(X509Certificate2 certificate)
     {
         var usage = certificate.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
-        if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == 0)
+        if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == X509KeyUsageFlags.None)
         {
             return Refused("certificate_usage", Texts.T("Сертифікат не призначений для підпису: оберіть ключ підпису, а не шифрування."));
         }
@@ -1139,7 +1139,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         if (!read.IsSuccess)
         {
-            return read.Error!;
+            return read.Error;
         }
 
         return read.Value switch
@@ -1492,7 +1492,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         /// </summary>
         /// <param name="found">The signature found, or the refusal.</param>
         /// <returns>The reading, or the refusal.</returns>
-        public static Result<Reading> Of(Result<Found> found) => found.IsSuccess ? new Reading(found.Value, null) : found.Error!;
+        public static Result<Reading> Of(Result<Found> found) => found.IsSuccess ? new Reading(found.Value, null) : found.Error;
     }
 
     /// <summary>

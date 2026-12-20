@@ -508,7 +508,7 @@ public sealed partial class AccountActivationService(
 
         if (check.Compares && Matches(check.ProtectedCode, code, check.LongOnly))
         {
-            return await AcceptAsync(flow, check, cancellationToken);
+            return await AcceptAsync(flow, check);
         }
 
         if (check.User is { } user)
@@ -586,9 +586,8 @@ public sealed partial class AccountActivationService(
     /// </summary>
     /// <param name="flow">The activation.</param>
     /// <param name="check">The reservation of the check.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The account, or an error.</returns>
-    private async Task<Result<ActivatedAccount>> AcceptAsync(ActivationFlow flow, CodeCheck check, CancellationToken cancellationToken)
+    private async Task<Result<ActivatedAccount>> AcceptAsync(ActivationFlow flow, CodeCheck check)
     {
         for (var attempt = 0; attempt < MaxWriteAttempts; attempt++)
         {

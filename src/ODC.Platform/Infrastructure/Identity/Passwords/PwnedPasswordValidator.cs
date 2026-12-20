@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
@@ -41,7 +42,9 @@ internal sealed partial class PwnedPasswordValidator(
 
         // The validator interface takes no token: the request's own one stops the lookup when the client gives up.
         var aborted = httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
+#pragma warning disable S4790 // The service's lookup is by SHA-1; nothing is protected by it.
         var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));
+#pragma warning restore S4790
         var (prefix, suffix) = (hash[..5], hash[5..]);
         try
         {
@@ -56,7 +59,7 @@ internal sealed partial class PwnedPasswordValidator(
                 var separator = line.IndexOf(':', StringComparison.Ordinal);
                 if (separator == suffix.Length
                     && line.AsSpan(0, separator).Equals(suffix, StringComparison.OrdinalIgnoreCase)
-                    && int.TryParse(line.AsSpan(separator + 1), out var count)
+                    && int.TryParse(line.AsSpan(separator + 1), CultureInfo.InvariantCulture, out var count)
                     && count > 0)
                 {
                     return IdentityResult.Failed(new IdentityError

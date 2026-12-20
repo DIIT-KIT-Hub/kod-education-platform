@@ -25,7 +25,9 @@ public sealed class MasterDatabase
     /// <summary>
     /// What the application role's password is derived for (with the database's name after it).
     /// </summary>
+#pragma warning disable S2068 // No password: what one is derived for.
     private const string PasswordPurpose = "ODC master application role\n";
+#pragma warning restore S2068
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MasterDatabase"/> class.

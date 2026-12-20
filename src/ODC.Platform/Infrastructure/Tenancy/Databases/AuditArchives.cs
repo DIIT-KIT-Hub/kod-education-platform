@@ -261,20 +261,10 @@ public sealed class AuditArchives(
     /// <param name="file">The archive: a path, or a file name in <see cref="Folder"/> (as the audit entries name it).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries.</returns>
-    public async IAsyncEnumerable<string> ReadAsync(Organization? organization, string file, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<string> ReadAsync(Organization? organization, string file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        if (!File.Exists(file) && Path.GetFileName(file) == file)
-        {
-            file = Path.Combine(Folder, file);
-        }
-
-        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
-        var key = organization is not null && await OpensWithAsync(file, keys.Of(organization), cancellationToken) ? keys.Of(organization) : platform;
-        await foreach (var line in ReadAsync(file, key, cancellationToken))
-        {
-            yield return line;
-        }
+        return ReadArchiveAsync(organization, !File.Exists(file) && Path.GetFileName(file) == file ? Path.Combine(Folder, file) : file, cancellationToken);
     }
 
     /// <summary>
@@ -855,7 +845,7 @@ public sealed class AuditArchives(
             var from = 0;
             while (buffer.AsSpan(from, size - from).IndexOf((byte)'\n') is var end and >= 0)
             {
-                open.Write(buffer, from, end + 1);
+                await open.WriteAsync(buffer.AsMemory(from, end + 1), cancellationToken);
                 if (whole)
                 {
                     yield return open.ToArray();
@@ -866,7 +856,7 @@ public sealed class AuditArchives(
                 from += end + 1;
             }
 
-            open.Write(buffer, from, size - from);
+            await open.WriteAsync(buffer.AsMemory(from, size - from), cancellationToken);
         }
     }
 
@@ -885,11 +875,28 @@ public sealed class AuditArchives(
         var target = file + ".damaged";
         for (var copy = 2; File.Exists(target); copy++)
         {
-            target = FormattableString.Invariant($"{file}.{copy}.damaged");
+            target = string.Create(CultureInfo.InvariantCulture, $"{file}.{copy}.damaged");
         }
 
         await damaged(new DamagedArchive(Path.GetFileName(file), Path.GetFileName(target), error, rescued?.Name, rescued?.Count ?? 0));
         DurableMoves.MoveFile(file, target);
+    }
+
+    /// <summary>
+    /// Reads an archive with the key that opens it (<see cref="ReadAsync(Organization?, string, CancellationToken)"/>).
+    /// </summary>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="file">The path of the archive.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries.</returns>
+    private async IAsyncEnumerable<string> ReadArchiveAsync(Organization? organization, string file, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
+        var key = organization is not null && await OpensWithAsync(file, keys.Of(organization), cancellationToken) ? keys.Of(organization) : platform;
+        await foreach (var line in ReadAsync(file, key, cancellationToken))
+        {
+            yield return line;
+        }
     }
 
     /// <summary>

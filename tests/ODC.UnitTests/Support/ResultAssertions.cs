@@ -16,7 +16,7 @@ internal static class ResultAssertions
     public static T Ok<T>(this Result<T> result)
     {
         Assert.True(result.IsSuccess, result.Error?.Message);
-        return result.Value!;
+        return result.Value;
     }
 
     /// <summary>

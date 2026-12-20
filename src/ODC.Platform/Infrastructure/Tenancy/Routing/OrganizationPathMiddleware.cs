@@ -29,7 +29,7 @@ public sealed partial class OrganizationPathMiddleware(RequestDelegate next)
     public Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Request.Path.StartsWithSegments(Prefix, out var rest) && rest.Value is { Length: > 1 } value)
+        if (context.Request.Path.StartsWithSegments(Prefix, StringComparison.OrdinalIgnoreCase, out var rest) && rest.Value is { Length: > 1 } value)
         {
             var slash = value.IndexOf('/', 1);
             var code = slash < 0 ? value[1..] : value[1..slash];
@@ -48,6 +48,6 @@ public sealed partial class OrganizationPathMiddleware(RequestDelegate next)
     /// The form of an organization's code.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
+    [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Code();
 }

@@ -111,8 +111,8 @@ public sealed partial class SignatureSampleTests : IDisposable
         // moment it was signed, and no test depends on a provider's OCSP server.
         var verified = verifier.Verify(sample.Evidence(signed, taxNumber));
         Assert.True(verified.IsSuccess, $"{name}: {verified.Error?.Code}: {verified.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
-        Assert.Equal(certificate!.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
+        Assert.Equal(certificate.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);
 
         // A CAdES signature of level T and above carries a signature time-stamp of the national algorithms: its time,
         // which the IIT library verified, is the signing time, never the signer's clock (review L12).

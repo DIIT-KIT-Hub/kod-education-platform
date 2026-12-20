@@ -18,7 +18,7 @@ internal sealed class AddChatMembersHandler(TimeProvider timeProvider, ChatServi
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
         var userIds = request.UserIds;
-        ArgumentNullException.ThrowIfNull(userIds);
+        ArgumentNullException.ThrowIfNull(userIds, nameof(request));
         var invalid = await room.CheckPeopleAsync(userIds, cancellationToken);
         if (invalid is not null)
         {

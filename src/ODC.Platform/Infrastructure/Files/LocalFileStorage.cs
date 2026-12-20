@@ -156,14 +156,14 @@ internal sealed partial class LocalFileStorage : IFileStorage
     /// Matches storage categories.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("^[a-z]{1,32}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[a-z]{1,32}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CategoryPattern();
 
     /// <summary>
     /// Matches storage keys produced by <see cref="SaveAsync"/>.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("^([a-z]{1,32})/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(?<category>[a-z]{1,32})/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyPattern();
 
     /// <summary>
@@ -181,7 +181,7 @@ internal sealed partial class LocalFileStorage : IFileStorage
 
         string folder;
         byte[] key;
-        if (PlatformCategories.Contains(match.Groups[1].Value))
+        if (PlatformCategories.Contains(match.Groups["category"].Value))
         {
             folder = StorageOptions.PlatformFolder(_root);
             key = await _keys.GetPlatformKeyAsync(cancellationToken);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using MailKit;
 using MailKit.Net.Smtp;
@@ -135,7 +136,7 @@ internal sealed partial class SmtpEmailSender(
     {
         var mime = new MimeMessage();
         mime.From.Add(sender);
-        mime.MessageId = FormattableString.Invariant($"{id:N}@{DomainOf(sender.Address)}");
+        mime.MessageId = string.Create(CultureInfo.InvariantCulture, $"{id:N}@{DomainOf(sender.Address)}");
         mime.To.Add(new MailboxAddress(message.ToName, message.To));
         mime.Subject = message.Subject;
 
@@ -520,6 +521,7 @@ internal sealed partial class SmtpEmailSender(
             {
                 while (await SendDueAsync(stoppingToken) == BatchSize)
                 {
+                    // A whole batch: more may be due.
                 }
 
                 await ClearDeadAsync(stoppingToken);
@@ -580,7 +582,7 @@ internal sealed partial class SmtpEmailSender(
             Directory.CreateDirectory(folder);
             foreach (var (row, message) in messages)
             {
-                var path = Path.Combine(folder, FormattableString.Invariant($"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));
+                var path = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));
                 await ToMime(row.Id, message, sender).WriteToAsync(path, cancellationToken);
                 await settle([row], null);
             }
@@ -767,7 +769,7 @@ internal sealed partial class SmtpEmailSender(
                 // An address that cannot be written or that the SMTPUTF8 check of MailKit refuses, before any command
                 // (review R4-Y01): this message can never go, the connection is still good and the others go on.
                 LogRefused(logger, exception);
-                var error = exception is SmtpUtf8AddressException utf8 ? FormattableString.Invariant($"{nameof(SmtpUtf8AddressException)} {utf8.Error}") : exception.GetType().Name;
+                var error = exception is SmtpUtf8AddressException utf8 ? string.Create(CultureInfo.InvariantCulture, $"{nameof(SmtpUtf8AddressException)} {utf8.Error}") : exception.GetType().Name;
                 await settle([row], (r, now) => r.Refused(now, error));
             }
             catch (Exception exception) when (IsMessageFailure(exception) && client.IsConnected)

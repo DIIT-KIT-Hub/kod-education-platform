@@ -56,13 +56,13 @@ public static partial class MediaUrls
     /// Matches a complete image URL.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("^/media/(?<id>[0-9a-f]{32})(/thumb)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^/media/(?<id>[0-9a-f]{32})(/thumb)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex UrlPattern();
 
     /// <summary>
     /// Matches image URLs inside HTML.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("/media/(?<id>[0-9a-f]{32})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("/media/(?<id>[0-9a-f]{32})", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ReferencePattern();
 }

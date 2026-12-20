@@ -70,7 +70,7 @@ public sealed class DstuSampleTests : IDisposable
         var signedAt = signer.SignedAttributes.OfType<CryptographicAttributeObject>()
             .SelectMany(static a => a.Values.OfType<Pkcs9SigningTime>())
             .Select(static t => new DateTimeOffset(t.SigningTime, TimeSpan.Zero))
-            .FirstOrDefault(certificate.NotBefore.ToUniversalTime().AddMinutes(1));
+            .FirstOrDefault(new DateTimeOffset(certificate.NotBefore.ToUniversalTime().AddMinutes(1)));
 
         var library = Library();
         var (_, ready, detail) = library.State();
@@ -79,7 +79,7 @@ public sealed class DstuSampleTests : IDisposable
 
         var verified = verifier.Verify(Evidence(sample, signedAt, taxNumber));
         Assert.True(verified.IsSuccess, $"{verified.Error?.Code}: {verified.Error?.Message}");
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
         Assert.Equal(certificate.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);
 
         // The same signature is refused for other bytes and for an account with another taxpayer number.

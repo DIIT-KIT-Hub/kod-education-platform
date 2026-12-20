@@ -78,7 +78,7 @@ public sealed class ModuleArchitectureTests
     public void Every_module_project_is_a_registered_module_with_its_contracts()
     {
         var folders = Directory.EnumerateDirectories(Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "Modules"))
-            .Select(static f => Path.GetFileName(f)!)
+            .Select(static f => Path.GetFileName(f))
             .ToList();
         var registered = ApplicationModules.All.Select(static m => m.Name).Order(StringComparer.Ordinal).ToList();
 
@@ -98,7 +98,7 @@ public sealed class ModuleArchitectureTests
         var violations = ServerAssemblies.All
             .SelectMany(static a => a.GetTypes().Where(static t => t.Namespace is not null && !t.IsNested).Select(t => (Assembly: a.GetName().Name!, Type: t)))
             .Where(static x => x.Type.Namespace != x.Assembly && !x.Type.Namespace!.StartsWith(x.Assembly + ".", StringComparison.Ordinal))
-            .Where(static x => !x.Type.Namespace!.StartsWith("Microsoft.", StringComparison.Ordinal) && !x.Type.Namespace!.StartsWith("System.", StringComparison.Ordinal))
+            .Where(static x => !x.Type.Namespace!.StartsWith("Microsoft.", StringComparison.Ordinal) && !x.Type.Namespace.StartsWith("System.", StringComparison.Ordinal))
             .Select(static x => $"{x.Assembly}: {x.Type.FullName}");
 
         Assert.Empty(violations);

@@ -184,8 +184,7 @@ public static class DependencyInjection
         /// Adds ASP.NET Core Identity (user and role stores, sign-in manager, token providers) and the token services: the
         /// ES256 signing key, the JWT access token service and the store of rotating refresh token families.
         /// </summary>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddIdentityServices()
+        private void AddIdentityServices()
         {
             // One rule of addresses for every lookup (review R1-Z04); before Identity, which adds its own only when
             // there is none.
@@ -240,8 +239,6 @@ public static class DependencyInjection
             services.AddHostedService<RefreshTokenCleanupService>();
             services.AddSingleton<SignInGuardStore>();
             services.AddHostedService<SignInGuardCleanupService>();
-
-            return services;
         }
 
         /// <summary>
@@ -254,8 +251,7 @@ public static class DependencyInjection
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         /// <param name="environment">The host environment.</param>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddKeyProtection(IConfiguration configuration, IHostEnvironment environment)
+        private void AddKeyProtection(IConfiguration configuration, IHostEnvironment environment)
         {
             var builder = services.AddDataProtection()
                 .SetApplicationName("ODC")
@@ -284,8 +280,6 @@ public static class DependencyInjection
                 throw new InvalidOperationException(
                     "Data Protection keys must be encrypted: set DataProtection:CertificatePath (a PFX file) and DataProtection:CertificatePassword.");
             }
-
-            return services;
 
             // Loads a PFX file relative to the content root.
             X509Certificate2 LoadCertificate(string path, string? password) => X509CertificateLoader.LoadPkcs12FromFile(

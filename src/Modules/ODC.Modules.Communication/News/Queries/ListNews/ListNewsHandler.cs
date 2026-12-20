@@ -67,7 +67,9 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
             candidates.AddRange(other.Value.Items.Select(i => i with { OrganizationCode = other.Organization.Code }));
         }
 
+#pragma warning disable S6966 // A list in memory, ordered by the same rules as the database's: nothing to await.
         var page = Order(candidates.AsQueryable(), request).Skip((request.CurrentPage - 1) * request.CurrentPageSize).Take(request.CurrentPageSize).ToList();
+#pragma warning restore S6966
         return new PagedResult<NewsListItemDto>(page, request.CurrentPage, request.CurrentPageSize, total);
     }
 

@@ -54,7 +54,7 @@ internal sealed partial class StoredAddresses(IServiceScopeFactory scopes, ILook
             await foreach (var account in accounts.WithCancellation(cancellationToken))
             {
                 var target = EmailAddress.Normalize(account.Email);
-                var key = normalizer.NormalizeEmail(account.Email)!;
+                var key = normalizer.NormalizeEmail(account.Email);
                 holders[key] = holders.GetValueOrDefault(key) + 1;
                 if (target is null
                     || target != account.Email
@@ -72,7 +72,7 @@ internal sealed partial class StoredAddresses(IServiceScopeFactory scopes, ILook
         {
             // Two accounts of one address (each was made under another spelling of the domain): which one is the owner's
             // is not for the server to say.
-            if (target is null || holders[normalizer.NormalizeEmail(target)!] > 1 || !await RewriteAsync(id, email, target, cancellationToken))
+            if (target is null || holders[normalizer.NormalizeEmail(target)] > 1 || !await RewriteAsync(id, email, target, cancellationToken))
             {
                 skipped++;
                 continue;
@@ -129,7 +129,7 @@ internal sealed partial class StoredAddresses(IServiceScopeFactory scopes, ILook
             return true;
         }
 
-        user.RewriteEmail(target, normalizer.NormalizeEmail(target)!);
+        user.RewriteEmail(target, normalizer.NormalizeEmail(target));
         scope.ServiceProvider.GetRequiredService<IAuditLogger>().Add(
             AuditActions.UserUpdated,
             nameof(User),

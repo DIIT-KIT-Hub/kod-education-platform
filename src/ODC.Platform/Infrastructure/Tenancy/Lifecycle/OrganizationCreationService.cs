@@ -95,7 +95,7 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
     public async Task<int> PrepareDeferredAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        if (scope.ServiceProvider.GetService<OrganizationSchema>() is not { DeferredOrganizations.Count: > 0 }
+        if (scope.ServiceProvider.GetService<OrganizationSchema>()?.GetDeferredOrganizations() is not { Count: > 0 }
             || scope.ServiceProvider.GetService<DatabaseInitializer>() is not { } initializer)
         {
             return 0;

@@ -56,7 +56,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 - **Entity Framework Core 11 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
 - ClosedXML і CsvHelper (імпорт та експорт), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA).
 - **Serilog**: консоль, файл із щоденною ротацією, таблиця `logs` у PostgreSQL.
-- **StyleCop.Analyzers** + .NET analyzers, `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
+- **StyleCop.Analyzers**, **Meziantou.Analyzer**, **SonarAnalyzer.CSharp**, **Roslynator** + .NET analyzers (правила — в `.editorconfig`), `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
 - xUnit v3 на Microsoft Testing Platform, NetArchTest (архітектурні правила на IL), `WebApplicationFactory` (інтеграційні тести через HTTP на PostgreSQL), Vitest + MSW для клієнта.
 
 ## Архітектура (модульний моноліт, вертикальні зрізи)

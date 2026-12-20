@@ -167,7 +167,7 @@ public sealed partial class OutboxAdministration(IServiceScopeFactory scopeFacto
     /// The name of an exception's class.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*Exception(?:`[0-9]+)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*Exception(?:`[0-9]+)?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ExceptionName();
 
     /// <summary>

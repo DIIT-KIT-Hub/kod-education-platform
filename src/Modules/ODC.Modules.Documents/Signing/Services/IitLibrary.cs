@@ -13,7 +13,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// calls it under one lock. Strings are windows-1251, a DWORD is a C <c>unsigned long</c> (<see cref="CULong"/>), and
 /// the structures are packed (64-bit processes only; <see cref="IitSignInfo"/>).
 /// </summary>
+#pragma warning disable S6640 // The vendor's library is native: its functions take pointers.
 internal sealed unsafe class IitLibrary
+#pragma warning restore S6640
 {
     /// <summary>
     /// No error.

@@ -182,7 +182,9 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     public bool TryReadAnyObjectHeader()
     {
         var at = Position;
+#pragma warning disable S1764 // Each call reads the next token: two numbers in a row.
         if (Next().Kind == TokenKind.Number && Next().Kind == TokenKind.Number && TryReadKeyword("obj"u8))
+#pragma warning restore S1764
         {
             return true;
         }
@@ -541,6 +543,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
                 // A hexadecimal string, whatever it holds.
                 while (Position < end && data[Position++] != '>')
                 {
+                    // Passed over.
                 }
 
                 break;
@@ -777,7 +780,9 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             }
 
             name[length++] = (char)value;
+#pragma warning disable S127 // The two digits of the escape are read.
             i += 2;
+#pragma warning restore S127
         }
 
         return new string(name, 0, length);

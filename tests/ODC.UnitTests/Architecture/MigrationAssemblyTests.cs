@@ -102,9 +102,9 @@ public sealed partial class MigrationAssemblyTests
     {
         const string Folder = "src/ODC.Web/Migrations/";
         string[] entries = ["Master|20261212224334_InitialCreate", "Organization|20261212224338_InitialCreate"];
-        CompiledType MigrationOf(string context, string id, params string[] documents)
+        static CompiledType MigrationOf(string context, string id, params string[] documents)
             => new($"_{id}", Role.Migration, id, context, true, documents.Length > 0 ? documents : [$"{Folder}{context}/{id}.cs", $"{Folder}{context}/{id}.Designer.cs"]);
-        CompiledType SnapshotOf(string context, params string[] documents)
+        static CompiledType SnapshotOf(string context, params string[] documents)
             => new($"{context}DbContextModelSnapshot", Role.Snapshot, null, context, true, documents.Length > 0 ? documents : [$"{Folder}{context}/{context}DbContextModelSnapshot.cs"]);
         CompiledType[] exact = [MigrationOf("Master", "20261212224334_InitialCreate"), MigrationOf("Organization", "20261212224338_InitialCreate"), SnapshotOf("Master"), SnapshotOf("Organization")];
 

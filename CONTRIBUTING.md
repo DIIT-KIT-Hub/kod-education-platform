@@ -135,7 +135,7 @@ dotnet test tests/ODC.IntegrationTests -c Release --no-build
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
 
-- Warnings are errors (StyleCop and the .NET analyzers); XML documentation in English on every type and member, JSDoc
+- Warnings are errors (StyleCop, Meziantou, Sonar, Roslynator and the .NET analyzers, configured in `.editorconfig`); XML documentation in English on every type and member, JSDoc
   in the client.
 - New UI or server texts are Ukrainian with an English translation (`Texts.T` + `src/ODC.Platform/Shared/Localization/en/*.json`;
   Lingui + `pnpm i18n:extract` in the client). `LocalizationTests` and the production client build fail on a missing

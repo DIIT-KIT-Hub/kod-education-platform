@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -153,7 +154,7 @@ internal sealed partial class EmailOutbox(
     internal static Guid KeyOf(Guid origin, int ordinal, EmailMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"odc.email|{origin:N}|{ordinal}|{message.To}|{message.Subject}")));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"odc.email|{origin:N}|{ordinal}|{message.To}|{message.Subject}")));
         var bytes = hash.AsSpan(0, 16).ToArray();
         bytes[6] = (byte)((bytes[6] & 0x0F) | 0x80);
         bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);

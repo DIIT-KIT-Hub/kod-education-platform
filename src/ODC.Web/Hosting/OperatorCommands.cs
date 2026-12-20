@@ -310,7 +310,7 @@ internal static partial class OperatorCommands
 
                     // An organization whose lifecycle lock another operation held past Organizations:StartLockWaitSeconds
                     // was left out (review R4-Y04): it is named, and the command fails, so the operator runs it again.
-                    var deferred = services.GetRequiredService<OrganizationSchema>().DeferredOrganizations;
+                    var deferred = services.GetRequiredService<OrganizationSchema>().GetDeferredOrganizations();
                     if (deferred.Count > 0)
                     {
                         var codes = (await services.GetRequiredService<OrganizationRegistry>().GetAllAsync(cancellationToken))
@@ -340,7 +340,7 @@ internal static partial class OperatorCommands
                     {
                         await using var own = services.CreateAsyncScope();
                         var folder = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().BackupAsync(organization.Id, cancellationToken);
-                        await output.WriteLineAsync($"{organization.Code}: {folder}");
+                        await output.WriteLineAsync($"{organization.Code}: {folder}".AsMemory(), cancellationToken);
                     });
                 }
 
@@ -382,7 +382,7 @@ internal static partial class OperatorCommands
                             throw new InvalidOperationException(rotated.Error.Message);
                         }
 
-                        await output.WriteLineAsync($"{organization.Code}: new passwords");
+                        await output.WriteLineAsync($"{organization.Code}: new passwords".AsMemory(), cancellationToken);
                     });
                 }
 

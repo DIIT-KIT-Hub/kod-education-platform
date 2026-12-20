@@ -201,18 +201,18 @@ public sealed class OrganizationDatabaseTests
 
         schema.Deferred(organization.Id);
         Assert.False(schema.IsReady(organization));
-        Assert.Equal([organization.Id], schema.DeferredOrganizations);
+        Assert.Equal([organization.Id], schema.GetDeferredOrganizations());
 
         // Prepared later: available, nothing waits.
         schema.Prepared(organization.Id);
         Assert.True(schema.IsReady(organization));
-        Assert.Empty(schema.DeferredOrganizations);
+        Assert.Empty(schema.GetDeferredOrganizations());
 
         // A preparation that then fails is a failure: unavailable, but no longer tried by the background work.
         schema.Deferred(organization.Id);
         schema.Failed(organization.Id);
         Assert.False(schema.IsReady(organization));
-        Assert.Empty(schema.DeferredOrganizations);
+        Assert.Empty(schema.GetDeferredOrganizations());
     }
 
     [Fact]

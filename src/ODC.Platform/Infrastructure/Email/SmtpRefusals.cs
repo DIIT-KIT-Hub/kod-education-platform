@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using MailKit.Net.Smtp;
 
@@ -82,7 +83,7 @@ internal static partial class SmtpRefusals
     /// <returns>The code (<c>5.1.1</c>), or <see langword="null"/>.</returns>
     public static string? EnhancedStatusOf(string? text)
         => EnhancedStatus().Match(text ?? string.Empty) is { Success: true } match
-            ? FormattableString.Invariant($"{match.Groups["class"].Value}.{match.Groups["subject"].Value}.{match.Groups["detail"].Value}")
+            ? string.Create(CultureInfo.InvariantCulture, $"{match.Groups["class"].Value}.{match.Groups["subject"].Value}.{match.Groups["detail"].Value}")
             : null;
 
     /// <summary>
@@ -97,7 +98,7 @@ internal static partial class SmtpRefusals
     {
         ArgumentNullException.ThrowIfNull(exception);
         var enhanced = EnhancedStatusOf(exception.ResponseText ?? exception.Message);
-        var key = FormattableString.Invariant($"{CommandOf(exception)} {(int)exception.StatusCode} {enhanced}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"{CommandOf(exception)} {(int)exception.StatusCode} {enhanced}");
         return (key, enhanced is not null && (enhanced.StartsWith("5.1.", StringComparison.Ordinal) || enhanced.StartsWith("5.2.", StringComparison.Ordinal)));
     }
 
@@ -166,7 +167,7 @@ internal static partial class SmtpRefusals
     private static string Describe(string name, int code, string? text)
     {
         var enhanced = EnhancedStatusOf(text);
-        return FormattableString.Invariant($"{name} {code}{(enhanced is null ? string.Empty : " " + enhanced)}");
+        return string.Create(CultureInfo.InvariantCulture, $"{name} {code}{(enhanced is null ? string.Empty : " " + enhanced)}");
     }
 
     /// <summary>

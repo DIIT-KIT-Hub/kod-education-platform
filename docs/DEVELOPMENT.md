@@ -91,7 +91,7 @@ cd src/ODC.Client && pnpm e2e                        # Playwright: сценар�
 
 ## Конвенції коду
 
-- Порядок членів класів, оформлення та документацію контролює **StyleCop** (`stylecop.json`, `.editorconfig`), а збірка падає на будь-яке попередження.
+- Порядок членів класів, оформлення та документацію контролює **StyleCop**, а помилки й слабкі місця шукають **Meziantou.Analyzer**, **SonarAnalyzer.CSharp** і **Roslynator**; усі правила — у `.editorconfig` (кожне вимкнене має пояснення). Збірка падає на будь-яке попередження.
 - XML-документація англійською для **всіх** типів і членів, включно з приватними. TypeScript і JS документуються через JSDoc; клієнт перевіряють `pnpm typecheck`, `pnpm lint` (зокрема межі між `shared`, `features` і `app`) і Prettier.
 - Сучасний C#: file-scoped namespaces, primary constructors, `field`, extension blocks, collection expressions, `_camelCase` для приватних полів, без `this.`.
 - Імена (перевіряє `NamingConventionTests`): `…Command` / `…Query` / `…Handler` у теці свого сценарію, `…Controller` у теці `Controllers` функції, `…Dto` для кожного типу, який читає чи пише API, `Async` у кінці кожного асинхронного методу, методи сервісів — дієсловом (Get, List, Create, Add, Update, Save, Delete…).

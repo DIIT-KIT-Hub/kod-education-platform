@@ -139,7 +139,7 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
         var granted = await db.UserPermissionOverrides
             .AsNoTracking()
             .Where(o => o.UserId == userId && o.ClaimType == PermissionClaimTypes.Permission)
-            .Select(static o => o.ClaimValue!)
+            .Select(static o => o.ClaimValue)
             .ToListAsync(cancellationToken);
 
         return _positions =

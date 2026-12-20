@@ -99,7 +99,7 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task The_staff_of_a_unit_lists_its_leaders_first_then_by_name()
     {
-        _world.Hr.Update(_world.Hr.Name!, null, isLeadership: true);
+        _world.Hr.Update(_world.Hr.Name, null, isLeadership: true);
         _world.Master.SaveChanges();
 
         var staff = (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest()))).Ok();

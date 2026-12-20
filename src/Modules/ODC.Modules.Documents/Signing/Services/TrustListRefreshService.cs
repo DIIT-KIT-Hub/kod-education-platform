@@ -92,7 +92,7 @@ internal sealed partial class TrustListRefreshService(
                     throw new InvalidOperationException($"{address} is larger than {maxBytes} bytes.");
                 }
 
-                buffer.Write(chunk, 0, read);
+                await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
             }
         }
         finally

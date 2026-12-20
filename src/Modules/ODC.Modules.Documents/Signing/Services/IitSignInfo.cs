@@ -10,7 +10,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <c>IitSignInfoLayoutTests</c> pins the size and every offset.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
+#pragma warning disable S6640 // The layout of the native library, read through pointers.
 internal unsafe struct IitSignInfo
+#pragma warning restore S6640
 {
     /// <summary>
     /// The size the vendor's binding allocates (<c>EUMarshal.EU_SIGN_INFO_SIZE</c>).

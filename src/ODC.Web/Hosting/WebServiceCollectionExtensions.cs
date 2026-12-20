@@ -113,14 +113,11 @@ internal static class WebServiceCollectionExtensions
         /// Configures stateless JWT authentication: <see cref="JwtAuthenticationHandler"/> for signed-in users and
         /// <see cref="TwoFactorJwtHandler"/> for the step between the password and the second factor.
         /// </summary>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddJwtAuthentication()
+        private void AddJwtAuthentication()
         {
             services.AddAuthentication(JwtDefaults.AuthenticationScheme)
                 .AddScheme<JwtAuthenticationOptions, JwtAuthenticationHandler>(JwtDefaults.AuthenticationScheme, static _ => { })
                 .AddScheme<AuthenticationSchemeOptions, TwoFactorJwtHandler>(IdentityConstants.TwoFactorUserIdScheme, static _ => { });
-
-            return services;
         }
 
         /// <summary>
@@ -129,8 +126,7 @@ internal static class WebServiceCollectionExtensions
         /// else are ignored, so clients cannot spoof their IP to evade rate limits or falsify the audit log.
         /// </summary>
         /// <param name="configuration">The configuration.</param>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddTrustedProxies(IConfiguration configuration)
+        private void AddTrustedProxies(IConfiguration configuration)
         {
             var proxies = configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [];
             var networks = configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>() ?? [];
@@ -148,22 +144,17 @@ internal static class WebServiceCollectionExtensions
                     options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
                 }
             });
-
-            return services;
         }
 
         /// <summary>
         /// Adds permission-based authorization; every endpoint requires an authenticated user unless marked anonymous.
         /// </summary>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddPermissionAuthorization()
+        private void AddPermissionAuthorization()
         {
             services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
             services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
             services.AddAuthorizationBuilder()
                 .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-
-            return services;
         }
 
         /// <summary>
@@ -172,8 +163,7 @@ internal static class WebServiceCollectionExtensions
         /// (<see cref="RateLimitOptions"/>).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
-        /// <returns>The service collection.</returns>
-        private IServiceCollection AddRateLimiting(IConfiguration configuration)
+        private void AddRateLimiting(IConfiguration configuration)
         {
             services.AddOptions<RateLimitOptions>().Bind(configuration.GetSection(RateLimitOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
             services.AddRateLimiter(static _ => { });
@@ -221,8 +211,6 @@ internal static class WebServiceCollectionExtensions
                         $"people-search:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PeopleSearch, Window = TimeSpan.FromMinutes(1) }));
             });
-
-            return services;
         }
     }
 

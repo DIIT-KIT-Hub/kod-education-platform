@@ -98,6 +98,6 @@ internal sealed partial class TrustListApproval(TrustListStore store, TrustDecis
         => new(
             TrustListStore.TagOf(held),
             held.UpdatedAt,
-            [.. held.CertificatesWith(novelty.Certificates).Select(static c => new NewAuthority(c.Subject, c.Issuer, TrustList.Fingerprint(c), c.NotBefore.ToUniversalTime(), c.NotAfter.ToUniversalTime()))],
+            [.. held.CertificatesWith(novelty.Certificates).Select(static c => new NewAuthority(c.Subject, c.Issuer, TrustList.Fingerprint(c), new DateTimeOffset(c.NotBefore.ToUniversalTime()), new DateTimeOffset(c.NotAfter.ToUniversalTime())))],
             [.. novelty.Hosts.Order(StringComparer.Ordinal)]);
 }

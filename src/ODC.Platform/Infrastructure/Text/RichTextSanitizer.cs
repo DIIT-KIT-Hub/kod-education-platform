@@ -158,34 +158,34 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
     /// Matches elements that are content without text.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("<(img|hr|table)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("<(img|hr|table)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ContentElementPattern();
 
     /// <summary>
     /// Matches a tag.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TagPattern();
 
     /// <summary>
     /// Matches the end of a block (and a line break), which separates lines of the visible text.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("<br\\s*/?>|</(p|li|pre|blockquote|h[1-6]|tr|div)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("<br\\s*/?>|</(p|li|pre|blockquote|h[1-6]|tr|div)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BlockEndPattern();
 
     /// <summary>
     /// Matches a run of spaces and tabs.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("[ \\t\\r]+", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("[ \\t\\r]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SpacePattern();
 
     /// <summary>
     /// Matches more than one empty line.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("\\n{3,}", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("\\n{3,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BlankLinesPattern();
 }

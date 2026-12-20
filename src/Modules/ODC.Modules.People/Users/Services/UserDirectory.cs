@@ -428,7 +428,7 @@ internal sealed class UserDirectory(
         // The hierarchy rule of the card: the number of an account holding more than the administrator stays unseen.
         var held = await GetPermissionsHereAsync(whole, cancellationToken);
         return whole
-            .Where(id => id == currentUser.Id || !held.TryGetValue(id, out var permissions) || permissions.All(currentUser.Has))
+            .Where(id => id == currentUser.Id || !held.TryGetValue(id, out var theirs) || theirs.All(currentUser.Has))
             .ToHashSet();
     }
 

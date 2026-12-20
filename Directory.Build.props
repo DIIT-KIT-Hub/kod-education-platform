@@ -27,10 +27,6 @@
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
-  <ItemGroup>
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
-  </ItemGroup>
-
   <!-- Interface translations (ODC.SharedKernel.Localization.Texts reads them from every assembly): the platform's
        Shared/Localization/<language>/*.json, keyed by the Ukrainian text. -->
   <ItemGroup>

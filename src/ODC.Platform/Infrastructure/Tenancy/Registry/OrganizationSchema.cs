@@ -39,10 +39,11 @@ public sealed class OrganizationSchema
     public string Latest => _latest.Value;
 
     /// <summary>
-    /// Gets the organizations whose preparation was put off (<see cref="Deferred"/>), for the background work to prepare
+    /// Lists the organizations whose preparation was put off (<see cref="Deferred"/>), for the background work to prepare
     /// and the operator's <c>migrate</c> to name.
     /// </summary>
-    public IReadOnlyCollection<Guid> DeferredOrganizations => [.. _deferred.Keys];
+    /// <returns>Their identifiers, as they are now.</returns>
+    public IReadOnlyCollection<Guid> GetDeferredOrganizations() => [.. _deferred.Keys];
 
     /// <summary>
     /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again (a start

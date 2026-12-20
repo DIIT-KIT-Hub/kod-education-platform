@@ -68,9 +68,9 @@ internal sealed class ImageFairness : IDisposable
         {
             lease = await _limiter.AcquireAsync((person, photo), 1, waiting.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ImageProcessingException("The person's images waited too long.") { Busy = true };
+            throw new ImageProcessingException("The person's images waited too long.", exception) { Busy = true };
         }
 
         if (!lease.IsAcquired)

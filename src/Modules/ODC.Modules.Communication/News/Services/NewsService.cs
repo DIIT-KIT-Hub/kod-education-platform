@@ -212,7 +212,7 @@ internal sealed class NewsService(OrganizationDbContext db, Catalog catalog, IAc
         article.PublishedAt,
         new UserRefDto(article.AuthorId, article.Author?.FullName ?? string.Empty, article.Author?.PhotoId),
         article.UpdatedAt ?? article.CreatedAt,
-        article.Organization is { } organization ? new UnitRefDto(organization.Id, organization.Name) : null,
+        article.Organization is { } audience ? new UnitRefDto(audience.Id, audience.Name) : null,
         article.AllowComments,
         viewCount,
         canManage);

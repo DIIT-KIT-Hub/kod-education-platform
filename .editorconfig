@@ -134,6 +134,17 @@ dotnet_naming_rule.type_parameters_prefix_t.style = prefix_t
 dotnet_naming_rule.type_parameters_prefix_t.severity = warning
 
 #### StyleCop ####
+# The analyzers' settings live here, not in a stylecop.json (which would win over these); what is left out is the
+# default: https://github.com/DotNetAnalyzers/StyleCopAnalyzers/blob/1.3.180/documentation/Configuration.md
+stylecop.ordering.usingDirectivesPlacement = outsideNamespace
+stylecop.ordering.blankLinesBetweenUsingGroups = omit
+stylecop.naming.allowedHungarianPrefixes = db, id, ip, ok, ui
+stylecop.layout.newlineAtEndOfFile = require
+stylecop.documentation.companyName = DIIT KIT Hub
+stylecop.documentation.xmlHeader = false
+stylecop.documentation.documentPrivateElements = true
+stylecop.documentation.documentPrivateFields = true
+
 # Modern .NET convention: no "this." qualification and "_camelCase" private fields.
 dotnet_diagnostic.SA1101.severity = none
 dotnet_diagnostic.SA1309.severity = none
@@ -177,14 +188,72 @@ dotnet_diagnostic.CA1000.severity = none
 # Domain terms such as "Signed" are intentional enum member names.
 dotnet_diagnostic.CA1720.severity = none
 
+#### Meziantou.Analyzer ####
+# ConfigureAwait: the same rule as CA2007.
+dotnet_diagnostic.MA0004.severity = none
+# "==" and the collections of strings compare ordinally by themselves, and EF Core translates "==" only.
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.MA0006.severity = none
+# The code of one application: a method gives the list it built, and the options bind to lists.
+dotnet_diagnostic.MA0016.severity = none
+# The length of a method is judged by a reader; the signature and provisioning rules are read in one piece.
+dotnet_diagnostic.MA0051.severity = none
+# The layout matters only to the native library's structures, which name theirs.
+dotnet_diagnostic.MA0008.severity = none
+
+#### SonarAnalyzer.CSharp ####
+# An attempt that counts and returns from inside the loop ("for (var attempt = 1; ; attempt++)").
+dotnet_diagnostic.S1994.severity = none
+# A private nested type may name a member as the type around it does.
+dotnet_diagnostic.S3218.severity = none
+# A chain of "condition ? value :" reads as a table.
+dotnet_diagnostic.S3358.severity = none
+# A loop or LINQ, whichever is clearer.
+dotnet_diagnostic.S3267.severity = none
+# A private method stands beside what it belongs to; overloads follow StyleCop's order by access.
+dotnet_diagnostic.S3398.severity = none
+dotnet_diagnostic.S4136.severity = none
+# The client's routes in the e-mails are added to Email:SiteUrl.
+dotnet_diagnostic.S1075.severity = none
+# Empty types mark something (options of a scheme, a test collection).
+dotnet_diagnostic.S2094.severity = none
+# The exceptions of a module's inside stay internal like the types that throw them.
+dotnet_diagnostic.S3871.severity = none
+# Split('-', '_') takes the separators (C# prefers the characters to the overload with a count).
+dotnet_diagnostic.S3220.severity = none
+# The name of the caller's argument is given where the value checked is computed from it (MA0015 asks for it).
+dotnet_diagnostic.S3236.severity = none
+
 [**/Migrations/**.cs]
 generated_code = true
+# The tool names the classes by their moment.
+dotnet_diagnostic.S101.severity = none
 dotnet_diagnostic.SA1600.severity = none
 dotnet_diagnostic.CS1591.severity = none
+
+# The entities' navigations and generated numbers: EF Core sets them, the code only reads them.
+[src/**/Domain/**.cs]
+dotnet_diagnostic.S1144.severity = none
 
 [tests/**/*.cs]
 # Descriptive test names use underscores.
 dotnet_diagnostic.CA1707.severity = none
+# Handlers and fixtures the container, reflection or xUnit creates, with empty members on purpose.
+dotnet_diagnostic.S1144.severity = none
+dotnet_diagnostic.S1118.severity = none
+dotnet_diagnostic.S108.severity = none
+dotnet_diagnostic.S1186.severity = none
+dotnet_diagnostic.S3881.severity = none
+# A test reads and writes its database synchronously where that is shorter; the test's token is xUnit1051's rule.
+dotnet_diagnostic.S6966.severity = none
+dotnet_diagnostic.S8949.severity = none
+# The signers of a route read as a list after the argument's name.
+dotnet_diagnostic.S3878.severity = none
+# The patterns of the tests read the tests' own text.
+dotnet_diagnostic.MA0009.severity = none
+dotnet_diagnostic.MA0023.severity = none
+# Some tests prove that nothing is thrown or waited for.
+dotnet_diagnostic.S2699.severity = none
 dotnet_diagnostic.SA1600.severity = none
 dotnet_diagnostic.CS1591.severity = none
 

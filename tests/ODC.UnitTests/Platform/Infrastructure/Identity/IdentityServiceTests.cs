@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -976,7 +977,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             .Select(static t => t.Value)
             .ToListAsync(TestContext.Current.CancellationToken);
         Assert.All(stored, value => Assert.DoesNotContain(codes[1], value!, StringComparison.Ordinal));
-        Assert.All(stored, static value => Assert.True(UserTokenProtector.IsProtected(value) || long.TryParse(value, out _)));
+        Assert.All(stored, static value => Assert.True(UserTokenProtector.IsProtected(value) || long.TryParse(value, CultureInfo.InvariantCulture, out _)));
     }
 
     [Fact]

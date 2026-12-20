@@ -194,7 +194,7 @@ internal static partial class LoggingExtensions
     /// A plain table name (lower-case letters, digits and underscores), safe to put into a statement.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^[a-z_][a-z0-9_]{0,50}$")]
+    [GeneratedRegex("^[a-z_][a-z0-9_]{0,50}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TableName();
 
     /// <summary>

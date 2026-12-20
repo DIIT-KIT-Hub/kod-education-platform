@@ -599,7 +599,9 @@ internal sealed class PdfFile
             CheckGeneration(generation, Entry(number));
         }
 
+#pragma warning disable S1172 // Called in place of Follow, which takes both.
         void CountFormer(int number, int generation) => Count(number);
+#pragma warning restore S1172
 
         var compressed = new Dictionary<int, Dictionary<int, int>>();
         foreach (var (number, kept) in _entries)

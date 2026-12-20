@@ -40,7 +40,9 @@ internal static class Totp
         BinaryPrimitives.WriteInt64BigEndian(counter, timeStep);
 
         Span<byte> hash = stackalloc byte[HMACSHA1.HashSizeInBytes];
+#pragma warning disable S4790 // RFC 6238, as above.
         HMACSHA1.HashData(key, counter, hash);
+#pragma warning restore S4790
 
         var offset = hash[^1] & 0x0F;
         var binary = BinaryPrimitives.ReadInt32BigEndian(hash.Slice(offset, 4)) & 0x7FFFFFFF;

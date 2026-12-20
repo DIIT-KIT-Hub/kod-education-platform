@@ -21,7 +21,7 @@ internal static partial class DeletionFailure
 
         // Masked before it is cut: a cut inside a quoted value would leave the rest of it unmatched.
         var text = $"{exception.GetType().Name}: {exception.Message}".ReplaceLineEndings(" ").Replace("\0", string.Empty, StringComparison.Ordinal);
-        text = AddressCredentials().Replace(ConnectionSecrets().Replace(text, "$1=***"), "$1***@");
+        text = AddressCredentials().Replace(ConnectionSecrets().Replace(text, "${name}=***"), "${scheme}***@");
         return text.Length <= Organization.DeletionErrorMaxLength ? text : text[..(Organization.DeletionErrorMaxLength - 1)] + "…";
     }
 
@@ -30,13 +30,13 @@ internal static partial class DeletionFailure
     /// <c>PASSWORD 'SCRAM-SHA-256$…'</c>.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("""(\b(?:ssl\s*)?(?:password|passwd|pwd|passphrase|passfile|secret)\b)(?:\s*=\s*(?:"[^"]*"?|'[^']*'?|[^;\s]*)|\s+'[^']*'?)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<name>\b(?:ssl\s*)?(?:password|passwd|pwd|passphrase|passfile|secret)\b)(?:\s*=\s*(?:"[^"]*"?|'[^']*'?|[^;\s]*)|\s+'[^']*'?)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ConnectionSecrets();
 
     /// <summary>
     /// The account in an address (<c>postgresql://user:password@host</c>).
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("""(\b[a-z][a-z0-9+.-]*://)[^/\s@]+@""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<scheme>\b[a-z][a-z0-9+.-]*://)[^/\s@]+@""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AddressCredentials();
 }

@@ -94,7 +94,7 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         Assert.Equal("tax_number_challenge_invalid", await ConfirmationRefusalAsync(admin, challenge.Challenge![..^4] + "AAAA", TestAuthority.SignEnveloped(key, data, now)));
         Assert.False((await admin.GetAsync<ProfileDto>("/api/v1/profile")).TaxNumberConfirmed);
 
-        using (var confirmed = await admin.PostAsync("/api/v1/signing/tax-number/confirmation", new ConfirmTaxNumberRequestDto(challenge.Challenge!, Convert.ToBase64String(TestAuthority.SignEnveloped(key, data, now)))))
+        using (var confirmed = await admin.PostAsync("/api/v1/signing/tax-number/confirmation", new ConfirmTaxNumberRequestDto(challenge.Challenge, Convert.ToBase64String(TestAuthority.SignEnveloped(key, data, now)))))
         {
             await ApiClient.ExpectAsync(confirmed, HttpStatusCode.NoContent);
         }

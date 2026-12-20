@@ -30,7 +30,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
         var message = request.Message;
-        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(message, nameof(request));
         if (room.Me is not { } me)
         {
             return ChatService.NotFound();

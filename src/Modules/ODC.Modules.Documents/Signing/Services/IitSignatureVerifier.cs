@@ -714,7 +714,7 @@ internal sealed partial class IitSignatureVerifier(
     /// The addresses an access point or a certificate may name: a host with a dot and a path of plain characters.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?:/[A-Za-z0-9._~/-]*)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?:/[A-Za-z0-9._~/-]*)?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PlainAddress();
 
     /// <summary>

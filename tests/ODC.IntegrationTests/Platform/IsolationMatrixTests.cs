@@ -292,7 +292,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("director: reply under another article", director, string.Empty, "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => director.PostAsync($"/api/v1/news/{first.Id}/comments", new CommentRequestDto("Відповідь не туди", engineersComment.Id)));
 
         // The fund: the clerk let in through a chat by its head works there as a guest.
-        var guestChat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context!.User!.Id));
+        var guestChat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context.User.Id));
         await Eventually.UntilAsync(
             async () =>
             {

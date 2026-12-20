@@ -329,7 +329,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
     private static TrustList Changed(TrustList list)
     {
         Assert.True(TrustList.TryCreate([.. list.Providers, (byte)' '], list.Certificates, DateTimeOffset.UtcNow, out var changed, out var error), error);
-        return changed!;
+        return changed;
     }
 
     /// <summary>
@@ -358,7 +358,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         bundle.Decode(list.Certificates);
         change(bundle);
         Assert.True(TrustList.TryCreate(list.Providers, bundle.Encode(), DateTimeOffset.UtcNow, out var changed, out var error), error);
-        return changed!;
+        return changed;
     }
 
     /// <summary>
@@ -408,7 +408,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         var providers = JsonNode.Parse(Encoding.UTF8.GetString(list.Providers).TrimStart('﻿'))!.AsArray();
         providers.Add(new JsonObject { ["issuerCNs"] = new JsonArray("Новий надавач"), ["address"] = server, ["ocspAccessPointAddress"] = $"http://{server}/services/ocsp/" });
         Assert.True(TrustList.TryCreate(Encoding.UTF8.GetBytes(providers.ToJsonString()), list.Certificates, DateTimeOffset.UtcNow, out var changed, out var error), error);
-        return changed!;
+        return changed;
     }
 
     /// <summary>

@@ -367,7 +367,7 @@ public sealed class SigningProxyTests(OdcApplication app)
     /// <param name="message">The message.</param>
     /// <param name="mediaType">The media type it is sent with.</param>
     /// <returns>The body.</returns>
-    private static StringContent Body(byte[] message, string mediaType = Base64)
+    private static StringContent Body(byte[] message, string mediaType)
     {
         var content = new StringContent(Convert.ToBase64String(message), Encoding.ASCII);
         content.Headers.ContentType = MediaTypeHeaderValue.Parse(mediaType);

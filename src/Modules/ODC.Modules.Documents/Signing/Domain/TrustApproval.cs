@@ -38,8 +38,8 @@ public sealed class TrustApproval : Entity
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         ArgumentException.ThrowIfNullOrWhiteSpace(listTag);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Length, ValueMaxLength);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(listTag.Length, ListTagMaxLength);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Length, ValueMaxLength, nameof(value));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(listTag.Length, ListTagMaxLength, nameof(listTag));
         Kind = kind;
         Value = value;
         Description = description is { Length: > DescriptionMaxLength } ? description[..DescriptionMaxLength] : description;

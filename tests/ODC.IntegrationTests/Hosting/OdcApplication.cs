@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -396,7 +397,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             ? Directory.EnumerateDirectories(installed)
                 .Select(static d => Path.Combine(d, "bin"))
                 .Where(static d => File.Exists(Path.Combine(d, OperatingSystem.IsWindows() ? "pg_dump.exe" : "pg_dump")))
-                .OrderByDescending(static d => int.TryParse(Path.GetFileName(Path.GetDirectoryName(d)), out var version) ? version : 0)
+                .OrderByDescending(static d => int.TryParse(Path.GetFileName(Path.GetDirectoryName(d)), CultureInfo.InvariantCulture, out var version) ? version : 0)
                 .FirstOrDefault()
             : null;
     }

@@ -166,7 +166,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         Assert.DoesNotContain(found, p => p.Id == fundHead.Context!.User!.Id);
         using var group = await fundEmployee.PostAsync("/o/ORG/api/v1/chats", new CreateGroupChatRequestDto("Фонд", [fundHead.Context!.User!.Id]));
         Assert.Equal(HttpStatusCode.BadRequest, group.StatusCode);
-        using var direct = await fundEmployee.PostAsync("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(fundHead.Context!.User!.Id));
+        using var direct = await fundEmployee.PostAsync("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(fundHead.Context.User.Id));
         Assert.Equal(HttpStatusCode.BadRequest, direct.StatusCode);
     }
 

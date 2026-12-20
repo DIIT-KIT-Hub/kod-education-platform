@@ -105,7 +105,9 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
         var previous = confirmation is { PreviousCode: { } code, PreviousIssuedAt: { } issued }
             && now < issued + Lifetime
             && CryptographicOperations.FixedTimeEquals(bytes, Encoding.ASCII.GetBytes(code));
+#pragma warning disable S2178 // Both are compared whatever the first one gave: the time tells nothing.
         return newest | previous;
+#pragma warning restore S2178
     }
 
     /// <summary>

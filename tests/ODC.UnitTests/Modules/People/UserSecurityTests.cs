@@ -302,7 +302,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
 
         Assert.All(_world.Written!.Value.Rows, r => Assert.Equal(_world.EmployeeA.Email, r.Email));
-        Assert.NotEmpty(_world.Written!.Value.Rows);
+        Assert.NotEmpty(_world.Written.Value.Rows);
     }
 
     [Fact]

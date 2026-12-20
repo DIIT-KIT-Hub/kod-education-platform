@@ -25,7 +25,7 @@ public abstract class DocumentTestBase : IDisposable
     /// (documents keep their file as a complex property, which the in-memory provider cannot load).
     /// </summary>
     /// <param name="database">The test database of the class.</param>
-    internal DocumentTestBase(PostgresDatabase database)
+    private protected DocumentTestBase(PostgresDatabase database)
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();

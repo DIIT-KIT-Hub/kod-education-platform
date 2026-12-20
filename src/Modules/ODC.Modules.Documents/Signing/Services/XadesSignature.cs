@@ -38,12 +38,16 @@ internal sealed class XadesSignature
     /// <summary>
     /// The beginning of the XAdES namespaces (1.3.2 and 1.4.1).
     /// </summary>
+#pragma warning disable S5332 // A namespace, not an address: nothing is loaded from it.
     private const string Xades = "http://uri.etsi.org/01903/";
+#pragma warning restore S5332
 
     /// <summary>
     /// The type of the reference to the signed properties.
     /// </summary>
+#pragma warning disable S5332 // A type's name, not an address.
     private const string SignedPropertiesType = "http://uri.etsi.org/01903#SignedProperties";
+#pragma warning restore S5332
 
     /// <summary>
     /// The namespace of the exclusive canonicalization's list of inclusive prefixes.

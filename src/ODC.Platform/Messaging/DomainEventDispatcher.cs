@@ -20,7 +20,9 @@ internal sealed partial class DomainEventDispatcher(IServiceProvider provider, I
     /// <summary>
     /// The open generic delivery method.
     /// </summary>
+#pragma warning disable S3011 // The class's own private method, for the event types known only at run time.
     private static readonly MethodInfo DeliverMethod = typeof(DomainEventDispatcher).GetMethod(nameof(DeliverAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
+#pragma warning restore S3011
 
     /// <summary>
     /// The typed delivery of every event type, built once.

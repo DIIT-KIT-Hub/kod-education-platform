@@ -207,7 +207,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.CAdES, appended, previous));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(_signer.SerialNumber, verified.Value!.Certificate.SerialNumber);
+        Assert.Equal(_signer.SerialNumber, verified.Value.Certificate.SerialNumber);
 
         // A file without the earlier signature, or with two new ones, is not the previous version plus one signature.
         Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), previous))));
@@ -226,7 +226,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.CAdES, appended, previous));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(_signer.SerialNumber, verified.Value!.Certificate.SerialNumber);
+        Assert.Equal(_signer.SerialNumber, verified.Value.Certificate.SerialNumber);
 
         // The earlier signer's time-stamp taken away or replaced by another, a certificate of the previous version gone.
         var unstamped = Changed(appended, cms => SignerOf(cms, first).RemoveUnsignedAttribute(SignerOf(cms, first).UnsignedAttributes[0].Values[0]));
@@ -273,7 +273,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, signed, document: pdf));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
 
         // A changed byte at the end (the closing %%EOF turned into %%XOF: a file a viewer reads no further than its
         // last %%EOF, refused as unreadable since review R6-V01), a PDF of another document.
@@ -310,7 +310,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, first, document: pdf));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
 
         // The next signer signs the whole B-LTA file and adds a time-stamp of their own: a time-stamp is no signer.
         var second = LongTerm(Pdf(first, _signer, number: 9), 10, service);
@@ -386,7 +386,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var container = Asic(("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signature.p7s", Cades(Document, _signer)));
         var verified = Verifier().Verify(Evidence(SignatureFormat.AsicS, container));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
 
         var other = Asic(("наказ.txt", Encoding.UTF8.GetBytes("Інше")), ("META-INF/signature.p7s", Cades(Encoding.UTF8.GetBytes("Інше"), _signer)));
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, other))));
@@ -406,7 +406,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     {
         var verified = Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Document)))));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
 
         // A digest of other bytes, a manifest of another file.
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Encoding.UTF8.GetBytes("Інше"))))))));
@@ -423,7 +423,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Several(SignatureFormat.AsicE, container, annex, Document));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, verified.Value.Check);
 
         // A file left out, one too many, another content.
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, container, Document))));
@@ -490,7 +490,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.AsicE, appended, previous));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal("Шевченко Тарас Григорович", verified.Value!.Certificate.SubjectFullName);
+        Assert.Equal("Шевченко Тарас Григорович", verified.Value.Certificate.SubjectFullName);
 
         // The earlier manifest changed, the earlier signature replaced, a previous version that is no container.
         var changed = Asic([.. earlier[..2], ("META-INF/ASiCManifest001.xml", manifest2), earlier[3], ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
@@ -513,7 +513,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), service, Now.AddMinutes(-30))));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
-        Assert.Equal(Now.AddMinutes(-30).ToUnixTimeSeconds(), verified.Value!.SignedAt.ToUnixTimeSeconds());
+        Assert.Equal(Now.AddMinutes(-30).ToUnixTimeSeconds(), verified.Value.SignedAt.ToUnixTimeSeconds());
 
         // A stamp from before the document could be signed refuses the signature.
         Assert.Equal("signature_time", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), service, Now.AddDays(-2))))));
@@ -630,7 +630,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <returns>The file.</returns>
     private static byte[] LongTerm(byte[] signed, int number, X509Certificate2 service, (int Number, string Body)[]? extra = null, Func<byte[], byte[]>? token = null)
     {
-        (int, string)[] Store(int at) =>
+        static (int, string)[] Store(int at) =>
         [
             (1, $"<< /Type /Catalog /Pages 2 0 R /DSS {at} 0 R >>"),
             (at, $"<< /Type /DSS /Certs [{at + 1} 0 R] >>"),

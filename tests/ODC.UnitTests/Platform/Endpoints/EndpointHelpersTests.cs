@@ -168,7 +168,7 @@ public sealed class EndpointHelpersTests
         await new NonNullableEnumSchemaTransformer().TransformAsync(schema, null!, TestContext.Current.CancellationToken);
 
         Assert.Equal(JsonSchemaType.String, schema.Type);
-        Assert.Equal(["Draft", "Signed"], schema.Enum.Select(static v => v!.GetValue<string>()));
+        Assert.Equal(["Draft", "Signed"], schema.Enum.Select(static v => v.GetValue<string>()));
     }
 
     [Fact]

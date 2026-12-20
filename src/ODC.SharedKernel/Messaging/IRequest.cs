@@ -6,6 +6,6 @@ namespace ODC.SharedKernel.Messaging;
 /// interface.
 /// </summary>
 /// <typeparam name="TResponse">The handler's answer, usually a <c>Result</c> or <c>Result&lt;T&gt;</c>.</typeparam>
-#pragma warning disable CA1040 // Marker interface: it carries the response type for the compiler.
+#pragma warning disable CA1040, S2326 // Marker interface: it carries the response type for the compiler.
 public interface IRequest<TResponse>;
-#pragma warning restore CA1040
+#pragma warning restore CA1040, S2326

@@ -285,7 +285,7 @@ public sealed partial class DatabaseInitializer(
     /// <returns>How many were prepared now.</returns>
     public async Task<int> PrepareDeferredAsync(CancellationToken cancellationToken)
     {
-        var deferred = schema.DeferredOrganizations;
+        var deferred = schema.GetDeferredOrganizations();
         if (deferred.Count == 0)
         {
             return 0;
@@ -618,7 +618,8 @@ public sealed partial class DatabaseInitializer(
         foreach (var (code, name, isOrganization, icon, description) in DefaultUnitTypes)
         {
             var type = new UnitType(code, name, isOrganization);
-            type.Update(code, name, description, icon, isOrganization, order += 10);
+            order += 10;
+            type.Update(code, name, description, icon, isOrganization, order);
             db.UnitTypes.Add(type);
             existing[code] = type;
         }
@@ -758,10 +759,10 @@ public sealed partial class DatabaseInitializer(
     private async Task<bool> PrepareAsync(Guid id, Guid typeId, int order, TimeSpan wait, bool reportDeferral, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var registered = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var lifecycle = scope.ServiceProvider.GetRequiredService<OrganizationProvisioning>();
-        var admin = scope.ServiceProvider.GetRequiredService<OrganizationDatabaseAdmin>();
-        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        var databases = scope.ServiceProvider.GetRequiredService<OrganizationDatabaseAdmin>();
+        if (await registered.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
         {
             // Gone meanwhile (a deferred one the background work tries again).
             schema.Prepared(id);
@@ -802,7 +803,7 @@ public sealed partial class DatabaseInitializer(
         // organization is read again after it. The start waits for it at most Organizations:StartLockWaitSeconds (review
         // R4-Y04): an operator's backup of an hour no longer holds the whole cabinet back; the organization is left out,
         // unavailable, and the background work prepares it once the lock is free.
-        await using var held = await HoldLifecycleAsync(organization, master, wait, cancellationToken);
+        await using var held = await HoldLifecycleAsync(organization, registered, wait, cancellationToken);
         if (held is null)
         {
             schema.Deferred(id);
@@ -815,8 +816,8 @@ public sealed partial class DatabaseInitializer(
             return false;
         }
 
-        await master.Entry(organization).ReloadAsync(cancellationToken);
-        if (master.Entry(organization).State == EntityState.Detached || organization.State is not (OrganizationState.Active or OrganizationState.Suspended))
+        await registered.Entry(organization).ReloadAsync(cancellationToken);
+        if (registered.Entry(organization).State == EntityState.Detached || organization.State is not (OrganizationState.Active or OrganizationState.Suspended))
         {
             // Deleted or being deleted meanwhile: the deletion (or the next start) finishes it.
             schema.Prepared(id);
@@ -832,10 +833,10 @@ public sealed partial class DatabaseInitializer(
         // locked). A missing database is not created again empty: the organization stays unavailable until it is
         // restored.
         await lifecycle.SettlePasswordChangeAsync(organization, cancellationToken);
-        await admin.RepairAsync(organization, cancellationToken);
+        await databases.RepairAsync(organization, cancellationToken);
         if (organization.State == OrganizationState.Suspended)
         {
-            await admin.LockAsync(organization, cancellationToken);
+            await databases.LockAsync(organization, cancellationToken);
         }
 
         if (organization.FileKey is null)
@@ -843,13 +844,13 @@ public sealed partial class DatabaseInitializer(
             organization.KeepFilesWith(scope.ServiceProvider.GetRequiredService<FileKeys>().NewFor(organization.Id));
         }
 
-        var version = await admin.MigrateAsync(organization, cancellationToken);
+        var version = await databases.MigrateAsync(organization, cancellationToken);
         if (version != organization.SchemaVersion)
         {
             organization.Migrated(version, timeProvider.GetUtcNow());
         }
 
-        await master.SaveChangesAsync(cancellationToken);
+        await registered.SaveChangesAsync(cancellationToken);
         schema.Prepared(id);
         if (!organization.IsActive)
         {
@@ -871,10 +872,10 @@ public sealed partial class DatabaseInitializer(
             LogParticipationsSettled(logger, organization.Code, gone, withdrawn);
         }
 
-        var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)
-            .Union(master.Participations.Where(p => p.OrganizationId == id).Select(static p => p.UserId))
+        var people = await registered.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)
+            .Union(registered.Participations.Where(p => p.OrganizationId == id).Select(static p => p.UserId))
             .ToListAsync(cancellationToken);
-        var profiles = (await master.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToListAsync(cancellationToken)).Select(MemberProfile.Of).ToList();
+        var profiles = (await registered.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToListAsync(cancellationToken)).Select(MemberProfile.Of).ToList();
         await scopes.RunAsync(organization, async services =>
         {
             var target = services.GetRequiredService<OrganizationDbContext>();
@@ -948,11 +949,11 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        var admin = await userManager.FindByEmailAsync(adminEmail);
-        if (admin is null)
+        var first = await userManager.FindByEmailAsync(adminEmail);
+        if (first is null)
         {
-            admin = new User(adminEmail, "Адміністратор", "Системний", null);
-            var result = await userManager.CreateAsync(admin);
+            first = new User(adminEmail, "Адміністратор", "Системний", null);
+            var result = await userManager.CreateAsync(first);
             if (!result.Succeeded)
             {
                 throw new InvalidOperationException($"Cannot create the administrator: {string.Join(" ", result.Errors.Select(static e => e.Description))}");
@@ -962,7 +963,7 @@ public sealed partial class DatabaseInitializer(
             LogAdministratorCreated(logger, emailOptions.Value.SiteUrl.TrimEnd('/') + AccountEmails.ActivationPath);
         }
 
-        await AddPositionAsync(root, admin, [(root.Id, adminRole.Id, "Системний адміністратор", true)], cancellationToken);
+        await AddPositionAsync(root, first, [(root.Id, adminRole.Id, "Системний адміністратор", true)], cancellationToken);
     }
 
     /// <summary>

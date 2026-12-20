@@ -1213,7 +1213,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         _clock.Advance(TimeSpan.FromHours(2));
         return seen;
 
-        static string Describe<T>(Result<T> result) => result.IsSuccess ? "success" : $"{result.Error!.Code}: {result.Error.Message}";
+        static string Describe<T>(Result<T> result) => result.IsSuccess ? "success" : $"{result.Error.Code}: {result.Error.Message}";
     }
 
     /// <summary>

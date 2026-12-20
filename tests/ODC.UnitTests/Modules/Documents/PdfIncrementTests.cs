@@ -382,7 +382,7 @@ public sealed class PdfIncrementTests
 
         // Each stream within its limit, both together over the limit of the whole check.
         var limits = PdfLimits.Default with { MaxStreamBytes = 1_000, MaxDecodedBytes = 1_500 };
-        (int, string) Packed(int container, int number) => (container, PdfFixture.Stream(
+        static (int, string) Packed(int container, int number) => (container, PdfFixture.Stream(
             "/Type /ObjStm /N 1 /First 6 /Filter /FlateDecode",
             PdfFixture.Flate(Encoding.Latin1.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{number} 0  << /Pad ({new string('x', 800)}) >>")))));
         Assert.Equal(PdfCheck.TooComplex, Check([Packed(20, 11), Packed(21, 12), .. Signature], limits: limits));
@@ -440,7 +440,7 @@ public sealed class PdfIncrementTests
         // The control on the same deadline (review R7-V05): the clock is looked at only after a share of work (16 KB
         // scanned), so the same update without its comment is read whole on a deadline that has passed, while the
         // comment's bytes alone bring the reading to the clock. (The signed version is read on a budget of its own.)
-        PdfUpdate ReadOnTheDeadline((int Number, string Body)[] objects)
+        static PdfUpdate ReadOnTheDeadline((int Number, string Body)[] objects)
         {
             var pdf = Encoding.Latin1.GetBytes(PdfFixture.Append(Basis, Trailer, objects));
             var before = PdfFile.Read(pdf, Basis.Length, new PdfBudget(PdfLimits.Default));
@@ -831,7 +831,7 @@ public sealed class PdfIncrementTests
         // Review R6-Z01: validation data whose catalog stands in an object stream. pdf.js asks for the stream under
         // generation 0; finding generation 1, as header and entry agree, it rebuilt the cross-reference from the text of
         // the file, the certificate's bytes included, and showed what both readers never saw. Generation 0 is the control.
-        PdfCheck Stored(bool regenerated)
+        static PdfCheck Stored(bool regenerated)
         {
             var (signed, _) = PdfFixture.Sign(PdfFixture.Append(FormBasis(), Trailer, FormSigner));
             var text = StreamRevision(Encoding.Latin1.GetString(signed), LongTerm[1..], LongTerm[..1], 20);
@@ -1041,7 +1041,7 @@ public sealed class PdfIncrementTests
 
         // The update may have forty revisions, not one more; a smaller limit holds too. Each adds a certificate to the
         // document security store.
-        string Revised(int count)
+        static string Revised(int count)
         {
             var revised = Basis;
             for (var i = 0; i < count; i++)
@@ -1082,15 +1082,15 @@ public sealed class PdfIncrementTests
         const string Placeholder = "/L 0000000000";
         var linearized = BasisOf([], first: (99, $"<< /Linearized 1 {Placeholder} /O 3 /E 0 /N 1 /T 0 /H [0 0] >>"));
         var whole = Encoding.Latin1.GetString(PdfFixture.Sign(PdfFixture.Append(linearized, Trailer, Signer)).Pdf);
-        string Length(int length) => string.Create(CultureInfo.InvariantCulture, $"/L {length:D10}");
+        static string Length(int length) => string.Create(CultureInfo.InvariantCulture, $"/L {length:D10}");
         Assert.Equal(PdfCheck.Accepted, Read(whole.Replace(Placeholder, Length(linearized.Length), StringComparison.Ordinal), linearized.Length));
         Assert.Equal(PdfCheck.Malformed, Read(whole.Replace(Placeholder, Length(whole.Length), StringComparison.Ordinal), linearized.Length));
 
         // /L in any form a viewer reads as the file's length (review R3-X02: pdf.js takes 1234.0 or +1234 for 1234), a real
         // that is no whole number (PDFium cuts 1234.7 to 1234, pdf.js finds the file not linearized), and an /L that is
         // no number are refused; a stale /L written as a whole real stays ignored, one that is no whole number is not.
-        string Written(string value) => ("/L " + value).PadRight(Placeholder.Length);
-        string WithL(string text, string value) => text.Replace(Placeholder, Written(value), StringComparison.Ordinal);
+        static string Written(string value) => ("/L " + value).PadRight(Placeholder.Length);
+        static string WithL(string text, string value) => text.Replace(Placeholder, Written(value), StringComparison.Ordinal);
         var size = whole.Length.ToString(CultureInfo.InvariantCulture);
         var stale = linearized.Length.ToString(CultureInfo.InvariantCulture);
         foreach (var value in (string[])[size + ".0", size + ".", "+" + size, "0" + size, size + ".7", stale + ".5", "5 0 R", "(" + size + ")", "/L"])

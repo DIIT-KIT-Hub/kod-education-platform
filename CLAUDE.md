@@ -27,7 +27,7 @@ platform and six modules, each an assembly of its own, in one process. There are
 
 ```bash
 # Build everything with tests. Use your own configuration name (Lead, Release, …): the user often runs the app
-# from bin/Debug, which locks the Debug output (what `Lead` is: docs/DEVELOPMENT.md, "Тести"). Warnings are errors (StyleCop + .NET analyzers).
+# from bin/Debug, which locks the Debug output (what `Lead` is: docs/DEVELOPMENT.md, "Тести"). Warnings are errors ("Conventions": the analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
 # Tests (xUnit v3 on Microsoft Testing Platform; several minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
@@ -872,7 +872,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
 is three days old (pnpm `minimumReleaseAge`, Dependabot `cooldown`). Restores write `packages.lock.json` (commit
-them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists (StyleCop.Analyzers is beta-only); a major
+them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists; a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
 
 ### Account activation (no temporary passwords)
@@ -1143,7 +1143,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 
 ## Conventions
 
-- **StyleCop + analyzers, TreatWarningsAsErrors.** XML documentation in English on every type and member, including
+- **Analyzers, TreatWarningsAsErrors**: StyleCop.Analyzers, Meziantou.Analyzer, SonarAnalyzer.CSharp, Roslynator.Analyzers
+  and the .NET ones, for every project (`Directory.Packages.props`). Their rules and settings are only in `.editorconfig`
+  (StyleCop's too, `stylecop.*`: a `stylecop.json` would win over it, so there is none); a rule turned off there says why,
+  and a single place that breaks one says why in `#pragma warning disable … // reason`. A `[GeneratedRegex]` names its
+  `matchTimeoutMilliseconds`. XML documentation in English on every type and member, including
   private ones. Member order matters (SA1201/SA1202: fields before properties, public before private). Avoid
   multi-line `a && b ? x : y` (SA1143) — use `if`.
 - Modern C#: file-scoped namespaces, primary constructors, `field`, extension blocks (`extension(IServiceCollection services) { … }`),

@@ -302,9 +302,9 @@ public sealed partial class JwtAuthenticationHandler(
         _authenticatedStamp = stamp;
         saves.Authenticated(user.Id, refreshed.SignIn!.Id);
         var principal = await claimsFactory.CreateAsync(user);
-        var issued = tokens.IssueAccessToken(principal.Claims, refreshed.SignIn!, refreshed.ExpiresAt, TimeProvider.GetUtcNow());
+        var issued = tokens.IssueAccessToken(principal.Claims, refreshed.SignIn, refreshed.ExpiresAt, TimeProvider.GetUtcNow());
         AppendCookies(refreshed, issued);
-        return Success(issued.Identity, refreshed.SignIn!, issued.ExpiresAt);
+        return Success(issued.Identity, refreshed.SignIn, issued.ExpiresAt);
     }
 
     /// <summary>

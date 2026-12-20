@@ -76,7 +76,7 @@ public sealed class XadesSignatureTests : IDisposable
         var result = Verifier().Verify(Evidence(Xml(_signer, new XadesOptions { SigningTime = signedAt })));
 
         Assert.True(result.IsSuccess, result.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, result.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, result.Value.Check);
         Assert.Equal("Шевченко Тарас Григорович", result.Value.Certificate.SubjectFullName);
         Assert.Equal(_signer.SerialNumber, result.Value.Certificate.SerialNumber);
         Assert.Equal(signedAt.ToUnixTimeSeconds(), result.Value.SignedAt.ToUnixTimeSeconds());
@@ -91,7 +91,7 @@ public sealed class XadesSignatureTests : IDisposable
 
         var result = Verifier().Verify(Evidence(signed, document: registered));
         Assert.True(result.IsSuccess, result.Error?.Message);
-        Assert.Equal(SignatureCheck.Server, result.Value!.Check);
+        Assert.Equal(SignatureCheck.Server, result.Value.Check);
 
         // Another document, or the signed one changed inside the signature file, is not the registered document.
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(signed, document: Encoding.UTF8.GetBytes(Order.Replace("№ 1", "№ 2", StringComparison.Ordinal))))));
@@ -202,7 +202,7 @@ public sealed class XadesSignatureTests : IDisposable
 
         var stamped = Verifier().Verify(Evidence(Xml(_signer, new XadesOptions { Stamp = value => TimeStamps.Token(value, service, stampedAt) })));
         Assert.True(stamped.IsSuccess, stamped.Error?.Message);
-        Assert.Equal(stampedAt.ToUnixTimeSeconds(), stamped.Value!.SignedAt.ToUnixTimeSeconds());
+        Assert.Equal(stampedAt.ToUnixTimeSeconds(), stamped.Value.SignedAt.ToUnixTimeSeconds());
 
         // A token of other bytes stamps nothing of this signature: the signing time of its properties counts.
         var signedAt = Now.AddMinutes(-2);
@@ -244,7 +244,7 @@ public sealed class XadesSignatureTests : IDisposable
         var result = Verifier().Verify(Evidence(container, SignatureFormat.AsicS));
 
         Assert.True(result.IsSuccess, result.Error?.Message);
-        Assert.Equal("Шевченко Тарас Григорович", result.Value!.Certificate.SubjectFullName);
+        Assert.Equal("Шевченко Тарас Григорович", result.Value.Certificate.SubjectFullName);
 
         // A signature of another name in the container signs another file.
         var renamed = Asic(("наказ.txt", Document), ("META-INF/signatures.xml", XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("a.txt", Document), ("b.txt", Document)]))));
@@ -281,7 +281,7 @@ public sealed class XadesSignatureTests : IDisposable
         {
             var result = Verifier().Verify(Evidence(appended, SignatureFormat.AsicE, previous));
             Assert.True(result.IsSuccess, result.Error?.Message);
-            Assert.Equal("Шевченко Тарас Григорович", result.Value!.Certificate.SubjectFullName);
+            Assert.Equal("Шевченко Тарас Григорович", result.Value.Certificate.SubjectFullName);
         }
 
         // The earlier signature dropped or replaced, two new signatures, nothing new.
@@ -402,7 +402,7 @@ public sealed class XadesSignatureTests : IDisposable
         (string, byte[])[] data = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")), ("наказ.txt", Document)];
         const string Open = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"" + XadesFixture.Ds + "\">";
         const string Close = "</asic:XAdESSignatures>\n";
-        byte[] File(string inside, string open = Open) => Encoding.UTF8.GetBytes(open + inside + Close);
+        static byte[] File(string inside, string open = Open) => Encoding.UTF8.GetBytes(open + inside + Close);
         var previous = Asic([.. data, ("META-INF/signatures001.xml", File($"\n\t{other}\n\t{earlier}\n"))]);
         Result<VerifiedSignature> Appended(byte[] signatures) => Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", signatures)]), SignatureFormat.AsicE, previous));
 
@@ -411,7 +411,7 @@ public sealed class XadesSignatureTests : IDisposable
         {
             var kept = Appended(File(inside));
             Assert.True(kept.IsSuccess, kept.Error?.Message);
-            Assert.Equal("Шевченко Тарас Григорович", kept.Value!.Certificate.SubjectFullName);
+            Assert.Equal("Шевченко Тарас Григорович", kept.Value.Certificate.SubjectFullName);
         }
 
         // The same earlier signatures in a file written otherwise around them: other line breaks, a byte order mark, the

@@ -93,7 +93,9 @@ catch (Exception exception) when (command is not null && exception is not HostAb
     await Console.Error.WriteLineAsync(OperatorCommands.DescribeRefusal(exception));
     return 2;
 }
+#pragma warning disable S2139 // Logged for the operator, and thrown on: the process must end as a failed one.
 catch (Exception exception) when (exception is not HostAbortedException)
+#pragma warning restore S2139
 {
     Log.Fatal(exception, "The application failed to start");
     throw;

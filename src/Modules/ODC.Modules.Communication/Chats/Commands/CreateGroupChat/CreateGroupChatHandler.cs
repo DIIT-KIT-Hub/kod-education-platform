@@ -23,7 +23,7 @@ internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEven
         ArgumentNullException.ThrowIfNull(request);
         var title = request.Title;
         var memberIds = request.MemberIds;
-        ArgumentNullException.ThrowIfNull(memberIds);
+        ArgumentNullException.ThrowIfNull(memberIds, nameof(request));
         if (room.Me is not { } me)
         {
             return Error.Forbidden();

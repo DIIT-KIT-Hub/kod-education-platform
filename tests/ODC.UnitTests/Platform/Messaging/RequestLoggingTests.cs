@@ -42,7 +42,7 @@ public sealed class RequestLoggingTests
 
         Assert.Equal(id, values["Id"]);
         Assert.Equal(3, values["Count"]);
-        Assert.Equal(true, values["Flag"]);
+        Assert.True(Assert.IsType<bool>(values["Flag"]));
         Assert.Equal(SampleKind.Second, values["Kind"]);
         Assert.Equal(2, values["Ids.Count"]);
         Assert.True(values.ContainsKey("When"));
