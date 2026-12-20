@@ -39,9 +39,7 @@ internal sealed class GetDashboardHandler(
 
         if (currentUser.Id is { } me && currentUser.Has(Permissions.Documents.View))
         {
-            var now = timeProvider.GetUtcNow();
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, KyivTime.Zone).DateTime);
-            var monthStart = KyivTime.StartOfDay(new DateOnly(today.Year, today.Month, 1));
+            var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
             var parts = await across.ReadInAsync(
                 me,
                 async services =>

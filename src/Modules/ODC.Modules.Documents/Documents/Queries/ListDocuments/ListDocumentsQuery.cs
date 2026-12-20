@@ -28,4 +28,9 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// Gets the kind filter.
     /// </summary>
     public DocumentKind? Kind { get; init; }
+
+    /// <summary>
+    /// Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them.
+    /// </summary>
+    public bool? SignedThisMonth { get; init; }
 }

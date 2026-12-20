@@ -193,6 +193,29 @@ describe("DocumentsPage", () => {
         expect(lastQuery(calls).Scope).toBe("SignedByMe");
     });
 
+    it("lists the documents signed this month from the home page's card, and all of them again", async () => {
+        const calls = mockList();
+        const { user } = renderList({ url: "/documents?scope=SignedByMe&signed=month" });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls)).toMatchObject({ Scope: "SignedByMe", SignedThisMonth: "true" });
+        const period = screen.getByRole("combobox", { name: "Коли підписано" });
+        expect(period).toHaveTextContent("Цього місяця");
+        await user.click(period);
+        await user.click(screen.getByRole("option", { name: "За весь час" }));
+
+        await waitFor(() => expect(lastQuery(calls).SignedThisMonth).toBeUndefined());
+    });
+
+    it("asks when a document was signed only in the section of signed ones", async () => {
+        const calls = mockList();
+        renderList({ state: { view: "scope=Authored&signed=month" } });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls).SignedThisMonth).toBeUndefined();
+        expect(screen.queryByRole("combobox", { name: "Коли підписано" })).not.toBeInTheDocument();
+    });
+
     it("ignores unknown or invalid values of the view", async () => {
         const calls = mockList();
         renderList({ state: { view: "scope=Everything&status=Lost&kind=Poem&page=-2&pageSize=abc" } });

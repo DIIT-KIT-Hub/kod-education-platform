@@ -1925,6 +1925,10 @@ msgstr "З посиланнями на повні дані для перевір
 msgid "З чого почати"
 msgstr "З чого почати"
 
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "За весь час"
+msgstr "За весь час"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "За законом підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Кваліфікований (КЕП) створюють ключем із захищеного носія. Якщо отримувач вимагає саме КЕП, уточніть, чи прийме він підпис файловим ключем."
 msgstr "За законом підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Кваліфікований (КЕП) створюють ключем із захищеного носія. Якщо отримувач вимагає саме КЕП, уточніть, чи прийме він підпис файловим ключем."
@@ -2853,6 +2857,10 @@ msgstr "Коли отримувач просить файл .p7s."
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
 msgstr "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Коли підписано"
+msgstr "Коли підписано"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписуєте кілька файлів або не знаєте, що обрати."
@@ -7490,6 +7498,10 @@ msgstr "Цифровий підпис"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Цілісність підтверджено"
 msgstr "Цілісність підтверджено"
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Цього місяця"
+msgstr "Цього місяця"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Цю посаду змінює адміністратор організації."

@@ -69,10 +69,12 @@ export function DocumentsPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
+    const scope = oneOf(params.get("scope"), scopes) ?? "AwaitingMe";
     const filters: DocumentFilters = {
-        scope: oneOf(params.get("scope"), scopes) ?? "AwaitingMe",
+        scope,
         status: oneOf(params.get("status"), statuses),
         kind: oneOf(params.get("kind"), kinds),
+        signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
         pageSize: positive(params.get("pageSize"), 20),
@@ -80,7 +82,7 @@ export function DocumentsPage() {
         descending: params.get("descending") === "true",
     };
     const result = useQuery(documentListQuery(filters));
-    const unfiltered = !filters.search && !filters.status && !filters.kind;
+    const unfiltered = !filters.search && !filters.status && !filters.kind && !filters.signedThisMonth;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
 
     /**
@@ -102,10 +104,10 @@ export function DocumentsPage() {
 
     /**
      * The address of a section (filters and paging start over).
-     * @param scope The section.
+     * @param section The section.
      * @returns The address.
      */
-    const scopeHref = (scope: DocumentScope) => `?scope=${scope}`;
+    const scopeHref = (section: DocumentScope) => `?scope=${section}`;
 
     const columns: GridColumn<DocumentListItemDto>[] = [
         {
@@ -208,6 +210,18 @@ export function DocumentsPage() {
                         ...kinds.map((kind) => ({ value: kind, label: t(documentKindNames[kind]) })),
                     ]}
                 />
+                {scope === "SignedByMe" && (
+                    <Select
+                        compact
+                        aria-label={t`Коли підписано`}
+                        value={filters.signedThisMonth ? "month" : ""}
+                        onChange={(value) => filter("signed", value)}
+                        options={[
+                            { value: "", label: t`За весь час` },
+                            { value: "month", label: t`Цього місяця` },
+                        ]}
+                    />
+                )}
             </div>
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}

@@ -113,7 +113,7 @@ export function HomePage() {
                                 label={t`Підписано документів цього місяця`}
                                 value={formatNumber(summary.data.signedThisMonth)}
                                 icon={BadgeCheck}
-                                to="/documents?scope=SignedByMe"
+                                to="/documents?scope=SignedByMe&signed=month"
                             />
                             {hasPermission(user, Permissions.signingUse) && (
                                 <StatCard

@@ -46,6 +46,9 @@ export function Content() {
                     Type filter — <Ui>All types</Ui> or: “Order”, “Directive”, “Memo”, “Application”, “Report”, “Minutes”, “Contract”,
                     “Certificate”, “Regulation / instruction”, “Letter”, “Act”, “Other document”.
                 </li>
+                <li>
+                    On the “Signed by me” tab there is also a period: <Ui>All time</Ui> or <Ui>This month</Ui>.
+                </li>
                 <li>Filters are applied as soon as you select them.</li>
             </ul>
             <h2>Table columns</h2>

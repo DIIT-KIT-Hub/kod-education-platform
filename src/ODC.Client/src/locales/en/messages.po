@@ -1925,6 +1925,10 @@ msgstr "With references to the full validation data (CAdES-C)"
 msgid "З чого почати"
 msgstr "Where to start"
 
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "За весь час"
+msgstr "All time"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "За законом підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Кваліфікований (КЕП) створюють ключем із захищеного носія. Якщо отримувач вимагає саме КЕП, уточніть, чи прийме він підпис файловим ключем."
 msgstr "By Ukrainian law a signature made with a file key is an advanced electronic signature (AES, УЕП) based on a qualified certificate. A qualified one (QES, КЕП) is made with a key on a secure device. If the recipient requires a QES, ask whether they accept a signature made with a file key."
@@ -2853,6 +2857,10 @@ msgstr "When the recipient asks for a .p7s file."
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
 msgstr "When the signed file goes to a registry or another system that works with XML."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Коли підписано"
+msgstr "When signed"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписуєте кілька файлів або не знаєте, що обрати."
@@ -7490,6 +7498,10 @@ msgstr "Digital signature"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Цілісність підтверджено"
 msgstr "Integrity confirmed"
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Цього місяця"
+msgstr "This month"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Цю посаду змінює адміністратор організації."

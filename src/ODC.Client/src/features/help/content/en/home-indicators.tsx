@@ -7,7 +7,7 @@ import { Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>Four cards with counters; each one is a link to the filtered document registry:</p>
+            <p>Cards with counters; each one leads to the list of what it counts:</p>
             <Table>
                 <thead>
                     <tr>
@@ -35,10 +35,10 @@ export function Content() {
                     <tr>
                         <td>Documents signed this month</td>
                         <td>Documents you have signed since the beginning of the current month.</td>
-                        <td>“Signed by me”</td>
+                        <td>“Signed by me” + “This month”</td>
                     </tr>
                     <tr>
-                        <td>Signed files saved this month</td>
+                        <td>Files saved this month</td>
                         <td>
                             Copies of signatures you have saved in the cabinet on the “Signing” page since the beginning of the month, after
                             the server verified them (files signed only on your device are not counted).

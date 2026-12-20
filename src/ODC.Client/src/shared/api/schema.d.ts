@@ -4405,6 +4405,8 @@ export interface paths {
                     Status?: components["schemas"]["DocumentStatus"];
                     /** @description Gets the kind filter. */
                     Kind?: components["schemas"]["DocumentKind"];
+                    /** @description Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them. */
+                    SignedThisMonth?: boolean;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */

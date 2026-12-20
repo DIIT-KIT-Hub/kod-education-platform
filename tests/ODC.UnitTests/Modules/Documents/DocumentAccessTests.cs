@@ -204,6 +204,23 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.Equal(1, author.MyInSigning);
     }
 
+    [Fact]
+    public async Task The_documents_signed_this_month_are_those_the_home_page_counts()
+    {
+        var earlier = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await SignAsync(World.SignerA, earlier)).Ok();
+        World.Clock.Now = World.Clock.Now.AddDays(40);
+        var recent = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await SignAsync(World.SignerA, recent)).Ok();
+
+        var signer = World.As(World.SignerA);
+        var signed = new ListDocumentsQuery { Scope = DocumentScope.SignedByMe };
+
+        Assert.Equal(new[] { earlier, recent }.Order(), (await IdsAsync(signer, signed)).Order());
+        Assert.Equal([recent], await IdsAsync(signer, signed with { SignedThisMonth = true }));
+        Assert.Equal(1, (await signer.SendAsync(new GetDashboardQuery())).SignedThisMonth);
+    }
+
     /// <summary>
     /// Lists the identifiers of a register page.
     /// </summary>

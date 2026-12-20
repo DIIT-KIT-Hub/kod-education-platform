@@ -11,6 +11,7 @@ export interface DocumentFilters {
     readonly scope: DocumentScope;
     readonly status?: DocumentStatus | undefined;
     readonly kind?: DocumentKind | undefined;
+    readonly signedThisMonth?: true | undefined;
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
@@ -45,6 +46,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             Scope: filters.scope,
                             Status: filters.status,
                             Kind: filters.kind,
+                            SignedThisMonth: filters.signedThisMonth,
                             Search: filters.search,
                             Page: filters.page,
                             PageSize: filters.pageSize,

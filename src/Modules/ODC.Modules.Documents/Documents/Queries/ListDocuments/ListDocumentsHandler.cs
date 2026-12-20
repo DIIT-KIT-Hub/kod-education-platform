@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -18,7 +19,12 @@ namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="visibility">Which documents the user sees.</param>
-internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class ListDocumentsHandler(
+    OrganizationDbContext db,
+    ICurrentUser currentUser,
+    DocumentVisibility visibility,
+    TimeProvider timeProvider) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<PagedResult<DocumentListItemDto>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
@@ -53,6 +59,12 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
         if (request.Kind is { } kind)
         {
             documents = documents.Where(d => d.Kind == kind);
+        }
+
+        if (request.SignedThisMonth == true)
+        {
+            var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
+            documents = documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
         }
 
         if (request.Search is { } search)

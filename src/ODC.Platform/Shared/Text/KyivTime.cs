@@ -22,6 +22,17 @@ public static class KyivTime
     }
 
     /// <summary>
+    /// Gets the moment the Kyiv calendar month of a moment starts (its first day, 00:00 local time).
+    /// </summary>
+    /// <param name="moment">The moment.</param>
+    /// <returns>The moment in UTC.</returns>
+    public static DateTimeOffset StartOfMonth(DateTimeOffset moment)
+    {
+        var local = TimeZoneInfo.ConvertTime(moment, Zone);
+        return StartOfDay(new DateOnly(local.Year, local.Month, 1));
+    }
+
+    /// <summary>
     /// Finds the Kyiv time zone on any OS (IANA and Windows identifiers).
     /// </summary>
     /// <returns>The time zone.</returns>
