@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eraser, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { ChatDetailsDto, UserLookupItemDto } from "@/shared/api/schema";
+import { revealTop } from "@/shared/lib/reveal";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
@@ -48,6 +49,8 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     const [adding, setAdding] = useState<readonly UserLookupItemDto[]>([]);
     const [busy, setBusy] = useState(false);
     const [groupFromDirect, setGroupFromDirect] = useState(false);
+    const memberList = useRef<HTMLUListElement>(null);
+    const memberCount = useRef(chat.members.length);
     const isGroup = chat.kind === "Group";
     const owner = chat.myRole === "Owner";
     const peer = chat.members.find((m) => m.user.id !== me);
@@ -69,6 +72,15 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             setBusy(false);
         }
     }
+
+    // The people just added stand at the end of the list, above the form that added them.
+    useEffect(() => {
+        if (chat.members.length > memberCount.current) {
+            revealTop(memberList.current?.lastElementChild as HTMLElement | null);
+        }
+
+        memberCount.current = chat.members.length;
+    }, [chat.members.length]);
 
     /**
      * Leaves the chat after a confirmation.
@@ -215,7 +227,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                     </form>
                 )}
 
-                <ul className={styles.memberList}>
+                <ul ref={memberList} className={styles.memberList}>
                     {chat.members.map((member) => (
                         <li key={member.user.id} className={styles.member}>
                             <PersonName

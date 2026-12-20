@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Camera, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { imageAccept, shrinkImage } from "@/shared/lib/image";
+import { revealTop } from "@/shared/lib/reveal";
 import { FileDrop } from "./FileDrop";
 import { Icon } from "./Icon";
 import styles from "./PhotoPicker.module.css";
@@ -61,6 +62,7 @@ interface Placement {
 export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
     const { t } = useLingui();
     const frame = useRef<HTMLDivElement>(null);
+    const stage = useRef<HTMLDivElement>(null);
     const image = useRef<HTMLImageElement>(null);
     const placement = useRef<Placement>({ x: 0, y: 0, scale: 1, base: 1, width: 0, height: 0, size: 0 });
     const [file, setFile] = useState<File | null>(null);
@@ -178,6 +180,8 @@ export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
         setZoom(1);
         setReady(true);
         render(file);
+        // The preview appears above the zone the photo was chosen in.
+        revealTop(stage.current);
     }
 
     /**
@@ -238,7 +242,7 @@ export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
             {url && (
                 // Hidden with visibility, not display: the frame must keep its size while the preview loads, or place()
                 // measures 0 and the photo is scaled to nothing (with an empty crop sent to the server).
-                <div className={styles.stage} data-ready={ready}>
+                <div ref={stage} className={styles.stage} data-ready={ready}>
                     {/* The frame is moved with the pointer or the arrow keys (onKeyDown). */}
                     {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above */}
                     <div

@@ -64,7 +64,7 @@ function Branch({ node, open, expanded }: BranchProps) {
 
     return (
         <li>
-            <details open={open || expanded}>
+            <details className={styles.branch} open={open || expanded}>
                 <summary className={styles.row}>
                     <Icon icon={ChevronRight} size="sm" className={styles.chevron} />
                     <NodeLabel node={node} />

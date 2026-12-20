@@ -180,24 +180,6 @@
     display: grid;
     gap: var(--ds-space-2);
 }
-.faq details {
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface);
-}
-.faq summary {
-    padding: var(--ds-space-3) var(--ds-space-4);
-    font-weight: 700;
-    cursor: pointer;
-}
-.faq details > div {
-    display: grid;
-    gap: var(--ds-space-3);
-    padding: 0 var(--ds-space-4) var(--ds-space-4);
-}
-.faq details > div > * {
-    margin: 0;
-}
 
 .prose h3 {
     margin-top: var(--ds-space-2);

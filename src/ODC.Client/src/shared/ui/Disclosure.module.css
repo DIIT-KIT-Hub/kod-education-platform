@@ -1,0 +1,223 @@
+/*
+ * A folded sheet: the row with its question, and under a perforated line the part that unfolds. Every tone is mixed from
+ * the ink of the surface it stands on, so it looks right on the page, in a card and on an inverse surface, in both themes.
+ */
+.disclosure {
+    composes: unfold from "../styles/unfold.module.css";
+    --_ink: var(--ds-color-text);
+    --_paper: var(--ds-color-surface);
+    min-width: 0;
+    border: 1px solid color-mix(in srgb, var(--_ink) 14%, transparent);
+    border-radius: var(--ds-radius-md);
+    background: color-mix(in srgb, var(--_ink) 4%, transparent);
+    color: var(--_ink);
+    transition:
+        border-color var(--ds-duration-base) var(--ds-ease-out),
+        background-color var(--ds-duration-base) var(--ds-ease-out);
+}
+
+:global([data-inverse]) .disclosure {
+    --_ink: var(--ds-color-on-inverse);
+    --_paper: var(--ds-color-inverse);
+    border-color: color-mix(in srgb, var(--_ink) 30%, transparent);
+    background: color-mix(in srgb, var(--_ink) 8%, transparent);
+}
+
+.disclosure[open] {
+    border-color: color-mix(in srgb, var(--_ink) 45%, transparent);
+}
+
+.summary {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-height: 3.5rem;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: inherit;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.summary::-webkit-details-marker {
+    display: none;
+}
+
+.summary:focus-visible {
+    outline: 2px solid var(--_ink);
+    outline-offset: -4px;
+    border-radius: var(--ds-radius-md);
+}
+
+.tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--ds-radius-sm);
+    background: color-mix(in srgb, var(--_ink) 10%, transparent);
+}
+
+.text {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 0.1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.title {
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.hint {
+    font-size: var(--ds-fs-sm);
+    line-height: 1.4;
+    opacity: 0.75;
+}
+
+.meta {
+    flex: none;
+    min-width: 1.75rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--ds-radius-pill);
+    background: color-mix(in srgb, var(--_ink) 10%, transparent);
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+/* The knob: a ring with a plus, which turns into a filled disc with a minus. */
+.knob {
+    position: relative;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    overflow: hidden;
+    border: 1.5px solid color-mix(in srgb, var(--_ink) 40%, transparent);
+    border-radius: 50%;
+    color: var(--_ink);
+    transition:
+        border-color var(--ds-duration-base) var(--ds-ease-out),
+        color var(--ds-duration-base) var(--ds-ease-out),
+        transform var(--ds-duration-slow) var(--ds-ease-spring);
+}
+
+/* The ink that floods the ring from its centre. */
+.knob::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: var(--_ink);
+    transform: scale(0);
+    transition: transform var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.bar {
+    position: absolute;
+    inset: calc(50% - 1px) calc(50% - 0.375rem);
+    border-radius: 1px;
+    background: currentColor;
+    transition: transform var(--ds-duration-slow) var(--ds-ease-spring);
+}
+
+.bar:last-child {
+    transform: rotate(90deg);
+}
+
+.disclosure[open] .knob {
+    border-color: var(--_ink);
+    color: var(--_paper);
+    transform: rotate(180deg);
+}
+
+.disclosure[open] .knob::before {
+    transform: none;
+}
+
+.disclosure[open] .bar:last-child {
+    transform: rotate(180deg);
+}
+
+/* Only where a pointer hovers: a tapped row would keep it. */
+@media (hover: hover) {
+    .disclosure:not([open]):hover {
+        border-color: color-mix(in srgb, var(--_ink) 45%, transparent);
+    }
+
+    .disclosure:not([open]) .summary:hover .knob {
+        border-color: var(--_ink);
+        transform: rotate(90deg);
+    }
+}
+
+.summary:active .knob {
+    scale: 0.92;
+}
+
+.fold {
+    perspective: 60rem;
+}
+
+/* The perforation between the row and the sheet: it runs from the left as the sheet opens. */
+.fold::before {
+    content: "";
+    display: block;
+    height: 3px;
+    margin-inline: var(--ds-space-4);
+    background: radial-gradient(circle, color-mix(in srgb, var(--_ink) 45%, transparent) 1.2px, transparent 1.6px) left center / 8px 3px
+        repeat-x;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.disclosure[open] .fold::before {
+    clip-path: inset(0);
+    transition-duration: 700ms;
+}
+
+/* The sheet turns down from its fold. Only transform and opacity move, so the text is not painted again. */
+.sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-4);
+    line-height: 1.55;
+    opacity: 0;
+    transform: rotateX(-28deg);
+    transform-origin: top;
+    transition:
+        opacity var(--ds-duration-fast) var(--ds-ease-out),
+        transform var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.disclosure[open] .sheet {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--ds-duration-slow);
+}
+
+.sheet > * {
+    margin: 0;
+}
+
+/* On paper a folded answer would be missing. */
+@media print {
+    .disclosure::details-content {
+        content-visibility: visible;
+        grid-template-rows: 1fr;
+    }
+
+    .sheet {
+        opacity: 1;
+        transform: none;
+    }
+
+    .knob {
+        display: none;
+    }
+}

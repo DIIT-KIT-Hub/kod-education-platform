@@ -2,12 +2,14 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
+import { useReveal } from "@/shared/lib/reveal";
 import { ButtonLink } from "@/shared/ui/Button";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
 import { useRememberMe, useReturnUrl } from "@/features/auth/lib/flow";
+import styles from "./auth.module.css";
 
 /**
  * The sign-in of an account without an authenticator (an administrator reset it): the authenticator app is linked
@@ -25,14 +27,17 @@ export function SetupAuthenticatorPage() {
         staleTime: Infinity,
     });
     const [codes, setCodes] = useState<readonly string[] | null>(null);
+    const result = useReveal(codes);
 
     if (codes) {
         return (
-            <RecoveryCodes codes={codes}>
-                <ButtonLink to={returnUrl} iconEnd={ArrowRight}>
-                    {t`Перейти до кабінету`}
-                </ButtonLink>
-            </RecoveryCodes>
+            <div ref={result} className={styles.flow}>
+                <RecoveryCodes codes={codes}>
+                    <ButtonLink to={returnUrl} iconEnd={ArrowRight}>
+                        {t`Перейти до кабінету`}
+                    </ButtonLink>
+                </RecoveryCodes>
+            </div>
         );
     }
 

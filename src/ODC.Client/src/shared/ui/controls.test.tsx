@@ -268,6 +268,23 @@ describe("Pagination", () => {
         expect(router.state.location.state).toMatchObject({ view: "search=%D0%B0%D0%BA%D1%82&page=3" });
     });
 
+    it("shows the start of its own list when a page is chosen, not the top of the page", async () => {
+        const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const { user } = renderPage(
+            <section aria-label="Список">
+                <Pagination page={2} pageSize={20} totalCount={45} />
+            </section>,
+            { path: "/list" },
+        );
+        const list = screen.getByRole("region", { name: "Список" });
+        list.getBoundingClientRect = () => new DOMRect(0, -900, 100, 1200);
+
+        await user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+
+        expect(scroll.mock.contexts).toEqual([list]);
+        scroll.mockRestore();
+    });
+
     it("disables the previous page on the first page and the next one on the last", () => {
         const first = renderPage(<Pagination page={1} pageSize={20} totalCount={45} />, { path: "/list" });
         expect(screen.getByRole("link", { name: "Попередня сторінка" })).toHaveAttribute("aria-disabled", "true");

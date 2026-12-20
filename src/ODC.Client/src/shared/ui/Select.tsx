@@ -277,6 +277,7 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
                 type="button"
                 role="combobox"
                 className={[styles.select, compact && styles.compact].filter(Boolean).join(" ")}
+                data-empty={value === "" || undefined}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={listId}

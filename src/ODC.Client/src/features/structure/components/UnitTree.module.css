@@ -10,6 +10,11 @@
     border-left: 1.5px solid var(--ds-color-border);
 }
 
+/* A branch slides open and shut like every folding panel. */
+.branch {
+    composes: unfold from "../../../shared/styles/unfold.module.css";
+}
+
 .tree summary {
     list-style: none;
     cursor: pointer;
@@ -38,8 +43,12 @@
 details[open] > summary .chevron {
     transform: rotate(90deg);
 }
+details > ul {
+    opacity: 0;
+    transition: opacity var(--ds-duration-base) var(--ds-ease-out);
+}
 details[open] > ul {
-    animation: var(--ds-anim-fade-up-fast);
+    opacity: 1;
 }
 
 .spacer {

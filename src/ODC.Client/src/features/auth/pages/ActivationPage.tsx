@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { ActivationStatusResponseDto, ActivationVerifiedResponseDto } from "@/shared/api/schema";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { isEmailAddress } from "@/shared/lib/emailAddress";
+import { useReveal } from "@/shared/lib/reveal";
 import { authContextQuery } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -128,6 +129,8 @@ export function ActivationPage() {
         gcTime: 0,
     });
     const [chosen, setChosen] = useState<Stage | null>(null);
+    // The next step takes the place of the whole form, whose button stands at its bottom.
+    const flow = useReveal(chosen?.kind);
 
     if (!chosen && status.isPending) {
         return <SkeletonText lines={6} />;
@@ -171,7 +174,7 @@ export function ActivationPage() {
     }
 
     return (
-        <div className={styles.flow}>
+        <div ref={flow} className={styles.flow}>
             <StepProgress label={t`Кроки активації`} steps={steps} current={stepIndex[stage.kind]} />
 
             {stage.kind === "email" && (

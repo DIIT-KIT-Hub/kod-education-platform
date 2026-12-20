@@ -52,9 +52,8 @@ export function Content() {
                 only if automatic detection didn't work.
             </p>
             <p>
-                If the provider doesn't support automatic certificate download, expand{" "}
-                <Ui>Add certificates manually (if the provider doesn't support automatic download)</Ui> and add the <Code>*.cer</Code>,{" "}
-                <Code>*.crt</Code> or <Code>*.p7b</Code> certificate files issued to you by the provider.
+                If the provider doesn't support automatic certificate download, expand <Ui>Add certificates manually</Ui> and add the{" "}
+                <Code>*.cer</Code>, <Code>*.crt</Code> or <Code>*.p7b</Code> certificate files issued to you by the provider.
             </p>
             <Note title="Qualified or advanced?">
                 By Ukrainian law a signature made with a file key is an advanced one (УЕП) based on a qualified certificate. A qualified one

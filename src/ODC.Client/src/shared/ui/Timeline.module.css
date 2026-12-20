@@ -8,8 +8,8 @@
 .item {
     position: relative;
     display: grid;
-    grid-template-columns: 2.5rem 1fr;
-    gap: var(--ds-space-3);
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: var(--ds-space-2) var(--ds-space-3);
     padding-bottom: var(--ds-space-5);
 }
 
@@ -18,13 +18,17 @@
     position: absolute;
     left: 1.25rem;
     top: 2.5rem;
-    bottom: 0;
+    /* Under the next circle, which may stand lower beside a tall first line. */
+    bottom: -0.75rem;
     width: 2px;
     transform: translateX(-50%);
     background: var(--ds-color-border-field);
 }
 
+/* The circle stands in the middle of the first line of the content (a person with a photo), however tall it is. */
 .marker {
+    position: relative;
+    align-self: center;
     display: grid;
     place-items: center;
     width: 2.5rem;
@@ -62,8 +66,14 @@
 }
 
 .content {
-    display: grid;
-    gap: var(--ds-space-2);
-    padding-top: 0.35rem;
+    display: contents;
+}
+
+.content > * {
+    grid-column: 2;
     min-width: 0;
+}
+
+.content > :first-child {
+    align-self: center;
 }

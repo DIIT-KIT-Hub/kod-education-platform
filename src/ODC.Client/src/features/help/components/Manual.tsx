@@ -3,6 +3,7 @@ import { CircleCheck, Info, Lightbulb, Lock, TriangleAlert, Users, X, ZoomIn, ty
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/shared/ui/Badge";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { Icon } from "@/shared/ui/Icon";
 import { topicPath } from "@/features/help/lib/contents";
 import styles from "./Manual.module.css";
@@ -136,12 +137,23 @@ export function Table({ children }: ContentProps) {
 }
 
 /**
- * A list of questions with folding answers (`details` elements).
+ * A list of questions with folding answers ({@link Question}).
  * @param props The questions.
  * @returns The list.
  */
 export function Faq({ children }: ContentProps) {
     return <div className={styles.faq}>{children}</div>;
+}
+
+/**
+ * A question of {@link Faq}; its answer unfolds under it.
+ * @param props The question.
+ * @param props.title The question itself.
+ * @param props.children The answer.
+ * @returns The question.
+ */
+export function Question({ title, children }: ContentProps & { readonly title: string }) {
+    return <Disclosure title={title}>{children}</Disclosure>;
 }
 
 /**

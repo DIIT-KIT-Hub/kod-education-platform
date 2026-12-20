@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, ImageUp, Lock, Save, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { describeError } from "@/shared/api/problem";
 import type { NewsArticleDto, NewsCategory } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { imageAccept } from "@/shared/lib/image";
+import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -103,6 +104,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [cover, setCover] = useState<File | null>(null);
+    const text = useRef<HTMLDivElement>(null);
     const [uploading, setUploading] = useState(0);
     const [busy, setBusy] = useState(false);
 
@@ -186,6 +188,18 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
     }
 
     /**
+     * Leads to the text when it alone is missing: the editor is no field of the form, so nothing else focuses it.
+     * @param errors The fields with errors.
+     */
+    function showMissing(errors: typeof formState.errors): void {
+        if (errors.body && !errors.title && !errors.summary) {
+            const editor = text.current?.querySelector<HTMLElement>("[contenteditable]");
+            editor?.focus({ preventScroll: true });
+            revealTop(text.current);
+        }
+    }
+
+    /**
      * Deletes the article after a confirmation.
      */
     async function remove(): Promise<void> {
@@ -221,7 +235,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                 }
             />
 
-            <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
+            <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save, showMissing)(event)}>
                 <div className={layout.stackLg}>
                     <Card>
                         <div className={layout.stack}>
@@ -243,14 +257,16 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                                 error={formState.errors.body?.message}
                             >
                                 {() => (
-                                    <RichTextEditor
-                                        initialHtml={existing?.bodyHtml ?? ""}
-                                        label={t`Текст новини`}
-                                        placeholder={t`Почніть писати новину…`}
-                                        invalid={formState.errors.body !== undefined}
-                                        onUploadingChange={setUploading}
-                                        onChange={(html) => setValue("body", html, { shouldValidate: formState.isSubmitted })}
-                                    />
+                                    <div ref={text}>
+                                        <RichTextEditor
+                                            initialHtml={existing?.bodyHtml ?? ""}
+                                            label={t`Текст новини`}
+                                            placeholder={t`Почніть писати новину…`}
+                                            invalid={formState.errors.body !== undefined}
+                                            onUploadingChange={setUploading}
+                                            onChange={(html) => setValue("body", html, { shouldValidate: formState.isSubmitted })}
+                                        />
+                                    </div>
                                 )}
                             </Field>
                         </div>

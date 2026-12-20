@@ -24,16 +24,19 @@
     min-width: 0;
 }
 
+/* The text keeps a readable width: a button that would squeeze it takes a line of its own, under the text. */
+.file {
+    flex-wrap: wrap;
+}
+
 .file > a {
     flex: none;
+    margin-inline-start: auto;
 }
 
 @media (max-width: 479.98px) {
-    .file {
-        flex-wrap: wrap;
-    }
     .fileText {
-        flex: 1 1 8rem;
+        flex-basis: 8rem;
     }
     .file > a {
         flex: 1 1 100%;
@@ -57,11 +60,14 @@
     color: var(--ds-color-on-inverse);
 }
 
+/* One column no wider than its place: the serial number of a certificate is a word longer than the row. */
 .fileText {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-1);
-    flex: 1 1 auto;
+    flex: 1 1 18rem;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .fileName {

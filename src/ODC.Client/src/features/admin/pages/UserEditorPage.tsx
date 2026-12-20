@@ -22,11 +22,12 @@ import {
     Trash2,
     UserX,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
+import { revealTop } from "@/shared/lib/reveal";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
@@ -128,6 +129,19 @@ interface PositionRow {
     readonly description?: string;
 }
 
+/**
+ * Brings a position into view with the focus on its first empty choice (the unit, then the role).
+ * @param list The list of positions.
+ * @param index The position among those the administrator manages.
+ */
+function showPosition(list: HTMLElement | null, index: number): void {
+    const row = list?.querySelectorAll("fieldset")[index];
+    const choices = [...(row?.querySelectorAll<HTMLElement>("[role=combobox]") ?? [])];
+    const empty = choices.find((choice) => choice.dataset.empty !== undefined) ?? choices[0];
+    empty?.focus({ preventScroll: true });
+    revealTop(row);
+}
+
 /** The individual setting of a permission. */
 type Override = "inherit" | "grant" | "deny";
 
@@ -190,6 +204,19 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     const canEditAccount = existing?.canEditAccount ?? canManage;
     const canEditPositions = existing?.canEditPositions ?? canManage;
     const [positions, setPositions] = useState<readonly PositionRow[]>(() => positionRows(existing));
+    // Whether saving was refused for a position without a unit or a role: such fields say so from then on.
+    const [positionsChecked, setPositionsChecked] = useState(false);
+    const positionList = useRef<HTMLDivElement>(null);
+    const positionCount = useRef(positions.length);
+
+    // A new position stands under the others, away from the button that added it.
+    useEffect(() => {
+        const added = positions.length > positionCount.current;
+        positionCount.current = positions.length;
+        if (added) {
+            showPosition(positionList.current, positions.filter((position) => position.isManaged).length - 1);
+        }
+    }, [positions]);
     const [overrides, setOverrides] = useState<ReadonlyMap<string, Override>>(() => overridesOf(existing));
     const [busy, setBusy] = useState(false);
     const primaryIsForeign = positions.some((position) => !position.isManaged && position.isPrimary);
@@ -303,6 +330,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     async function save(values: z.infer<typeof schema>): Promise<void> {
         if (positions.some((position) => !position.unitId || !position.roleId)) {
             toast(t`Для кожної посади оберіть підрозділ і роль.`, { tone: "warning" });
+            setPositionsChecked(true);
+            showPosition(
+                positionList.current,
+                positions.filter((position) => position.isManaged).findIndex((position) => !position.unitId || !position.roleId),
+            );
             return;
         }
 
@@ -498,7 +530,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                     </Alert>
                 )}
 
-                <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
+                <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                     <div className={layout.stackLg}>
                         <Card title={t`Особисті дані`}>
                             <fieldset className={styles.formGrid} disabled={!canEditAccount}>
@@ -585,7 +617,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                     text={t`Без посади користувач не матиме доступу до модулів.`}
                                 />
                             ) : (
-                                <div className={styles.positions}>
+                                <div ref={positionList} className={styles.positions}>
                                     {positions
                                         .filter((position) => !position.isManaged)
                                         .map((position) => (
@@ -608,7 +640,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                 className={[styles.fieldset, styles.position].join(" ")}
                                                 disabled={!canEditPositions}
                                             >
-                                                <Field label={t`Підрозділ`} className={styles.positionUnit}>
+                                                <Field
+                                                    label={t`Підрозділ`}
+                                                    className={styles.positionUnit}
+                                                    error={positionsChecked && !position.unitId ? t`Оберіть підрозділ.` : undefined}
+                                                >
                                                     {(ids) => (
                                                         <Select
                                                             {...ids}
@@ -619,7 +655,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                         />
                                                     )}
                                                 </Field>
-                                                <Field label={t`Роль`} className={styles.positionRole}>
+                                                <Field
+                                                    label={t`Роль`}
+                                                    className={styles.positionRole}
+                                                    error={positionsChecked && !position.roleId ? t`Оберіть роль.` : undefined}
+                                                >
                                                     {(ids) => (
                                                         <Select
                                                             {...ids}

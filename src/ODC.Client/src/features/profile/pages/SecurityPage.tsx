@@ -4,6 +4,7 @@ import { KeyRound, LogOut, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-re
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
+import { useReveal } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -82,6 +83,8 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
     const queryClient = useQueryClient();
     const [code, setCode] = useState("");
     const [codes, setCodes] = useState<readonly string[] | null>(null);
+    // The new codes are shown once, above the form that asked for them.
+    const secret = useReveal(codes);
     const [busy, setBusy] = useState(false);
 
     /**
@@ -125,7 +128,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
                 </span>
             </p>
             {codes && (
-                <div className={styles.secret}>
+                <div ref={secret} className={styles.secret}>
                     <span className={layout.strong}>{t`Нові коди — збережіть їх зараз, вони більше не відображатимуться:`}</span>
                     <ul className={styles.codes}>
                         {codes.map((item) => (

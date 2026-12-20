@@ -76,10 +76,12 @@ describe("KeyPanel", () => {
 
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
         expect(await screen.findByText("Оберіть файл ключа.")).toBeInTheDocument();
+        expect(document.querySelector("input[type=file]")).toHaveFocus();
 
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
         expect(await screen.findByText("Введіть пароль.")).toBeInTheDocument();
+        expect(screen.getByLabelText("Пароль захисту ключа")).toHaveFocus();
         expect(signingCommands()).not.toContain("readKey");
         expect(onRead).not.toHaveBeenCalled();
     });

@@ -9,6 +9,7 @@ import { ApiError, describeError, unwrap } from "@/shared/api/problem";
 import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
+import { revealTop } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -237,6 +238,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [algorithm, setAlgorithm] = useState<SignAlgorithm>(defaultAlgorithm);
     const [owner, setOwner] = useState<KeyOwner | null>(null);
     const [keyRound, setKeyRound] = useState(0);
+    // Whether the signature is being made and sent: the owner's card stays on the screen all that time.
+    const [signing, setSigning] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const keyArea = useRef<HTMLDivElement>(null);
     const [filesResult, setFilesResult] = useState<FilesResult | null>(null);
     const queries = useQueryClient();
     const [documentSigned, setDocumentSigned] = useState(false);
@@ -333,6 +338,27 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         setKeyRound((value) => value + 1);
         client.resetKey().catch(() => undefined);
     }
+
+    // The owner's card takes the place of a longer form (and the form the card's), so its start would be above the
+    // window: it is brought into view, and the focus goes with it (the pressed button is gone).
+    const keyShown = useRef<KeyOwner | null>(null);
+    useEffect(() => {
+        const changed = keyShown.current !== owner;
+        keyShown.current = owner;
+        const area = keyArea.current;
+        // Not when the step or the window was left: the key is released then, and nobody looks at the form.
+        if (changed && area && !area.closest("[hidden], dialog:not([open])")) {
+            area.focus({ preventScroll: true });
+            revealTop(area);
+        }
+    }, [owner]);
+
+    // Another round of files starts from the first step again.
+    useEffect(() => {
+        if (round > 0) {
+            revealTop(root.current);
+        }
+    }, [round]);
 
     /**
      * Takes the turn to sign and loads the version to add the signature to. While another signer holds the turn, waits
@@ -549,6 +575,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      * Signs with the key read on the last step and, for a document, uploads the signature.
      */
     async function sign(): Promise<void> {
+        setSigning(true);
+        try {
+            await signData();
+        } finally {
+            setSigning(false);
+        }
+    }
+
+    /**
+     * Makes the signature, lets the key go and stores or offers the result (the work of {@link sign}).
+     */
+    async function signData(): Promise<void> {
         // Every precondition is checked again here instead of trusting the state of the buttons.
         if (!owner || files.length === 0 || !integrityOk) {
             toast(t`Не всі кроки завершено.`, { tone: "warning" });
@@ -562,6 +600,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         let beside: SignFile[];
         // Why the cabinet could not bind the number before keeping a copy of files, or null.
         let unconfirmed: string | null = null;
+        let released = false;
         try {
             const payload = await Promise.all(
                 files.map(async (file) => ({
@@ -634,7 +673,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
 
             // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
-            forget();
+            // Its owner's card stays until the result takes its place: the empty key form would look like a failure.
+            released = true;
+            client.resetKey().catch(() => undefined);
             if (target.kind === "document") {
                 await uploadSignature(target.documentId, signed, {
                     format: chosenFormat,
@@ -645,6 +686,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 });
             }
         } catch (failure) {
+            // The signature was made but not stored: the key is gone, so the next try reads it again.
+            if (released) {
+                forget();
+            }
+
             noteTaxNumberState(failure);
             const refused = statementProblem(failure, t`Ви не підписали заяву про РНОКПП, тому документ не підписано.`);
             if (refused !== null) {
@@ -679,6 +725,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         setReport(await verifySigned(client, signed, fileName, dataFiles, beside));
+        setOwner(null);
+        setKeyRound((value) => value + 1);
         if (target.kind === "document") {
             // The stored signature ended the turn on the server.
             turnTaken.current = false;
@@ -877,12 +925,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             )}
             {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
             {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
-            {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
+            <div ref={keyArea} className={styles.key} tabIndex={-1}>
+                {owner ? (
+                    <OwnerCard owner={owner} onForget={forget} busy={signing} />
+                ) : (
+                    <KeyPanel key={keyRound} client={client} onRead={setOwner} />
+                )}
+            </div>
         </div>
     );
 
     return (
-        <div className={layout.stackLg}>
+        <div ref={root} className={layout.stackLg}>
             <TaxNumberStatus target={target.kind} />
             <Wizard
                 key={round}
@@ -980,8 +1034,13 @@ interface SigningResultProps {
  * @returns The result.
  */
 export function SigningResult({ title, text, fileName, note, children, report }: SigningResultProps) {
+    const root = useRef<HTMLDivElement>(null);
+
+    // The result replaces the long last step, whose button stands at the bottom.
+    useEffect(() => revealTop(root.current), []);
+
     return (
-        <div className={styles.result} role="status">
+        <div ref={root} className={styles.result} role="status">
             <span className={styles.resultIcon}>
                 <Icon icon={BadgeCheck} size="xl" />
             </span>

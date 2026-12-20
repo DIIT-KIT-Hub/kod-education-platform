@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { apiUrl } from "@/shared/api/organization";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, FileSpreadsheet, ListChecks, MailCheck, Table, Upload, UserCog, UserPlus } from "lucide-react";
+import { CircleCheck, FileSpreadsheet, IdCard, ListChecks, MailCheck, Table, Upload, UserCog, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
+import { useReveal } from "@/shared/lib/reveal";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -14,6 +15,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Pagination } from "@/shared/ui/Pagination";
@@ -50,6 +52,8 @@ export function UsersImportPage() {
     const [file, setFile] = useState<File | null>(null);
     const [report, setReport] = useState<UserImportReportDto | null>(null);
     const [busy, setBusy] = useState(false);
+    const [params, setParams] = useViewParams();
+    const result = useReveal(report);
     const templateMessages: DownloadMessages = {
         started: t`Шаблон готується до завантаження.`,
         done: (fileName) => t`Шаблон ${fileName} завантажено.`,
@@ -70,9 +74,16 @@ export function UsersImportPage() {
             tone: "info",
         });
         try {
-            const result = await adminApi.importUsers(file, dryRun);
-            setReport(result);
-            const errors = result.errors.length;
+            const answer = await adminApi.importUsers(file, dryRun);
+            setReport(answer);
+            // The errors of another file start from their first page.
+            if (params.has("errors")) {
+                const next = new URLSearchParams(params);
+                next.delete("errors");
+                setParams(next, { replace: true });
+            }
+
+            const errors = answer.errors.length;
             if (errors > 0) {
                 toast(dryRun ? t`Перевірку завершено. Знайдено помилок: ${errors}.` : t`Імпорт не виконано. Знайдено помилок: ${errors}.`, {
                     tone: "warning",
@@ -80,7 +91,7 @@ export function UsersImportPage() {
             } else if (dryRun) {
                 toast(t`Перевірку завершено: помилок не знайдено.`);
             } else {
-                toast(t`Імпорт завершено. Створено: ${result.usersToCreate}, оновлено: ${result.usersToUpdate}.`);
+                toast(t`Імпорт завершено. Створено: ${answer.usersToCreate}, оновлено: ${answer.usersToUpdate}.`);
             }
         } catch (failure) {
             setReport(null);
@@ -144,7 +155,11 @@ export function UsersImportPage() {
                             </Card>
 
                             {busy && <Progress />}
-                            {report && <ImportReport report={report} />}
+                            {report && (
+                                <div ref={result}>
+                                    <ImportReport report={report} />
+                                </div>
+                            )}
                         </>
                     )}
                 </div>
@@ -170,8 +185,7 @@ export function UsersImportPage() {
                                 ))}
                             </div>
                             {roles.data && roles.data.length > 0 && (
-                                <details className={styles.details}>
-                                    <summary>{t`Коди ролей`}</summary>
+                                <Disclosure icon={IdCard} title={t`Коди ролей`} count={roles.data.length}>
                                     <dl className={styles.codes}>
                                         {roles.data.map((role) => (
                                             <div key={role.id}>
@@ -180,7 +194,7 @@ export function UsersImportPage() {
                                             </div>
                                         ))}
                                     </dl>
-                                </details>
+                                </Disclosure>
                             )}
                         </Card>
                     )}

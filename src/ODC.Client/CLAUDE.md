@@ -282,7 +282,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
       `Content`. `lib/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language; `HelpTopicPage`
       shows one page with breadcrumbs, the access badge, "On this page" (from its `h2`s) and previous / next.
     - Building blocks from `components/Manual.tsx`: `<Ui>` (an interface label exactly as on screen), `<Steps>`,
-      `<Ref to>` (link to a topic), `<Table>`, `<Faq>`, `<Kbd>`, `<Code>`, `<Tip>` / `<Note>` / `<Warning>`,
+      `<Ref to>` (link to a topic), `<Table>`, `<Faq>` with `<Question>`, `<Kbd>`, `<Code>`, `<Tip>` / `<Note>` / `<Warning>`,
       `<Figure src alt caption>` (screenshots from `images/<language>/<name>.webp`), `<Access permissions>`. Subheadings
       are `h2` only (the topic title is the `h1`). The roles page is built from `GET /api/v1/permissions` and
       `/permissions/system-roles` (`RoleReference`).
@@ -342,6 +342,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `--ds-container` is 85rem, 96rem from 1600 px. Wide layouts (`@media (min-width: 1600px)`, Material 3
   "extra-large") add columns or widen side panels (news grid 16rem cards, chat list 20–26rem) instead of only growing.
   Do not use CSS `zoom`, `transform: scale` or `vw`-only font sizes; check new layouts at 1366, 1920 and 2560 px.
+- **Folding panels**: `Disclosure` (`shared/ui`: title, optional hint, icon, count) — a sheet that unfolds under a
+  perforated line, its knob turning from plus to minus — never a bare `<details>`. It is the native element (keyboard,
+  the browser's search in the page) with CSS motion only; another folding shape composes the same motion from
+  `shared/styles/unfold.module.css` (the branches of `UnitTree`). Its tones are mixed from its own ink, so it stands on
+  inverse surfaces too. In the manual a question of `<Faq>` is `<Question title>`.
+- **What an action shows comes into view**: a result, a next step or a missing field that appears above the pressed button
+  is brought to the top with `revealTop(element)` or `useReveal(value)` (`shared/lib/reveal.ts`), which move nothing when
+  it is already in sight; never a bare `scrollIntoView` for that. `Wizard`, `SigningResult`, `PhotoPicker` and
+  `Pagination` (the start of its own list: the element that holds it) do it themselves.
 - Steppers: `Wizard` (`shared/ui`) for forms the user moves through freely (Back / Next); `StepProgress` for flows the
   server drives one step at a time (activation). Both share the same look.
 - **Sign-in pages fit the screen** (every step from 1366 × 650 and 375 × 667 up, checked by measuring): `AuthLayout`

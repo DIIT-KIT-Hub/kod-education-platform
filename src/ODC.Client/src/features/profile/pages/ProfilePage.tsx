@@ -22,6 +22,7 @@ import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
@@ -162,8 +163,7 @@ function Modules({ profile }: ProfileCardProps) {
                     </div>
                 ))}
             </div>
-            <details className={styles.permissions}>
-                <summary>{t`Усі мої дозволи (${profile.permissions.length})`}</summary>
+            <Disclosure icon={ShieldCheck} title={t`Усі мої дозволи`} count={profile.permissions.length}>
                 <List>
                     {profile.permissions.map((permission) => (
                         <ListItem
@@ -174,7 +174,7 @@ function Modules({ profile }: ProfileCardProps) {
                         />
                     ))}
                 </List>
-            </details>
+            </Disclosure>
         </Card>
     );
 }

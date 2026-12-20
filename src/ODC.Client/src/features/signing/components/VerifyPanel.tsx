@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { BadgeCheck, FileSignature, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { revealTop } from "@/shared/lib/reveal";
 import { SigningClient, type VerifyResult } from "@/shared/signing/client";
 import { SignatureReport } from "@/shared/signing/SignatureReport";
 import type { ProtocolInput } from "@/shared/signing/signatureRows";
@@ -54,6 +55,14 @@ export function VerifyPanel() {
     const [protocol, setProtocol] = useState<ProtocolInput | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const answer = useRef<HTMLDivElement>(null);
+
+    // The answer grows above the button that asked for it, longer than the window with several signers.
+    useEffect(() => {
+        if (result) {
+            revealTop(answer.current);
+        }
+    }, [result]);
 
     // The library loads in the background while the user picks the files; leaving the page ends the worker.
     useEffect(() => {
@@ -102,7 +111,7 @@ export function VerifyPanel() {
                     setError(null);
                 }}
             />
-            <div className={layout.stack} aria-live="polite">
+            <div ref={answer} className={layout.stack} aria-live="polite">
                 {error && (
                     <Alert tone="danger" title={t`Перевірку не пройдено`}>
                         {error}

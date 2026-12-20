@@ -16,7 +16,7 @@ import {
     Users,
     X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -25,6 +25,7 @@ import { describeError } from "@/shared/api/problem";
 import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptionDto, UserLookupItemDto } from "@/shared/api/schema";
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
+import { revealTop } from "@/shared/lib/reveal";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
 import { asLevel, breaksChain, effectivePackaging, isXmlFile, packagingProblem, routeFormats } from "@/shared/signing/formats";
 import { SignatureChoice } from "@/shared/signing/SignatureChoice";
@@ -134,6 +135,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [file, setFile] = useState<File | null>(null);
+    const fileCard = useRef<HTMLElement>(null);
     const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(existing?.signers ?? []);
     const [term, setTerm] = useState("");
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
@@ -251,6 +253,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     async function save(values: z.infer<typeof schema>, submit: boolean): Promise<void> {
         if (!existing && !file) {
             toast(t`Оберіть файл документа.`, { tone: "warning" });
+            revealTop(fileCard.current);
             return;
         }
 
@@ -337,7 +340,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                         </Alert>
                     )}
 
-                    <Card title={t`Файл`}>
+                    <Card ref={fileCard} title={t`Файл`}>
                         {existing && (
                             <div className={styles.file}>
                                 <span className={styles.fileIcon}>
@@ -364,19 +367,15 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                             }
                             onFiles={choose}
                         />
-                        {toRemove > 0 && (
+                        {toRemove > 0 && (file || reformatted) && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
-                                {file || reformatted ? (
-                                    <Plural
-                                        value={toRemove}
-                                        one="Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
-                                        few="Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
-                                        many="Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
-                                        other="Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
-                                    />
-                                ) : (
-                                    t`Підписи тих, кого Ви прибрали з маршруту (${toRemove}), буде анульовано після збереження (вони лишаться в картці).`
-                                )}
+                                <Plural
+                                    value={toRemove}
+                                    one="Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                    few="Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                    many="Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                    other="Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                />
                             </Alert>
                         )}
                     </Card>
@@ -583,6 +582,12 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                                 ))}
                             </ol>
                         )}
+                        {/* Where the signer was taken off, not at the top of the page. */}
+                        {toRemove > 0 && !file && !reformatted && (
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
+                                {t`Підписи тих, кого Ви прибрали з маршруту (${toRemove}), буде анульовано після збереження (вони лишаться в картці).`}
+                            </Alert>
+                        )}
                     </Card>
 
                     <Card>
@@ -592,7 +597,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                                 icon={Send}
                                 busy={submitting === "submit"}
                                 disabled={busy || signers.length === 0 || packagingIssue !== null}
-                                onClick={handleSubmit((values) => save(values, true))}
+                                onClick={(event) => void handleSubmit((values) => save(values, true))(event)}
                             >
                                 {existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`}
                             </Button>
@@ -607,7 +612,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                                 icon={Save}
                                 busy={submitting === "draft"}
                                 disabled={busy || packagingIssue !== null}
-                                onClick={handleSubmit((values) => save(values, false))}
+                                onClick={(event) => void handleSubmit((values) => save(values, false))(event)}
                             >
                                 {existing ? t`Зберегти зміни` : t`Зберегти чернетку`}
                             </Button>

@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowRight, Check, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "./Button";
 import styles from "./Wizard.module.css";
@@ -84,7 +85,7 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
 
         moved.current = false;
         headings.current[current]?.focus({ preventScroll: true });
-        root.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        revealTop(root.current);
         steps[current]?.onEnter?.(direction);
     }, [current, direction, steps]);
 

@@ -1,0 +1,27 @@
+/*
+ * The motion of everything that folds (a native details element): the height follows the content both ways, so what
+ * stands below slides instead of jumping. Compose it on the details element; its content is one element after the
+ * summary. The row of a grid grows from 0fr to 1fr, which needs no measuring in JavaScript and no interpolate-size (only
+ * Chromium has it); a browser without ::details-content opens at once. The content of a closed one stays in the page:
+ * the browser's own search finds it and opens it.
+ */
+.unfold::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition:
+        grid-template-rows var(--ds-duration-base) var(--ds-ease-out),
+        content-visibility var(--ds-duration-base) allow-discrete;
+}
+
+.unfold[open]::details-content {
+    grid-template-rows: 1fr;
+    transition-duration: var(--ds-duration-slow);
+}
+
+.unfold > :not(summary) {
+    min-width: 0;
+    min-height: 0;
+    overflow: clip;
+    /* The ring of a focused control at the edge stays whole. */
+    overflow-clip-margin: 5px;
+}

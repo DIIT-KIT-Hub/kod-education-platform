@@ -69,7 +69,9 @@ describe("ProfilePage", () => {
         expect(screen.getByText("Відділ кадрів · роль «Кадровик»")).toBeInTheDocument();
         expect(screen.getByText("Основна")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Працівник/ })).toHaveAttribute("href", "/structure/unit-2");
-        expect(screen.getByText("Усі мої дозволи (1)")).toBeInTheDocument();
+        const permissions = screen.getByText("Усі мої дозволи").closest("details");
+        expect(permissions).not.toHaveAttribute("open");
+        expect(permissions).toHaveTextContent("Усі мої дозволи1");
         expect(screen.getByText("Перегляд документів")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Змінити фото" })).toHaveAttribute("href", "/account/photo");
     });

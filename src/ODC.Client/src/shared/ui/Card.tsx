@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import styles from "./Card.module.css";
 
 /**
@@ -24,6 +24,8 @@ export interface CardProps {
     readonly children?: ReactNode;
     /** An extra class. */
     readonly className?: string;
+    /** The element of the card. */
+    readonly ref?: Ref<HTMLElement>;
 }
 
 /**
@@ -31,10 +33,11 @@ export interface CardProps {
  * @param props The props.
  * @returns The card.
  */
-export function Card({ title, subtitle, actions, variant = "default", headingLevel = 2, children, className }: CardProps) {
+export function Card({ title, subtitle, actions, variant = "default", headingLevel = 2, children, className, ref }: CardProps) {
     const Heading = headingLevel === 2 ? "h2" : "h3";
     return (
         <section
+            ref={ref}
             className={[styles.card, styles[variant], className].filter(Boolean).join(" ")}
             data-inverse={variant === "inverse" || undefined}
         >

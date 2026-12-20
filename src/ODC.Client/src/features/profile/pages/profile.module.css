@@ -73,21 +73,6 @@
     background: var(--ds-color-surface-3);
 }
 
-.permissions summary {
-    width: fit-content;
-    cursor: pointer;
-    font-size: var(--ds-fs-sm);
-    font-weight: 650;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
-.permissions[open] > summary {
-    margin-bottom: var(--ds-space-2);
-}
-.permissions[open] > ul {
-    animation: var(--ds-anim-fade-up-fast);
-}
-
 /* Language ---------------------------------------------------------------------------------------------------------- */
 
 .fieldset {

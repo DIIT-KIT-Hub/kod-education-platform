@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
-import { Access, Code, Faq, Figure, Kbd, Muted, Note, Ref, Steps, Table, Tip, Ui, Warning } from "./Manual";
+import { Access, Code, Faq, Figure, Kbd, Muted, Note, Question, Ref, Steps, Table, Tip, Ui, Warning } from "./Manual";
 import { ManualContext } from "@/features/help/hooks/manualContext";
 
 /** The titles of the permissions the badges name. */
@@ -142,10 +142,9 @@ describe("block building blocks", () => {
     it("keeps the answers of the FAQ folded until the question is opened", () => {
         renderManual(
             <Faq>
-                <details>
-                    <summary>Де мій пароль?</summary>
+                <Question title="Де мій пароль?">
                     <p>Його задаєте Ви під час активації.</p>
-                </details>
+                </Question>
             </Faq>,
         );
 

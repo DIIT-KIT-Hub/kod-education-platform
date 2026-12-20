@@ -6,6 +6,12 @@
     background: var(--ds-color-surface-2);
 }
 
+/* The key form, then the owner of the key: brought into view when one takes the place of the other. */
+.key {
+    min-width: 0;
+    scroll-margin-top: var(--ds-space-4);
+}
+
 /* The owner of the key or of a verified signature. */
 .owner {
     display: grid;
@@ -91,21 +97,6 @@
     margin: 0;
     font-size: var(--ds-fs-sm);
     line-height: 1.5;
-}
-
-.details {
-    display: grid;
-    gap: var(--ds-space-3);
-}
-
-.details > summary {
-    width: fit-content;
-    font-size: var(--ds-fs-sm);
-    font-weight: 650;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--ds-color-border-strong);
-    cursor: pointer;
 }
 
 /* The result of a signature. */

@@ -1570,8 +1570,8 @@ msgid "Додати посаду"
 msgstr "Додати посаду"
 
 #: src/shared/signing/KeyPanel.tsx
-msgid "Додати сертифікати вручну (якщо надавач не підтримує автоматичне завантаження)"
-msgstr "Додати сертифікати вручну (якщо надавач не підтримує автоматичне завантаження)"
+msgid "Додати сертифікати вручну"
+msgstr "Додати сертифікати вручну"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/tickets/components/FilePicker.tsx
@@ -2489,8 +2489,8 @@ msgstr "Ім'я, прізвище або електронна пошта"
 msgid "Імпорт"
 msgstr "Імпорт"
 
-#. placeholder {0}: result.usersToCreate
-#. placeholder {1}: result.usersToUpdate
+#. placeholder {0}: answer.usersToCreate
+#. placeholder {1}: answer.usersToUpdate
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Імпорт завершено. Створено: {0}, оновлено: {1}."
 msgstr "Імпорт завершено. Створено: {0}, оновлено: {1}."
@@ -4258,9 +4258,14 @@ msgstr "Оберіть одну людину для особистого чат�
 msgid "Оберіть підрозділ"
 msgstr "Оберіть підрозділ"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Оберіть підрозділ."
 msgstr "Оберіть підрозділ."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Оберіть роль."
+msgstr "Оберіть роль."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Оберіть тип."
@@ -7159,10 +7164,9 @@ msgstr "Усі звернення"
 msgid "Усі категорії"
 msgstr "Усі категорії"
 
-#. placeholder {0}: profile.permissions.length
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "Усі мої дозволи ({0})"
-msgstr "Усі мої дозволи ({0})"
+msgid "Усі мої дозволи"
+msgstr "Усі мої дозволи"
 
 #: src/features/news/pages/ArticlePage.tsx
 msgid "Усі новини"
@@ -7770,6 +7774,10 @@ msgstr "Якщо він потрібен для роботи, створіть �
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Якщо ключ загублено або його міг скопіювати хтось інший, одразу зверніться до надавача, щоб заблокувати сертифікат."
 msgstr "Якщо ключ загублено або його міг скопіювати хтось інший, одразу зверніться до надавача, щоб заблокувати сертифікат."
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Якщо надавач не підтримує автоматичне завантаження"
+msgstr "Якщо надавач не підтримує автоматичне завантаження"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."

@@ -64,8 +64,7 @@ export interface DataGridProps<T> {
     /** Shows the pagination (off for short lists loaded at once). */
     readonly paged?: boolean;
     /**
-     * The view parameter of the page. A grid below other content takes a name of its own: its page links then keep the
-     * scroll position instead of going to the top of the page.
+     * The view parameter of the page (another one when a page has two lists).
      */
     readonly pageParam?: string;
 }

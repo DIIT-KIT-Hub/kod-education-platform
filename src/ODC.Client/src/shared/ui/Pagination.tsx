@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { formatNumber } from "@/shared/i18n/format";
 import { Icon } from "./Icon";
 import styles from "./Pagination.module.css";
 import { Select } from "./Select";
+import { revealTop } from "@/shared/lib/reveal";
 import { useViewParams } from "@/shared/lib/viewParams";
 
 /** The page sizes offered. */
@@ -67,6 +68,7 @@ export function pageWindow(page: number, total: number): (number | null)[] {
 export function Pagination({ page, pageSize, totalCount, pageParam = "page", pageSizes = defaultPageSizes }: PaginationProps) {
     const { t } = useLingui();
     const sizeId = useId();
+    const nav = useRef<HTMLElement>(null);
     const [params, setParams, link] = useViewParams();
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
     const first = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -83,19 +85,31 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
         return link(next);
     }
 
+    /**
+     * Shows the start of the list (the element that holds it and these links): the links stand at its end, and a list
+     * far down a page must not lead to the top of that page.
+     * @param event The click; one that opens another tab moves nothing here.
+     */
+    function toStart(event: MouseEvent<HTMLAnchorElement>): void {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            revealTop(nav.current?.parentElement);
+        }
+    }
+
     const firstText = formatNumber(first);
     const lastText = formatNumber(last);
     const totalText = formatNumber(totalCount);
 
     return (
-        <nav className={styles.pagination} aria-label={t`Сторінки`}>
+        <nav ref={nav} className={styles.pagination} aria-label={t`Сторінки`}>
             <span className={styles.summary}>{t`${firstText}–${lastText} з ${totalText}`}</span>
 
             {totalPages > 1 && (
                 <div className={styles.pages}>
                     <Link
                         className={styles.page}
-                        preventScrollReset={pageParam !== "page"}
+                        preventScrollReset
+                        onClick={toStart}
                         {...pageLink(page - 1)}
                         aria-disabled={page <= 1 || undefined}
                         aria-label={t`Попередня сторінка`}
@@ -111,7 +125,8 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                             <Link
                                 key={item}
                                 className={styles.page}
-                                preventScrollReset={pageParam !== "page"}
+                                preventScrollReset
+                                onClick={toStart}
                                 {...pageLink(item)}
                                 aria-current={item === page ? "page" : undefined}
                                 data-far={(Math.abs(item - page) > 1 && item !== 1 && item !== totalPages) || undefined}
@@ -122,7 +137,8 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                     )}
                     <Link
                         className={styles.page}
-                        preventScrollReset={pageParam !== "page"}
+                        preventScrollReset
+                        onClick={toStart}
                         {...pageLink(page + 1)}
                         aria-disabled={page >= totalPages || undefined}
                         aria-label={t`Наступна сторінка`}
@@ -147,6 +163,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                             next.set("pageSize", value);
                             next.delete(pageParam);
                             setParams(next);
+                            revealTop(nav.current?.parentElement);
                         }}
                     />
                 </div>

@@ -1570,8 +1570,8 @@ msgid "Додати посаду"
 msgstr "Add position"
 
 #: src/shared/signing/KeyPanel.tsx
-msgid "Додати сертифікати вручну (якщо надавач не підтримує автоматичне завантаження)"
-msgstr "Add certificates manually (if the provider doesn't support automatic download)"
+msgid "Додати сертифікати вручну"
+msgstr "Add certificates manually"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/tickets/components/FilePicker.tsx
@@ -2489,8 +2489,8 @@ msgstr "Name or email"
 msgid "Імпорт"
 msgstr "Import"
 
-#. placeholder {0}: result.usersToCreate
-#. placeholder {1}: result.usersToUpdate
+#. placeholder {0}: answer.usersToCreate
+#. placeholder {1}: answer.usersToUpdate
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Імпорт завершено. Створено: {0}, оновлено: {1}."
 msgstr "Import finished. Created: {0}, updated: {1}."
@@ -4258,9 +4258,14 @@ msgstr "Choose one person for a one-to-one chat or several for a group chat."
 msgid "Оберіть підрозділ"
 msgstr "Select a unit"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Оберіть підрозділ."
 msgstr "Select a unit."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Оберіть роль."
+msgstr "Choose a role."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Оберіть тип."
@@ -7159,10 +7164,9 @@ msgstr "All requests"
 msgid "Усі категорії"
 msgstr "All categories"
 
-#. placeholder {0}: profile.permissions.length
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "Усі мої дозволи ({0})"
-msgstr "All my permissions ({0})"
+msgid "Усі мої дозволи"
+msgstr "All my permissions"
 
 #: src/features/news/pages/ArticlePage.tsx
 msgid "Усі новини"
@@ -7770,6 +7774,10 @@ msgstr "If you need it for your work, create a request — the cabinet's support
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Якщо ключ загублено або його міг скопіювати хтось інший, одразу зверніться до надавача, щоб заблокувати сертифікат."
 msgstr "If the key is lost or someone else could have copied it, contact the provider at once to suspend the certificate."
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Якщо надавач не підтримує автоматичне завантаження"
+msgstr "If the provider doesn't support automatic download"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."

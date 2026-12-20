@@ -1,11 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import { Download, FileKey, FileBadge, KeyRound, RefreshCw } from "lucide-react";
+import { CircleQuestionMark, Download, FileKey, FileBadge, KeyRound, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
+import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PasswordInput } from "@/shared/ui/PasswordInput";
@@ -44,6 +46,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const mounted = useRef(true);
+    const root = useRef<HTMLDivElement>(null);
 
     // A key read after the panel left (another key, the wizard hidden) belongs to nobody.
     useEffect(() => {
@@ -66,6 +69,15 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
     }, [client]);
 
     /**
+     * Leads to a field that is still empty: the button stands under the form, which may be longer than the window.
+     * @param field The selector of the field.
+     */
+    function lead(field: string): void {
+        root.current?.querySelector<HTMLElement>(field)?.focus({ preventScroll: true });
+        revealTop(root.current);
+    }
+
+    /**
      * Hands the key and the password to the worker.
      */
     async function read(): Promise<void> {
@@ -75,11 +87,13 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
 
         if (!keyFile) {
             toast(t`Оберіть файл ключа.`, { tone: "warning" });
+            lead("input[type=file]");
             return;
         }
 
         if (!password) {
             toast(t`Введіть пароль.`, { tone: "warning" });
+            lead("input[type=password]");
             return;
         }
 
@@ -120,7 +134,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
     }
 
     return (
-        <div className={layout.stack}>
+        <div ref={root} className={layout.stack}>
             <Segmented
                 label={t`Тип ключа`}
                 value="file"
@@ -162,8 +176,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                     />
                 )}
             </Field>
-            <details className={styles.details}>
-                <summary>{t`Додати сертифікати вручну (якщо надавач не підтримує автоматичне завантаження)`}</summary>
+            <Disclosure icon={FileBadge} title={t`Додати сертифікати вручну`} hint={t`Якщо надавач не підтримує автоматичне завантаження`}>
                 <FileDrop
                     icon={FileBadge}
                     accept=".cer,.crt,.der,.p7b"
@@ -172,7 +185,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                     hint="*.cer, *.crt, *.p7b"
                     onFiles={setCertificates}
                 />
-            </details>
+            </Disclosure>
             <Button icon={KeyRound} block busy={busy} onClick={() => void read()}>
                 {t`Зчитати ключ`}
             </Button>
@@ -188,6 +201,8 @@ export interface OwnerCardProps {
     readonly owner: KeyOwner;
     /** Releases the key so another one can be read. */
     readonly onForget?: () => void;
+    /** Whether the key is signing right now: it cannot be changed for another one meanwhile. */
+    readonly busy?: boolean;
     /** A heading instead of the owner's name (verification results). */
     readonly title?: string;
     /** Extra rows (e.g. the signing time). */
@@ -201,7 +216,7 @@ export interface OwnerCardProps {
  * @param props The props.
  * @returns The card.
  */
-export function OwnerCard({ owner, onForget, title, extra = [] }: OwnerCardProps) {
+export function OwnerCard({ owner, onForget, busy, title, extra = [] }: OwnerCardProps) {
     const { t } = useLingui();
     const certificates = owner.certificates ?? [];
     return (
@@ -209,7 +224,7 @@ export function OwnerCard({ owner, onForget, title, extra = [] }: OwnerCardProps
             <div className={layout.rowBetween}>
                 <strong>{title ?? (owner.fullName || owner.commonName)}</strong>
                 {onForget && (
-                    <Button variant="ghost" size="sm" icon={RefreshCw} onClick={onForget}>
+                    <Button variant="ghost" size="sm" icon={RefreshCw} disabled={busy} onClick={onForget}>
                         {t`Інший ключ`}
                     </Button>
                 )}
@@ -287,15 +302,14 @@ function KeyCertificates({ certificates }: KeyCertificatesProps) {
                     );
                 })}
             </ul>
-            <details className={styles.details}>
-                <summary>{t`Що таке сертифікат?`}</summary>
+            <Disclosure icon={CircleQuestionMark} title={t`Що таке сертифікат?`}>
                 <p className={styles.certificateHelp}>
                     {t`Сертифікат підтверджує, що відкритий ключ належить саме тій особі, чиї дані в ньому записано. Його видає кваліфікований надавач електронних довірчих послуг; він містить дані власника й надавача та строк чинності.`}
                 </p>
                 <p className={styles.certificateHelp}>
                     {t`Сертифікат «Неспростовність» засвідчує електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить.`}
                 </p>
-            </details>
+            </Disclosure>
         </div>
     );
 }

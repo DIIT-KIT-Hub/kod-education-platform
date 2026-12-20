@@ -759,6 +759,36 @@ describe("SigningWizard", () => {
             expect(uploads).toHaveLength(0);
         });
 
+        it("keeps the owner's card while the signature is sent, and asks for the key again only after a refusal", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            let refuse: () => void = () => undefined;
+            const held = new Promise<void>((resolve) => {
+                refuse = resolve;
+            });
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", async () => {
+                await held;
+                return problem(400, "certificate_other_person", "Сертифікат видано іншій особі.");
+            });
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            // The key itself is released already: only its owner stays on the screen.
+            await waitFor(() => expect(uploads).toHaveLength(1));
+            expect(signingCommands().at(-1)).toBe("reset");
+            expect(screen.getByText("Шевченко Тарас Григорович")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Інший ключ" })).toBeDisabled();
+            expect(screen.queryByText("Оберіть файл ключа")).not.toBeInTheDocument();
+
+            refuse();
+            expect(await screen.findByText("Оберіть файл ключа")).toBeInTheDocument();
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+        });
+
         it("toasts a signature the server refuses and stays on the step", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());

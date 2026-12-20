@@ -70,8 +70,8 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const [focused, setFocused] = useState<NewsCommentDto | null>(null);
     const section = useRef<HTMLElement>(null);
     const thread = useRef<HTMLOListElement>(null);
-    // After the reader's own comment: show the end of the thread, where it is.
-    const showEnd = useRef(false);
+    // After the reader's own comment: show the end of the thread where it is (the start, with the newest first).
+    const showOwn = useRef<"first" | "last" | null>(null);
 
     const reload = () => queryClient.invalidateQueries({ queryKey: newsKeys.discussion(articleId) });
     const { hash } = useLocation();
@@ -84,11 +84,12 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         }
     }, [loaded, hash]);
 
-    // The page with the reader's new comment is there: bring its last thread into view.
+    // The page with the reader's new comment is there: bring its thread into view.
     useEffect(() => {
-        if (showEnd.current && discussion.data) {
-            showEnd.current = false;
-            thread.current?.lastElementChild?.scrollIntoView({ block: "center", behavior: "smooth" });
+        if (showOwn.current && discussion.data) {
+            const own = showOwn.current === "last" ? thread.current?.lastElementChild : thread.current?.firstElementChild;
+            showOwn.current = null;
+            own?.scrollIntoView({ block: "center", behavior: "smooth" });
         }
     }, [discussion.data]);
 
@@ -142,7 +143,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             // A new thread: the last page in the order of writing (the first one for the newest first).
             if (done && !parentId && sort !== "Best") {
                 const last = sort === "Oldest" ? Math.max(1, Math.ceil((data.threadCount + 1) / data.pageSize)) : 1;
-                showEnd.current = sort === "Oldest";
+                showOwn.current = sort === "Oldest" ? "last" : "first";
                 if (last !== page) {
                     const next = new URLSearchParams(params);
                     next.set("comments", String(last));

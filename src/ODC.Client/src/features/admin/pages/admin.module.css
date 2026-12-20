@@ -334,20 +334,6 @@
     cursor: default;
 }
 
-/* Details -------------------------------------------------------------------------------------------------------- */
-
-.details summary {
-    width: fit-content;
-    cursor: pointer;
-    font-size: var(--ds-fs-sm);
-    font-weight: 650;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
-.details[open] > summary {
-    margin-bottom: var(--ds-space-3);
-}
-
 .codes {
     display: grid;
     grid-template-columns: auto 1fr;
