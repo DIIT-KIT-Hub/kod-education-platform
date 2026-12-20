@@ -105,7 +105,7 @@ public sealed class IitManifestTests : IDisposable
             Assert.Equal(file.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal), IitManifest.Shipped.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal));
         }
 
-        // The worker's scripts and nothing for hardware keys: their use needs a license of its own.
+        // The worker's scripts and nothing for hardware keys yet: their use needs a license of its own.
         Assert.Equal(["euscp.ex.js", "euscpm.js", "euscpt.js"], IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys.Where(static f => f.EndsWith(".js", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         Assert.Contains("data/CACertificates.p7b", IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys);
         Assert.Contains("EUSignCP.dll", IitManifest.Shipped.FilesOf("windows-x64").Keys);
@@ -115,8 +115,8 @@ public sealed class IitManifestTests : IDisposable
     [Fact]
     public void No_driver_of_hardware_keys_is_shipped()
     {
-        // IIT licenses the use of hardware keys (tokens, smart cards, the network crypto module) apart, so the cabinet
-        // ships none of their drivers: of the key media modules only the manager and the file system's stay.
+        // IIT licenses the use of hardware keys (tokens, smart cards, the network crypto module) apart, so until
+        // the cabinet has that license it ships none of their drivers: of the key media modules only the manager and the file system's stay.
         var native = IitManifest.Shipped.Groups.Where(static g => g != IitManifest.Browser).SelectMany(static g => IitManifest.Shipped.FilesOf(g).Keys).ToList();
 
         Assert.Equal(

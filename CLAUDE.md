@@ -1175,9 +1175,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Security invariants (do not break)
 
 - The private key and its password never leave the browser: they go only to the Web Worker
-  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). Only file keys are supported: IIT licenses
-  hardware keys (tokens, smart cards) for a fee, so the cabinet ships neither code nor library files for them — do not
-  bring them back (the owner's decision of 2026-12-18; `Native/iit/README.md`, "No hardware keys"). The server receives the finished signature
+  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). Only file keys are supported for now.
+  Hardware keys (tokens, smart cards) come later (the owner's decision of 2026-12-20): IIT licenses them apart, for a fee,
+  so until the owner has the license and asks for the work the cabinet ships neither code nor library files for them
+  (`Native/iit/README.md`, "Hardware keys: later"); the texts say they will be added later, never "not supported". The server receives the finished signature
   file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
   `/api/v1/eusign/proxy`, and from the file signing tool — only when the user ticks "keep a copy in the cabinet", and
   only after the wizard released the key (it releases it right after signing, before any upload, documents too) — the

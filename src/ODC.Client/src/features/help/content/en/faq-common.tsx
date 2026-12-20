@@ -87,9 +87,9 @@ export function Content() {
                 </Question>
                 <Question title="My key is on a token (Almaz, Crystal) or in the cloud (Diia.Signature). Can I sign?">
                     <p>
-                        No, the cabinet signs with file keys only (see “<Ref to="signing-keys">Keys and providers</Ref>”). Keys on tokens
-                        are not supported, cloud keys are in development. Most providers, including Diia and the State Tax Service, issue
-                        file keys free of charge.
+                        Not yet: for now the cabinet signs with file keys (see “<Ref to="signing-keys">Keys and providers</Ref>”). Cloud
+                        keys are in development, support for tokens will be added later. Most providers, including Diia and the State Tax
+                        Service, issue file keys free of charge.
                     </p>
                 </Question>
                 <Question title="Can I sign a document from my phone?">

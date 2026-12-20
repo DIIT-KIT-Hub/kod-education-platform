@@ -5295,8 +5295,8 @@ msgid "Підписів ще немає"
 msgstr "No signatures yet"
 
 #: src/features/signing/components/SigningSupport.tsx
-msgid "Підписування хмарними ключами, зокрема «Дія.Підпис», — у розробці. Токени та смарт-картки не підтримуються."
-msgstr "Signing with cloud keys, including “Diia.Signature”, is in development. Tokens and smart cards are not supported."
+msgid "Підписування хмарними ключами, зокрема «Дія.Підпис», — у розробці. Підтримку токенів і смарт-карток буде додано пізніше."
+msgstr "Signing with cloud keys, including “Diia.Signature”, is in development. Support for tokens and smart cards will be added later."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Підписувач"
@@ -7450,8 +7450,8 @@ msgid "Хмарний / Дія.Підпис"
 msgstr "Cloud / Diia.Signature"
 
 #: src/features/signing/components/SigningSupport.tsx
-msgid "Хмарні ключі"
-msgstr "Cloud keys"
+msgid "Хмарні ключі й токени"
+msgstr "Cloud keys and tokens"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

@@ -32,8 +32,8 @@ What is known, and nothing more:
   sixth round: the notice must not claim what it cannot show). Until its text is recorded below, nobody should assume a right to
   redistribute, modify or sublicense the library, or to deploy it beyond the owner's own cabinet.
 - **Hardware keys.** IIT licenses the use of hardware keys (tokens, smart cards, the network crypto module) for a fee.
-  The cabinet has no such license, so it does not support them and ships none of their files: file keys only
-  (`src/ODC.Web/Native/iit/README.md`, "No hardware keys").
+  The cabinet has no such license yet, so it ships none of their files and signs with file keys; hardware keys are to come
+  later, with the license (`src/ODC.Web/Native/iit/README.md`, "Hardware keys: later").
 - **Missing (for the owner):** the vendor's license or written permission (who may deploy and redistribute the
   library, in which products, and any notice IIT requires to be shown). Put its text or a reference to it here.
 

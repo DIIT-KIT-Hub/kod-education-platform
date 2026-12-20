@@ -267,8 +267,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file
   key makes an advanced signature (УЕП) based on a qualified certificate, never «кваліфікований» (КЕП), and no format is
   "required".
-  Only file keys: hardware keys (tokens, smart cards) need a paid IIT license, so nothing of them is here
-  (`src/ODC.Web/Native/iit/README.md`, "No hardware keys").
+  Only file keys for now: hardware keys (tokens, smart cards) come later and need a paid IIT license, so nothing of them is
+  here yet (`src/ODC.Web/Native/iit/README.md`, "Hardware keys: later"), and the texts say they will be added later.
 - **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is
   a docs-style site inside the cabinet: its route sits outside `AppShell` (no cabinet sidebar) but behind
   `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the chapter navigation (`HelpNav`), the search

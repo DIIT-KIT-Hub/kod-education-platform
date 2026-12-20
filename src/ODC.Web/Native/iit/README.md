@@ -8,9 +8,10 @@ The 64-bit modules of «ІІТ Користувач ЦСК» for C# (EUSignCP-CS
 Authenticode signature (AT "IIT"). The unsigned trust list bundle (`wwwroot/lib/eusign/data/CACertificates.p7b`) is
 accepted as it is: IIT is the official supplier and it comes from its site (decided 2026-12-04; not a finding).
 
-**No hardware keys.** IIT licenses signing with hardware keys (tokens, smart cards, ID cards, the network crypto module
-Гряда-301) apart, for a fee, so the cabinet supports file keys only and ships nothing that serves the others (the owner's
-decision of 2026-12-18): no EndUser library of the browser, and of the archive's modules not the drivers
+**Hardware keys: later.** The cabinet will support them (the owner's decision of 2026-12-20), but not yet: IIT licenses
+signing with hardware keys (tokens, smart cards, ID cards, the network crypto module Гряда-301) apart, for a fee. Until the
+owner has that license and starts the work, the cabinet signs with file keys and ships nothing that serves the others
+(the decision of 2026-12-18): no EndUser library of the browser, and of the archive's modules not the drivers
 `km.eka1c.so`, `km.ekc1.so`, `km.ncmg301.so`, `km.pkcs11.so` (Windows: `KM.EKeyAlmaz1C`, `KM.EKeyCrystal1`,
 `KM.EPassport`, `KM.IDCard`, `KM.NCMGryada301`, `KM.PKCS11`, `KM.TCTEllipseSCard`) nor the modules only they load
 (`ekc1.so`, `ncmg301.so`, `nchcp.so`; `EPCP`, `ISCP`, `NCHostCP`, `NCMGryada301`). The main module (`EUSignCP.dll`,

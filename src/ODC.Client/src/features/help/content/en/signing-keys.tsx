@@ -61,8 +61,8 @@ export function Content() {
                 made with a file key.
             </Note>
             <Note title="Keys on tokens and smart cards">
-                The cabinet signs with file keys only. Keys on hardware carriers (tokens, smart cards) are not supported: get a file key
-                from your provider — most of them, including Diia and the State Tax Service, issue it free of charge.
+                Support for keys on hardware carriers (tokens, smart cards) will be added later. For now get a file key from your provider —
+                most of them, including Diia and the State Tax Service, issue it free of charge.
             </Note>
             <Alert tone="outline" icon={Info} title="Cloud keys">
                 Signing with cloud keys (the “Cloud / Diia.Signature” option) is in development, so this option is shown as disabled and
