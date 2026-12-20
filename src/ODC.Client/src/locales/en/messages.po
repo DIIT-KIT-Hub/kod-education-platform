@@ -1263,6 +1263,10 @@ msgstr "Enter the role code."
 msgid "Вкажіть код."
 msgstr "Enter the code."
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Вкажіть колір у форматі #RRGGBB, наприклад #1f6feb."
+msgstr "Enter the color as #RRGGBB, for example #1f6feb."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Вкажіть назву документа."
 msgstr "Enter the document title."
@@ -1482,6 +1486,10 @@ msgstr "Guests from other organizations"
 msgid "Готовий підпис"
 msgstr "The finished signature"
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Готові набори кольорів"
+msgstr "Ready-made color sets"
+
 #: src/features/chats/lib/display.ts
 msgid "Груповий чат"
 msgstr "Group chat"
@@ -1567,6 +1575,14 @@ msgstr "For signing in without your phone. Each code works once."
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Для кожної посади оберіть підрозділ і роль."
 msgstr "Select a unit and a role for each position."
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Для світлої теми"
+msgstr "For the light theme"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Для темної теми"
+msgstr "For the dark theme"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF."
@@ -2419,6 +2435,10 @@ msgstr "Secure your sign-in"
 msgid "Захищає файл ключа. Кабінет його не зберігає й відновити не може."
 msgstr "Protects the key file. The cabinet does not keep it and cannot recover it."
 
+#: src/features/profile/lib/palettes.ts
+msgid "Захід сонця"
+msgstr "Sunset"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Зачекайте своєї черги"
 msgstr "Waiting for your turn"
@@ -2451,6 +2471,10 @@ msgstr "Save changes"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зберегти й надіслати на підпис"
 msgstr "Save and send for signing"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Зберегти кольори"
+msgstr "Save colors"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Зберегти копію в кабінеті"
@@ -2628,6 +2652,10 @@ msgstr "Changed at"
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Зміни"
 msgstr "Changes"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Зміни видно одразу. Збережені кольори діють на всіх Ваших пристроях; у кожної теми вони свої."
+msgstr "You see the changes at once. Saved colors apply on all your devices; each theme has its own."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зміни збережено"
@@ -3073,6 +3101,10 @@ msgstr "Keys and providers"
 msgid "Ключів доступу ще немає."
 msgstr "No passkeys yet."
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Кнопки цього кольору погано видно на тлі. Оберіть контрастніший."
+msgstr "Buttons of this color are hard to see on the background. Choose one with more contrast."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
@@ -3221,6 +3253,28 @@ msgstr "When signed"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписуєте кілька файлів або не знаєте, що обрати."
 msgstr "When you sign several files or are not sure what to choose."
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Колір тексту"
+msgstr "Text color"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Колір тексту"
+msgstr "Text color"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Кольори"
+msgstr "Colors"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Кольори збережено."
+msgstr "Colors saved."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Кольори інтерфейсу"
+msgstr "Interface colors"
 
 #. placeholder {0}: entry.details
 #: src/features/admin/components/AuditChanges.tsx
@@ -3457,6 +3511,10 @@ msgstr "Italic"
 msgid "Курсив (Ctrl+I)"
 msgstr "Italic (Ctrl+I)"
 
+#: src/features/profile/lib/palettes.ts
+msgid "Лаванда"
+msgstr "Lavender"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ланцюжок сертифікатів не підтверджено"
 msgstr "the certificate chain is not confirmed"
@@ -3521,6 +3579,10 @@ msgstr "Only while signing"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Only units of organizations whose structure you manage."
+
+#: src/features/profile/lib/palettes.ts
+msgid "Ліс"
+msgstr "Forest"
 
 #: src/shared/i18n/display.ts
 msgid "Любов"
@@ -4085,6 +4147,10 @@ msgstr "Could not save the document. Try again."
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не вдалося зберегти зміни. Спробуйте ще раз."
 msgstr "Could not save the changes. Try again."
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Не вдалося зберегти кольори."
+msgstr "Could not save the colors."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося зберегти підпис."
@@ -4968,6 +5034,10 @@ msgctxt "audit-entity"
 msgid "Ознака облікового запису"
 msgstr "Account claim"
 
+#: src/features/profile/lib/palettes.ts
+msgid "Океан"
+msgstr "Ocean"
+
 #: src/shared/i18n/display.ts
 msgid "окремо від даних (зовнішній)"
 msgstr "separate from the data (detached)"
@@ -5183,6 +5253,15 @@ msgctxt "audit-field"
 msgid "Основна посада"
 msgstr "Primary position"
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Основний колір"
+msgstr "Accent color"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Основний колір"
+msgstr "Accent color"
+
 #: src/app/layout/navigation.ts
 msgid "Особисте"
 msgstr "Personal"
@@ -5334,6 +5413,10 @@ msgstr "Full name"
 msgctxt "audit-field"
 msgid "Пакування підпису"
 msgstr "Signature packaging"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Палітра: {name}"
+msgstr "Color picker: {name}"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -6112,6 +6195,10 @@ msgstr "Nobody will be able to write in it once it is closed."
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях."
 msgstr "After the password changes, you are signed out on all other devices."
+
+#: src/features/profile/lib/palettes.ts
+msgid "Пісок"
+msgstr "Sand"
 
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Платформа"
@@ -7380,6 +7467,7 @@ msgstr "Canceled."
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/features/profile/components/ColorsCard.tsx
 #: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Скасувати"
@@ -7537,6 +7625,10 @@ msgstr "After"
 msgctxt "audit-field"
 msgid "Стан"
 msgstr "State"
+
+#: src/features/profile/lib/palettes.ts
+msgid "Стандартні"
+msgstr "Default"
 
 #: src/features/help/components/RoleReference.tsx
 msgid "Стандартні дозволи"
@@ -7868,6 +7960,10 @@ msgstr "Post text"
 msgid "Текст повідомлення"
 msgstr "Message text"
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Текст цього кольору погано видно на тлі. Оберіть контрастніший."
+msgstr "Text of this color is hard to read on the background. Choose one with more contrast."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -7903,6 +7999,11 @@ msgid "Тема запам'ятовується в цьому браузері. 
 msgstr "The theme is remembered in this browser. Until you choose one, it follows your system settings."
 
 #: src/features/profile/pages/ProfilePage.tsx
+msgid "Тема оформлення"
+msgstr "Theme"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Тема оформлення"
 msgstr "Theme"
 
@@ -8004,6 +8105,24 @@ msgstr "Unit types"
 #: src/features/admin/pages/UnitTypesPage.tsx
 msgid "Типів ще немає"
 msgstr "No types yet"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Тло карток"
+msgstr "Card background"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тло карток"
+msgstr "Card background"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Тло сторінки"
+msgstr "Page background"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тло сторінки"
+msgstr "Page background"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

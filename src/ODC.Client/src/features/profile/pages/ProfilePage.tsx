@@ -34,6 +34,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
+import { ColorsCard } from "@/features/profile/components/ColorsCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCode";
 import styles from "./profile.module.css";
@@ -59,6 +60,7 @@ export function ProfilePage() {
                         <Modules profile={profile.data} />
                         <Language />
                         <Appearance />
+                        <ColorsCard />
                     </div>
                     <div className={layout.stackLg}>
                         {!profile.data.emailConfirmed && <EmailConfirmation key={profile.data.email} profile={profile.data} />}

@@ -68,6 +68,14 @@ export function Content() {
                 <strong>Theme.</strong> In the <Ui>Theme</Ui> card, choose <Ui>Light</Ui> or <Ui>Dark</Ui>. Your choice is remembered in
                 this browser; until you choose, the theme follows your system settings.
             </p>
+            <p>
+                <strong>Colors.</strong> In the <Ui>Colors</Ui> card, you can change the colors of the theme you are using: choose a
+                ready-made set (<Ui>Ocean</Ui>, <Ui>Forest</Ui>, <Ui>Lavender</Ui>, <Ui>Sunset</Ui>, <Ui>Sand</Ui>) or set your own{" "}
+                <Ui>Accent color</Ui>, <Ui>Page background</Ui>, <Ui>Card background</Ui> and <Ui>Text color</Ui>, with the color picker or
+                as a code such as #1f6feb. You see the changes at once; click <Ui>Save colors</Ui> to keep them or <Ui>Cancel</Ui> to go
+                back. Saved colors apply on all your devices, separately for the light and the dark theme. Colors that would make the text
+                or the buttons hard to see are not saved. To return to the usual look, choose <Ui>Default</Ui> and save.
+            </p>
         </>
     );
 }

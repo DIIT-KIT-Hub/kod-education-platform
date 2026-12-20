@@ -225,6 +225,7 @@
 | Адреса | Методи |
 | --- | --- |
 | `/profile` | `GET`, `PATCH` |
+| `/profile/colors` | `PUT` |
 | `/profile/email/code` | `POST` |
 | `/profile/email/confirmation` | `POST` |
 | `/profile/passkeys` | `GET`, `POST` |

@@ -1781,6 +1781,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InterfaceColorsDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile/email/code": {
         parameters: {
             query?: never;
@@ -6065,7 +6102,7 @@ export interface components {
             /** @description The other members. */
             memberIds: string[];
         };
-        /** @description The signed-in user as the access token describes them. */
+        /** @description The signed-in user as the access token describes them, with the colours they chose for the interface. */
         CurrentUserResponseDto: {
             /**
              * Format: uuid
@@ -6085,6 +6122,8 @@ export interface components {
             photoId: null | string;
             /** @description The effective permission codes. */
             permissions: string[];
+            /** @description The person's own colours of the interface (read from the database: the token does not carry them). */
+            colors: components["schemas"]["InterfaceColorsDto"];
         };
         /**
          * @description A document of the home page with the organization it lives in (the home page gathers the documents waiting for the
@@ -6429,6 +6468,14 @@ export interface components {
             email: string;
             /** @description The user-facing message. */
             message: string;
+        };
+        /**
+         * @description The person's own colours of the interface: what the auth context tells the client at its start and the body of
+         *     `PUT /api/v1/profile/colors`, which replaces both palettes.
+         */
+        InterfaceColorsDto: {
+            light: null | components["schemas"]["PaletteDto"];
+            dark: null | components["schemas"]["PaletteDto"];
         };
         /**
          * @description Storage type of the private key used for signing.
@@ -7449,6 +7496,17 @@ export interface components {
              * @description Gets the 1-based index of the last item on the page.
              */
             lastItemIndex?: number;
+        };
+        /** @description The colours of one theme, each as `#rrggbb`; the client derives every other shade from them. */
+        PaletteDto: {
+            /** @description The colour of buttons, chosen items and the focus. */
+            accent: string;
+            /** @description The background of the page. */
+            background: string;
+            /** @description The background of cards, menus and fields. */
+            surface: string;
+            /** @description The colour of the text. */
+            text: string;
         };
         /** @description A passkey of the person's account. */
         PasskeyDto: {
@@ -8912,6 +8970,7 @@ export type ForwardChatMessagesRequestDto = components['schemas']['ForwardChatMe
 export type IFormFile = components['schemas']['IFormFile'];
 export type IFormFileCollection = components['schemas']['IFormFileCollection'];
 export type ImportRowErrorDto = components['schemas']['ImportRowErrorDto'];
+export type InterfaceColorsDto = components['schemas']['InterfaceColorsDto'];
 export type KeyMediaType = components['schemas']['KeyMediaType'];
 export type LanguageRequestDto = components['schemas']['LanguageRequestDto'];
 export type LoginRequestDto = components['schemas']['LoginRequestDto'];
@@ -8951,6 +9010,7 @@ export type PagedResultOfTicketListItemDto = components['schemas']['PagedResultO
 export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfUnitListItemDto'];
 export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
 export type PagedResultOfUserListItemDto = components['schemas']['PagedResultOfUserListItemDto'];
+export type PaletteDto = components['schemas']['PaletteDto'];
 export type PasskeyDto = components['schemas']['PasskeyDto'];
 export type PasskeyOptionsDto = components['schemas']['PasskeyOptionsDto'];
 export type PasskeySignInRequestDto = components['schemas']['PasskeySignInRequestDto'];

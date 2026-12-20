@@ -1,35 +1,6 @@
 import { useSyncExternalStore } from "react";
-
-/**
- * A colour theme.
- */
-export type Theme = "light" | "dark";
-
-/**
- * Reads a preference stored in this browser.
- * @param key The storage key.
- * @returns The value, or null when storage is unavailable.
- */
-function read(key: string): string | null {
-    try {
-        return window.localStorage.getItem(key);
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Stores a preference in this browser.
- * @param key The storage key.
- * @param value The value.
- */
-function write(key: string, value: string): void {
-    try {
-        window.localStorage.setItem(key, value);
-    } catch {
-        // Private mode or blocked storage: the choice lasts until the page is reloaded.
-    }
-}
+import { applyColors } from "./interfaceColors";
+import { currentTheme, writePreference, type Theme } from "./theme";
 
 /**
  * Subscribes to changes of the <html> preference attributes (data-theme, data-sidebar).
@@ -43,14 +14,6 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /**
- * Gets the current theme (set before the first paint by /theme-init.js).
- * @returns The theme.
- */
-function currentTheme(): Theme {
-    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-}
-
-/**
  * Gets whether the desktop sidebar is collapsed to an icon rail.
  * @returns True when collapsed.
  */
@@ -59,14 +22,13 @@ function sidebarCollapsed(): boolean {
 }
 
 /**
- * Changes the theme and remembers the choice.
+ * Changes the theme, with the colours the person chose for it, and remembers the choice.
  * @param theme The theme.
  */
 export function setTheme(theme: Theme): void {
     document.documentElement.setAttribute("data-theme", theme);
-    // The bar of a mobile browser takes the background of the page (like public/theme-init.js).
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#f5f5f5");
-    write("odc-theme", theme);
+    applyColors();
+    writePreference("odc-theme", theme);
 }
 
 /**
@@ -75,7 +37,7 @@ export function setTheme(theme: Theme): void {
 export function toggleSidebar(): void {
     const collapsed = !sidebarCollapsed();
     document.documentElement.setAttribute("data-sidebar", collapsed ? "collapsed" : "expanded");
-    write("odc-sidebar", collapsed ? "collapsed" : "expanded");
+    writePreference("odc-sidebar", collapsed ? "collapsed" : "expanded");
 }
 
 /**
@@ -94,4 +56,4 @@ export function useSidebarCollapsed(): boolean {
     return useSyncExternalStore(subscribe, sidebarCollapsed);
 }
 
-export { read as readPreference };
+export { readPreference, type Theme } from "./theme";

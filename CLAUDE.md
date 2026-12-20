@@ -641,6 +641,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   way (a refusal after `Add`, the body of a transaction the execution strategy repeats) calls `IAuditLogger.Discard`
   first, like `IEmailOutbox.Discard`. Add the entry of a change before its save, never with `WriteAsync` after it
   (review R4-W05: a process that died in between left a password reset nobody made).
+- **Colours of the interface** (`UserPalette`, master table `user_palettes`, module Identity `Profile`): four `#rrggbb` colours
+  per person and theme; no row means the cabinet's own. `PUT /api/v1/profile/colors` replaces both themes, the auth context
+  carries them (`CurrentUserResponseDto.Colors`). The server checks only the format; the contrast and every derived shade
+  are the client's (`src/ODC.Client/CLAUDE.md`, "Design system").
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting

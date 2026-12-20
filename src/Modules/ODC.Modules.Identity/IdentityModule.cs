@@ -6,6 +6,7 @@ using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Modules.Identity.Profile.Domain;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -23,7 +24,7 @@ public sealed class IdentityModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(ActivationChallenge)],
+        [typeof(ActivationChallenge), typeof(UserPalette)],
         []);
 
     /// <inheritdoc />

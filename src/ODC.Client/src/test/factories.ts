@@ -24,6 +24,7 @@ export function makeUser(overrides: Partial<Schemas["CurrentUserResponseDto"]> =
         shortName: "Тарас",
         photoId: "00000000-0000-7000-8000-0000000000aa",
         permissions: [...allPermissions],
+        colors: { light: null, dark: null },
         ...overrides,
     };
 }

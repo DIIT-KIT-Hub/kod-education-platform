@@ -6,12 +6,13 @@ using ODC.Modules.Identity.Auth.Commands.ChangePassword;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Profile.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
 /// <summary>
 /// An account through the real endpoints and cookies: the recovery codes in place of the authenticator, the pending
-/// sign-in, a wrong code while enrolling, the interface language and a password change.
+/// sign-in, a wrong code while enrolling, the interface language and colours, and a password change.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -83,6 +84,34 @@ public sealed class AccountTests(OdcApplication app)
         using var english = await elsewhere.GetAsync($"/api/v1/documents/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, english.StatusCode);
         Assert.DoesNotContain("Документ", await english.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_colours_of_the_interface_are_kept_in_the_profile_and_follow_the_person()
+    {
+        const string email = "interface.colors@odc.local";
+        const string password = "Interface-Colors-2026";
+        var ocean = new PaletteDto("#0B5CAD", "#eaf2fb", "#ffffff", "#0b1f33");
+        using var visitor = app.CreateApiClient();
+        await visitor.RefreshContextAsync();
+        await ApiClient.ExpectAsync(await visitor.PutAsync("/api/v1/profile/colors", new InterfaceColorsDto(ocean, null)), HttpStatusCode.Unauthorized);
+
+        await CreateAccountAsync(email);
+        using (var user = await app.Accounts.ActivateAsync(email, password))
+        {
+            Assert.Equal(new InterfaceColorsDto(null, null), (await user.RefreshContextAsync()).User?.Colors);
+            using var invalid = await user.PutAsync("/api/v1/profile/colors", new InterfaceColorsDto(ocean with { Text = "red" }, null));
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            using var tooLong = await user.PutAsync("/api/v1/profile/colors", new InterfaceColorsDto(ocean with { Text = "#0b1f33ff" }, null));
+            Assert.Equal("validation", await ApiClient.ProblemCodeAsync(tooLong));
+            Assert.Equal(new InterfaceColorsDto(null, null), (await user.RefreshContextAsync()).User?.Colors);
+            await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/profile/colors", new InterfaceColorsDto(ocean, null)), HttpStatusCode.NoContent);
+        }
+
+        using var elsewhere = await app.Accounts.SignInAsync(email, password);
+        Assert.Equal(new InterfaceColorsDto(ocean with { Accent = "#0b5cad" }, null), elsewhere.Context?.User?.Colors);
+        await ApiClient.ExpectAsync(await elsewhere.PutAsync("/api/v1/profile/colors", new InterfaceColorsDto(null, null)), HttpStatusCode.NoContent);
+        Assert.Equal(new InterfaceColorsDto(null, null), (await elsewhere.RefreshContextAsync()).User?.Colors);
     }
 
     [Fact]

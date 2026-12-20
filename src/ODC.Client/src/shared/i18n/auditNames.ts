@@ -23,6 +23,7 @@ export const auditEntityNames: Readonly<Record<string, MessageDescriptor>> = {
     Participation: msg({ message: "Участь в іншій організації", context: "audit-entity" }),
     Passkey: msg({ message: "Ключ доступу", context: "audit-entity" }),
     User: msg({ message: "Обліковий запис", context: "audit-entity" }),
+    UserPalette: msg({ message: "Кольори інтерфейсу", context: "audit-entity" }),
     Chat: msg({ message: "Чат", context: "audit-entity" }),
     ChatAttachment: msg({ message: "Вкладення чату", context: "audit-entity" }),
     ChatMember: msg({ message: "Учасник чату", context: "audit-entity" }),
@@ -49,6 +50,7 @@ export const auditEntityNames: Readonly<Record<string, MessageDescriptor>> = {
  * The names of the recorded properties; the parts of a path ("Certificate.SerialNumber") are named one by one.
  */
 export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
+    Accent: msg({ message: "Основний колір", context: "audit-field" }),
     AccessFailedCount: msg({ message: "Невдалі спроби підтвердження", context: "audit-field" }),
     ActivationFailures: msg({ message: "Неправильні коди активації", context: "audit-field" }),
     ActivationPausedUntil: msg({ message: "Активацію призупинено до", context: "audit-field" }),
@@ -63,6 +65,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     AssigneeId: msg({ message: "Відповідальна особа", context: "audit-field" }),
     AuthorId: msg({ message: "Автор", context: "audit-field" }),
     AwaitsActivation: msg({ message: "Очікує активації", context: "audit-field" }),
+    Background: msg({ message: "Тло сторінки", context: "audit-field" }),
     BaseSignatureId: msg({ message: "Попередній підпис", context: "audit-field" }),
     Body: msg({ message: "Текст", context: "audit-field" }),
     BodyFormat: msg({ message: "Формат тексту", context: "audit-field" }),
@@ -197,9 +200,12 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     Subject: msg({ message: "Тема", context: "audit-field" }),
     SubmittedAt: msg({ message: "Час надсилання на підпис", context: "audit-field" }),
     Summary: msg({ message: "Короткий зміст", context: "audit-field" }),
+    Surface: msg({ message: "Тло карток", context: "audit-field" }),
     TaxNumber: msg({ message: "РНОКПП", context: "audit-field" }),
     TaxNumberConfirmedAt: msg({ message: "РНОКПП підтверджено", context: "audit-field" }),
     Text: msg({ message: "Текст без оформлення", context: "audit-field" }),
+    TextColor: msg({ message: "Колір тексту", context: "audit-field" }),
+    Theme: msg({ message: "Тема оформлення", context: "audit-field" }),
     ThumbnailKey: msg({ message: "Мініатюра у сховищі", context: "audit-field" }),
     TicketId: msg({ message: "Звернення", context: "audit-field" }),
     Title: msg({ message: "Заголовок", context: "audit-field" }),

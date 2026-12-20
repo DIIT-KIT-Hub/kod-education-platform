@@ -112,6 +112,49 @@ test.describe("experience", () => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", before);
     });
 
+    test("colours chosen in the profile are shown at once, follow the person to another browser and go with them", async ({
+        page,
+        pageAs,
+        problems,
+    }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        const accentOf = (where: Page) =>
+            where.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ds-color-primary").trim());
+        try {
+            await page.emulateMedia({ colorScheme: "light" });
+            await page.goto("/profile");
+            await page.getByRole("button", { name: "Океан" }).click();
+            await expect.poll(() => accentOf(page)).toBe("#0b5cad");
+            await page.getByLabel("Основний колір", { exact: true }).fill("#1f6b3a");
+            await page.getByRole("button", { name: "Зберегти кольори" }).click();
+            await expect(page.getByText("Кольори збережено.")).toBeVisible();
+
+            await page.reload();
+            await expect(page.getByLabel("Основний колір", { exact: true })).toHaveValue("#1f6b3a");
+            await expect(page.locator("body")).toHaveCSS("background-color", "rgb(234, 242, 251)");
+
+            // The theme's own colours stand on the sign-in page of the next person at this browser.
+            const other = await pageAs(accounts.lviv);
+            await other.emulateMedia({ colorScheme: "light" });
+            await other.goto("/news");
+            await expect(other.locator("#main")).toBeVisible();
+            await expect.poll(() => accentOf(other)).toBe("#1f6b3a");
+            await callApi(other.request, "POST", "/api/v1/auth/logout");
+            await other.goto("/login");
+            await expect(other.getByRole("heading").first()).toBeVisible();
+            await expect.poll(() => other.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
+            expect(await other.evaluate(() => localStorage.getItem("odc-colors"))).toBeNull();
+
+            await page.getByRole("button", { name: "Стандартні" }).click();
+            await page.getByRole("button", { name: "Зберегти кольори" }).click();
+            await expect(page.getByText("Кольори збережено.")).toBeVisible();
+            await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
+        } finally {
+            await callApi(page.request, "PUT", "/api/v1/profile/colors", { light: null, dark: null });
+        }
+    });
+
     test("the sidebar collapses to its rail and back in one motion, and turns around in the middle of it", async ({ page, problems }) => {
         void problems;
         await page.setViewportSize({ width: 1440, height: 900 });

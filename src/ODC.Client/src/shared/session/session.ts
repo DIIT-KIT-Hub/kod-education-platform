@@ -4,6 +4,7 @@ import { api, setAntiforgeryToken } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { AuthContextResponseDto, CurrentUserResponseDto } from "@/shared/api/schema";
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
+import { showColors } from "@/shared/lib/interfaceColors";
 import { forgetLastPage } from "@/shared/lib/lastPage";
 
 /**
@@ -12,7 +13,7 @@ import { forgetLastPage } from "@/shared/lib/lastPage";
 export type CurrentUser = CurrentUserResponseDto;
 
 /**
- * The start context: language, antiforgery token and the signed-in user (null when signed out). Loaded once by the
+ * The start context: language, colours, antiforgery token and the signed-in user (null when signed out). Loaded once by the
  * root route and again after every sign-in, sign-out and language change.
  */
 export const authContextQuery = queryOptions({
@@ -20,6 +21,7 @@ export const authContextQuery = queryOptions({
     queryFn: async ({ signal }): Promise<AuthContextResponseDto> => {
         const context = await unwrap(api.GET("/api/v1/auth/context", { signal }));
         setAntiforgeryToken(context.antiforgeryToken);
+        showColors(context.user?.colors ?? { light: null, dark: null });
         await activateLocale(toLocale(context.language));
         return context;
     },

@@ -9,8 +9,10 @@ using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
+using ODC.Modules.Identity.Profile.Commands.UpdateColors;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
+using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Endpoints;
@@ -128,6 +130,20 @@ internal sealed class ProfileController : ApiControllerBase
 
         return result.ToOk();
     }
+
+    /// <summary>
+    /// Replaces the person's own colours of the interface, one palette per theme; the auth context carries them.
+    /// </summary>
+    /// <param name="colors">The palettes; a theme without one goes back to the cabinet's colours.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204; 400 for a colour that is not <c>#rrggbb</c>.</returns>
+    [HttpPut("colors")]
+    public async Task<Results<NoContent, ProblemHttpResult>> UpdateColorsAsync(
+        InterfaceColorsDto colors,
+        IRequestHandler<UpdateColorsCommand, Result> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new UpdateColorsCommand(colors), cancellationToken)).ToNoContent();
 
     /// <summary>
     /// E-mails a code that confirms the account's address.

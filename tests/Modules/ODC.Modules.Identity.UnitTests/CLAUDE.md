@@ -24,6 +24,8 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   runs the other request between a reservation and its comparison —, a check that compares nothing audited with its
   reason, the password step leaving nothing half done when cut off after the validators and setting nothing on an
   address changed meanwhile — `HookedPasswordValidator` —: reviews R1-W04-1 to 3);
+- the colours of the interface (`InterfaceColorsTests`: per person and theme, replaced, reset, refused whole, gone with the
+  account);
 - account settings, the profile (a platform administrator's own taxpayer number: entered, refused, reset to unconfirmed;
   one's own new address closing the activation requests of the former one, unproven until the code e-mailed to it
   confirms it — review R1-X01: only its account, the address it went to and ten minutes, every code counted by a guard

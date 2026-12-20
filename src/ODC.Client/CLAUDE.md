@@ -303,6 +303,14 @@ there is none, `GET login/pending` (password already set → the authenticator s
 
 ## Design system
 
+- **The person's own colours** (`ColorsCard` in the profile, kept in the profile: `PUT /api/v1/profile/colors`, read as
+  `user.colors` of the auth context): four colours per theme (accent, page, cards, text; null = the cabinet's own).
+  `shared/lib/palette.ts` derives every `--ds-color-*` token from them (`tokensOf`) with the contrast below and says what
+  is wrong with a palette (`paletteProblems`); `shared/lib/interfaceColors.ts` puts the tokens on `<html>` (`showColors`
+  from `authContextQuery`, `previewColors` for unsaved ones, `applyColors` from `setTheme`) and keeps them in
+  `localStorage` (`odc-colors`) for `public/theme-init.js`; signing out removes them. So a component takes colours only from
+  the tokens, never from `data-theme` or `--ds-gray-*`; a new colour token of the themes belongs in `tokensOf` (and its
+  test) too, and a ready set in `features/profile/lib/palettes.ts` (its test checks the contrast).
 - Contrast: `--ds-color-text-subtle` keeps at least 4.5:1 on the background and surfaces, `--ds-color-border-field`
   (text fields, code boxes) at least 3:1 — check a new token in both themes.
 - Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for the tab bar and counters), layers from
@@ -482,7 +490,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
-  the audit log), `experience` (English, the manual and its search, the theme, the skip link, the phone layout).
+  the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout).
 - CI: the `e2e` job (PostgreSQL 18, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
   and the server's logs as artifacts).
 

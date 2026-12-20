@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220115306_Passkeys";
+    public override string LastMigrationId => "20261220193130_UserPalettes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -527,6 +527,47 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_activation_challenges_email_hash_created_at");
 
                 b.ToTable("activation_challenges");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Theme")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("theme");
+
+                b.Property<string>("Accent")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("accent");
+
+                b.Property<string>("Background")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("background");
+
+                b.Property<string>("Surface")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("surface");
+
+                b.Property<string>("TextColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("text_color");
+
+                b.HasKey("UserId", "Theme")
+                    .HasName("pk_user_palettes");
+
+                b.ToTable("user_palettes");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
@@ -1593,6 +1634,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_activation_challenges_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_palettes_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>

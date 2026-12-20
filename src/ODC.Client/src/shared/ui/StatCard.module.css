@@ -57,10 +57,7 @@ a.card:active {
 }
 
 .inverse .icon {
-    background: rgb(255 255 255 / 0.12);
-}
-:global([data-theme="dark"]) .inverse .icon {
-    background: rgb(0 0 0 / 0.08);
+    background: color-mix(in srgb, var(--ds-color-on-inverse) 12%, transparent);
 }
 .arrow {
     color: var(--ds-color-text-muted);

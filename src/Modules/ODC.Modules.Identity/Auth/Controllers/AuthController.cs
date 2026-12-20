@@ -16,6 +16,8 @@ using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Queries.GetPendingSignIn;
+using ODC.Modules.Identity.Profile.Dtos;
+using ODC.Modules.Identity.Profile.Queries.GetColors;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -43,6 +45,7 @@ internal sealed class AuthController : ApiControllerBase
     /// <param name="antiforgery">Issues antiforgery tokens.</param>
     /// <param name="organization">The organization of the request.</param>
     /// <param name="workplaces">The organizations of people.</param>
+    /// <param name="colors">Reads the colours the user chose.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The context.</returns>
     [HttpGet("context")]
@@ -51,6 +54,7 @@ internal sealed class AuthController : ApiControllerBase
         IAntiforgery antiforgery,
         OrganizationContext organization,
         Workplaces workplaces,
+        IRequestHandler<GetColorsQuery, Result<InterfaceColorsDto>> colors,
         CancellationToken cancellationToken)
     {
         var principal = HttpContext.User;
@@ -61,7 +65,8 @@ internal sealed class AuthController : ApiControllerBase
                 principal.FullName,
                 principal.ShortName,
                 principal.PhotoId,
-                [.. principal.FindAll(AppClaimTypes.Permission).Select(static c => c.Value)])
+                [.. principal.FindAll(AppClaimTypes.Permission).Select(static c => c.Value)],
+                await colors.HandleAsync(new GetColorsQuery(), cancellationToken) is { IsSuccess: true, Value: { } chosenColors } ? chosenColors : new InterfaceColorsDto(null, null))
             : null;
 
         List<OrganizationSummaryDto> organizations = [];
