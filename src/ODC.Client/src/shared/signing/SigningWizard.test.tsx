@@ -265,7 +265,7 @@ describe("SigningWizard", () => {
             expect(strip.getByRole("link", { name: "Підтвердити пошту" })).toHaveAttribute("href", "/profile");
         });
 
-        it("says that the number is missing, who enters it, and refuses a copy before anything is signed", async () => {
+        it("says that the number is missing, who enters it, and offers no copy at all", async () => {
             mockApi("get", "/api/v1/profile", makeProfile());
             mockApi("get", "/api/v1/signing/files/limits", json(limits()));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
@@ -275,9 +275,8 @@ describe("SigningWizard", () => {
             expect(strip.getByText(/Попросіть адміністратора внести номер/)).toBeInTheDocument();
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
             await user.click(screen.getByRole("button", { name: "Далі" }));
-            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
-            expect(screen.getByText("Копію не буде збережено")).toBeInTheDocument();
-            expect(screen.getByText(/без нього кабінет копій не зберігає/)).toBeInTheDocument();
+            expect(screen.getByRole("combobox", { name: "Алгоритм підпису" })).toBeInTheDocument();
+            expect(screen.queryByRole("checkbox", { name: /Зберегти копію в кабінеті/ })).not.toBeInTheDocument();
         });
 
         it("sends an administrator who enters their own number to the profile", async () => {

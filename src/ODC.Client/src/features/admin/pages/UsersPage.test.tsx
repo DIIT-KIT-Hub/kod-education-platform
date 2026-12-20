@@ -64,7 +64,7 @@ describe("UsersPage", () => {
         renderUsers();
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
-        expect(lastQuery(calls.users)).toEqual({ Page: "1", PageSize: "20", Descending: "false", Status: "All" });
+        expect(lastQuery(calls.users)).toEqual({ Page: "1", PageSize: "10", Descending: "false", Status: "All" });
         expect(calls.units[0]?.query.get("manage")).toBe("false");
         expect(calls.roles).toHaveLength(1);
     });
@@ -90,7 +90,7 @@ describe("UsersPage", () => {
             unitId: ids.department,
             roleId: ids.role,
             page: 1,
-            pageSize: 20,
+            pageSize: 10,
             sortBy: "email",
             descending: true,
         });
@@ -351,7 +351,7 @@ describe("UsersPage", () => {
         renderUsers({ state: { view: "status=Deleted&page=-4&pageSize=abc" } });
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
-        expect(lastQuery(calls.users)).toMatchObject({ Status: "All", Page: "1", PageSize: "20" });
+        expect(lastQuery(calls.users)).toMatchObject({ Status: "All", Page: "1", PageSize: "10" });
     });
 
     it("moves a query string of the address into the history entry", async () => {
@@ -395,7 +395,7 @@ describe("UsersPage", () => {
         const { user, router } = renderUsers();
 
         const pages = await screen.findByRole("navigation", { name: "Сторінки" });
-        expect(within(pages).getByText("1–20 з 45")).toBeInTheDocument();
+        expect(within(pages).getByText("1–10 з 45")).toBeInTheDocument();
         await user.click(within(pages).getByRole("link", { name: "2" }));
         await waitFor(() => expect(lastQuery(calls.users).Page).toBe("2"));
         expect(viewOf(router).get("page")).toBe("2");

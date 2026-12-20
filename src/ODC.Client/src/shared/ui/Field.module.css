@@ -26,3 +26,17 @@
     font-weight: 600;
     animation: var(--ds-anim-fade-in);
 }
+
+.warning {
+    display: flex;
+    gap: var(--ds-space-1);
+    align-items: flex-start;
+    color: var(--ds-color-warning);
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
+    animation: var(--ds-anim-fade-in);
+}
+.warning > svg {
+    flex: none;
+    margin-top: 0.15em;
+}

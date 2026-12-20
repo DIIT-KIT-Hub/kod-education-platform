@@ -104,6 +104,17 @@ describe("SignFilesPage", () => {
     });
 });
 
+describe("SignFilesPage without a taxpayer number", () => {
+    it("lists no kept files: without the number nothing is kept", async () => {
+        mockApi("get", "/api/v1/profile", makeProfile());
+        renderPage(<SignFilesPage />, { path: "/signing" });
+
+        expect(await screen.findByText("Не вказано")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Мої підписані файли" })).not.toBeInTheDocument();
+        await waitFor(() => expect(signingCommands()).toContain("init"));
+    });
+});
+
 describe("VerifySignaturePage", () => {
     it("shows who signed, when and by which time source, warns about a later change and saves the signed content", async () => {
         const saved = captureDownloads();
@@ -138,7 +149,8 @@ describe("VerifySignaturePage", () => {
         // Every signer as Дія lists them: numbered, the time with what confirms it, the container and the level.
         expect(screen.getByText("Підписувач - 1")).toBeInTheDocument();
         expect(screen.getByText("Підписувач - 2")).toBeInTheDocument();
-        expect(screen.getByText("Ковальчук І.")).toBeInTheDocument();
+        // The short line names the signer, the card names them in its head and in Дія's first row.
+        expect(screen.getAllByText("Ковальчук І.")).toHaveLength(3);
         expect(screen.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)")).toBeInTheDocument();
         expect(screen.getByText("Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)")).toBeInTheDocument();
         expect(
@@ -184,7 +196,8 @@ describe("VerifySignaturePage", () => {
         expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
         // The signatures the library read are still listed.
         expect(screen.getByText("Підписувач")).toBeInTheDocument();
-        expect(screen.getAllByText("Шевченко Тарас Григорович")).toHaveLength(2);
+        // One signature is one card: its head and Дія's rows («Підписувач», «П.І.Б.»).
+        expect(screen.getAllByText("Шевченко Тарас Григорович")).toHaveLength(3);
     });
 
     it("reports a file that does not pass and a library that cannot load", async () => {

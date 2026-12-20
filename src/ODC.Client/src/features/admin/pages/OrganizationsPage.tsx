@@ -14,6 +14,7 @@ import { StatCard } from "@/shared/ui/StatCard";
 import { organizationsQuery } from "@/features/admin/api/adminApi";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
+import { useListParams } from "@/features/admin/hooks/useListParams";
 
 /**
  * The registry of organizations for a platform administrator: the totals, every organization with its state,
@@ -26,6 +27,7 @@ export function OrganizationsPage() {
     const organizations = useQuery(organizationsQuery);
     const actions = useOrganizationActions();
     const items = organizations.data ?? [];
+    const { list } = useListParams();
 
     const columns: GridColumn<OrganizationListItemDto>[] = [
         {
@@ -105,8 +107,12 @@ export function OrganizationsPage() {
                 {organizations.data && (
                     <DataGrid
                         columns={columns}
-                        result={{ items, page: 1, pageSize: Math.max(items.length, 1), totalCount: items.length }}
-                        paged={false}
+                        result={{
+                            items: items.slice((list.page - 1) * list.pageSize, list.page * list.pageSize),
+                            page: list.page,
+                            pageSize: list.pageSize,
+                            totalCount: items.length,
+                        }}
                         rowKey={(organization) => organization.id}
                         caption={t`Організації`}
                         emptyIcon={Building2}

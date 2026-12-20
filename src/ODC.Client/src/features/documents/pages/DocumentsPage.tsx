@@ -6,7 +6,7 @@ import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, S
 import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -79,7 +79,7 @@ export function DocumentsPage() {
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
-        pageSize: positive(params.get("pageSize"), 20),
+        pageSize: pageSizeOf(params),
         sortBy: params.get("sortBy") ?? undefined,
         descending: params.get("descending") === "true",
     };

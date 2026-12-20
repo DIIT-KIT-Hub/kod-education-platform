@@ -166,7 +166,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   an address that still has a query string is moved into the state once. `Tab`, `ButtonLink`, `StatCard` and
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
-  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`.) `DatePicker` (`shared/ui`) takes and returns
+  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 10, 20, 50 and 100 rows
+  and starts at 10: read the size with `pageSizeOf(params)`, and page a list loaded whole on the client the same way.) `DatePicker` (`shared/ui`) takes and returns
   `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
 - Admin users: accounts are created without a password (the user gets an invitation); "Скинути пароль" sends the user
   back through the activation; "Надіслати запрошення ще раз" for active accounts awaiting activation; status filter
@@ -262,6 +263,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
   **The taxpayer number is shown from the start**: `TaxNumberStatus` (above the steps of `SigningWizard` in every mode:
   files, a document) says «Підтверджено», «Не підтверджено» or «Не вказано» and what to do about it; `TaxNumberBadge` is
   the same label in the profile. The profile's query lives in `shared/session/profile.ts`.
+  An account without a taxpayer number is offered no copy (the check box is not there) and `/signing` shows no
+  «Мої підписані файли». `SignatureReport` keeps many signatures short: a numbered line of the signers (name, time, a
+  mark when a row warns) beside a slider of their cards (`SignatureReport.module.css`; one signature is its card alone).
   `/signing` (`features/signing`): `SignedFiles` is a `DataGrid` of 10 rows (its page in the view parameter of its own,
   `pageParam`), `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
   levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file
@@ -306,7 +310,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **The person's own colours** (`ColorsCard` in the profile, kept in the profile: `PUT /api/v1/profile/colors`, read as
   `user.colors` of the auth context): four colours per theme (accent, page, cards, text; null = the cabinet's own).
   `shared/lib/palette.ts` derives every `--ds-color-*` token from them (`tokensOf`) with the contrast below and says what
-  is wrong with a palette (`paletteProblems`); `shared/lib/interfaceColors.ts` puts the tokens on `<html>` (`showColors`
+  is wrong with a palette (`paletteProblems`: a code that is no colour blocks the save, a poor contrast only warns — the
+  warnings show under the fields once the person saves, and a confirmation asks before such colours are kept); `shared/lib/interfaceColors.ts` puts the tokens on `<html>` (`showColors`
   from `authContextQuery`, `previewColors` for unsaved ones, `applyColors` from `setTheme`) and keeps them in
   `localStorage` (`odc-colors`) for `public/theme-init.js`; signing out removes them. So a component takes colours only from
   the tokens, never from `data-theme` or `--ds-gray-*`; a new colour token of the themes belongs in `tokensOf` (and its

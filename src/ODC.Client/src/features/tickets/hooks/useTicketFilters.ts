@@ -1,7 +1,7 @@
 import type { TicketCategory, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketStatusNames } from "@/shared/i18n/display";
 import type { TicketFilters } from "@/features/tickets/api/ticketsApi";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 
 /**
  * The search, filters, sorting and paging of a request list, read from the view state, and a setter for its filters.
@@ -15,7 +15,7 @@ export function useTicketFilters() {
     const filters: TicketFilters = {
         search: params.get("search") ?? undefined,
         page: Math.max(1, Number(params.get("page")) || 1),
-        pageSize: Number(params.get("pageSize")) || 20,
+        pageSize: pageSizeOf(params),
         sortBy: params.get("sortBy") ?? undefined,
         descending: params.get("descending") === "true",
         status: status && Object.hasOwn(ticketStatusNames, status) ? (status as TicketStatus) : undefined,

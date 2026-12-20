@@ -263,7 +263,7 @@ describe("UnitPage", () => {
 
         await user.type(screen.getByRole("searchbox"), "Марія{Enter}");
 
-        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "Марія", Page: "1", PageSize: "20" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "Марія", Page: "1", PageSize: "10" }));
     });
 
     it("says when nobody works in the unit", async () => {

@@ -1,5 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Signature } from "lucide-react";
+import { profileQuery } from "@/shared/session/profile";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
 import { Card } from "@/shared/ui/Card";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -30,11 +32,14 @@ function SigningTabs({ current }: { readonly current: "sign" | "verify" }) {
 
 /**
  * Signs any local files with a qualified electronic signature. The key never leaves the device; the files leave it only
- * when the person ticks «Зберегти копію в кабінеті», after the key was released (review R6-Q05).
+ * when the person ticks «Зберегти копію в кабінеті», after the key was released (review R6-Q05). An account without a
+ * taxpayer number is offered no copy and sees no list of kept files.
  * @returns The page.
  */
 export function SignFilesPage() {
     const { t } = useLingui();
+    // The kept copies need a taxpayer number: without one there is nothing to keep and nothing to list.
+    const profile = useQuery(profileQuery);
     return (
         <>
             <PageHeader
@@ -45,7 +50,7 @@ export function SignFilesPage() {
             <Card>
                 <SigningWizard target={{ kind: "files" }} active />
             </Card>
-            <SignedFiles />
+            {profile.data?.taxNumber && <SignedFiles />}
             <SigningSupport />
             <SigningSecurity />
         </>

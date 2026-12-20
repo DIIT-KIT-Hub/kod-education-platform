@@ -23,6 +23,7 @@ import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
+import { confirm } from "@/shared/ui/ConfirmHost";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { palettePresets } from "@/features/profile/lib/palettes";
@@ -39,7 +40,7 @@ const colorNames: readonly (readonly [PaletteColor, MessageDescriptor])[] = [
 ];
 
 /**
- * What is wrong with a colour.
+ * What is wrong with a colour: a code that is no colour keeps it from being saved, the contrast only warns.
  */
 const problemTexts: Readonly<Record<PaletteProblem, MessageDescriptor>> = {
     format: msg`Вкажіть колір у форматі #RRGGBB, наприклад #1f6feb.`,
@@ -59,7 +60,9 @@ function completeColor(value: string): string {
 
 /**
  * The person's own colours: a ready set or four colours for the theme in use. They are shown at once, kept in the profile
- * when saved (so they follow the person to every device) and given up when the page is left without saving.
+ * when saved (so they follow the person to every device) and given up when the page is left without saving. Only a code
+ * that is no colour keeps them from being saved: colours that are hard to see together are the person's choice, so the
+ * save shows the warnings under the fields and asks once before it keeps them.
  * @returns The card.
  */
 export function ColorsCard() {
@@ -69,19 +72,22 @@ export function ColorsCard() {
     const theme = useTheme();
     const [drafts, setDrafts] = useState<Partial<Record<Theme, Palette>>>({});
     const [busy, setBusy] = useState(false);
+    // The themes whose warnings are shown: from the first save of colours that have some until they are saved or given up.
+    const [warned, setWarned] = useState<Partial<Record<Theme, boolean>>>({});
 
     const saved = colors[theme] ?? defaultPalettes[theme];
     const draft = drafts[theme];
     const palette = draft ?? saved;
     const problems = paletteProblems(palette);
-    const isSound = Object.keys(problems).length === 0;
+    const isComplete = !Object.values(problems).includes("format");
+    const hasWarnings = isComplete && Object.keys(problems).length > 0;
     const isChanged = draft !== undefined && !samePalette(draft, saved);
 
     useEffect(() => {
         if (!draft) {
             previewColors(theme, null);
-        } else if (Object.keys(paletteProblems(draft)).length === 0) {
-            // A colour half typed or hard to see leaves the last good ones on the page.
+        } else if (!Object.values(paletteProblems(draft)).includes("format")) {
+            // A colour half typed leaves the last whole ones on the page; colours hard to see are shown as they are.
             previewColors(theme, draft);
         }
     }, [theme, draft]);
@@ -94,17 +100,32 @@ export function ColorsCard() {
      */
     function edit(next: Palette | undefined): void {
         setDrafts((current) => ({ ...current, [theme]: next }));
+        if (!next) {
+            setWarned((current) => ({ ...current, [theme]: false }));
+        }
     }
 
     /**
      * Saves the colours of the theme in use; the other theme keeps what is saved. The cabinet's own colours are kept as no
-     * choice, so they follow its design.
+     * choice, so they follow its design. Colours that are hard to see together are kept only once the person agreed to it.
      * @param event The submit event.
      */
     async function save(event: SyntheticEvent): Promise<void> {
         event.preventDefault();
-        if (!isChanged || !isSound) {
+        if (!isChanged || !isComplete) {
             return;
+        }
+
+        if (hasWarnings) {
+            setWarned((current) => ({ ...current, [theme]: true }));
+            const agreed = await confirm({
+                title: t`Зберегти кольори з попередженнями?`,
+                text: t`Деякі кольори погано видно разом, тож текст або кнопки може бути важко розгледіти. Що саме не так, написано під полями. Ви можете зберегти їх так або спершу змінити.`,
+                confirmText: t`Зберегти все одно`,
+            });
+            if (!agreed) {
+                return;
+            }
         }
 
         setBusy(true);
@@ -150,8 +171,14 @@ export function ColorsCard() {
                     {colorNames.map(([color, descriptor]) => {
                         const name = t(descriptor);
                         const problem = problems[color];
+                        const text = problem && t(problemTexts[problem]);
                         return (
-                            <Field key={color} label={name} error={problem && t(problemTexts[problem])}>
+                            <Field
+                                key={color}
+                                label={name}
+                                error={problem === "format" ? text : undefined}
+                                warning={warned[theme] && problem !== "format" ? text : undefined}
+                            >
                                 {(ids) => (
                                     <div className={styles.color}>
                                         <input
@@ -178,7 +205,7 @@ export function ColorsCard() {
                     })}
                 </div>
                 <div className={layout.cluster}>
-                    <Button type="submit" variant="secondary" icon={Save} busy={busy} disabled={!isChanged || !isSound}>
+                    <Button type="submit" variant="secondary" icon={Save} busy={busy} disabled={!isChanged || !isComplete}>
                         {t`Зберегти кольори`}
                     </Button>
                     {isChanged && (

@@ -4,7 +4,7 @@ import { Check, Newspaper, Pencil, Pin, Plus } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -39,7 +39,7 @@ export function NewsManagePage() {
             search,
             includeDrafts: true,
             page: Math.max(1, Number(params.get("page")) || 1),
-            pageSize: Number(params.get("pageSize")) || 20,
+            pageSize: pageSizeOf(params),
             sortBy: params.get("sortBy") ?? undefined,
             descending: params.get("descending") === "true",
         }),

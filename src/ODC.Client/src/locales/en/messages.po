@@ -57,6 +57,11 @@ msgstr "{0} (recommended)"
 msgid "{0} або {1}"
 msgstr "{0} or {1}"
 
+#. placeholder {0}: shown + 1
+#: src/shared/signing/SignatureReport.tsx
+msgid "{0} з {count}"
+msgstr "{0} of {count}"
+
 #. placeholder {0}: shortName(first.fullName)
 #: src/features/chats/components/Conversation.tsx
 msgid "{0} пише…"
@@ -1166,6 +1171,10 @@ msgstr "Sending of the emails waiting in the queue resumed"
 msgid "Відомості"
 msgstr "Details"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Відомості про підписи"
+msgstr "Signature details"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Відповідальна особа"
@@ -1543,6 +1552,10 @@ msgstr "Tree"
 msgctxt "help"
 msgid "Дерево організацій і підрозділів"
 msgstr "Tree of organizations and units"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Деякі кольори погано видно разом, тож текст або кнопки може бути важко розгледіти. Що саме не так, написано під полями. Ви можете зберегти їх так або спершу змінити."
+msgstr "Some colors are hard to see together, so the text or the buttons may be difficult to make out. The fields say what is wrong. You can save them as they are or change them first."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -2073,6 +2086,10 @@ msgstr "Creation step"
 msgid "Є"
 msgstr "Yes"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Є зауваження"
+msgstr "Needs attention"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Є організацією"
@@ -2463,6 +2480,10 @@ msgstr "The taxpayer ID statement could not be shown exactly as it would be sign
 msgid "Зберегти"
 msgstr "Save"
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Зберегти все одно"
+msgstr "Save anyway"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зберегти зміни"
@@ -2475,6 +2496,10 @@ msgstr "Save and send for signing"
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Зберегти кольори"
 msgstr "Save colors"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Зберегти кольори з попередженнями?"
+msgstr "Save colors with warnings?"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Зберегти копію в кабінеті"
@@ -2919,6 +2944,10 @@ msgstr "Organizational<0/>Documents Cabinet"
 msgctxt "help"
 msgid "Картка документа"
 msgstr "Document page"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "картка підпису"
+msgstr "signature card"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Каталог типів спільний для всіх організацій кабінету, тому змінювати його може лише адміністратор усіх організацій."
@@ -4019,6 +4048,10 @@ msgstr "Next photo"
 #: src/shared/ui/DatePicker.tsx
 msgid "Наступний місяць"
 msgstr "Next month"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Наступний підпис"
+msgstr "Next signature"
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Наступний рік"
@@ -6039,6 +6072,10 @@ msgstr "The signatures cover an earlier version of the PDF: what was added to th
 msgid "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде анульовано після збереження (вони лишаться в картці)."
 msgstr "The signatures of those you removed from the route ({toRemove}) will be annulled after saving (they stay on the card)."
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Підписи у файлі: {count}"
+msgstr "Signatures in the file: {count}"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено."
 msgstr "Signatures that no longer count after the document changed. Their files and the signed versions are kept."
@@ -6493,6 +6530,10 @@ msgstr "Previous month"
 #: src/shared/ui/PhotoPicker.tsx
 msgid "Попередній перегляд фото"
 msgstr "Photo preview"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Попередній підпис"
+msgstr "Previous signature"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -7520,6 +7561,10 @@ msgctxt "audit-field"
 msgid "Скорочена назва"
 msgstr "Short name"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "слайдер"
+msgstr "slider"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Словник термінів"
@@ -8166,10 +8211,6 @@ msgstr "You have it"
 msgid "У Вас немає доступу до цього розділу"
 msgstr "You don't have access to this section"
 
-#: src/shared/signing/SigningWizard.tsx
-msgid "У Вашому обліковому записі не вказано РНОКПП, а без нього кабінет копій не зберігає."
-msgstr "Your account has no taxpayer ID, and the cabinet keeps no copies without one."
-
 #: src/features/news/components/Discussion.tsx
 msgid "у відповідь {parentName}"
 msgstr "in reply to {parentName}"
@@ -8732,6 +8773,10 @@ msgstr "Closed at"
 msgctxt "audit-field"
 msgid "Час надсилання на підпис"
 msgstr "Sent for signing at"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Час не вказано"
+msgstr "No time given"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

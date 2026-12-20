@@ -7,10 +7,7 @@ import { Icon } from "./Icon";
 import styles from "./Pagination.module.css";
 import { Select } from "./Select";
 import { revealTop } from "@/shared/lib/reveal";
-import { useViewParams } from "@/shared/lib/viewParams";
-
-/** The page sizes offered. */
-const defaultPageSizes: readonly number[] = [10, 20, 50, 100];
+import { pageSizes as offeredSizes, useViewParams } from "@/shared/lib/viewParams";
 
 /**
  * Props of {@link Pagination}.
@@ -65,7 +62,7 @@ export function pageWindow(page: number, total: number): (number | null)[] {
  * @param props The props.
  * @returns The pagination.
  */
-export function Pagination({ page, pageSize, totalCount, pageParam = "page", pageSizes = defaultPageSizes }: PaginationProps) {
+export function Pagination({ page, pageSize, totalCount, pageParam = "page", pageSizes = offeredSizes }: PaginationProps) {
     const { t } = useLingui();
     const sizeId = useId();
     const nav = useRef<HTMLElement>(null);

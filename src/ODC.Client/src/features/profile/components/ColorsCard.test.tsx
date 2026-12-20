@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { previewColors, showColors } from "@/shared/lib/interfaceColors";
 import { setTheme } from "@/shared/lib/preferences";
@@ -81,7 +81,7 @@ describe("ColorsCard", () => {
         );
     });
 
-    it("explains a colour that is none or cannot be seen and neither shows nor saves it", async () => {
+    it("explains a code that is no colour and neither shows nor saves it", async () => {
         const calls = mockApi("put", "/api/v1/profile/colors", 204);
         const { user } = renderCard({ light: ocean, dark: null });
         const field = screen.getByLabelText("Основний колір");
@@ -91,19 +91,43 @@ describe("ColorsCard", () => {
         expect(screen.getByText("Вкажіть колір у форматі #RRGGBB, наприклад #1f6feb.")).toBeInTheDocument();
         expect(field).toBeInvalid();
         expect(accent()).toBe("#0b5cad");
+        expect(screen.getByRole("button", { name: "Зберегти кольори" })).toBeDisabled();
+        await user.type(field, "{Enter}");
+        expect(calls).toHaveLength(0);
+    });
 
+    it("shows colours hard to see at once, warns about them only on saving and keeps them once agreed", async () => {
+        const calls = mockApi("put", "/api/v1/profile/colors", 204);
+        mockApi("get", "/api/v1/auth/context", makeAuthContext());
+        const { user } = renderCard({ light: ocean, dark: null });
+        const field = screen.getByLabelText("Основний колір");
         await user.clear(field);
         await user.type(field, "#ffffff");
-        expect(screen.getByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
-
         const text = screen.getByLabelText("Колір тексту");
         await user.clear(text);
         await user.type(text, "#dddddd");
+
+        // Nothing blocks the choice: it is on the page, the button works and no warning shows before the save.
+        expect(accent()).toBe("#ffffff");
+        expect(screen.queryByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).not.toBeInTheDocument();
+        expect(field).toBeValid();
+        const button = screen.getByRole("button", { name: "Зберегти кольори" });
+        expect(button).toBeEnabled();
+
+        // The save shows the warnings under their fields and asks first; cancelling keeps the colours unsaved.
+        await user.click(button);
+        const question = (await screen.findByRole("heading", { name: "Зберегти кольори з попередженнями?" })).closest("dialog");
+        expect(screen.getByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
         expect(screen.getByText("Текст цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Зберегти кольори" })).toBeDisabled();
-        await user.type(text, "{Enter}");
+        await user.click(within(question as HTMLElement).getByRole("button", { name: "Скасувати" }));
         expect(calls).toHaveLength(0);
-        expect(accent()).toBe("#0b5cad");
+        expect(screen.getByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
+
+        // Agreeing keeps them.
+        await user.click(button);
+        await user.click(await screen.findByRole("button", { name: "Зберегти все одно" }));
+        expect(await screen.findByText("Кольори збережено.")).toBeInTheDocument();
+        expect(calls[0]?.body).toEqual({ light: { ...ocean, accent: "#ffffff", text: "#dddddd" }, dark: null });
     });
 
     it("gives unsaved colours up with the button and when the page is left", async () => {

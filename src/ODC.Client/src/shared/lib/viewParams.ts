@@ -2,6 +2,22 @@ import { useEffect } from "react";
 import { useLocation, useNavigate, type Location, type To } from "react-router";
 
 /**
+ * The page sizes a list offers; the smallest one is the default.
+ */
+export const pageSizes: readonly number[] = [10, 20, 50, 100];
+
+/**
+ * Reads the page size of a list from its view state: one of the offered sizes, else the smallest (10).
+ * @param params The view parameters.
+ * @param fallback The size when the view names none (a list that shows more by design, never fewer than 10).
+ * @returns The page size.
+ */
+export function pageSizeOf(params: URLSearchParams, fallback = pageSizes[0] ?? 10): number {
+    const size = Number(params.get("pageSize"));
+    return pageSizes.includes(size) ? size : fallback;
+}
+
+/**
  * Options of a view state change.
  */
 export interface ViewParamsOptions {

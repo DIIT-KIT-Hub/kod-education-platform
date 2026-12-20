@@ -67,7 +67,7 @@ describe("AuditPage", () => {
         const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
         const page = renderPage(<AuditPage />, { path: "/admin/audit", state: { view: "from=2026-11-01&to=2026-11-30" } });
         await screen.findByText("Вхід до кабінету");
-        expect(lastQuery(calls)).toMatchObject({ From: "2026-11-01", To: "2026-11-30", PageSize: "50" });
+        expect(lastQuery(calls)).toMatchObject({ From: "2026-11-01", To: "2026-11-30", PageSize: "10" });
 
         await choose(page.user, screen.getByRole("combobox", { name: "Категорія" }), "Документи");
         await waitFor(() => expect(lastQuery(calls).Action).toBe("documents."));

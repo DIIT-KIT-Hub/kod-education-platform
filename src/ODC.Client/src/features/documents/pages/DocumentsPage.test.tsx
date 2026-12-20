@@ -71,7 +71,7 @@ describe("DocumentsPage", () => {
         renderList();
 
         expect(await screen.findByRole("link", { name: "Про затвердження графіка відпусток" })).toBeInTheDocument();
-        expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "20", Descending: "false" });
+        expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.getByRole("heading", { name: "Документи" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Очікують мого підпису/ })).toHaveAttribute("aria-current", "page");
     });
@@ -157,7 +157,7 @@ describe("DocumentsPage", () => {
 
         await waitFor(() => expect(lastQuery(calls).Scope).toBe(scope));
         // A section starts over: filters and paging are dropped.
-        expect(lastQuery(calls)).toEqual({ Scope: scope, Page: "1", PageSize: "20", Descending: "false" });
+        expect(lastQuery(calls)).toEqual({ Scope: scope, Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("aria-current", "page");
         expect(router.state.location.pathname).toBe("/documents");
         expect(router.state.location.state).toMatchObject({ view: `scope=${scope}` });
@@ -226,7 +226,7 @@ describe("DocumentsPage", () => {
         const link = await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(within(link.closest("tr") as HTMLElement).getByText("Відхилено")).toBeInTheDocument();
         expect(screen.getByText("Статус до архіву")).toBeInTheDocument();
-        expect(lastQuery(calls)).toEqual({ Scope: "Archive", Page: "1", PageSize: "20", Descending: "false" });
+        expect(lastQuery(calls)).toEqual({ Scope: "Archive", Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.queryByRole("combobox", { name: "Статус" })).not.toBeInTheDocument();
     });
 
@@ -245,7 +245,7 @@ describe("DocumentsPage", () => {
         renderList({ state: { view: "scope=Everything&status=Lost&kind=Poem&page=-2&pageSize=abc" } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
-        expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "20", Descending: "false" });
+        expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
     });
 
     it("searches on Enter and returns to the first page", async () => {

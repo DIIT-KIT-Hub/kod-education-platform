@@ -291,21 +291,19 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
     // Whether the taxpayer number is there and bound is told above the steps (TaxNumberStatus); a copy of files needs it.
     const profile = useQuery(profileQuery);
-    const limits = useQuery({ ...signedFileLimitsQuery(), enabled: !documentMode && keepCopy });
+    // Without a taxpayer number the cabinet keeps no copy, so the choice is not offered at all.
+    const offersCopy = !documentMode && Boolean(profile.data?.taxNumber);
+    const limits = useQuery({ ...signedFileLimitsQuery(), enabled: offersCopy && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
-    const keep = !documentMode && keepCopy && keepBlocked === null;
+    const keep = offersCopy && keepCopy && keepBlocked === null;
 
     /**
-     * Why a copy of this signature cannot be kept in the cabinet: an account without a taxpayer number, several files
+     * Why a copy of this signature cannot be kept in the cabinet (an account without a taxpayer number is not offered one): several files
      * outside XAdES and ASiC-E, files over the limits or the user's free space (the server verifies every format the wizard offers).
      * @returns The reason, or null when it can be kept.
      */
     function copyRefusal(): string | null {
-        if (profile.data && !profile.data.taxNumber) {
-            return t`У Вашому обліковому записі не вказано РНОКПП, а без нього кабінет копій не зберігає.`;
-        }
-
         if (files.length > 1 && chosenFormat !== "AsicE" && chosenFormat !== "XAdES") {
             return t`Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E.`;
         }
@@ -891,14 +889,16 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             >
                 <AlgorithmField value={algorithm} onChange={setAlgorithm} />
             </SignatureChoice>
-            <Checkbox
-                checked={keepCopy}
-                onChange={(event) => setKeepCopy(event.currentTarget.checked)}
-                hint={t`Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій.`}
-            >
-                {t`Зберегти копію в кабінеті`}
-            </Checkbox>
-            {keepCopy && keepBlocked !== null && (
+            {offersCopy && (
+                <Checkbox
+                    checked={keepCopy}
+                    onChange={(event) => setKeepCopy(event.currentTarget.checked)}
+                    hint={t`Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій.`}
+                >
+                    {t`Зберегти копію в кабінеті`}
+                </Checkbox>
+            )}
+            {offersCopy && keepCopy && keepBlocked !== null && (
                 <Alert tone="outline" title={t`Копію не буде збережено`}>
                     {keepBlocked}
                 </Alert>

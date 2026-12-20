@@ -216,51 +216,6 @@
     white-space: nowrap;
 }
 
-/* What the verification of a signed file tells, signer by signer, and its protocol to download (as Дія shows them). */
-.report {
-    display: grid;
-    gap: var(--ds-space-3);
-    width: min(100%, 40rem);
-    text-align: start;
-}
-
-.reportSigner {
-    padding: var(--ds-space-4) var(--ds-space-5);
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface);
-}
-
-.reportWarning {
-    color: var(--ds-color-danger);
-    font-weight: 650;
-}
-
-.reportProtocol {
-    composes: ink from "../styles/ink.module.css";
-    display: flex;
-    align-items: center;
-    gap: var(--ds-space-3);
-    width: 100%;
-    padding: var(--ds-space-3) var(--ds-space-4);
-    border: 1px solid var(--ds-color-border-strong);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-}
-
-.reportProtocol:focus-visible {
-    outline: 2px solid var(--ds-color-focus, currentColor);
-    outline-offset: 2px;
-}
-
-.reportProtocol:disabled {
-    cursor: progress;
-}
-
 /* The statement binding the taxpayer number, shown whole before the key signs exactly these lines (review R2-W02). */
 .statement {
     max-height: 22rem;

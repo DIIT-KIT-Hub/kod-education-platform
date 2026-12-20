@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -27,7 +27,7 @@ export function NotificationsPage() {
     const [params, setParams] = useViewParams();
     const unreadOnly = params.get("filter") === "unread";
     const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = Number(params.get("pageSize")) || 20;
+    const pageSize = pageSizeOf(params);
     const unread = useUnreadNotifications();
     const list = useQuery(notificationListQuery({ page, pageSize, unreadOnly }));
 

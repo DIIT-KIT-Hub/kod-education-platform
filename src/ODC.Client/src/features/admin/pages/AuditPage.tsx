@@ -27,7 +27,7 @@ import styles from "./admin.module.css";
  */
 export function AuditPage() {
     const { t } = useLingui();
-    const { list, get, setFilter } = useListParams(50);
+    const { list, get, setFilter } = useListParams();
     const from = get("from");
     const to = get("to");
     const trail = get("trail");

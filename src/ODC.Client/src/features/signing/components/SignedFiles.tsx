@@ -9,7 +9,7 @@ import type { SignedFileDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { signatureName } from "@/shared/signing/formats";
 import { deleteSignedFile, originalUrl, signatureUrl, signedFileKeys, signedFilesQuery } from "@/shared/signing/signedFiles";
 import { Badge } from "@/shared/ui/Badge";
@@ -23,9 +23,6 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./SignedFiles.module.css";
-
-/** How many signed files a page shows until the person chooses another size (10, 20, 50 or 100). */
-const defaultPageSize = 10;
 
 /** The view parameter of the page: the list stands under the signing tool, so its page links keep the scroll position. */
 const pageParam = "filesPage";
@@ -62,7 +59,7 @@ export function SignedFiles() {
         signedFilesQuery({
             search,
             page: Math.max(1, Number(params.get(pageParam)) || 1),
-            pageSize: Math.max(1, Number(params.get("pageSize")) || defaultPageSize),
+            pageSize: pageSizeOf(params),
             sortBy: params.get("sortBy") ?? undefined,
             descending: params.get("descending") === "true",
         }),

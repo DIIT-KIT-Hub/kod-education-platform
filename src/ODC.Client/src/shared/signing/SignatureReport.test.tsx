@@ -84,6 +84,54 @@ describe("SignatureReport", () => {
         expect(within(seal).getByText(formatDateTime("2026-12-11T09:05:07Z"), { selector: "span" })).toBeInTheDocument();
     });
 
+    it("lists many signers in a short line and shows the whole of one at a time in a slider", async () => {
+        const names = ["Перший Підписант", "Другий Підписант", "Третій Підписант"];
+        const signatures = names.map((fullName, index) =>
+            signature({
+                signer: { ...makeKeyOwner(), fullName },
+                time: `2026-12-1${index + 1}T09:00:00Z`,
+                isSignatureTimeStamp: index !== 1,
+            }),
+        );
+        const { user } = renderPage(<SignatureReport input={input({ result: { ...input().result, signatures } })} />, { user: null });
+
+        expect(screen.getByText("Підписи у файлі: 3")).toBeInTheDocument();
+        const line = screen.getAllByRole("listitem").map((item) => within(item).getByRole("button"));
+        expect(line.map((button) => button.textContent)).toEqual([
+            `1Перший Підписант${formatDateTime("2026-12-11T09:00:00Z")}`,
+            `2Другий Підписант${formatDateTime("2026-12-12T09:00:00Z")}`,
+            `3Третій Підписант${formatDateTime("2026-12-13T09:00:00Z")}`,
+        ]);
+        // The second signature's time no time-stamp confirms: its line and its card say there is something to note.
+        expect(within(line[1] as HTMLElement).getByRole("img", { name: "Є зауваження" })).toBeInTheDocument();
+        expect(line[0]).toHaveAttribute("aria-current", "true");
+        expect(screen.getByText("1 з 3")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Попередній підпис" })).toBeDisabled();
+
+        // Every card is there for the slider; only the current one takes part.
+        const second = screen.getByRole("region", { name: "Другий Підписант" });
+        expect(second).toHaveAttribute("inert");
+        expect(within(second).getByText("Є зауваження")).toBeInTheDocument();
+
+        await user.click(line[1] as HTMLElement);
+        expect(screen.getByText("2 з 3")).toBeInTheDocument();
+        expect(line[1]).toHaveAttribute("aria-current", "true");
+        expect(second).not.toHaveAttribute("inert");
+
+        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
+        expect(screen.getByText("3 з 3")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Наступний підпис" })).toBeDisabled();
+        await user.click(screen.getByRole("button", { name: "Попередній підпис" }));
+        expect(screen.getByText("2 з 3")).toBeInTheDocument();
+    });
+
+    it("shows one signature as its card alone", () => {
+        renderPage(<SignatureReport input={input()} />, { user: null });
+        expect(screen.getByRole("region", { name: "Шевченко Тарас Григорович" })).not.toHaveAttribute("inert");
+        expect(screen.queryByText(/Підписи у файлі/)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Наступний підпис" })).not.toBeInTheDocument();
+    });
+
     it("downloads the protocol named after the one signed file", async () => {
         const saved = captureDownloads();
         const { user } = renderPage(<SignatureReport input={input()} />, { user: null });

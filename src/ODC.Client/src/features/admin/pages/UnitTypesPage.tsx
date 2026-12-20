@@ -13,6 +13,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitTypesQuery } from "@/features/admin/api/adminApi";
+import { useListParams } from "@/features/admin/hooks/useListParams";
 
 /**
  * The catalog of unit types, shared by every organization (only a cabinet-wide administrator changes it).
@@ -22,6 +23,7 @@ export function UnitTypesPage() {
     const { t } = useLingui();
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const types = useQuery(unitTypesQuery);
+    const { list } = useListParams();
 
     const columns: GridColumn<UnitTypeItemDto>[] = [
         {
@@ -86,8 +88,12 @@ export function UnitTypesPage() {
                 {types.data && (
                     <DataGrid
                         columns={columns}
-                        result={{ items: types.data, page: 1, pageSize: Math.max(types.data.length, 1), totalCount: types.data.length }}
-                        paged={false}
+                        result={{
+                            items: types.data.slice((list.page - 1) * list.pageSize, list.page * list.pageSize),
+                            page: list.page,
+                            pageSize: list.pageSize,
+                            totalCount: types.data.length,
+                        }}
                         rowKey={(type) => type.id}
                         caption={t`Типи підрозділів`}
                         emptyIcon={Layers}

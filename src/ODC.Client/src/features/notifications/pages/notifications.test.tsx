@@ -99,7 +99,7 @@ describe("NotificationsPage", () => {
         expect(screen.getByText("Наказ № 12")).toBeInTheDocument();
         expect(screen.getByText("Підпишіть до п'ятниці")).toBeInTheDocument();
         expect(screen.getByLabelText("Непрочитане")).toBeInTheDocument();
-        expect(lastQuery(calls)).toEqual({ Page: "1", PageSize: "20", UnreadOnly: "false" });
+        expect(lastQuery(calls)).toEqual({ Page: "1", PageSize: "10", UnreadOnly: "false" });
     });
 
     it("opens the item it is about and marks it read", async () => {

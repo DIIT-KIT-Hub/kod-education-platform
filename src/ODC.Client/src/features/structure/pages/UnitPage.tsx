@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { UnitDetailsDto, UnitStaffItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -138,7 +138,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
     const [params, setParams] = useViewParams();
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = Number(params.get("pageSize")) || 20;
+    const pageSize = pageSizeOf(params);
     const staff = useQuery(unitStaffQuery(unitId, { search, page, pageSize }));
 
     const columns: GridColumn<UnitStaffItemDto>[] = [

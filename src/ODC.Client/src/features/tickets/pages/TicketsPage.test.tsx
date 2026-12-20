@@ -58,7 +58,7 @@ describe("TicketsPage", () => {
 
         expect(await screen.findByRole("link", { name: /№ 17\s*Не відкривається документ/ })).toHaveAttribute("href", "/requests/ticket-1");
         expect(screen.getByRole("link", { name: "Нове звернення" })).toHaveAttribute("href", "/requests/new");
-        expect(lastQuery(calls)).toMatchObject({ Page: "1", PageSize: "20", OpenOnly: "false", AssignedToMe: "false" });
+        expect(lastQuery(calls)).toMatchObject({ Page: "1", PageSize: "10", OpenOnly: "false", AssignedToMe: "false" });
     });
 
     it("invites to create the first request when there are none", async () => {

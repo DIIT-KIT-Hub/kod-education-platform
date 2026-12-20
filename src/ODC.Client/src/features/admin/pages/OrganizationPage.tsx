@@ -273,7 +273,7 @@ function KeyFigures({ organization }: PartProps) {
  */
 function PeopleCard({ organization }: PartProps) {
     const { t } = useLingui();
-    const { list, setFilter } = useListParams(10);
+    const { list, setFilter } = useListParams();
     const search = (list.search ?? "").trim().toLocaleLowerCase();
     const found = search
         ? organization.people.filter((person) =>
