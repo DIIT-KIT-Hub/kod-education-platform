@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
@@ -34,13 +33,6 @@ internal sealed class NewsService(OrganizationDbContext db, Catalog catalog, IAc
     /// The error shown when an article belongs to an organization the current user does not manage the news of.
     /// </summary>
     public const string OutsideScopeMessage = "Ця новина належить організації, новинами якої Ви не керуєте.";
-
-    /// <summary>
-    /// The route group <c>/api/v1/news</c> (readers of news).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapNews(IEndpointRouteBuilder api) => api.MapGroup("news").RequirePermission(Permissions.News.View).WithTags("News");
 
     /// <summary>
     /// The error of a missing article.

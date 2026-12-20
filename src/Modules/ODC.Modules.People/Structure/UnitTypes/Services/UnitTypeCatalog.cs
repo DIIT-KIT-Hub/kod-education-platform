@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Structure.UnitTypes.Dtos;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Identity;
@@ -15,14 +14,6 @@ namespace ODC.Modules.People.Structure.UnitTypes.Services;
 /// </summary>
 internal static class UnitTypeCatalog
 {
-    /// <summary>
-    /// The route group of the unit type endpoints (structure managers only).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group <c>/api/v1/unit-types</c>.</returns>
-    public static RouteGroupBuilder MapUnitTypes(this IEndpointRouteBuilder api)
-        => api.MapGroup("unit-types").RequirePermission(Permissions.Structure.Manage).WithTags("UnitTypes");
-
     /// <summary>
     /// The error of a missing type.
     /// </summary>

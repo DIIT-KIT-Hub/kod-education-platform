@@ -4,8 +4,6 @@ using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Tenancy.Routing;
-using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -16,8 +14,8 @@ public sealed class ApiContractTests
 {
     /// <summary>
     /// Validation attributes of records belong on the primary constructor parameters (<c>[Required]</c>), never on
-    /// their properties (<c>[property: Required]</c>): the request validation reads the parameters, and MVC (still used by
-    /// nothing but kept as a rule) rejects the latter with a 500.
+    /// their properties (<c>[property: Required]</c>): the request validation reads the parameters, and MVC
+    /// rejects the latter with a 500.
     /// </summary>
     [Fact]
     public void Validation_attributes_of_record_contracts_are_on_the_constructor_parameters()
@@ -70,10 +68,12 @@ public sealed class ApiContractTests
     /// order, a news without a category an announcement. Every enum of a contract an endpoint binds is nullable, with
     /// <c>[Required]</c> where the request must name it.
     /// </summary>
+    /// <returns>The task.</returns>
     [Fact]
-    public void An_enum_of_a_contract_can_be_seen_to_be_missing()
+    public async Task An_enum_of_a_contract_can_be_seen_to_be_missing()
     {
-        var contracts = BoundContracts();
+        await using var pipeline = new RealPipeline();
+        var contracts = BoundContracts(pipeline);
 
         // The scan must see bodies, forms and filters, and the lists inside them.
         Assert.Contains(typeof(NewsRequestDto), contracts);
@@ -88,32 +88,27 @@ public sealed class ApiContractTests
     }
 
     /// <summary>
-    /// The filter checks the contracts an endpoint binds, not annotations on the endpoint's own parameters: one there would
+    /// The filter checks the contracts an action binds, not annotations on the action's own parameters: one there would
     /// hold nobody to anything.
     /// </summary>
     [Fact]
-    public void No_parameter_of_an_endpoint_carries_an_annotation_itself()
-        => Assert.Empty(ServerAssemblies.Types()
-            .Where(static type => typeof(IEndpoint).IsAssignableFrom(type) || typeof(IEndpoint).IsAssignableFrom(type.DeclaringType))
+    public void No_parameter_of_an_action_carries_an_annotation_itself()
+        => Assert.Empty(ServerAssemblies.Controllers()
             .SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(static method => method.GetParameters().Any(static p => p.GetCustomAttributes<ValidationAttribute>().Any()))
             .Select(static method => $"{method.DeclaringType!.Name}.{method.Name}"));
 
     /// <summary>
-    /// Finds the contracts the handlers of the endpoints take, with those nested in their fields and lists.
+    /// Finds the contracts the actions of the controllers take, with those nested in their fields and lists.
     /// </summary>
+    /// <param name="pipeline">The host.</param>
     /// <returns>The contracts.</returns>
-    private static HashSet<Type> BoundContracts()
+    private static HashSet<Type> BoundContracts(RealPipeline pipeline)
     {
         var contracts = new HashSet<Type>();
-        var waiting = new Stack<Type>(ServerAssemblies.Types()
-            .Where(static type => typeof(IEndpoint).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false })
-            .SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .SelectMany(static method => method.GetParameters())
-            .Select(static parameter => parameter.ParameterType)
-
-            // Not from the request: a service a handler takes, and an entity a private helper of an endpoint turns into a DTO.
-            .Where(static type => !type.IsInterface && type != typeof(OrganizationContext) && !typeof(IAuditable).IsAssignableFrom(type)));
+        var waiting = new Stack<Type>(pipeline.Endpoints()
+            .SelectMany(ActionParameters.FromRequest)
+            .Select(static parameter => parameter.ParameterType));
         while (waiting.TryPop(out var type))
         {
             foreach (var held in type.IsArray ? [type.GetElementType()!] : type.GetGenericArguments())

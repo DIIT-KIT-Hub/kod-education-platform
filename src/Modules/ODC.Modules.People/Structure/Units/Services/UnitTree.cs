@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Structure.Units.Dtos;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -25,14 +23,6 @@ internal static class UnitTree
     /// The error shown when an organization administrator tries to create or move a top-level organization.
     /// </summary>
     public const string TopLevelMessage = "Організації верхнього рівня створює й переміщує лише адміністратор усіх організацій. Оберіть батьківський підрозділ у своїй організації.";
-
-    /// <summary>
-    /// The route group of the unit endpoints (people who see the structure).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group <c>/api/v1/organization-units</c>.</returns>
-    public static RouteGroupBuilder MapUnits(this IEndpointRouteBuilder api)
-        => api.MapGroup("organization-units").RequirePermission(Permissions.Structure.View).WithTags("OrganizationUnits");
 
     /// <summary>
     /// The error of a missing unit.

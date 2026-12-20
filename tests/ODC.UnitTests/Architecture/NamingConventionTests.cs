@@ -85,9 +85,9 @@ public sealed class NamingConventionTests : IAsyncDisposable
                 Collect(produced.Type, seen);
             }
 
-            foreach (var accepted in endpoint.Metadata.GetOrderedMetadata<IAcceptsMetadata>())
+            foreach (var accepted in ActionParameters.FromBody(endpoint))
             {
-                Collect(accepted.RequestType, seen);
+                Collect(accepted.ParameterType, seen);
             }
         }
 

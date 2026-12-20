@@ -14,8 +14,14 @@ Rules of this project:
   `ModuleArchitectureTests.Every_project_references_only_what_its_layer_may_use`). The host passes the modules to
   `ModuleCatalog.Use` (the tests' module initializers too) before `AddApplication`; `DataPlacement` takes their entities
   from `IModule.Data`, `ModelRules` applies the configurations of `ModuleCatalog.Assemblies`, the pipeline and the
-  endpoints are found in the same assemblies, the outbox finds integration events in `ModuleCatalog.WithContracts`, the
-  host maps each module's extra endpoints (`IModule.MapEndpoints`). Reading the catalog before `Use` throws.
+  controllers are found in the same assemblies, the outbox finds integration events in `ModuleCatalog.WithContracts`.
+  Reading the catalog before `Use` throws.
+- **The controllers** (`Endpoints/`, ADR 0006): `ApiControllerBase` (`[ApiController]`, `[Authorize]`) and `ApiControllers`
+  (`AddApiControllers`: MVC without views and data annotations, with the cabinet's reading of a request —
+  `PlainNamesConvention`, `RequestMetadata`, `InvariantFormValues` — and its description — `ContractDescriptions`,
+  `FormModelsConvention` —; `MapApiControllers`: the antiforgery token, U+0000, the contracts' annotations). A request that
+  cannot be read answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
+  (`RequestBindingTests`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news and the index of the news of the whole cabinet), `IOrganizationRemoval`
   (Communication: deleting an organization removes its news index and images), `ICertificateTrust` (Documents: the

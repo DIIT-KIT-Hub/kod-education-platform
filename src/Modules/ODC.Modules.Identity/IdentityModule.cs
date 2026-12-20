@@ -1,13 +1,13 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Identity.Auth.Activation.Controllers;
 using ODC.Modules.Identity.Auth.Activation.Domain;
-using ODC.Modules.Identity.Auth.Activation.Endpoints;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
-using ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
+using ODC.Modules.Identity.Profile.Controllers;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -38,7 +38,7 @@ public sealed class IdentityModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.EmailConfirmations;
-            options.AddPolicy(SendEmailConfirmationEndpoint.RateLimitPolicy, context => SendEmailConfirmationEndpoint.Partition(context, limit));
+            options.AddPolicy(ProfileController.EmailConfirmationsPolicy, context => PersonRateLimits.Within(context, ProfileController.EmailConfirmationsPolicy, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignInFlow>();
         services.AddScoped<KnownDevices>();
@@ -55,7 +55,7 @@ public sealed class IdentityModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.Activation;
-            options.AddPolicy(ActivationApi.RateLimitPolicy, context =>
+            options.AddPolicy(AccountActivationController.RateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     $"activation:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(10) }));

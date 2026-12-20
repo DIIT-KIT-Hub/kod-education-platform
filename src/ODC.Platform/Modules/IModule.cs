@@ -2,7 +2,7 @@ namespace ODC.Platform.Modules;
 
 /// <summary>
 /// A module of the cabinet: a business capability with its own slices, entities and rules. Other modules reach it only
-/// through its contracts (<c>ODC.Modules.&lt;Name&gt;.Contracts</c>); its slices, handlers, endpoints and EF Core
+/// through its contracts (<c>ODC.Modules.&lt;Name&gt;.Contracts</c>); its controllers, handlers and EF Core
 /// configurations are found by scanning its assembly. The platform knows the modules only through this interface and
 /// <see cref="ModuleCatalog"/>.
 /// </summary>
@@ -24,12 +24,4 @@ public interface IModule
     /// </summary>
     /// <param name="services">The service collection.</param>
     void AddServices(IServiceCollection services);
-
-    /// <summary>
-    /// Maps the module's endpoints outside the <c>/api/v1</c> group (its slices there are found by scanning).
-    /// </summary>
-    /// <param name="endpoints">The application's routes.</param>
-    void MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-    }
 }

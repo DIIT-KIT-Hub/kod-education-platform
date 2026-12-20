@@ -3,7 +3,6 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Notifications.Contracts.Events;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -90,14 +89,6 @@ internal sealed class ChatService(
     /// Gets the current user when they may use chats.
     /// </summary>
     public Guid? Me => currentUser.Has(Permissions.Chats.Use) ? currentUser.Id : null;
-
-    /// <summary>
-    /// The route group <c>/api/v1/chats</c> (people who may use chats).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapChats(IEndpointRouteBuilder api)
-        => api.MapGroup("chats").RequirePermission(Permissions.Chats.Use).WithTags("Chats");
 
     /// <summary>
     /// Builds the address of an attachment.

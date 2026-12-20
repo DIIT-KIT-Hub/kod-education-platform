@@ -12,7 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
-using ODC.Modules.Documents.Signing.Endpoints;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
@@ -374,7 +374,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IStartupFilter, ClientAddressStartupFilter>();
 
             // The relay's own connection rules (public addresses only) are bypassed: its requests reach the fake servers.
-            services.AddHttpClient(EuSignProxyEndpoint.HttpClientName).ConfigurePrimaryHttpMessageHandler(CaServers.Handler);
+            services.AddHttpClient(EuSignRelay.HttpClientName).ConfigurePrimaryHttpMessageHandler(CaServers.Handler);
         });
     }
 

@@ -2,7 +2,6 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Services;
-using ODC.Modules.Communication.Media.Endpoints;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
@@ -60,7 +59,4 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<CommunicationFacts>());
         services.AddScoped<ITicketFacts, TicketFactsReader>();
     }
-
-    /// <inheritdoc />
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapMediaEndpoints();
 }

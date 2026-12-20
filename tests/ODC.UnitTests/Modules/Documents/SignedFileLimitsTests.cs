@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
-using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+using ODC.Modules.Documents.Signing.Controllers;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Platform.Security;
 
 namespace ODC.UnitTests.Modules.Documents;
 
@@ -43,16 +44,16 @@ public sealed class SignedFileLimitsTests
 
         Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
         Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IFormOptionsMetadata>()?.MultipartBodyLengthLimit);
-        Assert.Equal(SaveSignedFileEndpoint.RateLimitPolicy, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
+        Assert.Equal(SigningController.SignedFilesPolicy, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
     }
 
     [Fact]
     public async Task A_person_has_at_most_the_configured_saves_under_way_and_others_are_not_held_back()
     {
         var person = Request(Guid.NewGuid());
-        var partition = SaveSignedFileEndpoint.Partition(person, 2);
-        Assert.Equal(partition.PartitionKey, SaveSignedFileEndpoint.Partition(Request(Guid.Parse(person.User.FindFirst("sub")!.Value)), 2).PartitionKey);
-        Assert.NotEqual(partition.PartitionKey, SaveSignedFileEndpoint.Partition(Request(Guid.NewGuid()), 2).PartitionKey);
+        var partition = PersonRateLimits.AtOnce(person, SigningController.SignedFilesPolicy, 2);
+        Assert.Equal(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.Parse(person.User.FindFirst("sub")!.Value)), SigningController.SignedFilesPolicy, 2).PartitionKey);
+        Assert.NotEqual(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.NewGuid()), SigningController.SignedFilesPolicy, 2).PartitionKey);
 
         await using var limiter = partition.Factory(partition.PartitionKey);
         using var first = await limiter.AcquireAsync(1, TestContext.Current.CancellationToken);

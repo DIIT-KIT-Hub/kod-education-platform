@@ -14,11 +14,13 @@ using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
+using ODC.Modules.Identity.Profile.Controllers;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -437,7 +439,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.EmployeeA.Id.ToString())], "Jwt")),
         };
-        Assert.Equal($"email-confirmations:{_world.EmployeeA.Id}", SendEmailConfirmationEndpoint.Partition(person, options.EmailConfirmations).PartitionKey);
+        Assert.Equal($"email-confirmations:{_world.EmployeeA.Id}", PersonRateLimits.Within(person, ProfileController.EmailConfirmationsPolicy, options.EmailConfirmations, TimeSpan.FromHours(1)).PartitionKey);
     }
 
     [Fact]

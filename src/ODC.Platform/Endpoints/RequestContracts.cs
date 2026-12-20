@@ -11,13 +11,13 @@ namespace ODC.Platform.Endpoints;
 
 /// <summary>
 /// Holds every request to the data annotations of its contract (<c>[Required]</c>, <c>[MaxLength]</c>, …): the filter of
-/// the <c>/api/v1</c> group checks each value an endpoint binds — JSON bodies and form models with their nested contracts
+/// the controllers checks each value an action binds — JSON bodies and form models with their nested contracts
 /// and lists — before the handler runs, and answers 400 <c>validation</c> with the message the domain's
 /// <see cref="SharedKernel.Domain.Guard"/> would give, in the language of the request.
 /// <para>
-/// The framework's <c>AddValidation()</c> is not used: its source generator sees only the endpoints of the assembly that
+/// The framework's <c>AddValidation()</c> is not used: its source generator sees only the assembly that
 /// calls it, so the contracts of the modules were never checked; it also answers in English without a <c>code</c>, and
-/// before the filters of the group (the antiforgery token). This filter holds for every module the host takes.
+/// before the filters of the controllers (the antiforgery token). This filter holds for every module the host takes.
 /// </para>
 /// <para>
 /// A field is named by its <c>[Display]</c> (Ukrainian, translated here). <c>ApiContractTests</c> keeps the

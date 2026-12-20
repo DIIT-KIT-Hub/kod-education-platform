@@ -4,7 +4,7 @@ using ODC.Modules.Documents.Signing.Options;
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
-/// The lane of the server in which the signing library's relay (<c>EuSignProxyEndpoint</c>) holds a request with its body
+/// The lane of the server in which the signing library's relay (<c>EuSignRelay</c>) holds a request with its body
 /// and the provider's answer in memory: at most <see cref="SigningOptions.ProxyConcurrentRequests"/> exchanges at once,
 /// whatever the number of people signing (review R3-X03: each may hold up to some 30 MB — a Base64 body of 10 MB decoded,
 /// an answer of 20 MB read whole before it is sent (review R6-Q04) —, and the rate limit per person did not bound the

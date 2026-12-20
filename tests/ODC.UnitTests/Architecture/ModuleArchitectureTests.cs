@@ -105,11 +105,11 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
-    public void Handlers_endpoints_and_reactions_are_internal_and_sealed()
+    public void Handlers_controllers_and_reactions_are_internal_and_sealed()
     {
         var violations =
             from type in ServerAssemblies.Modules.SelectMany(static a => a.GetTypes())
-            where (typeof(IEndpoint).IsAssignableFrom(type)
+            where (typeof(ApiControllerBase).IsAssignableFrom(type)
                    || type.GetInterfaces().Any(static i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>) || i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>))))
                   && (type.IsVisible || !type.IsSealed)
             select type.FullName;

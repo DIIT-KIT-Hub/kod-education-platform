@@ -28,13 +28,6 @@ internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUse
     public bool CanEditTaxNumber => currentUser.Has(Permissions.Administration.AllOrganizations);
 
     /// <summary>
-    /// The route group of the profile endpoints.
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group <c>/api/v1/profile</c>.</returns>
-    public static RouteGroupBuilder MapProfile(IEndpointRouteBuilder api) => api.MapGroup("profile").WithTags("Profile");
-
-    /// <summary>
     /// Re-issues the token cookies of this browser after a change the access token carries (name, e-mail, photo,
     /// security stamp). It keeps <c>auth_time</c>, so the absolute session lifetime is not extended. The sign-in goes on
     /// only under the security stamp the request was authenticated under or one its own change set on top of it (review

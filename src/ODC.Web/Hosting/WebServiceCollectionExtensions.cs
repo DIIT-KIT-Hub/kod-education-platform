@@ -15,6 +15,7 @@ using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
@@ -40,8 +41,11 @@ internal static class WebServiceCollectionExtensions
         /// <returns>The service collection.</returns>
         public IServiceCollection AddWebServices(IConfiguration configuration)
         {
-            // The REST API (minimal APIs) and the OpenAPI document share these options, so the generated client types
-            // match the real payloads (enums as names, numbers as numbers).
+            // The REST API: the controllers of the modules. What they read (MVC), what they answer (typed results) and the
+            // OpenAPI document follow the same conventions, so the generated client types match the real payloads (enums as
+            // names, numbers as numbers).
+            services.AddApiControllers(ModuleCatalog.Assemblies);
+            services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(static options => ConfigureJson(options.JsonSerializerOptions));
             services.ConfigureHttpJsonOptions(static options => ConfigureJson(options.SerializerOptions));
             services.AddProblemDetails();
 

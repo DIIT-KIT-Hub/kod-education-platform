@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -876,18 +878,17 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 path = path.Replace($"{{{parameter.Name}}}", Uri.EscapeDataString(value), StringComparison.Ordinal);
             }
 
-            // The permission policies of the endpoint (its own and its group's): each needs one of its permissions.
+            // The permission policies of the action (its own and its controller's): each needs one of its permissions.
             var permissions = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>().Select(static a => a.Permissions).ToList();
             foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
             {
-                var accepts = endpoint.Metadata.GetMetadata<IAcceptsMetadata>();
                 Func<HttpContent>? body = null;
-                if (accepts?.RequestType is { } type)
+                if (ReadFromBody(endpoint) is [var read, ..])
                 {
                     body = Body(method, route, fund);
                     if (body is null)
                     {
-                        gaps.Add($"{method} {route}: no sample body ({type.Name}, {string.Join(", ", accepts.ContentTypes)})");
+                        gaps.Add($"{method} {route}: no sample body ({read.ParameterType.Name} {read.Name})");
                     }
                 }
 
@@ -897,6 +898,16 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         return attempts;
     }
+
+    /// <summary>
+    /// Lists the parameters of an endpoint's action that come from the body: JSON, a form or its files.
+    /// </summary>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <returns>The parameters; none for an endpoint that is no action.</returns>
+    private static List<ParameterDescriptor> ReadFromBody(Endpoint endpoint)
+        => (endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.Parameters ?? [])
+            .Where(static p => p.BindingInfo?.BindingSource is { } source && (source == BindingSource.Body || source == BindingSource.Form || source == BindingSource.FormFile))
+            .ToList();
 
     /// <summary>
     /// The value of a route parameter: an object of the fund (a made-up identifier for one the fund has none of).

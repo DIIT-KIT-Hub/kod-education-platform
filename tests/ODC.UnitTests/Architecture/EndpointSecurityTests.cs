@@ -55,15 +55,13 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     ];
 
     /// <summary>
-    /// State-changing endpoints without the antiforgery token: the relay of public CA messages (OCSP, TSP, CMP) sent by
-    /// the signing library, which changes nothing in the cabinet; the 404 of unknown API addresses and the health status
+    /// State-changing endpoints without the antiforgery token: the 404 of unknown API addresses and the health status
     /// words (any method; nothing changes); the SignalR hub,
     /// which accepts connections of the own origin only and through which the client changes nothing (every change goes
     /// through the API; the only call is the typing signal).
     /// </summary>
     private static readonly HashSet<string> WithoutAntiforgery =
     [
-        "POST /api/v1/eusign/proxy",
         "* /api/{**path}",
         "* /api/v1/live",
         "* /api/v1/live/negotiate",
@@ -101,10 +99,10 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
             .Where(static e => e.Endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null && e.Endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0)
             .Select(static e => e.Name);
 
-        // The media group relies on the fallback policy (signed-in users), which applies to endpoints without any
-        // authorization metadata, and so does the file fallback of the static assets in Development (wwwroot files that
-        // are not in the build manifest yet); everything else states it.
-        Assert.All(open, static name => Assert.True(name.StartsWith("GET /media/", StringComparison.Ordinal) || name.EndsWith(" /{**path:file}", StringComparison.Ordinal), name));
+        // The file fallback of the static assets in Development (wwwroot files that are not in the build manifest yet)
+        // relies on the fallback policy (signed-in users), which applies to endpoints without any authorization metadata;
+        // everything else states it.
+        Assert.All(open, static name => Assert.True(name.EndsWith(" /{**path:file}", StringComparison.Ordinal), name));
     }
 
     [Fact]

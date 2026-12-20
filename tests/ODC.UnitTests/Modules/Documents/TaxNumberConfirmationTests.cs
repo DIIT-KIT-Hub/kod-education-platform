@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
+using ODC.Modules.Documents.Signing.Controllers;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Queries.DownloadTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Queries.ListTaxNumberEvidence;
@@ -18,6 +19,7 @@ using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -605,8 +607,8 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", World.SignerA.Id.ToString())], "Jwt")),
         };
-        Assert.Equal($"tax-number-confirmations:{World.SignerA.Id}", ConfirmTaxNumberEndpoint.Partition(person, options.TaxNumberConfirmations).PartitionKey);
-        Assert.StartsWith("tax-number-confirmations:", ConfirmTaxNumberEndpoint.Partition(new Microsoft.AspNetCore.Http.DefaultHttpContext(), 20).PartitionKey, StringComparison.Ordinal);
+        Assert.Equal($"tax-number-confirmations:{World.SignerA.Id}", PersonRateLimits.Within(person, SigningController.TaxNumberConfirmationsPolicy, options.TaxNumberConfirmations, TimeSpan.FromHours(1)).PartitionKey);
+        Assert.StartsWith("tax-number-confirmations:", PersonRateLimits.Within(new Microsoft.AspNetCore.Http.DefaultHttpContext(), SigningController.TaxNumberConfirmationsPolicy, 20, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -18,6 +18,7 @@ using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
+using ODC.Modules.People.Users.Controllers;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
@@ -25,6 +26,7 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -404,8 +406,8 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.HrA.Id.ToString())], "Jwt")),
         };
         var anonymous = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        Assert.Equal($"user-imports:{_world.HrA.Id}", ImportUsersEndpoint.Partition(person, options.UserImports).PartitionKey);
-        Assert.StartsWith("user-imports:", ImportUsersEndpoint.Partition(anonymous, options.UserImports).PartitionKey, StringComparison.Ordinal);
+        Assert.Equal($"user-imports:{_world.HrA.Id}", PersonRateLimits.Within(person, UserImportsController.RateLimitPolicy, options.UserImports, TimeSpan.FromHours(1)).PartitionKey);
+        Assert.StartsWith("user-imports:", PersonRateLimits.Within(anonymous, UserImportsController.RateLimitPolicy, options.UserImports, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
     }
 
     [Fact]

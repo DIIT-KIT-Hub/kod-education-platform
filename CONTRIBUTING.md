@@ -152,7 +152,7 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   (only before the first release: "Releases" above) records its transition — the hash of the previous list → the hash
   of the new one, as the gate prints them —, the previous list and the upgrade path in `docs/migration-squashes.md`,
   or CI refuses it.
-- A new endpoint: name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
+- A new endpoint (an action of the feature's controller): name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
   of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
   ODC.UnitTests.Architecture.ApiReferenceTests`).

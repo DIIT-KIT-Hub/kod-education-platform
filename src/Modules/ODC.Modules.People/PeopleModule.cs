@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
-using ODC.Modules.People.Users.Commands.ImportUsers;
+using ODC.Modules.People.Users.Controllers;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -26,7 +26,7 @@ public sealed class PeopleModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.UserImports;
-            options.AddPolicy(ImportUsersEndpoint.RateLimitPolicy, context => ImportUsersEndpoint.Partition(context, limit));
+            options.AddPolicy(UserImportsController.RateLimitPolicy, context => PersonRateLimits.Within(context, UserImportsController.RateLimitPolicy, limit, TimeSpan.FromHours(1)));
         });
     }
 }

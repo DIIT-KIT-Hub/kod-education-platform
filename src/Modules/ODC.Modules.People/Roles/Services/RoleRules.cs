@@ -1,8 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Access;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -13,14 +11,6 @@ namespace ODC.Modules.People.Roles.Services;
 /// </summary>
 internal static class RoleRules
 {
-    /// <summary>
-    /// The route group of the role endpoints (role managers only; the permission is cabinet-wide).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group <c>/api/v1/roles</c>.</returns>
-    public static RouteGroupBuilder MapRoles(this IEndpointRouteBuilder api)
-        => api.MapGroup("roles").RequirePermission(Permissions.Roles.Manage).WithTags("Roles");
-
     /// <summary>
     /// The error of a missing role.
     /// </summary>

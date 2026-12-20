@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Access;
@@ -39,14 +38,6 @@ internal sealed class DocumentService(
     /// How many times a change is saved again when concurrent signers of a parallel route keep saving first.
     /// </summary>
     public const int MaxSaveAttempts = 3;
-
-    /// <summary>
-    /// The route group <c>/api/v1/documents</c> (people who see documents).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapDocuments(IEndpointRouteBuilder api)
-        => api.MapGroup("documents").RequirePermission(Permissions.Documents.View).WithTags("Documents");
 
     /// <summary>
     /// The error of a document the user cannot see.

@@ -1,15 +1,13 @@
 using System.Net;
-using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.PublicApi;
-using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
-using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+using ODC.Modules.Documents.Signing.Controllers;
 using ODC.Modules.Documents.Signing.Domain;
-using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Organizations.Contracts.Services;
@@ -56,10 +54,8 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.EuSignProxy;
-            options.AddPolicy(EuSignProxyEndpoint.RateLimitPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
+            options.AddPolicy(EuSignRelay.RateLimitPolicy, context =>
+                PersonRateLimits.Within(context, EuSignRelay.RateLimitPolicy, limit, TimeSpan.FromMinutes(1)));
         });
 
         // ...and the server's lane, so the exchanges held in memory are bounded whoever sends them (review R3-X03).
@@ -72,8 +68,9 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.SignedFiles.ConcurrentSavesPerPerson;
-            options.AddPolicy(SaveSignedFileEndpoint.RateLimitPolicy, context => SaveSignedFileEndpoint.Partition(context, limit));
+            options.AddPolicy(SigningController.SignedFilesPolicy, context => PersonRateLimits.AtOnce(context, SigningController.SignedFilesPolicy, limit));
         });
+        services.AddSingleton<IConfigureOptions<MvcOptions>, SignedFileRequestLimit>();
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
         services.AddScoped<SignerTaxNumbers>();
@@ -83,15 +80,15 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.TaxNumberConfirmations;
-            options.AddPolicy(ConfirmTaxNumberEndpoint.RateLimitPolicy, context => ConfirmTaxNumberEndpoint.Partition(context, limit));
+            options.AddPolicy(SigningController.TaxNumberConfirmationsPolicy, context => PersonRateLimits.Within(context, SigningController.TaxNumberConfirmationsPolicy, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignedFileRetention>();
         services.AddHostedService<SignedFileRetentionService>();
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();
-        services.AddHttpClient(EuSignProxyEndpoint.HttpClientName, static (sp, client) =>
-                client.Timeout = EuSignProxyEndpoint.Timeout(sp.GetRequiredService<IOptions<SigningOptions>>().Value))
+        services.AddHttpClient(EuSignRelay.HttpClientName, static (sp, client) =>
+                client.Timeout = EuSignRelay.Timeout(sp.GetRequiredService<IOptions<SigningOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
@@ -126,12 +123,5 @@ public sealed class DocumentsModule : IModule
         services.AddScoped<DocumentFacts>();
         services.AddScoped<IDocumentFacts>(static provider => provider.GetRequiredService<DocumentFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<DocumentFacts>());
-    }
-
-    /// <inheritdoc />
-    public void MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-        endpoints.MapEuSignProxy();
-        endpoints.MapTrustList();
     }
 }

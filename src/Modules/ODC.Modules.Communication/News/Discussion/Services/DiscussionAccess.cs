@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -33,14 +32,6 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
     /// The largest page a client may ask for.
     /// </summary>
     public const int MaxPageSize = 50;
-
-    /// <summary>
-    /// The route group <c>/api/v1/news/{articleId}</c> of the discussion endpoints (readers of news).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapDiscussion(IEndpointRouteBuilder api)
-        => api.MapGroup("news/{articleId:guid}").RequirePermission(Permissions.News.View).WithTags("NewsDiscussion");
 
     /// <summary>
     /// The error of an article the user cannot read.

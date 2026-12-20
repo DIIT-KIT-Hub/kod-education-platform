@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
-using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Localization;
 using ODC.Web.Logging;
@@ -72,17 +71,11 @@ internal static class WebApplicationExtensions
             app.UseMiddleware<AccountSetupMiddleware>();
 
             app.MapStaticAssets().AllowAnonymous();
-            app.MapApiEndpoints(ModuleCatalog.Assemblies);
+            app.MapApiControllers();
 
             // SignalR checks the user only when connecting: closing at the token expiry makes the client reconnect with
             // a fresh token, so a blocked user or an ended sign-in stops receiving chat messages.
             app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true);
-
-            // What the modules serve outside the API group (the signing relay, the trust list, images).
-            foreach (var module in ModuleCatalog.All)
-            {
-                module.MapEndpoints(app);
-            }
 
             // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details.
             app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();

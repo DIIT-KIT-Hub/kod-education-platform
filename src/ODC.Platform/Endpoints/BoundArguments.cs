@@ -6,13 +6,13 @@ using Microsoft.AspNetCore.Http.Metadata;
 namespace ODC.Platform.Endpoints;
 
 /// <summary>
-/// Tells the arguments of an endpoint that come from the request apart from services and the request's own objects, for
+/// Tells the arguments of an action that come from the request apart from services and the request's own objects, for
 /// the filters that check what a request holds (<see cref="NulCharacters"/>, <see cref="RequestContracts"/>).
 /// </summary>
 internal static class BoundArguments
 {
     /// <summary>
-    /// The types an endpoint receives from the framework, never from the request's values.
+    /// The types an action receives from the framework, never from the request's values.
     /// </summary>
     private static readonly HashSet<Type> FrameworkTypes =
         [typeof(CancellationToken), typeof(HttpContext), typeof(HttpRequest), typeof(HttpResponse), typeof(ClaimsPrincipal), typeof(Stream), typeof(PipeReader)];

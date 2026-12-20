@@ -41,7 +41,7 @@ public sealed class SigningOptions : IValidatableObject
 
     /// <summary>
     /// Gets or sets the timeout of requests to CA servers: for the relay the deadline of a whole exchange — the
-    /// connection, the headers and the body — between 5 and 60 seconds (<c>EuSignProxyEndpoint.Timeout</c>), for the
+    /// connection, the headers and the body — between 5 and 60 seconds (<c>EuSignRelay.Timeout</c>), for the
     /// server's IIT library its connections, between 1 and 120.
     /// </summary>
     public int ProxyTimeoutSeconds { get; set; } = 20;

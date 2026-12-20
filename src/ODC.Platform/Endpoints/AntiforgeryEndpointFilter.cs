@@ -6,8 +6,7 @@ namespace ODC.Platform.Endpoints;
 /// <summary>
 /// Requires a valid antiforgery token (header <c>X-CSRF-TOKEN</c>) on every state-changing API request: POST, PUT,
 /// PATCH and DELETE. The token comes with the authentication context and is bound to the signed-in identity. Applied to
-/// the whole <c>/api/v1</c> group, so an endpoint cannot forget it; the framework's own form-only check is disabled in
-/// favour of this one.
+/// every controller (<see cref="ApiControllers.MapApiControllers"/>), so an action cannot forget it.
 /// </summary>
 /// <param name="antiforgery">The antiforgery service.</param>
 internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEndpointFilter

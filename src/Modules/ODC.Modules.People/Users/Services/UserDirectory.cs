@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Users.Dtos;
-using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -92,22 +91,6 @@ internal sealed class UserDirectory(
     /// Gets a value indicating whether e-mails can be sent.
     /// </summary>
     public bool CanSendEmail => outbox.IsEnabled;
-
-    /// <summary>
-    /// The route group <c>/api/v1/users</c> (people who see users).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapUsers(IEndpointRouteBuilder api)
-        => api.MapGroup("users").RequirePermission(Permissions.Users.View).WithTags("Users");
-
-    /// <summary>
-    /// The route group <c>/api/v1/user-imports</c> (people who import users).
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapUserImports(IEndpointRouteBuilder api)
-        => api.MapGroup("user-imports").RequirePermission(Permissions.Users.Import).WithTags("UserImports");
 
     /// <summary>
     /// The error of an account outside the scope or missing.

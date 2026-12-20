@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Identity.SignIn;
@@ -205,8 +204,8 @@ public sealed class RelayLaneTests
         Assert.Equal(16, new SigningOptions().ProxyConcurrentRequests);
         Assert.Equal(4, new SigningOptions().ProxyConcurrentRequestsPerPerson);
         Assert.Equal(30, new SigningOptions().ProxyWriteTimeoutSeconds);
-        Assert.Equal(TimeSpan.FromSeconds(30), EuSignProxyEndpoint.WriteTimeout(new SigningOptions()));
-        Assert.Equal(TimeSpan.FromSeconds(30), EuSignProxyEndpoint.ReadTimeout(new SigningOptions()));
+        Assert.Equal(TimeSpan.FromSeconds(30), EuSignRelay.WriteTimeout(new SigningOptions()));
+        Assert.Equal(TimeSpan.FromSeconds(30), EuSignRelay.ReadTimeout(new SigningOptions()));
         Assert.Equal(3L * RelayLane.BodyMemoryPerTurn, lane.MaxBodyMemory);
         Assert.Equal(TimeSpan.FromSeconds(5), RelayLane.Wait);
     }
@@ -285,19 +284,19 @@ public sealed class RelayLaneTests
         context.Request.Body = new StallingStream();
         var provider = new AnsweringFactory([1]);
 
-        var relay = EuSignProxyEndpoint.RelayAsync(context, Provider, "application/ocsp-request", new SigningOptions { ProxyReadTimeoutSeconds = 1 }, provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        var relay = EuSignRelay.RelayAsync(context, Provider, "application/ocsp-request", new SigningOptions { ProxyReadTimeoutSeconds = 1 }, provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
 
         Assert.False(relay.IsCompleted);
         Assert.Equal(1, lane.Free);
-        Assert.Equal(1, lane.HeldBy(EuSignProxyEndpoint.PersonOf(context)));
+        Assert.Equal(1, lane.HeldBy(EuSignRelay.PersonOf(context)));
 
         // The body being read counts in the person's share; another person is served meanwhile.
         var (second, _) = Request(HttpMethods.Post, new MemoryStream());
         second.User = context.User;
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await EuSignProxyEndpoint.RelayAsync(second, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance)));
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await EuSignRelay.RelayAsync(second, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance)));
         var (other, _) = Request(HttpMethods.Post, new MemoryStream());
         other.Request.Body = new MemoryStream("AAAA"u8.ToArray());
-        Assert.IsType<EmptyHttpResult>(await EuSignProxyEndpoint.RelayAsync(other, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance));
+        Assert.IsType<EmptyHttpResult>(await EuSignRelay.RelayAsync(other, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance));
 
         Assert.Equal(StatusCodes.Status408RequestTimeout, StatusOf(await relay.WaitAsync(TimeSpan.FromSeconds(30), Token)));
         Assert.Equal(1, provider.Requests);
@@ -312,7 +311,7 @@ public sealed class RelayLaneTests
         var (context, lifetime) = Request(HttpMethods.Post, new MemoryStream());
         lifetime.RequestAborted = leaving.Token;
         context.Request.Body = new StallingStream();
-        var relay = EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        var relay = EuSignRelay.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
 
         await leaving.CancelAsync();
 
@@ -347,7 +346,7 @@ public sealed class RelayLaneTests
         {
             var (context, _) = Request(HttpMethods.Post, new MemoryStream());
             context.Request.Body = new MemoryStream(Encoding.ASCII.GetBytes(body));
-            return await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+            return await EuSignRelay.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
         }
     }
 
@@ -360,7 +359,7 @@ public sealed class RelayLaneTests
         {
             var (context, _) = Request(HttpMethods.Post, new MemoryStream());
             context.Request.Body = new MemoryStream(Encoding.ASCII.GetBytes(new string('A', length)));
-            var result = await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+            var result = await EuSignRelay.RelayAsync(context, Provider, string.Empty, new SigningOptions(), provider, lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
             Assert.Equal(status, result is EmptyHttpResult ? StatusCodes.Status200OK : StatusOf(result));
         }
 
@@ -376,7 +375,7 @@ public sealed class RelayLaneTests
         var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200), clock);
         var log = new RecordingLogger<RelayLaneTests>();
         var (context, _) = Request(HttpMethods.Get, new MemoryStream());
-        using var held = lane.Join(EuSignProxyEndpoint.PersonOf(context));
+        using var held = lane.Join(EuSignRelay.PersonOf(context));
         for (var refused = 0; refused < 5; refused++)
         {
             await RefusedAsync();
@@ -396,7 +395,7 @@ public sealed class RelayLaneTests
 
         async Task RefusedAsync() => Assert.Equal(
             StatusCodes.Status503ServiceUnavailable,
-            StatusOf(await EuSignProxyEndpoint.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), log)));
+            StatusOf(await EuSignRelay.RelayAsync(context, Provider, string.Empty, new SigningOptions(), new AnsweringFactory([1]), lane, TimeSpan.FromSeconds(30), log)));
     }
 
     [Fact]
@@ -407,7 +406,7 @@ public sealed class RelayLaneTests
         var lane = new RelayLane(1, 1, TimeSpan.FromMilliseconds(200));
         var (context, aborted) = Request(HttpMethods.Get, new StallingStream());
 
-        var relay = EuSignProxyEndpoint.RelayAsync(
+        var relay = EuSignRelay.RelayAsync(
             context,
             new Uri("http://ca.example.com/certificate.cer"),
             string.Empty,
@@ -431,13 +430,13 @@ public sealed class RelayLaneTests
         var answer = new byte[10_000_001];
 
         var (lookup, _) = Request(HttpMethods.Get, new MemoryStream());
-        var refused = await EuSignProxyEndpoint.RelayAsync(lookup, new Uri("http://ca.example.com/full.crl"), string.Empty, new SigningOptions(), new AnsweringFactory(answer), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        var refused = await EuSignRelay.RelayAsync(lookup, new Uri("http://ca.example.com/full.crl"), string.Empty, new SigningOptions(), new AnsweringFactory(answer), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
         Assert.Equal(StatusCodes.Status502BadGateway, Assert.IsType<StatusCodeHttpResult>(refused).StatusCode);
 
         var body = new MemoryStream();
         var (protocol, _) = Request(HttpMethods.Post, body);
         protocol.Request.Body = new MemoryStream("AAAA"u8.ToArray());
-        var passed = await EuSignProxyEndpoint.RelayAsync(protocol, new Uri("http://ca.example.com/services/tsp/"), "application/timestamp-query", new SigningOptions(), new AnsweringFactory(answer), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        var passed = await EuSignRelay.RelayAsync(protocol, new Uri("http://ca.example.com/services/tsp/"), "application/timestamp-query", new SigningOptions(), new AnsweringFactory(answer), lane, TimeSpan.FromSeconds(30), NullLogger.Instance);
         Assert.IsType<EmptyHttpResult>(passed);
         Assert.Equal(Convert.ToBase64String(answer).Length, body.Length);
         Assert.Equal(1, lane.Free);

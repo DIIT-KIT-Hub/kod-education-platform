@@ -23,8 +23,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   - `Persistence/`: EF Core configurations, `*Data` sets, the seed;
   - `Services/`: logic its handlers share, interfaces, background services;
   - `EventHandlers/`: `IDomainEventHandler<T>` reactions;
-  - `Endpoints/`: endpoints that are not slices and shared route groups (`AuthApi`, `ActivationApi`, `NotificationsApi`,
-    `MediaEndpoints`, the signing relay, the trust list);
+  - `Controllers/`: the controllers of the feature (`ChatsController`, `UsersController` with `UserImportsController` and
+    `UserExportsController`): every address of the feature, its permission and its handler, in one place;
   - `Options/`: options classes;
   - sub-features laid out the same way (`News/Discussion`, `Auth/Activation`, `Structure/Units`).
 
@@ -45,9 +45,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   `ModuleArchitectureTests.The_host_takes_a_module_only_through_its_module_class`) registers its services, the
   implementations of its contracts and of the platform's ports, its options with their validation, its background
   services, its seed and its rate limit policies (`AddServices`), declares its entities per database (`Data`:
-  `ModuleData`) and maps the endpoints that are not slices of the `/api/v1` group (`MapEndpoints`: Documents' signing
-  relay and trust list, Communication's media endpoints). The host lists it in `ApplicationModules.All` in the order of
-  the dependencies; handlers, endpoints and EF configurations are found in its assembly (`ModuleCatalog`).
+  `ModuleData`). The host lists it in `ApplicationModules.All` in the order of
+  the dependencies; handlers, controllers and EF configurations are found in its assembly (`ModuleCatalog`).
 - Reads and writes its entities with `db.Set<T>()` (the contexts keep only the platform's sets; an extension property
   cannot appear in a query's expression tree). Another module's entities cannot be named.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).

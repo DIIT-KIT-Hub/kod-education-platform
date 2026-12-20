@@ -37,13 +37,6 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     public bool IsHandler => currentUser.Has(Permissions.Tickets.Manage);
 
     /// <summary>
-    /// The route group <c>/api/v1/tickets</c>.
-    /// </summary>
-    /// <param name="api">The API group.</param>
-    /// <returns>The group.</returns>
-    public static RouteGroupBuilder MapTickets(IEndpointRouteBuilder api) => api.MapGroup("tickets").WithTags("Tickets");
-
-    /// <summary>
     /// The error of a request the current user cannot see.
     /// </summary>
     /// <returns>The error.</returns>

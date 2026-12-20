@@ -6,8 +6,8 @@ namespace ODC.SharedKernel.Paging;
 
 /// <summary>
 /// Common paging, search and sorting parameters of a data grid, bound from the query string. The bound properties are
-/// nullable so every parameter is optional for minimal APIs (<c>[AsParameters]</c> treats a non-nullable value type as
-/// required); code reads the normalized <see cref="CurrentPage"/>, <see cref="CurrentPageSize"/> and
+/// nullable so one that was not sent can be told from a zero (the description of the API would give a value type no
+/// absence); code reads the normalized <see cref="CurrentPage"/>, <see cref="CurrentPageSize"/> and
 /// <see cref="IsDescending"/>.
 /// </summary>
 public record PageRequest
