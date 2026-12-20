@@ -13,7 +13,7 @@ namespace ODC.Web.Migrations.Master;
 /// a deletion only by a member of the table owner's role and only of the rows an archiving entry of the same transaction
 /// covers. The application role (<c>&lt;master&gt;_app</c>) gets its privileges at every start, not here.
 /// </summary>
-public partial class _20261219095735_InitialCreate : Migration
+public partial class _20261220194932_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -439,6 +439,33 @@ public partial class _20261219095735_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "passkeys",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                credential_id = table.Column<byte[]>(type: "bytea", maxLength: 1023, nullable: false),
+                public_key = table.Column<byte[]>(type: "bytea", nullable: false),
+                name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                sign_count = table.Column<long>(type: "bigint", nullable: false),
+                transports = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                is_backup_eligible = table.Column<bool>(type: "boolean", nullable: false),
+                is_backed_up = table.Column<bool>(type: "boolean", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_passkeys", x => x.id);
+                table.ForeignKey(
+                    name: "fk_passkeys_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "refresh_token_families",
             columns: table => new
             {
@@ -538,6 +565,28 @@ public partial class _20261219095735_InitialCreate : Migration
                 table.PrimaryKey("pk_user_logins", x => new { x.login_provider, x.provider_key });
                 table.ForeignKey(
                     name: "fk_user_logins_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "user_palettes",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                theme = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false),
+                accent = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: false),
+                background = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: false),
+                surface = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: false),
+                text_color = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_user_palettes", x => new { x.user_id, x.theme });
+                table.ForeignKey(
+                    name: "fk_user_palettes_users_user_id",
                     column: x => x.user_id,
                     principalTable: "users",
                     principalColumn: "id",
@@ -719,6 +768,17 @@ public partial class _20261219095735_InitialCreate : Migration
             name: "ix_participations_organization_id",
             table: "participations",
             column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_passkeys_credential_id",
+            table: "passkeys",
+            column: "credential_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_passkeys_user_id",
+            table: "passkeys",
+            column: "user_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_refresh_token_families_expires_at",
@@ -940,6 +1000,9 @@ public partial class _20261219095735_InitialCreate : Migration
             name: "participations");
 
         migrationBuilder.DropTable(
+            name: "passkeys");
+
+        migrationBuilder.DropTable(
             name: "platform_secrets");
 
         migrationBuilder.DropTable(
@@ -971,6 +1034,9 @@ public partial class _20261219095735_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "user_logins");
+
+        migrationBuilder.DropTable(
+            name: "user_palettes");
 
         migrationBuilder.DropTable(
             name: "user_tokens");

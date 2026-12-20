@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261220113912_DocumentArchive")]
-partial class _20261220113912_DocumentArchive
+[Migration("20261220195008_InitialCreate")]
+partial class _20261220195008_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

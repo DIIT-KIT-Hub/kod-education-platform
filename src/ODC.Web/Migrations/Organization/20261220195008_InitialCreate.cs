@@ -11,7 +11,7 @@ namespace ODC.Web.Migrations.Organization;
 /// member of the table owner's role (<c>&lt;database&gt;_owner</c>) and only of the rows an archiving entry of the same
 /// transaction covers.
 /// </summary>
-public partial class _20261219095919_InitialCreate : Migration
+public partial class _20261220195008_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -347,6 +347,7 @@ public partial class _20261219095919_InitialCreate : Migration
                 signature_level = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false, defaultValue: "XL-CSK"),
                 author_id = table.Column<Guid>(type: "uuid", nullable: false),
                 organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
+                archived_from = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 submitted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 completed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 signing_turn_user_id = table.Column<Guid>(type: "uuid", nullable: true),

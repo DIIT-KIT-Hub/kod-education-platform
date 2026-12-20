@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261219095735_InitialCreate")]
-partial class _20261219095735_InitialCreate
+[Migration("20261220194932_InitialCreate")]
+partial class _20261220194932_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -525,6 +525,47 @@ partial class _20261219095735_InitialCreate
                     .HasDatabaseName("ix_activation_challenges_email_hash_created_at");
 
                 b.ToTable("activation_challenges");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Theme")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("theme");
+
+                b.Property<string>("Accent")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("accent");
+
+                b.Property<string>("Background")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("background");
+
+                b.Property<string>("Surface")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("surface");
+
+                b.Property<string>("TextColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("text_color");
+
+                b.HasKey("UserId", "Theme")
+                    .HasName("pk_user_palettes");
+
+                b.ToTable("user_palettes");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
@@ -1268,6 +1309,71 @@ partial class _20261219095735_InitialCreate
                 b.ToTable("participations");
             });
 
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Passkey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<byte[]>("CredentialId")
+                    .IsRequired()
+                    .HasMaxLength(1023)
+                    .HasColumnType("bytea")
+                    .HasColumnName("credential_id");
+
+                b.Property<bool>("IsBackedUp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_backed_up");
+
+                b.Property<bool>("IsBackupEligible")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_backup_eligible");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<byte[]>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("public_key");
+
+                b.Property<long>("SignCount")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sign_count");
+
+                b.Property<string>("Transports")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("transports");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_passkeys");
+
+                b.HasIndex("CredentialId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_passkeys_credential_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_passkeys_user_id");
+
+                b.ToTable("passkeys");
+            });
+
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -1528,6 +1634,16 @@ partial class _20261219095735_InitialCreate
                     .HasConstraintName("fk_activation_challenges_users_user_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_palettes_users_user_id");
+            });
+
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
@@ -1580,6 +1696,16 @@ partial class _20261219095735_InitialCreate
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_participations_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Passkey", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_passkeys_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>
