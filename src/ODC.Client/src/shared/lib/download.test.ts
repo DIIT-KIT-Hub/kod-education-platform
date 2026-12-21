@@ -4,7 +4,7 @@ import { api, onUnauthorized } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/problem";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem } from "@/test/server";
-import { downloadAnswer, downloadFile, fileNameOf } from "./download";
+import { downloadAnswer, downloadFile, fileNameOf, readFileBytes } from "./download";
 
 describe("fileNameOf", () => {
     it("prefers the UTF-8 name", () => {
@@ -28,6 +28,25 @@ describe("fileNameOf", () => {
         expect(fileNameOf(null)).toBeNull();
         expect(fileNameOf("attachment")).toBeNull();
         expect(fileNameOf('attachment; filename=""')).toBeNull();
+    });
+});
+
+describe("readFileBytes", () => {
+    it("gives the bytes and saves nothing", async () => {
+        const saved = captureDownloads();
+        mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", "%PDF-1.7"));
+
+        const bytes = await readFileBytes("/api/v1/documents/d1/file");
+
+        expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.7");
+        expect(saved).toEqual([]);
+    });
+
+    it("stops with its signal", async () => {
+        const reading = new AbortController();
+        reading.abort();
+
+        await expect(readFileBytes("/api/v1/documents/d1/file", reading.signal)).rejects.toMatchObject({ name: "AbortError" });
     });
 });
 

@@ -210,6 +210,20 @@
     overflow-wrap: anywhere;
 }
 
+/* The button beside the name of the document; on a phone it takes a line of its own. */
+.file:has(> .view) {
+    flex-wrap: wrap;
+}
+
+.file:has(> .view) > .fileName {
+    flex: 1 1 9rem;
+}
+
+.view {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+}
+
 .fileSize {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);

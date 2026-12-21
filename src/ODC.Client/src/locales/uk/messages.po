@@ -2151,6 +2151,10 @@ msgstr "Журнал аудиту збережено перед видаленн
 msgid "Журнал аудиту організації та записи журналу платформи про неї."
 msgstr "Журнал аудиту організації та записи журналу платформи про неї."
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "з {count}"
+msgstr "з {count}"
+
 #: src/shared/i18n/display.ts
 msgid "з даними (внутрішній)"
 msgstr "з даними (внутрішній)"
@@ -2269,6 +2273,7 @@ msgstr "Завантаження фото… ({left})"
 #: src/features/chats/components/Attachments.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/tickets/components/TicketAttachments.tsx
+#: src/shared/pdf/PdfViewer.tsx
 msgid "Завантажити"
 msgstr "Завантажити"
 
@@ -2554,6 +2559,10 @@ msgstr "Збережіть резервні коди в надійному мі�
 msgid "Зберігайте ключ на власному носії, а не на спільному комп'ютері."
 msgstr "Зберігайте ключ на власному носії, а не на спільному комп'ютері."
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Збільшити"
+msgstr "Збільшити"
+
 #: src/features/help/components/Manual.tsx
 msgid "Збільшити зображення: {alt}"
 msgstr "Збільшити зображення: {alt}"
@@ -2649,6 +2658,10 @@ msgstr "Згорнути гілку"
 #: src/app/layout/AppShell.tsx
 msgid "Згорнути меню"
 msgstr "Згорнути меню"
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Зменшити"
+msgstr "Зменшити"
 
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Зміна пароля"
@@ -3434,6 +3447,10 @@ msgstr "Контрольна сума заяви"
 msgid "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
 msgstr "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Контрольна сума файлу не збігається із зареєстрованою, тому показати його не можна. Повідомте адміністратора."
+msgstr "Контрольна сума файлу не збігається із зареєстрованою, тому показати його не можна. Повідомте адміністратора."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Копії, які Ви вирішили зберегти. Бачите їх лише Ви. Коли підете з організації, їх буде видалено."
 msgstr "Копії, які Ви вирішили зберегти. Бачите їх лише Ви. Коли підете з організації, їх буде видалено."
@@ -3839,6 +3856,10 @@ msgstr "На сторінці"
 msgid "На цій сторінці"
 msgstr "На цій сторінці"
 
+#: src/shared/pdf/PdfPage.tsx
+msgid "На цій сторінці немає тексту, який можна прочитати вголос: це зображення."
+msgstr "На цій сторінці немає тексту, який можна прочитати вголос: це зображення."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "На цьому пристрої вже є ключ доступу до Вашого облікового запису."
 msgstr "На цьому пристрої вже є ключ доступу до Вашого облікового запису."
@@ -4073,6 +4094,7 @@ msgid "Наприклад: Про затвердження графіка від
 msgstr "Наприклад: Про затвердження графіка відпусток"
 
 #: src/features/help/pages/HelpTopicPage.tsx
+#: src/shared/pdf/PdfViewer.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "Наступна сторінка"
 msgstr "Наступна сторінка"
@@ -4147,6 +4169,10 @@ msgstr "Не вдалося виконати дію. Спробуйте ще р�
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося вилучити людину з чату."
 msgstr "Не вдалося вилучити людину з чату."
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Не вдалося відкрити файл. Спробуйте ще раз."
+msgstr "Не вдалося відкрити файл. Спробуйте ще раз."
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося додати ключ доступу. Спробуйте ще раз."
@@ -4335,6 +4361,15 @@ msgstr "Не вдалося підтвердити адресу. Спробуй�
 msgid "Не вдалося підтвердити РНОКПП підписом."
 msgstr "Не вдалося підтвердити РНОКПП підписом."
 
+#. placeholder {0}: numberRanges(incomplete)
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Не вдалося показати весь вміст. Сторінки: {0}. Перед підписанням завантажте файл і перевірте їх у своїй програмі."
+msgstr "Не вдалося показати весь вміст. Сторінки: {0}. Перед підписанням завантажте файл і перевірте їх у своїй програмі."
+
+#: src/shared/pdf/PdfPage.tsx
+msgid "Не вдалося показати цю сторінку. Завантажте файл, щоб її прочитати."
+msgstr "Не вдалося показати цю сторінку. Завантажте файл, щоб її прочитати."
+
 #: src/features/chats/components/NewChatDialog.tsx
 #: src/features/chats/pages/ChatsPage.tsx
 msgid "Не вдалося почати чат."
@@ -4347,6 +4382,10 @@ msgstr "Не вдалося прочитати базу організації. 
 #: src/shared/signing/client.ts
 msgid "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено."
 msgstr "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено."
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Не вдалося прочитати цей PDF: можливо, файл пошкоджено. Завантажте його й спробуйте відкрити у своїй програмі."
+msgstr "Не вдалося прочитати цей PDF: можливо, файл пошкоджено. Завантажте його й спробуйте відкрити у своїй програмі."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
@@ -4902,6 +4941,10 @@ msgstr "Номер підтверджують один раз, під час п�
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Номер сертифіката"
 msgstr "Номер сертифіката"
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Номер сторінки"
+msgstr "Номер сторінки"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5698,6 +5741,10 @@ msgctxt "audit-entity"
 msgid "Перегляд новини"
 msgstr "Перегляд новини"
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Перегляд файлу"
+msgstr "Перегляд файлу"
+
 #: src/features/news/components/ArticleBody.tsx
 msgid "Перегляд фото"
 msgstr "Перегляд фото"
@@ -5708,7 +5755,9 @@ msgid "Переглядів"
 msgstr "Переглядів"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
+#: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
+#: src/shared/signing/SigningWizard.tsx
 msgid "Переглянути"
 msgstr "Переглянути"
 
@@ -6596,6 +6645,7 @@ msgid "Попередня й наступна сторінки"
 msgstr "Попередня й наступна сторінки"
 
 #: src/features/help/pages/HelpTopicPage.tsx
+#: src/shared/pdf/PdfViewer.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "Попередня сторінка"
 msgstr "Попередня сторінка"
@@ -7668,6 +7718,7 @@ msgctxt "audit-field"
 msgid "Способи з'єднання"
 msgstr "Способи з'єднання"
 
+#: src/shared/pdf/PdfViewer.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Спробувати ще раз"
 msgstr "Спробувати ще раз"
@@ -7885,6 +7936,14 @@ msgstr "Стовпець"
 msgid "Стовпці: {importColumns}."
 msgstr "Стовпці: {importColumns}."
 
+#: src/shared/pdf/PdfPage.tsx
+msgid "Сторінка {number} з {count}"
+msgstr "Сторінка {number} з {count}"
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Сторінка {target} з {count}"
+msgstr "Сторінка {target} з {count}"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Сторінка підрозділу та працівники"
@@ -7893,6 +7952,10 @@ msgstr "Сторінка підрозділу та працівники"
 #: src/shared/ui/Pagination.tsx
 msgid "Сторінки"
 msgstr "Сторінки"
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Сторінки файлу {fileName}"
+msgstr "Сторінки файлу {fileName}"
 
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Сторінку довідки не знайдено"
@@ -8265,6 +8328,10 @@ msgstr "У підрозділі ще немає працівників"
 msgid "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 msgstr "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "У файлі є сценарії. Кабінет їх не виконує, тому в іншій програмі файл може виглядати інакше."
+msgstr "У файлі є сценарії. Кабінет їх не виконує, тому в іншій програмі файл може виглядати інакше."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі кілька нових підписів"
 msgstr "у файлі кілька нових підписів"
@@ -8276,6 +8343,10 @@ msgstr "У файлі лежать сертифікати й відповіді 
 #: src/shared/signing/client.ts
 msgid "У файлі не знайдено підписів."
 msgstr "У файлі не знайдено підписів."
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "У файлі понад 2000 сторінок. Завантажте його, щоб прочитати у своїй програмі."
+msgstr "У файлі понад 2000 сторінок. Завантажте його, щоб прочитати у своїй програмі."
 
 #: src/shared/signing/client.ts
 msgid "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа."
@@ -8508,6 +8579,10 @@ msgstr "файл документа замінено"
 msgid "Файл завеликий для підписання у браузері (понад 25 МБ)."
 msgstr "Файл завеликий для підписання у браузері (понад 25 МБ)."
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Файл захищено паролем. Завантажте його й відкрийте у своїй програмі."
+msgstr "Файл захищено паролем. Завантажте його й відкрийте у своїй програмі."
+
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Файл змінено після останнього підпису"
 msgstr "Файл змінено після останнього підпису"
@@ -8519,6 +8594,10 @@ msgstr "Файл із такою назвою вже додано"
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Файл імпорту не може бути більшим за 5 МБ."
 msgstr "Файл імпорту не може бути більшим за 5 МБ."
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Файл містить динамічну форму (XFA). Кабінет може показати не весь її вміст: перевірте файл у своїй програмі."
+msgstr "Файл містить динамічну форму (XFA). Кабінет може показати не весь її вміст: перевірте файл у своїй програмі."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файл не збережено в кабінеті"

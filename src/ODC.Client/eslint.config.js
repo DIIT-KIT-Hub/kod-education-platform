@@ -43,8 +43,9 @@ export default tseslint.config(
             ...jsxA11y.flatConfigs.recommended.rules,
             // Focus goes where the work is on purpose: the code field of a step, the first field of a dialog.
             "jsx-a11y/no-autofocus": "off",
-            // A scrollable log (messages) and the photo frame moved with the arrows take the keyboard's focus.
-            "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "log", "img"] }],
+            // A scrollable log (messages) or region (the pages of a PDF) and the photo frame moved with the arrows take the
+            // keyboard's focus.
+            "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "log", "img", "region"] }],
         },
     },
     {

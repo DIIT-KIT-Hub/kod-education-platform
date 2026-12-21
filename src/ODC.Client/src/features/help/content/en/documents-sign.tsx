@@ -12,8 +12,9 @@ export function Content() {
             <Figure src={documentsSignImage} alt="The signing window" caption="The signing window opens with the “Sign” button." />
             <Steps>
                 <li>
-                    Open the document (the <Ui>Awaiting my signature</Ui> tab or the <Ui>Sign</Ui> button in the registry) and review the
-                    file carefully — the <Ui>Download</Ui> button in the “Document file” card.
+                    Open the document (the <Ui>Awaiting my signature</Ui> tab or the <Ui>Sign</Ui> button in the registry) and read the file
+                    carefully: a PDF with the <Ui>View</Ui> button in the “Document file” card, other formats with <Ui>Download</Ui> (see “
+                    <Ref to="documents-files">Downloading the file and signatures</Ref>”).
                 </li>
                 <li>
                     Click <Ui>Sign</Ui> at the top of the page. The “Sign the document” window opens with the number and file name.
@@ -22,8 +23,9 @@ export function Content() {
                     Everything happens in one window. First the browser downloads the file and compares its SHA-256 fingerprint with the
                     registered one. If everything is fine — “Integrity confirmed”, and when somebody has already signed the document, a line
                     saying that your signature will be added to the existing ones. If the fingerprint doesn't match — “The file's checksum
-                    does not match the registered one, so it cannot be signed. Tell your administrator.” If your account has no taxpayer ID,
-                    the window says so at once, and you cannot sign until the number is entered (see “
+                    does not match the registered one, so it cannot be signed. Tell your administrator.” You can read the checked PDF here
+                    too: <Ui>View</Ui> shows the very file you are about to sign. If your account has no taxpayer ID, the window says so at
+                    once, and you cannot sign until the number is entered (see “
                     <Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
                 </li>
                 <li>

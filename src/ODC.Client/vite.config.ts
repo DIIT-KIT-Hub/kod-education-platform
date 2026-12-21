@@ -1,9 +1,9 @@
 import { lingui } from "@lingui/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 
 /**
  * The SHA-256 of the scripts of the IIT signing library, from the manifest of ODC.Web that the server checks the same
@@ -16,6 +16,36 @@ function eusignLibraryHashes(): Record<string, string> {
         browser: Record<string, string>;
     };
     return Object.fromEntries(Object.entries(manifest.browser).filter(([file]) => /^[^/]+\.js$/.test(file)));
+}
+
+/**
+ * Puts what the PDF viewer loads at run time (`shared/pdf/pdfDocument.ts`) into `assets/pdf/<version of pdf.js>/`, under
+ * the names pdf.js asks for: its worker, the character maps, the standard fonts and the decoders of scanned images
+ * (JBIG2, JPEG 2000), with their licences. The version in the address changes with the files, so they are cached like the
+ * hashed bundles, and the folder has a Content-Security-Policy of its own (SecurityHeadersMiddleware.PdfPath). The script
+ * sandbox of pdf.js (`pdf.sandbox`, `quickjs-eval`) is left out on purpose: the scripts of a PDF never run.
+ * @returns The plugin.
+ */
+function pdfViewerFiles(): Plugin {
+    const source = new URL("./node_modules/pdfjs-dist/", import.meta.url);
+    const list = (folder: string) => readdirSync(new URL(folder, source)).map((name) => folder + name);
+    return {
+        name: "odc:pdf-viewer-files",
+        apply: "build",
+        generateBundle() {
+            const { version } = JSON.parse(readFileSync(new URL("package.json", source), "utf8")) as { version: string };
+            const files = [
+                "LICENSE",
+                ...list("cmaps/"),
+                ...list("standard_fonts/"),
+                ...list("wasm/").filter((path) => /\/(?:jbig2\.wasm|openjpeg\.wasm|LICENSE_(?:PDFJS_)?(?:JBIG2|OPENJPEG))$/.test(path)),
+            ];
+            const emit = (path: string, name: string) =>
+                this.emitFile({ type: "asset", fileName: `assets/pdf/${version}/${name}`, source: readFileSync(new URL(path, source)) });
+            files.forEach((path) => emit(path, path));
+            emit("build/pdf.worker.min.mjs", "pdf.worker.min.js");
+        },
+    };
 }
 
 /**
@@ -47,6 +77,7 @@ export default defineConfig(({ mode }) => ({
         // Compiles the .po catalogs on import and transforms the Lingui macros natively; a production build fails on a
         // message without an English translation.
         lingui({ macroTransform: true, failOnMissing: mode === "production", failOnCompileError: true }),
+        pdfViewerFiles(),
     ],
     css: {
         modules: {

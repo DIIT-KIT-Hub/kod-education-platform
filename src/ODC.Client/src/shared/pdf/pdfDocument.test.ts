@@ -1,0 +1,521 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { maxPages, openPdf, PdfError } from "./pdfDocument";
+
+/** A form field, as pdf.js describes it. */
+type Field = Readonly<Record<string, unknown>>;
+
+/** What the stand-in of pdf.js answers and what it was asked for. */
+const pdf = vi.hoisted(() => {
+    class PasswordException extends Error {}
+    return {
+        PasswordException,
+        /** The document, or what opening it fails with. */
+        opened: (): Promise<unknown> => Promise.reject(new Error("not set")),
+        /** The options of every reading: the strict one, then a tolerant one when a page needs it. */
+        readings: [] as Record<string, unknown>[],
+        destroy: vi.fn(() => Promise.resolve()),
+        text: [] as string[],
+        layerCancelled: vi.fn(),
+    };
+});
+
+vi.mock("pdfjs-dist", () => ({
+    version: "1.2.3",
+    PasswordException: pdf.PasswordException,
+    VerbosityLevel: { ERRORS: 0 },
+    AnnotationMode: { ENABLE_STORAGE: 3 },
+    AnnotationType: { TEXT: 1, LINK: 2, POPUP: 16, WIDGET: 20 },
+    OPS: { beginAnnotation: 1, endAnnotation: 2, showText: 3, paintImageXObject: 4, paintInlineImageXObject: 5 },
+    PDFWorker: class {
+        constructor(readonly options: unknown) {}
+    },
+    TextLayer: class {
+        textContentItemsStr: string[] = pdf.text;
+        cancel = pdf.layerCancelled;
+        render = () => Promise.resolve();
+    },
+    getDocument: (options: Record<string, unknown>) => {
+        pdf.readings.push(options);
+        return { promise: pdf.opened(), destroy: pdf.destroy };
+    },
+}));
+
+/** The stand-in of the Web Worker: it remembers how it was started and whether it was stopped. */
+class FakeWorker extends EventTarget {
+    static last: FakeWorker;
+    readonly terminate = vi.fn();
+    constructor(
+        readonly url: string,
+        readonly options: WorkerOptions,
+    ) {
+        super();
+        FakeWorker.last = this;
+    }
+}
+
+/** How a page is drawn: settled by a test, or cancelled. */
+interface Picture {
+    readonly options: { readonly canvas: HTMLCanvasElement; readonly transform: number[]; readonly annotationMode: number };
+    readonly finish: () => void;
+    readonly cancel: () => void;
+}
+
+/** The pictures the document was asked for. */
+let pictures: Picture[] = [];
+
+/** The values given to form fields. */
+let stored: Record<string, unknown> = {};
+
+/**
+ * What a page holds beside its text.
+ */
+interface Content {
+    /** Its annotations. */
+    readonly fields?: readonly Field[];
+    /** Its images; null for one that could not be decoded. */
+    readonly objs?: readonly (readonly [string, unknown])[];
+    /** The fonts and images the pages share; the text of an error for a font that could not be read. */
+    readonly commonObjs?: readonly (readonly [string, unknown])[];
+    /** The commands that draw it, with their arguments. */
+    readonly commands?: readonly (readonly [number, unknown])[];
+}
+
+/**
+ * A document of pdf.js.
+ * @param overrides What differs from two A4 pages without fields and scripts.
+ * @param content What every page holds.
+ * @returns The document.
+ */
+function makeDocument(overrides: Record<string, unknown> = {}, content: Content = {}) {
+    const { fields = [], objs = [], commonObjs = [], commands = [] } = content;
+    const page = {
+        objs,
+        commonObjs,
+        getOperatorList: () => Promise.resolve({ fnArray: commands.map(([name]) => name), argsArray: commands.map(([, args]) => args) }),
+        getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+        getAnnotations: () => Promise.resolve(fields),
+        streamTextContent: () => ({}),
+        cleanup: vi.fn(),
+        render: (options: Picture["options"]) => {
+            let finish: () => void = () => undefined;
+            let cancel: () => void = () => undefined;
+            const promise = new Promise<void>((resolve, reject) => {
+                finish = resolve;
+                cancel = () => reject(new Error("cancelled"));
+            });
+            pictures.push({ options, finish, cancel });
+            return { promise, cancel };
+        },
+    };
+    return {
+        numPages: 2,
+        getPage: () => Promise.resolve(page),
+        hasJSActions: () => Promise.resolve(false),
+        getMetadata: () => Promise.resolve({ info: { IsXFAPresent: false } }),
+        annotationStorage: {
+            setValue: (id: string, value: unknown) => {
+                stored[id] = value;
+            },
+        },
+        ...overrides,
+    };
+}
+
+/**
+ * Lets the promises under way settle.
+ */
+async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+beforeEach(() => {
+    pictures = [];
+    stored = {};
+    pdf.text = ["Наказ"];
+    pdf.readings = [];
+    pdf.destroy.mockReset().mockResolvedValue(undefined);
+    pdf.layerCancelled.mockReset();
+    pdf.opened = () => Promise.resolve(makeDocument());
+    vi.stubGlobal("Worker", FakeWorker);
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
+
+describe("openPdf", () => {
+    it("reads a copy of the bytes in a worker of its own that gets everything from the page", async () => {
+        const bytes = new TextEncoder().encode("%PDF-1.7").buffer;
+
+        const file = await openPdf(bytes, new AbortController().signal);
+
+        expect(file.pages).toEqual([
+            { width: 600, height: 800 },
+            { width: 600, height: 800 },
+        ]);
+        expect(file).toMatchObject({ scripted: false, dynamicForm: false });
+        expect(FakeWorker.last.url).toBe("/assets/pdf/1.2.3/pdf.worker.min.js");
+        expect(FakeWorker.last.options.type).toBe("module");
+        expect(pdf.readings).toHaveLength(1);
+        expect(pdf.readings[0]).toMatchObject({
+            stopAtErrors: true,
+            useWorkerFetch: false,
+            enableXfa: false,
+            cMapUrl: "/assets/pdf/1.2.3/cmaps/",
+            standardFontDataUrl: "/assets/pdf/1.2.3/standard_fonts/",
+            wasmUrl: "/assets/pdf/1.2.3/wasm/",
+        });
+        // pdf.js empties the buffer it gets: the signer still signs the caller's.
+        const given = pdf.readings[0]?.data as Uint8Array;
+        expect([...given]).toEqual([...new Uint8Array(bytes)]);
+        expect(given.buffer).not.toBe(bytes);
+    });
+
+    it("tells of scripts and of a dynamic form", async () => {
+        pdf.opened = () =>
+            Promise.resolve(
+                makeDocument({
+                    hasJSActions: () => Promise.resolve(true),
+                    getMetadata: () => Promise.resolve({ info: { IsXFAPresent: true } }),
+                }),
+            );
+
+        expect(await openPdf(new ArrayBuffer(1), new AbortController().signal)).toMatchObject({ scripted: true, dynamicForm: true });
+    });
+
+    it("opens a file whose description and one page cannot be read, that page as large as the one before it", async () => {
+        const whole = makeDocument();
+        const sizes = [{ width: 300, height: 200 }, null, { width: 0, height: 0 }];
+        pdf.opened = () =>
+            Promise.resolve({
+                ...whole,
+                numPages: 3,
+                getPage: (number: number) => {
+                    const size = sizes[number - 1];
+                    return size ? Promise.resolve({ getViewport: () => size }) : Promise.reject(new Error("broken page"));
+                },
+                hasJSActions: () => Promise.reject(new Error("broken")),
+                getMetadata: () => Promise.reject(new Error("broken")),
+            });
+
+        const file = await openPdf(new ArrayBuffer(1), new AbortController().signal);
+
+        expect(file.pages).toEqual([
+            { width: 300, height: 200 },
+            { width: 300, height: 200 },
+            { width: 300, height: 200 },
+        ]);
+        expect(file).toMatchObject({ scripted: false, dynamicForm: false });
+    });
+
+    it.each([
+        ["password", () => Promise.reject(new pdf.PasswordException())],
+        ["broken", () => Promise.reject(new Error("Invalid PDF structure"))],
+        ["long", () => Promise.resolve(makeDocument({ numPages: maxPages + 1 }))],
+    ])("refuses a file: %s", async (problem, opened) => {
+        pdf.opened = opened;
+
+        const failure = await openPdf(new ArrayBuffer(1), new AbortController().signal).catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(PdfError);
+        expect(failure).toMatchObject({ problem });
+    });
+
+    it("says that the viewer did not start when its worker does not load", async () => {
+        pdf.opened = () => new Promise(() => undefined);
+        const opening = openPdf(new ArrayBuffer(1), new AbortController().signal).catch((error: unknown) => error);
+        await settle();
+
+        FakeWorker.last.dispatchEvent(new Event("error"));
+
+        expect(await opening).toMatchObject({ problem: "unavailable" });
+    });
+
+    it("stops the worker once pdf.js let go of the closed file", async () => {
+        const reading = new AbortController();
+        await openPdf(new ArrayBuffer(1), reading.signal);
+
+        reading.abort();
+        expect(pdf.destroy).toHaveBeenCalledTimes(1);
+        await settle();
+
+        expect(FakeWorker.last.terminate).toHaveBeenCalled();
+    });
+
+    it("stops a worker that does not answer after a second", async () => {
+        const reading = new AbortController();
+        await openPdf(new ArrayBuffer(1), reading.signal);
+        pdf.destroy.mockReturnValue(new Promise<void>(() => undefined));
+        vi.useFakeTimers();
+
+        reading.abort();
+        expect(FakeWorker.last.terminate).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1000);
+
+        expect(FakeWorker.last.terminate).toHaveBeenCalledTimes(1);
+    });
+
+    it("starts no worker for a window closed before the library came", async () => {
+        const reading = new AbortController();
+        const opening = openPdf(new ArrayBuffer(1), reading.signal);
+        reading.abort(new Error("closed"));
+
+        await expect(opening).rejects.toThrow("closed");
+    });
+
+    it("fails with the reason of the closing, not as a broken file, when it is closed while the file is parsed", async () => {
+        let refuse: (error: Error) => void = () => undefined;
+        pdf.opened = () =>
+            new Promise((_, reject) => {
+                refuse = reject;
+            });
+        const reading = new AbortController();
+        const opening = openPdf(new ArrayBuffer(1), reading.signal);
+        await settle();
+
+        reading.abort(new Error("closed"));
+        refuse(new Error("Worker was destroyed"));
+
+        await expect(opening).rejects.toThrow("closed");
+    });
+});
+
+describe("drawing a page", () => {
+    /**
+     * Opens a document and starts drawing its first page.
+     * @param width The width on the screen.
+     * @param content What the page holds.
+     * @returns The file, the drawing and what stops it.
+     */
+    async function draw(width: number, content: Content = {}) {
+        pdf.opened = () => Promise.resolve(makeDocument({}, content));
+        const file = await openPdf(new ArrayBuffer(1), new AbortController().signal);
+        const drawing = new AbortController();
+        const drawn = file.draw(1, width, drawing.signal);
+        drawn.catch(() => undefined);
+        await settle();
+        return { file, drawn, drawing };
+    }
+
+    it("draws it as sharp as the screen, with its text", async () => {
+        vi.stubGlobal("devicePixelRatio", 2);
+        const { drawn } = await draw(300);
+        pictures[0]?.finish();
+
+        const { canvas, hasText } = await drawn;
+
+        expect([canvas.width, canvas.height]).toEqual([600, 800]);
+        expect(pictures[0]?.options.transform).toEqual([2, 0, 0, 2, 0, 0]);
+        expect(hasText).toBe(true);
+    });
+
+    it("says that a scan has no text", async () => {
+        pdf.text = ["", "  "];
+        const { drawn } = await draw(300);
+        pictures[0]?.finish();
+
+        expect((await drawn).hasText).toBe(false);
+    });
+
+    it("keeps a very large page within what a browser can draw", async () => {
+        vi.stubGlobal("devicePixelRatio", 3);
+        const { drawn } = await draw(6000);
+        pictures[0]?.finish();
+
+        const { canvas } = await drawn;
+
+        expect(canvas.width * canvas.height).toBeLessThanOrEqual(16_777_216);
+        expect(canvas.width).toBeGreaterThan(3000);
+    });
+
+    it("stops the picture and the text of a page that is not needed any more", async () => {
+        const { drawn, drawing } = await draw(300);
+
+        drawing.abort();
+
+        await expect(drawn).rejects.toThrow("aborted");
+        expect(pdf.readings).toHaveLength(1);
+        expect(pdf.layerCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails when the worker dies", async () => {
+        const { drawn } = await draw(300);
+
+        FakeWorker.last.dispatchEvent(new Event("error"));
+
+        await expect(drawn).rejects.toMatchObject({ problem: "unavailable" });
+    });
+
+    it("gives pdf.js the values of the fields that have no drawn appearance, and no others", async () => {
+        const text = { annotationType: 20, fieldType: "Tx" };
+        const choice = { annotationType: 20, fieldType: "Ch" };
+        await draw(300, {
+            fields: [
+                { ...text, id: "sum", fieldValue: "1000 грн", hasAppearance: false },
+                { ...choice, id: "one", fieldValue: ["а"], combo: true, hasAppearance: false },
+                { ...choice, id: "many", fieldValue: ["а", "б"], combo: false, hasAppearance: false },
+                { ...text, id: "drawn", fieldValue: "є", hasAppearance: true },
+                { ...text, id: "empty", fieldValue: "", hasAppearance: false },
+                { ...choice, id: "none", fieldValue: [], hasAppearance: false },
+                { ...choice, id: "odd", fieldValue: ["а", "б"], combo: true, hasAppearance: false },
+                { annotationType: 20, fieldType: "Btn", id: "button", fieldValue: "Off", hasAppearance: false },
+                { annotationType: 1, id: "note" },
+            ],
+        });
+
+        expect(stored).toEqual({ sum: { value: "1000 грн" }, one: { value: ["а"] }, many: { value: ["а", "б"] } });
+        expect(pictures[0]?.options.annotationMode).toBe(3);
+    });
+
+    /** Where the annotations of the tests below are. */
+    const rect = [10, 10, 200, 40];
+    const filled = { id: "sum", annotationType: 20, fieldType: "Tx", fieldValue: "1000 грн", hasAppearance: false, rect };
+    const box = { id: "box", annotationType: 20, fieldType: "Btn", checkBox: true, exportValue: "Yes", hasAppearance: false, rect };
+    const radio = { id: "box", annotationType: 20, fieldType: "Btn", radioButton: true, buttonValue: "1", hasAppearance: false, rect };
+    const choice = { id: "sum", annotationType: 20, fieldType: "Ch", hasAppearance: false, rect };
+    const note = { id: "note", annotationType: 1, hasAppearance: false, rect };
+    const drawnField = [
+        [1, ["sum"]],
+        [3, [[]]],
+        [2, []],
+    ] as const;
+
+    it.each<[string, Content]>([
+        ["a value that is drawn", { fields: [filled], commands: drawnField }],
+        [
+            "an empty field and a list without a choice",
+            {
+                fields: [
+                    { ...filled, fieldValue: " " },
+                    { ...choice, fieldValue: [] },
+                ],
+            },
+        ],
+        ["a value shown on no screen by any program", { fields: [{ ...filled, annotationFlags: 32 }] }],
+        [
+            "a field without a size",
+            {
+                fields: [
+                    { ...filled, rect: [0, 0, 0, 0] },
+                    { ...filled, rect: undefined },
+                ],
+            },
+        ],
+        [
+            "a link and the window of a comment",
+            {
+                fields: [
+                    { ...note, annotationType: 2 },
+                    { ...note, annotationType: 16 },
+                ],
+            },
+        ],
+        [
+            "an empty check box and radio button",
+            {
+                fields: [
+                    { ...box, fieldValue: "Off" },
+                    { ...radio, fieldValue: null },
+                ],
+            },
+        ],
+        ["an unmarked box whose appearance the program has to make", { fields: [{ ...box, fieldValue: "Off", hasAppearance: true }] }],
+        ["a signature field without an appearance", { fields: [{ ...filled, fieldType: "Sig" }] }],
+        [
+            "a marked box",
+            {
+                fields: [{ ...box, fieldValue: "Yes" }],
+                commands: [
+                    [1, ["box"]],
+                    [7, []],
+                    [2, []],
+                ],
+            },
+        ],
+        [
+            "a comment with an empty appearance of its own",
+            {
+                fields: [{ ...note, hasAppearance: true }],
+                commands: [
+                    [1, ["note"]],
+                    [2, []],
+                ],
+            },
+        ],
+        [
+            "a font that failed on another page",
+            {
+                commonObjs: [
+                    ["f1", "broken"],
+                    ["f2", {}],
+                ],
+                commands: [
+                    [6, ["f2", 12]],
+                    [8, null],
+                ],
+            },
+        ],
+    ])("takes a page for whole: %s", async (_, content) => {
+        const { drawn } = await draw(300, content);
+        pictures[0]?.finish();
+
+        expect((await drawn).complete).toBe(true);
+        expect(pdf.readings).toHaveLength(1);
+    });
+
+    it.each<[string, Content]>([
+        ["an image that could not be decoded", { objs: [["img_1", null]] }],
+        ["a font that could not be read", { commonObjs: [["f1", "broken"]], commands: [[6, ["f1", 12]]] }],
+        ["a value that is not drawn", { fields: [filled] }],
+        [
+            "a value whose own appearance is empty",
+            {
+                fields: [{ ...filled, hasAppearance: true }],
+                commands: [
+                    [1, ["sum"]],
+                    [2, []],
+                ],
+            },
+        ],
+        ["two choices in a field of one", { fields: [{ ...choice, combo: true, fieldValue: ["а", "б"] }] }],
+        ["a marked box without its mark", { fields: [{ ...box, fieldValue: "Yes" }] }],
+        ["a chosen radio button without its mark", { fields: [{ ...radio, fieldValue: "1" }] }],
+        ["a comment without an appearance", { fields: [note] }],
+        ["the appearance of a comment that failed", { fields: [{ ...note, hasAppearance: true }] }],
+        ["the appearance of a signature field that failed", { fields: [{ ...filled, fieldType: "Sig", hasAppearance: true }] }],
+    ])("says that something is missing and shows the rest: %s", async (_, content) => {
+        const { drawn } = await draw(300, content);
+        pictures[0]?.finish();
+        await settle();
+        pictures[1]?.finish();
+
+        expect(await drawn).toMatchObject({ complete: false, hasText: true });
+        expect(pdf.readings.map((reading) => reading.stopAtErrors)).toEqual([true, false]);
+    });
+
+    it("shows what it can of a page the strict reading refuses, and does not try that again", async () => {
+        const { file, drawn } = await draw(300);
+        pictures[0]?.cancel();
+        await settle();
+        pictures[1]?.finish();
+        expect((await drawn).complete).toBe(false);
+
+        const again = file.draw(1, 600, new AbortController().signal);
+        await settle();
+        pictures[2]?.finish();
+
+        expect((await again).complete).toBe(false);
+        expect(pictures).toHaveLength(3);
+        expect(pdf.readings).toHaveLength(2);
+    });
+
+    it("fails when the tolerant reading draws nothing either", async () => {
+        const { drawn } = await draw(300);
+        pictures[0]?.cancel();
+        await settle();
+        pictures[1]?.cancel();
+
+        await expect(drawn).rejects.toThrow("cancelled");
+    });
+});

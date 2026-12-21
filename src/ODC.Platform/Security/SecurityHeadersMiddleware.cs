@@ -9,7 +9,8 @@ namespace ODC.Platform.Security;
 /// policy. API answers are never cached unless the endpoint chose otherwise (they carry personal data). The client's
 /// Web Workers (<c>/assets/workers/</c>) get a policy of their own (a dedicated worker takes the policy of its script's
 /// response): the signing worker runs the IIT library only from <c>blob:</c> URLs of the bytes it checked against their
-/// SHA-256 (review I10), so nothing it did not check can be imported there.
+/// SHA-256 (review I10), so nothing it did not check can be imported there. The worker that reads a PDF for the viewer
+/// (<c>/assets/pdf/</c>) gets a policy of its own too: it parses files people upload, so it may reach nothing at all.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
@@ -35,6 +36,19 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     public const string WorkersPath = "/assets/workers";
 
     /// <summary>
+    /// The Content-Security-Policy of the worker that reads a PDF for the viewer (pdf.js): no requests, no further scripts,
+    /// only WebAssembly, which its decoders of scanned images (JBIG2, JPEG 2000) are compiled to. The page hands it the
+    /// file and the decoders, so a PDF that took the worker over could neither send the document anywhere nor load code.
+    /// </summary>
+    public const string PdfWorkerContentSecurityPolicy =
+        "default-src 'none'; script-src 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+    /// <summary>
+    /// The folder of the PDF viewer's worker and its data (the client's build writes them there: <c>vite.config.ts</c>).
+    /// </summary>
+    public const string PdfPath = "/assets/pdf";
+
+    /// <summary>
     /// Processes the request.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
@@ -57,9 +71,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         var http = (HttpContext)state;
         var headers = http.Response.Headers;
 
-        headers.ContentSecurityPolicy = http.Request.Path.StartsWithSegments(WorkersPath, StringComparison.OrdinalIgnoreCase)
-            ? WorkerContentSecurityPolicy
-            : ContentSecurityPolicy;
+        headers.ContentSecurityPolicy = PolicyOf(http.Request.Path);
         headers.XContentTypeOptions = "nosniff";
         headers.XFrameOptions = "DENY";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
@@ -72,5 +84,20 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The policy of an address: the client's workers have their own, everything else the site's.
+    /// </summary>
+    /// <param name="path">The path of the request.</param>
+    /// <returns>The Content-Security-Policy.</returns>
+    private static string PolicyOf(PathString path)
+    {
+        if (path.StartsWithSegments(WorkersPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return WorkerContentSecurityPolicy;
+        }
+
+        return path.StartsWithSegments(PdfPath, StringComparison.OrdinalIgnoreCase) ? PdfWorkerContentSecurityPolicy : ContentSecurityPolicy;
     }
 }

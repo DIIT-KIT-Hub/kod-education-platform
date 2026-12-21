@@ -15,6 +15,30 @@
     width: min(100% - 2rem, 52rem);
 }
 
+/* The content scrolls inside, so the header and the tools of the content stay in sight. */
+.full {
+    width: min(100% - 2rem, 80rem);
+    height: calc(100dvh - 2rem);
+    max-height: none;
+    overflow: hidden;
+}
+
+.full .inner {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    height: 100%;
+}
+
+/* A file name is one long word: it takes two lines at most. */
+.full .title {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 .dialog[open] {
     animation: var(--ds-anim-scale-in);
 }
@@ -100,4 +124,20 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
     overflow-wrap: anywhere;
+}
+
+/* A phone, upright or on its side: the whole screen. */
+@media (max-width: 479.98px), (max-height: 479.98px) {
+    .full {
+        width: 100%;
+        max-width: none;
+        height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
+
+    .full .inner {
+        padding: var(--ds-space-3);
+        padding-bottom: calc(var(--ds-space-3) + env(safe-area-inset-bottom));
+    }
 }

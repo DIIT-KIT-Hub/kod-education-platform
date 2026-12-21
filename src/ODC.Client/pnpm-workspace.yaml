@@ -86,6 +86,8 @@ allowBuilds:
 # move on (pnpm audit): minimatch and cross-spawn under ESLint (development only), ws under happy-dom (tests) and
 # @microsoft/signalr (used only outside browsers, which bring their own WebSocket).
 overrides:
+  # Left out: a native canvas pdfjs-dist uses only under Node.js; the cabinet draws in the browser.
+  "pdfjs-dist>@napi-rs/canvas": "-"
   minimatch@>=7.0.0 <11.0.8: ^11.0.8
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0

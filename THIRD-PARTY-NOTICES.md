@@ -74,6 +74,14 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | react-hook-form, `@hookform/resolvers` | MIT |
 | zod | MIT |
 | lucide-react | ISC |
+| pdf.js (`pdfjs-dist`) | Apache-2.0 |
+
+pdf.js ships files of others, which the client build copies with their licenses into `assets/pdf/<version>/`: Adobe's
+character maps (`cmaps/`, BSD-3-Clause), the image decoders OpenJPEG (BSD-2-Clause) and PDFium's JBIG2 (BSD-3-Clause) in
+`wasm/`, and in `standard_fonts/` the Foxit fonts of PDFium (BSD-3-Clause) and Red Hat's **Liberation Sans** under the
+**GNU GPL version 2 with Red Hat's font exceptions** (`LICENSE_LIBERATION`). Liberation Sans stands in for Helvetica and
+Arial in a PDF that does not embed them. The four font files are unmodified, served beside the application and never built
+into its code; whoever passes a published build on passes the fonts on too, so `LICENSE_LIBERATION` must stay with them.
 
 ## Native image libraries (NetVips.Native)
 

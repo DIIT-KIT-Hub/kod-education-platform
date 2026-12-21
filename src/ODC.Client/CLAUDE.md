@@ -34,11 +34,11 @@ openapi-typescript). Update both aliases together; drop the TS 6 alias once type
 
 **No UI libraries**: every component is written by hand (the design system lives in `shared/ui` and `shared/styles`).
 Add libraries only for real infrastructure, never for trivial cases: `@tanstack/react-virtual` (headless: it measures and
-windows rows, draws nothing) is the one for long lists (`MessageList`).
+windows rows, draws nothing) is the one for long lists (`MessageList`), `pdfjs-dist` the one that reads a PDF (`shared/pdf`).
 
 ## Structure
 
-bulletproof-react, enforced by `no-restricted-imports` in `eslint.config.js`: `src/shared` (api, i18n, lib, realtime,
+bulletproof-react, enforced by `no-restricted-imports` in `eslint.config.js`: `src/shared` (api, i18n, lib, pdf, realtime,
 session, signing, styles, ui) ← `src/features/<feature>` (a feature never imports another feature) ← `src/app`
 (`router/`: the routes and guards, `layout/`, `pages/`, `providers/`: the query client).
 
@@ -181,6 +181,21 @@ there is none, `GET login/pending` (password already set → the authenticator s
   organization when it holds some of what is counted, else to the first one that does; the tab «Очікують мого підпису»
   names the others. The route's order and its numbers show only where they mean something (two signers or more, a
   sequential route).
+- **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
+  one under another) → `PdfPage` (drawn only near the window). The caller's `load` gives checked bytes: the card's
+  `readCheckedPdf` (download + SHA-256, `PdfError("changed")`), the signing window's own checked buffer. `pdfDocument.ts` is
+  the only file that knows pdf.js: it loads it lazily, reads a **copy** of the bytes (pdf.js empties its buffer) in a worker
+  it starts itself and always ends (`task.destroy()` does not end a worker given as a port), draws the page to a canvas
+  with the text layer over it, and gives pdf.js the values of form fields that have no appearance of their own
+  (`keepFormValues`: it would leave them out silently). A signer must never miss a part of a page: pdf.js skips what it
+  cannot read without an error, so the file is read with `stopAtErrors`, `isComplete` checks after each drawing that no image
+  or font failed and that every field value and annotation has its commands, and a page that lacks something is drawn from a
+  second, tolerant reading and named in the viewer's alert (`DrawnPage.complete`). Scripts, links and fields are never active; a file with scripts or
+  a dynamic form (XFA) says so. The plugin `pdfViewerFiles` of `vite.config.ts` copies the worker, character maps, fonts
+  and image decoders into `assets/pdf/<version>/` — names without a hash, since pdf.js builds the addresses itself —, which
+  the server answers with a CSP without network, so the page fetches those files for the worker (`useWorkerFetch: false`).
+  Unit tests stand in for pdf.js; `e2e/documents.spec.ts` reads a real file (`e2e/support/pdf.ts`: a script, a field
+  without an appearance, twelve pages; a damaged scan).
 - **Chats on touch screens** (`(hover: none)`): a tap on a message or its three dots opens its actions (one message at a
   time, the id in `MessageList`), Enter starts a new line. An unsent text is kept per person, organization and chat in the
   memory of the page only (`shared/lib/messageDrafts.ts`, forgotten by `forgetSignedOut`), never in the browser's storage.
@@ -533,7 +548,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
 - The specs (~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
   `smoke` (public pages, headers, every route of the administrator, the organizations' addresses), `auth` (sign-in and
   out, a wrong password, ending other sessions, activation of a new account), `documents` (a parallel route, the
-  signer's list, the download, rejection, drafts, filters, a draft without signers), `chats` (one-to-one across
+  signer's list, the download, reading the PDF on the card and in the signing window at 320–1920 px, rejection, drafts, filters, a draft without signers), `chats` (one-to-one across
   organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;

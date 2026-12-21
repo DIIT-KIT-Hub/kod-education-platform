@@ -658,7 +658,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `OrganizationMiddleware`). Strict CSP (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
   'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
-  live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). `/api`
+  live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). The client's
+  workers have policies of their own (`PolicyOf`): the signing one (`/assets/workers`) and the one that parses a PDF
+  (`/assets/pdf`: `default-src 'none'; script-src 'wasm-unsafe-eval'`, no network). `/api`
   answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
   Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
   `OrganizationMiddleware`, so its errors are translated.
@@ -1477,7 +1479,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`, `tax_number_required`,
   `tax_number_taken` (the number is bound to another account); administration: `tax_number_taken`.
-- Before signing a document the browser checks the file's SHA-256 against the registered one.
+- Before signing a document the browser checks the file's SHA-256 against the registered one. A PDF is read in the cabinet
+  (`src/ODC.Client/src/shared/pdf`, pdf.js in a worker) only from bytes that passed the same check — the signing window
+  shows the very buffer it signs —, and nothing in the file is active: no scripts, links or form fields.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES and ASiC-S stay only
   where an earlier version chose them —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the

@@ -2,9 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SigningWizardProps } from "@/shared/signing/SigningWizard";
 import { Permissions } from "@/shared/session/session";
+import { sha256 } from "@/shared/signing/formats";
 import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { file, mockApi, problem } from "@/test/server";
 import { DocumentPage } from "./DocumentPage";
 
 /** The props the signing wizard stand-in received, newest last. */
@@ -45,7 +46,19 @@ vi.mock("@/shared/signing/SigningWizard", async () => {
     };
 });
 
+/** The bytes the viewer was given, newest last (pdf.js cannot draw in a test: shared/pdf has its own). */
+const viewed: ArrayBuffer[] = [];
+
+vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
+    ...(await original<typeof import("@/shared/pdf/pdfDocument")>()),
+    openPdf: (bytes: ArrayBuffer) => {
+        viewed.push(bytes);
+        return new Promise(() => undefined);
+    },
+}));
+
 afterEach(() => {
+    viewed.length = 0;
     wizardProps.length = 0;
     wizardMounts.count = 0;
 });
@@ -180,6 +193,48 @@ async function dialog(title: string) {
 }
 
 describe("DocumentPage", () => {
+    it("shows a PDF in a window over the card after comparing its checksum with the registered one", async () => {
+        const content = "%PDF-1.7 наказ";
+        const digest = await sha256(new TextEncoder().encode(content).buffer);
+        const base = makeDocument();
+        mockDocument({ ...base, file: { ...base.file, sha256: digest } });
+        const downloads = mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", content));
+        const { user } = renderDocument();
+        await loaded();
+        expect(downloads).toHaveLength(0);
+
+        await user.click(screen.getByRole("button", { name: "Переглянути" }));
+
+        const viewer = await dialog("order.pdf");
+        await waitFor(() => expect(viewed.map((bytes) => new TextDecoder().decode(bytes))).toEqual([content]));
+        await user.click(viewer.getByRole("button", { name: "Закрити" }));
+        await waitFor(() => expect(screen.queryByRole("heading", { name: "order.pdf" })).not.toBeInTheDocument());
+    });
+
+    it("does not show a file with another checksum", async () => {
+        mockDocument(makeDocument());
+        mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", "%PDF-1.7 інший"));
+        const { user } = renderDocument();
+        await loaded();
+
+        await user.click(screen.getByRole("button", { name: "Переглянути" }));
+
+        expect(
+            await screen.findByText(/Контрольна сума файлу не збігається із зареєстрованою, тому показати його не можна/),
+        ).toBeInTheDocument();
+        expect(viewed).toEqual([]);
+    });
+
+    it("offers only the download of a file that is no PDF", async () => {
+        const base = makeDocument();
+        mockDocument({ ...base, file: { ...base.file, fileName: "order.docx", isPdf: false } });
+        renderDocument();
+        await loaded();
+
+        expect(screen.queryByRole("button", { name: "Переглянути" })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Завантажити" })).toHaveAttribute("href", "/api/v1/documents/doc-1/file");
+    });
+
     it("shows a skeleton while the document loads", async () => {
         mockApi("get", "/api/v1/documents/{id}", () => new Promise(() => undefined));
         renderDocument();
@@ -849,6 +904,7 @@ describe("DocumentPage", () => {
                 title: "Про затвердження графіка відпусток",
                 fileName: "order.pdf",
                 sha256: "ab".repeat(32),
+                isPdf: true,
             });
         });
 

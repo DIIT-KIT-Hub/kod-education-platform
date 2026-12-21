@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderPage } from "@/test/render";
 import { Dialog } from "./Dialog";
@@ -22,6 +22,29 @@ describe("Dialog", () => {
         expect(onClose).not.toHaveBeenCalled();
 
         await user.click(dialog);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes by Escape alone, not with a dialog opened from it or a file picker inside it", () => {
+        const onClose = vi.fn();
+        const onInnerClose = vi.fn();
+        renderPage(
+            <Dialog open onClose={onClose} title="Підписання">
+                <input type="file" aria-label="Файл ключа" />
+                <Dialog open onClose={onInnerClose} title="Файл" full>
+                    Текст
+                </Dialog>
+            </Dialog>,
+        );
+        /** What a browser sends for Escape in a dialog (it does not bubble) and for a file picker closed without a choice (it does). */
+        const cancel = (bubbles = false) => new Event("cancel", { bubbles, cancelable: true });
+
+        fireEvent(screen.getByRole("dialog", { name: "Файл" }), cancel());
+        expect(onInnerClose).toHaveBeenCalledTimes(1);
+        fireEvent(screen.getByLabelText("Файл ключа"), cancel(true));
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent(screen.getByRole("dialog", { name: "Підписання" }), cancel());
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 });

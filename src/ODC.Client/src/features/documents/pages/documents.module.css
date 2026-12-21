@@ -67,17 +67,28 @@
     flex-wrap: wrap;
 }
 
-.file > a {
+.file > a,
+.fileActions {
     flex: none;
     margin-inline-start: auto;
+}
+
+.fileActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
 }
 
 @media (max-width: 479.98px) {
     .fileText {
         flex-basis: 8rem;
     }
-    .file > a {
+    .file > a,
+    .fileActions {
         flex: 1 1 100%;
+    }
+    .fileActions > * {
+        flex: 1 1 auto;
     }
 }
 

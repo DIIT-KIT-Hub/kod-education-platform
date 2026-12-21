@@ -20,6 +20,8 @@ export interface DialogProps {
     readonly actions?: ReactNode;
     /** A wider dialog (forms, previews). */
     readonly wide?: boolean;
+    /** As large as the screen allows, its content filling the height (reading a file). */
+    readonly full?: boolean;
     /** A line under the title. */
     readonly description?: ReactNode;
     /** Keeps the dialog open while an action runs (Escape, the backdrop and the close button do nothing). */
@@ -32,7 +34,7 @@ export interface DialogProps {
  * @param props The props.
  * @returns The dialog.
  */
-export function Dialog({ open, onClose, title, children, actions, wide, description, locked }: DialogProps) {
+export function Dialog({ open, onClose, title, children, actions, wide, full, description, locked }: DialogProps) {
     const { t } = useLingui();
     const ref = useRef<HTMLDialogElement>(null);
     const pressedOnBackdrop = useRef(false);
@@ -67,10 +69,14 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- see above
         <dialog
             ref={ref}
-            className={[styles.dialog, wide && styles.wide].filter(Boolean).join(" ")}
+            className={[styles.dialog, wide && styles.wide, full && styles.full].filter(Boolean).join(" ")}
             onCancel={(event) => {
-                event.preventDefault();
-                close();
+                // React passes on the event of what is inside too: Escape in a dialog opened from this one, or a file picker
+                // closed without a choice.
+                if (event.target === event.currentTarget) {
+                    event.preventDefault();
+                    close();
+                }
             }}
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -17,6 +18,19 @@ internal static partial class SpaHostingExtensions
     /// </summary>
     private const string FormerBasePath = "/app";
 
+    /// <summary>
+    /// The MIME types of the client's files: the known ones and those the PDF viewer reads (<c>assets/pdf</c>: character
+    /// maps and Type 1 fonts). A file of an unknown type is not served at all.
+    /// </summary>
+    private static readonly FileExtensionContentTypeProvider ContentTypes = new()
+    {
+        Mappings =
+        {
+            [".bcmap"] = "application/octet-stream",
+            [".pfb"] = "application/octet-stream",
+        },
+    };
+
     /// <param name="app">The web application.</param>
     extension(WebApplication app)
     {
@@ -31,6 +45,7 @@ internal static partial class SpaHostingExtensions
                 app.UseStaticFiles(new StaticFileOptions
                 {
                     FileProvider = files,
+                    ContentTypeProvider = ContentTypes,
                     OnPrepareResponse = static context => SetCacheHeaders(context.Context.Response, context.Context.Request.Path),
                 });
             }

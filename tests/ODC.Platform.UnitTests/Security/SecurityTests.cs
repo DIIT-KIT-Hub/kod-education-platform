@@ -77,8 +77,30 @@ public sealed class SecurityTests
     }
 
     [Theory]
+    [InlineData("/assets/pdf/pdf.worker.min-AbC123.js")]
+    [InlineData("/ASSETS/Pdf/pdf.worker.min-AbC123.js")]
+    public async Task The_worker_that_reads_a_pdf_reaches_nothing_and_loads_no_script(string path)
+    {
+        var context = Context(path, https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(static _ => Task.CompletedTask).InvokeAsync(context);
+        await StartResponse(context);
+
+        var csp = context.Response.Headers.ContentSecurityPolicy.ToString();
+        Assert.Equal(SecurityHeadersMiddleware.PdfWorkerContentSecurityPolicy, csp);
+        Assert.Contains("default-src 'none';", csp, StringComparison.Ordinal);
+        Assert.Contains("script-src 'wasm-unsafe-eval';", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("connect-src", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'self'", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("blob:", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-eval'", csp, StringComparison.Ordinal);
+        Assert.Equal("nosniff", context.Response.Headers.XContentTypeOptions.ToString());
+    }
+
+    [Theory]
     [InlineData("/assets/index-AbC123.js")]
     [InlineData("/assets/workersx/a.js")]
+    [InlineData("/assets/pdfx/a.js")]
     [InlineData("/lib/eusign/euscp.ex.js")]
     public async Task Other_scripts_keep_the_page_policy_without_blob_scripts(string path)
     {

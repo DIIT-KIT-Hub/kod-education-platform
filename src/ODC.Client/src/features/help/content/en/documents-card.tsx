@@ -19,8 +19,9 @@ export function Content() {
             />
             <ul>
                 <li>
-                    <strong>Document file</strong> — the file name, size and type, and the <Ui>Download</Ui> button. Once there are
-                    signatures that gather in one file, “Document with all signatures” appears below it with a button of its own.
+                    <strong>Document file</strong> — the file name, size and type, the <Ui>Download</Ui> button and, for a PDF, also{" "}
+                    <Ui>View</Ui>, which opens the file right in the cabinet. Once there are signatures that gather in one file, “Document
+                    with all signatures” appears below it with a button of its own.
                 </li>
                 <li>
                     <strong>Details</strong> — registration number, unit (a link to its page if you may view the structure), author, the

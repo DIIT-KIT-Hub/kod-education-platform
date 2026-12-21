@@ -5,6 +5,7 @@ import {
     Archive,
     BadgeCheck,
     Download,
+    Eye,
     FileCheck2,
     FileText,
     MonitorSmartphone,
@@ -19,8 +20,9 @@ import { toFormData } from "@/shared/api/formData";
 import { ApiError, describeError, unwrap } from "@/shared/api/problem";
 import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
-import { saveBlob } from "@/shared/lib/download";
+import { readFileBytes, saveBlob } from "@/shared/lib/download";
 import { revealTop } from "@/shared/lib/reveal";
+import { PdfDialog } from "@/shared/pdf/PdfDialog";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -90,6 +92,8 @@ export type SigningTarget =
           readonly fileName: string;
           /** The SHA-256 the server registered for the file. */
           readonly sha256: string;
+          /** Whether the file is a PDF, which the signer may read in the window. */
+          readonly isPdf: boolean;
       };
 
 /**
@@ -206,20 +210,6 @@ class DataStepError extends Error {
 }
 
 /**
- * Downloads a document file or one of its signed versions.
- * @param url The API address.
- * @returns The bytes.
- */
-async function download(url: string): Promise<ArrayBuffer> {
-    const response = await fetch(url, { credentials: "same-origin" });
-    if (!response.ok) {
-        throw new ApiError(response.status, String(response.status), "");
-    }
-
-    return response.arrayBuffer();
-}
-
-/**
  * The signing wizard. Local files take three steps: 1) the files, 2) the signature parameters, 3) the key and the
  * signature. A document takes one, since its route fixes the parameters: the check of its file and the turn, then the
  * key; the parameters and the choice of the algorithm are folded under it. The key is read right before signing, so the
@@ -239,6 +229,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const documentMode = target.kind === "document";
     const [round, setRound] = useState(0);
     const [files, setFiles] = useState<readonly DataFile[]>([]);
+    /** Whether the signer is reading the document. */
+    const [viewing, setViewing] = useState(false);
     const [data, setData] = useState<DataState>({ kind: documentMode ? "loading" : "idle" });
     const [session, setSession] = useState<SigningSessionDto | null>(null);
     const previous = useRef<ArrayBuffer | null>(null);
@@ -478,11 +470,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
         let base: ArrayBuffer | null = null;
         if (fresh.baseSignatureId) {
-            const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`)).catch(
-                () => {
-                    throw new DataStepError(t`Не вдалося завантажити останню підписану версію документа.`, false);
-                },
-            );
+            const buffer = await readFileBytes(
+                apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`),
+            ).catch(() => {
+                throw new DataStepError(t`Не вдалося завантажити останню підписану версію документа.`, false);
+            });
             if ((await sha256(buffer)) !== (fresh.baseSha256 ?? "").toLowerCase()) {
                 throw new DataStepError(
                     t`Останню підписану версію змінено після підписання: її контрольна сума не збігається із зареєстрованою, тому підписати її не можна. Повідомте адміністратора.`,
@@ -512,7 +504,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         try {
             if (files.length === 0) {
                 setData({ kind: "loading" });
-                const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/file`)).catch(() => {
+                const buffer = await readFileBytes(apiUrl(`/api/v1/documents/${target.documentId}/file`)).catch(() => {
                     throw new DataStepError(t`Не вдалося завантажити файл документа.`, false);
                 });
                 if (buffer.byteLength > maxDataBytes) {
@@ -939,83 +931,112 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         );
     }
 
-    const dataStep = documentMode ? (
-        <div className={layout.stack}>
-            <ul className={styles.files}>
-                <li className={styles.file}>
-                    <span className={styles.fileIcon}>
-                        <Icon icon={FileText} />
-                    </span>
-                    <span className={styles.fileName}>{target.kind === "document" ? target.fileName : ""}</span>
-                </li>
-            </ul>
-            <div className={layout.stackSm} aria-live="polite">
-                {data.kind === "loading" && (
-                    <>
-                        <p className={styles.fact}>{t`Перевіряємо, що файл не змінювався після реєстрації.`}</p>
-                        <Progress />
-                    </>
-                )}
-                {data.kind === "error" && <Alert tone="danger">{data.message}</Alert>}
-                {data.kind === "waiting" && (
-                    <>
-                        <Alert tone="outline" title={t`Зачекайте своєї черги`}>
-                            {data.detail}
-                        </Alert>
-                        <Progress />
-                    </>
-                )}
-                {data.kind === "failed" && (
-                    <div className={layout.row}>
-                        <Button variant="secondary" icon={RefreshCw} onClick={() => void openDocument()}>
-                            {t`Спробувати ще раз`}
-                        </Button>
-                    </div>
-                )}
-                {data.kind === "ready" && (
-                    <>
-                        <p className={styles.fact}>
-                            <Icon icon={BadgeCheck} size="sm" />
-                            <span>{t`Цілісність підтверджено`}</span>
-                        </p>
-                        {data.signatures !== null && (
-                            <p className={styles.fact}>
-                                <Icon icon={Signature} size="sm" />
-                                <span>{t`Ваш підпис буде додано до наявних: ${data.signatures}`}</span>
-                            </p>
+    const dataStep =
+        target.kind === "document" ? (
+            <div className={layout.stack}>
+                <ul className={styles.files}>
+                    <li className={styles.file}>
+                        <span className={styles.fileIcon}>
+                            <Icon icon={FileText} />
+                        </span>
+                        <span className={styles.fileName}>{target.fileName}</span>
+                        {target.isPdf && (
+                            <Button
+                                className={styles.view}
+                                variant="secondary"
+                                size="sm"
+                                icon={Eye}
+                                disabled={!files[0]?.buffer}
+                                onClick={() => setViewing(true)}
+                            >
+                                {t`Переглянути`}
+                            </Button>
                         )}
-                    </>
+                    </li>
+                </ul>
+                {target.isPdf && (
+                    <PdfDialog
+                        open={viewing}
+                        onClose={() => setViewing(false)}
+                        fileName={target.fileName}
+                        downloadUrl={apiUrl(`/api/v1/documents/${target.documentId}/file`)}
+                        // The very bytes whose checksum was compared and which the key will sign.
+                        load={() => Promise.resolve(files[0]?.buffer ?? new ArrayBuffer(0))}
+                    />
+                )}
+                <div className={layout.stackSm} aria-live="polite">
+                    {data.kind === "loading" && (
+                        <>
+                            <p className={styles.fact}>{t`Перевіряємо, що файл не змінювався після реєстрації.`}</p>
+                            <Progress />
+                        </>
+                    )}
+                    {data.kind === "error" && <Alert tone="danger">{data.message}</Alert>}
+                    {data.kind === "waiting" && (
+                        <>
+                            <Alert tone="outline" title={t`Зачекайте своєї черги`}>
+                                {data.detail}
+                            </Alert>
+                            <Progress />
+                        </>
+                    )}
+                    {data.kind === "failed" && (
+                        <div className={layout.row}>
+                            <Button variant="secondary" icon={RefreshCw} onClick={() => void openDocument()}>
+                                {t`Спробувати ще раз`}
+                            </Button>
+                        </div>
+                    )}
+                    {data.kind === "ready" && (
+                        <>
+                            <p className={styles.fact}>
+                                <Icon icon={BadgeCheck} size="sm" />
+                                <span>{t`Цілісність підтверджено`}</span>
+                            </p>
+                            {data.signatures !== null && (
+                                <p className={styles.fact}>
+                                    <Icon icon={Signature} size="sm" />
+                                    <span>{t`Ваш підпис буде додано до наявних: ${data.signatures}`}</span>
+                                </p>
+                            )}
+                        </>
+                    )}
+                </div>
+            </div>
+        ) : (
+            <div className={layout.stack}>
+                <FileDrop
+                    icon={FileText}
+                    multiple
+                    compact={files.length > 0}
+                    title={files.length > 0 ? t`Додати ще файли` : t`Перетягніть файли або натисніть, щоб обрати`}
+                    hint={t`До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF.`}
+                    onFiles={addFiles}
+                />
+                {files.length > 0 && (
+                    <ul className={styles.files}>
+                        {files.map(({ name, size }) => (
+                            <li key={name} className={styles.file}>
+                                <span className={styles.fileIcon}>
+                                    <Icon icon={FileText} />
+                                </span>
+                                <span className={styles.fileName}>{name}</span>
+                                <span className={styles.fileSize}>{formatFileSize(size)}</span>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    icon={X}
+                                    iconOnly
+                                    onClick={(event) => removeFile(name, event.currentTarget)}
+                                >
+                                    {t`Прибрати ${name}`}
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </div>
-        </div>
-    ) : (
-        <div className={layout.stack}>
-            <FileDrop
-                icon={FileText}
-                multiple
-                compact={files.length > 0}
-                title={files.length > 0 ? t`Додати ще файли` : t`Перетягніть файли або натисніть, щоб обрати`}
-                hint={t`До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF.`}
-                onFiles={addFiles}
-            />
-            {files.length > 0 && (
-                <ul className={styles.files}>
-                    {files.map(({ name, size }) => (
-                        <li key={name} className={styles.file}>
-                            <span className={styles.fileIcon}>
-                                <Icon icon={FileText} />
-                            </span>
-                            <span className={styles.fileName}>{name}</span>
-                            <span className={styles.fileSize}>{formatFileSize(size)}</span>
-                            <Button variant="ghost" size="sm" icon={X} iconOnly onClick={(event) => removeFile(name, event.currentTarget)}>
-                                {t`Прибрати ${name}`}
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </div>
-    );
+        );
 
     const parametersStep = (
         <div className={layout.stack}>

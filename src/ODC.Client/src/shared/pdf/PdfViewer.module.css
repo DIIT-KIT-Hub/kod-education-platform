@@ -1,0 +1,145 @@
+/* The tools on top, the pages in the rest of the window. */
+.viewer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    min-height: 0;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-5);
+}
+
+.group {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-1);
+}
+
+.number {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.input {
+    width: 3.5rem;
+    padding-inline: var(--ds-space-2);
+    text-align: center;
+}
+
+/* As wide as "400%", so the buttons stay where they are. */
+.zoom {
+    min-width: 3rem;
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.download {
+    margin-inline-start: auto;
+}
+
+/* The pages scroll here; offsetTop of a page counts from it. The gutter keeps the width while the scrollbar comes. */
+.stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    padding: var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-3);
+}
+
+/* As wide as its widest page, so a page larger than the window scrolls from edge to edge. */
+.pages {
+    display: grid;
+    justify-items: center;
+    gap: var(--ds-space-4);
+    width: max-content;
+    min-width: 100%;
+}
+
+/* A sheet of paper: white in both themes, since the file decides its own colours. */
+.page {
+    position: relative;
+    background: #fff;
+    color: #000;
+    box-shadow: var(--ds-shadow-md);
+    outline: 1px solid var(--ds-color-border-strong);
+}
+
+.canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.failed {
+    padding: var(--ds-space-4);
+}
+
+/*
+ * The text over the picture: the rules pdf.js expects of its text layer (web/pdf_viewer.css of the package). The spans are
+ * placed and stretched by it to lie over the drawn letters.
+ */
+.text {
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    text-align: initial;
+    line-height: 1;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+}
+
+.text span,
+.text br {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+}
+
+.text span {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+/* The marked text shows the letters of the picture under it. */
+.text ::selection {
+    background: rgb(0 100 255 / 0.3);
+    color: transparent;
+}
+
+/* A phone: the tools in two rows, more of its width for the page. */
+@media (max-width: 480px) {
+    .toolbar {
+        column-gap: var(--ds-space-2);
+    }
+
+    .stage {
+        padding: var(--ds-space-2);
+    }
+}

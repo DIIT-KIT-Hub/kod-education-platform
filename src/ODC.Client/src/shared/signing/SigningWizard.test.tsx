@@ -26,6 +26,17 @@ vi.mock("@/shared/signing/client", async (original) => ({
     SigningClient: (await import("@/test/signing")).FakeSigningClient,
 }));
 
+/** The bytes the viewer was given, newest last (pdf.js cannot draw in a test: shared/pdf has its own). */
+const viewed: ArrayBuffer[] = [];
+
+vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
+    ...(await original<typeof import("@/shared/pdf/pdfDocument")>()),
+    openPdf: (bytes: ArrayBuffer) => {
+        viewed.push(bytes);
+        return new Promise(() => undefined);
+    },
+}));
+
 /** The content of the stored document. */
 const documentText = "%PDF-1.7 наказ";
 
@@ -63,7 +74,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
  * @returns The target.
  */
 async function documentTarget(documentId = "d1"): Promise<SigningTarget> {
-    return { kind: "document", documentId, title: "Наказ № 5", fileName: "order.pdf", sha256: await hashOf(documentText) };
+    return { kind: "document", documentId, title: "Наказ № 5", fileName: "order.pdf", sha256: await hashOf(documentText), isPdf: true };
 }
 
 /**
@@ -327,6 +338,45 @@ describe("SigningWizard", () => {
         beforeEach(() => {
             // The number of the signer is bound already unless a test says otherwise.
             mockApi("post", "/api/v1/signing/tax-number/challenge", { confirmed: true, challenge: null, data: null, expiresAt: null });
+            viewed.length = 0;
+        });
+
+        it("lets the signer read the checked file, without another download, also while someone else signs", async () => {
+            const { opened, open } = gate();
+            const downloads = mockApi("get", "/api/v1/documents/{id}/file", async () => {
+                await opened;
+                return file("order.pdf", documentText);
+            });
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
+                problem(409, "signing_turn", "Зараз підписує інший підписант."),
+            );
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+            // Nothing to read before the checksum was compared.
+            expect(screen.getByRole("button", { name: "Переглянути" })).toBeDisabled();
+
+            open();
+            await waitFor(() => expect(screen.getByRole("button", { name: "Переглянути" })).toBeEnabled());
+            await user.click(screen.getByRole("button", { name: "Переглянути" }));
+
+            const window = within((await screen.findByRole("heading", { name: "order.pdf" })).closest("dialog") as HTMLElement);
+            await waitFor(() => expect(viewed.map((bytes) => new TextDecoder().decode(bytes))).toEqual([documentText]));
+            expect(window.getByRole("link", { name: "Завантажити" })).toHaveAttribute("href", "/api/v1/documents/d1/file");
+            expect(downloads).toHaveLength(1);
+            await user.click(window.getByRole("button", { name: "Закрити" }));
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "order.pdf" })).not.toBeInTheDocument());
+        });
+
+        it("shows nothing of a file with another checksum, and has no viewer for a file that is no PDF", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", "%PDF-1.7 інший"));
+            const target = await documentTarget();
+            const view = renderPage(<Host target={target} />);
+            expect(await screen.findByText(/Контрольна сума файлу не збігається/)).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Переглянути" })).toBeDisabled();
+            view.unmount();
+
+            renderPage(<Host target={{ ...target, isPdf: false } as SigningTarget} />);
+            expect(await screen.findByText(/Контрольна сума файлу не збігається/)).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Переглянути" })).not.toBeInTheDocument();
         });
 
         it("binds the РНОКПП with the read key before the first signature, then signs (review R2-V01)", async () => {

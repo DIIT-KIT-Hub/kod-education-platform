@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { damagedPdf, readingField, readingPages, readingPdf } from "./support/pdf";
 import { expectPlace, placeOf } from "./support/places";
 
 /**
@@ -74,12 +75,12 @@ async function fullNameOf(page: Page, email: string): Promise<string> {
 /**
  * Fills the editor form of a new document and saves it.
  * @param page The signed-in page of the author.
- * @param details The title, the signers' e-mail addresses (in route order) and whether to send it to signing.
+ * @param details The title, the signers' e-mail addresses (in route order), whether to send it to signing and the file.
  * @returns The names of the signers in route order.
  */
 async function createDocument(
     page: Page,
-    details: { title: string; signers: readonly string[]; submit: boolean; parallel?: boolean },
+    details: { title: string; signers: readonly string[]; submit: boolean; parallel?: boolean; content?: Buffer },
 ): Promise<string[]> {
     await page.goto("/documents/new");
     await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
@@ -87,7 +88,7 @@ async function createDocument(
     await page.locator('input[type="file"]').setInputFiles({
         name: `${details.title}.pdf`,
         mimeType: "application/pdf",
-        buffer: smallPdf(details.title),
+        buffer: details.content ?? smallPdf(details.title),
     });
     await expect(page.getByText(`${details.title}.pdf`).first()).toBeVisible();
     await page.getByLabel(/^Назва/).fill(details.title);
@@ -119,11 +120,74 @@ async function createDocument(
 }
 
 /**
+ * Reads the PDF of {@link readingPdf} in the open viewer: what is drawn, the pages, the zoom, by mouse and keyboard.
+ * @param page The page.
+ * @param name The name of the file.
+ * @param mark The text on every page of the file.
+ */
+async function readInViewer(page: Page, name: string, mark: string): Promise<void> {
+    const viewer = page.getByRole("dialog", { name });
+    const pages = viewer.getByRole("region", { name: `Сторінки файлу ${name}` });
+    const number = viewer.getByRole("textbox", { name: "Номер сторінки" });
+    const first = viewer.getByRole("group", { name: `Сторінка 1 з ${readingPages}`, exact: true });
+    await expect(first.getByText(`Page 1 of ${readingPages}`)).toBeVisible();
+    await expect(first.getByText(mark)).toBeVisible();
+    // The script of the file does not run (an alert would fail the test), and the person is told that there is one.
+    await expect(viewer.getByText("У файлі є сценарії. Кабінет їх не виконує", { exact: false })).toBeVisible();
+
+    // The value of the field that has no appearance of its own is drawn: there is ink where the field is.
+    const ink = await first.locator("canvas").evaluate((canvas: HTMLCanvasElement, field) => {
+        const scale = canvas.width / field.pageWidth;
+        const context = canvas.getContext("2d");
+        if (!context) {
+            return 0;
+        }
+
+        const { data } = context.getImageData(
+            Math.round(field.left * scale),
+            Math.round(field.top * scale),
+            Math.round(field.width * scale),
+            Math.round(field.height * scale),
+        );
+        return data.reduce((dark, value, index) => (index % 4 === 0 && value < 100 ? dark + 1 : dark), 0);
+    }, readingField);
+    expect(ink).toBeGreaterThan(100);
+    await expect(viewer.getByRole("alert")).toBeHidden();
+
+    // The keyboard starts on the pages and scrolls them.
+    await expect(pages).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(number).toHaveValue(String(readingPages));
+    const last = viewer.getByRole("group", { name: `Сторінка ${readingPages} з ${readingPages}` });
+    await expect(last.getByText(`Page ${readingPages} of ${readingPages}`)).toBeVisible();
+    // The pages far from the window hold no picture.
+    await expect(first.locator("canvas")).toHaveCount(0);
+
+    await viewer.getByRole("button", { name: "Попередня сторінка" }).click();
+    await expect(number).toHaveValue(String(readingPages - 1));
+    await number.fill("5");
+    await number.press("Enter");
+    await expect(
+        viewer.getByRole("group", { name: `Сторінка 5 з ${readingPages}` }).getByText(`Page 5 of ${readingPages}`),
+    ).toBeInViewport();
+
+    const width = async () => (await viewer.getByRole("group", { name: `Сторінка 5 з ${readingPages}` }).boundingBox())?.width ?? 0;
+    const fitted = await width();
+    await viewer.getByRole("button", { name: "Збільшити" }).click();
+    await expect(viewer.getByText("125%")).toBeVisible();
+    await expect.poll(async () => (await width()) / fitted).toBeCloseTo(1.25, 1);
+    await expect(number).toHaveValue("5");
+    await viewer.getByRole("button", { name: "Зменшити" }).click();
+}
+
+/**
  * The documents of the people of the demo organization: the whole life of one document through the pages, then drafts.
  */
 test.describe.serial("documents", () => {
     const suffix = randomBytes(3).toString("hex");
     const title = `E2E Наказ ${suffix}`;
+    const mark = `Order ${suffix}`;
+    const content = readingPdf(mark);
     let cardUrl = "";
 
     test("the clerk creates a document, sends it to signing and sees the route", async ({ page, problems }) => {
@@ -134,6 +198,7 @@ test.describe.serial("documents", () => {
             signers: [accounts.director, accounts.headFin],
             submit: true,
             parallel: true,
+            content,
         });
         cardUrl = await placeOf(page);
 
@@ -175,7 +240,7 @@ test.describe.serial("documents", () => {
         expect(download.suggestedFilename()).toBe(`${title}.pdf`);
         const path = await download.path();
         const { statSync } = await import("node:fs");
-        expect(statSync(path).size).toBe(smallPdf(title).length);
+        expect(statSync(path).size).toBe(content.length);
 
         // The signing window is one step: the integrity of the file, the key, and folded the signature the author chose for
         // the route (no format to choose, only the «Алгоритм підпису»); no key is available, so it is closed.
@@ -194,6 +259,98 @@ test.describe.serial("documents", () => {
         await dialog.getByRole("button", { name: "Закрити" }).first().click();
         await expect(dialog).toBeHidden();
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
+    });
+
+    test("the director reads the PDF in the cabinet, on the card and in the signing window", async ({ page, problems }) => {
+        void problems;
+        const alerts: string[] = [];
+        page.on("dialog", (alert) => {
+            alerts.push(alert.message());
+            void alert.dismiss();
+        });
+        await signInPage(page, accounts.director);
+        await page.goto(cardUrl);
+        const worker = page.waitForResponse((response) => response.url().endsWith("/pdf.worker.min.js"));
+        await page.getByRole("button", { name: "Переглянути" }).click();
+        await readInViewer(page, `${title}.pdf`, mark);
+        // The code that parses the file reaches nothing: its own policy, set by the server.
+        expect((await worker).headers()["content-security-policy"]).toContain("default-src 'none'");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog", { name: `${title}.pdf` })).toBeHidden();
+        await expect(page.getByRole("button", { name: "Переглянути" })).toBeFocused();
+
+        // The signing window shows the bytes it checked, without another download.
+        await page.getByRole("button", { name: "Підписати" }).click();
+        const signing = page.getByRole("dialog", { name: "Підписання документа" });
+        await expect(signing.getByText("Цілісність підтверджено")).toBeVisible();
+        const downloads: string[] = [];
+        page.on("request", (request) => {
+            if (request.url().endsWith("/file")) {
+                downloads.push(request.url());
+            }
+        });
+        await signing.getByRole("button", { name: "Переглянути" }).click();
+        await readInViewer(page, `${title}.pdf`, mark);
+        expect(downloads).toEqual([]);
+        // Escape closes the file only: the signing window and its turn stay.
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog", { name: `${title}.pdf` })).toBeHidden();
+        await expect(signing).toBeVisible();
+        expect(alerts).toEqual([]);
+    });
+
+    test("the viewer fits every screen from 320 to 1920 pixels", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.director);
+        for (const [width, height] of [
+            [320, 640],
+            [768, 1024],
+            [1366, 650],
+            [1920, 1080],
+        ] as const) {
+            await test.step(`${width} × ${height}`, async () => {
+                await page.setViewportSize({ width, height });
+                await page.goto(cardUrl);
+                await page.getByRole("button", { name: "Переглянути" }).click();
+                const viewer = page.getByRole("dialog", { name: `${title}.pdf` });
+                await expect(viewer.getByText(`Page 1 of ${readingPages}`)).toBeVisible();
+
+                // Everything is inside the window, and at 100 % the page needs no sideways scrolling.
+                for (const name of ["Попередня сторінка", "Наступна сторінка", "Зменшити", "Збільшити", "Закрити"]) {
+                    await expect(viewer.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+                }
+
+                await expect(viewer.getByRole("link", { name: "Завантажити" })).toBeInViewport({ ratio: 1 });
+                const pages = viewer.getByRole("region", { name: /^Сторінки файлу/ });
+                await expect(pages).toBeInViewport({ ratio: 0.99 });
+                const [overflow, room] = await pages.evaluate((element) => [
+                    element.scrollWidth - element.clientWidth,
+                    element.clientHeight,
+                ]);
+                expect(overflow).toBeLessThanOrEqual(0);
+                expect(room).toBeGreaterThan(height / 3);
+                const aside = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                expect(aside).toBeLessThanOrEqual(0);
+            });
+        }
+    });
+
+    test("the viewer says which page of a damaged file it does not show whole", async ({ page, problems }) => {
+        void problems;
+        const damaged = `E2E Скан ${suffix}`;
+        await signInPage(page, accounts.clerk);
+        await createDocument(page, { title: damaged, signers: [accounts.director], submit: false, parallel: false, content: damagedPdf() });
+        await page.getByRole("button", { name: "Переглянути" }).click();
+        const viewer = page.getByRole("dialog", { name: `${damaged}.pdf` });
+        await expect(viewer.getByText("Whole page")).toBeVisible();
+
+        // The scan is missing, the text beside it is there, and nobody takes the page for a whole one.
+        await viewer.getByRole("button", { name: "Наступна сторінка" }).click();
+        await expect(viewer.getByRole("alert")).toContainText("Сторінки: 2. Перед підписанням завантажте файл");
+        await expect(viewer.getByText("Beside the scan")).toBeVisible();
+        await viewer.getByRole("button", { name: "Наступна сторінка" }).click();
+        await expect(viewer.getByText("Last page")).toBeVisible();
+        await expect(viewer.getByRole("alert")).toContainText("Сторінки: 2.");
     });
 
     test("the head of finance rejects it with a reason and the clerk sees it", async ({ page, pageAs, problems }) => {

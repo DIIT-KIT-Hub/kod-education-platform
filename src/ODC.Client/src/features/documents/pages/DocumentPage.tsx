@@ -10,6 +10,7 @@ import {
     Ban,
     Check,
     Download,
+    Eye,
     FileText,
     FileX,
     Hourglass,
@@ -41,6 +42,8 @@ import {
 } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
+import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
+import { PdfDialog } from "@/shared/pdf/PdfDialog";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
@@ -130,6 +133,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const user = useCurrentUser();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const [reading, setReading] = useState(false);
     const [signing, setSigning] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
     const [signingRound, setSigningRound] = useState(0);
@@ -140,6 +144,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     // The same at once: a second click may come before the buttons are drawn as disabled.
     const underWay = useRef(false);
     const actions = document.actions;
+    const fileUrl = apiUrl(`/api/v1/documents/${document.id}/file`);
     const number = document.registrationNumber;
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const parallel = document.signingMode === "Parallel";
@@ -404,16 +409,24 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                     {formatFileSize(document.file.size)} · {fileKind(document.file.fileName)}
                                 </span>
                             </span>
-                            <ButtonLink
-                                href={apiUrl(`/api/v1/documents/${document.id}/file`)}
-                                download=""
-                                variant="secondary"
-                                size="sm"
-                                icon={Download}
-                            >
-                                {t`Завантажити`}
-                            </ButtonLink>
+                            <span className={styles.fileActions}>
+                                {document.file.isPdf && (
+                                    <Button variant="secondary" size="sm" icon={Eye} onClick={() => setReading(true)}>
+                                        {t`Переглянути`}
+                                    </Button>
+                                )}
+                                <ButtonLink href={fileUrl} download="" variant="secondary" size="sm" icon={Download}>
+                                    {t`Завантажити`}
+                                </ButtonLink>
+                            </span>
                         </div>
+                        <PdfDialog
+                            open={reading}
+                            onClose={() => setReading(false)}
+                            fileName={document.file.fileName}
+                            downloadUrl={fileUrl}
+                            load={(signal) => readCheckedPdf(fileUrl, document.file.sha256, signal)}
+                        />
                         {document.combinedSignatureId ? (
                             <div className={[styles.file, styles.signed].join(" ")}>
                                 <span className={styles.fileIcon}>
@@ -657,6 +670,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             title: document.title,
                             fileName: document.file.fileName,
                             sha256: document.file.sha256,
+                            isPdf: document.file.isPdf,
                         }}
                         onSigned={() => {
                             setSigned(true);

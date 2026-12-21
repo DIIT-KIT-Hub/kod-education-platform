@@ -33,14 +33,36 @@ export function fileNameOf(header: string | null): string | null {
  * @returns The name the file was saved under.
  */
 export async function downloadFile(url: string, fallbackName: string): Promise<string> {
-    const response = await fetch(url, { credentials: "same-origin" });
+    const response = await fetchFile(url);
+    return saveAnswer(await response.blob(), response, fallbackName);
+}
+
+/**
+ * Reads a file of the API into memory: to check it, to show it or to sign it. Fails with an {@link ApiError} when the
+ * server refuses.
+ * @param url The API address (same origin; the sign-in cookies go along).
+ * @param signal Stops the download.
+ * @returns The bytes.
+ */
+export async function readFileBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+    return (await fetchFile(url, signal)).arrayBuffer();
+}
+
+/**
+ * Asks the API for a file.
+ * @param url The API address.
+ * @param signal Stops the download.
+ * @returns The successful answer.
+ */
+async function fetchFile(url: string, signal?: AbortSignal): Promise<Response> {
+    const response = await fetch(url, { credentials: "same-origin", signal: signal ?? null });
     reportEndedSignIn(response, new URL(url, window.location.href).pathname);
     if (!response.ok) {
         const body: unknown = await response.json().catch(() => undefined);
         await unwrap(Promise.resolve({ error: body, response }));
     }
 
-    return saveAnswer(await response.blob(), response, fallbackName);
+    return response;
 }
 
 /**
