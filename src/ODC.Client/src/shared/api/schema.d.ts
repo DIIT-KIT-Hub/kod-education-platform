@@ -4663,6 +4663,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/saved-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedRouteDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavedRouteRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavedRouteRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard": {
         parameters: {
             query?: never;
@@ -7863,6 +7979,60 @@ export interface components {
             /** @description The name. */
             name: string;
         };
+        /** @description A saved signing route. */
+        SavedRouteDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /** @description Whether every author of the organization uses it. */
+            isShared: boolean;
+            /** @description The signing order. */
+            signingMode: components["schemas"]["SigningMode"];
+            signature: null | components["schemas"]["SignatureProfileDto"];
+            /** @description The people in signing order. */
+            signers: components["schemas"]["SavedRouteSignerDto"][];
+            /** @description Whether the user may change, share and delete it. */
+            canEdit: boolean;
+        };
+        /** @description Body of `POST /api/v1/saved-routes` and `PUT /api/v1/saved-routes/{id}`. */
+        SavedRouteRequestDto: {
+            /** @description The name. */
+            name: string;
+            /** @description Whether every author of the organization uses it (needs `documents.manage`). */
+            isShared: boolean;
+            signingMode: null | components["schemas"]["SigningMode"];
+            signatureFormat: null | components["schemas"]["SignatureFormat"];
+            signaturePackaging: null | components["schemas"]["SignaturePackaging"];
+            /** @description The signature level (none: the default of the format). */
+            signatureLevel: null | string;
+            /** @description The signers in signing order. */
+            signerIds: string[];
+        };
+        /** @description A person of a saved route as they are now. */
+        SavedRouteSignerDto: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            id: string;
+            /** @description The full name, or null for a person nothing is known of here any more. */
+            fullName: null | string;
+            /** @description The e-mail address of a person who works here, else null. */
+            email: null | string;
+            /** @description The primary position; for a person of another organization, that organization. */
+            position: null | string;
+            /**
+             * Format: uuid
+             * @description The profile photo, if uploaded.
+             */
+            photoId: null | string;
+            /** @description Whether a document may name them now: a blocked person or one who left may not. */
+            canSign: boolean;
+        };
         /** @description Multipart form of `POST /api/v1/chats/{id}/messages`. */
         SendChatMessageFormDto: {
             /**
@@ -8055,7 +8225,10 @@ export interface components {
          * @enum {unknown}
          */
         SignerStatus: "Pending" | "Signed" | "Rejected";
-        /** @enum {unknown} */
+        /**
+         * @description Order in which signers are asked to sign.
+         * @enum {unknown}
+         */
         SigningMode: "Parallel" | "Sequential";
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {
@@ -9071,6 +9244,9 @@ export type RoleDetailsDto = components['schemas']['RoleDetailsDto'];
 export type RoleFormDto = components['schemas']['RoleFormDto'];
 export type RoleListItemDto = components['schemas']['RoleListItemDto'];
 export type RoleOptionDto = components['schemas']['RoleOptionDto'];
+export type SavedRouteDto = components['schemas']['SavedRouteDto'];
+export type SavedRouteRequestDto = components['schemas']['SavedRouteRequestDto'];
+export type SavedRouteSignerDto = components['schemas']['SavedRouteSignerDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
 export type SignatureCheck = components['schemas']['SignatureCheck'];

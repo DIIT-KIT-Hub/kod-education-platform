@@ -38,6 +38,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("AccountActivation", "Активація облікового запису"),
         ("Dashboard", "Головна"),
         ("Documents", "Документи"),
+        ("SavedRoutes", "Збережені маршрути"),
         ("Signing", "Підпис"),
         ("News", "Новини"),
         ("NewsDiscussion", "Обговорення новин"),

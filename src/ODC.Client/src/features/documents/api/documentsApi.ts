@@ -4,6 +4,7 @@ import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentKind, DocumentScope, DocumentStatus, SignatureProfileDto, SigningMode } from "@/shared/api/schema";
+import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 
 /**
  * The filters, sorting and paging of the document registry (from the address).
@@ -120,6 +121,62 @@ export function signerSearchQuery(term: string) {
         staleTime: 60_000,
     });
 }
+
+/**
+ * The saved routes the user may start a document from: their own first, then the organization's, each by name.
+ */
+export const savedRoutesQuery = queryOptions({
+    queryKey: ["saved-routes"],
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/saved-routes", { signal })),
+    staleTime: 60_000,
+});
+
+/**
+ * Reads the saved routes again after a change of one.
+ * @param queryClient The query cache.
+ * @returns Settles once the list is fresh.
+ */
+export async function refreshSavedRoutes(queryClient: QueryClient): Promise<void> {
+    await queryClient.invalidateQueries({ queryKey: savedRoutesQuery.queryKey });
+}
+
+/**
+ * A saved route as its form holds it.
+ */
+export interface SavedRouteForm extends RouteDraft {
+    /** The name. */
+    readonly name: string;
+    /** Whether everybody in the organization who creates documents sees it. */
+    readonly isShared: boolean;
+}
+
+/**
+ * The body of a new or changed saved route.
+ * @param form The form.
+ * @returns The body.
+ */
+function savedRouteBody(form: SavedRouteForm) {
+    return {
+        name: form.name,
+        isShared: form.isShared,
+        signingMode: form.mode,
+        signatureFormat: form.signature?.format ?? null,
+        signaturePackaging: form.signature?.packaging ?? null,
+        signatureLevel: form.signature?.level ?? null,
+        signerIds: form.signers.map((signer) => signer.id),
+    };
+}
+
+/**
+ * The changes of saved routes.
+ */
+export const savedRoutesApi = {
+    create: async (form: SavedRouteForm): Promise<string> =>
+        (await unwrap(api.POST("/api/v1/saved-routes", { body: savedRouteBody(form) }))).id,
+    update: (id: string, form: SavedRouteForm) =>
+        unwrap(api.PUT("/api/v1/saved-routes/{id}", { params: { path: { id } }, body: savedRouteBody(form) })),
+    remove: (id: string) => unwrap(api.DELETE("/api/v1/saved-routes/{id}", { params: { path: { id } } })),
+};
 
 /**
  * The fields of a new or changed document.

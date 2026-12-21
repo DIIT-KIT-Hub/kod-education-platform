@@ -83,14 +83,14 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
-    /// Checks the signers of a route: active members of the organization (with a position here) or people of other
-    /// organizations who sign documents in their own (their profiles are copied here, see
-    /// <see cref="ExternalParticipants"/>).
+    /// Finds who among the given people a route may name now: active members of the organization (with a position here)
+    /// and people of other organizations who sign documents in their own (see <see cref="ExternalParticipants"/>;
+    /// nobody is admitted by asking).
     /// </summary>
-    /// <param name="signerIds">The signers (distinct).</param>
+    /// <param name="signerIds">The people (distinct).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>An error, or <see langword="null"/> when every signer may sign.</returns>
-    public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
+    /// <returns>Those a route may name.</returns>
+    public async Task<IReadOnlySet<Guid>> GetPossibleSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signerIds);
 
@@ -99,7 +99,19 @@ internal sealed class DocumentService(
         var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
         var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
-        return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Деяких підписантів заблоковано або вже немає в кабінеті. Приберіть їх із маршруту."));
+        return members.Concat(eligible).ToHashSet();
+    }
+
+    /// <summary>
+    /// Checks the signers of a route (<see cref="GetPossibleSignersAsync"/>).
+    /// </summary>
+    /// <param name="signerIds">The signers (distinct).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An error, or <see langword="null"/> when every signer may sign.</returns>
+    public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
+    {
+        var possible = await GetPossibleSignersAsync(signerIds, cancellationToken);
+        return possible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Деяких підписантів заблоковано або вже немає в кабінеті. Приберіть їх із маршруту."));
     }
 
     /// <summary>

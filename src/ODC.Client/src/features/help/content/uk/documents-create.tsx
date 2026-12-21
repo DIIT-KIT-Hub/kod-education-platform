@@ -49,7 +49,8 @@ export function Content() {
             </ul>
             <h2>Маршрут підписання</h2>
             <p>
-                Додайте підписантів — див. «<Ref to="documents-route">Маршрут підписання</Ref>».
+                Додайте підписантів — див. «<Ref to="documents-route">Маршрут підписання</Ref>» — або оберіть{" "}
+                <Ref to="documents-saved-routes">збережений маршрут</Ref>.
             </p>
             <h2>Збереження</h2>
             <ul>

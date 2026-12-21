@@ -389,6 +389,68 @@ test.describe.serial("documents", () => {
         ).toBeVisible();
     });
 
+    test("a route is saved from a document, chosen in another one, undone, changed and deleted", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.clerk);
+        const route = `E2E Маршрут ${suffix}`;
+        await page.goto("/documents/new");
+        const names: string[] = [];
+        for (const email of [accounts.director, accounts.engineer]) {
+            const name = await fullNameOf(page, email);
+            names.push(name);
+            await page.getByPlaceholder("Прізвище, ім'я або електронна пошта").fill(email);
+            await page.getByRole("button", { name: new RegExp(name) }).click();
+        }
+
+        await page.getByRole("button", { name: "Зберегти як маршрут" }).click();
+        const saving = page.getByRole("dialog", { name: "Зберегти маршрут?" });
+        await expect(saving.getByLabel(/^Назва маршруту/)).toBeFocused();
+        await saving.getByLabel(/^Назва маршруту/).fill(route);
+        await saving.getByLabel(/^Назва маршруту/).press("Enter");
+        await expect(page.getByText("Маршрут збережено")).toBeVisible();
+        await expect(page.getByRole("group", { name: "Обраний маршрут" })).toContainText(route);
+
+        // The page of the routes starts a document with it.
+        page.once("dialog", (leaving) => void leaving.accept());
+        await page.goto("/documents/routes");
+        await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
+        const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: route }) });
+        await expect(card).toContainText("2 підписанти · Послідовно");
+        await card.getByRole("link", { name: "Створити документ" }).click();
+        await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
+        for (const name of names) {
+            await expect(page.getByText(name, { exact: true })).toBeVisible();
+        }
+
+        // Chosen by hand in an empty form, then undone.
+        // By way of the list: the same address again is a reload, which keeps the route the page was opened with.
+        await page.goto("/documents");
+        await page.goto("/documents/new");
+        const quick = page.getByRole("region", { name: "Збережені маршрути" });
+        await quick.getByRole("button", { name: new RegExp(route) }).click();
+        const line = page.getByRole("group", { name: "Обраний маршрут" });
+        await expect(line).toBeFocused();
+        await expect(page.getByRole("button", { name: "Прибрати" })).toHaveCount(2);
+        await line.getByRole("button", { name: "Скасувати вибір" }).click();
+        await expect(page.getByRole("button", { name: "Прибрати" })).toHaveCount(0);
+
+        // Another order, written back into the saved route.
+        await quick.getByRole("button", { name: new RegExp(route) }).click();
+        await page.getByRole("button", { name: "Перемістити нижче" }).first().click();
+        await expect(line).toContainText("Змінено в цьому документі");
+        await line.getByRole("button", { name: "Оновити маршрут" }).click();
+        await expect(page.getByText("Маршрут оновлено")).toBeVisible();
+        await expect(line).toContainText("Збережений маршрут");
+
+        page.once("dialog", (leaving) => void leaving.accept());
+        await page.goto("/documents/routes");
+        await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
+        await card.getByRole("button", { name: "Видалити" }).click();
+        await page.getByRole("dialog", { name: "Видалити маршрут?" }).getByRole("button", { name: "Видалити маршрут" }).click();
+        await expect(page.getByText("Маршрут видалено")).toBeVisible();
+        await expect(card).toHaveCount(0);
+    });
+
     test("a draft is edited and deleted by its author; the list finds it by title and filters", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.clerk);

@@ -1,32 +1,28 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-    ArrowLeft,
-    BadgeCheck,
-    ChevronDown,
-    ChevronUp,
-    FileText,
-    FileUp,
-    FileX,
-    Info,
-    Save,
-    Send,
-    Signature,
-    TriangleAlert,
-    X,
-} from "lucide-react";
+import { ArrowLeft, BadgeCheck, BookmarkPlus, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptionDto, UserLookupItemDto } from "@/shared/api/schema";
-import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
+import type {
+    DocumentEditModelDto,
+    DocumentKind,
+    SavedRouteDto,
+    SignatureProfileDto,
+    SigningMode,
+    UnitOptionDto,
+    UserLookupItemDto,
+} from "@/shared/api/schema";
+import { documentKindNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
+import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
+import { useViewParams } from "@/shared/lib/viewParams";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
 import {
     asLevel,
@@ -40,21 +36,18 @@ import {
 import { SignatureChoice } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { profileQuery } from "@/shared/session/profile";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { confirm } from "@/shared/ui/ConfirmHost";
 import { Disclosure } from "@/shared/ui/Disclosure";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { PersonName } from "@/shared/ui/PersonName";
 import { Progress } from "@/shared/ui/Progress";
-import { SearchInput } from "@/shared/ui/SearchInput";
-import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
@@ -65,8 +58,13 @@ import {
     documentEditQuery,
     documentsApi,
     refreshDocuments,
-    signerSearchQuery,
+    refreshSavedRoutes,
+    savedRoutesApi,
+    savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
+import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
+import { SignersField } from "@/features/documents/components/SignersField";
+import { followsRoute, signatureToSave, signersOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
 
 /** The largest document file (matches FileRules.MaxDocumentSize). */
@@ -85,13 +83,17 @@ const kinds = Object.keys(documentKindNames) as DocumentKind[];
 export function DocumentEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
+    const [params] = useViewParams();
+    // A new document may start from a saved route (the page of the routes leads here).
+    const startRouteId = id === undefined ? params.get("route") : null;
     const units = useQuery(authorUnitsQuery);
+    const routes = useQuery(savedRoutesQuery);
     // A new document starts in the unit of the author's main position.
     const profile = useQuery({ ...profileQuery, enabled: id === undefined });
     // A document that cannot be changed (missing, not the user's) is the page's own state; other failures are a toast.
     const existing = useQuery({ ...documentEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
-    if (units.isPending || (id === undefined ? profile.isPending : existing.isPending)) {
+    if (units.isPending || (startRouteId && routes.isPending) || (id === undefined ? profile.isPending : existing.isPending)) {
         return <SkeletonPage variant="form" />;
     }
 
@@ -125,6 +127,8 @@ export function DocumentEditorPage() {
             existing={existing.data ?? null}
             units={units.data ?? []}
             mainUnitId={profile.data?.positions.find((position) => position.isPrimary)?.unitId ?? null}
+            savedRoutes={routes.data ?? []}
+            startRouteId={startRouteId}
         />
     );
 }
@@ -140,6 +144,36 @@ function sameSigners(route: readonly UserLookupItemDto[], other: readonly UserLo
 }
 
 /**
+ * What the form held before a saved route was chosen.
+ */
+interface RouteBefore {
+    /** The signers. */
+    readonly signers: readonly UserLookupItemDto[];
+    /** The signing order mode. */
+    readonly mode: SigningMode;
+    /** The chosen format of the signature, or null for the one of the file's type. */
+    readonly format: SignFormat | null;
+    /** The chosen packaging. */
+    readonly packaging: SignPackaging;
+    /** The chosen level. */
+    readonly level: string | null;
+    /** The saved route chosen earlier, if any. */
+    readonly routeId: string | null;
+}
+
+/**
+ * The saved route the form was filled from.
+ */
+interface Applied {
+    /** The route. */
+    readonly routeId: string;
+    /** What comes back on an undo; null once the form was changed by hand. */
+    readonly before: RouteBefore | null;
+    /** Counts the choices made in the form, so each one is announced; 0 for the route the form started with. */
+    readonly turn: number;
+}
+
+/**
  * Props of {@link DocumentForm}.
  */
 interface DocumentFormProps {
@@ -149,6 +183,10 @@ interface DocumentFormProps {
     readonly units: readonly UnitOptionDto[];
     /** The unit of the author's main position: the first choice of a new document. */
     readonly mainUnitId: string | null;
+    /** The saved routes the user may use. */
+    readonly savedRoutes: readonly SavedRouteDto[];
+    /** The saved route a new document starts from, or null. */
+    readonly startRouteId: string | null;
 }
 
 /**
@@ -156,24 +194,37 @@ interface DocumentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
+function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }: DocumentFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [file, setFile] = useState<File | null>(null);
     const fileCard = useRef<HTMLElement>(null);
-    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(existing?.signers ?? []);
-    const [term, setTerm] = useState("");
+    const routeCard = useRef<HTMLElement>(null);
+    // What the form starts with: a document, a saved route or nothing. Leaving it untouched loses nothing.
+    const [start] = useState(() => {
+        const route = savedRoutes.find((item) => item.id === startRouteId);
+        const signature = existing?.signature ?? route?.signature;
+        return {
+            routeId: route?.id ?? null,
+            signers: existing?.signers ?? (route ? signersOf(route) : []),
+            mode: existing?.signingMode ?? route?.signingMode ?? "Sequential",
+            format: signature?.format ?? null,
+            packaging: signature?.packaging ?? "Enveloped",
+            level: signature?.level ?? null,
+        };
+    });
+    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(start.signers);
+    const [applied, setApplied] = useState<Applied | null>(start.routeId ? { routeId: start.routeId, before: null, turn: 0 } : null);
+    const [savingRoute, setSavingRoute] = useState(false);
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
     // The form is on the server: leaving it loses nothing.
     const saved = useRef(false);
     // The signature of the route: a PDF is signed as a PDF (PAdES) unless the author chooses otherwise.
-    const [chosenFormat, setFormat] = useState<SignFormat | null>(existing?.signature.format ?? null);
-    const [packaging, setPackaging] = useState<SignPackaging>(existing?.signature.packaging ?? "Enveloped");
+    const [chosenFormat, setFormat] = useState<SignFormat | null>(start.format);
+    const [packaging, setPackaging] = useState<SignPackaging>(start.packaging);
     // The level as chosen (or stored); it is read against the format below, so one that does not fit takes the format's default.
-    const [chosenLevel, setLevel] = useState<string | null>(existing?.signature.level ?? null);
-    const suggestions = useQuery(signerSearchQuery(term));
-    const candidates = suggestions.data?.filter((user) => !signers.some((signer) => signer.id === user.id));
+    const [chosenLevel, setLevel] = useState<string | null>(start.level);
 
     // A unit the author no longer belongs to stays available for the document that already has it.
     const unitOptions = existing && !units.some((unit) => unit.id === existing.unit.id) ? [existing.unit, ...units] : units;
@@ -198,13 +249,11 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
             kind: existing?.kind ?? "Memo",
             unitId:
                 existing?.unit.id ?? units.find((unit) => unit.id === mainUnitId)?.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
-            mode: existing?.signingMode ?? "Sequential",
+            mode: start.mode,
         },
     });
 
-    // An order needs two signers, and only a route signed in turn has one to show and to change.
     const mode = useWatch({ control, name: "mode" });
-    const ordered = mode === "Sequential" && signers.length > 1;
 
     const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
     // XAdES puts the signature inside the document (enveloped) only for an XML file: another one is refused, not
@@ -216,6 +265,9 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     const level: SignLevel = asLevel(format, chosenLevel);
     const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging), level };
     const packagingIssue = packagingProblem(format, signature.packaging, file || existing ? 1 : 0, xml);
+    // A route deleted meanwhile leaves the form as it is, on its own.
+    const appliedRoute = savedRoutes.find((route) => route.id === applied?.routeId) ?? null;
+    const followed = appliedRoute !== null && followsRoute(appliedRoute, signers, mode, signature, pdf);
     // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
     // chain is annulled. Another level of the same kind keeps them.
     const reformatted =
@@ -235,10 +287,10 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     const dirty =
         formState.isDirty ||
         file !== null ||
-        !sameSigners(signers, existing?.signers ?? []) ||
-        chosenFormat !== (existing?.signature.format ?? null) ||
-        packaging !== (existing?.signature.packaging ?? "Enveloped") ||
-        chosenLevel !== (existing?.signature.level ?? null);
+        !sameSigners(signers, start.signers) ||
+        chosenFormat !== start.format ||
+        packaging !== start.packaging ||
+        chosenLevel !== start.level;
     useUnsavedChanges(() => dirty && !saved.current);
 
     /**
@@ -271,18 +323,97 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     }
 
     /**
-     * Moves a signer up or down the route.
-     * @param index The signer.
-     * @param offset -1 or 1.
+     * Changes the signers by hand: what a saved route replaced can no longer be brought back whole.
+     * @param next The new list.
      */
-    function move(index: number, offset: -1 | 1): void {
-        const target = index + offset;
-        const next = [...signers];
-        const [a, b] = [next[index], next[target]];
-        if (a && b) {
-            next[index] = b;
-            next[target] = a;
-            setSigners(next);
+    function changeSigners(next: readonly UserLookupItemDto[]): void {
+        setSigners(next);
+        if (next.length === 0) {
+            setApplied(null);
+        } else {
+            keepRoute();
+        }
+    }
+
+    /**
+     * Ends the offer to undo the chosen route: the form was changed since.
+     */
+    function keepRoute(): void {
+        setApplied((current) => (current?.before ? { ...current, before: null } : current));
+    }
+
+    /**
+     * Fills the route from a saved one, in place of what the form holds. The signature follows it too, unless the document
+     * has signatures already: another format would annul them.
+     * @param route The saved route.
+     */
+    function applyRoute(route: SavedRouteDto): void {
+        setApplied({
+            routeId: route.id,
+            before: { signers, mode, format: chosenFormat, packaging, level: chosenLevel, routeId: applied?.routeId ?? null },
+            turn: (applied?.turn ?? 0) + 1,
+        });
+        setSigners(signersOf(route));
+        setValue("mode", route.signingMode, { shouldDirty: true });
+        if (!existing?.signedBy.length) {
+            setFormat(route.signature?.format ?? null);
+            setPackaging(route.signature?.packaging ?? "Enveloped");
+            setLevel(route.signature?.level ?? null);
+        }
+    }
+
+    /**
+     * Brings back what the form held before the route was chosen.
+     */
+    function undoRoute(): void {
+        const before = applied?.before;
+        if (!before) {
+            return;
+        }
+
+        setSigners(before.signers);
+        setValue("mode", before.mode, { shouldDirty: true });
+        setFormat(before.format);
+        setPackaging(before.packaging);
+        setLevel(before.level);
+        setApplied(before.routeId ? { routeId: before.routeId, before: null, turn: applied.turn + 1 } : null);
+        // The pressed button is gone with its line.
+        requestAnimationFrame(() => routeCard.current?.querySelector("button")?.focus());
+    }
+
+    /**
+     * Writes the route of the form into the saved one it came from.
+     */
+    async function updateRoute(): Promise<void> {
+        const route = appliedRoute;
+        if (!route) {
+            return;
+        }
+
+        const agreed =
+            !route.isShared ||
+            (await confirm({
+                title: t`Оновити спільний маршрут?`,
+                text: t`Маршрут «${insideQuotes(route.name)}» зміниться для всієї організації. Уже створені документи не зміняться.`,
+                confirmText: t`Оновити маршрут`,
+            }));
+        if (!agreed) {
+            return;
+        }
+
+        try {
+            await savedRoutesApi.update(route.id, {
+                name: route.name,
+                isShared: route.isShared,
+                signers,
+                mode,
+                signature: signatureToSave(signature, pdf, route),
+            });
+            await refreshSavedRoutes(queryClient);
+            keepRoute();
+            toast(t`Маршрут оновлено`);
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося зберегти маршрут. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -530,114 +661,46 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
 
                 <div className={layout.stackLg}>
                     <Card
+                        ref={routeCard}
                         title={t`Маршрут підписання`}
                         subtitle={t`Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку.`}
                     >
-                        <Field label={t`Знайти підписанта`}>
-                            {(ids) => (
-                                <SearchInput
-                                    id={ids.id}
-                                    value={term}
-                                    placeholder={t`Прізвище, ім'я або електронна пошта`}
-                                    onSearch={setTerm}
-                                />
-                            )}
-                        </Field>
-                        {term.length >= 2 && candidates?.length === 0 && (
-                            <p className={styles.noResults} role="status">
-                                {suggestions.data?.length ? t`Усіх знайдених уже додано до маршруту` : t`Нікого не знайдено`}
-                            </p>
-                        )}
-                        {term.length >= 2 && candidates && candidates.length > 0 && (
-                            <ul className={styles.results}>
-                                {candidates.map((user) => (
-                                    <li key={user.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSigners([...signers, user]);
-                                                setTerm("");
-                                            }}
-                                        >
-                                            <PersonName name={user.fullName} photoId={user.photoId} meta={user.position ?? user.email} />
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-
-                        {signers.length > 0 && (
-                            <ol className={styles.route}>
-                                {signers.map((signer, index) => (
-                                    <li key={signer.id} className={styles.routeItem}>
-                                        {ordered && <span className={styles.routeOrder}>{index + 1}</span>}
-                                        <Avatar name={signer.fullName} photoId={signer.photoId} size="sm" decorative />
-                                        <span className={styles.routeBody}>
-                                            <span className={layout.strong}>{signer.fullName}</span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {signer.position ?? signer.email}
-                                            </span>
-                                            {kept.includes(signer.id) && (
-                                                <Badge tone="inverse" icon={BadgeCheck}>
-                                                    {t`Підпис збережеться`}
-                                                </Badge>
-                                            )}
-                                        </span>
-                                        <span className={styles.routeActions}>
-                                            {ordered && (
-                                                <>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        iconOnly
-                                                        icon={ChevronUp}
-                                                        disabled={index === 0}
-                                                        onClick={() => move(index, -1)}
-                                                    >
-                                                        {t`Перемістити вище`}
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        iconOnly
-                                                        icon={ChevronDown}
-                                                        disabled={index === signers.length - 1}
-                                                        onClick={() => move(index, 1)}
-                                                    >
-                                                        {t`Перемістити нижче`}
-                                                    </Button>
-                                                </>
-                                            )}
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                iconOnly
-                                                icon={X}
-                                                onClick={() => setSigners(signers.filter((item) => item.id !== signer.id))}
-                                            >
-                                                {t`Прибрати`}
-                                            </Button>
-                                        </span>
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
-                        {signers.length > 1 && (
-                            <Controller
-                                control={control}
-                                name="mode"
-                                render={({ field }) => (
-                                    <Segmented
-                                        label={t`Порядок підписання`}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                        options={[
-                                            { value: "Sequential", label: t(signingModeNames.Sequential), hint: t`один за одним` },
-                                            { value: "Parallel", label: t(signingModeNames.Parallel), hint: t`у будь-якому порядку` },
-                                        ]}
-                                    />
-                                )}
+                        {signers.length === 0 && <SavedRouteChoice routes={savedRoutes} compact={false} onApply={applyRoute} />}
+                        {appliedRoute && applied && (
+                            <AppliedRoute
+                                key={applied.turn}
+                                route={appliedRoute}
+                                changed={!followed}
+                                focus={applied.turn > 0}
+                                onUndo={applied.before ? undoRoute : undefined}
+                                onUpdate={appliedRoute.canEdit && signers.length > 0 ? updateRoute : undefined}
                             />
+                        )}
+                        <SignersField
+                            signers={signers}
+                            onSigners={changeSigners}
+                            mode={mode}
+                            onMode={(next) => {
+                                setValue("mode", next, { shouldDirty: true });
+                                keepRoute();
+                            }}
+                            noteOf={(signer) =>
+                                kept.includes(signer.id) && (
+                                    <Badge tone="inverse" icon={BadgeCheck}>
+                                        {t`Підпис збережеться`}
+                                    </Badge>
+                                )
+                            }
+                        />
+                        {signers.length > 0 && (
+                            <div className={layout.cluster}>
+                                <SavedRouteChoice routes={savedRoutes} compact onApply={applyRoute} />
+                                {!followed && (
+                                    <Button variant="ghost" size="sm" icon={BookmarkPlus} onClick={() => setSavingRoute(true)}>
+                                        {t`Зберегти як маршрут`}
+                                    </Button>
+                                )}
+                            </div>
                         )}
                         {/* Where the signer was taken off, not at the top of the page. */}
                         {toRemove > 0 && !file && !reformatted && (
@@ -683,6 +746,15 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                     </Card>
                 </div>
             </form>
+
+            {/* It has a form of its own: inside this one the browser would submit it by itself and load the page anew. */}
+            <SaveRouteDialog
+                open={savingRoute}
+                onClose={() => setSavingRoute(false)}
+                draft={{ signers, mode, signature: signatureToSave(signature, pdf, appliedRoute) }}
+                routes={savedRoutes}
+                onSaved={(routeId) => setApplied({ routeId, before: null, turn: (applied?.turn ?? 0) + 1 })}
+            />
         </>
     );
 }

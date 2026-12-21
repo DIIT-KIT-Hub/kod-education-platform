@@ -5,3 +5,4 @@
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
 Master|20261220194932_InitialCreate
 Organization|20261220195008_InitialCreate
+Organization|20261221165643_AddSavedRoutes

@@ -184,6 +184,16 @@ there is none, `GET login/pending` (password already set → the authenticator s
   sequential route). A document may have many signers: its signatures are paged grids over the whole width of the card
   (`DocumentSignatures`, `AnnulledSignatures`: the view parameters `signatures`, `signer`, `annulled`), the route
   (`SigningRoute`) shows ten at a time from the one the document waits for.
+- **Saved routes** (`/documents/routes`; `features/documents/lib/savedRoutes.ts`): signers, their order and optionally a
+  signature format, kept to be chosen again; a document copies them and never follows the route later. `SignersField` is
+  the one editor of signers (the document's form and the route's page), `RouteLine` / `RouteStops` the one drawing of a
+  route: photos joined by a line sign in turn, photos laid over each other in any order. In the document's form the first
+  three routes stand in the empty card, the rest open in a dialog; choosing one replaces the signers at once, without a
+  question, and «Скасувати вибір» brings the former ones back until the form is changed by hand. People who may not sign
+  are left out and named. The format is kept with a route only when it differs from the usual one of the file's type
+  (`signatureToSave`), and a route never changes the format of a document that has signatures (it would annul them). A
+  document starts from a route with the view parameter `route` of `/documents/new`; a copy with `copy` of
+  `/documents/routes/new`. Shared ones are the matter of `documents.manage` (`canEdit` of each route).
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
   one under another) → `PdfPage` (drawn only near the window). The caller's `load` gives checked bytes: the card's
   `readCheckedPdf` (download + SHA-256, `PdfError("changed")`), the signing window's own checked buffer. `pdfDocument.ts` is
@@ -554,7 +564,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
 - The specs (~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
   `smoke` (public pages, headers, every route of the administrator, the organizations' addresses), `auth` (sign-in and
   out, a wrong password, ending other sessions, activation of a new account), `documents` (a parallel route, the
-  signer's list, the download, reading the PDF on the card and in the signing window at 320–1920 px, rejection, drafts, filters, a draft without signers), `chats` (one-to-one across
+  signer's list, the download, reading the PDF on the card and in the signing window at 320–1920 px, rejection, a saved route, drafts, filters, a draft without signers), `chats` (one-to-one across
   organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;

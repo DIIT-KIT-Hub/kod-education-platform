@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Modules.Documents.SavedRoutes.Domain;
+
+namespace ODC.Modules.Documents.SavedRoutes.Persistence;
+
+/// <summary>
+/// Maps the saved signing routes.
+/// </summary>
+internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRoute>, IEntityTypeConfiguration<SavedRouteSigner>
+{
+    /// <summary>
+    /// The unique index of the names of one person's personal routes.
+    /// </summary>
+    public const string PersonalNameIndex = "ix_saved_routes_owner_id_name_personal";
+
+    /// <summary>
+    /// The unique index of the names of the organization's shared routes.
+    /// </summary>
+    public const string SharedNameIndex = "ix_saved_routes_name_shared";
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SavedRoute> builder)
+    {
+        builder.ToTable("saved_routes");
+        builder.Property(static r => r.Name).HasMaxLength(SavedRoute.NameMaxLength).HasColumnType("citext");
+        builder.Property(static r => r.SignatureLevel).HasMaxLength(8);
+
+        // PostgreSQL "xmin" system column as the optimistic concurrency token.
+        builder.Property<uint>("Version").IsRowVersion();
+
+        builder.HasIndex(static r => new { r.OwnerId, r.Name }).IsUnique().HasFilter("NOT is_shared").HasDatabaseName(PersonalNameIndex);
+        builder.HasIndex(static r => r.Name).IsUnique().HasFilter("is_shared").HasDatabaseName(SharedNameIndex);
+
+        builder.HasOne(static r => r.Owner)
+            .WithMany()
+            .HasForeignKey(static r => r.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(static r => r.Signers)
+            .WithOne()
+            .HasForeignKey(static s => s.RouteId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SavedRouteSigner> builder)
+    {
+        // The person is no foreign key on purpose (SavedRouteSigner).
+        builder.ToTable("saved_route_signers");
+        builder.HasIndex(static s => new { s.RouteId, s.Order }).IsUnique();
+    }
+}

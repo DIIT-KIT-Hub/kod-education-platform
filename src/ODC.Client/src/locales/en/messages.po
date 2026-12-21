@@ -15,6 +15,11 @@ msgstr "— none (top-level organization) —"
 msgid "— оберіть тип —"
 msgstr "— select a type —"
 
+#. placeholder {0}: insideQuotes(existing.name)
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "«{0}»"
+msgstr "“{0}”"
+
 #. placeholder {0}: insideQuotes(file.title)
 #: src/features/signing/components/SignedFiles.tsx
 msgid "«{0}» буде видалено з кабінету разом із підписом. Збережені на пристрої копії залишаться."
@@ -89,9 +94,19 @@ msgstr "{0} and {rest} more"
 msgid "{0}, {1} або один з інших ({2})"
 msgstr "{0}, {1} or one of the others ({2})"
 
+#. placeholder {0}: a.fullName
+#. placeholder {1}: signers.length
+#: src/features/documents/components/SignersField.tsx
+msgid "{0}: {place} з {1}"
+msgstr "{0}: {place} of {1}"
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "{characters} / {textLimit} символів"
 msgstr "{characters} / {textLimit} characters"
+
+#: src/features/documents/components/RouteLine.tsx
+msgid "{count, plural, one {# підписант} few {# підписанти} many {# підписантів} other {# підписанта}}"
+msgstr "{count, plural, one {# signer} other {# signers}}"
 
 #: src/features/news/components/ArticleBody.tsx
 msgid "{counterNumber} / {counterTotal}"
@@ -231,6 +246,14 @@ msgstr "No. {0}"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "№ {number}"
 msgstr "No. {number}"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "PAdES для PDF, CAdES для решти"
+msgstr "PAdES for a PDF, CAdES for the rest"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES."
+msgstr "PAdES suits only a PDF. A document of another type will be signed in the CAdES format."
 
 #: src/shared/signing/formats.ts
 msgid "PAdES-B-B — базова перевірка достовірності й цілісності даних"
@@ -840,6 +863,7 @@ msgstr "Deleted"
 #: src/features/chats/components/MembersDialog.tsx
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -870,6 +894,14 @@ msgstr "Remove the passkey “{name}”?"
 #: src/features/news/components/Discussion.tsx
 msgid "Видалити коментар?"
 msgstr "Delete the comment?"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Видалити маршрут"
+msgstr "Delete route"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Видалити маршрут?"
+msgstr "Delete the route?"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити назавжди"
@@ -911,6 +943,10 @@ msgstr "Delete role"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Видалити роль?"
 msgstr "Delete this role?"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Видалити спільний маршрут?"
+msgstr "Delete the shared route?"
 
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Видалити сповіщення"
@@ -1263,6 +1299,11 @@ msgstr "Enter the color as #RRGGBB, for example #1f6feb."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Вкажіть назву документа."
 msgstr "Enter the document title."
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Вкажіть назву маршруту."
+msgstr "Enter the route name."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Вкажіть назву ролі."
@@ -1644,6 +1685,10 @@ msgstr "Back to news management"
 msgid "До користувачів"
 msgstr "Back to users"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "До маршрутів"
+msgstr "To the routes"
+
 #: src/features/news/pages/ArticlePage.tsx
 msgid "До новин"
 msgstr "Back to news"
@@ -1733,6 +1778,10 @@ msgstr "Contract"
 msgid "Додайте його"
 msgstr "Add it"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Додайте підписантів один раз, а потім обирайте їх усіх одним натисканням."
+msgstr "Add the signers once, then choose them all with one click."
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Додайте подробиці або дайте відповідь…"
 msgstr "Add details or reply…"
@@ -1750,6 +1799,10 @@ msgstr "Add those who have to sign the document. Without signers it can only be 
 msgid "Додайте фото профілю"
 msgstr "Add a profile photo"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Додайте хоча б одного підписанта."
+msgstr "Add at least one signer."
+
 #: src/features/admin/components/AuditChanges.tsx
 msgctxt "audit"
 msgid "Додано"
@@ -1762,6 +1815,11 @@ msgstr "Added {added} · Last sign-in {used}"
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Додано {added} · Ще не використовувався"
 msgstr "Added {added} · Not used yet"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Додано не всіх"
+msgstr "Not everyone was added"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/MembersDialog.tsx
@@ -1956,6 +2014,8 @@ msgstr "The document: before signing, its checksum must match the registered one
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/shared/i18n/display.ts
 msgid "Документи"
 msgstr "Documents"
@@ -2002,6 +2062,11 @@ msgstr "Access and permissions"
 #: src/app/pages/RouteError.tsx
 msgid "Доступ обмежено"
 msgstr "Access restricted"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Доступний усій організації"
+msgstr "Available to the whole organization"
 
 #: src/features/help/components/Manual.tsx
 msgid "Доступно Вам"
@@ -2215,6 +2280,14 @@ msgstr "Default"
 msgid "За ролями"
 msgstr "By roles"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "за типом файлу"
+msgstr "by file type"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "За типом файлу"
+msgstr "By file type"
+
 #: src/features/auth/pages/LockoutPage.tsx
 msgid "Забагато спроб"
 msgstr "Too many attempts"
@@ -2412,6 +2485,10 @@ msgctxt "audit-field"
 msgid "Закріплено"
 msgstr "Pinned"
 
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Замінити маршрут"
+msgstr "Replace route"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Замінити файл"
 msgstr "Replace file"
@@ -2419,6 +2496,10 @@ msgstr "Replace file"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Remember me on this device"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Запам'ятаються підписанти, їхній порядок і формат підпису. Наступного разу оберете їх одним натисканням."
+msgstr "The signers, their order and the signature format are remembered. Next time you choose them with one click."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -2446,6 +2527,14 @@ msgstr "In effect now"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Зараз не діє"
 msgstr "Not in effect now"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Зараз не можуть підписувати документи: {missingNames}. Після збереження їх не буде в маршруті."
+msgstr "Cannot sign documents now: {missingNames}. They will not be in the route once you save it."
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Зараз не можуть підписувати документи: {names}. За потреби додайте замість них інших людей."
+msgstr "Cannot sign documents now: {names}. Add other people instead if you need to."
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Засвідчує, кому належить ключ, хто його видав і до якої дати він чинний. Зазвичай діє 1–2 роки."
@@ -2521,6 +2610,15 @@ msgstr "Save colors with warnings?"
 msgid "Зберегти копію в кабінеті"
 msgstr "Keep a copy in the cabinet"
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Зберегти маршрут"
+msgstr "Save route"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Зберегти маршрут?"
+msgstr "Save the route?"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Зберегти пароль"
@@ -2538,6 +2636,50 @@ msgstr "Save photo"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зберегти чернетку"
 msgstr "Save draft"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Зберегти як маршрут"
+msgstr "Save as a route"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Збережений маршрут"
+msgstr "Saved route"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Збережений маршрут"
+msgstr "Saved route"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Збережений маршрут"
+msgstr "Saved route"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Збережений маршрут видалено"
+msgstr "Saved route deleted"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Збережений маршрут змінено"
+msgstr "Saved route changed"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Збережених маршрутів ще немає"
+msgstr "No saved routes yet"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Збережені маршрути"
+msgstr "Saved routes"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Збережені маршрути"
+msgstr "Saved routes"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Збережено"
@@ -2700,6 +2842,10 @@ msgctxt "audit-field"
 msgid "Змінено"
 msgstr "Changed at"
 
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Змінено в цьому документі"
+msgstr "Changed in this document"
+
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Зміни"
 msgstr "Changes"
@@ -2721,6 +2867,10 @@ msgstr "Changes saved, document sent for signing"
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Зміни посад, прав і структури та дії з документами Вашої організації."
 msgstr "Changes of positions, permissions and structure, and actions with your organization's documents."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Зміни стосуватимуться лише нових документів: у вже створених маршрут лишиться таким, як є."
+msgstr "The changes apply only to new documents: the ones already created keep their route as it is."
 
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Зміни: {eventName}"
@@ -2769,6 +2919,7 @@ msgid "Змініть пошук або фільтри. Документ так�
 msgstr "Change the search or the filters. The document may also be on the “Archive” tab."
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Змініть пошук."
 msgstr "Change the search."
 
@@ -2785,7 +2936,7 @@ msgstr "Help contents"
 msgid "Знайдено помилок: {0}"
 msgstr "Errors found: {0}"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "Знайти підписанта"
 msgstr "Find a signer"
 
@@ -2942,6 +3093,11 @@ msgstr "Another key"
 msgid "Інші зміни даних"
 msgstr "Other data changes"
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "інші його не бачать"
+msgstr "others do not see it"
+
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Інші облікові записи з цим РНОКПП"
 msgstr "Other accounts with this taxpayer ID"
@@ -2962,6 +3118,10 @@ msgstr "History cleared up to message"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Історія зникне у Вас, а чат повернеться до списку з новим повідомленням."
 msgstr "The history disappears for you, and the chat comes back to your list with a new message."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Його видалено, або змінювати його може лише той, хто керує документами організації."
+msgstr "It was deleted, or only those who manage the organization's documents can change it."
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Його могли видалити або він належить іншій організації."
@@ -3074,6 +3234,10 @@ msgstr "Managing organizations and units"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Керувати користувачами"
 msgstr "Manage users"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Керувати маршрутами"
+msgstr "Manage routes"
 
 #: src/features/structure/pages/StructurePage.tsx
 msgid "Керувати структурою"
@@ -3467,6 +3631,10 @@ msgstr "Copies you chose to keep. Only you can see them. They are deleted after 
 msgid "Копію не буде збережено"
 msgstr "The copy will not be kept"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "копія"
+msgstr "copy"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Копія в кабінеті"
 msgstr "Copy in the cabinet"
@@ -3658,6 +3826,11 @@ msgstr "Only while signing"
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Only units of organizations whose structure you manage."
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Лише я"
+msgstr "Only me"
+
 #: src/features/profile/lib/palettes.ts
 msgid "Ліс"
 msgstr "Forest"
@@ -3699,6 +3872,51 @@ msgstr "Lowercase Latin letters, digits, “-”. Used in imports."
 msgid "Маркований список"
 msgstr "Bulleted list"
 
+#. placeholder {0}: insideQuotes(route.name)
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Маршрут «{0}» зміниться для всієї організації. Уже створені документи не зміняться."
+msgstr "The route “{0}” will change for the whole organization. Documents already created will not change."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Маршрут «{name}» буде видалено. Уже створені документи не зміняться."
+msgstr "The route “{name}” will be deleted. Documents already created will not change."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Маршрут «{name}» зникне для всієї організації. Уже створені документи не зміняться."
+msgstr "The route “{name}” will disappear for the whole organization. Documents already created will not change."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Маршрут видалено"
+msgstr "Route deleted"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Маршрут збережено"
+msgstr "Route saved"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Маршрут збережено"
+msgstr "Route saved"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Маршрут із такою назвою вже є: його буде замінено."
+msgstr "There is already a route with this name: it will be replaced."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Маршрут із такою назвою вже є. Вкажіть іншу назву."
+msgstr "There is already a route with this name. Enter another name."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Маршрут не можна змінити"
+msgstr "The route cannot be changed"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Маршрут оновлено"
+msgstr "Route updated"
+
 #: src/features/documents/components/SigningRoute.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Маршрут підписання"
@@ -3708,6 +3926,11 @@ msgstr "Signing route"
 msgctxt "help"
 msgid "Маршрут підписання"
 msgstr "Signing route"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Маршрутів не знайдено"
+msgstr "No routes found"
 
 #: src/shared/session/adminSections.ts
 msgid "Масове додавання та експорт користувачів у форматах XLSX і CSV."
@@ -3838,6 +4061,10 @@ msgstr "My documents being signed"
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Мої звернення"
 msgstr "My requests"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Мої маршрути"
+msgstr "My routes"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Мої підписані файли"
@@ -3998,6 +4225,16 @@ msgstr "Role name or code"
 msgid "Назва або реєстраційний номер"
 msgstr "Title or registration number"
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Назва маршруту"
+msgstr "Route name"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Назва маршруту або прізвище підписанта"
+msgstr "Route name or a signer's last name"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Назва не може бути довшою за 300 символів."
 msgstr "The title cannot be longer than 300 characters."
@@ -4089,6 +4326,11 @@ msgstr "For example, Work laptop"
 msgid "Наприклад: доцент"
 msgstr "For example: associate professor"
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Наприклад: Кадрові накази"
+msgstr "For example: HR orders"
+
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Наприклад: не завантажується файл документа"
 msgstr "For example: the document file does not download"
@@ -4139,6 +4381,10 @@ msgstr "Not activated"
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося видалити ключ доступу. Спробуйте ще раз."
 msgstr "Could not remove the passkey. Try again."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Не вдалося видалити маршрут. Спробуйте ще раз."
+msgstr "Could not delete the route. Try again."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Не вдалося видалити організацію."
@@ -4259,6 +4505,12 @@ msgstr "Could not save the changes. Try again."
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Не вдалося зберегти кольори."
 msgstr "Could not save the colors."
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Не вдалося зберегти маршрут. Спробуйте ще раз."
+msgstr "Could not save the route. Try again."
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Не вдалося зберегти новину. Спробуйте ще раз."
@@ -4452,9 +4704,17 @@ msgstr "Do not keep"
 msgid "Не знайшли відповіді?"
 msgstr "Didn't find the answer?"
 
+#: src/features/documents/components/RouteLine.tsx
+msgid "не може підписувати"
+msgstr "cannot sign"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Не може підписувати документи"
 msgstr "Cannot sign documents"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Не можуть підписувати: {missing}"
+msgstr "Cannot sign: {missing}"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Не надіслано"
@@ -4552,6 +4812,10 @@ msgstr "Unknown signature level {0} for the format {1}."
 msgid "Невідомий формат підпису."
 msgstr "Unknown signature format."
 
+#: src/features/documents/components/RouteLine.tsx
+msgid "Недоступний"
+msgstr "Unavailable"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/home/pages/HomePage.tsx
 msgid "Немає документів на підпис"
@@ -4639,8 +4903,8 @@ msgstr "It makes the signature. Only you have it."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
+#: src/features/documents/components/SignersField.tsx
 #: src/features/documents/components/SigningRoute.tsx
-#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SignatureReport.tsx
 msgid "Нікого не знайдено"
 msgstr "Nobody found"
@@ -4736,6 +5000,11 @@ msgstr "New comment"
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Новий користувач"
 msgstr "New user"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Новий маршрут"
+msgstr "New route"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/ChangePasswordPage.tsx
@@ -5092,6 +5361,15 @@ msgstr "Account in several organizations"
 msgid "Обліковий запис не існує або у Вас немає до нього доступу."
 msgstr "The account doesn't exist or you don't have access to it."
 
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "обліковий запис недоступний"
+msgstr "account unavailable"
+
+#: src/features/documents/components/RouteLine.tsx
+msgid "Обліковий запис недоступний"
+msgstr "Account unavailable"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис розблоковано"
 msgstr "Account unblocked"
@@ -5116,9 +5394,25 @@ msgstr "Accounts of the employees and external users of all organizations in the
 msgid "Облікові записи, посади, блокування, скидання пароля та 2FA."
 msgstr "Accounts, positions, blocking, password and 2FA resets."
 
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Обраний маршрут"
+msgstr "Chosen route"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Обраний маршрут замінить підписантів у документі. Попередній список можна буде повернути."
+msgstr "The chosen route replaces the signers in the document. You can bring the previous list back."
+
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Обрані люди"
 msgstr "Chosen people"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Обрати збережений маршрут"
+msgstr "Choose a saved route"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Обрати формат"
+msgstr "Choose a format"
 
 #: src/shared/i18n/display.ts
 msgid "Обурює"
@@ -5136,7 +5430,7 @@ msgstr "Announcement"
 msgid "Один або кілька файлів. Підпис записано мовою XML, яку читають інформаційні системи."
 msgstr "One or more files. The signature is written in XML, which information systems read."
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "один за одним"
 msgstr "one after another"
 
@@ -5177,6 +5471,15 @@ msgstr "separate from the data (detached)"
 #: src/features/news/components/Discussion.tsx
 msgid "Оновити"
 msgstr "Reload"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Оновити маршрут"
+msgstr "Update route"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Оновити спільний маршрут?"
+msgstr "Update the shared route?"
 
 #: src/app/pages/RouteError.tsx
 msgid "Оновіть її або спробуйте пізніше."
@@ -5509,6 +5812,7 @@ msgstr "Clear history"
 msgid "Очистити історію?"
 msgstr "Clear the history?"
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/shared/ui/SearchInput.tsx
 msgid "Очистити пошук"
 msgstr "Clear the search"
@@ -5817,11 +6121,11 @@ msgstr "List of permissions"
 msgid "Перемістити в архів"
 msgstr "Move to the archive"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "Перемістити вище"
 msgstr "Move up"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "Перемістити нижче"
 msgstr "Move down"
 
@@ -6118,13 +6422,30 @@ msgctxt "audit-entity"
 msgid "Підписант"
 msgstr "Signer"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підписант збереженого маршруту"
+msgstr "Signer of a saved route"
+
 #: src/shared/i18n/display.ts
 msgid "підписанта прибрано з маршруту"
 msgstr "the signer was taken off the route"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Підписанти"
+msgstr "Signers"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову."
 msgstr "Signers will no longer see it among the documents to sign. Send it again after your changes."
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Підписанти та їхній порядок з'являться в документі. Там їх можна змінити."
+msgstr "The signers and their order appear in the document. You can change them there."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Підписанти, яких Ви додаєте до документів разом. Оберіть маршрут — і документ одразу матиме їх усіх."
+msgstr "Signers you add to documents together. Choose a route, and the document has them all at once."
 
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Підписантів не додано"
@@ -6703,7 +7024,7 @@ msgctxt "audit-field"
 msgid "Порядок кореневого підрозділу"
 msgstr "Root unit's order"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "Порядок підписання"
 msgstr "Signing order"
 
@@ -6917,7 +7238,7 @@ msgid "Працюють"
 msgstr "Active"
 
 #: src/features/chats/components/MessageItem.tsx
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Прибрати"
 msgstr "Remove"
@@ -7018,7 +7339,7 @@ msgstr "Last name"
 msgid "Прізвище або ім'я"
 msgstr "Last or first name"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "Прізвище, ім'я або електронна пошта"
 msgstr "Last name, first name or email"
 
@@ -7159,6 +7480,7 @@ msgstr "News reaction"
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Редагування"
 msgstr "Editing"
@@ -7166,6 +7488,10 @@ msgstr "Editing"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Редагування документа"
 msgstr "Edit document"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Редагування маршруту"
+msgstr "Edit route"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Редагування новини"
@@ -7177,6 +7503,7 @@ msgid "Редагування чернетки та відхиленого до�
 msgstr "Editing a draft or a rejected document"
 
 #: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Редагувати"
@@ -7613,8 +7940,10 @@ msgstr "Canceled."
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/NewChatDialog.tsx
+#: src/features/documents/components/SavedRoutes.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
 #: src/features/profile/components/ColorsCard.tsx
@@ -7628,6 +7957,10 @@ msgstr "Cancel"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Скасувати (Ctrl+Z)"
 msgstr "Undo (Ctrl+Z)"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Скасувати вибір"
+msgstr "Undo choice"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути автентифікатор"
@@ -7723,6 +8056,15 @@ msgstr "The chat list and a new chat"
 #: src/features/chats/components/Conversation.tsx
 msgid "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
 msgstr "This person no longer works in this organization. You can no longer write here, but the conversation is kept."
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Спільний"
+msgstr "Shared"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Спільні для організації"
+msgstr "Shared in the organization"
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -7914,6 +8256,10 @@ msgstr "Created at"
 msgid "Створити груповий чат"
 msgstr "Create a group chat"
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Створити документ"
+msgstr "Create document"
+
 #: src/app/pages/RouteError.tsx
 #: src/features/help/components/HelpSearch.tsx
 #: src/features/help/pages/HelpTopicPage.tsx
@@ -7927,6 +8273,10 @@ msgstr "Create and send for signing"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Створити коди"
 msgstr "Create codes"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Створити копію"
+msgstr "Make a copy"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
@@ -7949,6 +8299,10 @@ msgstr "Create account"
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Створіть звернення — його побачать ті, хто опрацьовує звернення, і відповідять у кабінеті."
 msgstr "Create a request: those who handle requests will see it and answer in the cabinet."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Створіть маршрут тут або збережіть його просто з документа, коли додасте підписантів."
+msgstr "Create a route here, or save one right from a document after you add its signers."
 
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Створіть підрозділ верхнього рівня з типом «організація»."
@@ -8289,6 +8643,10 @@ msgctxt "audit-field"
 msgid "Тло сторінки"
 msgstr "Page background"
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "той самий для кожного документа"
+msgstr "the same for every document"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Тривалість входу та вихід із кабінету"
@@ -8323,7 +8681,7 @@ msgstr "Replies, documents to sign, messages and requests will appear here."
 msgid "Тут з'являться новини, оголошення та події."
 msgstr "News, announcements and events will appear here."
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SignersField.tsx
 msgid "у будь-якому порядку"
 msgstr "in any order"
 
@@ -8449,6 +8807,10 @@ msgstr "Already activated your account? <0>Sign in with your password</0>."
 msgid "Усі"
 msgstr "All"
 
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Усі ({count})"
+msgstr "All ({count})"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Усі види"
 msgstr "All types"
@@ -8521,7 +8883,12 @@ msgstr "All types"
 msgid "Усі, хто обіймає посаду в організації."
 msgstr "Everyone who holds a position in the organization."
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "усі, хто створює документи"
+msgstr "everyone who creates documents"
+
+#: src/features/documents/components/SignersField.tsx
 msgid "Усіх знайдених уже додано до маршруту"
 msgstr "Everyone found is already on the route"
 
@@ -8532,6 +8899,11 @@ msgstr "Those of every qualified provider on the trust list: Diia, the State Tax
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Усього працівників"
 msgstr "Employees in total"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Уся організація"
+msgstr "The whole organization"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -8740,6 +9112,7 @@ msgid "Формат підпису"
 msgstr "Signature format"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "Формат підпису для всіх підписантів"
 msgstr "Signature format for all signers"
 
@@ -8804,6 +9177,11 @@ msgstr "Profile photo changed"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Хмарні ключі й токени"
 msgstr "Cloud keys and tokens"
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Хто бачить маршрут"
+msgstr "Who sees the route"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -9179,6 +9557,10 @@ msgstr "Search all"
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Шукати в усіх доступних"
 msgstr "Search all available"
+
+#: src/features/documents/components/RouteLine.tsx
+msgid "ще"
+msgstr "more"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Ще відповідей: {hidden}"

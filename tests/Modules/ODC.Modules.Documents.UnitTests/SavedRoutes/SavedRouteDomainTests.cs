@@ -1,0 +1,105 @@
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.SavedRoutes.Domain;
+using ODC.SharedKernel.Domain;
+
+namespace ODC.Modules.Documents.UnitTests.SavedRoutes;
+
+/// <summary>
+/// The rules of a saved route itself: its people, its signature and whose it is.
+/// </summary>
+public sealed class SavedRouteDomainTests
+{
+    /// <summary>
+    /// The people keep the order they were given in, once each.
+    /// </summary>
+    [Fact]
+    public void SignersKeepTheirOrder()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var route = Route();
+
+        route.SetSigners([second, first, second], SigningMode.Sequential);
+
+        Assert.Equal([(second, 1), (first, 2)], route.Signers.Select(static s => (s.UserId, s.Order)));
+        Assert.Equal(SigningMode.Sequential, route.SigningMode);
+    }
+
+    /// <summary>
+    /// A route names at least one person and no more than a document's.
+    /// </summary>
+    [Fact]
+    public void SignersAreCounted()
+    {
+        var route = Route();
+
+        Assert.Throws<DomainException>(() => route.SetSigners([], SigningMode.Parallel));
+        Assert.Throws<DomainException>(() => route.SetSigners(People(Document.MaxSigners + 1), SigningMode.Parallel));
+        route.SetSigners(People(Document.MaxSigners), SigningMode.Parallel);
+        Assert.Equal(Document.MaxSigners, route.Signers.Count);
+    }
+
+    /// <summary>
+    /// The signature is left to the file, or complete: what is not named takes the default of the format.
+    /// </summary>
+    [Fact]
+    public void SignatureIsWholeOrAbsent()
+    {
+        var route = Route();
+
+        route.SetSignature(SignatureFormat.CAdES, null, null);
+        Assert.Equal(
+            (SignatureFormat.CAdES, SignatureChain.DefaultPackaging, SignatureChain.DefaultLevelOf(SignatureFormat.CAdES)),
+            (route.SignatureFormat, route.SignaturePackaging, route.SignatureLevel));
+
+        // Only CAdES has a choice of the packaging.
+        route.SetSignature(SignatureFormat.PAdES, SignaturePackaging.Detached, null);
+        Assert.Equal(SignatureChain.PackagingOf(SignatureFormat.PAdES, SignaturePackaging.Detached), route.SignaturePackaging);
+
+        route.SetSignature(null, null, null);
+        Assert.Equal((null, null, null), (route.SignatureFormat, route.SignaturePackaging, route.SignatureLevel));
+    }
+
+    /// <summary>
+    /// Formats that collect no signatures in one file, levels of another format and a level without a format are refused.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <param name="level">The level.</param>
+    [Theory]
+    [InlineData(SignatureFormat.XAdES, null)]
+    [InlineData(SignatureFormat.AsicS, null)]
+    [InlineData((SignatureFormat)99, null)]
+    [InlineData(SignatureFormat.PAdES, "XL")]
+    [InlineData(null, "B-LT")]
+    public void SignatureFollowsTheRulesOfADocument(SignatureFormat? format, string? level)
+        => Assert.Throws<DomainException>(() => Route().SetSignature(format, null, level));
+
+    /// <summary>
+    /// Sharing keeps who shared the route; taking it back gives it to whoever did that.
+    /// </summary>
+    [Fact]
+    public void ATakenBackRouteBelongsToWhoTookIt()
+    {
+        var (owner, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var route = new SavedRoute(owner, " Відпустка ", isShared: false);
+        Assert.Equal("Відпустка", route.Name);
+
+        route.Share(isShared: true, other);
+        Assert.Equal((true, owner), (route.IsShared, route.OwnerId));
+
+        route.Share(isShared: false, other);
+        Assert.Equal((false, other), (route.IsShared, route.OwnerId));
+    }
+
+    /// <summary>
+    /// A personal route.
+    /// </summary>
+    /// <returns>The route.</returns>
+    private static SavedRoute Route() => new(Guid.NewGuid(), "Маршрут", isShared: false);
+
+    /// <summary>
+    /// Makes up people.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    /// <returns>Their identifiers.</returns>
+    private static List<Guid> People(int count) => [.. Enumerable.Range(0, count).Select(static _ => Guid.NewGuid())];
+}

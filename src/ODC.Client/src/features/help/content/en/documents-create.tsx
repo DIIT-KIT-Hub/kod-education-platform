@@ -50,7 +50,8 @@ export function Content() {
             </ul>
             <h2>Signing route</h2>
             <p>
-                Add signers — see “<Ref to="documents-route">Signing route</Ref>”.
+                Add signers — see “<Ref to="documents-route">Signing route</Ref>” — or choose a{" "}
+                <Ref to="documents-saved-routes">saved route</Ref>.
             </p>
             <h2>Saving</h2>
             <ul>

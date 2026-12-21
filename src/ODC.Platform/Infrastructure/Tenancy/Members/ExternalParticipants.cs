@@ -82,6 +82,23 @@ public sealed class ExternalParticipants(
         => [.. (await GetEligibleUsersAsync(userIds, permission, cancellationToken)).Select(static u => u.Id)];
 
     /// <summary>
+    /// Describes people of other organizations by their identifiers without admitting or copying anyone (a saved route
+    /// names them before any document does): only while they could be admitted (<see cref="IsEligibleAsync"/>), their
+    /// organizations in place of the position and no e-mail, as <see cref="SearchAsync"/> answers.
+    /// </summary>
+    /// <param name="userIds">The people (members of the organization are left out).</param>
+    /// <param name="permission">The permission they need.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people who could be admitted.</returns>
+    public async Task<IReadOnlyList<UserLookupItemDto>> DescribeEligibleAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+    {
+        var people = (await GetEligibleUsersAsync(userIds, permission, cancellationToken))
+            .Select(static u => new UserLookupItemDto(u.Id, u.FullName, string.Empty, null, u.PhotoId))
+            .ToList();
+        return await DescribeGuestsAsync(people, cancellationToken);
+    }
+
+    /// <summary>
     /// The people of other organizations a member let in here (signers, chat members): of the profile copies without a
     /// position, only they may be offered in the organization's pickers. Readers of its news and people who left are not.
     /// </summary>

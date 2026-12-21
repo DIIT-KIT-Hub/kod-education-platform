@@ -350,6 +350,24 @@ async function prepare(page) {
         documentId = created.id;
     }
 
+    if ((await page.api("GET", "/api/v1/saved-routes")).length === 0) {
+        const signers = [];
+        for (const name of ["Шевченко", "Бондаренко", "Ткаченко", "Мельник"]) {
+            const found = (await page.api("GET", "/api/v1/documents/signers?term=" + encodeURIComponent(name)))[0];
+            if (found) {
+                signers.push(found.id);
+            }
+        }
+
+        for (const [name, isShared, signingMode, signerIds] of [
+            ["Кадрові накази", false, "Sequential", signers.slice(0, 3)],
+            ["Рахунки та акти", false, "Parallel", signers.slice(1, 3)],
+            ["Договори", true, "Sequential", signers],
+        ]) {
+            await page.api("POST", "/api/v1/saved-routes", { name, isShared, signingMode, signerIds });
+        }
+    }
+
     const people = await page.api("GET", "/api/v1/chats/people?term=" + encodeURIComponent("Кова"));
     const chat = await page.api("POST", "/api/v1/chats/direct", { userId: people[0].id });
     const thread = await page.api("GET", `/api/v1/chats/${chat.id}/messages?limit=5`);
@@ -413,6 +431,7 @@ function shots(ids) {
         { name: "sidebar", path: "/", ready: { uk: "Головна", en: "Home" }, crop: "#app-sidebar" },
         { name: "documents-list", path: "/documents", ready: { uk: "Документи", en: "Documents" } },
         { name: "documents-new", path: "/documents/new", ready: { uk: "Новий документ", en: "New document" } },
+        { name: "documents-saved-routes", path: "/documents/routes", ready: { uk: "Договори", en: "Договори" } },
         { name: "documents-card", path: `/documents/${ids.documentId}`, ready: { uk: "Маршрут", en: "route" } },
         {
             name: "documents-sign",

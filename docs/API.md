@@ -59,6 +59,13 @@
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
 | `/documents/{id}/status` | `PUT` |
 
+## Збережені маршрути
+
+| Адреса | Методи |
+| --- | --- |
+| `/saved-routes` | `GET`, `POST` |
+| `/saved-routes/{id}` | `PUT`, `DELETE` |
+
 ## Підпис
 
 | Адреса | Методи |

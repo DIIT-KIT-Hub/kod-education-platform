@@ -1550,6 +1550,17 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`Document.CanBeDeleted`): a draft with annulled signatures is archived instead (`CanBeArchived`), so their files stay.
   An archived document is only on the list's «Архів» tab (`DocumentScope.Archive`; no other scope shows it) and
   remembers the status it had (`Document.ArchivedFrom`), which `RestoreDocument` gives back to whoever may archive it.
+- **Saved routes** (`SavedRoute`, `ODC.Modules.Documents/SavedRoutes`, `/api/v1/saved-routes`, all with
+  `documents.create`): signers in order, the mode and optionally the signature (format, packaging and level together, or
+  none: the file's type decides) under a name, in the organization's database. Applying one is the client's work: a
+  document keeps a route of its own and nothing links the two. A personal route is its owner's alone (404 to anyone
+  else, `documents.manage` too); a shared one is seen by every author and kept by `documents.manage`, and whoever takes
+  it back to a personal one becomes its owner. Names are unique per owner and among the shared ones (two partial
+  indexes; 409 `saved_route_name_taken`), at most 50 personal and 100 shared (400 `saved_route_limit`).
+  `SavedRouteSigner.UserId` is deliberately no foreign key: a person of another organization may have no copy here yet,
+  and saving or listing a route copies and admits nobody (`ExternalParticipants.DescribeEligibleAsync`); only a
+  document's route does. Who may sign is one rule for both (`DocumentService.GetPossibleSignersAsync`): the list marks
+  the others (`CanSign`), a save refuses them.
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an

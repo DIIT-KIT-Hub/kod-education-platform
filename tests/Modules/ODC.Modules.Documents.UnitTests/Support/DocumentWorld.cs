@@ -174,6 +174,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the signing settings the handlers read (the quotas of the signed files).</summary>
     public SigningOptions Signing { get; } = new();
 
+    /// <summary>Gets the permissions of people who work only in an organization outside the tests' database.</summary>
+    public Dictionary<Guid, IReadOnlySet<string>> PermissionsElsewhere { get; } = [];
+
     /// <summary>Gets the audit entries.</summary>
     public RecordedAudit Audit { get; } = new();
 
@@ -349,7 +352,7 @@ internal sealed class DocumentWorld : IDisposable
         var organization = new OrganizationContext();
         organization.Enter(new Organization(World.A.Id, World.A.Code, World.A.Name, "odc_tests_org_a"), access);
         services.AddSingleton(organization);
-        services.AddSingleton<IAccountPermissions>(static provider => new ResolvedPermissions(provider.GetRequiredService<IPermissionResolver>()));
+        services.AddSingleton<IAccountPermissions>(provider => new ScriptedPermissions(new ResolvedPermissions(provider.GetRequiredService<IPermissionResolver>()), PermissionsElsewhere));
         services.AddSingleton<ExternalParticipants>();
         services.AddMemoryCache();
         services.AddSingleton<AccessCache>();

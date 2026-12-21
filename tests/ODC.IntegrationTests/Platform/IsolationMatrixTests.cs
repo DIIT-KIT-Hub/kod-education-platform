@@ -29,6 +29,7 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Notifications.Notifications.Domain;
@@ -924,6 +925,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         {
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
+            ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
             ("chats", "userId") => fund.EmployeeId.ToString(),
@@ -964,6 +966,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
+            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, SigningMode.Parallel, null, null, null, [fund.EmployeeId])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
                 new UploadedFile("signature", "taken.p7s", [0x30, 0x03, 0x02, 0x01, 0x00], "application/pkcs7-signature")),
@@ -1088,7 +1091,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a chat of the two with a message, a news article of the fund only with an image and a comment, a
+    /// notification), a shared signing route, a chat of the two with a message, a news article of the fund only with an image and a comment, a
     /// request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1099,6 +1102,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
+        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto("Маршрут фонду", true, SigningMode.Sequential, null, null, null, [employeeId]));
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
@@ -1155,7 +1159,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             image.Id,
             ticket,
             signedFile,
-            signedOriginal);
+            signedOriginal,
+            savedRoute.Id);
     }
 
     /// <summary>
@@ -1231,6 +1236,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="TicketId">The employee's request to the support.</param>
     /// <param name="SignedFileId">A file the employee signed with the signing tool.</param>
     /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
+    /// <param name="SavedRouteId">A shared signing route of the fund.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1247,5 +1253,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid ImageId,
         Guid TicketId,
         Guid SignedFileId,
-        Guid SignedOriginalId);
+        Guid SignedOriginalId,
+        Guid SavedRouteId);
 }

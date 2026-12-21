@@ -118,6 +118,7 @@ export function hasPermission(user: CurrentUser, permission: string): boolean {
 export const Permissions = {
     documentsView: "documents.view",
     documentsCreate: "documents.create",
+    documentsManage: "documents.manage",
     signingUse: "signing.use",
     newsView: "news.view",
     newsManage: "news.manage",

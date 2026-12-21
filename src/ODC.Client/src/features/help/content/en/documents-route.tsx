@@ -35,6 +35,9 @@ export function Content() {
                     committee.
                 </li>
                 <li>A maximum of 50 signers, each person only once.</li>
+                <li>
+                    To avoid adding the same people every time, save them — see “<Ref to="documents-saved-routes">Saved routes</Ref>”.
+                </li>
                 <li>A document without signers can only be saved as a draft.</li>
             </ul>
             <h2>Signature format</h2>

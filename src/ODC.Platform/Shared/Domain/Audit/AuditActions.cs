@@ -147,6 +147,15 @@ public static class AuditActions
     /// <summary>Document deleted.</summary>
     public const string DocumentDeleted = "documents.deleted";
 
+    /// <summary>Signing route saved under a name.</summary>
+    public const string SavedRouteCreated = "documents.route-created";
+
+    /// <summary>Saved signing route changed, shared or taken back.</summary>
+    public const string SavedRouteUpdated = "documents.route-updated";
+
+    /// <summary>Saved signing route deleted.</summary>
+    public const string SavedRouteDeleted = "documents.route-deleted";
+
     /// <summary>News article created, changed or published.</summary>
     public const string NewsChanged = "news.changed";
 

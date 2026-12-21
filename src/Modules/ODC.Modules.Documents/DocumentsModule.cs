@@ -6,6 +6,8 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Modules.Documents.SavedRoutes.Domain;
+using ODC.Modules.Documents.SavedRoutes.Services;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
@@ -29,7 +31,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -46,6 +48,7 @@ public sealed class DocumentsModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<DocumentService>();
+        services.AddScoped<SavedRouteService>();
         services.AddScoped<IParticipationEvidence, RouteParticipation>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
 

@@ -116,6 +116,11 @@ export const helpChapters: readonly HelpChapter[] = [
             { id: "documents-lifecycle", title: msg({ message: "Статуси та життєвий цикл документа", context: "help" }), permissions: [] },
             { id: "documents-create", title: msg({ message: "Створення документа", context: "help" }), permissions: ["documents.create"] },
             { id: "documents-route", title: msg({ message: "Маршрут підписання", context: "help" }), permissions: ["documents.create"] },
+            {
+                id: "documents-saved-routes",
+                title: msg({ message: "Збережені маршрути", context: "help" }),
+                permissions: ["documents.create"],
+            },
             { id: "documents-card", title: msg({ message: "Картка документа", context: "help" }), permissions: [] },
             {
                 id: "documents-edit",

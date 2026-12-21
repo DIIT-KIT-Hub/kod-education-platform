@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Search, Signature, Users, X } from "lucide-react";
+import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Route, Search, Signature, Users, X } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
@@ -186,9 +186,14 @@ export function DocumentsPage() {
                 subtitle={t`Документи, доступні Вам, і перебіг їх підписання.`}
                 actions={
                     canCreate && (
-                        <ButtonLink to="/documents/new" icon={FilePlus}>
-                            {t`Новий документ`}
-                        </ButtonLink>
+                        <>
+                            <ButtonLink to="/documents/routes" variant="secondary" icon={Route}>
+                                {t`Збережені маршрути`}
+                            </ButtonLink>
+                            <ButtonLink to="/documents/new" icon={FilePlus}>
+                                {t`Новий документ`}
+                            </ButtonLink>
+                        </>
                     )
                 }
             />

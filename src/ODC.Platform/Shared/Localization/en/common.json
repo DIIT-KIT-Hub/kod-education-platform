@@ -13,6 +13,7 @@
   "Ідентифікатор повідомлення": "Message identifier",
   "Вид документа": "Document type",
   "Порядок підписання": "Signing order",
+  "Підписанти": "Signers",
   "Формат підпису": "Signature format",
   "Тип підпису": "Signature type",
   "Вид ключа": "Key kind",

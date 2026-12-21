@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeProfile, type Schemas } from "@/test/factories";
+import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
+import { makeProfile, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseFormat, chooseOption, expectFormat, formatChoice, formatsOffered, optionsOf } from "@/test/signing";
@@ -58,20 +59,35 @@ const xadesLevels = [
 /**
  * Renders the editor of a new document.
  * @param units The units of the author.
+ * @param routes The saved routes.
+ * @param options How the page is opened.
+ * @param options.url The address.
+ * @param options.permissions The permissions of the author (all by default).
  * @returns The page.
  */
-function renderNew(units: Schemas["UnitOptionDto"][] = [unit]) {
+function renderNew(
+    units: Schemas["UnitOptionDto"][] = [unit],
+    routes: Schemas["SavedRouteDto"][] = [],
+    { url = "/documents/new", permissions }: { url?: string; permissions?: string[] } = {},
+) {
+    mockApi("get", "/api/v1/saved-routes", routes);
     mockApi("get", "/api/v1/documents/author-units", units);
     mockApi("get", "/api/v1/profile", makeProfile());
-    return renderPage(<DocumentEditorPage />, { path: "/documents/new", url: "/documents/new" });
+    return renderPage(<DocumentEditorPage />, {
+        path: "/documents/new",
+        url,
+        ...(permissions ? { user: makeUser({ permissions }) } : {}),
+    });
 }
 
 /**
  * Renders the editor of an existing document.
  * @param answer The answer of the edit model.
+ * @param routes The saved routes.
  * @returns The page.
  */
-function renderExisting(answer: Schemas["DocumentEditModelDto"] | Response) {
+function renderExisting(answer: Schemas["DocumentEditModelDto"] | Response, routes: Schemas["SavedRouteDto"][] = []) {
+    mockApi("get", "/api/v1/saved-routes", routes);
     mockApi("get", "/api/v1/documents/author-units", [unit]);
     mockApi("get", "/api/v1/profile", makeProfile());
     mockApi("get", "/api/v1/documents/{id}/edit", () => (answer instanceof Response ? answer : Response.json(answer)));
@@ -479,5 +495,194 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Документ не можна змінити")).toBeInTheDocument();
         expect(screen.getByText("Документ не знайдено.")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До документа" })).toHaveAttribute("href", "/documents/doc-1");
+    });
+});
+
+/** Three people, one after another, signing in a format of their own. */
+const orders = makeRoute({
+    id: "r-1",
+    name: "Кадрові накази",
+    signers: [makeRouteSigner("u-1", "Коваль Ірина"), makeRouteSigner("u-2", "Шевчук Петро"), makeRouteSigner("u-3", "Бондар Олег")],
+    signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
+});
+
+/** The committee of the whole organization; one of its people was blocked. */
+const committee = makeRoute({
+    id: "r-2",
+    name: "Комісія",
+    isShared: true,
+    canEdit: false,
+    signingMode: "Parallel",
+    signers: [
+        makeRouteSigner("u-4", "Мельник Анна"),
+        makeRouteSigner("u-5", "Савченко Іван"),
+        makeRouteSigner("u-6", "Лисенко Марія", false),
+    ],
+});
+
+/**
+ * The names on the route of the form, in signing order.
+ * @returns The names.
+ */
+function onRoute(): string[] {
+    return screen
+        .queryAllByRole("button", { name: "Прибрати" })
+        .map((button) => button.closest("li")?.querySelector("strong, span > span")?.textContent ?? "");
+}
+
+describe("saved routes in the editor", () => {
+    it("fills the route with one press and brings the former one back", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew([unit], [orders, committee]);
+        const quick = await screen.findByRole("region", { name: "Збережені маршрути" });
+        expect(within(quick).getAllByRole("listitem")).toHaveLength(2);
+
+        await page.user.click(within(quick).getByRole("button", { name: /Кадрові накази/ }));
+        expect(onRoute()).toEqual(["Коваль Ірина", "Шевчук Петро", "Бондар Олег"]);
+        const line = screen.getByRole("group", { name: "Обраний маршрут" });
+        await waitFor(() => expect(line).toHaveFocus());
+        expect(line).toHaveTextContent("Збережений маршрут");
+        // Nothing to save: the form holds the very route.
+        expect(screen.queryByRole("button", { name: "Зберегти як маршрут" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("region", { name: "Збережені маршрути" })).not.toBeInTheDocument();
+
+        await page.user.click(within(line).getByRole("button", { name: "Скасувати вибір" }));
+        expect(onRoute()).toEqual([]);
+        await page.user.click(
+            within(await screen.findByRole("region", { name: "Збережені маршрути" })).getByRole("button", { name: /Кадрові накази/ }),
+        );
+        await page.user.upload(fileInput(), new File(["%PDF"], "Grafik.pdf", { type: "application/pdf" }));
+        await page.user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
+
+        expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
+        const form = created[0]?.body as FormData;
+        expect(form.getAll("signerIds")).toEqual(["u-1", "u-2", "u-3"]);
+        expect(form.get("signingMode")).toBe("Sequential");
+        expect(form.get("signatureFormat")).toBe("AsicE");
+    });
+
+    it("names those of a route who may not sign and leaves them out", async () => {
+        const page = renderNew([unit], [committee]);
+        await page.user.click(await screen.findByRole("button", { name: /Комісія.*Не можуть підписувати: 1/ }));
+
+        expect(onRoute()).toEqual(["Мельник Анна", "Савченко Іван"]);
+        expect(screen.getByText(/Зараз не можуть підписувати документи: Лисенко Марія/)).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: /Паралельно/ })).toBeChecked();
+        // Somebody else's shared route is not theirs to update.
+        expect(screen.getByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Змінено в цьому документі");
+        expect(screen.queryByRole("button", { name: "Оновити маршрут" })).not.toBeInTheDocument();
+    });
+
+    it("replaces the signers from the dialog, with a search among many routes", async () => {
+        const many = Array.from({ length: 6 }, (_, index) =>
+            makeRoute({ id: `m-${index}`, name: `Маршрут ${index}`, signers: [makeRouteSigner(`x-${index}`, `Особа Номер${index}`)] }),
+        );
+        mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
+        const page = renderNew([unit], [...many, committee]);
+        await screen.findByRole("region", { name: "Збережені маршрути" });
+        await addSigner(page, "Ірина Коваль");
+        expect(onRoute()).toEqual(["Ірина Коваль"]);
+
+        await page.user.click(screen.getByRole("button", { name: "Обрати збережений маршрут" }));
+        const dialog = screen.getByRole("heading", { name: "Збережені маршрути" }).closest("dialog") as HTMLElement;
+        expect(within(dialog).getByRole("heading", { name: "Мої маршрути" })).toBeInTheDocument();
+        await page.user.type(within(dialog).getByRole("searchbox"), "Савченко");
+        await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(1));
+        await page.user.click(within(dialog).getByRole("button", { name: /Комісія/ }));
+        expect(onRoute()).toEqual(["Мельник Анна", "Савченко Іван"]);
+
+        await page.user.click(screen.getByRole("button", { name: "Скасувати вибір" }));
+        expect(onRoute()).toEqual(["Ірина Коваль"]);
+    });
+
+    it("saves the signers of the document as a route", async () => {
+        const saved = mockApi("post", "/api/v1/saved-routes", { id: "r-9" });
+        mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await addSigner(page, "Ірина Коваль");
+        expect(screen.queryByRole("button", { name: "Обрати збережений маршрут" })).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти як маршрут" }));
+        const dialog = screen.getByRole("heading", { name: "Зберегти маршрут?" }).closest("dialog") as HTMLElement;
+        // A form inside a form is submitted by the browser itself, which loads the page anew and loses the document.
+        expect(document.querySelector("form form")).toBeNull();
+        await page.user.click(within(dialog).getByRole("button", { name: "Зберегти маршрут" }));
+        expect(within(dialog).getByRole("alert")).toHaveTextContent("Вкажіть назву маршруту.");
+        await page.user.type(within(dialog).getByRole("textbox", { name: /Назва маршруту/ }), "Накази");
+        await page.user.click(within(dialog).getByText("Уся організація"));
+        mockApi("get", "/api/v1/saved-routes", [
+            makeRoute({ id: "r-9", name: "Накази", isShared: true, signers: [makeRouteSigner("u-1", "Ірина Коваль")] }),
+        ]);
+        await page.user.click(within(dialog).getByRole("button", { name: "Зберегти маршрут" }));
+
+        expect(await screen.findByText("Маршрут збережено")).toBeInTheDocument();
+        // The usual format of the file's type is not written down, so the route suits any file.
+        expect(saved[0]?.body).toEqual({
+            name: "Накази",
+            isShared: true,
+            signingMode: "Sequential",
+            signatureFormat: null,
+            signaturePackaging: null,
+            signatureLevel: null,
+            signerIds: ["u-1"],
+        });
+        expect(await screen.findByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Накази");
+    });
+
+    it("replaces a route of the same name and shows the server's refusal", async () => {
+        const updated = mockApi("put", "/api/v1/saved-routes/{id}", problem(400, "validation", "Деяких підписантів заблоковано."));
+        mockApi("get", "/api/v1/documents/signers", [person("u-7", "Ірина Нова")]);
+        const page = renderNew([unit], [orders], { permissions: ["documents.view", "documents.create"] });
+        await screen.findByRole("region", { name: "Збережені маршрути" });
+        await addSigner(page, "Ірина Нова");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти як маршрут" }));
+        const dialog = screen.getByRole("heading", { name: "Зберегти маршрут?" }).closest("dialog") as HTMLElement;
+        // Only those who manage the organization's documents share a route.
+        expect(within(dialog).queryByText("Уся організація")).not.toBeInTheDocument();
+        await page.user.type(within(dialog).getByRole("textbox", { name: /Назва маршруту/ }), "кадрові накази");
+        expect(within(dialog).getByText("Маршрут із такою назвою вже є: його буде замінено.")).toBeInTheDocument();
+        await page.user.click(within(dialog).getByRole("button", { name: "Замінити маршрут" }));
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent("Деяких підписантів заблоковано.");
+        expect(updated[0]?.path).toBe("/api/v1/saved-routes/r-1");
+    });
+
+    it("writes the changed route back into the saved one, a shared one after a question", async () => {
+        const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
+        const shared = { ...orders, isShared: true };
+        const page = renderNew([unit], [shared], { url: "/documents/new?route=r-1" });
+        const line = await screen.findByRole("group", { name: "Обраний маршрут" });
+        // The page was opened with the route: there is nothing to go back to.
+        expect(within(line).queryByRole("button")).not.toBeInTheDocument();
+
+        await page.user.click(screen.getAllByRole("button", { name: "Перемістити вище" })[2] as HTMLElement);
+        expect(onRoute()).toEqual(["Коваль Ірина", "Бондар Олег", "Шевчук Петро"]);
+        expect(screen.getByText("Бондар Олег: 2 з 3")).toBeInTheDocument();
+        await page.user.click(within(line).getByRole("button", { name: "Оновити маршрут" }));
+        const question = (await screen.findByRole("heading", { name: "Оновити спільний маршрут?" })).closest("dialog") as HTMLElement;
+        await page.user.click(within(question).getByRole("button", { name: "Оновити маршрут" }));
+
+        expect(await screen.findByText("Маршрут оновлено")).toBeInTheDocument();
+        expect(updated[0]?.body).toMatchObject({
+            name: "Кадрові накази",
+            isShared: true,
+            signerIds: ["u-1", "u-3", "u-2"],
+            signatureFormat: "AsicE",
+        });
+    });
+
+    it("never changes the format of a document that has signatures", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected, [orders]);
+        await page.user.click(await screen.findByRole("button", { name: "Обрати збережений маршрут" }));
+        await page.user.click(screen.getByRole("button", { name: /Кадрові накази/ }));
+        expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        const form = updated[0]?.body as FormData;
+        expect(form.get("signatureFormat")).toBe("PAdES");
+        expect(form.getAll("signerIds")).toEqual(["u-1", "u-2", "u-3"]);
     });
 });

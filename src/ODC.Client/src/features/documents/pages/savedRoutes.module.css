@@ -1,0 +1,83 @@
+/* The routes one under another: a long line needs the width. */
+.routes {
+    display: grid;
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Two in a row where both keep a line of several people. */
+@media (min-width: 1600px) {
+    .routes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .routes > li {
+        display: grid;
+    }
+}
+
+/* The name, the line, then what to do with it; with room the tools stand beside the name. */
+.route {
+    display: grid;
+    gap: var(--ds-space-4);
+}
+
+.name {
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+.about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1) var(--ds-space-3);
+    margin-top: var(--ds-space-1);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1);
+}
+
+/* The main step keeps its distance from the icons beside it. */
+.tools > :first-child {
+    margin-inline-end: var(--ds-space-2);
+}
+
+/* On a phone the main step takes the line, so the icons stay together under it. */
+@container (max-width: 22rem) {
+    .tools > :first-child {
+        flex: 1 1 100%;
+        justify-content: center;
+        margin-inline-end: 0;
+    }
+}
+
+@container (min-width: 44rem) {
+    .route {
+        grid-template: "head tools" auto "line line" auto / minmax(0, 1fr) auto;
+        column-gap: var(--ds-space-5);
+    }
+
+    .head {
+        grid-area: head;
+    }
+
+    .line {
+        grid-area: line;
+    }
+
+    .tools {
+        grid-area: tools;
+        align-self: start;
+    }
+}

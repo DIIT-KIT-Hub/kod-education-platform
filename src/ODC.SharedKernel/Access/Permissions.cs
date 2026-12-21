@@ -18,7 +18,7 @@ public static class Permissions
         new(Documents.ViewAll, AppModule.Documents, "Усі документи", "Перегляд усіх документів організації, у якій діє посада."),
         new(Documents.Create, AppModule.Documents, "Створення документів", "Завантаження документів і формування маршруту підписання."),
         new(Documents.Sign, AppModule.Documents, "Підписання документів", "Підписання документів електронним підписом у браузері."),
-        new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів."),
+        new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів, ведення спільних маршрутів підписання."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.View, AppModule.News, "Перегляд новин", "Перегляд новин та оголошень."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин."),

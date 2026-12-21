@@ -133,6 +133,9 @@ describe("pages of the cabinet", () => {
         "/",
         "/documents",
         "/documents/new",
+        "/documents/routes",
+        "/documents/routes/new",
+        "/documents/routes/5/edit",
         "/documents/5",
         "/documents/5/edit",
         "/chats",
@@ -269,6 +272,8 @@ describe("guards in the table", () => {
     const restricted = [
         "/documents",
         "/documents/new",
+        "/documents/routes",
+        "/documents/routes/new",
         "/documents/5/edit",
         "/chats",
         "/news",

@@ -1,0 +1,123 @@
+/* The first saved routes, right in the form of a document. */
+.quick {
+    display: grid;
+    gap: var(--ds-space-2);
+}
+
+.quickTitle {
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+}
+
+.options {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.columns {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.columns > li {
+    display: grid;
+}
+
+/* A route as a button: the name first, its people on a line under it. */
+.option {
+    --_ground: var(--ds-color-surface-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    align-content: start;
+    width: 100%;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1.5px solid transparent;
+    border-radius: var(--ds-radius-md);
+    background: var(--_ground);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color var(--ds-duration-fast);
+}
+
+@media (hover: hover) {
+    .option:hover {
+        border-color: var(--ds-color-text);
+    }
+}
+
+.optionHead {
+    display: flex;
+    gap: var(--ds-space-2);
+    align-items: start;
+    justify-content: space-between;
+}
+
+.optionName {
+    min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.optionBody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    align-items: center;
+}
+
+.warning {
+    display: flex;
+    gap: var(--ds-space-1);
+    align-items: center;
+    color: var(--ds-color-danger);
+    font-size: var(--ds-fs-sm);
+}
+
+/* Which route the form was filled from. */
+.applied {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    align-items: center;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1.5px solid var(--ds-color-text);
+    border-radius: var(--ds-radius-md);
+    animation: var(--ds-anim-fade-up-fast);
+}
+
+/* It takes the focus only to be read aloud: nothing here is operated by the keyboard but its buttons. */
+.applied:focus {
+    outline: none;
+}
+
+.appliedText {
+    display: grid;
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.appliedActions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+}
+
+.appliedActions:empty {
+    display: none;
+}
+
+.preview {
+    display: flex;
+    justify-content: center;
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    --_ground: var(--ds-color-surface-2);
+}

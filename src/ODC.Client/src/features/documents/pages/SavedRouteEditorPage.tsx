@@ -1,0 +1,303 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Route, Save, Signature, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { ApiError, describeError } from "@/shared/api/problem";
+import type { SavedRouteDto, SigningMode, UserLookupItemDto } from "@/shared/api/schema";
+import { insideQuotes } from "@/shared/lib/quotes";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
+import { useViewParams } from "@/shared/lib/viewParams";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
+import { asLevel, effectivePackaging, routeFormats, signatureName } from "@/shared/signing/formats";
+import { SignatureChoice } from "@/shared/signing/SignatureChoice";
+import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
+import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { Disclosure } from "@/shared/ui/Disclosure";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { Field } from "@/shared/ui/Field";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { Segmented } from "@/shared/ui/Segmented";
+import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { TextInput } from "@/shared/ui/TextInput";
+import { toast } from "@/shared/ui/Toast";
+import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { SignersField } from "@/features/documents/components/SignersField";
+import { maxRouteNameLength, missingOf, routeNamed, signersOf } from "@/features/documents/lib/savedRoutes";
+
+/**
+ * Creates a saved route (from nothing or as a copy of another one) or changes one.
+ * @returns The page.
+ */
+export function SavedRouteEditorPage() {
+    const { t } = useLingui();
+    const { id } = useParams();
+    const [params] = useViewParams();
+    const routes = useQuery(savedRoutesQuery);
+    const copyOf = id === undefined ? params.get("copy") : null;
+
+    if (routes.isPending && (id !== undefined || copyOf)) {
+        return <SkeletonPage variant="form" />;
+    }
+
+    const source = routes.data?.find((route) => route.id === (id ?? copyOf)) ?? null;
+    if (id !== undefined && !source?.canEdit) {
+        return (
+            <>
+                <PageHeader
+                    title={t`Редагування маршруту`}
+                    breadcrumbs={[
+                        { text: t`Документи`, to: "/documents" },
+                        { text: t`Збережені маршрути`, to: "/documents/routes" },
+                        { text: t`Редагування` },
+                    ]}
+                />
+                {routes.data && (
+                    <Card>
+                        <EmptyState
+                            icon={Route}
+                            title={t`Маршрут не можна змінити`}
+                            text={t`Його видалено, або змінювати його може лише той, хто керує документами організації.`}
+                        >
+                            <ButtonLink to="/documents/routes" variant="secondary" icon={ArrowLeft}>
+                                {t`До маршрутів`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
+        );
+    }
+
+    return <RouteForm key={id ?? copyOf ?? "new"} source={source} copy={id === undefined} routes={routes.data ?? []} />;
+}
+
+/**
+ * Props of {@link RouteForm}.
+ */
+interface RouteFormProps {
+    /** The route the form starts from, or null for an empty form. */
+    readonly source: SavedRouteDto | null;
+    /** Whether a new route is made of it; false changes it. */
+    readonly copy: boolean;
+    /** The saved routes: names are unique among them. */
+    readonly routes: readonly SavedRouteDto[];
+}
+
+/**
+ * The form of a saved route.
+ * @param props The props.
+ * @returns The form.
+ */
+function RouteForm({ source, copy, routes }: RouteFormProps) {
+    const { t } = useLingui();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const canShare = hasPermission(useCurrentUser(), Permissions.documentsManage);
+    const existing = copy ? null : source;
+    const saved = useRef(false);
+    const nameInput = useRef<HTMLInputElement>(null);
+    const [changed, setChanged] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [name, setName] = useState(() => (existing ? existing.name : source ? copyName(source.name, t`копія`, routes) : ""));
+    const [nameError, setNameError] = useState<string | null>(null);
+    const [shared, setShared] = useState(existing?.isShared ?? false);
+    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(() => (source ? signersOf(source) : []));
+    const [mode, setMode] = useState<SigningMode>(source?.signingMode ?? "Sequential");
+    // Nothing chosen: a PDF is signed as a PDF, anything else gets CAdES, as in a document without a saved route.
+    const [fixed, setFixed] = useState(Boolean(source?.signature));
+    const [format, setFormat] = useState<SignFormat>(source?.signature?.format ?? "AsicE");
+    const [packaging, setPackaging] = useState<SignPackaging>(source?.signature?.packaging ?? "Enveloped");
+    const [chosenLevel, setLevel] = useState<string | null>(source?.signature?.level ?? null);
+    const level: SignLevel = asLevel(format, chosenLevel);
+    const signature = fixed ? { format, packaging: effectivePackaging(format, packaging), level } : null;
+    const missing = source ? missingOf(source) : [];
+    useUnsavedChanges(() => changed && !saved.current);
+
+    /**
+     * Wraps a setter so the form counts as changed.
+     * @param set The setter.
+     * @returns The setter that also marks the change.
+     */
+    function marking<T>(set: (value: T) => void): (value: T) => void {
+        return (value) => {
+            set(value);
+            setChanged(true);
+        };
+    }
+
+    /**
+     * Says what is wrong with the name and leads to it.
+     * @param message The message.
+     */
+    function refuseName(message: string): void {
+        setNameError(message);
+        nameInput.current?.focus();
+    }
+
+    /**
+     * Saves the route and returns to the list.
+     */
+    async function save(): Promise<void> {
+        const wanted = name.trim();
+        if (!wanted) {
+            refuseName(t`Вкажіть назву маршруту.`);
+            return;
+        }
+
+        const same = routeNamed(routes, wanted, shared);
+        if (same && same.id !== existing?.id) {
+            refuseName(t`Маршрут із такою назвою вже є. Вкажіть іншу назву.`);
+            return;
+        }
+
+        setBusy(true);
+        try {
+            const form = { name: wanted, isShared: shared, signers, mode, signature };
+            await (existing ? savedRoutesApi.update(existing.id, form) : savedRoutesApi.create(form));
+            saved.current = true;
+            await refreshSavedRoutes(queryClient);
+            toast(existing ? t`Маршрут оновлено` : t`Маршрут збережено`);
+            await navigate("/documents/routes", { replace: true });
+        } catch (failure) {
+            const message = describeError(failure, t`Не вдалося зберегти маршрут. Спробуйте ще раз.`);
+            if (failure instanceof ApiError && failure.code === "saved_route_name_taken") {
+                refuseName(message);
+            } else {
+                toast(message, { tone: "error" });
+            }
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const nobodyKnown = t`обліковий запис недоступний`;
+    const missingNames = missing.map((signer) => signer.fullName ?? nobodyKnown).join(", ");
+
+    return (
+        <>
+            <PageHeader
+                title={existing ? t`Редагування маршруту` : t`Новий маршрут`}
+                subtitle={
+                    existing
+                        ? t`Зміни стосуватимуться лише нових документів: у вже створених маршрут лишиться таким, як є.`
+                        : t`Додайте підписантів один раз, а потім обирайте їх усіх одним натисканням.`
+                }
+                breadcrumbs={[
+                    { text: t`Документи`, to: "/documents" },
+                    { text: t`Збережені маршрути`, to: "/documents/routes" },
+                    { text: existing ? t`«${insideQuotes(existing.name)}»` : t`Новий маршрут` },
+                ]}
+            />
+            <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
+                <div className={layout.stackLg}>
+                    <Card title={t`Підписанти`}>
+                        {missing.length > 0 && (
+                            <Alert tone="outline" icon={TriangleAlert} title={t`Додано не всіх`}>
+                                {t`Зараз не можуть підписувати документи: ${missingNames}. Після збереження їх не буде в маршруті.`}
+                            </Alert>
+                        )}
+                        <SignersField signers={signers} onSigners={marking(setSigners)} mode={mode} onMode={marking(setMode)} />
+                    </Card>
+                    <Disclosure
+                        icon={Signature}
+                        title={t`Формат підпису для всіх підписантів`}
+                        hint={fixed ? signatureName(format, level) : t`за типом файлу`}
+                    >
+                        <div className={layout.stack}>
+                            <Segmented
+                                label={t`Формат підпису для всіх підписантів`}
+                                value={fixed ? "fixed" : "auto"}
+                                onChange={(value) => marking(setFixed)(value === "fixed")}
+                                options={[
+                                    { value: "auto", label: t`За типом файлу`, hint: t`PAdES для PDF, CAdES для решти` },
+                                    { value: "fixed", label: t`Обрати формат`, hint: t`той самий для кожного документа` },
+                                ]}
+                            />
+                            {fixed && (
+                                <SignatureChoice
+                                    offered={routeFormats(true)}
+                                    format={format}
+                                    packaging={effectivePackaging(format, packaging)}
+                                    level={level}
+                                    recommend={false}
+                                    onFormatChange={marking(setFormat)}
+                                    onPackagingChange={marking(setPackaging)}
+                                    onLevelChange={marking<SignLevel>(setLevel)}
+                                />
+                            )}
+                            {fixed && format === "PAdES" && (
+                                <p className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES.`}
+                                </p>
+                            )}
+                        </div>
+                    </Disclosure>
+                </div>
+
+                <div className={layout.stackLg}>
+                    <Card>
+                        <Field label={t`Назва маршруту`} required error={nameError ?? undefined}>
+                            {(ids) => (
+                                <TextInput
+                                    {...ids}
+                                    ref={nameInput}
+                                    value={name}
+                                    maxLength={maxRouteNameLength}
+                                    placeholder={t`Наприклад: Кадрові накази`}
+                                    onChange={(event) => {
+                                        marking(setName)(event.target.value);
+                                        setNameError(null);
+                                    }}
+                                />
+                            )}
+                        </Field>
+                        {canShare && (
+                            <Segmented
+                                label={t`Хто бачить маршрут`}
+                                value={shared ? "shared" : "own"}
+                                onChange={(value) => {
+                                    marking(setShared)(value === "shared");
+                                    setNameError(null);
+                                }}
+                                options={[
+                                    { value: "own", label: t`Лише я`, hint: t`інші його не бачать` },
+                                    { value: "shared", label: t`Уся організація`, hint: t`усі, хто створює документи` },
+                                ]}
+                            />
+                        )}
+                        <Button block icon={Save} busy={busy} disabled={signers.length === 0} onClick={() => void save()}>
+                            {t`Зберегти маршрут`}
+                        </Button>
+                        {signers.length === 0 && (
+                            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додайте хоча б одного підписанта.`}</p>
+                        )}
+                        <ButtonLink to="/documents/routes" variant="ghost" block icon={ArrowLeft}>
+                            {t`Скасувати`}
+                        </ButtonLink>
+                    </Card>
+                </div>
+            </form>
+        </>
+    );
+}
+
+/**
+ * A free name for the copy of a route: «Накази (копія)», then «Накази (копія 2)» and so on, within the longest name.
+ * @param name The name of the route.
+ * @param word The word for a copy in the interface language.
+ * @param routes The saved routes; a copy starts as the person's own one.
+ * @returns The name.
+ */
+function copyName(name: string, word: string, routes: readonly SavedRouteDto[]): string {
+    for (let number = 1; ; number++) {
+        const ending = number === 1 ? ` (${word})` : ` (${word} ${number})`;
+        const wanted = name.slice(0, maxRouteNameLength - ending.length).trimEnd() + ending;
+        if (!routeNamed(routes, wanted, false)) {
+            return wanted;
+        }
+    }
+}

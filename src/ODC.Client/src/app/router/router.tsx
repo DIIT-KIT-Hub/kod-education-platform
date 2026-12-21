@@ -115,6 +115,33 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "routes",
+                                                loader: requirePermission(Permissions.documentsCreate),
+                                                children: [
+                                                    {
+                                                        index: true,
+                                                        lazy: async () => ({
+                                                            Component: (await import("@/features/documents/pages/SavedRoutesPage"))
+                                                                .SavedRoutesPage,
+                                                        }),
+                                                    },
+                                                    {
+                                                        path: "new",
+                                                        lazy: async () => ({
+                                                            Component: (await import("@/features/documents/pages/SavedRouteEditorPage"))
+                                                                .SavedRouteEditorPage,
+                                                        }),
+                                                    },
+                                                    {
+                                                        path: ":id/edit",
+                                                        lazy: async () => ({
+                                                            Component: (await import("@/features/documents/pages/SavedRouteEditorPage"))
+                                                                .SavedRouteEditorPage,
+                                                        }),
+                                                    },
+                                                ],
+                                            },
+                                            {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({

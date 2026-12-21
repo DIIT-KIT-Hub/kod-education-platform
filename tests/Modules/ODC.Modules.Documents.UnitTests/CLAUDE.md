@@ -1,6 +1,6 @@
 # CLAUDE.md — ODC.Modules.Documents.UnitTests
 
-The tests of the module Documents: `Documents/` (the slices and the aggregate), `Signing/` (verification, trust list,
+The tests of the module Documents: `Documents/` (the slices and the aggregate), `SavedRoutes/`, `Signing/` (verification, trust list,
 relay, signing tool), `Support/` (worlds and files only these tests use) and `Fixtures/` (samples to sign; the real
 signatures are there only encrypted: `docs/signing-samples.md`). The commands, the PostgreSQL databases, the helpers
 and the rules every test project shares are in `tests/CLAUDE.md`.
@@ -34,6 +34,13 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 - access (`FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
   leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
   of the documents they see);
+- saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
+  `documents.manage` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
+  people who left, were blocked or are unknown shown as unable to sign, a person of another organization described
+  while nobody is copied or admitted — `DocumentWorld.PermissionsElsewhere` gives the permissions of someone the tests'
+  database has no copy of —, the list read with the same number of statements whatever its size;
+  `SavedRouteDomainTests`). That another organization's route is out of reach is `IsolationMatrixTests`' matter: the unit
+  tests keep both organizations in one database;
 - the domain (`DocumentTests`: routes, rejection, the signature chain); the server's signature check
   (`DocumentSignatureVerifierTests` with `TestAuthority`: the certificate must carry the account's taxpayer number,
   CAdES, appended chains that keep every earlier signer whole with its unsigned attributes and the certificates, PAdES,

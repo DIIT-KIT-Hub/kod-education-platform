@@ -44,6 +44,8 @@ test.describe("smoke", () => {
             "/",
             "/documents",
             "/documents/new",
+            "/documents/routes",
+            "/documents/routes/new",
             "/chats",
             "/news",
             "/news/manage",

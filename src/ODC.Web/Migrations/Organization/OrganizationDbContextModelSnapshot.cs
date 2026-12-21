@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220195008_InitialCreate";
+    public override string LastMigrationId => "20261221165643_AddSavedRoutes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1092,6 +1092,105 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_signers");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("IsShared")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_shared");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("SignatureFormat")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_format");
+
+                b.Property<string>("SignatureLevel")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("signature_level");
+
+                b.Property<string>("SignaturePackaging")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_packaging");
+
+                b.Property<string>("SigningMode")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signing_mode");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_saved_routes");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_saved_routes_name_shared")
+                    .HasFilter("is_shared");
+
+                b.HasIndex("OwnerId", "Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_saved_routes_owner_id_name_personal")
+                    .HasFilter("NOT is_shared");
+
+                b.ToTable("saved_routes");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRouteSigner", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<Guid>("RouteId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_saved_route_signers");
+
+                b.HasIndex("RouteId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("ix_saved_route_signers_route_id_order");
+
+                b.ToTable("saved_route_signers");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFile", b =>
             {
                 b.Property<Guid>("Id")
@@ -2041,6 +2140,28 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_saved_routes_members_owner_id");
+
+                b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRouteSigner", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", null)
+                    .WithMany("Signers")
+                    .HasForeignKey("RouteId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_saved_route_signers_saved_routes_route_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFile", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
@@ -2147,6 +2268,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Signatures");
 
+                b.Navigation("Signers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
+            {
                 b.Navigation("Signers");
             });
 
