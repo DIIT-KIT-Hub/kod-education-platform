@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
@@ -26,6 +27,25 @@ internal sealed class NewsService(MasterDbContext db, IMarkdownRenderer markdown
     /// </summary>
     /// <returns>The error.</returns>
     public static Error NotFound() => Error.NotFound(Texts.T("Новину не знайдено."));
+
+    /// <summary>
+    /// Describes a category in the interface language.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The DTO.</returns>
+    public static NewsCategoryDto Describe(NewsCategory category) => new(category.Code, StoredText.Display(category.Name));
+
+    /// <summary>
+    /// Finds the key of the category a request names by its code.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The key, or the error of an unknown category.</returns>
+    public async Task<Result<short>> FindCategoryAsync(string code, CancellationToken cancellationToken)
+    {
+        var id = await db.Set<NewsCategory>().Where(c => c.Code == code).Select(static c => (short?)c.Id).FirstOrDefaultAsync(cancellationToken);
+        return id is { } found ? found : Error.Validation(Texts.T("Невідома категорія новин «{0}».", code));
+    }
 
     /// <summary>
     /// Optimizes and sets a new cover image or removes the existing one (an uploaded cover is removed with the other
@@ -123,7 +143,7 @@ internal sealed class NewsService(MasterDbContext db, IMarkdownRenderer markdown
         article.Body,
         article.BodyFormat,
         article.BodyFormat == NewsBodyFormat.Html ? article.Body : markdown.ToHtml(article.Body),
-        article.Category,
+        Describe(article.Category!),
         article.CoverImageUrl,
         article.IsPinned,
         article.PublishedAt,

@@ -8,8 +8,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { NewsArticleDto, NewsCategory } from "@/shared/api/schema";
-import { newsCategoryNames } from "@/shared/i18n/display";
+import type { NewsArticleDto, NewsCategoryDto } from "@/shared/api/schema";
 import { imageAccept } from "@/shared/lib/image";
 import { revealTop } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
@@ -27,12 +26,9 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { articleForEditQuery, newsApi, newsKeys } from "@/features/news/api/newsApi";
+import { articleForEditQuery, newsApi, newsCategoriesQuery, newsKeys } from "@/features/news/api/newsApi";
 import { RichTextEditor } from "@/features/news/components/RichTextEditor";
 import styles from "./news.module.css";
-
-/** The categories, in the order of the list. */
-const categories = Object.keys(newsCategoryNames) as NewsCategory[];
 
 /** The largest cover image (matches FileRules.MaxImageSize). */
 const maxImageBytes = 15 * 1024 * 1024;
@@ -56,8 +52,9 @@ export function NewsEditorPage() {
     const { id } = useParams();
     // An article that cannot be changed (missing or deleted) is the page's own state; other failures are a toast.
     const existing = useQuery({ ...articleForEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
+    const categories = useQuery(newsCategoriesQuery());
 
-    if (id !== undefined && existing.isPending) {
+    if ((id !== undefined && existing.isPending) || categories.isPending) {
         return <SkeletonPage variant="form" />;
     }
 
@@ -86,7 +83,7 @@ export function NewsEditorPage() {
         );
     }
 
-    return <ArticleEditor key={id ?? "new"} existing={existing.data ?? null} />;
+    return <ArticleEditor key={id ?? "new"} existing={existing.data ?? null} categories={categories.data ?? []} />;
 }
 
 /**
@@ -95,6 +92,8 @@ export function NewsEditorPage() {
 interface ArticleEditorProps {
     /** The article to change, or null for a new one. */
     readonly existing: NewsArticleDto | null;
+    /** The categories to choose from, in their order. */
+    readonly categories: readonly NewsCategoryDto[];
 }
 
 /**
@@ -102,7 +101,7 @@ interface ArticleEditorProps {
  * @param props The props.
  * @returns The form.
  */
-function ArticleEditor({ existing }: ArticleEditorProps) {
+function ArticleEditor({ existing, categories }: ArticleEditorProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -140,7 +139,7 @@ function ArticleEditor({ existing }: ArticleEditorProps) {
             .min(1, t`Вкажіть анонс.`)
             .max(500, t`Анонс не може бути довшим за 500 символів.`),
         body: z.string().min(1, t`Напишіть текст новини.`),
-        category: z.string(),
+        category: z.string().min(1, t`Оберіть категорію.`),
         isPinned: z.boolean(),
         allowComments: z.boolean(),
         removeCover: z.boolean(),
@@ -152,7 +151,7 @@ function ArticleEditor({ existing }: ArticleEditorProps) {
             title: existing?.title ?? "",
             summary: existing?.summary ?? "",
             body: existing?.bodyHtml ?? "",
-            category: existing?.category ?? "Feature",
+            category: existing?.category.code ?? categories[0]?.code ?? "",
             isPinned: existing?.isPinned ?? false,
             allowComments: existing?.allowComments ?? true,
             removeCover: false,
@@ -199,7 +198,7 @@ function ArticleEditor({ existing }: ArticleEditorProps) {
             title: values.title,
             summary: values.summary,
             body: values.body,
-            category: values.category as NewsCategory,
+            category: values.category,
             isPinned: values.isPinned,
             publish,
             removeCover: values.removeCover,
@@ -375,8 +374,8 @@ function ArticleEditor({ existing }: ArticleEditorProps) {
                                                 onChange={field.onChange}
                                                 onBlur={field.onBlur}
                                                 options={categories.map((category) => ({
-                                                    value: category,
-                                                    label: t(newsCategoryNames[category]),
+                                                    value: category.code,
+                                                    label: category.name,
                                                 }))}
                                             />
                                         )}

@@ -42,6 +42,9 @@ internal sealed class TicketConfiguration :
     public void Configure(EntityTypeBuilder<TicketMessage> builder)
     {
         builder.ToTable("ticket_messages");
+
+        // The message with its request: an attachment names both, and the database holds it to the message's request.
+        builder.HasAlternateKey(static m => new { m.Id, m.TicketId });
         builder.Property(static m => m.Body).HasMaxLength(TicketMessage.BodyMaxLength);
         builder.HasIndex(static m => new { m.TicketId, m.CreatedAt });
 
@@ -57,7 +60,8 @@ internal sealed class TicketConfiguration :
 
         builder.HasMany(static m => m.Attachments)
             .WithOne()
-            .HasForeignKey(static a => a.MessageId)
+            .HasForeignKey(static a => new { a.MessageId, a.TicketId })
+            .HasPrincipalKey(static m => new { m.Id, m.TicketId })
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(static m => m.Attachments).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

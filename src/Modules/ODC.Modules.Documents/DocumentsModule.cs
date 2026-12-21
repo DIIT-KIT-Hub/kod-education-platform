@@ -42,6 +42,8 @@ public sealed class DocumentsModule : IModule
             builder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<KeyMediaType>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<TrustApprovalKind>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<SignatureCheck>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<AnnulmentReason>().HaveConversion<string>().HaveMaxLength(32);
         });
 
     /// <inheritdoc />

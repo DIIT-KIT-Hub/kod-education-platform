@@ -13,7 +13,13 @@ internal sealed class UserPaletteConfiguration : IEntityTypeConfiguration<UserPa
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserPalette> builder)
     {
-        builder.ToTable("user_palettes");
+        builder.ToTable("user_palettes", static table =>
+        {
+            foreach (var column in (string[])["accent", "background", "surface", "text_color"])
+            {
+                table.HasCheckConstraint($"ck_user_palettes_{column}", $"{column} ~ '^#[0-9a-f]{{6}}$'");
+            }
+        });
         builder.HasKey(static p => new { p.UserId, p.Theme });
         builder.Property(static p => p.Theme).HasConversion<string>().HasMaxLength(8);
         builder.Property(static p => p.Accent).HasMaxLength(UserPalette.ColorLength);

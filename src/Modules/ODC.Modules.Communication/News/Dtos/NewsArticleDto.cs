@@ -31,7 +31,7 @@ public sealed record NewsArticleDto(
     string Body,
     NewsBodyFormat BodyFormat,
     string BodyHtml,
-    NewsCategory Category,
+    NewsCategoryDto Category,
     string? CoverImageUrl,
     bool IsPinned,
     DateTimeOffset? PublishedAt,

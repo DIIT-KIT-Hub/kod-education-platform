@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Identity.Auth.Activation.Persistence;
@@ -14,6 +15,7 @@ internal sealed class ActivationChallengeConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<ActivationChallenge> builder)
     {
         builder.ToTable("activation_challenges");
+        ModelRules.AsQueue(builder);
         builder.Property(static c => c.EmailHash).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
         builder.Property(static c => c.ProtectedCode).HasMaxLength(512);
         builder.Property(static c => c.VerifiedBrowser).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();

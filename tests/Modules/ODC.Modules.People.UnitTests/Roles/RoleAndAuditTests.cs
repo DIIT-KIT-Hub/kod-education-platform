@@ -235,7 +235,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var all = (await admin.SendAsync(new ListRolesQuery())).Ok();
         var employee = all.Items.Single(r => r.Id == _world.Employee.Id);
         Assert.Equal(_world.Db.StaffPositions.Where(p => p.RoleId == _world.Employee.Id).Select(static p => p.UserId).Distinct().Count(), employee.UserCount);
-        Assert.Equal(3, employee.PermissionCount);
+        Assert.Equal(2, employee.PermissionCount);
 
         var found = (await admin.SendAsync(new ListRolesQuery { Search = "steward" })).Ok();
         Assert.Equal(_world.Steward.Id, Assert.Single(found.Items).Id);

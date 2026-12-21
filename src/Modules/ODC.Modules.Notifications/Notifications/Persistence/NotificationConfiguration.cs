@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Notifications.Notifications.Persistence;
@@ -13,7 +14,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Notification> builder)
     {
-        builder.ToTable("notifications");
+        builder.ToTable("notifications", static table => table.HasCheckConstraint("ck_notifications_count", "count >= 1"));
+        ModelRules.AsQueue(builder);
         builder.Property(static n => n.Subject).HasMaxLength(Notification.SubjectMaxLength);
         builder.Property(static n => n.Preview).HasMaxLength(Notification.PreviewMaxLength);
         builder.Property(static n => n.Code).HasMaxLength(Notification.CodeMaxLength);
@@ -28,6 +30,12 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.HasIndex(static n => new { n.OriginId, n.UserId, n.Kind }).IsUnique().HasFilter("origin_id IS NOT NULL");
         builder.Property(static n => n.OriginId).IsConcurrencyToken();
         builder.HasIndex(static n => n.UserId).HasFilter("read_at IS NULL").HasDatabaseName("ix_notifications_user_id_unread");
+
+        // A deleted document, chat or article takes its notifications with it (in every organization, for an article),
+        // and the retention removes the read ones and the old unread ones (NotificationRetentionService).
+        builder.HasIndex(static n => n.EntityId);
+        builder.HasIndex(static n => n.ReadAt).HasFilter("read_at IS NOT NULL");
+        builder.HasIndex(static n => n.CreatedAt).HasFilter("read_at IS NULL").HasDatabaseName("ix_notifications_created_at_unread");
 
         builder.HasOne<Member>()
             .WithMany()

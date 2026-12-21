@@ -643,7 +643,27 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   carries them (`CurrentUserResponseDto.Colors`). The server checks only the format; the contrast and every derived shade
   are the client's (`src/ODC.Client/CLAUDE.md`, "Design system").
 - No foreign key crosses the databases, nor does the platform's `media_files.news_article_id` have one (the platform knows
-  no module's table): the code keeps those references.
+  no module's table): the code keeps those references, and the columns say so in a comment (`HasComment`: `\d+` shows it).
+- **The database holds the values the model declares** (the review of the database design, 2026-12-21):
+  `ValueChecksConvention` (`ModelRules.EnumsAsStrings`) adds `ck_<table>_<column>` for every enum — every one stored
+  by its name, the chats' and the signatures' too, never a number — and `ck_<table>_<column>_length` for every
+  `citext` with a maximum length (`citext` takes none of its own); a configuration adds the checks of a form or a
+  pair (`ck_users_tax_number`, the palettes' colours, `ck_news_comments_depth`, `ck_notifications_count`). A new
+  enum needs nothing; a value added to one is a migration (its check changes). A vocabulary the people manage or that
+  carries a name to show is a table instead: the news categories (`news_categories`, `NewsCategory`: code, name,
+  order; `HasData` writes them, the articles point at them with `ON DELETE RESTRICT`, `GET /api/v1/news-categories`
+  lists them, `StoredText.Display` translates the seeded names). An attachment and a hidden message are held to the
+  chat or request of their message by composite foreign keys (`(message_id, chat_id)` → `chat_messages (id, chat_id)`,
+  an alternate key). A search by a part of a text that may grow large goes through `SearchPattern.Containing` and
+  `EF.Functions.ILike` over a GIN trigram index (`pg_trgm`, created by the migrations: the audit trail's name, details
+  and address, a document's title and number); `Contains` on a small list stays. Queues are vacuumed after 2 % of
+  their rows changed (`ModelRules.AsQueue`), rows rewritten often leave room on their page (`ModelRules.UpdatedInPlace`,
+  fillfactor). The application roles (`<master>_app`, every `<database>_app`) carry `statement_timeout` (2 min) and
+  `idle_in_transaction_session_timeout` (1 min) — `OrganizationDatabaseAdmin.ApplicationRoleSettings`, set by every
+  start —, which the lock sessions turn off; the connections name themselves `odc` and `odc-lock`
+  (`application_name`). The start warns when the master's locale does not fold Ukrainian letters or a database's
+  collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`; docs/DEPLOYMENT.md, «Сервер
+  PostgreSQL»).
 
 ### Hosting
 

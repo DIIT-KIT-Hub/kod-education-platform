@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
@@ -127,11 +126,11 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     {
         var steward = As(_world.StewardA);
         var pinned = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Закріплена", IsPinned = true, Publish = true }))).Ok();
-        var newer = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Навчання", Category = NewsCategory.Guide, Publish = true }))).Ok();
+        var newer = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Навчання", Category = "guide", Publish = true }))).Ok();
         var draft = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Чернетка" }))).Ok();
 
         Assert.Equal([pinned, newer], (await steward.SendAsync(new ListNewsQuery())).Ok().Items.Select(static a => a.Id));
-        Assert.Equal([newer], (await steward.SendAsync(new ListNewsQuery { Category = NewsCategory.Guide })).Ok().Items.Select(static a => a.Id));
+        Assert.Equal([newer], (await steward.SendAsync(new ListNewsQuery { Category = "guide" })).Ok().Items.Select(static a => a.Id));
         Assert.Equal([pinned], (await steward.SendAsync(new ListNewsQuery { Search = "Закріп" })).Ok().Items.Select(static a => a.Id));
         Assert.Contains(draft, (await steward.SendAsync(new ListNewsQuery { IncludeDrafts = true })).Ok().Items.Select(static a => a.Id));
         var second = (await steward.SendAsync(new ListNewsQuery { Page = 2, PageSize = 1 })).Ok();
@@ -181,7 +180,7 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     /// </summary>
     /// <returns>The article.</returns>
     private static SaveNewsCommand Article()
-        => new("Заголовок", "Анонс", "<p>Текст</p>", NewsCategory.Feature, IsPinned: false, Publish: false, null, RemoveCover: false);
+        => new("Заголовок", "Анонс", "<p>Текст</p>", "feature", IsPinned: false, Publish: false, null, RemoveCover: false);
 
     /// <summary>
     /// Builds the services of a user that write their audit into <see cref="_audit"/>.

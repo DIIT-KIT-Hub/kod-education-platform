@@ -250,11 +250,11 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         if (request.Search is { } search)
         {
-            var term = search;
+            var pattern = SearchPattern.Containing(search);
             entries = entries.Where(e =>
-                (e.UserName != null && e.UserName.Contains(term))
-                || (e.Details != null && e.Details.Contains(term))
-                || (e.IpAddress != null && e.IpAddress.Contains(term)));
+                (e.UserName != null && EF.Functions.ILike(e.UserName, pattern))
+                || (e.Details != null && EF.Functions.ILike(e.Details, pattern))
+                || (e.IpAddress != null && EF.Functions.ILike(e.IpAddress, pattern)));
         }
 
         return entries;

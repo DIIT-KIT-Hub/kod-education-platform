@@ -19,7 +19,7 @@ internal sealed class GetNewsArticleForEditHandler(MasterDbContext db, NewsServi
     public async Task<Result<NewsArticleDto>> HandleAsync(GetNewsArticleForEditQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
+        var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).Include(static a => a.Category).FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
         return article is null
             ? NewsService.NotFound()
             : desk.MapToDto(article, canManage: true, await db.NewsViews.CountAsync(v => v.ArticleId == article.Id, cancellationToken));

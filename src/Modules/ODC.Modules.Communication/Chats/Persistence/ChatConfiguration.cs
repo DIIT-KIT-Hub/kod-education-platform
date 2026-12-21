@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Communication.Chats.Persistence;
@@ -20,6 +21,7 @@ internal sealed class ChatConfiguration :
     public void Configure(EntityTypeBuilder<Chat> builder)
     {
         builder.ToTable("chats");
+        ModelRules.UpdatedInPlace(builder);
         builder.Property(static c => c.Title).HasMaxLength(Chat.TitleMaxLength);
         builder.Property(static c => c.DirectKey).HasMaxLength(65);
 
@@ -40,6 +42,7 @@ internal sealed class ChatConfiguration :
     public void Configure(EntityTypeBuilder<ChatMember> builder)
     {
         builder.ToTable("chat_members");
+        ModelRules.UpdatedInPlace(builder);
         builder.HasKey(static m => new { m.ChatId, m.UserId });
         builder.HasIndex(static m => m.UserId);
 
@@ -57,6 +60,10 @@ internal sealed class ChatConfiguration :
     public void Configure(EntityTypeBuilder<ChatMessage> builder)
     {
         builder.ToTable("chat_messages");
+
+        // The message with its chat: an attachment and a hidden message name both, and the database holds them to the
+        // message's chat (the attachments are served by the chat's address).
+        builder.HasAlternateKey(static m => new { m.Id, m.ChatId });
         builder.Property(static m => m.Body).HasMaxLength(ChatMessage.BodyMaxLength);
         builder.Property(static m => m.Text).HasMaxLength(ChatMessage.TextMaxLength);
 
@@ -81,7 +88,8 @@ internal sealed class ChatConfiguration :
 
         builder.HasMany(static m => m.Attachments)
             .WithOne()
-            .HasForeignKey(static a => a.MessageId)
+            .HasForeignKey(static a => new { a.MessageId, a.ChatId })
+            .HasPrincipalKey(static m => new { m.Id, m.ChatId })
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(static m => m.Attachments).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -125,7 +133,8 @@ internal sealed class ChatConfiguration :
 
         builder.HasOne<ChatMessage>()
             .WithMany()
-            .HasForeignKey(static h => h.MessageId)
+            .HasForeignKey(static h => new { h.MessageId, h.ChatId })
+            .HasPrincipalKey(static m => new { m.Id, m.ChatId })
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne<Chat>()

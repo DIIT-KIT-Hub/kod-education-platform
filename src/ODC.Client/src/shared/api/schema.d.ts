@@ -3193,6 +3193,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsCategoryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/news": {
         parameters: {
             query?: never;
@@ -3203,8 +3238,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Gets the category filter. */
-                    Category?: components["schemas"]["NewsCategory"];
+                    /** @description Gets the category filter: the code of a category (string NewsCategoryDto.Code). */
+                    Category?: string;
                     /** @description Gets a value indicating whether drafts are included (for `news.manage` only). */
                     IncludeDrafts?: boolean;
                     /** @description Gets the 1-based page number. */
@@ -6681,7 +6716,7 @@ export interface components {
             /** @description The safe HTML of the body, also the starting content of the editor. */
             bodyHtml: string;
             /** @description The category. */
-            category: components["schemas"]["NewsCategory"];
+            category: components["schemas"]["NewsCategoryDto"];
             /** @description The cover image URL. */
             coverImageUrl: null | string;
             /** @description Whether the article is pinned. */
@@ -6713,11 +6748,13 @@ export interface components {
          * @enum {unknown}
          */
         NewsBodyFormat: "Markdown" | "Html";
-        /**
-         * @description What a news article of the cabinet is about. Stored by its name.
-         * @enum {unknown}
-         */
-        NewsCategory: "Feature" | "Maintenance" | "Guide" | "Security" | "Legislation" | "Announcement";
+        /** @description A category of the cabinet's news (a row of `news_categories`). */
+        NewsCategoryDto: {
+            /** @description The stable code the addresses and the requests use (`guide`). */
+            code: string;
+            /** @description The name in the interface language. */
+            name: string;
+        };
         /** @description A comment with the branch of replies under it. */
         NewsCommentDto: {
             /**
@@ -6813,7 +6850,7 @@ export interface components {
             /** @description The lead. */
             summary: string;
             /** @description The category. */
-            category: components["schemas"]["NewsCategory"];
+            category: components["schemas"]["NewsCategoryDto"];
             /** @description The cover image URL. */
             coverImageUrl: null | string;
             /** @description Whether the article is pinned. */
@@ -6861,7 +6898,8 @@ export interface components {
             summary: string;
             /** @description The HTML body (sanitized by the server; images must be uploaded through `POST /api/v1/media`). */
             body: string;
-            category: null | components["schemas"]["NewsCategory"];
+            /** @description The code of the category (`GET /api/v1/news-categories`). */
+            category: string;
             /** @description Whether the article is pinned. */
             isPinned: boolean;
             /** @description Whether the article is published. */
@@ -9135,7 +9173,7 @@ export type NewPasskeyRequestDto = components['schemas']['NewPasskeyRequestDto']
 export type NewPasswordRequestDto = components['schemas']['NewPasswordRequestDto'];
 export type NewsArticleDto = components['schemas']['NewsArticleDto'];
 export type NewsBodyFormat = components['schemas']['NewsBodyFormat'];
-export type NewsCategory = components['schemas']['NewsCategory'];
+export type NewsCategoryDto = components['schemas']['NewsCategoryDto'];
 export type NewsCommentDto = components['schemas']['NewsCommentDto'];
 export type NewsDiscussionDto = components['schemas']['NewsDiscussionDto'];
 export type NewsListItemDto = components['schemas']['NewsListItemDto'];

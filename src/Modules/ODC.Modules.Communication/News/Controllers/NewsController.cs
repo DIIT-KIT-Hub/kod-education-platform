@@ -130,7 +130,7 @@ internal sealed class NewsController : ApiControllerBase
             article.Title,
             article.Summary,
             article.BodyHtml,
-            article.Category,
+            article.Category.Code,
             article.IsPinned,
             article.PublishedAt is not null,
             new FileUpload(content, file.FileName, file.ContentType, file.Length),

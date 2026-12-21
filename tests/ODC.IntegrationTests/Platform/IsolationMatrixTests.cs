@@ -280,8 +280,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var theirs = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context!.User!.Id));
         using var posted = await engineer.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{theirs.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretOfTheFirst}</p>")]);
         var theirMessage = await ApiClient.ReadAsync<ChatMessageDto>(posted);
-        var first = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", NewsCategory.Feature, false, true, false));
-        var second = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", NewsCategory.Feature, false, true, false));
+        var first = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", "feature", false, true, false));
+        var second = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", "feature", false, true, false));
         var engineersComment = await engineer.PostAsync<CreatedIdDto>($"/api/v1/news/{second.Id}/comments", new CommentRequestDto("Коментар інженера"));
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
 
@@ -1084,7 +1084,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
-        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto("Маршрут фонду", true, SigningMode.Sequential, null, null, null, [employeeId]));
+        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, SigningMode.Sequential, null, null, null, [employeeId]));
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);

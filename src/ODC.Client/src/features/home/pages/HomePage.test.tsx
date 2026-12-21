@@ -44,7 +44,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 slug: "novyi-grafik",
                 title: "Новий графік роботи",
                 summary: "З понеділка",
-                category: "Announcement",
+                category: { code: "announcement", name: "Оголошення" },
                 coverImageUrl: null,
                 isPinned: true,
                 publishedAt: "2026-11-05T10:00:00Z",

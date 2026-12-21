@@ -24,7 +24,7 @@ internal sealed class DocumentConfiguration :
         builder.ToTable("documents");
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(32);
-        builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength).HasColumnType("citext");
+        builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static d => d.SignatureLevel).HasMaxLength(8).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
 
@@ -36,6 +36,10 @@ internal sealed class DocumentConfiguration :
         ConfigureFile(builder.ComplexProperty(static d => d.File));
 
         builder.HasIndex(static d => d.RegistrationNumber).IsUnique();
+
+        // The search of the list (the title or the number contains the term) reads these, not the table.
+        builder.HasIndex(static d => d.Title, "ix_documents_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static d => d.RegistrationNumber, "ix_documents_registration_number_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
         builder.HasIndex(static d => d.AuthorId);
         builder.HasIndex(static d => d.OrganizationUnitId);
         builder.HasIndex(static d => new { d.Status, d.CreatedAt });

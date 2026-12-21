@@ -11,13 +11,14 @@ namespace ODC.Web.Migrations.Organization;
 /// member of the table owner's role (<c>&lt;database&gt;_owner</c>) and only of the rows an archiving entry of the same
 /// transaction covers.
 /// </summary>
-public partial class _20261221203858_InitialCreate : Migration
+public partial class _20261221215026_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AlterDatabase()
-            .Annotation("Npgsql:PostgresExtension:citext", ",,");
+            .Annotation("Npgsql:PostgresExtension:citext", ",,")
+            .Annotation("Npgsql:PostgresExtension:pg_trgm", ",,");
 
         migrationBuilder.CreateSequence(
             name: "document_number_seq");
@@ -28,12 +29,12 @@ public partial class _20261221203858_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                action = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                user_id = table.Column<Guid>(type: "uuid", nullable: true),
-                user_name = table.Column<string>(type: "citext", maxLength: 256, nullable: true),
+                action = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false, collation: "C"),
+                user_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "The account (users of the master) that acted; no foreign key: an organization's trail lives in another database, and an entry outlives its account."),
+                user_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                 entity_type = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 entity_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                details = table.Column<string>(type: "citext", maxLength: 2000, nullable: true),
+                details = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                 ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 changes = table.Column<string>(type: "jsonb", nullable: true)
             },
@@ -47,7 +48,7 @@ public partial class _20261221203858_InitialCreate : Migration
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
-                kind = table.Column<int>(type: "integer", nullable: false),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 title = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
                 direct_key = table.Column<string>(type: "character varying(65)", maxLength: 65, nullable: true),
                 created_by_id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -60,7 +61,9 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_chats", x => x.id);
-            });
+                table.CheckConstraint("ck_chats_kind", "\"kind\" IN ('Direct', 'Group')");
+            })
+            .Annotation("Npgsql:StorageParameter:fillfactor", 85);
 
         migrationBuilder.CreateTable(
             name: "inbox_messages",
@@ -73,7 +76,9 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_inbox_messages", x => new { x.message_id, x.handler });
-            });
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
             name: "members",
@@ -94,6 +99,10 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_members", x => x.id);
+                table.CheckConstraint("ck_members_email_length", "char_length(\"email\") <= 256");
+                table.CheckConstraint("ck_members_first_name_length", "char_length(\"first_name\") <= 64");
+                table.CheckConstraint("ck_members_last_name_length", "char_length(\"last_name\") <= 64");
+                table.CheckConstraint("ck_members_middle_name_length", "char_length(\"middle_name\") <= 64");
             });
 
         migrationBuilder.CreateTable(
@@ -104,7 +113,7 @@ public partial class _20261221203858_InitialCreate : Migration
                 code = table.Column<string>(type: "citext", maxLength: 32, nullable: false),
                 name = table.Column<string>(type: "citext", maxLength: 256, nullable: false),
                 short_name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                type_id = table.Column<Guid>(type: "uuid", nullable: false),
+                type_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "A unit type of the catalog (unit_types of the master database); no foreign key across databases."),
                 parent_id = table.Column<Guid>(type: "uuid", nullable: true),
                 sort_order = table.Column<int>(type: "integer", nullable: false),
                 is_active = table.Column<bool>(type: "boolean", nullable: false),
@@ -115,6 +124,8 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_organization_units", x => x.id);
+                table.CheckConstraint("ck_organization_units_code_length", "char_length(\"code\") <= 32");
+                table.CheckConstraint("ck_organization_units_name_length", "char_length(\"name\") <= 256");
                 table.ForeignKey(
                     name: "fk_organization_units_organization_units_parent_id",
                     column: x => x.parent_id,
@@ -142,7 +153,9 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_outbox_messages", x => x.id);
-            });
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
             name: "chat_members",
@@ -150,7 +163,7 @@ public partial class _20261221203858_InitialCreate : Migration
             {
                 chat_id = table.Column<Guid>(type: "uuid", nullable: false),
                 user_id = table.Column<Guid>(type: "uuid", nullable: false),
-                role = table.Column<int>(type: "integer", nullable: false),
+                role = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 joined_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 last_read_sequence = table.Column<long>(type: "bigint", nullable: false),
                 cleared_sequence = table.Column<long>(type: "bigint", nullable: false),
@@ -159,6 +172,7 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_chat_members", x => new { x.chat_id, x.user_id });
+                table.CheckConstraint("ck_chat_members_role", "\"role\" IN ('Member', 'Owner')");
                 table.ForeignKey(
                     name: "fk_chat_members_chats_chat_id",
                     column: x => x.chat_id,
@@ -171,7 +185,8 @@ public partial class _20261221203858_InitialCreate : Migration
                     principalTable: "members",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
-            });
+            })
+            .Annotation("Npgsql:StorageParameter:fillfactor", 85);
 
         migrationBuilder.CreateTable(
             name: "chat_messages",
@@ -183,8 +198,8 @@ public partial class _20261221203858_InitialCreate : Migration
                 author_id = table.Column<Guid>(type: "uuid", nullable: false),
                 forwarded_from_id = table.Column<Guid>(type: "uuid", nullable: true),
                 client_id = table.Column<Guid>(type: "uuid", nullable: true),
-                kind = table.Column<int>(type: "integer", nullable: false),
-                @event = table.Column<int>(name: "event", type: "integer", nullable: true),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                @event = table.Column<string>(name: "event", type: "character varying(32)", maxLength: 32, nullable: true),
                 body = table.Column<string>(type: "character varying(20000)", maxLength: 20000, nullable: false),
                 text = table.Column<string>(type: "character varying(5000)", maxLength: 5000, nullable: false),
                 edited_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -195,6 +210,9 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_chat_messages", x => x.id);
+                table.UniqueConstraint("ak_chat_messages_id_chat_id", x => new { x.id, x.chat_id });
+                table.CheckConstraint("ck_chat_messages_event", "\"event\" IN ('Created', 'Renamed', 'MembersAdded', 'MemberRemoved', 'MemberLeft')");
+                table.CheckConstraint("ck_chat_messages_kind", "\"kind\" IN ('Text', 'System')");
                 table.ForeignKey(
                     name: "fk_chat_messages_chats_chat_id",
                     column: x => x.chat_id,
@@ -236,6 +254,8 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_notifications", x => x.id);
+                table.CheckConstraint("ck_notifications_count", "count >= 1");
+                table.CheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned')");
                 table.ForeignKey(
                     name: "fk_notifications_members_actor_id",
                     column: x => x.actor_id,
@@ -248,7 +268,9 @@ public partial class _20261221203858_InitialCreate : Migration
                     principalTable: "members",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
-            });
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
             name: "permission_overrides",
@@ -289,6 +311,10 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_saved_routes", x => x.id);
+                table.CheckConstraint("ck_saved_routes_name_length", "char_length(\"name\") <= 100");
+                table.CheckConstraint("ck_saved_routes_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_saved_routes_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+                table.CheckConstraint("ck_saved_routes_signing_mode", "\"signing_mode\" IN ('Parallel', 'Sequential')");
                 table.ForeignKey(
                     name: "fk_saved_routes_members_owner_id",
                     column: x => x.owner_id,
@@ -329,7 +355,7 @@ public partial class _20261221203858_InitialCreate : Migration
                 title = table.Column<string>(type: "citext", maxLength: 500, nullable: false),
                 file_count = table.Column<int>(type: "integer", nullable: false),
                 signed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                check = table.Column<int>(type: "integer", nullable: true),
+                check = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
                 unverified = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 total_size = table.Column<long>(type: "bigint", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -350,6 +376,10 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_signed_files", x => x.id);
+                table.CheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library')");
+                table.CheckConstraint("ck_signed_files_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_signed_files_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+                table.CheckConstraint("ck_signed_files_title_length", "char_length(\"title\") <= 500");
                 table.ForeignKey(
                     name: "fk_signed_files_members_owner_id",
                     column: x => x.owner_id,
@@ -364,7 +394,7 @@ public partial class _20261221203858_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 registration_number = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                title = table.Column<string>(type: "citext", maxLength: 300, nullable: false),
+                title = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
                 description = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
                 kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
@@ -391,6 +421,12 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_documents", x => x.id);
+                table.CheckConstraint("ck_documents_archived_from", "\"archived_from\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived')");
+                table.CheckConstraint("ck_documents_kind", "\"kind\" IN ('Order', 'Directive', 'Memo', 'Application', 'Report', 'Minutes', 'Contract', 'Certificate', 'Regulation', 'Letter', 'Act', 'Other')");
+                table.CheckConstraint("ck_documents_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_documents_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+                table.CheckConstraint("ck_documents_signing_mode", "\"signing_mode\" IN ('Parallel', 'Sequential')");
+                table.CheckConstraint("ck_documents_status", "\"status\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived')");
                 table.ForeignKey(
                     name: "fk_documents_members_author_id",
                     column: x => x.author_id,
@@ -412,7 +448,7 @@ public partial class _20261221203858_InitialCreate : Migration
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 user_id = table.Column<Guid>(type: "uuid", nullable: false),
                 organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
-                role_id = table.Column<Guid>(type: "uuid", nullable: false),
+                role_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "A role of the catalog (roles of the master database); no foreign key across databases."),
                 title = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
                 is_primary = table.Column<bool>(type: "boolean", nullable: false)
             },
@@ -441,7 +477,7 @@ public partial class _20261221203858_InitialCreate : Migration
                 message_id = table.Column<Guid>(type: "uuid", nullable: false),
                 chat_id = table.Column<Guid>(type: "uuid", nullable: false),
                 position = table.Column<int>(type: "integer", nullable: false),
-                kind = table.Column<int>(type: "integer", nullable: false),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                 content_type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 size = table.Column<long>(type: "bigint", nullable: false),
@@ -453,11 +489,12 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_chat_attachments", x => x.id);
+                table.CheckConstraint("ck_chat_attachments_kind", "\"kind\" IN ('File', 'Image')");
                 table.ForeignKey(
-                    name: "fk_chat_attachments_chat_messages_message_id",
-                    column: x => x.message_id,
+                    name: "fk_chat_attachments_chat_messages_message_id_chat_id",
+                    columns: x => new { x.message_id, x.chat_id },
                     principalTable: "chat_messages",
-                    principalColumn: "id",
+                    principalColumns: new[] { "id", "chat_id" },
                     onDelete: ReferentialAction.Cascade);
             });
 
@@ -474,10 +511,10 @@ public partial class _20261221203858_InitialCreate : Migration
             {
                 table.PrimaryKey("pk_chat_hidden_messages", x => new { x.message_id, x.user_id });
                 table.ForeignKey(
-                    name: "fk_chat_hidden_messages_chat_messages_message_id",
-                    column: x => x.message_id,
+                    name: "fk_chat_hidden_messages_chat_messages_message_id_chat_id",
+                    columns: x => new { x.message_id, x.chat_id },
                     principalTable: "chat_messages",
-                    principalColumn: "id",
+                    principalColumns: new[] { "id", "chat_id" },
                     onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
                     name: "fk_chat_hidden_messages_chats_chat_id",
@@ -505,6 +542,7 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_chat_reactions", x => new { x.message_id, x.user_id });
+                table.CheckConstraint("ck_chat_reactions_kind", "\"kind\" IN ('Like', 'Dislike', 'Love', 'Clap', 'Celebrate', 'Laugh', 'Wow', 'Thinking', 'Sad', 'Angry')");
                 table.ForeignKey(
                     name: "fk_chat_reactions_chat_messages_message_id",
                     column: x => x.message_id,
@@ -525,7 +563,7 @@ public partial class _20261221203858_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 route_id = table.Column<Guid>(type: "uuid", nullable: false),
-                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The signer's account; no foreign key: a person of another organization may have no copy in members yet."),
                 order = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
@@ -573,8 +611,8 @@ public partial class _20261221203858_InitialCreate : Migration
                 packaging = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 level = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 signed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                check = table.Column<int>(type: "integer", nullable: false),
-                reason = table.Column<int>(type: "integer", nullable: false),
+                check = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                reason = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 annulled_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 cert_issuer = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                 cert_serial = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
@@ -597,6 +635,10 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_annulled_signatures", x => x.id);
+                table.CheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library')");
+                table.CheckConstraint("ck_annulled_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_annulled_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+                table.CheckConstraint("ck_annulled_signatures_reason", "\"reason\" IN ('FileReplaced', 'RouteChanged', 'FormatChanged')");
                 table.ForeignKey(
                     name: "fk_annulled_signatures_documents_document_id",
                     column: x => x.document_id,
@@ -625,7 +667,7 @@ public partial class _20261221203858_InitialCreate : Migration
                 key_media = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                check = table.Column<int>(type: "integer", nullable: false),
+                check = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 cert_issuer = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                 cert_serial = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 cert_subject = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
@@ -642,6 +684,10 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_document_signatures", x => x.id);
+                table.CheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library')");
+                table.CheckConstraint("ck_document_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud')");
+                table.CheckConstraint("ck_document_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
                 table.ForeignKey(
                     name: "fk_document_signatures_documents_document_id",
                     column: x => x.document_id,
@@ -672,6 +718,7 @@ public partial class _20261221203858_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_document_signers", x => x.id);
+                table.CheckConstraint("ck_document_signers_status", "\"status\" IN ('Pending', 'Signed', 'Rejected')");
                 table.ForeignKey(
                     name: "fk_document_signers_documents_document_id",
                     column: x => x.document_id,
@@ -702,6 +749,20 @@ public partial class _20261221203858_InitialCreate : Migration
             column: "action");
 
         migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_details",
+            table: "audit_entries",
+            column: "details")
+            .Annotation("Npgsql:IndexMethod", "gin")
+            .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_ip_address",
+            table: "audit_entries",
+            column: "ip_address")
+            .Annotation("Npgsql:IndexMethod", "gin")
+            .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_audit_entries_occurred_at",
             table: "audit_entries",
             column: "occurred_at");
@@ -712,19 +773,31 @@ public partial class _20261221203858_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_user_name",
+            table: "audit_entries",
+            column: "user_name")
+            .Annotation("Npgsql:IndexMethod", "gin")
+            .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_chat_attachments_chat_id",
             table: "chat_attachments",
             column: "chat_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_chat_attachments_message_id",
+            name: "ix_chat_attachments_message_id_chat_id",
             table: "chat_attachments",
-            column: "message_id");
+            columns: new[] { "message_id", "chat_id" });
 
         migrationBuilder.CreateIndex(
             name: "ix_chat_hidden_messages_chat_id",
             table: "chat_hidden_messages",
             column: "chat_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_chat_hidden_messages_message_id_chat_id",
+            table: "chat_hidden_messages",
+            columns: new[] { "message_id", "chat_id" });
 
         migrationBuilder.CreateIndex(
             name: "ix_chat_hidden_messages_user_id_chat_id",
@@ -809,9 +882,23 @@ public partial class _20261221203858_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_documents_registration_number1",
+            table: "documents",
+            column: "registration_number")
+            .Annotation("Npgsql:IndexMethod", "gin")
+            .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_documents_status_created_at",
             table: "documents",
             columns: new[] { "status", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_documents_title",
+            table: "documents",
+            column: "title")
+            .Annotation("Npgsql:IndexMethod", "gin")
+            .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
 
         migrationBuilder.CreateIndex(
             name: "ix_inbox_messages_processed_at",
@@ -834,11 +921,28 @@ public partial class _20261221203858_InitialCreate : Migration
             column: "actor_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_notifications_created_at_unread",
+            table: "notifications",
+            column: "created_at",
+            filter: "read_at IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notifications_entity_id",
+            table: "notifications",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_notifications_origin_id_user_id_kind",
             table: "notifications",
             columns: new[] { "origin_id", "user_id", "kind" },
             unique: true,
             filter: "origin_id IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notifications_read_at",
+            table: "notifications",
+            column: "read_at",
+            filter: "read_at IS NOT NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_notifications_user_id_created_at",
@@ -1075,7 +1179,8 @@ public partial class _20261221203858_InitialCreate : Migration
             name: "members");
 
         migrationBuilder.AlterDatabase()
-            .OldAnnotation("Npgsql:PostgresExtension:citext", ",,");
+            .OldAnnotation("Npgsql:PostgresExtension:citext", ",,")
+            .OldAnnotation("Npgsql:PostgresExtension:pg_trgm", ",,");
 
         migrationBuilder.DropSequence(
             name: "document_number_seq");

@@ -235,7 +235,7 @@ describe("OrganizationPage — states and details", () => {
 
         expect(await screen.findByText("Не вдалося прочитати базу організації. Подробиці — у журналі сервера.")).toBeInTheDocument();
         expect(within(screen.getByText("Підрозділи").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
-        expect(screen.getByText("Документи").nextElementSibling).toHaveTextContent("—");
+        expect(within(screen.getByText("Документи").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
         expect(screen.getByText("Список з'явиться, коли база організації буде доступна.")).toBeInTheDocument();
         expect(screen.queryByRole("heading", { name: "Документи за статусом" })).not.toBeInTheDocument();
     });

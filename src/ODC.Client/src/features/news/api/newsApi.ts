@@ -2,14 +2,15 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { CommentSort, MediaDto, NewsCategory, ReactionKind } from "@/shared/api/schema";
+import type { CommentSort, MediaDto, ReactionKind } from "@/shared/api/schema";
 import { shrinkImage } from "@/shared/lib/image";
 
 /**
  * The filters and paging of a news list (from the address).
  */
 export interface NewsFilters {
-    readonly category?: NewsCategory | undefined;
+    /** The code of a category. */
+    readonly category?: string | undefined;
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
@@ -26,6 +27,18 @@ export const newsKeys = {
     all: ["news"] as const,
     discussion: (articleId: string) => ["news", "discussion", articleId] as const,
 };
+
+/**
+ * The categories of the news in their order (the server's table, named in the reader's language).
+ * @returns The query.
+ */
+export function newsCategoriesQuery() {
+    return queryOptions({
+        queryKey: ["news", "categories"],
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/news-categories", { signal })),
+        staleTime: 60 * 60 * 1000,
+    });
+}
 
 /**
  * A page of articles.
@@ -112,7 +125,8 @@ export interface ArticleForm {
     readonly title: string;
     readonly summary: string;
     readonly body: string;
-    readonly category: NewsCategory;
+    /** The code of the category. */
+    readonly category: string;
     readonly isPinned: boolean;
     readonly publish: boolean;
     readonly removeCover: boolean;

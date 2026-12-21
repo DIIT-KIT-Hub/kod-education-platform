@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Domain;
@@ -38,16 +37,16 @@ public sealed class NewsArticle : AuditableEntity
     /// <param name="summary">The short lead shown in lists.</param>
     /// <param name="body">The body.</param>
     /// <param name="format">The markup of <paramref name="body"/>.</param>
-    /// <param name="category">The category.</param>
+    /// <param name="categoryId">The key of the category (<see cref="NewsCategories"/>).</param>
     /// <param name="authorId">The author's user identifier.</param>
-    public NewsArticle(string slug, string title, string summary, string body, NewsBodyFormat format, NewsCategory category, Guid authorId)
+    public NewsArticle(string slug, string title, string summary, string body, NewsBodyFormat format, short categoryId, Guid authorId)
     {
         Slug = Guard.Text(slug, SlugMaxLength, "Адреса");
         Title = Guard.Text(title, TitleMaxLength, "Заголовок");
         Summary = Guard.Text(summary, SummaryMaxLength, "Анонс");
         Body = Guard.Text(body, BodyMaxLength, "Текст");
         BodyFormat = format;
-        Category = category;
+        CategoryId = categoryId;
         AuthorId = authorId;
     }
 
@@ -93,9 +92,14 @@ public sealed class NewsArticle : AuditableEntity
     public bool AllowComments { get; private set; } = true;
 
     /// <summary>
+    /// Gets the key of the category (<see cref="NewsCategories"/>).
+    /// </summary>
+    public short CategoryId { get; private set; }
+
+    /// <summary>
     /// Gets the category.
     /// </summary>
-    public NewsCategory Category { get; private set; }
+    public NewsCategory? Category { get; private set; }
 
     /// <summary>
     /// Gets the public URL of the cover image, if any.
@@ -133,10 +137,10 @@ public sealed class NewsArticle : AuditableEntity
     /// <param name="title">The title.</param>
     /// <param name="summary">The lead.</param>
     /// <param name="html">The sanitized HTML body (an edited article is always stored as HTML).</param>
-    /// <param name="category">The category.</param>
+    /// <param name="categoryId">The key of the category.</param>
     /// <param name="isPinned">Whether the article is pinned.</param>
     /// <param name="allowComments">Whether readers may comment.</param>
-    public void Update(string title, string summary, string html, NewsCategory category, bool isPinned, bool allowComments)
+    public void Update(string title, string summary, string html, short categoryId, bool isPinned, bool allowComments)
     {
         // Every value is checked before any is changed: a refused update leaves the article as it was.
         var newTitle = Guard.Text(title, TitleMaxLength, "Заголовок");
@@ -144,7 +148,7 @@ public sealed class NewsArticle : AuditableEntity
         var newBody = Guard.Text(html, BodyMaxLength, "Текст");
         (Title, Summary, Body) = (newTitle, newSummary, newBody);
         BodyFormat = NewsBodyFormat.Html;
-        Category = category;
+        CategoryId = categoryId;
         IsPinned = isPinned;
         AllowComments = allowComments;
     }

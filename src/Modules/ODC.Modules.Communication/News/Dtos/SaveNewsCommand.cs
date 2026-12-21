@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Platform.Shared.Files;
 
 namespace ODC.Modules.Communication.News.Dtos;
@@ -9,7 +8,7 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="Title">The title.</param>
 /// <param name="Summary">The lead.</param>
 /// <param name="Body">The HTML body from the rich text editor (sanitized by the service).</param>
-/// <param name="Category">The category.</param>
+/// <param name="Category">The code of the category.</param>
 /// <param name="IsPinned">Whether the article is pinned.</param>
 /// <param name="Publish">Whether the article is published.</param>
 /// <param name="CoverImage">A new cover image, if any.</param>
@@ -19,7 +18,7 @@ public sealed record SaveNewsCommand(
     string Title,
     string Summary,
     string Body,
-    NewsCategory Category,
+    string Category,
     bool IsPinned,
     bool Publish,
     FileUpload? CoverImage,

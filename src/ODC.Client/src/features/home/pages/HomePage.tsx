@@ -16,7 +16,7 @@ import {
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere, linkTo } from "@/shared/api/organization";
 import type { DashboardOrganizationDto } from "@/shared/api/schema";
-import { documentKindNames, newsCategoryNames } from "@/shared/i18n/display";
+import { documentKindNames } from "@/shared/i18n/display";
 import { formatDate, formatNumber, kyivHour } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -191,7 +191,7 @@ export function HomePage() {
                                             key={article.id}
                                             to={`/news/${article.slug}`}
                                             title={article.title}
-                                            meta={`${t(newsCategoryNames[article.category])} · ${formatDate(article.publishedAt)}`}
+                                            meta={`${article.category.name} · ${formatDate(article.publishedAt)}`}
                                             end={article.isPinned ? <Icon icon={Pin} size="sm" /> : undefined}
                                         />
                                     ))}

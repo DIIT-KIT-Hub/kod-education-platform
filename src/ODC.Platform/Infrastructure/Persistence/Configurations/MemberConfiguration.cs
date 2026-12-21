@@ -46,6 +46,7 @@ internal sealed class MemberConfiguration :
         builder.HasIndex(static p => new { p.UserId, p.OrganizationUnitId, p.RoleId }).IsUnique();
         builder.HasIndex(static p => p.OrganizationUnitId);
         builder.HasIndex(static p => p.RoleId);
+        builder.Property(static p => p.RoleId).HasComment("A role of the catalog (roles of the master database); no foreign key across databases.");
         builder.HasOne(static p => p.OrganizationUnit)
             .WithMany()
             .HasForeignKey(static p => p.OrganizationUnitId)

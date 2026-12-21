@@ -24,7 +24,7 @@ public sealed record NewsListItemDto(
     string Slug,
     string Title,
     string Summary,
-    NewsCategory Category,
+    NewsCategoryDto Category,
     string? CoverImageUrl,
     bool IsPinned,
     DateTimeOffset? PublishedAt,

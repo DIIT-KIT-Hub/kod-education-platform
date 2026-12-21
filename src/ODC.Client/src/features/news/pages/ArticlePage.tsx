@@ -4,7 +4,6 @@ import { ArrowLeft, Eye, Newspaper, Pencil } from "lucide-react";
 import { useEffect } from "react";
 import { useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
-import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDate } from "@/shared/i18n/format";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -74,14 +73,13 @@ export function ArticlePage() {
     }
 
     const data = article.data;
-    const category = t(newsCategoryNames[data.category]);
     return (
         <article className={styles.article}>
             <PageHeader
                 title={data.title}
                 breadcrumbs={[
                     { text: t`Новини`, to: "/news" },
-                    { text: category, to: `/news?category=${data.category}` },
+                    { text: data.category.name, to: `/news?category=${data.category.code}` },
                 ]}
                 actions={
                     data.canManage && (

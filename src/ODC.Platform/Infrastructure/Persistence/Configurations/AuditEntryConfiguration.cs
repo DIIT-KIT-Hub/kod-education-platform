@@ -13,15 +13,22 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
     public void Configure(EntityTypeBuilder<AuditEntry> builder)
     {
         builder.ToTable("audit_entries");
-        builder.Property(static e => e.Action).HasMaxLength(64);
-        builder.Property(static e => e.UserName).HasMaxLength(256).HasColumnType("citext");
+        builder.Property(static e => e.Action).HasMaxLength(64).UseCollation("C");
+        builder.Property(static e => e.UserId).HasComment("The account (users of the master) that acted; no foreign key: an organization's trail lives in another database, and an entry outlives its account.");
+        builder.Property(static e => e.UserName).HasMaxLength(256);
         builder.Property(static e => e.EntityType).HasMaxLength(64);
         builder.Property(static e => e.EntityId).HasMaxLength(64);
-        builder.Property(static e => e.Details).HasMaxLength(2000).HasColumnType("citext");
+        builder.Property(static e => e.Details).HasMaxLength(2000);
         builder.Property(static e => e.IpAddress).HasMaxLength(64);
         builder.Property(static e => e.Changes).HasColumnType("jsonb");
         builder.HasIndex(static e => e.OccurredAt);
         builder.HasIndex(static e => e.Action);
         builder.HasIndex(static e => e.UserId);
+
+        // The search of the trail (ListAuditEntries: the name, the details or the address contain the term) reads these
+        // instead of the whole trail, the largest table of every database.
+        builder.HasIndex(static e => e.UserName, "ix_audit_entries_user_name_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static e => e.Details, "ix_audit_entries_details_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static e => e.IpAddress, "ix_audit_entries_ip_address_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
     }
 }

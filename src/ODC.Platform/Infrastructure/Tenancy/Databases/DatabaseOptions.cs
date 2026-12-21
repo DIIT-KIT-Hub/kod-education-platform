@@ -17,6 +17,17 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 public sealed class DatabaseOptions
 {
     /// <summary>
+    /// The name the cabinet's connections give the server (<c>application_name</c> in <c>pg_stat_activity</c> and the
+    /// server's log) unless the connection string names one.
+    /// </summary>
+    public const string ApplicationName = "odc";
+
+    /// <summary>
+    /// The name of the sessions that hold the cabinet's advisory locks (<see cref="MasterLocks"/>).
+    /// </summary>
+    public const string LockApplicationName = "odc-lock";
+
+    /// <summary>
     /// The configuration section name.
     /// </summary>
     public const string SectionName = "Database";
@@ -117,6 +128,11 @@ public sealed class DatabaseOptions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var builder = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize };
+        if (string.IsNullOrEmpty(builder.ApplicationName))
+        {
+            builder.ApplicationName = ApplicationName;
+        }
+
         if (builder.MinPoolSize > maxPoolSize)
         {
             builder.MinPoolSize = maxPoolSize;

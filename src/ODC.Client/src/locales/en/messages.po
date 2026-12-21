@@ -645,7 +645,6 @@ msgstr "No photo"
 #: src/features/profile/pages/SecurityPage.tsx
 #: src/features/signing/components/SigningSecurity.tsx
 #: src/features/signing/pages/SigningPages.tsx
-#: src/shared/i18n/display.ts
 msgid "Безпека"
 msgstr "Security"
 
@@ -2482,10 +2481,6 @@ msgstr "The title cannot be longer than 200 characters."
 msgid "закінчується на {lastDigits}"
 msgstr "ends in {lastDigits}"
 
-#: src/shared/i18n/display.ts
-msgid "Законодавство"
-msgstr "Legislation"
-
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Закреслений"
@@ -3112,10 +3107,6 @@ msgctxt "help"
 msgid "Індивідуальні дозволи"
 msgstr "Individual permissions"
 
-#: src/shared/i18n/display.ts
-msgid "Інструкції"
-msgstr "Guides"
-
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "Інструкція користувача"
 msgstr "User guide"
@@ -3242,6 +3233,11 @@ msgstr "Category"
 msgctxt "audit-field"
 msgid "Категорія"
 msgstr "Category"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Категорія новин"
+msgstr "News category"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Кваліфікований"
@@ -5221,10 +5217,6 @@ msgstr "Newest"
 msgid "Нові коди"
 msgstr "New codes"
 
-#: src/shared/i18n/display.ts
-msgid "Нові можливості"
-msgstr "New features"
-
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Нові паролі бази"
 msgstr "New database passwords"
@@ -5311,6 +5303,10 @@ msgstr "Choose a date"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Оберіть зображення"
 msgstr "Choose an image"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Оберіть категорію."
+msgstr "Choose a category."
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Оберіть одну людину для особистого чату або кількох — для групового."
@@ -5469,10 +5465,6 @@ msgstr "Outrageous"
 #: src/features/help/components/HelpNav.tsx
 msgid "Огляд довідки"
 msgstr "Help overview"
-
-#: src/shared/i18n/display.ts
-msgid "Оголошення"
-msgstr "Announcements"
 
 #: src/shared/session/adminSections.ts
 msgid "Оголошення кабінету, які бачать усі користувачі в кожній організації."
@@ -8572,10 +8564,6 @@ msgstr "Dark"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Технічні відомості"
 msgstr "Technical details"
-
-#: src/shared/i18n/display.ts
-msgid "Технічні роботи"
-msgstr "Maintenance"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Тимчасово заблоковано"

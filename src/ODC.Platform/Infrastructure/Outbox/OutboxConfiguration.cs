@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 
@@ -12,6 +13,7 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
     {
         builder.ToTable("outbox_messages");
+        ModelRules.AsQueue(builder);
         builder.Property(static m => m.Id).ValueGeneratedNever();
         builder.Property(static m => m.Type).HasMaxLength(OutboxMessage.MaxTypeLength);
         builder.Property(static m => m.Payload).HasColumnType("jsonb");
@@ -31,6 +33,7 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
     public void Configure(EntityTypeBuilder<InboxMessage> builder)
     {
         builder.ToTable("inbox_messages");
+        ModelRules.AsQueue(builder);
         builder.HasKey(static m => new { m.MessageId, m.Handler });
         builder.Property(static m => m.Handler).HasMaxLength(InboxMessage.MaxHandlerLength);
         builder.HasIndex(static m => m.ProcessedAt);

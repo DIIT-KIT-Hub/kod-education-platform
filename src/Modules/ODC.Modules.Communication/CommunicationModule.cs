@@ -28,16 +28,20 @@ public sealed class CommunicationModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(Ticket), typeof(TicketMessage), typeof(TicketAttachment), typeof(NewsArticle), typeof(NewsComment), typeof(NewsReaction), typeof(NewsView)],
+        [typeof(Ticket), typeof(TicketMessage), typeof(TicketAttachment), typeof(NewsCategory), typeof(NewsArticle), typeof(NewsComment), typeof(NewsReaction), typeof(NewsView)],
         [typeof(Chat), typeof(ChatMember), typeof(ChatMessage), typeof(ChatAttachment), typeof(ChatReaction), typeof(HiddenChatMessage)],
         static builder =>
         {
-            builder.Properties<NewsCategory>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<NewsBodyFormat>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<TicketCategory>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<TicketPriority>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<TicketStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<TicketMessageKind>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<ChatKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ChatMemberRole>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ChatMessageKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ChatEvent>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<ChatAttachmentKind>().HaveConversion<string>().HaveMaxLength(16);
         });
 
     /// <inheritdoc />

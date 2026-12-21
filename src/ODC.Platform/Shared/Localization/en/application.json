@@ -215,5 +215,11 @@
   "У профілі Вашого облікового запису додано ключ доступу. З ним можна входити до кабінету без пароля й коду з автентифікатора.": "A passkey was added in your account's profile. It signs in to the cabinet without the password and the authenticator code.",
   "У профілі Вашого облікового запису видалено ключ доступу. Увійти з ним більше не можна.": "A passkey was removed in your account's profile. It can no longer be used to sign in.",
   "Відкрити налаштування безпеки": "Open the security settings",
-  "Якщо це зробили не Ви, негайно змініть пароль, видаліть незнайомі ключі доступу, завершіть входи на інших пристроях і зверніться до адміністратора.": "If this wasn't you, change your password right away, remove the passkeys you don't recognize, sign out on other devices and contact the administrator."
+  "Якщо це зробили не Ви, негайно змініть пароль, видаліть незнайомі ключі доступу, завершіть входи на інших пристроях і зверніться до адміністратора.": "If this wasn't you, change your password right away, remove the passkeys you don't recognize, sign out on other devices and contact the administrator.",
+  "Нові можливості": "New features",
+  "Технічні роботи": "Maintenance",
+  "Інструкції": "Guides",
+  "Законодавство": "Legislation",
+  "Оголошення": "Announcements",
+  "Невідома категорія новин «{0}».": "Unknown news category “{0}”."
 }

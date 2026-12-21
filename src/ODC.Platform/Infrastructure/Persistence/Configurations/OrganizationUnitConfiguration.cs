@@ -23,6 +23,7 @@ internal sealed class OrganizationUnitConfiguration : IEntityTypeConfiguration<O
         builder.HasIndex(static u => u.Code).IsUnique();
         builder.HasIndex(static u => u.ParentId);
         builder.HasIndex(static u => u.TypeId);
+        builder.Property(static u => u.TypeId).HasComment("A unit type of the catalog (unit_types of the master database); no foreign key across databases.");
         builder.HasOne(static u => u.Parent)
             .WithMany(static u => u.Children)
             .HasForeignKey(static u => u.ParentId)

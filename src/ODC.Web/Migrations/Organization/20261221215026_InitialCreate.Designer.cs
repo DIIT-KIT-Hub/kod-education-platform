@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261221203858_InitialCreate")]
-partial class _20261221203858_InitialCreate
+[Migration("20261221215026_InitialCreate")]
+partial class _20261221215026_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,6 +25,7 @@ partial class _20261221203858_InitialCreate
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.HasSequence("document_number_seq");
@@ -48,8 +49,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("character varying(65)")
                     .HasColumnName("direct_key");
 
-                b.Property<int>("Kind")
-                    .HasColumnType("integer")
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("kind");
 
                 b.Property<DateTimeOffset>("LastActivityAt")
@@ -83,7 +86,12 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_chats_direct_key")
                     .HasFilter("direct_key IS NOT NULL");
 
-                b.ToTable("chats");
+                b.ToTable("chats", t =>
+                    {
+                        t.HasCheckConstraint("ck_chats_kind", "\"kind\" IN ('Direct', 'Group')");
+                    });
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatAttachment", b =>
@@ -112,8 +120,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("integer")
                     .HasColumnName("height");
 
-                b.Property<int>("Kind")
-                    .HasColumnType("integer")
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("kind");
 
                 b.Property<Guid>("MessageId")
@@ -149,10 +159,13 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("ChatId")
                     .HasDatabaseName("ix_chat_attachments_chat_id");
 
-                b.HasIndex("MessageId")
-                    .HasDatabaseName("ix_chat_attachments_message_id");
+                b.HasIndex("MessageId", "ChatId")
+                    .HasDatabaseName("ix_chat_attachments_message_id_chat_id");
 
-                b.ToTable("chat_attachments");
+                b.ToTable("chat_attachments", t =>
+                    {
+                        t.HasCheckConstraint("ck_chat_attachments_kind", "\"kind\" IN ('File', 'Image')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMember", b =>
@@ -181,8 +194,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("left_at");
 
-                b.Property<int>("Role")
-                    .HasColumnType("integer")
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("role");
 
                 b.HasKey("ChatId", "UserId")
@@ -191,7 +206,12 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_chat_members_user_id");
 
-                b.ToTable("chat_members");
+                b.ToTable("chat_members", t =>
+                    {
+                        t.HasCheckConstraint("ck_chat_members_role", "\"role\" IN ('Member', 'Owner')");
+                    });
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMessage", b =>
@@ -226,8 +246,9 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("edited_at");
 
-                b.Property<int?>("Event")
-                    .HasColumnType("integer")
+                b.Property<string>("Event")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
                     .HasColumnName("event");
 
                 b.Property<Guid?>("ForwardedFromId")
@@ -238,8 +259,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
 
-                b.Property<int>("Kind")
-                    .HasColumnType("integer")
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("kind");
 
                 b.Property<long>("Sequence")
@@ -259,6 +282,9 @@ partial class _20261221203858_InitialCreate
                 b.HasKey("Id")
                     .HasName("pk_chat_messages");
 
+                b.HasAlternateKey("Id", "ChatId")
+                    .HasName("ak_chat_messages_id_chat_id");
+
                 b.HasIndex("AuthorId")
                     .HasDatabaseName("ix_chat_messages_author_id");
 
@@ -274,7 +300,12 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_chat_messages_chat_id_author_id_client_id")
                     .HasFilter("client_id IS NOT NULL");
 
-                b.ToTable("chat_messages");
+                b.ToTable("chat_messages", t =>
+                    {
+                        t.HasCheckConstraint("ck_chat_messages_event", "\"event\" IN ('Created', 'Renamed', 'MembersAdded', 'MemberRemoved', 'MemberLeft')");
+
+                        t.HasCheckConstraint("ck_chat_messages_kind", "\"kind\" IN ('Text', 'System')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatReaction", b =>
@@ -303,7 +334,10 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_chat_reactions_user_id");
 
-                b.ToTable("chat_reactions");
+                b.ToTable("chat_reactions", t =>
+                    {
+                        t.HasCheckConstraint("ck_chat_reactions_kind", "\"kind\" IN ('Like', 'Dislike', 'Love', 'Clap', 'Celebrate', 'Laugh', 'Wow', 'Thinking', 'Sad', 'Angry')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
@@ -330,6 +364,9 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("ChatId")
                     .HasDatabaseName("ix_chat_hidden_messages_chat_id");
 
+                b.HasIndex("MessageId", "ChatId")
+                    .HasDatabaseName("ix_chat_hidden_messages_message_id_chat_id");
+
                 b.HasIndex("UserId", "ChatId")
                     .HasDatabaseName("ix_chat_hidden_messages_user_id_chat_id");
 
@@ -346,8 +383,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("annulled_at");
 
-                b.Property<int>("Check")
-                    .HasColumnType("integer")
+                b.Property<string>("Check")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("check");
 
                 b.Property<Guid>("DocumentId")
@@ -371,8 +410,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("character varying(32)")
                     .HasColumnName("packaging");
 
-                b.Property<int>("Reason")
-                    .HasColumnType("integer")
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
                     .HasColumnName("reason");
 
                 b.Property<DateTimeOffset>("SignedAt")
@@ -501,7 +542,16 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_annulled_signatures_user_id");
 
-                b.ToTable("annulled_signatures");
+                b.ToTable("annulled_signatures", t =>
+                    {
+                        t.HasCheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library')");
+
+                        t.HasCheckConstraint("ck_annulled_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_annulled_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_annulled_signatures_reason", "\"reason\" IN ('FileReplaced', 'RouteChanged', 'FormatChanged')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
@@ -595,7 +645,7 @@ partial class _20261221203858_InitialCreate
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(300)
-                    .HasColumnType("citext")
+                    .HasColumnType("character varying(300)")
                     .HasColumnName("title");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
@@ -658,7 +708,32 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("Status", "CreatedAt")
                     .HasDatabaseName("ix_documents_status_created_at");
 
-                b.ToTable("documents");
+                var index = b.HasIndex(new[] { "RegistrationNumber" }, "ix_documents_registration_number_trgm")
+                    .HasDatabaseName("ix_documents_registration_number1");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                var index0 = b.HasIndex(new[] { "Title" }, "ix_documents_title_trgm")
+                    .HasDatabaseName("ix_documents_title");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                b.ToTable("documents", t =>
+                    {
+                        t.HasCheckConstraint("ck_documents_archived_from", "\"archived_from\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived')");
+
+                        t.HasCheckConstraint("ck_documents_kind", "\"kind\" IN ('Order', 'Directive', 'Memo', 'Application', 'Report', 'Minutes', 'Contract', 'Certificate', 'Regulation', 'Letter', 'Act', 'Other')");
+
+                        t.HasCheckConstraint("ck_documents_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_documents_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_documents_signing_mode", "\"signing_mode\" IN ('Parallel', 'Sequential')");
+
+                        t.HasCheckConstraint("ck_documents_status", "\"status\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSignature", b =>
@@ -671,8 +746,10 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("base_signature_id");
 
-                b.Property<int>("Check")
-                    .HasColumnType("integer")
+                b.Property<string>("Check")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("check");
 
                 b.Property<DateTimeOffset>("CreatedAt")
@@ -798,7 +875,16 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_document_signatures_user_id");
 
-                b.ToTable("document_signatures");
+                b.ToTable("document_signatures", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library')");
+
+                        t.HasCheckConstraint("ck_document_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud')");
+
+                        t.HasCheckConstraint("ck_document_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSigner", b =>
@@ -848,7 +934,10 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("UserId", "Status")
                     .HasDatabaseName("ix_document_signers_user_id_status");
 
-                b.ToTable("document_signers");
+                b.ToTable("document_signers", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_signers_status", "\"status\" IN ('Pending', 'Signed', 'Rejected')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
@@ -919,7 +1008,16 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_saved_routes_owner_id_name_personal")
                     .HasFilter("NOT is_shared");
 
-                b.ToTable("saved_routes");
+                b.ToTable("saved_routes", t =>
+                    {
+                        t.HasCheckConstraint("ck_saved_routes_name_length", "char_length(\"name\") <= 100");
+
+                        t.HasCheckConstraint("ck_saved_routes_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_saved_routes_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_saved_routes_signing_mode", "\"signing_mode\" IN ('Parallel', 'Sequential')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRouteSigner", b =>
@@ -938,7 +1036,8 @@ partial class _20261221203858_InitialCreate
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
-                    .HasColumnName("user_id");
+                    .HasColumnName("user_id")
+                    .HasComment("The signer's account; no foreign key: a person of another organization may have no copy in members yet.");
 
                 b.HasKey("Id")
                     .HasName("pk_saved_route_signers");
@@ -956,8 +1055,9 @@ partial class _20261221203858_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<int?>("Check")
-                    .HasColumnType("integer")
+                b.Property<string>("Check")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
                     .HasColumnName("check");
 
                 b.Property<DateTimeOffset>("CreatedAt")
@@ -1097,7 +1197,16 @@ partial class _20261221203858_InitialCreate
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TotalSize" });
 
-                b.ToTable("signed_files");
+                b.ToTable("signed_files", t =>
+                    {
+                        t.HasCheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library')");
+
+                        t.HasCheckConstraint("ck_signed_files_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_signed_files_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_signed_files_title_length", "char_length(\"title\") <= 500");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileOriginal", b =>
@@ -1252,6 +1361,17 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_notifications_actor_id");
 
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_notifications_created_at_unread")
+                    .HasFilter("read_at IS NULL");
+
+                b.HasIndex("EntityId")
+                    .HasDatabaseName("ix_notifications_entity_id");
+
+                b.HasIndex("ReadAt")
+                    .HasDatabaseName("ix_notifications_read_at")
+                    .HasFilter("read_at IS NOT NULL");
+
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")
                     .HasFilter("read_at IS NULL");
@@ -1267,7 +1387,16 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_notifications_origin_id_user_id_kind")
                     .HasFilter("origin_id IS NOT NULL");
 
-                b.ToTable("notifications");
+                b.ToTable("notifications", t =>
+                    {
+                        t.HasCheckConstraint("ck_notifications_count", "count >= 1");
+
+                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned')");
+                    });
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
@@ -1292,6 +1421,10 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_inbox_messages_processed_at");
 
                 b.ToTable("inbox_messages");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1363,6 +1496,10 @@ partial class _20261221203858_InitialCreate
                     .HasDatabaseName("ix_outbox_messages_processed_at");
 
                 b.ToTable("outbox_messages");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.UserPermissionOverride", b =>
@@ -1407,7 +1544,8 @@ partial class _20261221203858_InitialCreate
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
-                    .HasColumnName("action");
+                    .HasColumnName("action")
+                    .UseCollation("C");
 
                 b.Property<string>("Changes")
                     .HasColumnType("jsonb")
@@ -1415,7 +1553,7 @@ partial class _20261221203858_InitialCreate
 
                 b.Property<string>("Details")
                     .HasMaxLength(2000)
-                    .HasColumnType("citext")
+                    .HasColumnType("character varying(2000)")
                     .HasColumnName("details");
 
                 b.Property<string>("EntityId")
@@ -1439,11 +1577,12 @@ partial class _20261221203858_InitialCreate
 
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
-                    .HasColumnName("user_id");
+                    .HasColumnName("user_id")
+                    .HasComment("The account (users of the master) that acted; no foreign key: an organization's trail lives in another database, and an entry outlives its account.");
 
                 b.Property<string>("UserName")
                     .HasMaxLength(256)
-                    .HasColumnType("citext")
+                    .HasColumnType("character varying(256)")
                     .HasColumnName("user_name");
 
                 b.HasKey("Id")
@@ -1457,6 +1596,24 @@ partial class _20261221203858_InitialCreate
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_audit_entries_user_id");
+
+                var index = b.HasIndex(new[] { "Details" }, "ix_audit_entries_details_trgm")
+                    .HasDatabaseName("ix_audit_entries_details");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                var index0 = b.HasIndex(new[] { "IpAddress" }, "ix_audit_entries_ip_address_trgm")
+                    .HasDatabaseName("ix_audit_entries_ip_address");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                var index1 = b.HasIndex(new[] { "UserName" }, "ix_audit_entries_user_name_trgm")
+                    .HasDatabaseName("ix_audit_entries_user_name");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index1, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });
 
                 b.ToTable("audit_entries");
             });
@@ -1502,7 +1659,8 @@ partial class _20261221203858_InitialCreate
 
                 b.Property<Guid>("TypeId")
                     .HasColumnType("uuid")
-                    .HasColumnName("type_id");
+                    .HasColumnName("type_id")
+                    .HasComment("A unit type of the catalog (unit_types of the master database); no foreign key across databases.");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1527,7 +1685,12 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("TypeId")
                     .HasDatabaseName("ix_organization_units_type_id");
 
-                b.ToTable("organization_units");
+                b.ToTable("organization_units", t =>
+                    {
+                        t.HasCheckConstraint("ck_organization_units_code_length", "char_length(\"code\") <= 32");
+
+                        t.HasCheckConstraint("ck_organization_units_name_length", "char_length(\"name\") <= 256");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Member", b =>
@@ -1593,7 +1756,16 @@ partial class _20261221203858_InitialCreate
                 b.HasIndex("LastName", "FirstName")
                     .HasDatabaseName("ix_members_last_name_first_name");
 
-                b.ToTable("members");
+                b.ToTable("members", t =>
+                    {
+                        t.HasCheckConstraint("ck_members_email_length", "char_length(\"email\") <= 256");
+
+                        t.HasCheckConstraint("ck_members_first_name_length", "char_length(\"first_name\") <= 64");
+
+                        t.HasCheckConstraint("ck_members_last_name_length", "char_length(\"last_name\") <= 64");
+
+                        t.HasCheckConstraint("ck_members_middle_name_length", "char_length(\"middle_name\") <= 64");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.StaffPosition", b =>
@@ -1612,7 +1784,8 @@ partial class _20261221203858_InitialCreate
 
                 b.Property<Guid>("RoleId")
                     .HasColumnType("uuid")
-                    .HasColumnName("role_id");
+                    .HasColumnName("role_id")
+                    .HasComment("A role of the catalog (roles of the master database); no foreign key across databases.");
 
                 b.Property<string>("Title")
                     .HasMaxLength(128)
@@ -1643,10 +1816,11 @@ partial class _20261221203858_InitialCreate
             {
                 b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
                     .WithMany("Attachments")
-                    .HasForeignKey("MessageId")
+                    .HasForeignKey("MessageId", "ChatId")
+                    .HasPrincipalKey("Id", "ChatId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
-                    .HasConstraintName("fk_chat_attachments_chat_messages_message_id");
+                    .HasConstraintName("fk_chat_attachments_chat_messages_message_id_chat_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMember", b =>
@@ -1721,19 +1895,20 @@ partial class _20261221203858_InitialCreate
                     .IsRequired()
                     .HasConstraintName("fk_chat_hidden_messages_chats_chat_id");
 
-                b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
-                    .WithMany()
-                    .HasForeignKey("MessageId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_chat_hidden_messages_chat_messages_message_id");
-
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_hidden_messages_members_user_id");
+
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
+                    .WithMany()
+                    .HasForeignKey("MessageId", "ChatId")
+                    .HasPrincipalKey("Id", "ChatId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_chat_hidden_messages_chat_messages_message_id_chat_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.AnnulledSignature", b =>

@@ -36,11 +36,13 @@ internal static class MasterLocks
     public const int KeepAliveSeconds = 30;
 
     /// <summary>
-    /// The settings of a lock's session: no idle timeouts, and the server's own TCP keepalive (<c>@keepalive</c> seconds; a
-    /// Unix domain socket ignores it).
+    /// The settings of a lock's session: no idle or statement timeouts (the application role has its own:
+    /// <see cref="OrganizationDatabaseAdmin.ApplicationRoleSettings"/>, and a wait for a lock is one statement), and the
+    /// server's own TCP keepalive (<c>@keepalive</c> seconds; a Unix domain socket ignores it).
     /// </summary>
     private const string Settings = """
         SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false),
+               set_config('statement_timeout', '0', false),
                set_config('tcp_keepalives_idle', @keepalive, false), set_config('tcp_keepalives_interval', @keepalive, false)
         """;
 
@@ -86,7 +88,7 @@ internal static class MasterLocks
     /// <returns>The connection string.</returns>
     public static string SessionOf(string masterConnectionString)
     {
-        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds };
+        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds, ApplicationName = DatabaseOptions.LockApplicationName };
         if (!IsUnixSocket(builder.Host))
         {
             builder.TcpKeepAlive = true;

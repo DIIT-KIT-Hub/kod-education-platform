@@ -2,7 +2,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Newspaper, Pin, Plus, X } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
-import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
@@ -52,7 +51,7 @@ export function NewsManagePage() {
             sortKey: "title",
             primary: true,
             render: (item) => (
-                <GridPrimary to={`/news/manage/${item.id}`} secondary={t(newsCategoryNames[item.category])}>
+                <GridPrimary to={`/news/manage/${item.id}`} secondary={item.category.name}>
                     {item.title}
                 </GridPrimary>
             ),

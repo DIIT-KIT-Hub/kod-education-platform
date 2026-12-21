@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Platform.Infrastructure.Persistence.Configurations;
@@ -14,6 +15,10 @@ internal sealed class RefreshTokenFamilyConfiguration : IEntityTypeConfiguration
     public void Configure(EntityTypeBuilder<RefreshTokenFamily> builder)
     {
         builder.ToTable("refresh_token_families");
+
+        // Every rotation rewrites the row: its columns are not indexed (the cleanup reads the table whole), so the new
+        // version stays on its page.
+        ModelRules.UpdatedInPlace(builder);
         builder.Property(static f => f.ProtectedKey).HasMaxLength(512);
 
         // A rotation updates the row only while it still holds the presented generation: of parallel refreshes one wins.
@@ -23,7 +28,6 @@ internal sealed class RefreshTokenFamilyConfiguration : IEntityTypeConfiguration
         builder.Property(static f => f.IpAddress).HasMaxLength(64);
         builder.Property(static f => f.UserAgent).HasMaxLength(RefreshTokenFamily.UserAgentMaxLength);
         builder.HasIndex(static f => f.UserId);
-        builder.HasIndex(static f => f.ExpiresAt);
 
         builder.HasOne<User>()
             .WithMany()

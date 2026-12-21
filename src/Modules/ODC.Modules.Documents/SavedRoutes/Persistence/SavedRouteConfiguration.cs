@@ -49,5 +49,6 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
         // The person is no foreign key on purpose (SavedRouteSigner).
         builder.ToTable("saved_route_signers");
         builder.HasIndex(static s => new { s.RouteId, s.Order }).IsUnique();
+        builder.Property(static s => s.UserId).HasComment("The signer's account; no foreign key: a person of another organization may have no copy in members yet.");
     }
 }

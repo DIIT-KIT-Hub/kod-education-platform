@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -13,7 +14,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("users");
+        builder.ToTable("users", static table => table.HasCheckConstraint("ck_users_tax_number", $"tax_number ~ '^[0-9]{{{TaxNumber.Length}}}$'"));
+        ModelRules.UpdatedInPlace(builder, 90);
 
         builder.Property(static u => u.Email).HasMaxLength(User.EmailMaxLength).HasColumnType("citext");
         builder.Property(static u => u.UserName).HasMaxLength(User.EmailMaxLength);
@@ -28,6 +30,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Ignore(static u => u.ShortName);
 
         builder.HasIndex(static u => new { u.LastName, u.FirstName });
+
+        // The address is the sign-in name, one account each (RequireUniqueEmail): the database says so too.
+        builder.HasIndex(static u => u.NormalizedEmail).IsUnique();
 
         // One account per confirmed taxpayer number: the number a certificate carries names exactly one signer (review
         // C1), the one whose owner signed the cabinet's statement of the number with it (reviews R2-V01, R2-W03: no

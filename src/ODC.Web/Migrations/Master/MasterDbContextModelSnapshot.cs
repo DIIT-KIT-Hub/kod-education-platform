@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221203855_InitialCreate";
+    public override string LastMigrationId => "20261221215021_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -158,11 +159,9 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasColumnName("body_format");
 
-                b.Property<string>("Category")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("category");
+                b.Property<short>("CategoryId")
+                    .HasColumnType("smallint")
+                    .HasColumnName("category_id");
 
                 b.Property<string>("CoverImageUrl")
                     .HasMaxLength(256)
@@ -215,6 +214,9 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AuthorId")
                     .HasDatabaseName("ix_news_articles_author_id");
 
+                b.HasIndex("CategoryId")
+                    .HasDatabaseName("ix_news_articles_category_id");
+
                 b.HasIndex("Slug")
                     .IsUnique()
                     .HasDatabaseName("ix_news_articles_slug");
@@ -222,7 +224,101 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsPinned", "PublishedAt")
                     .HasDatabaseName("ix_news_articles_is_pinned_published_at");
 
-                b.ToTable("news_articles");
+                b.ToTable("news_articles", t =>
+                    {
+                        t.HasCheckConstraint("ck_news_articles_body_format", "\"body_format\" IN ('Markdown', 'Html')");
+
+                        t.HasCheckConstraint("ck_news_articles_summary_length", "char_length(\"summary\") <= 500");
+
+                        t.HasCheckConstraint("ck_news_articles_title_length", "char_length(\"title\") <= 200");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsCategory", b =>
+            {
+                b.Property<short>("Id")
+                    .HasColumnType("smallint")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("code");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<short>("SortOrder")
+                    .HasColumnType("smallint")
+                    .HasColumnName("sort_order");
+
+                b.HasKey("Id")
+                    .HasName("pk_news_categories");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_categories_code");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_categories_name");
+
+                b.ToTable("news_categories", t =>
+                    {
+                        t.HasCheckConstraint("ck_news_categories_code", "code ~ '^[a-z][a-z-]*$'");
+
+                        t.HasCheckConstraint("ck_news_categories_name", "btrim(name) <> ''");
+
+                        t.HasCheckConstraint("ck_news_categories_name_length", "char_length(\"name\") <= 64");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = (short)1,
+                        Code = "feature",
+                        Name = "Нові можливості",
+                        SortOrder = (short)1
+                    },
+                    new
+                    {
+                        Id = (short)2,
+                        Code = "maintenance",
+                        Name = "Технічні роботи",
+                        SortOrder = (short)2
+                    },
+                    new
+                    {
+                        Id = (short)3,
+                        Code = "guide",
+                        Name = "Інструкції",
+                        SortOrder = (short)3
+                    },
+                    new
+                    {
+                        Id = (short)4,
+                        Code = "security",
+                        Name = "Безпека",
+                        SortOrder = (short)4
+                    },
+                    new
+                    {
+                        Id = (short)5,
+                        Code = "legislation",
+                        Name = "Законодавство",
+                        SortOrder = (short)5
+                    },
+                    new
+                    {
+                        Id = (short)6,
+                        Code = "announcement",
+                        Name = "Оголошення",
+                        SortOrder = (short)6
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsComment", b =>
@@ -288,7 +384,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ArticleId", "ParentId", "CreatedAt")
                     .HasDatabaseName("ix_news_comments_article_id_parent_id_created_at");
 
-                b.ToTable("news_comments");
+                b.ToTable("news_comments", t =>
+                    {
+                        t.HasCheckConstraint("ck_news_comments_depth", "depth BETWEEN 0 AND 50 AND (parent_id IS NULL) = (depth = 0)");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsReaction", b =>
@@ -338,7 +437,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_news_reactions_comment_reader")
                     .HasFilter("comment_id IS NOT NULL");
 
-                b.ToTable("news_reactions");
+                b.ToTable("news_reactions", t =>
+                    {
+                        t.HasCheckConstraint("ck_news_reactions_kind", "\"kind\" IN ('Like', 'Dislike', 'Love', 'Clap', 'Celebrate', 'Laugh', 'Wow', 'Thinking', 'Sad', 'Angry')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsView", b =>
@@ -447,7 +549,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Status", "LastActivityAt")
                     .HasDatabaseName("ix_tickets_status_last_activity_at");
 
-                b.ToTable("tickets");
+                b.ToTable("tickets", t =>
+                    {
+                        t.HasCheckConstraint("ck_tickets_category", "\"category\" IN ('Bug', 'Suggestion', 'Question', 'Access', 'Other')");
+
+                        t.HasCheckConstraint("ck_tickets_priority", "\"priority\" IN ('Low', 'Normal', 'High', 'Critical')");
+
+                        t.HasCheckConstraint("ck_tickets_status", "\"status\" IN ('New', 'InProgress', 'WaitingForAuthor', 'Resolved', 'Closed')");
+
+                        t.HasCheckConstraint("ck_tickets_subject_length", "char_length(\"subject\") <= 200");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
@@ -506,11 +617,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_ticket_attachments");
 
-                b.HasIndex("MessageId")
-                    .HasDatabaseName("ix_ticket_attachments_message_id");
-
                 b.HasIndex("TicketId")
                     .HasDatabaseName("ix_ticket_attachments_ticket_id");
+
+                b.HasIndex("MessageId", "TicketId")
+                    .HasDatabaseName("ix_ticket_attachments_message_id_ticket_id");
 
                 b.ToTable("ticket_attachments");
             });
@@ -553,13 +664,21 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_ticket_messages");
 
+                b.HasAlternateKey("Id", "TicketId")
+                    .HasName("ak_ticket_messages_id_ticket_id");
+
                 b.HasIndex("AuthorId")
                     .HasDatabaseName("ix_ticket_messages_author_id");
 
                 b.HasIndex("TicketId", "CreatedAt")
                     .HasDatabaseName("ix_ticket_messages_ticket_id_created_at");
 
-                b.ToTable("ticket_messages");
+                b.ToTable("ticket_messages", t =>
+                    {
+                        t.HasCheckConstraint("ck_ticket_messages_kind", "\"kind\" IN ('Comment', 'StatusChanged', 'Assigned')");
+
+                        t.HasCheckConstraint("ck_ticket_messages_status", "\"status\" IN ('New', 'InProgress', 'WaitingForAuthor', 'Resolved', 'Closed')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TaxNumberConfirmation", b =>
@@ -595,6 +714,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("statement");
 
                 b.Property<byte[]>("StatementHash")
+                    .IsRequired()
                     .HasColumnType("bytea")
                     .HasColumnName("statement_hash");
 
@@ -655,7 +775,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_trust_list_approvals_kind_value");
 
-                b.ToTable("trust_list_approvals");
+                b.ToTable("trust_list_approvals", t =>
+                    {
+                        t.HasCheckConstraint("ck_trust_list_approvals_kind", "\"kind\" IN ('Certificate', 'Host', 'Providers')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
@@ -736,6 +859,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_activation_challenges_email_hash_created_at");
 
                 b.ToTable("activation_challenges");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
@@ -776,7 +903,18 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "Theme")
                     .HasName("pk_user_palettes");
 
-                b.ToTable("user_palettes");
+                b.ToTable("user_palettes", t =>
+                    {
+                        t.HasCheckConstraint("ck_user_palettes_accent", "accent ~ '^#[0-9a-f]{6}$'");
+
+                        t.HasCheckConstraint("ck_user_palettes_background", "background ~ '^#[0-9a-f]{6}$'");
+
+                        t.HasCheckConstraint("ck_user_palettes_surface", "surface ~ '^#[0-9a-f]{6}$'");
+
+                        t.HasCheckConstraint("ck_user_palettes_text_color", "text_color ~ '^#[0-9a-f]{6}$'");
+
+                        t.HasCheckConstraint("ck_user_palettes_theme", "\"theme\" IN ('Light', 'Dark')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
@@ -818,6 +956,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_email_outbox_failed_at_next_attempt_at");
 
                 b.ToTable("email_outbox");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Files.PlatformSecret", b =>
@@ -870,6 +1012,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sign_in_guards_window_ends_at");
 
                 b.ToTable("sign_in_guards");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
@@ -937,13 +1083,12 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_refresh_token_families");
 
-                b.HasIndex("ExpiresAt")
-                    .HasDatabaseName("ix_refresh_token_families_expires_at");
-
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_refresh_token_families_user_id");
 
                 b.ToTable("refresh_token_families");
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.TwoFactorRedemption", b =>
@@ -972,6 +1117,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_two_factor_redemptions_expires_at");
 
                 b.ToTable("two_factor_redemptions");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
@@ -996,6 +1145,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_inbox_messages_processed_at");
 
                 b.ToTable("inbox_messages");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
@@ -1067,6 +1220,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_outbox_messages_processed_at");
 
                 b.ToTable("outbox_messages");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>
@@ -1130,7 +1287,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_roles_normalized_name");
 
-                b.ToTable("roles");
+                b.ToTable("roles", t =>
+                    {
+                        t.HasCheckConstraint("ck_roles_name_length", "char_length(\"name\") <= 128");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>
@@ -1178,7 +1338,8 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
-                    .HasColumnName("action");
+                    .HasColumnName("action")
+                    .UseCollation("C");
 
                 b.Property<string>("Changes")
                     .HasColumnType("jsonb")
@@ -1186,7 +1347,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Details")
                     .HasMaxLength(2000)
-                    .HasColumnType("citext")
+                    .HasColumnType("character varying(2000)")
                     .HasColumnName("details");
 
                 b.Property<string>("EntityId")
@@ -1210,11 +1371,12 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
-                    .HasColumnName("user_id");
+                    .HasColumnName("user_id")
+                    .HasComment("The account (users of the master) that acted; no foreign key: an organization's trail lives in another database, and an entry outlives its account.");
 
                 b.Property<string>("UserName")
                     .HasMaxLength(256)
-                    .HasColumnType("citext")
+                    .HasColumnType("character varying(256)")
                     .HasColumnName("user_name");
 
                 b.HasKey("Id")
@@ -1228,6 +1390,24 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_audit_entries_user_id");
+
+                var index = b.HasIndex(new[] { "Details" }, "ix_audit_entries_details_trgm")
+                    .HasDatabaseName("ix_audit_entries_details");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                var index0 = b.HasIndex(new[] { "IpAddress" }, "ix_audit_entries_ip_address_trgm")
+                    .HasDatabaseName("ix_audit_entries_ip_address");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                var index1 = b.HasIndex(new[] { "UserName" }, "ix_audit_entries_user_name_trgm")
+                    .HasDatabaseName("ix_audit_entries_user_name");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index1, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });
 
                 b.ToTable("audit_entries");
             });
@@ -1248,7 +1428,8 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("NewsArticleId")
                     .HasColumnType("uuid")
-                    .HasColumnName("news_article_id");
+                    .HasColumnName("news_article_id")
+                    .HasComment("The article (news_articles) using the image; no foreign key: the platform knows no module's table.");
 
                 b.Property<Guid>("OwnerId")
                     .HasColumnType("uuid")
@@ -1281,7 +1462,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Purpose", "CreatedAt")
                     .HasDatabaseName("ix_media_files_purpose_created_at");
 
-                b.ToTable("media_files");
+                b.ToTable("media_files", t =>
+                    {
+                        t.HasCheckConstraint("ck_media_files_purpose", "\"purpose\" IN ('Avatar', 'News', 'Chat')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.UnitType", b =>
@@ -1340,7 +1524,12 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_unit_types_name");
 
-                b.ToTable("unit_types");
+                b.ToTable("unit_types", t =>
+                    {
+                        t.HasCheckConstraint("ck_unit_types_code_length", "char_length(\"code\") <= 32");
+
+                        t.HasCheckConstraint("ck_unit_types_name_length", "char_length(\"name\") <= 128");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Membership", b =>
@@ -1486,7 +1675,17 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_organizations_database_name");
 
-                b.ToTable("organizations");
+                b.HasIndex("RootTypeId")
+                    .HasDatabaseName("ix_organizations_root_type_id");
+
+                b.ToTable("organizations", t =>
+                    {
+                        t.HasCheckConstraint("ck_organizations_code_length", "char_length(\"code\") <= 32");
+
+                        t.HasCheckConstraint("ck_organizations_creation_step", "\"creation_step\" IN ('Queued', 'Database', 'Schema', 'Structure')");
+
+                        t.HasCheckConstraint("ck_organizations_state", "\"state\" IN ('Creating', 'Active', 'Suspended', 'Deleting')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Participation", b =>
@@ -1720,6 +1919,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_users");
 
                 b.HasIndex("NormalizedEmail")
+                    .IsUnique()
                     .HasDatabaseName("ix_users_normalized_email");
 
                 b.HasIndex("NormalizedUserName")
@@ -1740,7 +1940,20 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex(new[] { "TaxNumber" }, "ix_users_tax_number")
                     .HasDatabaseName("ix_users_tax_number");
 
-                b.ToTable("users");
+                b.ToTable("users", t =>
+                    {
+                        t.HasCheckConstraint("ck_users_email_length", "char_length(\"email\") <= 256");
+
+                        t.HasCheckConstraint("ck_users_first_name_length", "char_length(\"first_name\") <= 64");
+
+                        t.HasCheckConstraint("ck_users_last_name_length", "char_length(\"last_name\") <= 64");
+
+                        t.HasCheckConstraint("ck_users_middle_name_length", "char_length(\"middle_name\") <= 64");
+
+                        t.HasCheckConstraint("ck_users_tax_number", "tax_number ~ '^[0-9]{10}$'");
+                    });
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 90);
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -1782,7 +1995,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_news_articles_users_author_id");
 
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsCategory", "Category")
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_news_articles_news_categories_category_id");
+
                 b.Navigation("Author");
+
+                b.Navigation("Category");
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsComment", b =>
@@ -1874,10 +2096,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("ODC.Modules.Communication.Tickets.Domain.TicketMessage", null)
                     .WithMany("Attachments")
-                    .HasForeignKey("MessageId")
+                    .HasForeignKey("MessageId", "TicketId")
+                    .HasPrincipalKey("Id", "TicketId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
-                    .HasConstraintName("fk_ticket_attachments_ticket_messages_message_id");
+                    .HasConstraintName("fk_ticket_attachments_ticket_messages_message_id_ticket_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketMessage", b =>
@@ -1897,6 +2120,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_ticket_messages_tickets_ticket_id");
 
                 b.Navigation("Author");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TaxNumberConfirmation", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tax_number_confirmations_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
@@ -1953,6 +2186,15 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_memberships_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Organization", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.UnitType", null)
+                    .WithMany()
+                    .HasForeignKey("RootTypeId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_organizations_unit_types_root_type_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Participation", b =>

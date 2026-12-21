@@ -9,7 +9,6 @@ using ODC.Modules.Communication.Chats.Commands.AddChatMembers;
 using ODC.Modules.Communication.Chats.Commands.MarkChatRead;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
-using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
@@ -130,8 +129,8 @@ public sealed class RequestContractsTests
     {
         static string? Refusal(object contract) => RequestContracts.Check(contract)?.Message;
 
-        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null, false, true, false)));
-        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", NewsCategory.Feature, false, true, false)));
+        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null!, false, true, false)));
+        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false)));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));
         Assert.Equal("Поле «Порядок підписання» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), Kind = DocumentKind.Order }));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));

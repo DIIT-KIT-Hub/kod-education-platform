@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -113,7 +114,8 @@ public sealed class PostgresServer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Hashes the creation scripts of both models: a slot built from other models is built again.
+    /// Hashes the creation scripts of both models and the version of the way a slot is emptied: a slot built from other
+    /// models, or emptied by other rules (before the seeded rows were kept), is built again.
     /// </summary>
     /// <returns>The hash in hexadecimal.</returns>
     private static string ComputeModelHash()
@@ -121,7 +123,7 @@ public sealed class PostgresServer : IAsyncDisposable
         var connection = new NpgsqlConnectionStringBuilder(Configured) { Database = "odc_tests" }.ConnectionString;
         using var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
         using var organization = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
-        var scripts = master.Database.GenerateCreateScript() + organization.Database.GenerateCreateScript();
+        var scripts = master.Database.GenerateCreateScript() + organization.Database.GenerateCreateScript() + "\n-- reset: seeded rows kept";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(scripts)));
     }
 
@@ -157,9 +159,9 @@ public sealed class PostgresServer : IAsyncDisposable
             MasterOptions = new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(MasterConnectionString).UseSnakeCaseNamingConvention().Options;
             OrganizationOptions = new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(OrganizationConnectionString).UseSnakeCaseNamingConvention().Options;
             using var master = new MasterDbContext(MasterOptions);
-            MasterReset = DeleteAll(DependantsFirst(master.Model));
+            MasterReset = DeleteAll(DependantsFirst(master.GetService<IDesignTimeModel>().Model));
             using var organization = new OrganizationDbContext(OrganizationOptions);
-            OrganizationReset = DeleteAll(DependantsFirst(organization.Model));
+            OrganizationReset = DeleteAll(DependantsFirst(organization.GetService<IDesignTimeModel>().Model));
         }
 
         /// <summary>
@@ -246,7 +248,7 @@ public sealed class PostgresServer : IAsyncDisposable
 
         /// <summary>
         /// Orders the tables so that every table comes before the tables it references (rows can be deleted in this
-        /// order).
+        /// order), leaving out the tables whose rows the model seeds.
         /// </summary>
         /// <param name="model">The model.</param>
         /// <returns>The table names.</returns>
@@ -282,7 +284,9 @@ public sealed class PostgresServer : IAsyncDisposable
                 Visit(table);
             }
 
-            return ordered;
+            // The rows the model seeds (a lookup table such as the news categories) belong to the schema, not to a test.
+            var seeded = types.Where(static t => t.GetSeedData().Any()).Select(static t => t.GetTableName()!).ToHashSet(StringComparer.Ordinal);
+            return [.. ordered.Where(table => !seeded.Contains(table))];
         }
 
         /// <summary>

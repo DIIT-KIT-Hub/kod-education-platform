@@ -9,11 +9,29 @@ namespace ODC.Modules.Communication.News.Persistence;
 /// Maps news articles with their comments, reactions and views (master database).
 /// </summary>
 internal sealed class NewsConfiguration :
+    IEntityTypeConfiguration<NewsCategory>,
     IEntityTypeConfiguration<NewsArticle>,
     IEntityTypeConfiguration<NewsComment>,
     IEntityTypeConfiguration<NewsReaction>,
     IEntityTypeConfiguration<NewsView>
 {
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<NewsCategory> builder)
+    {
+        // Reference data: the migration writes the rows, the cabinet never changes them.
+        builder.ToTable("news_categories", static table =>
+        {
+            table.HasCheckConstraint("ck_news_categories_code", "code ~ '^[a-z][a-z-]*$'");
+            table.HasCheckConstraint("ck_news_categories_name", "btrim(name) <> ''");
+        });
+        builder.Property(static c => c.Id).ValueGeneratedNever();
+        builder.Property(static c => c.Code).HasMaxLength(NewsCategory.CodeMaxLength);
+        builder.Property(static c => c.Name).HasMaxLength(NewsCategory.NameMaxLength).HasColumnType("citext");
+        builder.HasIndex(static c => c.Code).IsUnique();
+        builder.HasIndex(static c => c.Name).IsUnique();
+        builder.HasData(NewsCategories.All);
+    }
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<NewsArticle> builder)
     {
@@ -30,6 +48,11 @@ internal sealed class NewsConfiguration :
         builder.HasIndex(static a => a.Slug).IsUnique();
         builder.HasIndex(static a => new { a.IsPinned, a.PublishedAt });
 
+        builder.HasOne(static a => a.Category)
+            .WithMany()
+            .HasForeignKey(static a => a.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(static a => a.Author)
             .WithMany()
             .HasForeignKey(static a => a.AuthorId)
@@ -39,7 +62,9 @@ internal sealed class NewsConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<NewsComment> builder)
     {
-        builder.ToTable("news_comments");
+        builder.ToTable("news_comments", static table => table.HasCheckConstraint(
+            "ck_news_comments_depth",
+            $"depth BETWEEN 0 AND {NewsComment.MaxDepth} AND (parent_id IS NULL) = (depth = 0)"));
         builder.Property(static c => c.Body).HasMaxLength(NewsComment.BodyMaxLength);
         builder.HasIndex(static c => new { c.ArticleId, c.ParentId, c.CreatedAt });
         builder.HasIndex(static c => new { c.ArticleId, c.RootId });

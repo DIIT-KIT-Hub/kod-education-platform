@@ -77,8 +77,8 @@ internal sealed class ListDocumentsHandler(
 
         if (request.Search is { } search)
         {
-            var term = search;
-            documents = documents.Where(d => d.Title.Contains(term) || d.RegistrationNumber.Contains(term));
+            var pattern = SearchPattern.Containing(search);
+            documents = documents.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.RegistrationNumber, pattern));
         }
 
         documents = (request.SortBy switch

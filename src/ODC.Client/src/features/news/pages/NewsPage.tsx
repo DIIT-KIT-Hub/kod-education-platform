@@ -2,8 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, MessageCircle, Newspaper, Pin, Plus, Settings, SmilePlus } from "lucide-react";
 import { Link } from "react-router";
-import type { NewsCategory, NewsListItemDto } from "@/shared/api/schema";
-import { newsCategoryNames } from "@/shared/i18n/display";
+import type { NewsListItemDto } from "@/shared/api/schema";
 import { formatDate } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -19,11 +18,8 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonCards } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { newsListQuery } from "@/features/news/api/newsApi";
+import { newsCategoriesQuery, newsListQuery } from "@/features/news/api/newsApi";
 import styles from "./news.module.css";
-
-/** The categories, in the order of the tabs. */
-const categories = Object.keys(newsCategoryNames) as NewsCategory[];
 
 /**
  * The news of the cabinet, the same in every organization: categories, search and pages of cards.
@@ -33,11 +29,17 @@ export function NewsPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
-    const category = categories.find((item) => item === params.get("category"));
+    const categories = useQuery(newsCategoriesQuery()).data;
+    const asked = params.get("category");
+    const category = categories?.find((item) => item.code === asked)?.code;
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
     const pageSize = Number(params.get("pageSize")) || 12;
-    const result = useQuery(newsListQuery({ category, search, page, pageSize }));
+    // A category of the view waits for the list of categories: an unknown one is left out, never sent.
+    const result = useQuery({
+        ...newsListQuery({ category, search, page, pageSize }),
+        enabled: asked === null || categories !== undefined,
+    });
     const canManage = hasPermission(user, Permissions.newsManage);
     // A page past the end is a narrowed view too: the way out is the same.
     const narrowed = category !== undefined || search !== undefined || page > 1;
@@ -65,9 +67,9 @@ export function NewsPage() {
                 <Tab to="/news" active={!category}>
                     {t`Усі`}
                 </Tab>
-                {categories.map((item) => (
-                    <Tab key={item} to={`/news?category=${item}`} active={category === item}>
-                        {t(newsCategoryNames[item])}
+                {categories?.map((item) => (
+                    <Tab key={item.code} to={`/news?category=${item.code}`} active={category === item.code}>
+                        {item.name}
                     </Tab>
                 ))}
             </Tabs>
@@ -157,7 +159,7 @@ function NewsCard({ article }: { readonly article: NewsListItemDto }) {
             </div>
             <div className={styles.cardBody}>
                 <div className={layout.cluster}>
-                    <Badge>{t(newsCategoryNames[article.category])}</Badge>
+                    <Badge>{article.category.name}</Badge>
                     {article.isPinned && (
                         <Badge tone="inverse" icon={Pin}>
                             {t`Закріплено`}

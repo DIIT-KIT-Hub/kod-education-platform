@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Paging;
@@ -13,9 +14,11 @@ namespace ODC.Modules.Communication.Contracts.Queries;
 public sealed record ListNewsQuery : PageRequest, IQuery<Result<PagedResult<NewsListItemDto>>>
 {
     /// <summary>
-    /// Gets the category filter.
+    /// Gets the category filter: the code of a category (<see cref="NewsCategoryDto.Code"/>).
     /// </summary>
-    public NewsCategory? Category { get; init; }
+    [Display(Name = "Категорія")]
+    [MaxLength(32)]
+    public string? Category { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether drafts are included (for <c>news.manage</c> only).

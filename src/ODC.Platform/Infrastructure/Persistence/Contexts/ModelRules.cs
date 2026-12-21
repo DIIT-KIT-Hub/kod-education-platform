@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -26,6 +27,9 @@ public static class ModelRules
     {
         builder.HasPostgresExtension("citext");
 
+        // Trigram indexes: a search by a part of a text (ILIKE '%…%', SearchPattern) reads an index, not the table.
+        builder.HasPostgresExtension("pg_trgm");
+
         // Only the assemblies holding a configuration of this database: EF Core warns about every scan that applies none.
         foreach (var assembly in ModuleCatalog.Assemblies.Where(a => a.GetTypes().Any(t => Applies(t, entities))))
         {
@@ -48,7 +52,8 @@ public static class ModelRules
     }
 
     /// <summary>
-    /// Stores enums as readable strings: the platform's and those of the modules (<see cref="ModuleData.Conventions"/>).
+    /// Stores enums as readable strings: the platform's and those of the modules (<see cref="ModuleData.Conventions"/>),
+    /// and lets the database hold the values the model declares (<see cref="ValueChecksConvention"/>).
     /// </summary>
     /// <param name="configurationBuilder">The conventions.</param>
     public static void EnumsAsStrings(ModelConfigurationBuilder configurationBuilder)
@@ -60,6 +65,38 @@ public static class ModelRules
         {
             module.Data.Conventions?.Invoke(configurationBuilder);
         }
+
+        configurationBuilder.Conventions.Add(static _ => new ValueChecksConvention());
+    }
+
+    /// <summary>
+    /// Marks a queue's table (rows added, changed once or twice, then deleted): autovacuum visits it after 2 % of its rows
+    /// changed instead of PostgreSQL's 20 %, so the dead rows a busy queue leaves behind do not pile up between visits
+    /// and its indexes stay small.
+    /// </summary>
+    /// <typeparam name="T">The entity.</typeparam>
+    /// <param name="builder">The entity's builder.</param>
+    public static void AsQueue<T>(EntityTypeBuilder<T> builder)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.HasStorageParameter("autovacuum_vacuum_scale_factor", 0.02);
+        builder.HasStorageParameter("autovacuum_analyze_scale_factor", 0.02);
+    }
+
+    /// <summary>
+    /// Marks a table whose rows are changed often in columns no index holds (a chat's last number, a member's last read
+    /// message, a session's generation): pages are filled only to <paramref name="fillfactor"/> percent, so the new
+    /// version of a row fits on its page and PostgreSQL updates it in place (a HOT update: no index entry is written).
+    /// </summary>
+    /// <typeparam name="T">The entity.</typeparam>
+    /// <param name="builder">The entity's builder.</param>
+    /// <param name="fillfactor">The percentage of a page filled by inserts.</param>
+    public static void UpdatedInPlace<T>(EntityTypeBuilder<T> builder, int fillfactor = 85)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.HasStorageParameter("fillfactor", fillfactor);
     }
 
     /// <summary>

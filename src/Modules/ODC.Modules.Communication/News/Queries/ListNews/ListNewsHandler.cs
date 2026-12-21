@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -33,7 +34,7 @@ internal sealed class ListNewsHandler(MasterDbContext db, ICurrentUser currentUs
 
         if (request.Category is { } category)
         {
-            articles = articles.Where(a => a.Category == category);
+            articles = articles.Where(a => a.Category!.Code == category);
         }
 
         if (request.Search is { } search)
@@ -70,7 +71,7 @@ internal sealed class ListNewsHandler(MasterDbContext db, ICurrentUser currentUs
                 a.Slug,
                 a.Title,
                 a.Summary,
-                a.Category,
+                new NewsCategoryDto(a.Category!.Code, StoredText.Display(a.Category.Name)),
                 a.CoverImageUrl,
                 a.IsPinned,
                 a.PublishedAt,

@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Modules;
@@ -16,14 +15,14 @@ internal sealed class NewsSeed(MasterDbContext db, TimeProvider timeProvider) : 
     /// <summary>
     /// The demo articles.
     /// </summary>
-    private static readonly (string Slug, string Title, string Summary, string Body, NewsCategory Category, bool Pinned, int DaysAgo)[] Items =
+    private static readonly (string Slug, string Title, string Summary, string Body, short Category, bool Pinned, int DaysAgo)[] Items =
     [
         (
             "zapusk-kabinetu-orhanizatsiinykh-dokumentiv",
             "Запущено Кабінет організаційних документів",
             "Документи організацій погоджуються і підписуються онлайн кваліфікованим електронним підписом.",
             "## Що вже працює\n\nНакази, розпорядження, службові записки, договори та акти погоджуються **в електронному вигляді**.\n\n- підпис накладається у браузері — ключ і пароль не залишають Ваш пристрій;\n- підтримуються формати CAdES, XAdES, PAdES, ASiC-S та ASiC-E;\n- вхід захищено двофакторною автентифікацією.\n\nПитання щодо роботи кабінету надсилайте через розділ **«Звернення»**.",
-            NewsCategory.Announcement,
+            NewsCategories.Announcement,
             true,
             6),
         (
@@ -31,7 +30,7 @@ internal sealed class NewsSeed(MasterDbContext db, TimeProvider timeProvider) : 
             "Як підписати документ: коротка інструкція",
             "Чотири кроки від сповіщення до підписаного документа.",
             "1. Відкрийте документ зі сповіщення або з розділу **«Документи»**.\n2. Перегляньте файл просто в кабінеті та натисніть **«Підписати»**.\n3. Оберіть файл особистого ключа і введіть пароль — вони не залишають Ваш браузер.\n4. Перевірте дані сертифіката та підтвердьте підписання.\n\n> Перед першим підписанням підтвердьте свій РНОКПП: кабінет запропонує це сам.",
-            NewsCategory.Guide,
+            NewsCategories.Guide,
             false,
             4),
         (
@@ -39,7 +38,7 @@ internal sealed class NewsSeed(MasterDbContext db, TimeProvider timeProvider) : 
             "Нове: збережені маршрути підписання",
             "Маршрут, яким Ви користуєтеся часто, тепер можна зберегти й обрати в новому документі.",
             "Збережіть підписантів, їхній порядок і параметри підпису під власною назвою — наступного разу досить обрати маршрут зі списку.\n\nОрганізація може мати й **базові маршрути**: їх бачать усі, хто створює в ній документи.",
-            NewsCategory.Feature,
+            NewsCategories.Feature,
             false,
             2),
         (
@@ -47,7 +46,7 @@ internal sealed class NewsSeed(MasterDbContext db, TimeProvider timeProvider) : 
             "Планові технічні роботи в неділю",
             "У неділю з 02:00 до 04:00 кабінет може бути недоступним.",
             "Ми оновлюємо сервер кабінету. Під час робіт вхід і підписання документів можуть бути тимчасово недоступними.\n\nЗбережіть чернетки заздалегідь. Документи та підписи залишаться без змін.",
-            NewsCategory.Maintenance,
+            NewsCategories.Maintenance,
             false,
             1),
     ];

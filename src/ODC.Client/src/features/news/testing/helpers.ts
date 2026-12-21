@@ -4,6 +4,30 @@ import { makeUserRef, type Schemas } from "@/test/factories";
  * Fixtures of the news tests (articles, comments, discussions). Only the tests of this feature import them.
  */
 
+/** The categories the server lists, in their order. */
+export const newsCategories: Schemas["NewsCategoryDto"][] = [
+    { code: "feature", name: "Нові можливості" },
+    { code: "maintenance", name: "Технічні роботи" },
+    { code: "guide", name: "Інструкції" },
+    { code: "security", name: "Безпека" },
+    { code: "legislation", name: "Законодавство" },
+    { code: "announcement", name: "Оголошення" },
+];
+
+/**
+ * A category by its code.
+ * @param code The code.
+ * @returns The category.
+ */
+export function newsCategory(code: string): Schemas["NewsCategoryDto"] {
+    const found = newsCategories.find((category) => category.code === code);
+    if (!found) {
+        throw new Error(`Unknown news category ${code}`);
+    }
+
+    return found;
+}
+
 /**
  * An article of a list.
  * @param overrides Changed fields.
@@ -15,7 +39,7 @@ export function makeNewsItem(overrides: Partial<Schemas["NewsListItemDto"]> = {}
         slug: "new-building",
         title: "Відкриття нового корпусу",
         summary: "Урочисте відкриття відбудеться у п'ятницю.",
-        category: "Feature",
+        category: newsCategory("feature"),
         coverImageUrl: null,
         coverThumbnailUrl: null,
         isPinned: false,
@@ -44,7 +68,7 @@ export function makeArticle(overrides: Partial<Schemas["NewsArticleDto"]> = {}):
         body: "<p>Текст новини</p>",
         bodyFormat: "Html",
         bodyHtml: "<p>Текст новини</p>",
-        category: "Announcement",
+        category: newsCategory("announcement"),
         coverImageUrl: null,
         isPinned: false,
         publishedAt: "2026-11-05T09:00:00Z",

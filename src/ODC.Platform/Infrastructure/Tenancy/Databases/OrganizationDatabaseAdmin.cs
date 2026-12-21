@@ -45,6 +45,19 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public const string PreviousSuffix = "_old";
 
     /// <summary>
+    /// The backstops of a role that serves the requests (the master's application role and every organization's), set on
+    /// the role so every session of it starts with them (review of the database design): a statement runs at most two
+    /// minutes, and a transaction left open between two statements — a process that froze, an await that never ended —
+    /// is ended after a minute instead of holding its locks and the vacuum's horizon for ever. The owners (migrations,
+    /// backups) and the sessions of the locks (<see cref="MasterLocks"/>, which turn them off) are not limited.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Setting, string Value)> ApplicationRoleSettings =
+    [
+        ("statement_timeout", "2min"),
+        ("idle_in_transaction_session_timeout", "1min"),
+    ];
+
+    /// <summary>
     /// The most connections of the owner role (migrations and backups).
     /// </summary>
     private const int OwnerConnectionLimit = 4;
@@ -540,7 +553,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             connectionLimit = current < 0 ? current : Math.Max(current, connectionLimit);
         }
 
-        await EnsureRoleAsync(connection, role, master.ApplicationPassword!, true, connectionLimit, master.DatabaseName, cancellationToken);
+        await EnsureRoleAsync(connection, role, master.ApplicationPassword!, true, connectionLimit, master.DatabaseName, cancellationToken, serves: true);
     }
 
     /// <summary>
@@ -1284,7 +1297,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             if (separate)
             {
                 await EnsureRoleAsync(connection, OrganizationDatabases.OwnerRole(database), secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), true, OwnerConnectionLimit, database, cancellationToken);
-                await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken);
+                await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken, serves: true);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
                 await RefuseMembershipsAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
@@ -1372,8 +1385,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="connectionLimit">The most connections.</param>
     /// <param name="database">The organization's database (where the role signs in).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="serves">Whether the role serves the requests: it gets <see cref="ApplicationRoleSettings"/>.</param>
     /// <returns>A task.</returns>
-    private async Task EnsureRoleAsync(NpgsqlConnection connection, string role, string password, bool login, int connectionLimit, string database, CancellationToken cancellationToken)
+    private async Task EnsureRoleAsync(NpgsqlConnection connection, string role, string password, bool login, int connectionLimit, string database, CancellationToken cancellationToken, bool serves = false)
     {
         var exists = await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
         if (exists && await ExecuteScalarAsync<bool>(connection, $"SELECT {ForbiddenAttributes} FROM pg_roles WHERE rolname = @role", cancellationToken, ("role", role)))
@@ -1382,7 +1396,17 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         var renew = !exists || await TrySignInAsync(role, password, database, cancellationToken) == PostgresErrorCodes.InvalidPassword;
-        await AsAdministratorOfAsync(connection, role, exists, () => ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken));
+        await AsAdministratorOfAsync(connection, role, exists, async () =>
+        {
+            await ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken);
+            if (serves)
+            {
+                foreach (var (setting, value) in ApplicationRoleSettings)
+                {
+                    await ExecuteAsync(connection, $"ALTER ROLE {Quote(role)} SET {setting} = {Literal(value)}", cancellationToken);
+                }
+            }
+        });
     }
 
     /// <summary>

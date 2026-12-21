@@ -180,6 +180,7 @@ public sealed partial class DatabaseInitializer(
         await PrepareMasterRoleAsync(cancellationToken);
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
+        await ReportLocaleAsync(cancellationToken);
         ReportBackupRoot();
 
         // The key of the platform's files exists, or is created now (audited) before anything encrypts with it; a master
@@ -344,6 +345,22 @@ public sealed partial class DatabaseInitializer(
     /// <param name="reason">Why.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The master database has no application role of its own ({Reason}): the requests run as its owner, which may delete the platform's audit trail past its trigger. Give ConnectionStrings:Database a password and leave Database:SeparateRole on (docs/DEPLOYMENT.md)")]
     private static partial void LogSharedRole(ILogger logger, string reason);
+
+    /// <summary>
+    /// Logs that the master's encoding or locale does not fold Ukrainian letters.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="database">The master database.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The master database {Database} is not in UTF8 or its locale (LC_CTYPE) does not fold Ukrainian letters: names, codes and addresses compare case-sensitively in Cyrillic and their unique indexes admit «ІТ» beside «іт». Create the cluster with a UTF-8 locale (initdb --locale-provider=icu --icu-locale=uk-UA, docs/DEPLOYMENT.md)")]
+    private static partial void LogLocaleFoldsNothing(ILogger logger, string database);
+
+    /// <summary>
+    /// Logs that the collation of databases changed since they were created.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="databases">The databases.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The collation of the databases {Databases} changed since they were created (an upgrade of the operating system's C library or of ICU): their text indexes may be out of order. Rebuild them (REINDEX DATABASE) and then run ALTER DATABASE … REFRESH COLLATION VERSION in each (docs/DEPLOYMENT.md)")]
+    private static partial void LogCollationChanged(ILogger logger, string databases);
 
     /// <summary>
     /// Logs that the pools of every server may need more connections than the PostgreSQL server admits.
@@ -531,6 +548,37 @@ public sealed partial class DatabaseInitializer(
         if (needed > available)
         {
             LogConnectionBudget(logger, needed, available, organizations);
+        }
+    }
+
+    /// <summary>
+    /// Warns when the master's encoding or locale cannot fold Ukrainian letters (every database of the cabinet copies
+    /// them: <c>citext</c> compares names, codes and addresses through <c>lower()</c>, so under <c>LC_CTYPE=C</c>
+    /// «ІТ-відділ» and «іт-відділ» would both pass a unique index), and when a database's collation changed under it
+    /// (an upgrade of glibc or ICU: its text indexes may be out of order until rebuilt; docs/DEPLOYMENT.md).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportLocaleAsync(CancellationToken cancellationToken)
+    {
+        var folds = await db.Database
+            .SqlQueryRaw<bool>("SELECT pg_encoding_to_char(encoding) = 'UTF8' AND lower('ЇҐЄІ') = 'їґєі' AS \"Value\" FROM pg_database WHERE datname = current_database()")
+            .SingleAsync(cancellationToken);
+        if (!folds)
+        {
+            LogLocaleFoldsNothing(logger, master.DatabaseName);
+        }
+
+        var changed = await db.Database
+            .SqlQueryRaw<string?>("""
+                SELECT string_agg(datname, ', ' ORDER BY datname) AS "Value" FROM pg_database
+                WHERE (datname = current_database() OR starts_with(datname, current_database() || '_org_'))
+                  AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)
+                """)
+            .SingleAsync(cancellationToken);
+        if (changed is not null)
+        {
+            LogCollationChanged(logger, changed);
         }
     }
 

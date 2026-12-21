@@ -37,6 +37,7 @@ internal sealed class TenancyConfiguration : IEntityTypeConfiguration<Organizati
         builder.Property(static o => o.FileKey).HasMaxLength(1024);
         builder.HasIndex(static o => o.Code).IsUnique();
         builder.HasIndex(static o => o.DatabaseName).IsUnique();
+        builder.HasOne<UnitType>().WithMany().HasForeignKey(static o => o.RootTypeId).OnDelete(DeleteBehavior.SetNull);
     }
 
     /// <inheritdoc />

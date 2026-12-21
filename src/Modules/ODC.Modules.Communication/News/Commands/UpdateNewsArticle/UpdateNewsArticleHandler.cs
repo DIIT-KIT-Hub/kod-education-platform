@@ -56,9 +56,15 @@ internal sealed class UpdateNewsArticleHandler(
             return Error.Validation(Texts.T("Напишіть текст новини."));
         }
 
+        var category = await desk.FindCategoryAsync(command.Category, cancellationToken);
+        if (!category.IsSuccess)
+        {
+            return category.Error;
+        }
+
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            article.Update(command.Title, command.Summary, html, command.Category, command.IsPinned, command.AllowComments);
+            article.Update(command.Title, command.Summary, html, category.Value, command.IsPinned, command.AllowComments);
             if (await desk.SetCoverAsync(article, command, me, cancellationToken) is { } coverError)
             {
                 return coverError;

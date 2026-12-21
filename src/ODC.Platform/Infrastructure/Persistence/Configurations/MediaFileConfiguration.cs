@@ -14,6 +14,7 @@ internal sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFil
     {
         builder.ToTable("media_files");
         builder.HasIndex(static m => m.NewsArticleId);
+        builder.Property(static m => m.NewsArticleId).HasComment("The article (news_articles) using the image; no foreign key: the platform knows no module's table.");
         builder.HasIndex(static m => new { m.Purpose, m.CreatedAt });
 
         // NewsArticleId refers to an article of the Communication module, whose entities the platform does not know: no

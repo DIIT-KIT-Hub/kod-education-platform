@@ -5,7 +5,6 @@ import type {
     AppModule,
     DocumentKind,
     DocumentStatus,
-    NewsCategory,
     OrganizationCreationStep,
     OrganizationState,
     ReactionKind,
@@ -93,18 +92,6 @@ export const documentStatusNames: Record<DocumentStatus, MessageDescriptor> = {
     Signed: msg`Підписано`,
     Rejected: msg`Відхилено`,
     Archived: msg`В архіві`,
-};
-
-/**
- * The names of news categories.
- */
-export const newsCategoryNames: Record<NewsCategory, MessageDescriptor> = {
-    Feature: msg`Нові можливості`,
-    Maintenance: msg`Технічні роботи`,
-    Guide: msg`Інструкції`,
-    Security: msg`Безпека`,
-    Legislation: msg`Законодавство`,
-    Announcement: msg`Оголошення`,
 };
 
 /**

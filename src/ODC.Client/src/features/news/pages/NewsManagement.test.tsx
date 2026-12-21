@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
-import { makeArticle, makeNewsItem } from "@/features/news/testing/helpers";
+import { makeArticle, makeNewsItem, newsCategories, newsCategory } from "@/features/news/testing/helpers";
 import { NewsEditorPage } from "./NewsEditorPage";
 import { NewsManagePage } from "./NewsManagePage";
 
@@ -27,6 +27,11 @@ function lastQuery(calls: RecordedRequest[]): Record<string, string> {
     return Object.fromEntries(calls.at(-1)?.query ?? []);
 }
 
+// The categories come from the server, as its table lists them.
+beforeEach(() => {
+    mockApi("get", "/api/v1/news-categories", newsCategories);
+});
+
 describe("NewsManagePage", () => {
     it("lists drafts and published articles with their state, category and edit links", async () => {
         const calls = mockApi(
@@ -37,7 +42,7 @@ describe("NewsManagePage", () => {
                 makeNewsItem({
                     id: "n-2",
                     title: "Чернетка новини",
-                    category: "Maintenance",
+                    category: newsCategory("maintenance"),
                     publishedAt: null,
                 }),
             ]),
@@ -161,7 +166,7 @@ describe("NewsEditorPage", () => {
         expect(created[0]?.body).toMatchObject({
             title: "Новий корпус",
             summary: "Відкриття у п'ятницю",
-            category: "Feature",
+            category: "feature",
             isPinned: true,
             publish: false,
             removeCover: false,

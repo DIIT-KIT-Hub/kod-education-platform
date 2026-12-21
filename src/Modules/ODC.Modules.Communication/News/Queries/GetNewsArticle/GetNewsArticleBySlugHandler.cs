@@ -22,7 +22,7 @@ internal sealed class GetNewsArticleBySlugHandler(MasterDbContext db, NewsServic
     public async Task<Result<NewsArticleDto>> HandleAsync(GetNewsArticleBySlugQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).FirstOrDefaultAsync(a => a.Slug == request.Slug, cancellationToken);
+        var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).Include(static a => a.Category).FirstOrDefaultAsync(a => a.Slug == request.Slug, cancellationToken);
         var canManage = currentUser.Has(Permissions.News.Manage);
         if (article is null || (!article.IsPublished && !canManage))
         {

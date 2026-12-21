@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { makePage, makeUser } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { makeNewsItem } from "@/features/news/testing/helpers";
+import { makeNewsItem, newsCategories, newsCategory } from "@/features/news/testing/helpers";
 import { NewsPage } from "./NewsPage";
 
 /**
@@ -14,6 +14,11 @@ import { NewsPage } from "./NewsPage";
 function renderNews(options: { user?: ReturnType<typeof makeUser>; state?: unknown; url?: string } = {}) {
     return renderPage(<NewsPage />, { path: "/news", url: options.url ?? "/news", ...options });
 }
+
+// The categories come from the server, as its table lists them.
+beforeEach(() => {
+    mockApi("get", "/api/v1/news-categories", newsCategories);
+});
 
 describe("NewsPage", () => {
     it("shows skeletons while loading, then the cards with their facts", async () => {
@@ -31,7 +36,7 @@ describe("NewsPage", () => {
                         id: "10000000-0000-7000-8000-000000000002",
                         slug: "training",
                         title: "Курси підвищення кваліфікації",
-                        category: "Guide",
+                        category: newsCategory("guide"),
                         coverImageUrl: "/media/c2",
                         coverThumbnailUrl: null,
                     }),
@@ -103,7 +108,7 @@ describe("NewsPage", () => {
 
     it("says when nothing was found and clears the category and the search together", async () => {
         const calls = mockApi("get", "/api/v1/news", makePage([]));
-        const { user } = renderNews({ state: { view: "category=Maintenance&search=корпус" } });
+        const { user } = renderNews({ state: { view: "category=maintenance&search=корпус" } });
 
         expect(await screen.findByText("Новин не знайдено")).toBeInTheDocument();
         expect(screen.getByText("Спробуйте іншу категорію або пошуковий запит.")).toBeInTheDocument();
@@ -134,6 +139,8 @@ describe("NewsPage", () => {
         const { user } = renderNews();
 
         const tabs = await screen.findByRole("navigation", { name: "Категорії" });
+        // The categories come from the server, after the frame of the page.
+        await within(tabs).findByRole("link", { name: "Оголошення" });
         expect(within(tabs).getByRole("link", { name: "Усі" })).toHaveAttribute("aria-current", "page");
         expect(
             within(tabs)
@@ -143,7 +150,7 @@ describe("NewsPage", () => {
 
         await user.click(within(tabs).getByRole("link", { name: "Технічні роботи" }));
 
-        await waitFor(() => expect(calls.at(-1)?.query.get("Category")).toBe("Maintenance"));
+        await waitFor(() => expect(calls.at(-1)?.query.get("Category")).toBe("maintenance"));
         expect(within(tabs).getByRole("link", { name: "Технічні роботи" })).toHaveAttribute("aria-current", "page");
         expect(within(tabs).getByRole("link", { name: "Усі" })).not.toHaveAttribute("aria-current");
     });
@@ -198,10 +205,10 @@ describe("NewsPage", () => {
 
     it("reads the page from an old address with a query string", async () => {
         const calls = mockApi("get", "/api/v1/news", makePage([]));
-        renderNews({ url: "/news?page=3&category=Announcement" });
+        renderNews({ url: "/news?page=3&category=announcement" });
 
         await screen.findByText("Новин не знайдено");
         expect(calls[0]?.query.get("Page")).toBe("3");
-        expect(calls[0]?.query.get("Category")).toBe("Announcement");
+        expect(calls[0]?.query.get("Category")).toBe("announcement");
     });
 });
