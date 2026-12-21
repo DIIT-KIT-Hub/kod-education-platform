@@ -457,7 +457,12 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                                     />
                                 )}
                             </Field>
-                            <Field label={t`Підрозділ`} required error={formState.errors.unitId?.message}>
+                            <Field
+                                label={t`Підрозділ`}
+                                required
+                                hint={t`Від чийого імені документ. Його керівництво бачитиме документ, але на підпис він піде лише доданим підписантам.`}
+                                error={formState.errors.unitId?.message}
+                            >
                                 {(ids) => (
                                     <Controller
                                         control={control}
@@ -524,7 +529,10 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                 </div>
 
                 <div className={layout.stackLg}>
-                    <Card title={t`Маршрут підписання`} subtitle={t`Додайте тих, хто має підписати документ.`}>
+                    <Card
+                        title={t`Маршрут підписання`}
+                        subtitle={t`Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку.`}
+                    >
                         <Field label={t`Знайти підписанта`}>
                             {(ids) => (
                                 <SearchInput

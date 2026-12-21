@@ -37,10 +37,12 @@ export function Content() {
                     <Ui>Document type</Ui> (required), “Memo” by default.
                 </li>
                 <li>
-                    <Ui>Unit</Ui> (required) — the unit on whose behalf the document is issued. The list contains the units of your
-                    positions and the units nested in them; with the “Organization documents” permission — all units of your organizations;
-                    with the “All documents” permission — all units of the current top-level organization. If there is only one such unit,
-                    it is selected automatically.
+                    <Ui>Unit</Ui> (required) — the unit on whose behalf the document is issued. It isn't the addressee: only the signers you
+                    add receive the document for signing, not the whole unit or organization. Besides the author and the signers, the
+                    document is visible to those who may view this unit's documents — usually its head, the head of the organization and the
+                    records clerk. The list contains the units of your positions and the units nested in them; with the “Organization
+                    documents” permission — all units of your organizations; with the “All documents” permission — all units of the current
+                    top-level organization. If there is only one such unit, it is selected automatically.
                 </li>
                 <li>
                     <Ui>Description</Ui> (up to 4000 characters) — a short summary or a comment for the signers.

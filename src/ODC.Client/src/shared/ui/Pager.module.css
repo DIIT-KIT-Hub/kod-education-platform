@@ -1,0 +1,13 @@
+.pager {
+    display: flex;
+    gap: var(--ds-space-2);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.summary {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}

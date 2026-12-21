@@ -1,14 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight, Download, FileText, Stamp, TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
+import { matchesWords, pageOf } from "@/shared/lib/pagedList";
+import { Button } from "@/shared/ui/Button";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Icon } from "@/shared/ui/Icon";
+import { Pager } from "@/shared/ui/Pager";
+import { SearchInput } from "@/shared/ui/SearchInput";
 import { toast } from "@/shared/ui/Toast";
 import type { VerifiedSignature } from "./client";
 import { protocolDocument, protocolFileName, signatureRows, signerHeading, type ProtocolInput } from "./signatureRows";
 import styles from "./SignatureReport.module.css";
+
+/** How many signers the line shows at once, and up to how many signatures the slider marks each with a dot. */
+const pageSize = 10;
 
 /**
  * Props of {@link SignatureReport}.
@@ -42,13 +49,25 @@ function initialsOf(name: string): string {
 }
 
 /**
+ * The width of one place of the slider. It is measured over all of them: a width rounded to whole pixels, taken hundreds
+ * of times, would miss the card.
+ * @param track The scrolling track.
+ * @returns The width in pixels.
+ */
+function stepOf(track: HTMLElement): number {
+    return track.scrollWidth / Math.max(track.childElementCount, 1);
+}
+
+/**
  * What the verification of a signed file tells, as Дія shows it after signing and checking: every signer with the
  * time and what confirms it, the certificate, the algorithm, the type of signature and container and the level; and
  * «Протокол створення та перевірки…» as a PDF made in the browser (`<name>_Validation_Report.pdf`).
  *
- * A file may hold many signatures, so the report does not grow with them: the signers stand in a short numbered line
- * (name, time, a mark when something about the signature warns), and the whole of each signature is a card of a
- * slider beside it — a click on a signer, the arrows or a swipe brings its card. One signature shows only its card.
+ * A file may hold hundreds of signatures, so the report does not grow with them: the signers stand in a numbered line of
+ * ten to a page (name, time, a mark when something about the signature warns), and the whole of each signature is a card
+ * of a slider beside it — a click on a signer, the arrows or a swipe brings its card, and the line turns to its page. A
+ * line of several pages can be searched by name and narrowed to the signatures with a warning, which would otherwise be
+ * out of sight. Only the current card and its neighbours are drawn. One signature shows only its card.
  * @param props The props.
  * @returns The report.
  */
@@ -56,13 +75,59 @@ export function SignatureReport({ input }: SignatureReportProps) {
     const { t } = useLingui();
     const [busy, setBusy] = useState(false);
     const [current, setCurrent] = useState(0);
+    const [page, setPage] = useState(1);
+    const [term, setTerm] = useState("");
+    const [warnedOnly, setWarnedOnly] = useState(false);
     const track = useRef<HTMLDivElement>(null);
+    const trackWidth = useRef(0);
     const line = useRef<HTMLOListElement>(null);
     const { result } = input;
     const count = result.signatures.length;
     const dataName = input.dataFiles.length === 1 ? (input.dataFiles[0]?.name ?? input.signatureFile.name) : input.signatureFile.name;
     const fileName = protocolFileName(dataName);
     const shown = Math.min(current, Math.max(count - 1, 0));
+    const entries = result.signatures.map((signature, index) => ({
+        index,
+        signature,
+        name: nameOf(signature),
+        warns: signatureRows(result, signature, index).some((row) => row.warning),
+    }));
+    const warned = entries.filter((entry) => entry.warns).length;
+    const found = entries.filter((entry) => (!warnedOnly || entry.warns) && matchesWords(entry.name, term));
+    const listed = pageOf(found, page, pageSize);
+
+    // The line scrolls on its own on a narrow screen: the current signer stays in sight there, the page never moves.
+    useEffect(() => {
+        const list = line.current;
+        const row = list?.querySelector("[aria-current]")?.parentElement;
+        if (list && row) {
+            if (row.offsetTop < list.scrollTop) {
+                list.scrollTop = row.offsetTop;
+            } else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
+                list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+            }
+        }
+    }, [shown]);
+
+    // Another width (a turned phone, a folded menu) moves every place: the current card stays the one in view.
+    useEffect(() => {
+        const element = track.current;
+        if (!element) {
+            return undefined;
+        }
+
+        const observer = new ResizeObserver(() => {
+            const width = element.getBoundingClientRect().width;
+            if (trackWidth.current > 0 && width !== trackWidth.current) {
+                element.style.scrollBehavior = "auto";
+                element.scrollLeft = shown * stepOf(element);
+            }
+
+            trackWidth.current = width;
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [shown]);
 
     /**
      * Writes the protocol and offers it for download.
@@ -82,7 +147,9 @@ export function SignatureReport({ input }: SignatureReportProps) {
     }
 
     /**
-     * Brings the card of a signature into the slider (smoothly, unless the person asked for less motion: the track's CSS).
+     * Brings the card of a signature into the slider: smoothly to a neighbour (unless the person asked for less motion: the
+     * track's CSS), at once to a farther one, since the cards between are not drawn — also when quick clicks run ahead of
+     * the movement.
      * @param index The signature's place, from 0.
      */
     function show(index: number): void {
@@ -90,25 +157,37 @@ export function SignatureReport({ input }: SignatureReportProps) {
         choose(next);
         const element = track.current;
         if (element) {
-            element.scrollLeft = next * element.clientWidth;
+            const target = next * stepOf(element);
+            element.style.scrollBehavior = Math.abs(target - element.scrollLeft) > 1.5 * stepOf(element) ? "auto" : "";
+            element.scrollLeft = target;
         }
     }
 
     /**
-     * Makes a signature the current one and keeps its signer in sight in the line (which scrolls on its own, never the page).
+     * Makes a signature the current one and turns the line to its page; a signer the search or the filter leaves out ends
+     * them, so the current one is always in the line.
      * @param index The signature's place, from 0.
      */
     function choose(index: number): void {
         setCurrent(index);
-        const list = line.current;
-        const row = list?.children[index];
-        if (list && row instanceof HTMLElement) {
-            if (row.offsetTop < list.scrollTop) {
-                list.scrollTop = row.offsetTop;
-            } else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
-                list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
-            }
+        const place = found.findIndex((entry) => entry.index === index);
+        if (place < 0) {
+            setTerm("");
+            setWarnedOnly(false);
         }
+
+        setPage(Math.floor((place < 0 ? index : place) / pageSize) + 1);
+    }
+
+    /**
+     * Narrows the line and shows the first page of what is left.
+     * @param next The search.
+     * @param onlyWarned Whether to leave only the signatures with a warning.
+     */
+    function narrow(next: string, onlyWarned: boolean): void {
+        setTerm(next);
+        setWarnedOnly(onlyWarned);
+        setPage(1);
     }
 
     /**
@@ -117,8 +196,8 @@ export function SignatureReport({ input }: SignatureReportProps) {
      */
     function followScroll(): void {
         const element = track.current;
-        if (element && element.clientWidth > 0) {
-            const index = Math.round(element.scrollLeft / element.clientWidth);
+        if (element && element.scrollWidth > 0) {
+            const index = Math.round(element.scrollLeft / stepOf(element));
             if (index !== shown && index >= 0 && index < count) {
                 choose(index);
             }
@@ -127,48 +206,53 @@ export function SignatureReport({ input }: SignatureReportProps) {
 
     const cards = (
         <div ref={track} className={styles.track} onScrollEnd={followScroll}>
-            {result.signatures.map((signature, index) => {
+            {entries.map(({ index, signature, name, warns }) => {
+                // The places stay as they are and only what they hold changes: the slider snaps to a place, and one replaced
+                // while it moves would send it somewhere else.
+                if (Math.abs(index - shown) > 1) {
+                    return <div key={index} className={styles.slot} />;
+                }
+
                 const rows = signatureRows(result, signature, index);
-                const warns = rows.some((row) => row.warning);
-                const name = nameOf(signature);
                 return (
-                    <section
-                        key={index}
-                        className={styles.card}
-                        aria-label={name}
-                        aria-roledescription={t`картка підпису`}
-                        inert={count > 1 && index !== shown}
-                    >
-                        <header className={styles.cardHead}>
-                            <span className={styles.badge} data-warning={warns || undefined} aria-hidden="true">
-                                {signature.stamp ? <Icon icon={Stamp} /> : initialsOf(name)}
-                            </span>
-                            <span className={styles.cardTitle}>
-                                <strong>{name}</strong>
-                                <span className={styles.cardMeta}>
-                                    {signerHeading(signature, index, count)}
-                                    {signature.time && (
-                                        <>
-                                            {" · "}
-                                            <time dateTime={signature.time}>{formatDateTime(signature.time)}</time>
-                                        </>
-                                    )}
+                    <div key={index} className={styles.slot}>
+                        <section
+                            className={styles.card}
+                            aria-label={name}
+                            aria-roledescription={t`картка підпису`}
+                            inert={count > 1 && index !== shown}
+                        >
+                            <header className={styles.cardHead}>
+                                <span className={styles.badge} data-warning={warns || undefined} aria-hidden="true">
+                                    {signature.stamp ? <Icon icon={Stamp} /> : initialsOf(name)}
                                 </span>
-                            </span>
-                            {warns && (
-                                <span className={styles.cardWarning}>
-                                    <Icon icon={TriangleAlert} size="sm" />
-                                    {t`Є зауваження`}
+                                <span className={styles.cardTitle}>
+                                    <strong>{name}</strong>
+                                    <span className={styles.cardMeta}>
+                                        {signerHeading(signature, index, count)}
+                                        {signature.time && (
+                                            <>
+                                                {" · "}
+                                                <time dateTime={signature.time}>{formatDateTime(signature.time)}</time>
+                                            </>
+                                        )}
+                                    </span>
                                 </span>
-                            )}
-                        </header>
-                        <DescriptionList
-                            items={rows.map((row) => [
-                                row.label,
-                                row.warning ? <span className={styles.warning}>{row.value}</span> : row.value,
-                            ])}
-                        />
-                    </section>
+                                {warns && (
+                                    <span className={styles.cardWarning}>
+                                        <Icon icon={TriangleAlert} size="sm" />
+                                        {t`Є зауваження`}
+                                    </span>
+                                )}
+                            </header>
+                            <DescriptionList
+                                items={rows.map((row) => [
+                                    row.label,
+                                    row.warning ? <span className={styles.warning}>{row.value}</span> : row.value,
+                                ])}
+                            />
+                        </section>
+                    </div>
                 );
             })}
         </div>
@@ -180,9 +264,33 @@ export function SignatureReport({ input }: SignatureReportProps) {
                 <div className={styles.split}>
                     <div className={styles.signers}>
                         <p className={styles.signersTitle}>{t`Підписи у файлі: ${count}`}</p>
+                        {count > pageSize && (
+                            <>
+                                <SearchInput
+                                    value={term}
+                                    placeholder={t`Прізвище або ім'я`}
+                                    onSearch={(next) => narrow(next, warnedOnly)}
+                                />
+                                {warned > 0 && warned < count && (
+                                    <Button
+                                        variant={warnedOnly ? "primary" : "secondary"}
+                                        size="sm"
+                                        icon={TriangleAlert}
+                                        aria-pressed={warnedOnly}
+                                        onClick={() => narrow(term, !warnedOnly)}
+                                    >
+                                        {t`Із зауваженнями: ${warned}`}
+                                    </Button>
+                                )}
+                            </>
+                        )}
+                        {found.length === 0 && (
+                            <p className={styles.nobody} role="status">
+                                {t`Нікого не знайдено`}
+                            </p>
+                        )}
                         <ol ref={line} className={styles.timeline}>
-                            {result.signatures.map((signature, index) => {
-                                const warns = signatureRows(result, signature, index).some((row) => row.warning);
+                            {listed.items.map(({ index, signature, name, warns }) => {
                                 return (
                                     <li key={index}>
                                         <button
@@ -195,8 +303,8 @@ export function SignatureReport({ input }: SignatureReportProps) {
                                                 {index + 1}
                                             </span>
                                             <span className={styles.signerText}>
-                                                <span className={styles.signerName} title={nameOf(signature)}>
-                                                    {nameOf(signature)}
+                                                <span className={styles.signerName} title={name}>
+                                                    {name}
                                                 </span>
                                                 <span className={styles.signerTime}>
                                                     {signature.time ? (
@@ -219,6 +327,7 @@ export function SignatureReport({ input }: SignatureReportProps) {
                                 );
                             })}
                         </ol>
+                        <Pager page={listed.page} pageSize={pageSize} totalCount={listed.totalCount} onPage={setPage} />
                     </div>
                     <div className={styles.slider} role="group" aria-roledescription={t`карусель`} aria-label={t`Відомості про підписи`}>
                         <div className={styles.sliderBar}>
@@ -235,9 +344,10 @@ export function SignatureReport({ input }: SignatureReportProps) {
                                 {t`${shown + 1} з ${count}`}
                             </span>
                             <span className={styles.dots} aria-hidden="true">
-                                {result.signatures.map((_, index) => (
-                                    <span key={index} className={styles.dot} data-current={index === shown || undefined} />
-                                ))}
+                                {count <= pageSize &&
+                                    entries.map(({ index }) => (
+                                        <span key={index} className={styles.dot} data-current={index === shown || undefined} />
+                                    ))}
                             </span>
                             <button
                                 type="button"

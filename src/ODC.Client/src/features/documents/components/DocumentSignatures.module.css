@@ -1,0 +1,51 @@
+/* The search, in a row of its own (the field grows along the row). */
+.toolbar {
+    display: flex;
+}
+
+/* A value with a muted line under it. */
+.cell {
+    display: grid;
+    justify-items: start;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.detail {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.moment {
+    white-space: nowrap;
+}
+
+/* The name of a format («PAdES-B-LT») and its type stay whole words. */
+.signature {
+    min-width: 7.5rem;
+}
+
+.signature > .detail {
+    overflow-wrap: normal;
+}
+
+.actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ds-space-2);
+}
+
+/* Where the rows are cards (DataGrid), the values stand on the right; the signer is the title of the card. */
+@container data-grid (max-width: 47.99rem) {
+    td:not([data-primary]) > .cell {
+        justify-items: end;
+    }
+}

@@ -97,6 +97,7 @@ msgstr "{characters} / {textLimit} characters"
 msgid "{counterNumber} / {counterTotal}"
 msgstr "{counterNumber} / {counterTotal}"
 
+#: src/shared/ui/Pager.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "{firstText}–{lastText} з {totalText}"
 msgstr "{firstText}–{lastText} of {totalText}"
@@ -485,15 +486,13 @@ msgctxt "audit-entity"
 msgid "Анульований підпис"
 msgstr "Annulled signature"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Анульовані підписи"
 msgstr "Annulled signatures"
 
-#. placeholder {0}: formatDateTime(signature.annulledAt)
-#. placeholder {1}: t(annulmentReasonNames[signature.reason])
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Анульовано {0}: {1}"
-msgstr "Annulled {0}: {1}"
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Анульовано"
+msgstr "Annulled"
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Архів"
@@ -751,7 +750,7 @@ msgctxt "audit-field"
 msgid "Версія бази"
 msgstr "Database version"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Версія після цього підпису"
 msgstr "Version after this signature"
 
@@ -1084,6 +1083,10 @@ msgctxt "audit-field"
 msgid "Вищий рівень"
 msgstr "Parent"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Від чийого імені документ. Його керівництво бачитиме документ, але на підпис він піде лише доданим підписантам."
+msgstr "On whose behalf the document is issued. Its heads will see the document, but only the signers you add will be asked to sign it."
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відкликати"
 msgstr "Withdraw"
@@ -1199,7 +1202,7 @@ msgstr "in reply to: {parentName}"
 msgid "Відповісти"
 msgstr "Reply"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "Відредагуйте документ, щоб додати їх і надіслати його на підпис."
 msgstr "Edit the document to add signers and send it for signing."
 
@@ -1569,6 +1572,7 @@ msgctxt "help"
 msgid "Дзвіночок з лічильником: відповіді на коментарі, документи на підпис, нові повідомлення й відповіді у зверненнях."
 msgstr "The bell with a counter: replies to comments, documents to sign, new messages and answers in requests."
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -1738,8 +1742,8 @@ msgid "Додайте працівників на сторінці корист�
 msgstr "Add employees on the organization's users page."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Додайте тих, хто має підписати документ."
-msgstr "Add the people who must sign the document."
+msgid "Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку."
+msgstr "Add those who have to sign the document. Without signers it can only be saved as a draft."
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
@@ -1841,6 +1845,10 @@ msgid "Документ архівовано"
 msgstr "Document archived"
 
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "Документ в архіві. Знайти й повернути його можна на вкладці «Архів»."
+msgstr "The document is archived. You can find and restore it on the “Archive” tab."
+
+#: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ видалено"
 msgstr "Document deleted"
 
@@ -1903,10 +1911,6 @@ msgstr "The document cannot be changed"
 #: src/features/notifications/lib/display.ts
 msgid "Документ очікує Вашого підпису"
 msgstr "The document is awaiting your signature"
-
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Документ переміщено в архів. Він на вкладці «Архів»."
-msgstr "Document archived. Find it on the “Archive” tab."
 
 #: src/features/notifications/lib/display.ts
 msgid "Документ підписали всі підписанти"
@@ -2083,7 +2087,7 @@ msgctxt "help"
 msgid "Електронний підпис будь-яких файлів у браузері та перевірка підписів."
 msgstr "Electronically sign any file in the browser and verify signatures."
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Електронні підписи, накладені на документ"
 msgstr "Electronic signatures on the document"
 
@@ -2820,6 +2824,10 @@ msgstr "Read key"
 msgctxt "audit-field"
 msgid "Ідентифікатор"
 msgstr "Identifier"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Із зауваженнями: {warned}"
+msgstr "Needs attention: {warned}"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Іконка"
@@ -3691,8 +3699,8 @@ msgstr "Lowercase Latin letters, digits, “-”. Used in imports."
 msgid "Маркований список"
 msgstr "Bulleted list"
 
+#: src/features/documents/components/SigningRoute.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
-#: src/features/documents/pages/DocumentPage.tsx
 msgid "Маршрут підписання"
 msgstr "Signing route"
 
@@ -4095,6 +4103,7 @@ msgstr "For example: Approval of the vacation schedule"
 
 #: src/features/help/pages/HelpTopicPage.tsx
 #: src/shared/pdf/PdfViewer.tsx
+#: src/shared/ui/Pager.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "Наступна сторінка"
 msgstr "Next page"
@@ -4463,6 +4472,7 @@ msgstr "Not set up"
 msgid "Не обрано жодного файлу."
 msgstr "No file was chosen."
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Не перевірено"
 msgstr "Not verified"
@@ -4476,7 +4486,7 @@ msgstr "Not verified"
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Not verified by the server: accepted without a cryptographic check"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "Не підписано"
 msgstr "Not signed"
 
@@ -4628,7 +4638,10 @@ msgid "Ним створюють підпис. Він є лише у Вас."
 msgstr "It makes the signature. Only you have it."
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
+#: src/features/documents/components/SigningRoute.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/shared/signing/SignatureReport.tsx
 msgid "Нікого не знайдено"
 msgstr "Nobody found"
 
@@ -4640,6 +4653,7 @@ msgstr "Nobody found."
 msgid "Ніколи"
 msgstr "Never"
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Нічого не знайдено"
 msgstr "Nothing found"
@@ -5518,11 +5532,11 @@ msgstr "Awaiting reply"
 msgid "Очікує відповіді автора"
 msgstr "Waiting for the author"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "Очікує своєї черги"
 msgstr "Waiting for their turn"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 #: src/shared/i18n/display.ts
 msgid "Очікується підпис"
 msgstr "Awaiting signature"
@@ -5665,6 +5679,7 @@ msgstr "Password, two-factor authentication, passkeys, recovery codes and sign-i
 msgid "Перевірені файли:"
 msgstr "Verified files:"
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Перевірено"
 msgstr "Verified"
@@ -5682,7 +5697,7 @@ msgctxt "import"
 msgid "Перевірити"
 msgstr "Check"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Перевірити будь-який підпис можна на сторінці <0>«Перевірка підпису»</0>."
 msgstr "You can verify any signature on the <0>Signature verification</0> page."
 
@@ -5886,6 +5901,7 @@ msgstr "Underline"
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Underline (Ctrl+U)"
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 #: src/features/signing/components/SigningSupport.tsx
@@ -5986,11 +6002,11 @@ msgstr "Signature and data in separate files (detached)"
 msgid "Підпис та дані в окремих файлах (XAdES detached)"
 msgstr "Signature and data in separate files (XAdES detached)"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "підписали {signedCount} з {signersCount}"
 msgstr "{signedCount} of {signersCount} signed"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Підписана версія"
 msgstr "Signed version"
 
@@ -5999,7 +6015,7 @@ msgctxt "audit-field"
 msgid "Підписана заява"
 msgstr "Signed statement"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Підписаний PDF"
 msgstr "Signed PDF"
 
@@ -6084,6 +6100,7 @@ msgid "Підписання файлів: покроковий майстер"
 msgstr "Signing files: the step-by-step wizard"
 
 #: src/features/admin/components/TaxNumberCard.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/shared/i18n/display.ts
 msgid "Підписано"
 msgstr "Signed"
@@ -6091,6 +6108,10 @@ msgstr "Signed"
 #: src/features/home/pages/HomePage.tsx
 msgid "Підписано документів цього місяця"
 msgstr "Documents signed this month"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Підписант"
+msgstr "Signer"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -6105,7 +6126,7 @@ msgstr "the signer was taken off the route"
 msgid "Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову."
 msgstr "Signers will no longer see it among the documents to sign. Send it again after your changes."
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "Підписантів не додано"
 msgstr "No signers added"
 
@@ -6148,7 +6169,7 @@ msgstr "You can sign files without it, but not keep a copy in the cabinet. Enter
 msgid "Підписати файли можна й без нього, а зберегти копію в кабінеті — ні. Попросіть адміністратора внести номер у Вашу картку працівника."
 msgstr "You can sign files without it, but not keep a copy in the cabinet. Ask an administrator to enter the number in your employee card."
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Підписи"
 msgstr "Signatures"
@@ -6182,7 +6203,7 @@ msgstr "The signatures of those you removed from the route ({toRemove}) will be 
 msgid "Підписи у файлі: {count}"
 msgstr "Signatures in the file: {count}"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено."
 msgstr "Signatures that no longer count after the document changed. Their files and the signed versions are kept."
 
@@ -6646,6 +6667,7 @@ msgstr "Previous and next pages"
 
 #: src/features/help/pages/HelpTopicPage.tsx
 #: src/shared/pdf/PdfViewer.tsx
+#: src/shared/ui/Pager.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "Попередня сторінка"
 msgstr "Previous page"
@@ -6992,9 +7014,21 @@ msgctxt "audit-field"
 msgid "Прізвище"
 msgstr "Last name"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Прізвище або ім'я"
+msgstr "Last or first name"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Прізвище, ім'я або електронна пошта"
 msgstr "Last name, first name or email"
+
+#: src/features/documents/components/SigningRoute.tsx
+msgid "Прізвище, ім'я або посада"
+msgstr "Name or position"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Прізвище, ім'я або РНОКПП"
+msgstr "Name or taxpayer ID"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -7463,6 +7497,10 @@ msgstr "Cabinet server"
 msgid "сервер не перевіряє цей формат або підпис кількох файлів"
 msgstr "the server does not verify this format or a signature of several files"
 
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Сервер перевірив кожен підпис, документ і кваліфікований сертифікат."
+msgstr "The server checked every signature, the document and the qualified certificate."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Невдале створення організації») та в журналі сервера; спробуйте створити її ще раз."
 msgstr "The server removed everything it had created. The reason is in the audit log (“Organization creation failed”) and the server log; try to create it again."
@@ -7485,6 +7523,7 @@ msgctxt "audit-field"
 msgid "Серійний номер сертифіката"
 msgstr "Certificate serial number"
 
+#: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/signing/components/SigningSupport.tsx
 #: src/shared/signing/KeyPanel.tsx
 #: src/shared/signing/signatureRows.ts
@@ -7499,10 +7538,6 @@ msgstr "Certificate"
 #: src/shared/signing/KeyPanel.tsx
 msgid "Сертифікат «Неспростовність» засвідчує електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить."
 msgstr "The “Non-repudiation” certificate certifies an electronic signature: it is the one used to sign documents. The key agreement certificate is for encryption. *.cer files open with the operating system's own tools; they don't contain the private key."
-
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "сертифікат №"
-msgstr "certificate No."
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Сертифікат №"
@@ -7949,6 +7984,7 @@ msgctxt "help"
 msgid "Сторінка підрозділу та працівники"
 msgstr "Unit page and employees"
 
+#: src/shared/ui/Pager.tsx
 #: src/shared/ui/Pagination.tsx
 msgid "Сторінки"
 msgstr "Pages"
@@ -8607,7 +8643,7 @@ msgstr "The file is not kept in the cabinet"
 msgid "Файл підписано"
 msgstr "File signed"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/DocumentSignatures.tsx
 msgid "Файл підпису"
 msgstr "Signature file"
 
@@ -9148,7 +9184,7 @@ msgstr "Search all available"
 msgid "Ще відповідей: {hidden}"
 msgstr "More replies: {hidden}"
 
-#: src/features/documents/pages/DocumentPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
 msgid "Ще не надіслано"
 msgstr "Not sent yet"
 

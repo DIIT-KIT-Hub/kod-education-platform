@@ -125,6 +125,53 @@ describe("SignatureReport", () => {
         expect(screen.getByText("2 з 3")).toBeInTheDocument();
     });
 
+    it("pages hundreds of signers, draws only the cards in reach and keeps the warnings in sight", async () => {
+        const signatures = Array.from({ length: 300 }, (_, index) =>
+            signature({
+                signer: { ...makeKeyOwner(), fullName: `Підписант Номер${index + 1}` },
+                isSignatureTimeStamp: index !== 41 && index !== 250,
+            }),
+        );
+        const { user } = renderPage(<SignatureReport input={input({ result: { ...input().result, signatures } })} />, { user: null });
+        const numbers = () => screen.getAllByRole("listitem").map((item) => Number(/^\d+(?=Підписант)/.exec(item.textContent ?? "")?.[0]));
+        const cards = () => screen.getAllByRole("region").map((card) => card.getAttribute("aria-label"));
+
+        expect(screen.getByText("Підписи у файлі: 300")).toBeInTheDocument();
+        expect(numbers()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        expect(cards()).toEqual(["Підписант Номер1", "Підписант Номер2"]);
+
+        // The arrow past the last row of a page turns the page of the line.
+        await user.click(screen.getByRole("button", { name: /Номер10/ }));
+        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
+        expect(screen.getByText("11 з 300")).toBeInTheDocument();
+        expect(numbers()).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+        expect(cards()).toEqual(["Підписант Номер10", "Підписант Номер11", "Підписант Номер12"]);
+
+        // Turning the pages of the line leaves the card.
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getByText("21–30 з 300")).toBeInTheDocument();
+        expect(screen.getByText("11 з 300")).toBeInTheDocument();
+
+        // The two signatures to look at are pages away: a filter gathers them.
+        const warned = screen.getByRole("button", { name: "Із зауваженнями: 2" });
+        await user.click(warned);
+        expect(warned).toHaveAttribute("aria-pressed", "true");
+        expect(numbers()).toEqual([42, 251]);
+        await user.click(screen.getByRole("button", { name: /Номер251/ }));
+        expect(screen.getByText("251 з 300")).toBeInTheDocument();
+
+        // The next signature is none of them, so the whole line is back at its page.
+        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
+        expect(warned).toHaveAttribute("aria-pressed", "false");
+        expect(numbers()[1]).toBe(252);
+
+        const search = screen.getByRole("searchbox", { name: "Прізвище або ім'я" });
+        await user.type(search, "номер30{Enter}");
+        await waitFor(() => expect(numbers()).toEqual([30, 300]));
+        await user.type(search, "x{Enter}");
+        expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();
+    });
+
     it("shows one signature as its card alone", () => {
         renderPage(<SignatureReport input={input()} />, { user: null });
         expect(screen.getByRole("region", { name: "Шевченко Тарас Григорович" })).not.toHaveAttribute("inert");

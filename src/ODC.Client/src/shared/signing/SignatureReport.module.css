@@ -13,7 +13,7 @@
     gap: var(--ds-space-3);
 }
 
-/* On a narrow screen the line stands above the slider: shorter, so the card is in reach. */
+/* On a narrow screen the line stands above the slider: shorter, with a scroll of its own, so the card is in reach. */
 @container (max-width: 43.99rem) {
     .timeline {
         max-height: 12.5rem;
@@ -27,7 +27,7 @@
     }
 }
 
-/* The signers: a timeline of numbered nodes, its own scroll once it is longer than the card beside it. */
+/* The signers: a timeline of numbered nodes, a page of it at a time. */
 .signers {
     display: grid;
     gap: var(--ds-space-2);
@@ -52,7 +52,6 @@
     position: relative;
     /* The line is the offset parent of its rows: keeping the current one in sight reads their places. */
     display: grid;
-    max-height: 22rem;
     margin: 0;
     padding: 0;
     overflow-y: auto;
@@ -73,6 +72,13 @@
     border-radius: 1px;
     background: var(--ds-color-border-strong);
     pointer-events: none;
+}
+
+.nobody {
+    margin: 0;
+    padding: var(--ds-space-2);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
 }
 
 .signer {
@@ -265,7 +271,13 @@
     border: 1px solid var(--ds-color-border);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);
+}
+
+/* The place of a card, also of one that is not drawn yet: one swipe turns one card and passes none by. */
+.slot {
+    min-width: 0;
     scroll-snap-align: start;
+    scroll-snap-stop: always;
 }
 
 .cardHead {

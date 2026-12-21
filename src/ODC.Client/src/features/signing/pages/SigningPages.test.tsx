@@ -169,6 +169,8 @@ describe("VerifySignaturePage", () => {
         expect(screen.getAllByText("Ковальчук І.")).toHaveLength(3);
         expect(screen.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)")).toBeInTheDocument();
         expect(screen.getByText("Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)")).toBeInTheDocument();
+        // Only the cards in reach are drawn: the third one with the second.
+        await page.user.click(screen.getByRole("button", { name: "Наступний підпис" }));
         expect(
             screen.getByText("Час підпису (не підтверджено кваліфікованою позначкою часу для підпису від Надавача)"),
         ).toBeInTheDocument();

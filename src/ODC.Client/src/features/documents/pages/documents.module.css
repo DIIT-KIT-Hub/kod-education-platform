@@ -6,6 +6,11 @@
     align-items: start;
 }
 
+/* The signatures: a grid that needs the whole width of the page. */
+.cardWide {
+    min-width: 0;
+}
+
 .cardRoute {
     min-width: 0;
     animation: var(--ds-anim-fade-up);
@@ -20,6 +25,10 @@
     .cardRoute {
         grid-column: 2;
         grid-row: 1 / span 2;
+    }
+
+    .cardWide {
+        grid-column: 1 / -1;
     }
 }
 
@@ -134,16 +143,6 @@
     border-top: 1px solid var(--ds-color-border);
     color: var(--ds-color-text-muted);
     white-space: pre-line;
-}
-
-.signatureIcon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: var(--ds-radius-sm);
-    background: var(--ds-color-surface-3);
 }
 
 /* Editor: form fields in two columns when the card is wide enough. */

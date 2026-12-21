@@ -1,0 +1,4 @@
+/* The search, in a row of its own (the field grows along the row, never down the card). */
+.search {
+    display: flex;
+}

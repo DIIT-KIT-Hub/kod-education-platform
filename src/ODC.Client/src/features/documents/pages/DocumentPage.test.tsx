@@ -107,6 +107,22 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> =
 }
 
 /**
+ * What the rows of a grid of signatures show.
+ * @param caption The caption of the grid.
+ * @returns The texts of the cells of every row.
+ */
+function signatureRows(caption: string): (string | null)[][] {
+    return within(screen.getByRole("table", { name: caption }))
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) =>
+            within(row)
+                .getAllByRole("cell")
+                .map((cell) => cell.textContent),
+        );
+}
+
+/**
  * A signer of the route.
  * @param overrides Changed fields.
  * @returns The signer.
@@ -358,14 +374,29 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        expect(screen.getByText("КОВАЛЕНКО МАРІЯ АНДРІЇВНА")).toBeInTheDocument();
-        expect(screen.getByText("CAdES-X Long (повні дані ЦСК) · окремо від даних (зовнішній) · 03.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getAllByText(/КНЕДП ДПС · сертифікат №/)[0]).toHaveTextContent(
-            "КНЕДП ДПС · сертифікат № 58E2D9E7F900DD6E · 1234567890",
-        );
-        expect(screen.getByText("PAdES · з даними (внутрішній) · 03.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getByText("Перевірено сервером: підпис, документ і кваліфікований сертифікат")).toBeInTheDocument();
-        expect(screen.getByText("Не перевірено сервером: прийнято без криптографічної перевірки")).toBeInTheDocument();
+        expect(signatureRows("Підписи")).toEqual([
+            [
+                "1",
+                "КОВАЛЕНКО МАРІЯ АНДРІЇВНА1234567890",
+                "03.11.2026, 12:00Перевірено",
+                "CAdES-X Long (повні дані ЦСК)окремо від даних (зовнішній)",
+                "КНЕДП ДПС58E2D9E7F900DD6E",
+                "Файл підпису",
+            ],
+            [
+                "2",
+                "ІВАНЕНКО ПЕТРО",
+                "03.11.2026, 12:00Не перевіреноНе перевірено сервером: прийнято без криптографічної перевірки",
+                "PAdESз даними (внутрішній)",
+                "КНЕДП ДПС58E2D9E7F900DD6E",
+                "Підписаний PDF",
+            ],
+        ]);
+        // One the server did not check: the card does not say that it checked them all.
+        expect(screen.queryByText(/Сервер перевірив кожен підпис/)).not.toBeInTheDocument();
+        // Two signatures need neither pages nor a search.
+        expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Файл підпису" })).toHaveAttribute("href", "/api/v1/documents/doc-1/signatures/sig-1/file");
         expect(screen.getByRole("link", { name: "Підписаний PDF" })).toHaveAttribute(
             "href",
@@ -403,8 +434,8 @@ describe("DocumentPage", () => {
         await loaded();
         expect(screen.getByText("ASiC-E XAdES-B-LT")).toBeInTheDocument();
         // A level stored by an earlier version follows the format's name as it is.
-        expect(screen.getByText("CAdES B-LT · окремо від даних (зовнішній) · 03.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getByText("CAdES-T · 03.11.2026, 12:00 · order-v1.pdf")).toBeInTheDocument();
+        expect(signatureRows("Підписи")[0]?.[3]).toBe("CAdES B-LTокремо від даних (зовнішній)");
+        expect(signatureRows("Анульовані підписи")[0]?.[2]).toBe("CAdES-Torder-v1.pdf");
     });
 
     it("keeps the annulled signatures with the version they signed", async () => {
@@ -431,7 +462,7 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByRole("heading", { name: "Анульовані підписи" })).toBeInTheDocument();
-        expect(screen.getByText("Анульовано 04.11.2026, 12:00: файл документа замінено")).toBeInTheDocument();
+        expect(signatureRows("Анульовані підписи")[0]?.[3]).toBe("04.11.2026, 12:00файл документа замінено");
         expect(screen.getByRole("link", { name: "Підписана версія" })).toHaveAttribute(
             "href",
             "/api/v1/documents/doc-1/annulled-signatures/ann-1/document",
@@ -457,6 +488,97 @@ describe("DocumentPage", () => {
         ]);
         expect(screen.getAllByRole("link", { name: "Версія після цього підпису" })).toHaveLength(2);
         expect(screen.queryByText(/Це оригінал без підписів/)).not.toBeInTheDocument();
+        expect(screen.getByText("Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.")).toBeInTheDocument();
+    });
+
+    it("pages hundreds of signatures and finds one by the name or the taxpayer number", async () => {
+        mockDocument(
+            makeDocument({
+                status: "Signed",
+                combinedSignatureId: "sig-300",
+                signatures: Array.from({ length: 300 }, (_, index) =>
+                    makeSignature({
+                        id: `sig-${index + 1}`,
+                        userId: `user-${index + 1}`,
+                        userName: `Підписант ${index + 1}`,
+                        certificate: {
+                            ...makeSignature().certificate,
+                            subjectFullName: `ПІДПИСАНТ НОМЕР${index + 1}`,
+                            subjectTaxId: String(3000000000 + index),
+                        },
+                    }),
+                ),
+            }),
+        );
+        const { user } = renderDocument();
+
+        await loaded();
+        const numbers = () => signatureRows("Підписи").map(([number]) => number);
+        const pages = screen.getByRole("navigation", { name: "Сторінки" });
+        expect(numbers()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+        expect(within(pages).getByText("1–10 з 300")).toBeInTheDocument();
+
+        await user.click(within(pages).getByRole("link", { name: "30" }));
+        await waitFor(() => expect(numbers()).toEqual(["291", "292", "293", "294", "295", "296", "297", "298", "299", "300"]));
+
+        // A search starts from its first page and keeps the place each signature has in the document.
+        const search = screen.getByRole("searchbox", { name: "Прізвище, ім'я або РНОКПП" });
+        await user.type(search, "номер25 підписант{Enter}");
+        await waitFor(() => expect(numbers()).toEqual(["25", "250", "251", "252", "253", "254", "255", "256", "257", "258"]));
+        await user.clear(search);
+        await user.type(search, "3000000041{Enter}");
+        await waitFor(() => expect(numbers()).toEqual(["42"]));
+        await user.clear(search);
+        await user.type(search, "немає такого{Enter}");
+        expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Очистити пошук" }));
+        await waitFor(() => expect(numbers()).toHaveLength(10));
+    });
+
+    it("opens a long route at the signer the document waits for and searches it", async () => {
+        mockDocument(
+            makeDocument({
+                status: "InSigning",
+                signers: Array.from({ length: 45 }, (_, index) =>
+                    makeSigner({
+                        userId: `u${index + 1}`,
+                        order: index + 1,
+                        fullName: `Підписант Номер${index + 1}`,
+                        position: index === 44 ? "Головний бухгалтер" : "Інженер",
+                        status: index < 23 ? "Signed" : "Pending",
+                    }),
+                ),
+            }),
+        );
+        const { user } = renderDocument();
+
+        await loaded();
+        const orders = () =>
+            screen
+                .getAllByRole("listitem")
+                .filter((item) => item.textContent?.includes("Підписант"))
+                .map((item) => /Номер(\d+)/.exec(item.textContent ?? "")?.[1]);
+        expect(screen.getByText("Послідовно · підписали 23 з 45")).toBeInTheDocument();
+        expect(orders()).toEqual(["21", "22", "23", "24", "25", "26", "27", "28", "29", "30"]);
+        expect(screen.getByText("Очікується підпис")).toBeInTheDocument();
+        expect(screen.getByText("21–30 з 45")).toBeInTheDocument();
+
+        const next = screen.getByRole("button", { name: "Наступна сторінка" });
+        await user.click(next);
+        await user.click(next);
+        expect(orders()).toEqual(["41", "42", "43", "44", "45"]);
+        expect(next).toBeDisabled();
+        await user.click(screen.getByRole("button", { name: "Попередня сторінка" }));
+        expect(screen.getByText("31–40 з 45")).toBeInTheDocument();
+
+        const search = screen.getByRole("searchbox", { name: "Прізвище, ім'я або посада" });
+        await user.type(search, "бухгалтер{Enter}");
+        await waitFor(() => expect(orders()).toEqual(["45"]));
+        await user.type(search, "ка{Enter}");
+        expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();
+        // Without the search the route stands again where the document does.
+        await user.click(screen.getByRole("button", { name: "Очистити пошук" }));
+        await waitFor(() => expect(orders()[0]).toBe("21"));
     });
 
     it("shows the signing route with every signer's state", async () => {
@@ -624,7 +746,7 @@ describe("DocumentPage", () => {
     describe("status changes", () => {
         it.each([
             ["Надіслати на підпис", "InSigning", "Документ надіслано на підпис", "canSubmit"],
-            ["Перемістити в архів", "Archived", "Документ переміщено в архів. Він на вкладці «Архів».", "canArchive"],
+            ["Перемістити в архів", "Archived", "Документ в архіві. Знайти й повернути його можна на вкладці «Архів».", "canArchive"],
         ] as const)("«%s» sets the state %s at once, without a question", async (button, status, done, action) => {
             const loads = mockDocument(makeDocument({ actions: { ...noActions, [action]: true } }));
             const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);

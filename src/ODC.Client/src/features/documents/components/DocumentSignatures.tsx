@@ -1,0 +1,261 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { BadgeCheck, Download, FileX, SearchX, ShieldAlert } from "lucide-react";
+import { Link } from "react-router";
+import { apiUrl } from "@/shared/api/organization";
+import type { AnnulledSignatureItemDto, DocumentDetailsDto, DocumentSignatureItemDto } from "@/shared/api/schema";
+import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/shared/i18n/display";
+import { formatDateTime } from "@/shared/i18n/format";
+import { matchesWords, pageOf } from "@/shared/lib/pagedList";
+import { pageSizeOf, pageSizes, useViewParams } from "@/shared/lib/viewParams";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import { signatureName } from "@/shared/signing/formats";
+import layout from "@/shared/styles/layout.module.css";
+import { Badge } from "@/shared/ui/Badge";
+import { ButtonLink } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { SearchInput } from "@/shared/ui/SearchInput";
+import styles from "./DocumentSignatures.module.css";
+
+/** The view parameter of the page of the signatures. */
+const signaturesPage = "signatures";
+
+/** The view parameter of the search among the signatures. */
+const signaturesSearch = "signer";
+
+/** The view parameter of the page of the annulled signatures. */
+const annulledPage = "annulled";
+
+/**
+ * A signature with its place among those of the document.
+ */
+interface NumberedSignature {
+    /** The place, from 1. */
+    readonly number: number;
+    /** The signature. */
+    readonly signature: DocumentSignatureItemDto;
+}
+
+/**
+ * The signatures of a document: who signed, when, with which certificate and the file each signature left. One or
+ * hundreds, so they are a paged grid, with a search by name once they take more than a page.
+ * @param props The document.
+ * @returns The card.
+ */
+export function DocumentSignatures({ document }: { readonly document: DocumentDetailsDto }) {
+    const { t } = useLingui();
+    const user = useCurrentUser();
+    const [params, setParams] = useViewParams();
+    const { signatures } = document;
+    const long = signatures.length > Math.min(...pageSizes);
+    const term = long ? (params.get(signaturesSearch) ?? "") : "";
+    const numbered = signatures.map((signature, index): NumberedSignature => ({ number: index + 1, signature }));
+    const found = numbered.filter(({ signature: { certificate, userName } }) =>
+        matchesWords(`${certificate.subjectFullName} ${userName} ${certificate.subjectTaxId ?? ""}`, term),
+    );
+
+    /**
+     * Searches the signatures and shows the first page of what was found.
+     * @param next The search.
+     */
+    function find(next: string): void {
+        const view = new URLSearchParams(params);
+        if (next) {
+            view.set(signaturesSearch, next);
+        } else {
+            view.delete(signaturesSearch);
+        }
+
+        view.delete(signaturesPage);
+        setParams(view, { replace: true });
+    }
+
+    const columns: GridColumn<NumberedSignature>[] = [
+        { key: "number", title: "№", numeric: true, render: ({ number }) => number },
+        {
+            key: "signer",
+            title: t`Підписант`,
+            primary: true,
+            render: ({ signature: { certificate } }) => (
+                <span className={styles.cell}>
+                    <span className={styles.name}>{certificate.subjectFullName}</span>
+                    {certificate.subjectTaxId && <span className={styles.detail}>{certificate.subjectTaxId}</span>}
+                </span>
+            ),
+        },
+        {
+            key: "signed",
+            title: t`Підписано`,
+            render: ({ signature }) => (
+                <span className={styles.cell}>
+                    <span className={styles.moment}>{formatDateTime(signature.signedAt)}</span>
+                    {signature.check === "Server" ? (
+                        <Badge tone="success" icon={BadgeCheck}>
+                            {t`Перевірено`}
+                        </Badge>
+                    ) : (
+                        <>
+                            <Badge tone="warning" icon={ShieldAlert}>
+                                {t`Не перевірено`}
+                            </Badge>
+                            <span className={styles.detail}>{t(signatureCheckNames[signature.check])}</span>
+                        </>
+                    )}
+                </span>
+            ),
+        },
+        {
+            key: "signature",
+            title: t`Підпис`,
+            render: ({ signature }) => (
+                <span className={[styles.cell, styles.signature].join(" ")}>
+                    <span>{signatureName(signature.format, signature.level)}</span>
+                    <span className={styles.detail}>{t(packagingNames[signature.packaging])}</span>
+                </span>
+            ),
+        },
+        {
+            key: "certificate",
+            title: t`Сертифікат`,
+            render: ({ signature: { certificate } }) => (
+                <span className={styles.cell}>
+                    <span>{certificate.issuerName}</span>
+                    <span className={[styles.detail, layout.mono].join(" ")}>{certificate.serialNumber}</span>
+                </span>
+            ),
+        },
+        {
+            key: "actions",
+            title: t`Дії`,
+            actions: true,
+            render: ({ signature }) => (
+                <ButtonLink
+                    href={apiUrl(`/api/v1/documents/${document.id}/signatures/${signature.id}/file`)}
+                    download=""
+                    variant="secondary"
+                    size="sm"
+                    icon={Download}
+                    iconOnly
+                >
+                    {document.combinedSignatureId
+                        ? t`Версія після цього підпису`
+                        : signature.format === "PAdES"
+                          ? t`Підписаний PDF`
+                          : t`Файл підпису`}
+                </ButtonLink>
+            ),
+        },
+    ];
+
+    return (
+        <Card
+            title={t`Підписи`}
+            subtitle={
+                signatures.every((signature) => signature.check === "Server")
+                    ? t`Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.`
+                    : t`Електронні підписи, накладені на документ`
+            }
+        >
+            {long && (
+                <div className={styles.toolbar}>
+                    <SearchInput value={term} onSearch={find} placeholder={t`Прізвище, ім'я або РНОКПП`} />
+                </div>
+            )}
+            <DataGrid
+                columns={columns}
+                result={pageOf(found, Number(params.get(signaturesPage)), pageSizeOf(params))}
+                rowKey={({ signature }) => signature.id}
+                caption={t`Підписи`}
+                emptyIcon={SearchX}
+                emptyTitle={t`Нікого не знайдено`}
+                pageParam={signaturesPage}
+            />
+            {hasPermission(user, Permissions.signingUse) && (
+                <p className={[layout.textXs, layout.muted].join(" ")}>
+                    <Trans>
+                        Перевірити будь-який підпис можна на сторінці{" "}
+                        <Link className={layout.link} to="/signing/verify">
+                            «Перевірка підпису»
+                        </Link>
+                        .
+                    </Trans>
+                </p>
+            )}
+        </Card>
+    );
+}
+
+/**
+ * The signatures that stopped counting after the document changed, each with the version it signed.
+ * @param props The document.
+ * @returns The card.
+ */
+export function AnnulledSignatures({ document }: { readonly document: DocumentDetailsDto }) {
+    const { t } = useLingui();
+    const [params] = useViewParams();
+
+    const columns: GridColumn<AnnulledSignatureItemDto>[] = [
+        {
+            key: "signer",
+            title: t`Підписант`,
+            primary: true,
+            render: ({ certificate }) => <span className={styles.name}>{certificate.subjectFullName}</span>,
+        },
+        { key: "signed", title: t`Підписано`, nowrap: true, render: (signature) => formatDateTime(signature.signedAt) },
+        {
+            key: "signature",
+            title: t`Підпис`,
+            render: (signature) => (
+                <span className={styles.cell}>
+                    <span>{signatureName(signature.format, signature.level)}</span>
+                    <span className={styles.detail}>{signature.signedFileName}</span>
+                </span>
+            ),
+        },
+        {
+            key: "annulled",
+            title: t`Анульовано`,
+            render: (signature) => (
+                <span className={styles.cell}>
+                    <span>{formatDateTime(signature.annulledAt)}</span>
+                    <span className={styles.detail}>{t(annulmentReasonNames[signature.reason])}</span>
+                </span>
+            ),
+        },
+        {
+            key: "actions",
+            title: t`Дії`,
+            actions: true,
+            render: (signature) => {
+                const address = `/api/v1/documents/${document.id}/annulled-signatures/${signature.id}`;
+                return (
+                    <span className={styles.actions}>
+                        <ButtonLink href={apiUrl(`${address}/document`)} download="" variant="secondary" size="sm" icon={Download}>
+                            {t`Підписана версія`}
+                        </ButtonLink>
+                        <ButtonLink href={apiUrl(`${address}/file`)} download="" variant="secondary" size="sm" icon={Download}>
+                            {t`Файл підпису`}
+                        </ButtonLink>
+                    </span>
+                );
+            },
+        },
+    ];
+
+    return (
+        <Card
+            title={t`Анульовані підписи`}
+            subtitle={t`Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено.`}
+        >
+            <DataGrid
+                columns={columns}
+                result={pageOf(document.annulledSignatures, Number(params.get(annulledPage)), pageSizeOf(params))}
+                rowKey={(signature) => signature.id}
+                caption={t`Анульовані підписи`}
+                emptyIcon={FileX}
+                emptyTitle={t`Нічого не знайдено`}
+                pageParam={annulledPage}
+            />
+        </Card>
+    );
+}

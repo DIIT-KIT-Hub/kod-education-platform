@@ -30,12 +30,13 @@ export function Content() {
                     file's “fingerprint”, used to verify that the file hasn't been changed.
                 </li>
                 <li>
-                    <strong>Signatures</strong> (once there is at least one) — every signature applied: the full name from the certificate;
-                    signature format, level and type; date; provider, certificate number, taxpayer ID / EDRPOU code; a download button:{" "}
-                    <Ui>Signature file</Ui>, for PAdES <Ui>Signed PDF</Ui>, and for cumulative signatures{" "}
-                    <Ui>Version after this signature</Ui>. Under each signature it says who checked it: “Checked by the server: the
-                    signature, the document and the qualified certificate”. The server accepts only signatures it verified itself; “Not
-                    verified by the server” marks only signatures that old versions of the cabinet accepted without that check.
+                    <strong>Signatures</strong> (once there is at least one) — a table of the signatures applied: the full name and taxpayer
+                    ID / EDRPOU code from the certificate, the date, the signature format, level and type, the provider and the certificate
+                    number. A page holds ten signatures; when there are more, page links appear below the table and a search by name or
+                    number above it. The button at the end of a row downloads the <Ui>Signature file</Ui>, for PAdES the <Ui>Signed PDF</Ui>
+                    , and for cumulative signatures the <Ui>Version after this signature</Ui>. “Verified” means that the server checked the
+                    signature, the document and the qualified certificate. The server accepts only signatures it verified itself; “Not
+                    verified” marks only signatures that old versions of the cabinet accepted without that check.
                 </li>
                 <li>
                     <strong>Annulled signatures</strong> (only when there are any) — signatures that stopped counting after the document
@@ -44,7 +45,8 @@ export function Content() {
                 </li>
                 <li>
                     <strong>Signing route</strong> — a timeline: each signer's full name, position and unit, status and decision date. The
-                    steps are numbered only when the signers sign one after another.
+                    steps are numbered only when the signers sign one after another. A long route is shown ten signers at a time, starting
+                    from the one the document is with now, and you can find a person by last name.
                 </li>
             </ul>
             <p>

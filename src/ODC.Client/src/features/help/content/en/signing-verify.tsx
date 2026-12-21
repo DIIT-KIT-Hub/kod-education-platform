@@ -61,8 +61,9 @@ export function Content() {
             <p>
                 For every signature in the file the same details as in Diia are shown. Rows the signature holds nothing about are left out.
                 With several signatures there is a list of the signers beside them: click a name to see the card of that signature; the
-                “Needs attention” mark points to a signature with something shown in red. The same details also appear right after signing —
-                a document or files.
+                “Needs attention” mark points to a signature with something shown in red. With more than ten signatures the list is split
+                into pages: you can search it by name, and the <Ui>Needs attention</Ui> button leaves only the marked signatures. The same
+                details also appear right after signing — a document or files.
             </p>
             <Table>
                 <thead>

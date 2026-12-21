@@ -24,7 +24,8 @@ export function Content() {
                         </td>
                         <td>
                             The status becomes “Archived” at once. The document leaves the other tabs of the registry and stays on the
-                            “Archive” tab. The message says that the document is on the “Archive” tab now.
+                            “Archive” tab. Nothing is deleted: the file, the signatures and the details stay. Message: “The document is
+                            archived. You can find and restore it on the “Archive” tab.”
                         </td>
                     </tr>
                     <tr>

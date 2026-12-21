@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { apiUrl } from "@/shared/api/organization";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Archive,
@@ -8,21 +8,15 @@ import {
     ArrowLeft,
     BadgeCheck,
     Ban,
-    Check,
     Download,
     Eye,
     FileText,
     FileX,
-    Hourglass,
     Pencil,
     Send,
-    ShieldAlert,
     Signature,
     Trash2,
     Undo2,
-    Users,
-    X,
-    type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -30,16 +24,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentDetailsDto, DocumentSignerItemDto, SignerStatus } from "@/shared/api/schema";
-import {
-    annulmentReasonNames,
-    documentKindNames,
-    documentStatusNames,
-    packagingNames,
-    signatureCheckNames,
-    signerStatusNames,
-    signingModeNames,
-} from "@/shared/i18n/display";
+import type { DocumentDetailsDto } from "@/shared/api/schema";
+import { documentKindNames, documentStatusNames, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
@@ -63,10 +49,11 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
-import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
+import { AnnulledSignatures, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
+import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import styles from "./documents.module.css";
 
 /**
@@ -77,9 +64,6 @@ import styles from "./documents.module.css";
 function fileKind(fileName: string): string {
     return fileName.slice(fileName.lastIndexOf(".") + 1).toUpperCase();
 }
-
-/** The marks of the signers of a parallel route, whose numbers would show an order that does not exist. */
-const signerIcons: Record<SignerStatus, LucideIcon> = { Pending: Hourglass, Signed: Check, Rejected: X };
 
 /** A change of the document that is under way: its button is busy and the others wait. */
 type RunningAction = "submit" | "withdraw" | "archive" | "restore" | "delete";
@@ -147,11 +131,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const fileUrl = apiUrl(`/api/v1/documents/${document.id}/file`);
     const number = document.registrationNumber;
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
-    const parallel = document.signingMode === "Parallel";
     const rejected = document.status === "Rejected";
     const refusal = document.signers.find((signer) => signer.status === "Rejected");
-    const signedCount = document.signers.filter((signer) => signer.status === "Signed").length;
-    const signersCount = document.signers.length;
 
     /**
      * Runs a change unless one is under way, and reports its failure.
@@ -238,44 +219,6 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
         }
     }
 
-    /**
-     * Whether the document waits for this signer now: anyone who has not signed, or only the next one of a sequential route.
-     * @param signer The signer.
-     * @returns True on their turn.
-     */
-    const isTurnOf = (signer: DocumentSignerItemDto): boolean =>
-        document.status === "InSigning" &&
-        signer.status === "Pending" &&
-        (parallel || !document.signers.some((other) => other.status === "Pending" && other.order < signer.order));
-
-    /**
-     * The state of a signer on the timeline.
-     * @param signer The signer.
-     * @returns The state.
-     */
-    const stateOf = (signer: DocumentSignerItemDto): TimelineState =>
-        signer.status === "Signed" ? "done" : signer.status === "Rejected" ? "failed" : isTurnOf(signer) ? "current" : "pending";
-
-    /**
-     * What a signer did, or what the document waits for from them.
-     * @param signer The signer.
-     * @returns The text.
-     */
-    const statusOf = (signer: DocumentSignerItemDto): string => {
-        if (signer.status !== "Pending") {
-            return t(signerStatusNames[signer.status]);
-        }
-
-        switch (document.status) {
-            case "InSigning":
-                return isTurnOf(signer) ? t`Очікується підпис` : t`Очікує своєї черги`;
-            case "Draft":
-                return t`Ще не надіслано`;
-            default:
-                return t`Не підписано`;
-        }
-    };
-
     return (
         <>
             <PageHeader
@@ -337,7 +280,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                     void change(
                                         "archive",
                                         () => documentsApi.setStatus(document.id, "Archived"),
-                                        t`Документ переміщено в архів. Він на вкладці «Архів».`,
+                                        t`Документ в архіві. Знайти й повернути його можна на вкладці «Архів».`,
                                     )
                                 }
                             >
@@ -458,44 +401,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 </div>
 
                 <div className={styles.cardRoute}>
-                    <Card
-                        title={t`Маршрут підписання`}
-                        subtitle={
-                            document.status === "Draft" || signersCount === 0
-                                ? t(signingModeNames[document.signingMode])
-                                : `${t(signingModeNames[document.signingMode])} · ${t`підписали ${signedCount} з ${signersCount}`}`
-                        }
-                    >
-                        {signersCount === 0 ? (
-                            <EmptyState
-                                icon={Users}
-                                title={t`Підписантів не додано`}
-                                text={actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його на підпис.` : undefined}
-                            />
-                        ) : (
-                            <Timeline unordered={parallel}>
-                                {document.signers.map((signer) => (
-                                    <TimelineItem
-                                        key={signer.userId}
-                                        state={stateOf(signer)}
-                                        marker={parallel ? <Icon icon={signerIcons[signer.status]} size="sm" /> : signer.order}
-                                    >
-                                        <PersonName name={signer.fullName} photoId={signer.photoId} meta={signer.position ?? undefined} />
-                                        <span className={[layout.textSm, layout.muted].join(" ")}>
-                                            {statusOf(signer)}
-                                            {signer.decidedAt && ` · ${formatDateTime(signer.decidedAt)}`}
-                                        </span>
-                                        {/* While the document is rejected, the reason stands at the top of the card. */}
-                                        {signer.comment && !rejected && (
-                                            <Alert tone="outline" icon={Ban}>
-                                                {signer.comment}
-                                            </Alert>
-                                        )}
-                                    </TimelineItem>
-                                ))}
-                            </Timeline>
-                        )}
-                    </Card>
+                    <SigningRoute document={document} />
                 </div>
 
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
@@ -540,104 +446,14 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             />
                         </Disclosure>
                     </Card>
-
-                    {document.signatures.length > 0 && (
-                        <Card title={t`Підписи`} subtitle={t`Електронні підписи, накладені на документ`}>
-                            <ul className={styles.route}>
-                                {document.signatures.map((signature) => (
-                                    <li key={signature.id} className={styles.file}>
-                                        <span className={styles.signatureIcon}>
-                                            <Icon icon={signature.check === "Server" ? BadgeCheck : ShieldAlert} />
-                                        </span>
-                                        <span className={styles.fileText}>
-                                            <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {signatureName(signature.format, signature.level)} ·{" "}
-                                                {t(packagingNames[signature.packaging])} · {formatDateTime(signature.signedAt)}
-                                            </span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {signature.certificate.issuerName} · {t`сертифікат №`}{" "}
-                                                <span className={layout.mono}>{signature.certificate.serialNumber}</span>
-                                                {signature.certificate.subjectTaxId && ` · ${signature.certificate.subjectTaxId}`}
-                                            </span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {t(signatureCheckNames[signature.check])}
-                                            </span>
-                                        </span>
-                                        <ButtonLink
-                                            href={apiUrl(`/api/v1/documents/${document.id}/signatures/${signature.id}/file`)}
-                                            download=""
-                                            variant="secondary"
-                                            size="sm"
-                                            icon={Download}
-                                        >
-                                            {document.combinedSignatureId
-                                                ? t`Версія після цього підпису`
-                                                : signature.format === "PAdES"
-                                                  ? t`Підписаний PDF`
-                                                  : t`Файл підпису`}
-                                        </ButtonLink>
-                                    </li>
-                                ))}
-                            </ul>
-                            {hasPermission(user, Permissions.signingUse) && (
-                                <p className={[layout.textXs, layout.muted].join(" ")}>
-                                    <Trans>
-                                        Перевірити будь-який підпис можна на сторінці{" "}
-                                        <Link className={layout.link} to="/signing/verify">
-                                            «Перевірка підпису»
-                                        </Link>
-                                        .
-                                    </Trans>
-                                </p>
-                            )}
-                        </Card>
-                    )}
-                    {document.annulledSignatures.length > 0 && (
-                        <Card
-                            title={t`Анульовані підписи`}
-                            subtitle={t`Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено.`}
-                        >
-                            <ul className={styles.route}>
-                                {document.annulledSignatures.map((signature) => (
-                                    <li key={signature.id} className={styles.file}>
-                                        <span className={styles.signatureIcon}>
-                                            <Icon icon={FileX} />
-                                        </span>
-                                        <span className={styles.fileText}>
-                                            <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {signatureName(signature.format, signature.level)} · {formatDateTime(signature.signedAt)} ·{" "}
-                                                {signature.signedFileName}
-                                            </span>
-                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {t`Анульовано ${formatDateTime(signature.annulledAt)}: ${t(annulmentReasonNames[signature.reason])}`}
-                                            </span>
-                                        </span>
-                                        <ButtonLink
-                                            href={apiUrl(`/api/v1/documents/${document.id}/annulled-signatures/${signature.id}/document`)}
-                                            download=""
-                                            variant="secondary"
-                                            size="sm"
-                                            icon={Download}
-                                        >
-                                            {t`Підписана версія`}
-                                        </ButtonLink>
-                                        <ButtonLink
-                                            href={apiUrl(`/api/v1/documents/${document.id}/annulled-signatures/${signature.id}/file`)}
-                                            download=""
-                                            variant="secondary"
-                                            size="sm"
-                                            icon={Download}
-                                        >
-                                            {t`Файл підпису`}
-                                        </ButtonLink>
-                                    </li>
-                                ))}
-                            </ul>
-                        </Card>
-                    )}
                 </div>
+
+                {(document.signatures.length > 0 || document.annulledSignatures.length > 0) && (
+                    <div className={[styles.cardWide, layout.stackLg].join(" ")}>
+                        {document.signatures.length > 0 && <DocumentSignatures document={document} />}
+                        {document.annulledSignatures.length > 0 && <AnnulledSignatures document={document} />}
+                    </div>
+                )}
             </div>
 
             {/* The window outlives the right to sign, which the signature ends: its result stays until it is closed. */}

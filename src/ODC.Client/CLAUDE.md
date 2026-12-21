@@ -173,14 +173,17 @@ there is none, `GET login/pending` (password already set → the authenticator s
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
   `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 10, 20, 50 and 100 rows
-  and starts at 10: read the size with `pageSizeOf(params)`, and page a list loaded whole on the client the same way.) `DatePicker` (`shared/ui`) takes and returns
-  `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
+  and starts at 10: read the size with `pageSizeOf(params)`, and page a list loaded whole on the client the same way:
+  `pageOf`, `matchesWords` of `shared/lib/pagedList.ts`. A short column beside something else, or a list in a dialog,
+  takes `Pager`: two arrows, a page kept by the caller.) `DatePicker` (`shared/ui`) takes and returns `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
 - **Documents**: sending, archiving and restoring run at once (busy button, toast); withdrawing and deleting ask. The
   signing window stays open with the wizard's result until «Готово». The home page's figures count every organization of
   the person (`dashboardQuery` in `shared/api/dashboard.ts`, `organizations` says what each adds), so a card leads to this
   organization when it holds some of what is counted, else to the first one that does; the tab «Очікують мого підпису»
   names the others. The route's order and its numbers show only where they mean something (two signers or more, a
-  sequential route).
+  sequential route). A document may have many signers: its signatures are paged grids over the whole width of the card
+  (`DocumentSignatures`, `AnnulledSignatures`: the view parameters `signatures`, `signer`, `annulled`), the route
+  (`SigningRoute`) shows ten at a time from the one the document waits for.
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
   one under another) → `PdfPage` (drawn only near the window). The caller's `load` gives checked bytes: the card's
   `readCheckedPdf` (download + SHA-256, `PdfError("changed")`), the signing window's own checked buffer. `pdfDocument.ts` is
@@ -312,8 +315,11 @@ there is none, `GET login/pending` (password already set → the authenticator s
   files, a document) says «Підтверджено», «Не підтверджено» or «Не вказано» and what to do about it; `TaxNumberBadge` is
   the same label in the profile. The profile's query lives in `shared/session/profile.ts`.
   An account without a taxpayer number is offered no copy (the check box is not there) and `/signing` shows no
-  «Мої підписані файли». `SignatureReport` keeps many signatures short: a numbered line of the signers (name, time, a
-  mark when a row warns) beside a slider of their cards (`SignatureReport.module.css`; one signature is its card alone).
+  «Мої підписані файли». `SignatureReport` keeps hundreds of signatures short: a numbered line of the signers (name, time, a
+  mark when a row warns), ten to a page with a search and «Із зауваженнями» once there are more, beside a slider of their
+  cards, of which only the current one and its neighbours are drawn (one signature is its card alone). The slider snaps to
+  the places (`.slot`), which stay in the page while their cards come and go: a place replaced during a movement sent it
+  to another signature. A change of the width puts the current card back.
   `/signing` (`features/signing`): `SignedFiles` is a `DataGrid` of 10 rows (its page in the view parameter of its own,
   `pageParam`; nothing while nothing is kept), folded under them `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
   levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file
