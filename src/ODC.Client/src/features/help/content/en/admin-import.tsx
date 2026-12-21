@@ -103,14 +103,19 @@ export function Content() {
             <h2>Validation and import</h2>
             <Steps>
                 <li>
-                    Drag the file into the “1. Select a file” card and click <Ui>Check</Ui> — the file is checked without saving anything.
+                    Drag the file into the “1. Choose a file” card and click <Ui>Check</Ui> — the file is checked without saving anything.
                 </li>
                 <li>
-                    The “2. Check result” card shows “Rows in file”, “Will be created”, “Will be updated”. If there are errors, a “Row /
-                    Email / Error” table appears. Fix the file and validate again: import is possible only when there are no errors.
+                    The “2. Check result” card shows “Rows in file”, “To be created”, “To be updated”. If there are errors, a “Row / Email /
+                    Error” table appears. Fix the file and check it again: import is possible only when there are no errors.
                 </li>
                 <li>
-                    When there are no errors, click <Ui>Import</Ui>. The import is applied completely or not at all.
+                    When there are no errors, the <Ui>Import</Ui> button appears in the same card — click it. The import is applied
+                    completely or not at all.
+                </li>
+                <li>
+                    The card changes to “2. Import completed”: how many accounts were created and updated. The <Ui>To users</Ui> button
+                    leads to the list.
                 </li>
                 <li>
                     If new accounts were created, the report shows how many invitations were sent: “New accounts: N. Invitations sent: M.
@@ -121,18 +126,18 @@ export function Content() {
             <h2>Common row errors</h2>
             <ul>
                 <li>“Invalid email.”, “Last name and first name are required.”</li>
-                <li>“Unit with code “X” not found.”, “Role with code “X” not found.”</li>
-                <li>“Unit “X” belongs to an organization you don't manage…” — import assigns positions only in your organizations.</li>
+                <li>“No unit with the code “X” was found.”, “No role with the code “X” was found.”</li>
+                <li>“The unit “X” belongs to an organization you don't manage…” — import assigns positions only in your organizations.</li>
                 <li>
                     “An account with this email already exists and has positions in organizations you don't manage…” — such an account is
-                    changed by an administrator of all of its organizations.
+                    changed only by the administrator of all organizations.
                 </li>
                 <li>
                     “Specify the unit code and the role code…” — a new account without a position would end up outside your organizations.
                 </li>
-                <li>“You can't assign the role “X”.” — the role grants more permissions than you have.</li>
-                <li>“This account has more permissions than you, so the import can't change it.”</li>
-                <li>“You can't block your own account.”</li>
+                <li>“You cannot assign the role “X”.” — the role grants more permissions than you have.</li>
+                <li>“This account has more permissions than you, so the import cannot change it.”</li>
+                <li>“You cannot block your own account.”</li>
             </ul>
             <p>
                 If sending email is not configured in the cabinet, the report warns about it — tell the users to activate their accounts

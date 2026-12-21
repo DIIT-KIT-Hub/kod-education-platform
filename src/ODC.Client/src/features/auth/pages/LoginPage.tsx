@@ -37,7 +37,7 @@ export function LoginPage() {
             .string()
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
-            .refine(canSignInWith, t`Некоректна адреса електронної пошти.`),
+            .refine(canSignInWith, t`Вкажіть повну адресу, наприклад name@example.com.`),
         password: z
             .string()
             .min(1, t`Вкажіть пароль.`)
@@ -140,8 +140,8 @@ export function LoginPage() {
 
             <div className={styles.firstTime}>
                 <div>
-                    <strong>{t`Вперше в КОД?`}</strong>
-                    <p>{t`Або пароль скинуто? Підтвердьте пошту кодом і задайте новий.`}</p>
+                    <strong>{t`Вперше в КОД або пароль скинуто?`}</strong>
+                    <p>{t`Підтвердьте пошту кодом і задайте пароль.`}</p>
                 </div>
                 <ButtonLink to="/account/activate" variant="secondary" size="sm" icon={UserCheck}>
                     {t`Активувати`}

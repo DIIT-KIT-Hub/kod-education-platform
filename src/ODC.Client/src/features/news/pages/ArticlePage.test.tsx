@@ -41,8 +41,22 @@ function comment(name: string) {
     return within(screen.getByRole("article", { name: `Коментар: ${name}` }));
 }
 
+/**
+ * A thread of single replies, each under the one before: «Рівень 0» down to the given level.
+ * @param deepest The level of the last reply.
+ * @returns The comment that starts the thread.
+ */
+function nested(deepest: number) {
+    let thread = makeComment({ depth: deepest, body: `Рівень ${deepest}` });
+    for (let depth = deepest - 1; depth >= 0; depth--) {
+        thread = makeComment({ depth, body: `Рівень ${depth}`, replies: [thread] });
+    }
+
+    return thread;
+}
+
 describe("ArticlePage", () => {
-    it("shows the article with its category, author, views and body", async () => {
+    it("shows the article with its author, views and body, the category only in the breadcrumbs", async () => {
         renderArticle();
 
         expect(await screen.findByRole("heading", { level: 1, name: "Відкриття нового корпусу" })).toBeInTheDocument();
@@ -50,6 +64,8 @@ describe("ArticlePage", () => {
         expect(screen.getByText("Текст новини")).toBeInTheDocument();
         await waitFor(() => expect(screen.getByTitle("Переглядів")).toHaveTextContent("43"));
         expect(screen.getByRole("link", { name: "Новини" })).toHaveAttribute("href", "/news");
+        expect(screen.getAllByText("Оголошення")).toHaveLength(1);
+        expect(screen.getByText("Автор новини")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
     });
 
@@ -99,7 +115,7 @@ describe("Discussion", () => {
         const posted = mockApi("post", "/api/v1/news/{articleId}/comments", makeComment());
         const { user, calls } = renderArticle();
 
-        expect(await screen.findByText("Коментарів ще немає. Будьте першими!")).toBeInTheDocument();
+        expect(await screen.findByText("Коментарів ще немає. Напишіть перший.")).toBeInTheDocument();
         expect(lastQuery(calls)).toEqual({ page: "1", pageSize: "10", sort: "Oldest" });
         const box = screen.getByRole("textbox", { name: "Новий коментар" });
         await user.type(box, "  Чудова новина  ");
@@ -140,7 +156,7 @@ describe("Discussion", () => {
         const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [top], commentCount: 2 }));
 
         await screen.findByRole("article", { name: "Коментар: Бондар Олег" });
-        expect(comment("Коваль Анна").getByText(/у відповідь/)).toBeInTheDocument();
+        expect(comment("Коваль Анна").getByText("відповідь на коментар: Бондар Олег")).toBeInTheDocument();
         await user.click(comment("Бондар Олег").getAllByRole("button", { name: "Відповісти" })[0] as HTMLElement);
         await user.type(screen.getByRole("textbox", { name: "Відповідь на коментар" }), "Згоден");
         await user.click(
@@ -175,7 +191,7 @@ describe("Discussion", () => {
         const dialog = (await screen.findByRole("heading", { name: "Видалити коментар?" })).closest("dialog") as HTMLElement;
         await user.click(within(dialog).getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
         await waitFor(() => expect(deleted[0]?.path).toBe(`/api/v1/news/${articleId}/comments/${mine.id}`));
-        expect(await screen.findByText("Коментар видалено.")).toBeInTheDocument();
+        expect(await screen.findByText("Коментар видалено")).toBeInTheDocument();
     });
 
     it("shows a deleted comment as a placeholder nobody can answer", async () => {
@@ -223,7 +239,7 @@ describe("Discussion", () => {
 
     it("shows what others wrote meanwhile when the reader refreshes the discussion", async () => {
         const { user } = renderArticle();
-        await screen.findByText("Коментарів ще немає. Будьте першими!");
+        await screen.findByText("Коментарів ще немає. Напишіть перший.");
         const later = makeComment({ body: "Написав інший читач" });
         mockApi("get", "/api/v1/news/{articleId}/discussion", makeDiscussion({ comments: [later] }));
 
@@ -258,6 +274,23 @@ describe("Discussion", () => {
         await user.click(screen.getByRole("button", { name: "До всіх коментарів" }));
         expect(screen.getByText("Рівень 0")).toBeInTheDocument();
         scrolled.mockRestore();
+    });
+
+    it("draws only two levels of replies in place on a phone", async () => {
+        const phone = vi
+            .spyOn(window, "matchMedia")
+            .mockImplementation((query: string) => ({ matches: query === "(max-width: 767.98px)", media: query }) as MediaQueryList);
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [nested(4)], commentCount: 5 }));
+
+        expect(await screen.findByText("Рівень 2")).toBeInTheDocument();
+        expect(screen.queryByText("Рівень 3")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /^Продовжити гілку/ }));
+
+        expect(screen.getByText("Рівень 4")).toBeInTheDocument();
+        expect(screen.queryByText("Рівень 1")).not.toBeInTheDocument();
+        scrolled.mockRestore();
+        phone.mockRestore();
     });
 
     it("folds a branch to one line and opens it again", async () => {
@@ -339,6 +372,48 @@ describe("Discussion", () => {
 
         await screen.findByText("Ось тут");
         await waitFor(() => expect(scrolled.mock.contexts).toContainEqual(document.getElementById(`comment-${target.id}`)));
+        scrolled.mockRestore();
+    });
+
+    it("opens the branch of a linked comment too deep for the list, and all the comments on request", async () => {
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const top = nested(8);
+        const path = [top];
+        while (path.at(-1)?.replies[0]) {
+            path.push(path.at(-1)?.replies[0] as (typeof path)[number]);
+        }
+        const target = path.at(-1) as (typeof path)[number];
+        mockApi("get", "/api/v1/news/{slug}", makeArticle());
+        mockApi("post", "/api/v1/news/{id}/views", { viewCount: 43 });
+        mockApi("get", "/api/v1/news/{articleId}/discussion", makeDiscussion({ comments: [top], commentCount: 9 }));
+        const { user } = renderPage(<ArticlePage />, {
+            path: "/news/:slug",
+            url: `/news/${makeArticle().slug}#comment-${target.id}`,
+        });
+
+        // The comment shows under the one it answers.
+        expect(await screen.findByText("Рівень 8")).toBeInTheDocument();
+        expect(screen.getByText("Рівень 7")).toBeInTheDocument();
+        expect(screen.queryByText("Рівень 6")).not.toBeInTheDocument();
+        await waitFor(() => expect(scrolled.mock.contexts).toContainEqual(document.getElementById(`comment-${target.id}`)));
+
+        await user.click(screen.getByRole("button", { name: "До всіх коментарів" }));
+        expect(screen.getByText("Рівень 0")).toBeInTheDocument();
+        expect(screen.queryByText("Рівень 8")).not.toBeInTheDocument();
+        scrolled.mockRestore();
+    });
+
+    it("opens a linked reply beyond the first five on its own", async () => {
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const replies = Array.from({ length: 7 }, (_, index) => makeComment({ depth: 1, body: `Відповідь ${index + 1}` }));
+        mockApi("get", "/api/v1/news/{slug}", makeArticle());
+        mockApi("post", "/api/v1/news/{id}/views", { viewCount: 43 });
+        mockApi("get", "/api/v1/news/{articleId}/discussion", makeDiscussion({ comments: [makeComment({ replies })], commentCount: 8 }));
+        renderPage(<ArticlePage />, { path: "/news/:slug", url: `/news/${makeArticle().slug}#comment-${replies[6]?.id}` });
+
+        expect(await screen.findByText("Відповідь 7")).toBeInTheDocument();
+        expect(screen.queryByText("Відповідь 1")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "До всіх коментарів" })).toBeInTheDocument();
         scrolled.mockRestore();
     });
 });

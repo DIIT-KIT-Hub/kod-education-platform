@@ -8,8 +8,9 @@
 
 .badge {
     position: absolute;
-    top: -0.15rem;
-    right: -0.2rem;
+    /* On the corner of the bell, not of the button around it, which is a finger wide. */
+    top: 0.2rem;
+    right: 0.2rem;
     min-width: 1.15rem;
     padding: 0 0.3rem;
     border-radius: var(--ds-radius-pill);
@@ -90,13 +91,10 @@
 }
 
 /* The list and its rows. */
-.filters {
-    max-width: 16rem;
-    margin-bottom: var(--ds-space-5);
-}
-
 .list {
     display: grid;
+    /* One column of the card's width: an automatic one grows to the longest line and runs past the border. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.125rem;
     margin: 0;
     padding: 0;
@@ -205,11 +203,14 @@
 }
 
 .itemSubject {
+    display: -webkit-box;
     overflow: hidden;
     font-size: var(--ds-fs-sm);
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
 }
 
 .item[data-unread] .itemSubject {
@@ -252,4 +253,20 @@
     flex: none;
     align-self: center;
     padding-right: var(--ds-space-2);
+}
+
+/* Phones: the text takes the whole row, and its buttons stand at the end of the line with the time (their middle is the
+   middle of that line). */
+@media (max-width: 767.98px) {
+    .itemActions {
+        position: absolute;
+        right: 0;
+        bottom: calc(var(--ds-space-3) + 1.125rem - var(--ds-control-height-sm) / 2);
+        padding-right: var(--ds-space-1);
+    }
+    .item:has(.itemActions) .itemTime {
+        display: flex;
+        align-items: center;
+        min-height: 2.25rem;
+    }
 }

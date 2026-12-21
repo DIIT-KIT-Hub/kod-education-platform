@@ -132,8 +132,14 @@ describe("OrganizationPage", () => {
         const figure = (label: string) => screen.getByText(label).parentElement as HTMLElement;
         expect(within(figure("Працівники")).getByText("3")).toBeInTheDocument();
         expect(figure("Працівники")).toHaveAttribute("href", "/o/ORG/admin/users");
-        expect(within(figure("Документи")).getByText("7")).toBeInTheDocument();
-        expect(within(figure("Гості з інших організацій")).getByText("1")).toBeInTheDocument();
+        expect(within(figure("Не активували обліковий запис")).getByText("1")).toBeInTheDocument();
+        expect(within(figure("Підрозділи")).getByText("15")).toBeInTheDocument();
+        expect(figure("Новини")).toHaveAttribute("href", "/o/ORG/news");
+        const facts = within(await cardOf("Відомості"));
+        expect(facts.getByText("Документи").nextElementSibling).toHaveTextContent("7");
+        expect(facts.getByText("Гості з інших організацій").nextElementSibling).toHaveTextContent("1");
+        expect(facts.getByText("Входили за останні 30 днів").nextElementSibling).toHaveTextContent("2");
+        expect(facts.queryByText("Повна назва")).not.toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText("odc_org_org")).toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText(/актуальна/)).toBeInTheDocument();
         expect(within(await cardOf("Адміністратори")).getByText("Поліщук Оксана Василівна")).toBeInTheDocument();
@@ -169,7 +175,7 @@ describe("OrganizationPage", () => {
         expect(screen.getByText("Список з'явиться, коли база організації буде доступна.")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Відновити" }));
 
-        await findToast("Організація «Перша організація» знову працює.");
+        await findToast("Організація «Перша організація» знову працює");
         expect(resumed[0]?.path).toBe("/api/v1/organizations/o-1/resume");
     });
 
@@ -181,7 +187,7 @@ describe("OrganizationPage", () => {
         await page.user.click(await screen.findByRole("button", { name: "Призупинити" }));
         expect(await answerConfirm(page.user, "Призупинити")).toBe("Призупинити «Перша організація»?");
 
-        await findToast("Організацію «Перша організація» призупинено.");
+        await findToast("Організацію «Перша організація» призупинено");
         expect(suspended).toHaveLength(1);
     });
 
@@ -229,7 +235,8 @@ describe("OrganizationPage — states and details", () => {
         renderOrganization();
 
         expect(await screen.findByText("Не вдалося прочитати базу організації. Подробиці — у журналі сервера.")).toBeInTheDocument();
-        expect(within(screen.getByText("Документи").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
+        expect(within(screen.getByText("Підрозділи").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
+        expect(screen.getByText("Документи").nextElementSibling).toHaveTextContent("—");
         expect(screen.getByText("Список з'явиться, коли база організації буде доступна.")).toBeInTheDocument();
         expect(screen.queryByRole("heading", { name: "Документи за статусом" })).not.toBeInTheDocument();
     });
@@ -371,7 +378,7 @@ describe("OrganizationPage — states and details", () => {
         await page.user.type(within(card).getByRole("searchbox"), "nobody-by-this");
 
         expect(await within(card).findByText("Нікого не знайдено")).toBeInTheDocument();
-        expect(within(card).getByText("Змініть запит.")).toBeInTheDocument();
+        expect(within(card).getByText("Змініть пошук.")).toBeInTheDocument();
     });
 
     it("says when the organization has no people yet", async () => {
@@ -391,6 +398,17 @@ describe("OrganizationPage — states and details", () => {
         renderOrganization();
 
         expect(await within(await cardOf("Останні події")).findByText("something.unknown")).toBeInTheDocument();
+    });
+
+    it("leaves out the unnamed data changes while there are named events", async () => {
+        const [event] = makeDetails().recentEvents as [Schemas["OrganizationDetailsDto"]["recentEvents"][number]];
+        const change = { ...event, id: "e-2", action: "data.changed", details: "SaveSomething" };
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ recentEvents: [change, event] }));
+        renderOrganization();
+
+        const card = within(await cardOf("Останні події"));
+        expect(card.getByText("Призупинено організацію", { exact: false })).toBeInTheDocument();
+        expect(card.getAllByRole("listitem")).toHaveLength(1);
     });
 
     it("says when there are no events yet", async () => {
@@ -425,7 +443,7 @@ describe("OrganizationPage — states and details", () => {
         await page.user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації \(ORG\)/ }), "org");
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
-        await findToast("Організацію «Перша організація» видалено.");
+        await findToast("Організацію «Перша організація» видалено");
         expect(await navigatedTo()).toBe("/admin/organizations");
         expect(deleted[0]?.query.get("confirmation")).toBe("org");
     });

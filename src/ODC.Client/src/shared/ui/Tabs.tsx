@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { Icon } from "./Icon";
@@ -16,13 +16,26 @@ export interface TabsProps {
 }
 
 /**
- * A row of pill-shaped tabs that link to sections (each tab is an address, so the browser history works).
+ * A row of pill-shaped tabs that link to sections (each tab is an address, so the browser history works). Where the row
+ * is wider than the screen it scrolls sideways, and the current tab is brought into sight: a page opened on its last
+ * section would otherwise show no current tab at all.
  * @param props The props.
  * @returns The tabs.
  */
 export function Tabs({ label, children }: TabsProps) {
+    const row = useRef<HTMLElement>(null);
+    const shown = useRef<Element | null>(null);
+
+    useEffect(() => {
+        const current = row.current?.querySelector<HTMLElement>("[aria-current='page']");
+        if (row.current && current && current !== shown.current) {
+            row.current.scrollLeft = current.offsetLeft - (row.current.clientWidth - current.offsetWidth) / 2;
+            shown.current = current;
+        }
+    });
+
     return (
-        <nav className={styles.tabs} aria-label={label}>
+        <nav ref={row} className={styles.tabs} aria-label={label}>
             {children}
         </nav>
     );

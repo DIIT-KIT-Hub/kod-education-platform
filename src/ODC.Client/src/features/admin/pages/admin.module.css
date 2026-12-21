@@ -35,25 +35,34 @@
     max-width: 100%;
 }
 
+/* The small actions of the list (reset, export) at the end of the toolbar. */
+.toolActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    align-items: center;
+    margin-inline-start: auto;
+}
+
 @media (max-width: 479.98px) {
     .toolbar {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    /* The search takes a row, the filters go in pairs after it: the last one without a pair takes the whole row too. */
     .toolbar > :first-child,
+    .toolbar > .filter:nth-child(even):not(:has(+ .filter)),
+    .toolActions,
     .period {
         grid-column: 1 / -1;
+    }
+    .toolActions {
+        margin-inline-start: 0;
     }
     .filter {
         width: 100%;
         min-width: 0;
     }
-}
-
-/* The actions of a grid's row: one line. */
-.rowActions {
-    display: inline-flex;
-    align-items: center;
 }
 
 /* Four figures: one row or two pairs, never three and one. */
@@ -70,10 +79,15 @@
     gap: var(--ds-space-4);
 }
 
-/* Three a row: nine sections leave no card alone. */
+/* Two or four a row: the eight sections of a full administrator leave no card alone. */
 @media (min-width: 768px) {
     .sections {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (min-width: 1280px) {
+    .sections {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 

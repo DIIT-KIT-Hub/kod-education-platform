@@ -77,6 +77,11 @@
     }
 }
 
+/* Placeholders only keep the cards in line with those that have a cover: without a single one the rows are just text. */
+.grid:not(:has(.cover)) .media {
+    display: none;
+}
+
 .cardBody {
     display: flex;
     flex: 1;
@@ -173,4 +178,29 @@
     border-radius: var(--ds-radius-lg);
     aspect-ratio: 16 / 9;
     object-fit: cover;
+}
+
+/* The settings beside the text; the buttons follow them in the document, as they do on one column. */
+.editorSide {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-6);
+    min-width: 0;
+}
+
+/* Beside a long text the buttons stand first and stay in sight along the whole height of the form. */
+@media (min-width: 1280px) {
+    .editorSide {
+        align-self: stretch;
+    }
+    .editorActions {
+        order: -1;
+    }
+}
+@media (min-width: 1280px) and (min-height: 700px) {
+    .editorActions {
+        position: sticky;
+        top: var(--ds-space-6);
+        z-index: 1;
+    }
 }

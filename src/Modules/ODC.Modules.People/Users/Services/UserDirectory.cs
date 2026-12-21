@@ -69,7 +69,7 @@ internal sealed class UserDirectory(
     /// <summary>
     /// The error shown when an account also has positions in organizations the current user does not manage.
     /// </summary>
-    public const string SharedAccountMessage = "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Особисті дані, електронну пошту, статус і безпеку такого облікового запису змінює адміністратор, що керує всіма його організаціями; Ви можете змінювати лише посади у своїх організаціях.";
+    public const string SharedAccountMessage = "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише посади у своїх організаціях. Особисті дані, електронну пошту, статус і безпеку такого облікового запису змінює адміністратор усіх організацій.";
 
     /// <summary>
     /// The error shown when another account already has the taxpayer number.

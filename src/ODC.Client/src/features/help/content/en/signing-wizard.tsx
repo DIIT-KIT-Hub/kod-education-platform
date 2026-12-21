@@ -13,7 +13,7 @@ export function Content() {
                 you're on; you can return to a completed step with the <Ui>Back</Ui> button or by clicking its number.
             </p>
             <p>
-                Your <Ui>Taxpayer ID</Ui> and its state are always shown above the steps: <Ui>Confirmed</Ui>, <Ui>Not confirmed</Ui> or{" "}
+                Your <Ui>Taxpayer ID</Ui> and its status are always shown above the steps: <Ui>Confirmed</Ui>, <Ui>Not confirmed</Ui> or{" "}
                 <Ui>Not entered</Ui>, with what to do about it. The signing window of a document shows the same.
             </p>
             <Figure src={signingFilesImage} alt="Signing files" caption="The “Signing” tool: sign any files on your computer." />
@@ -23,7 +23,12 @@ export function Content() {
                     Drag files into the <Ui>Drag files here or click to choose</Ui> area, or click it and select the files.
                 </li>
                 <li>
-                    A list of files with their sizes appears below the area. Each file can be up to <strong>25 MB</strong>.
+                    A list of files with their sizes appears below the area. To add more files, use the area again: the earlier ones stay.
+                    Take a file off the list with the <Ui>Remove</Ui> button (a cross) in its row.
+                </li>
+                <li>
+                    Each file can be up to <strong>25 MB</strong>. Larger files are left out of the list, and the message “Files over 25 MB
+                    were not added: …” names them. Another file with a name already in the list is not added either.
                 </li>
                 <li>
                     Click <Ui>Next</Ui>. The button is enabled only when at least one file is selected.
@@ -34,29 +39,38 @@ export function Content() {
                 <li>
                     In the list <Ui>Choose a signing format</Ui>, choose one of the signature formats. Only the formats available for the
                     selected files are shown (PAdES only for PDF; CAdES and ASiC-S only for a single file). The recommended <Ui>ASiC-E</Ui>{" "}
-                    is chosen at first: the list marks it “(recommended)”, and the hint under the field says why — it is a unified format
-                    supported in most European countries, and it signs several files at once.
+                    is selected by default: the list marks it “(recommended)”, and the hint under the field says why — it is a unified
+                    format supported in most European countries, and it signs several files at once.
                 </li>
                 <li>
-                    Choose the <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or{" "}
-                    <Ui>DSTU 4145 with GOST 34.311</Ui>. It applies to DSTU 4145 keys; ECDSA and RSA keys sign with their own algorithm.
+                    The rest is already chosen to suit most files and is folded under <Ui>More settings</Ui>, with what is chosen shown
+                    under the name. Unfold it if the recipient requires something else:
+                    <ul>
+                        <li>
+                            <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (the default) or{" "}
+                            <Ui>DSTU 4145 with GOST 34.311</Ui>. It applies to DSTU 4145 keys; ECDSA and RSA keys sign with their own
+                            algorithm.
+                        </li>
+                        <li>
+                            <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
+                            <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E and ASiC-S — the signature inside the container,{" "}
+                            <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type. In XAdES the enveloped type places the signature inside the
+                            XML document itself, so it signs exactly one XML file: for another file or several files the settings unfold by
+                            themselves, an explanation appears under the field and <Ui>Next</Ui> is disabled — choose detached or another
+                            format.
+                        </li>
+                        <li>
+                            <Ui>Signature format</Ui>: for CAdES, <Ui>CAdES-X Long — long-term, with full CA data for verification</Ui> is
+                            selected by default, for XAdES and PAdES B-LT (<Ui>XAdES-B-LT — full verification data are added</Ui>): they
+                            contain everything needed for verification years later.
+                        </li>
+                    </ul>
                 </li>
                 <li>
-                    Choose the <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
-                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E and ASiC-S — the signature inside the container,{" "}
-                    <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type. In XAdES the enveloped type places the signature inside the XML
-                    document itself, so it signs exactly one XML file: for another file or several files an explanation appears under the
-                    field and <Ui>Next</Ui> is disabled — choose detached or another format.
-                </li>
-                <li>
-                    Choose the <Ui>Signature format</Ui>. For CAdES, <Ui>CAdES-X Long – Long-term with full CA data for verification</Ui> is
-                    chosen at first, for XAdES and PAdES B-LT (<Ui>XAdES-B-LT – full verification data are added</Ui>): they contain
-                    everything needed for verification years later.
-                </li>
-                <li>
-                    If you wish, tick <Ui>Keep a copy in the cabinet</Ui>. Without it neither the files nor the signature leave your device.
-                    If a copy cannot be kept (several files outside XAdES or ASiC-E, files too large or not enough space), the explanation{" "}
-                    <Ui>The copy will not be kept</Ui> appears below the box.
+                    If you wish, tick <Ui>Keep a copy in the cabinet</Ui> (the box is there only when your account has a taxpayer ID).
+                    Without it neither the files nor the signature leave your device. If a copy cannot be kept (several files outside XAdES
+                    or ASiC-E, files too large or not enough space), the explanation <Ui>The copy will not be kept</Ui> appears below the
+                    box.
                 </li>
                 <li>
                     Click <Ui>Next</Ui>. What each option means — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
@@ -69,14 +83,13 @@ export function Content() {
                     whether a copy is kept in the cabinet.
                 </li>
                 <li>
-                    Key type — <Ui>File key</Ui>. Leave the provider set to <Ui>Detect automatically</Ui>.
-                </li>
-                <li>
                     Select the key file in the <Ui>Choose a key file</Ui> area.
                 </li>
                 <li>
                     Enter the <Ui>Key password</Ui> and click <Ui>Read key</Ui> (or press Enter). The password is cleared from the field
-                    immediately.
+                    immediately. The cabinet detects the provider itself. If the key could not be read, <Ui>Provider and certificates</Ui>{" "}
+                    unfolds: select your provider or add certificate files (see “<Ref to="signing-keys">Keys and providers</Ref>”), enter
+                    the password again and retry.
                 </li>
                 <li>
                     The key owner card appears: the full name, <Ui>Organization</Ui>, <Ui>Position</Ui>, <Ui>Taxpayer ID</Ui>,{" "}
@@ -109,21 +122,26 @@ export function Content() {
                 server. The server verifies the signature just like a document's (whose certificate, whether it is valid, whether it signs
                 exactly these files) and keeps only a signature it verified as yours; otherwise no copy is kept and the result shows why. A
                 copy needs a taxpayer ID confirmed by a signature: if it could not be confirmed, the files are signed all the same and can
-                be downloaded, but no copy is kept in the cabinet. Kept copies appear in the <Ui>My signed files</Ui> table below the tool
-                marked <Ui>Verified</Ui> with the signer's name. A page shows 10 copies; you can change the number and the order. With a
-                detached signature the files themselves are kept beside it. Copies kept earlier without a check are marked{" "}
-                <Ui>Not verified</Ui>. The space already used is shown above the table.
+                be downloaded, but no copy is kept in the cabinet. The <Ui>My signed files</Ui> section appears below the tool once you keep
+                the first copy. Every copy in its table is marked <Ui>Verified</Ui> with the signer's name. A page shows 10 copies; you can
+                change the number and the order. With a detached signature the files themselves are kept beside it. Copies kept earlier
+                without a check are marked <Ui>Not verified</Ui>. The space already used is shown above the table.
             </p>
             <p>
-                Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E) and 250 MB per
-                person. Only you see the copies. When you leave the organization (no position there remains), your copies are deleted after
-                30 days (by default) unless you come back earlier.
+                Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E or XAdES) and 250 MB
+                per person. Only you see the copies. When you leave the organization (no position there remains), your copies are deleted
+                after 30 days (by default) unless you come back earlier.
             </p>
             <Note>
                 If the space is used up or the copy could not be kept, the signing result shows a warning — download the file right away and
                 delete the signed files you no longer need with the bin button. If the server is verifying many signatures at the moment,
                 try again a little later.
             </Note>
+            <h2>Guides on the page</h2>
+            <p>
+                Two folded guides stand under the tool: <Ui>What's supported</Ui> — keys, formats, levels and signature algorithms, and{" "}
+                <Ui>Security</Ui> — what the browser sees and what the server sees. Click a name to unfold it.
+            </p>
         </>
     );
 }

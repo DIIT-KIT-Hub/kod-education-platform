@@ -141,7 +141,14 @@ export function AppShell() {
                                 onHint={hint}
                                 onNavigate={() => setTip(null)}
                             />
-                            <NotificationTrigger variant="menu" className={styles.navLink} countClassName={styles.count} onHint={hint} />
+                            <NotificationTrigger
+                                variant="menu"
+                                className={[styles.navLink, location.pathname === "/notifications" && styles.active]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                countClassName={styles.count}
+                                onHint={hint}
+                            />
                             <NavGroups groups={navigation.groups} counts={counts} onHint={hint} onNavigate={() => setTip(null)} />
                         </nav>
                         <div className={styles.sidebarFooter}>
@@ -196,7 +203,7 @@ export function AppShell() {
                         <NavGroups groups={navigation.groups} counts={counts} onNavigate={() => drawer.current?.hidePopover()} />
                     </nav>
                     <div className={styles.drawerFooter}>
-                        <UserMenu />
+                        <UserMenu onNavigate={() => drawer.current?.hidePopover()} />
                     </div>
                 </div>
 

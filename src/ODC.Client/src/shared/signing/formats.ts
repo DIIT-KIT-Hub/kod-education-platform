@@ -29,7 +29,7 @@ export const formats: readonly FormatInfo[] = [
     {
         id: "XAdES",
         title: "XAdES",
-        label: msg`XAdES. Дані та підпис зберігаються в XML файлі (*.xml)`,
+        label: msg`XAdES. Дані та підпис зберігаються в XML-файлі (*.xml)`,
         packaging: true,
         multiple: true,
         pdf: false,
@@ -38,7 +38,7 @@ export const formats: readonly FormatInfo[] = [
     {
         id: "PAdES",
         title: "PAdES",
-        label: msg`PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)`,
+        label: msg`PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)`,
         packaging: false,
         multiple: false,
         pdf: true,
@@ -47,7 +47,7 @@ export const formats: readonly FormatInfo[] = [
     {
         id: "CAdES",
         title: "CAdES",
-        label: msg`CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)`,
+        label: msg`CAdES. Дані та підпис зберігаються в CMS-файлі (*.p7s)`,
         packaging: true,
         multiple: false,
         pdf: false,
@@ -122,23 +122,23 @@ export interface LevelInfo {
  */
 export const levels: Readonly<Record<SignatureKind, readonly LevelInfo[]>> = {
     CAdES: [
-        { id: "XL-CSK", title: msg`CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки` },
-        { id: "XL", title: msg`CAdES-X Long – Довгостроковий з повними даними для перевірки` },
-        { id: "C", title: msg`CAdES-C – додається посилання на повні дані для перевірки` },
-        { id: "T", title: msg`CAdES-T – додається час підписання файлу КЕП` },
-        { id: "BES", title: msg`CAdES-BES – базова перевірка достовірності і цілісності даних` },
+        { id: "XL-CSK", title: msg`CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки` },
+        { id: "XL", title: msg`CAdES-X Long — довгостроковий, з повними даними для перевірки` },
+        { id: "C", title: msg`CAdES-C — додається посилання на повні дані для перевірки` },
+        { id: "T", title: msg`CAdES-T — додається позначка часу` },
+        { id: "BES", title: msg`CAdES-BES — базова перевірка достовірності й цілісності даних` },
     ],
     XAdES: [
-        { id: "B-LTA", title: msg`XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання` },
-        { id: "B-LT", title: msg`XAdES-B-LT – додаються повні дані для перевірки` },
-        { id: "B-T", title: msg`XAdES-B-T – додається час підписання файлу КЕП` },
-        { id: "B-B", title: msg`XAdES-B-B – базова перевірка достовірності і цілісності даних` },
+        { id: "B-LTA", title: msg`XAdES-B-LTA — підпис для тривалого (архівного) зберігання` },
+        { id: "B-LT", title: msg`XAdES-B-LT — додаються повні дані для перевірки` },
+        { id: "B-T", title: msg`XAdES-B-T — додається позначка часу` },
+        { id: "B-B", title: msg`XAdES-B-B — базова перевірка достовірності й цілісності даних` },
     ],
     PAdES: [
-        { id: "B-LTA", title: msg`PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання` },
-        { id: "B-LT", title: msg`PAdES-B-LT – додаються повні дані для перевірки` },
-        { id: "B-T", title: msg`PAdES-B-T – додається час підписання файлу КЕП` },
-        { id: "B-B", title: msg`PAdES-B-B – базова перевірка достовірності і цілісності даних` },
+        { id: "B-LTA", title: msg`PAdES-B-LTA — підпис для тривалого (архівного) зберігання` },
+        { id: "B-LT", title: msg`PAdES-B-LT — додаються повні дані для перевірки` },
+        { id: "B-T", title: msg`PAdES-B-T — додається позначка часу` },
+        { id: "B-B", title: msg`PAdES-B-B — базова перевірка достовірності й цілісності даних` },
     ],
 };
 

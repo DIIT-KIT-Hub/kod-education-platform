@@ -34,8 +34,9 @@ export interface MembersDialogProps {
 }
 
 /**
- * The people of a chat. In a group anyone renames the chat and adds people, the owner removes people, and everyone may
- * leave; adding people to a one-to-one chat starts a new group with the other person (the one-to-one chat stays).
+ * The people of a chat, first the list, then what changes it, at the end what ends the chat for the user. In a group
+ * anyone renames the chat and adds people, the owner removes people, and everyone may leave; adding people to a
+ * one-to-one chat starts a new group with the other person (the one-to-one chat stays).
  * Everyone may clear the history for themselves; a one-to-one chat is deleted for one person or both, a group chat for
  * everyone by its owner.
  * @param props The props.
@@ -83,13 +84,29 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     }, [chat.members.length]);
 
     /**
+     * Removes a person from the group after a confirmation (the owner).
+     * @param person The person.
+     */
+    async function removeMember(person: ChatDetailsDto["members"][number]["user"]): Promise<void> {
+        const confirmed = await confirm({
+            title: t`Вилучити учасника з чату?`,
+            text: t`${person.fullName} не матиме доступу до чату, доки хтось із учасників не додасть цю людину знову.`,
+            confirmText: t`Вилучити`,
+            danger: true,
+        });
+        if (confirmed) {
+            await run(() => chatApi.removeMember(chat.id, person.id), t`Не вдалося вилучити людину з чату.`);
+        }
+    }
+
+    /**
      * Leaves the chat after a confirmation.
      */
     async function leave(): Promise<void> {
         const confirmed = await confirm({
             title: t`Вийти з чату?`,
             text: t`Чат зникне з Вашого списку. Повернутися можна, лише якщо хтось із учасників додасть Вас знову.`,
-            confirmText: t`Вийти`,
+            confirmText: t`Вийти з чату`,
             danger: true,
         });
         if (!confirmed) {
@@ -128,7 +145,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             confirmText: t`Видалити`,
             danger: true,
             option: {
-                label: t`Також видалити для ${peer?.user.fullName ?? ""}`,
+                label: t`Видалити також у співрозмовника: ${peer?.user.fullName ?? ""}`,
                 hint: t`Чат з усіма повідомленнями й файлами буде видалено в обох.`,
             },
         });
@@ -208,25 +225,6 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     return (
         <Dialog open={open} onClose={onClose} title={isGroup ? t`Учасники чату` : t`Про чат`}>
             <div className={styles.dialogBody}>
-                {isGroup && (
-                    <form
-                        className={styles.renameRow}
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            void run(() => chatApi.rename(chat.id, title), t`Не вдалося змінити назву.`);
-                        }}
-                    >
-                        <Field label={t`Назва чату`} className={styles.grow}>
-                            {(control) => (
-                                <TextInput {...control} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
-                            )}
-                        </Field>
-                        <Button type="submit" variant="secondary" disabled={busy || title.trim() === (chat.title ?? "")}>
-                            {t`Зберегти`}
-                        </Button>
-                    </form>
-                )}
-
                 <ul ref={memberList} className={styles.memberList}>
                     {chat.members.map((member) => (
                         <li key={member.user.id} className={styles.member}>
@@ -244,11 +242,9 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                                     iconOnly
                                     icon={UserMinus}
                                     disabled={busy}
-                                    onClick={() =>
-                                        void run(() => chatApi.removeMember(chat.id, member.user.id), t`Не вдалося вилучити людину з чату.`)
-                                    }
+                                    onClick={() => void removeMember(member.user)}
                                 >
-                                    {t`Вилучити ${member.user.fullName}`}
+                                    {t`Вилучити з чату: ${member.user.fullName}`}
                                 </Button>
                             )}
                         </li>
@@ -279,9 +275,6 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                             >
                                 {t`Додати`}
                             </Button>
-                            <Button variant="danger" icon={LogOut} onClick={() => void leave()}>
-                                {t`Вийти з чату`}
-                            </Button>
                         </div>
                     </section>
                 ) : (
@@ -289,19 +282,41 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                         <Button variant="secondary" icon={UserPlus} onClick={() => setGroupFromDirect(true)}>
                             {t`Створити груповий чат`}
                         </Button>
-                        <Button variant="danger" icon={Trash2} onClick={() => void deleteDirect()}>
+                        <Button variant="dangerQuiet" icon={Trash2} onClick={() => void deleteDirect()}>
                             {t`Видалити чат`}
                         </Button>
                     </div>
                 )}
 
                 {isGroup && (
+                    <form
+                        className={styles.renameRow}
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void run(() => chatApi.rename(chat.id, title), t`Не вдалося змінити назву.`);
+                        }}
+                    >
+                        <Field label={t`Назва чату`} className={styles.grow}>
+                            {(control) => (
+                                <TextInput {...control} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
+                            )}
+                        </Field>
+                        <Button type="submit" variant="secondary" disabled={busy || title.trim() === (chat.title ?? "")}>
+                            {t`Зберегти`}
+                        </Button>
+                    </form>
+                )}
+
+                {isGroup && (
                     <div className={styles.chatActions}>
+                        <Button variant="secondary" icon={LogOut} onClick={() => void leave()}>
+                            {t`Вийти з чату`}
+                        </Button>
                         <Button variant="secondary" icon={Eraser} onClick={() => void clearHistory()}>
                             {t`Очистити історію`}
                         </Button>
                         {owner && (
-                            <Button variant="danger" icon={Trash2} onClick={() => void deleteGroup()}>
+                            <Button variant="dangerQuiet" icon={Trash2} onClick={() => void deleteGroup()}>
                                 {t`Видалити чат для всіх`}
                             </Button>
                         )}

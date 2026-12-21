@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { apiUrl } from "@/shared/api/organization";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, FileSpreadsheet, IdCard, ListChecks, MailCheck, Table, Upload, UserCog, UserPlus } from "lucide-react";
+import { ArrowRight, CircleCheck, FileSpreadsheet, IdCard, ListChecks, MailCheck, Table, Upload, UserCog, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
@@ -12,7 +12,7 @@ import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { Disclosure } from "@/shared/ui/Disclosure";
@@ -25,6 +25,7 @@ import { toast } from "@/shared/ui/Toast";
 import { adminApi, importRolesQuery } from "@/features/admin/api/adminApi";
 import { DownloadButton, type DownloadMessages } from "@/features/admin/components/DownloadButton";
 import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
 
 /** The largest import file (matches FileRules.MaxImportSize). */
@@ -46,6 +47,8 @@ const templateFormats: readonly SpreadsheetFormat[] = ["Xlsx", "Csv"];
 export function UsersImportPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
+    const hub = useAdminCrumbs();
+    const canView = hasPermission(user, Permissions.usersView);
     const canImport = hasPermission(user, Permissions.usersImport);
     const canExport = hasPermission(user, Permissions.usersExport);
     const roles = useQuery({ ...importRolesQuery, enabled: canImport });
@@ -54,6 +57,8 @@ export function UsersImportPage() {
     const [busy, setBusy] = useState(false);
     const [params, setParams] = useViewParams();
     const result = useReveal(report);
+    // The next step after a check without errors is the import, so the check gives up the main button.
+    const ready = report !== null && !report.applied && report.errors.length === 0;
     const templateMessages: DownloadMessages = {
         started: t`Шаблон готується до завантаження.`,
         done: (fileName) => t`Шаблон ${fileName} завантажено.`,
@@ -106,11 +111,7 @@ export function UsersImportPage() {
             <PageHeader
                 title={t`Імпорт і експорт користувачів`}
                 subtitle={t`Масове створення та оновлення облікових записів із файлів XLSX або CSV.`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Користувачі`, to: "/admin/users" },
-                    { text: t`Імпорт і експорт` },
-                ]}
+                breadcrumbs={[...hub, { text: t`Користувачі`, to: canView ? "/admin/users" : undefined }, { text: t`Імпорт і експорт` }]}
             />
 
             <div className={layout.split}>
@@ -140,16 +141,14 @@ export function UsersImportPage() {
                                     }}
                                 />
                                 <div className={layout.cluster}>
-                                    <Button icon={ListChecks} disabled={!file} busy={busy} onClick={() => void run(true)}>
-                                        {t({ message: "Перевірити", context: "import" })}
-                                    </Button>
                                     <Button
-                                        variant="secondary"
-                                        icon={Upload}
-                                        disabled={busy || !report || report.applied || report.errors.length > 0}
-                                        onClick={() => void run(false)}
+                                        variant={ready ? "secondary" : "primary"}
+                                        icon={ListChecks}
+                                        disabled={!file}
+                                        busy={busy}
+                                        onClick={() => void run(true)}
                                     >
-                                        {t`Імпортувати`}
+                                        {t({ message: "Перевірити", context: "import" })}
                                     </Button>
                                 </div>
                             </Card>
@@ -157,7 +156,7 @@ export function UsersImportPage() {
                             {busy && <Progress />}
                             {report && (
                                 <div ref={result}>
-                                    <ImportReport report={report} />
+                                    <ImportReport report={report} busy={busy} onImport={() => void run(false)} />
                                 </div>
                             )}
                         </>
@@ -220,15 +219,21 @@ export function UsersImportPage() {
 interface ImportReportProps {
     /** The report. */
     readonly report: UserImportReportDto;
+    /** Whether a check or an import is under way. */
+    readonly busy: boolean;
+    /** Imports the checked file. */
+    readonly onImport: () => void;
 }
 
 /**
- * The result of a check or an import: counts, errors by row (paged) and how many new accounts got the invitation.
- * @param props The report.
+ * The result of a check or an import: counts, errors by row (paged), how many new accounts got the invitation, and the
+ * next step: the import of a file without errors, then the users.
+ * @param props The props.
  * @returns The card.
  */
-function ImportReport({ report }: ImportReportProps) {
+function ImportReport({ report, busy, onImport }: ImportReportProps) {
     const { t } = useLingui();
+    const canView = hasPermission(useCurrentUser(), Permissions.usersView);
     const [params] = useViewParams();
     const page = Math.max(1, Number(params.get("errors")) || 1);
     const errors = report.errors.slice((page - 1) * errorPageSize, page * errorPageSize);
@@ -280,9 +285,16 @@ function ImportReport({ report }: ImportReportProps) {
                 </>
             ) : (
                 !report.applied && (
-                    <Alert tone="outline" icon={CircleCheck}>
-                        {t`Помилок не знайдено. Натисніть «Імпортувати», щоб зберегти зміни.`}
-                    </Alert>
+                    <>
+                        <Alert tone="outline" icon={CircleCheck}>
+                            {t`Помилок не знайдено.`}
+                        </Alert>
+                        <div className={layout.cluster}>
+                            <Button icon={Upload} busy={busy} onClick={onImport}>
+                                {t`Імпортувати`}
+                            </Button>
+                        </div>
+                    </>
                 )
             )}
 
@@ -292,6 +304,13 @@ function ImportReport({ report }: ImportReportProps) {
                         ? t`Нових облікових записів: ${report.usersToCreate}. Запрошення надіслано: ${report.invitationsSent}. Користувачі активують облікові записи самі — паролі ніхто не передає.`
                         : t`Нових облікових записів: ${report.usersToCreate}. Надсилання листів не налаштовано: повідомте користувачів, що їм потрібно активувати обліковий запис на сторінці входу.`}
                 </Alert>
+            )}
+            {report.applied && canView && (
+                <div className={layout.cluster}>
+                    <ButtonLink to="/admin/users" variant="secondary" iconEnd={ArrowRight}>
+                        {t`До користувачів`}
+                    </ButtonLink>
+                </div>
             )}
         </Card>
     );

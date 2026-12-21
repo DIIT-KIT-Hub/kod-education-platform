@@ -166,10 +166,10 @@ export const helpChapters: readonly HelpChapter[] = [
         topics: [
             { id: "news-read", title: msg({ message: "Читання новин", context: "help" }), permissions: ["news.view"] },
             { id: "news-discussion", title: msg({ message: "Реакції та коментарі", context: "help" }), permissions: ["news.view"] },
-            { id: "news-list", title: msg({ message: "Керування публікаціями", context: "help" }), permissions: ["news.manage"] },
+            { id: "news-list", title: msg({ message: "Керування новинами", context: "help" }), permissions: ["news.manage"] },
             {
                 id: "news-editor",
-                title: msg({ message: "Створення та редагування публікації", context: "help" }),
+                title: msg({ message: "Створення та редагування новини", context: "help" }),
                 permissions: ["news.manage"],
             },
             {
@@ -220,7 +220,7 @@ export const helpChapters: readonly HelpChapter[] = [
         permissions: [],
         topics: [
             { id: "requests-new", title: msg({ message: "Нове звернення", context: "help" }), permissions: [] },
-            { id: "requests-follow", title: msg({ message: "Відповіді, стани та закриття", context: "help" }), permissions: [] },
+            { id: "requests-follow", title: msg({ message: "Відповіді, статуси та закриття", context: "help" }), permissions: [] },
         ],
     },
     {

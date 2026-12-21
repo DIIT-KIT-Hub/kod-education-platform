@@ -15,30 +15,29 @@ export function Content() {
                 browser you have signed in with before remembers it and lets you through.
             </p>
             <p>
-                After <strong>5 wrong codes</strong> in a row (authenticator or recovery codes), sign-in is temporarily blocked for{" "}
+                After <strong>5 wrong codes</strong> in a row (authenticator or recovery codes), sign-in is temporarily locked for{" "}
                 <strong>15 minutes</strong>. Every further mistake after a lockout locks it again, each time twice as long (30 minutes, an
                 hour and so on, at most <strong>a day</strong>), until you sign in successfully or an administrator lifts the lockout. A
                 wrong current password when changing your password and wrong verification codes in the profile also count towards this
                 limit.
             </p>
             <p>
-                You get an e-mail “ODC sign-in temporarily locked” about every such lockout (at most once an hour). The authenticator code
-                is asked for only after the right password, so if it was not you, someone may know your password: change it in the
-                profile or ask an administrator to reset it.
+                You get an email “ODC sign-in temporarily locked” about every such lockout (at most once an hour). The authenticator code is
+                asked for only after the right password, so if it was not you, someone may know your password: change it in the profile or
+                ask an administrator to reset it.
             </p>
             <p>
                 For security reasons, the sign-in page gives the same answer to any error: “Incorrect email or password. After several
-                failed attempts, sign-in is temporarily blocked.” — so outsiders cannot find out whether an account exists. If you are sure
+                failed attempts, sign-in is temporarily locked.” — so outsiders cannot find out whether an account exists. If you are sure
                 of your password but cannot sign in, wait 15 minutes or try from another device.
             </p>
             <p>
-                If your account has been <strong>blocked by an administrator</strong>, after entering the correct password you will see “The
-                account is blocked. Contact your administrator.”
+                If your account has been <strong>blocked by an administrator</strong>, after entering the correct password you will see
+                “This account is blocked. Contact your administrator.”
             </p>
             <p>
                 An administrator sees on the user's page until when the lockout lasts and how many wrong codes were entered in a row, and
-                can lift it earlier with the{" "}
-                <Ui>Sign out all sessions</Ui> button.
+                can lift it earlier with the <Ui>Sign out all sessions</Ui> button.
             </p>
         </>
     );

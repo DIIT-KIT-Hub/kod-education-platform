@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatDateTime } from "@/shared/i18n/format";
 import { Permissions } from "@/shared/session/session";
@@ -10,6 +10,7 @@ import {
     clearToastsAfterEach,
     findToast,
     ids,
+    leaveFor,
     makeCatalog,
     makePosition,
     makeRoleOptions,
@@ -71,12 +72,12 @@ describe("UserEditorPage — a new account", () => {
         await page.user.type(await screen.findByRole("textbox", { name: /Прізвище/ }), "Бондар");
         await page.user.type(screen.getByRole("textbox", { name: /Ім'я/ }), "Олег");
         await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "oleg@odc.local");
-        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
         await choose(page.user, screen.getByRole("combobox", { name: "Підрозділ" }), /Кафедра права/);
         await choose(page.user, screen.getByRole("combobox", { name: "Роль" }), "Керівник");
         await page.user.type(screen.getByRole("textbox", { name: "Назва посади" }), " Завідувач ");
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
 
+        // What was typed is saved, so leaving the form asks nothing.
         expect(await navigatedTo()).toBe("/admin/users/u-new");
         expect(created[0]?.body).toEqual({
             email: "oleg@odc.local",
@@ -101,7 +102,7 @@ describe("UserEditorPage — a new account", () => {
 
         expect(await screen.findByText("Вкажіть прізвище.")).toBeInTheDocument();
         expect(screen.getByText("Вкажіть ім'я.")).toBeInTheDocument();
-        expect(screen.getByText("Некоректна адреса.")).toBeInTheDocument();
+        expect(screen.getByText("Вкажіть повну адресу, наприклад name@example.com.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
     });
 
@@ -114,7 +115,6 @@ describe("UserEditorPage — a new account", () => {
         await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "oleg@odc.local");
         const taxNumber = screen.getByRole("textbox", { name: /РНОКПП/ });
         await page.user.type(taxNumber, "12345");
-        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
         await choose(page.user, screen.getByRole("combobox", { name: "Підрозділ" }), /Кафедра права/);
         await choose(page.user, screen.getByRole("combobox", { name: "Роль" }), "Керівник");
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
@@ -125,7 +125,7 @@ describe("UserEditorPage — a new account", () => {
         await page.user.type(taxNumber, "67890");
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
 
-        expect(await screen.findByText("Неправильний РНОКПП: контрольна цифра не збігається.")).toBeInTheDocument();
+        expect(await screen.findByText("У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
 
         await page.user.type(taxNumber, "{Backspace}9");
@@ -142,7 +142,6 @@ describe("UserEditorPage — a new account", () => {
         await page.user.type(await screen.findByRole("textbox", { name: /Прізвище/ }), "Бондар");
         await page.user.type(screen.getByRole("textbox", { name: /Ім'я/ }), "Олег");
         await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "oleg@odc.local");
-        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
 
         await findToast("Для кожної посади оберіть підрозділ і роль.");
@@ -162,7 +161,7 @@ describe("UserEditorPage — an existing account", () => {
         await page.user.clear(phone);
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
-        await findToast("Зміни збережено.");
+        await findToast("Зміни збережено");
         expect(updated[0]?.body).toMatchObject({
             email: "maria@odc.local",
             phoneNumber: null,
@@ -174,8 +173,14 @@ describe("UserEditorPage — an existing account", () => {
         const updated = mockApi("put", "/api/v1/users/{id}");
         const page = renderExisting();
 
-        await choose(page.user, await screen.findByRole("combobox", { name: /Створення документів/ }), "Надати");
+        const panel = (await screen.findByText("Індивідуальні дозволи")).closest("details") as HTMLDetailsElement;
+        expect(panel.open).toBe(false);
+        await page.user.click(within(panel).getByText("Індивідуальні дозволи"));
+        expect(panel.open).toBe(true);
+        await choose(page.user, screen.getByRole("combobox", { name: /Створення документів/ }), "Надати");
         await choose(page.user, screen.getByRole("combobox", { name: /Перегляд документів/ }), "Заборонити");
+        // The folded panel would still tell how many settings differ from the roles.
+        expect(within(panel.querySelector("summary") as HTMLElement).getByText("2")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         await waitFor(() =>
@@ -199,10 +204,14 @@ describe("UserEditorPage — an existing account", () => {
         const status = mockApi("put", "/api/v1/users/{id}/status");
         const page = renderExisting();
 
-        await page.user.click(await screen.findByRole("button", { name: "Заблокувати" }));
+        // The heaviest action stands after the others.
+        const block = await screen.findByRole("button", { name: "Заблокувати" });
+        const sessions = screen.getByRole("button", { name: "Завершити всі сесії" });
+        expect(sessions.compareDocumentPosition(block)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        await page.user.click(block);
         expect(await answerConfirm(page.user, "Заблокувати")).toBe("Заблокувати обліковий запис?");
 
-        await findToast("Обліковий запис заблоковано.");
+        await findToast("Обліковий запис заблоковано");
         expect(status[0]?.body).toEqual({ isActive: false });
     });
 
@@ -211,10 +220,13 @@ describe("UserEditorPage — an existing account", () => {
         const page = renderExisting(makeUserDetails({ isActive: false }));
 
         expect(await screen.findByText("Заблоковано")).toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Розблокувати" }));
+        const unblock = screen.getByRole("button", { name: "Розблокувати" });
+        const reset = screen.getByRole("button", { name: "Скинути пароль" });
+        expect(unblock.compareDocumentPosition(reset)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        await page.user.click(unblock);
         await answerConfirm(page.user, "Розблокувати");
 
-        await findToast("Обліковий запис розблоковано.");
+        await findToast("Обліковий запис розблоковано");
         expect(status[0]?.body).toEqual({ isActive: true });
     });
 
@@ -226,7 +238,7 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Надіслати запрошення ще раз" }));
 
-        await findToast("Запрошення надіслано на maria@odc.local.");
+        await findToast("Запрошення надіслано на maria@odc.local");
         expect(invitation).toHaveLength(1);
     });
 
@@ -251,11 +263,11 @@ describe("UserEditorPage — an existing account", () => {
 
         await page.user.click(screen.getByRole("button", { name: "Скинути автентифікатор" }));
         await answerConfirm(page.user, "Скинути автентифікатор");
-        await findToast("Автентифікатор скинуто.");
+        await findToast("Автентифікатор скинуто");
 
         await page.user.click(screen.getByRole("button", { name: "Завершити всі сесії" }));
         await answerConfirm(page.user, "Завершити всі сесії");
-        await findToast("Сесії завершено.");
+        await findToast("Сесії завершено");
 
         expect([reset.length, authenticator.length, sessions.length]).toEqual([1, 1, 1]);
     });
@@ -300,7 +312,7 @@ describe("UserEditorPage — an existing account", () => {
     it("tells who enters the taxpayer number when the viewer cannot change the whole account", async () => {
         renderExisting(makeUserDetails({ hasTaxNumber: false, canEditAccount: false, canManageSecurity: false }));
 
-        expect(await screen.findByText(/Внести номер може адміністратор, який керує всіма організаціями користувача/)).toBeInTheDocument();
+        expect(await screen.findByText(/Внести номер може адміністратор усіх організацій/)).toBeInTheDocument();
     });
 
     it("says nothing about the taxpayer number when the account has one, even if the viewer cannot see it", async () => {
@@ -476,16 +488,32 @@ async function fillPerson(user: ReturnType<typeof renderNew>["user"]): Promise<v
 }
 
 describe("UserEditorPage — positions of a new account", () => {
-    it("starts without positions and takes them back", async () => {
+    it("starts with one position, which needs no choice of the main one, and takes it back", async () => {
         const page = renderNew();
 
-        expect(await screen.findByText("Посад не призначено")).toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        expect(await screen.findByRole("combobox", { name: "Підрозділ" })).toBeInTheDocument();
         expect(screen.queryByText("Посад не призначено")).not.toBeInTheDocument();
-        expect(screen.getByRole("radio", { name: "Основна" })).toBeChecked();
+        expect(screen.queryByRole("radio", { name: "Основна" })).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Прибрати посаду" }));
 
         expect(screen.getByText("Посад не призначено")).toBeInTheDocument();
+        expect(screen.getByText("Без посади користувач не матиме доступу до розділів кабінету.")).toBeInTheDocument();
+    });
+
+    it("passes the main position on when it is taken away", async () => {
+        const created = mockApi("post", "/api/v1/users", { id: "u-new" });
+        const page = renderNew();
+
+        await fillPerson(page.user);
+        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        expect(screen.getAllByRole("radio", { name: "Основна" })).toHaveLength(2);
+        await page.user.click(screen.getAllByRole("button", { name: "Прибрати посаду" })[0] as HTMLElement);
+        await choose(page.user, screen.getByRole("combobox", { name: "Підрозділ" }), /Кафедра права/);
+        await choose(page.user, screen.getByRole("combobox", { name: "Роль" }), "Працівник");
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
+        await findToast(/Обліковий запис створено/);
+        expect(created[0]?.body).toMatchObject({ positions: [{ unitId: ids.department, roleId: ids.role, isPrimary: true }] });
     });
 
     it("makes the first position the main one and lets another take over", async () => {
@@ -495,7 +523,6 @@ describe("UserEditorPage — positions of a new account", () => {
         await fillPerson(page.user);
         await page.user.type(screen.getByRole("textbox", { name: /По батькові/ }), "Іванович");
         await page.user.type(screen.getByRole("textbox", { name: "Телефон" }), "+380671112233");
-        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
         await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
         const [firstUnit, secondUnit] = screen.getAllByRole("combobox", { name: "Підрозділ" });
         const [firstRole, secondRole] = screen.getAllByRole("combobox", { name: "Роль" });
@@ -526,6 +553,7 @@ describe("UserEditorPage — positions of a new account", () => {
         const page = renderNew();
 
         await fillPerson(page.user);
+        await page.user.click(screen.getByRole("button", { name: "Прибрати посаду" }));
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
 
         expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
@@ -597,16 +625,52 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(await screen.findAllByText("Зараз діє")).toHaveLength(1);
     });
 
-    it("offers no changes when neither the account nor the positions may be edited", async () => {
-        renderExisting(makeUserDetails({ canEditAccount: false, canEditPositions: false, canManageSecurity: false }));
+    it("shows a card to read, not a form, when neither the account nor the positions may be edited", async () => {
+        renderExisting(
+            makeUserDetails({
+                canEditAccount: false,
+                canEditPositions: false,
+                canManageSecurity: false,
+                phoneNumber: "+380 67 111 22 33",
+                taxNumber: null,
+                hasTaxNumber: true,
+            }),
+            userWith(Permissions.usersView),
+        );
 
-        expect(await screen.findByRole("textbox", { name: /Прізвище/ })).toBeDisabled();
+        expect(await screen.findByRole("link", { name: "+380 67 111 22 33" })).toHaveAttribute("href", "tel:+380671112233");
+        expect(screen.getByRole("link", { name: "maria@odc.local" })).toHaveAttribute("href", "mailto:maria@odc.local");
+        expect(screen.getByText("Прізвище").nextElementSibling).toHaveTextContent("Коваленко");
+        expect(screen.getByText("РНОКПП").nextElementSibling).toHaveTextContent("Внесено, приховано");
+        expect(screen.getByText("Доцент")).toBeInTheDocument();
+        expect(screen.getByText("Основна")).toBeInTheDocument();
+        expect(screen.queryByText("Цю посаду змінює адміністратор організації.")).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Обліковий запис" })).toBeInTheDocument();
+        expect(screen.queryByText("Безпека облікового запису")).not.toBeInTheDocument();
+        expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Зберегти зміни" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Додати посаду" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Прибрати посаду" })).not.toBeInTheDocument();
         expect(screen.queryByText("Індивідуальні дозволи")).not.toBeInTheDocument();
         expect(screen.queryByText("Обліковий запис кількох організацій")).not.toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Підрозділ" })).toBeDisabled();
+        expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    });
+
+    it("tells a reader that no taxpayer number is entered by the badge and the card, not by an advice for others", async () => {
+        renderExisting(
+            makeUserDetails({
+                canEditAccount: false,
+                canEditPositions: false,
+                canManageSecurity: false,
+                taxNumber: null,
+                hasTaxNumber: false,
+            }),
+            userWith(Permissions.usersView),
+        );
+
+        expect(await screen.findByText("Без РНОКПП")).toBeInTheDocument();
+        expect(screen.getByText("РНОКПП").nextElementSibling).toHaveTextContent("Не внесено");
+        expect(screen.queryByText("Не може підписувати документи")).not.toBeInTheDocument();
     });
 
     it("lets an administrator of some organizations change the positions only and save", async () => {
@@ -616,7 +680,7 @@ describe("UserEditorPage — what the viewer may change", () => {
         await page.user.clear(await screen.findByRole("textbox", { name: "Назва посади" }));
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
-        await findToast("Зміни збережено.");
+        await findToast("Зміни збережено");
         expect(screen.queryByText("Індивідуальні дозволи")).not.toBeInTheDocument();
         expect(updated[0]?.body).toMatchObject({ positions: [{ unitId: ids.department, roleId: ids.role, title: null, isPrimary: true }] });
     });
@@ -629,7 +693,7 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(screen.getByText("Посад не призначено")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
-        await findToast("Зміни збережено.");
+        await findToast("Зміни збережено");
         expect(updated[0]?.body).toMatchObject({ positions: [] });
         expect(updated[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
@@ -649,6 +713,48 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(screen.getByText("—")).toBeInTheDocument();
         expect(screen.getAllByText("Основна")).toHaveLength(2);
         expect(screen.getByRole("radio", { name: "Основна" })).toBeDisabled();
+    });
+});
+
+describe("UserEditorPage — unsaved changes", () => {
+    it("asks before the typed data is lost and stays when told to", async () => {
+        const page = renderExisting();
+
+        await page.user.type(await screen.findByRole("textbox", { name: "Телефон" }), "1");
+        leaveFor(page.router, "/admin/users");
+        expect(await answerConfirm(page.user, "Скасувати")).toBe("Вийти без збереження?");
+
+        await waitFor(() => expect(screen.queryByRole("heading", { name: "Вийти без збереження?" })).not.toBeInTheDocument());
+        expect(screen.getByRole("textbox", { name: "Телефон" })).toBeInTheDocument();
+
+        leaveFor(page.router, "/admin/users");
+        await answerConfirm(page.user, "Вийти без збереження");
+
+        expect(await navigatedTo()).toBe("/admin/users");
+    });
+
+    it("asks about a changed position too, and nothing once it is saved", async () => {
+        mockApi("put", "/api/v1/users/{id}");
+        const page = renderExisting();
+
+        await page.user.type(await screen.findByRole("textbox", { name: "Назва посади" }), " кафедри");
+        leaveFor(page.router, "/admin/users");
+        expect(await answerConfirm(page.user, "Скасувати")).toBe("Вийти без збереження?");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        await findToast("Зміни збережено");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Зберегти зміни" })).toBeEnabled());
+        leaveFor(page.router, "/admin/users");
+
+        expect(await navigatedTo()).toBe("/admin/users");
+    });
+
+    it("asks nothing when nothing was changed", async () => {
+        const page = renderNew();
+
+        await screen.findByRole("textbox", { name: /Прізвище/ });
+        leaveFor(page.router, "/admin/users");
+
+        expect(await navigatedTo()).toBe("/admin/users");
     });
 });
 

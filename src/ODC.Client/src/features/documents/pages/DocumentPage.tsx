@@ -8,9 +8,11 @@ import {
     ArrowLeft,
     BadgeCheck,
     Ban,
+    Check,
     Download,
     FileText,
     FileX,
+    Hourglass,
     Pencil,
     Send,
     ShieldAlert,
@@ -18,14 +20,16 @@ import {
     Trash2,
     Undo2,
     Users,
+    X,
+    type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentDetailsDto, DocumentSignerItemDto } from "@/shared/api/schema";
+import type { DocumentDetailsDto, DocumentSignerItemDto, SignerStatus } from "@/shared/api/schema";
 import {
     annulmentReasonNames,
     documentKindNames,
@@ -37,7 +41,7 @@ import {
 } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
-import { useCurrentUser } from "@/shared/session/session";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
@@ -48,6 +52,7 @@ import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
@@ -57,7 +62,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { toast } from "@/shared/ui/Toast";
-import { documentKeys, documentQuery, documentsApi } from "@/features/documents/api/documentsApi";
+import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import styles from "./documents.module.css";
 
@@ -69,6 +74,12 @@ import styles from "./documents.module.css";
 function fileKind(fileName: string): string {
     return fileName.slice(fileName.lastIndexOf(".") + 1).toUpperCase();
 }
+
+/** The marks of the signers of a parallel route, whose numbers would show an order that does not exist. */
+const signerIcons: Record<SignerStatus, LucideIcon> = { Pending: Hourglass, Signed: Check, Rejected: X };
+
+/** A change of the document that is under way: its button is busy and the others wait. */
+type RunningAction = "submit" | "withdraw" | "archive" | "restore" | "delete";
 
 /**
  * A document: its file and signed versions, details, signatures and the signing route, with the actions the user may
@@ -97,7 +108,7 @@ export function DocumentPage() {
                             text={t`Документ не існує або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/documents" icon={ArrowLeft}>
-                                {t`До реєстру`}
+                                {t`До документів`}
                             </ButtonLink>
                         </EmptyState>
                     </Card>
@@ -122,49 +133,103 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const [signing, setSigning] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
     const [signingRound, setSigningRound] = useState(0);
+    // The signature was stored: the window stays with the wizard's result until the person closes it.
+    const [signed, setSigned] = useState(false);
     const [rejecting, setRejecting] = useState(false);
+    const [running, setRunning] = useState<RunningAction | null>(null);
+    // The same at once: a second click may come before the buttons are drawn as disabled.
+    const underWay = useRef(false);
     const actions = document.actions;
     const number = document.registrationNumber;
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
+    const parallel = document.signingMode === "Parallel";
+    const rejected = document.status === "Rejected";
+    const refusal = document.signers.find((signer) => signer.status === "Rejected");
+    const signedCount = document.signers.filter((signer) => signer.status === "Signed").length;
+    const signersCount = document.signers.length;
 
     /**
-     * Runs a change after a confirmation, then reloads the document.
-     * @param question The question.
-     * @param change The call.
-     * @param done The notification.
-     * @param text What the change means, under the question.
+     * Runs a change unless one is under way, and reports its failure.
+     * @param action The change.
+     * @param work What it does.
      */
-    async function change(question: string, change: () => Promise<unknown>, done: string, text?: string): Promise<void> {
-        if (!(await confirm({ title: question, text }))) {
+    async function run(action: RunningAction, work: () => Promise<void>): Promise<void> {
+        if (underWay.current) {
             return;
         }
 
+        underWay.current = true;
+        setRunning(action);
         try {
-            await change();
-            await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-            toast(done);
+            await work();
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
+        } finally {
+            underWay.current = false;
+            setRunning(null);
         }
     }
 
     /**
-     * Deletes the document after a confirmation.
+     * Changes the state of the document, then reads it again.
+     * @param action The change.
+     * @param call The call.
+     * @param done The notification.
+     */
+    async function change(action: RunningAction, call: () => Promise<unknown>, done: string): Promise<void> {
+        await run(action, async () => {
+            await call();
+            await refreshDocuments(queryClient);
+            toast(done);
+        });
+    }
+
+    /**
+     * Takes the document back from its signers after a confirmation.
+     */
+    async function withdraw(): Promise<void> {
+        const agreed = await confirm({
+            title: t`Відкликати документ?`,
+            text: t`Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову.`,
+            confirmText: t`Відкликати`,
+        });
+        if (agreed) {
+            await change("withdraw", () => documentsApi.setStatus(document.id, "Draft"), t`Документ повернуто в чернетки`);
+        }
+    }
+
+    /**
+     * Deletes the document after a confirmation and leaves its card.
      */
     async function remove(): Promise<void> {
-        if (!(await confirm({ title: t`Видалити документ остаточно?`, confirmText: t`Видалити`, danger: true }))) {
+        const agreed = await confirm({
+            title: t`Видалити документ?`,
+            text: t`Документ і його файл буде видалено. Відновити їх не можна.`,
+            confirmText: t`Видалити`,
+            danger: true,
+        });
+        if (!agreed) {
             return;
         }
 
-        try {
+        await run("delete", async () => {
             await documentsApi.remove(document.id);
             queryClient.removeQueries({ queryKey: documentKeys.details(document.id) });
-            await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+            await refreshDocuments(queryClient);
             toast(t`Документ видалено`);
             const registry = viewTarget(`/documents?scope=${document.author.id === user.id ? "Authored" : "Accessible"}`);
             await navigate(registry.to, { replace: true, state: registry.state });
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
+        });
+    }
+
+    /**
+     * Closes the signing window. After a signature the next opening starts with a fresh wizard.
+     */
+    function closeSigning(): void {
+        setSigning(false);
+        if (signed) {
+            setSigned(false);
+            setSigningRound((value) => value + 1);
         }
     }
 
@@ -176,8 +241,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const isTurnOf = (signer: DocumentSignerItemDto): boolean =>
         document.status === "InSigning" &&
         signer.status === "Pending" &&
-        (document.signingMode === "Parallel" ||
-            !document.signers.some((other) => other.status === "Pending" && other.order < signer.order));
+        (parallel || !document.signers.some((other) => other.status === "Pending" && other.order < signer.order));
 
     /**
      * The state of a signer on the timeline.
@@ -215,26 +279,30 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 actions={
                     <>
                         {actions.canSign && (
-                            <Button icon={Signature} onClick={() => setSigning(true)}>
+                            <Button icon={Signature} disabled={running !== null} onClick={() => setSigning(true)}>
                                 {t`Підписати`}
                             </Button>
                         )}
                         {actions.canReject && (
-                            <Button variant="secondary" icon={Ban} onClick={() => setRejecting(true)}>
+                            <Button variant="secondary" icon={Ban} disabled={running !== null} onClick={() => setRejecting(true)}>
                                 {t`Відмовити`}
                             </Button>
                         )}
+                        {/* A refused document is corrected first: sending the same file again is the second choice. */}
                         {actions.canEdit && (
-                            <ButtonLink to={`/documents/${document.id}/edit`} variant="secondary" icon={Pencil}>
+                            <ButtonLink to={`/documents/${document.id}/edit`} variant={rejected ? "primary" : "secondary"} icon={Pencil}>
                                 {t`Редагувати`}
                             </ButtonLink>
                         )}
                         {actions.canSubmit && (
                             <Button
+                                variant={rejected ? "secondary" : "primary"}
                                 icon={Send}
+                                busy={running === "submit"}
+                                disabled={running !== null}
                                 onClick={() =>
                                     void change(
-                                        t`Надіслати документ на підпис?`,
+                                        "submit",
                                         () => documentsApi.setStatus(document.id, "InSigning"),
                                         t`Документ надіслано на підпис`,
                                     )
@@ -247,13 +315,9 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             <Button
                                 variant="secondary"
                                 icon={Undo2}
-                                onClick={() =>
-                                    void change(
-                                        t`Відкликати документ у чернетки?`,
-                                        () => documentsApi.setStatus(document.id, "Draft"),
-                                        t`Документ повернуто в чернетки`,
-                                    )
-                                }
+                                busy={running === "withdraw"}
+                                disabled={running !== null}
+                                onClick={() => void withdraw()}
                             >
                                 {t`Відкликати`}
                             </Button>
@@ -262,36 +326,40 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             <Button
                                 variant="secondary"
                                 icon={Archive}
+                                busy={running === "archive"}
+                                disabled={running !== null}
                                 onClick={() =>
                                     void change(
-                                        t`Перемістити документ в архів?`,
+                                        "archive",
                                         () => documentsApi.setStatus(document.id, "Archived"),
-                                        t`Документ переміщено в архів`,
-                                        t`Він залишиться лише у вкладці «Архів». Повернути його можна будь-коли.`,
+                                        t`Документ переміщено в архів. Він на вкладці «Архів».`,
                                     )
                                 }
                             >
-                                {t`В архів`}
+                                {t`Перемістити в архів`}
                             </Button>
                         )}
                         {actions.canRestore && (
                             <Button
                                 variant="secondary"
                                 icon={ArchiveRestore}
+                                busy={running === "restore"}
+                                disabled={running !== null}
                                 onClick={() =>
-                                    void change(
-                                        t`Повернути документ з архіву?`,
-                                        () => documentsApi.restore(document.id),
-                                        t`Документ повернуто з архіву`,
-                                        formerStatus && t`Документ знову матиме статус «${formerStatus}».`,
-                                    )
+                                    void change("restore", () => documentsApi.restore(document.id), t`Документ повернуто з архіву`)
                                 }
                             >
                                 {t`Повернути з архіву`}
                             </Button>
                         )}
                         {actions.canDelete && (
-                            <Button variant="ghost" iconOnly icon={Trash2} onClick={() => void remove()}>
+                            <Button
+                                variant="dangerQuiet"
+                                icon={Trash2}
+                                busy={running === "delete"}
+                                disabled={running !== null}
+                                onClick={() => void remove()}
+                            >
                                 {t`Видалити`}
                             </Button>
                         )}
@@ -301,11 +369,10 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 <div className={layout.cluster}>
                     <DocumentStatusBadge status={document.status} />
                     <Badge>{t(documentKindNames[document.kind])}</Badge>
-                    <Badge tone="dashed">{t`№ ${number}`}</Badge>
                 </div>
             </PageHeader>
 
-            <div className={layout.split}>
+            <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
                     {actions.canSign && (
                         <Alert tone="inverse" icon={Signature} title={t`Документ очікує Вашого підпису`}>
@@ -313,9 +380,16 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Alert>
                     )}
 
-                    {document.status === "Rejected" && actions.canEdit && (
-                        <Alert tone="outline" icon={Ban} title={t`Документ відхилено`}>
-                            {t`Причину вказано в маршруті підписання. Щоб виправити файл, реквізити чи маршрут, натисніть «Редагувати». Щоб надіслати документ без змін, натисніть «Надіслати на підпис». Хто вже підписав поточний файл, не підписуватиме його знову.`}
+                    {rejected && (
+                        <Alert tone="danger" icon={Ban} title={t`Документ відхилено`}>
+                            {refusal && (
+                                <p className={styles.refusal}>
+                                    {refusal.comment ? `${refusal.fullName}: ${refusal.comment}` : refusal.fullName}
+                                </p>
+                            )}
+                            {actions.canEdit && (
+                                <p>{t`Виправте документ або надішліть його без змін. Хто вже підписав цей файл, не підписуватиме знову.`}</p>
+                            )}
                         </Alert>
                     )}
 
@@ -340,9 +414,6 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 {t`Завантажити`}
                             </ButtonLink>
                         </div>
-                        <p className={styles.hash}>
-                            SHA-256: <span className={layout.mono}>{document.file.sha256}</span>
-                        </p>
                         {document.combinedSignatureId ? (
                             <div className={[styles.file, styles.signed].join(" ")}>
                                 <span className={styles.fileIcon}>
@@ -371,77 +442,132 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             )
                         )}
                     </Card>
+                </div>
 
+                <div className={styles.cardRoute}>
+                    <Card
+                        title={t`Маршрут підписання`}
+                        subtitle={
+                            document.status === "Draft" || signersCount === 0
+                                ? t(signingModeNames[document.signingMode])
+                                : `${t(signingModeNames[document.signingMode])} · ${t`підписали ${signedCount} з ${signersCount}`}`
+                        }
+                    >
+                        {signersCount === 0 ? (
+                            <EmptyState
+                                icon={Users}
+                                title={t`Підписантів не додано`}
+                                text={actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його на підпис.` : undefined}
+                            />
+                        ) : (
+                            <Timeline unordered={parallel}>
+                                {document.signers.map((signer) => (
+                                    <TimelineItem
+                                        key={signer.userId}
+                                        state={stateOf(signer)}
+                                        marker={parallel ? <Icon icon={signerIcons[signer.status]} size="sm" /> : signer.order}
+                                    >
+                                        <PersonName name={signer.fullName} photoId={signer.photoId} meta={signer.position ?? undefined} />
+                                        <span className={[layout.textSm, layout.muted].join(" ")}>
+                                            {statusOf(signer)}
+                                            {signer.decidedAt && ` · ${formatDateTime(signer.decidedAt)}`}
+                                        </span>
+                                        {/* While the document is rejected, the reason stands at the top of the card. */}
+                                        {signer.comment && !rejected && (
+                                            <Alert tone="outline" icon={Ban}>
+                                                {signer.comment}
+                                            </Alert>
+                                        )}
+                                    </TimelineItem>
+                                ))}
+                            </Timeline>
+                        )}
+                    </Card>
+                </div>
+
+                <div className={[layout.stackLg, layout.stagger].join(" ")}>
                     <Card title={t`Відомості`}>
                         <DescriptionList
                             items={[
                                 [t`Реєстраційний номер`, number],
-                                [t`Вид`, t(documentKindNames[document.kind])],
                                 [
                                     t`Підрозділ`,
-                                    <Link key="unit" className={layout.link} to={`/structure/${document.unit.id}`}>
-                                        {document.unit.name}
-                                    </Link>,
+                                    hasPermission(user, Permissions.structureView) ? (
+                                        <Link key="unit" className={layout.link} to={`/structure/${document.unit.id}`}>
+                                            {document.unit.name}
+                                        </Link>
+                                    ) : (
+                                        document.unit.name
+                                    ),
                                 ],
                                 [t`Автор`, <PersonName key="author" name={document.author.fullName} photoId={document.author.photoId} />],
-                                [t`Порядок підписання`, t(signingModeNames[document.signingMode])],
-                                [
-                                    t`Підпис`,
-                                    document.signature.format === "CAdES"
-                                        ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
-                                        : signatureName(document.signature.format, document.signature.level),
-                                ],
                                 [t`Створено`, formatDateTime(document.createdAt)],
-                                [t`Надіслано на підпис`, formatDateTime(document.submittedAt)],
-                                [document.status === "Rejected" ? t`Відхилено` : t`Завершено`, formatDateTime(document.completedAt)],
+                                [t`Надіслано на підпис`, document.submittedAt && formatDateTime(document.submittedAt)],
+                                [rejected ? t`Відхилено` : t`Завершено`, document.completedAt && formatDateTime(document.completedAt)],
                                 [t`Статус до архіву`, formerStatus],
                             ]}
                         />
                         {document.description && <p className={styles.description}>{document.description}</p>}
+                        <Disclosure title={t`Технічні відомості`}>
+                            <DescriptionList
+                                items={[
+                                    [
+                                        t`Підпис`,
+                                        document.signature.format === "CAdES"
+                                            ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
+                                            : signatureName(document.signature.format, document.signature.level),
+                                    ],
+                                    [
+                                        "SHA-256",
+                                        <span key="hash" className={[layout.mono, styles.hash].join(" ")}>
+                                            {document.file.sha256}
+                                        </span>,
+                                    ],
+                                ]}
+                            />
+                        </Disclosure>
                     </Card>
 
-                    <Card title={t`Підписи`} subtitle={t`Електронні підписи, накладені на документ`}>
-                        {document.signatures.length === 0 ? (
-                            <EmptyState icon={Signature} title={t`Підписів ще немає`} />
-                        ) : (
-                            <>
-                                <ul className={styles.route}>
-                                    {document.signatures.map((signature) => (
-                                        <li key={signature.id} className={styles.file}>
-                                            <span className={styles.signatureIcon}>
-                                                <Icon icon={signature.check === "Server" ? BadgeCheck : ShieldAlert} />
+                    {document.signatures.length > 0 && (
+                        <Card title={t`Підписи`} subtitle={t`Електронні підписи, накладені на документ`}>
+                            <ul className={styles.route}>
+                                {document.signatures.map((signature) => (
+                                    <li key={signature.id} className={styles.file}>
+                                        <span className={styles.signatureIcon}>
+                                            <Icon icon={signature.check === "Server" ? BadgeCheck : ShieldAlert} />
+                                        </span>
+                                        <span className={styles.fileText}>
+                                            <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
+                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                {signatureName(signature.format, signature.level)} ·{" "}
+                                                {t(packagingNames[signature.packaging])} · {formatDateTime(signature.signedAt)}
                                             </span>
-                                            <span className={styles.fileText}>
-                                                <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
-                                                <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                    {signatureName(signature.format, signature.level)} ·{" "}
-                                                    {t(packagingNames[signature.packaging])} · {formatDateTime(signature.signedAt)}
-                                                </span>
-                                                <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                    {signature.certificate.issuerName} · {t`сертифікат №`}{" "}
-                                                    <span className={layout.mono}>{signature.certificate.serialNumber}</span>
-                                                    {signature.certificate.subjectTaxId && ` · ${signature.certificate.subjectTaxId}`}
-                                                </span>
-                                                <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                    {t(signatureCheckNames[signature.check])}
-                                                </span>
+                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                {signature.certificate.issuerName} · {t`сертифікат №`}{" "}
+                                                <span className={layout.mono}>{signature.certificate.serialNumber}</span>
+                                                {signature.certificate.subjectTaxId && ` · ${signature.certificate.subjectTaxId}`}
                                             </span>
-                                            <ButtonLink
-                                                href={apiUrl(`/api/v1/documents/${document.id}/signatures/${signature.id}/file`)}
-                                                download=""
-                                                variant="secondary"
-                                                size="sm"
-                                                icon={Download}
-                                            >
-                                                {document.combinedSignatureId
-                                                    ? t`Версія після цього підпису`
-                                                    : signature.format === "PAdES"
-                                                      ? t`Підписаний PDF`
-                                                      : t`Файл підпису`}
-                                            </ButtonLink>
-                                        </li>
-                                    ))}
-                                </ul>
+                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                {t(signatureCheckNames[signature.check])}
+                                            </span>
+                                        </span>
+                                        <ButtonLink
+                                            href={apiUrl(`/api/v1/documents/${document.id}/signatures/${signature.id}/file`)}
+                                            download=""
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={Download}
+                                        >
+                                            {document.combinedSignatureId
+                                                ? t`Версія після цього підпису`
+                                                : signature.format === "PAdES"
+                                                  ? t`Підписаний PDF`
+                                                  : t`Файл підпису`}
+                                        </ButtonLink>
+                                    </li>
+                                ))}
+                            </ul>
+                            {hasPermission(user, Permissions.signingUse) && (
                                 <p className={[layout.textXs, layout.muted].join(" ")}>
                                     <Trans>
                                         Перевірити будь-який підпис можна на сторінці{" "}
@@ -451,9 +577,9 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                         .
                                     </Trans>
                                 </p>
-                            </>
-                        )}
-                    </Card>
+                            )}
+                        </Card>
+                    )}
                     {document.annulledSignatures.length > 0 && (
                         <Card
                             title={t`Анульовані підписи`}
@@ -499,43 +625,27 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Card>
                     )}
                 </div>
-
-                <Card title={t`Маршрут підписання`} subtitle={t(signingModeNames[document.signingMode])}>
-                    {document.signers.length === 0 ? (
-                        <EmptyState
-                            icon={Users}
-                            title={t`Підписантів не додано`}
-                            text={actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його на підпис.` : undefined}
-                        />
-                    ) : (
-                        <Timeline>
-                            {document.signers.map((signer) => (
-                                <TimelineItem key={signer.userId} state={stateOf(signer)} marker={signer.order}>
-                                    <PersonName name={signer.fullName} photoId={signer.photoId} meta={signer.position ?? undefined} />
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {statusOf(signer)}
-                                        {signer.decidedAt && ` · ${formatDateTime(signer.decidedAt)}`}
-                                    </span>
-                                    {signer.comment && (
-                                        <Alert tone="danger" icon={Ban}>
-                                            {signer.comment}
-                                        </Alert>
-                                    )}
-                                </TimelineItem>
-                            ))}
-                        </Timeline>
-                    )}
-                </Card>
             </div>
 
-            {actions.canSign && (
+            {/* The window outlives the right to sign, which the signature ends: its result stays until it is closed. */}
+            {(actions.canSign || signing) && (
                 <Dialog
                     open={signing}
                     wide
                     locked={signingBusy}
-                    onClose={() => setSigning(false)}
+                    onClose={closeSigning}
                     title={t`Підписання документа`}
                     description={`${t`№ ${number}`} · ${document.file.fileName}`}
+                    actions={
+                        signed && (
+                            <>
+                                <ButtonLink to="/documents?scope=AwaitingMe" variant="secondary">
+                                    {t`До документів на підпис`}
+                                </ButtonLink>
+                                <Button onClick={closeSigning}>{t`Готово`}</Button>
+                            </>
+                        )
+                    }
                 >
                     <SigningWizard
                         key={signingRound}
@@ -549,12 +659,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             sha256: document.file.sha256,
                         }}
                         onSigned={() => {
-                            toast(t`Документ підписано`);
-                            void queryClient.invalidateQueries({ queryKey: documentKeys.all });
-                            setTimeout(() => {
-                                setSigning(false);
-                                setSigningRound((value) => value + 1);
-                            }, 1400);
+                            setSigned(true);
+                            void refreshDocuments(queryClient);
                         }}
                     />
                 </Dialog>
@@ -567,8 +673,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     onClose={() => setRejecting(false)}
                     onRejected={async () => {
                         setRejecting(false);
-                        await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-                        toast(t`Відмову зафіксовано`);
+                        await refreshDocuments(queryClient);
+                        toast(t`Документ відхилено`);
                     }}
                 />
             )}
@@ -620,7 +726,7 @@ function RejectDialog({ open, documentId, onClose, onRejected }: RejectDialogPro
         <Dialog
             open={open}
             onClose={onClose}
-            title={t`Відмова в підписанні`}
+            title={t`Відмовити в підписанні?`}
             description={t`Автор побачить причину й зможе виправити документ.`}
         >
             <form className={layout.stack} noValidate onSubmit={handleSubmit(reject)}>

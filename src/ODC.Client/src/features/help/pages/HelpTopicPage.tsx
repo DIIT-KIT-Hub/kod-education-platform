@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowRight, ChevronRight, LifeBuoy, SearchX } from "lucide-react";
 import { createElement, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
@@ -35,18 +36,21 @@ interface Heading {
 }
 
 /**
- * Runs once the page content is in place: gives the subheadings their anchors, reports them and scrolls to the
- * anchor of the address (a search result or a link to a section).
- * @param props The content element, the page and where to report its headings (a state setter, so it never changes).
+ * Runs once the page content is in place: gives the subheadings their anchors, reports them and, once the page shows
+ * them, scrolls to the anchor of the address (a search result or a link to a section).
+ * @param props The content element, the page, whether its headings are shown and where to report them (a state setter, so
+ * it never changes).
  * @returns Nothing visible.
  */
 function ContentReady({
     container,
     page,
+    reported,
     onHeadings,
 }: {
     readonly container: RefObject<HTMLDivElement | null>;
     readonly page: string;
+    readonly reported: boolean;
     readonly onHeadings: (headings: { readonly page: string; readonly items: Heading[] }) => void;
 }) {
     const location = useLocation();
@@ -71,6 +75,13 @@ function ContentReady({
             return { id, text: heading.textContent };
         });
         onHeadings({ page, items: headings });
+    }, [container, page, onHeadings]);
+
+    // After the headings are shown: "On this page" above the text of a narrow window moves everything under it.
+    useEffect(() => {
+        if (!reported) {
+            return;
+        }
 
         const target = decodeURIComponent(location.hash.slice(1));
         if (target) {
@@ -78,13 +89,40 @@ function ContentReady({
         } else {
             window.scrollTo({ top: 0 });
         }
-    }, [container, page, onHeadings, location.hash, location.pathname]);
+    }, [reported, location.hash, location.pathname]);
 
     return null;
 }
 
 /**
- * "On this page": the subheadings of the page, the one being read marked.
+ * "On this page" of a window without room for a column beside the text: the subheadings in a folding panel above it. A
+ * page of one or two is short enough without it.
+ * @param props The headings.
+ * @returns The panel, or nothing for a short page.
+ */
+function FoldedContents({ headings }: { readonly headings: readonly Heading[] }) {
+    const { t } = useLingui();
+    if (headings.length <= 2) {
+        return null;
+    }
+
+    return (
+        <div className={styles.folded}>
+            <Disclosure title={t`На цій сторінці`} count={headings.length}>
+                <ul className={styles.contents}>
+                    {headings.map((heading) => (
+                        <li key={heading.id}>
+                            <a href={`#${heading.id}`}>{heading.text}</a>
+                        </li>
+                    ))}
+                </ul>
+            </Disclosure>
+        </div>
+    );
+}
+
+/**
+ * "On this page" beside the text on wide screens: the subheadings of the page, the one being read marked.
  * @param props The headings.
  * @returns The list, or nothing for a page without subheadings.
  */
@@ -123,7 +161,7 @@ function OnThisPage({ headings }: { readonly headings: readonly Heading[] }) {
     return (
         <nav className={styles.toc} aria-label={t`На цій сторінці`}>
             <p className={styles.tocTitle}>{t`На цій сторінці`}</p>
-            <ul>
+            <ul className={styles.contents}>
                 {headings.map((heading) => (
                     <li key={heading.id}>
                         <a href={`#${heading.id}`} aria-current={heading.id === current ? "location" : undefined}>
@@ -188,7 +226,8 @@ export function HelpTopicPage() {
     const { chapter, topic } = entry;
     const { previous, next } = neighboursOf(topicId);
     const permissions = requiredPermissions(entry);
-    const pageHeadings = headings.page === `${language}/${topicId}` ? headings.items : [];
+    const reported = headings.page === `${language}/${topicId}`;
+    const pageHeadings = reported ? headings.items : [];
 
     return (
         <div className={styles.layout}>
@@ -203,11 +242,12 @@ export function HelpTopicPage() {
                     <h1 className={styles.title}>{t(topic.title)}</h1>
                     <Access permissions={permissions} />
                 </header>
+                <FoldedContents key={topicId} headings={pageHeadings} />
 
                 <div ref={content} className={manual.prose}>
                     <Suspense fallback={<SkeletonText lines={8} />}>
                         <PageContent language={language} id={topicId} />
-                        <ContentReady container={content} page={`${language}/${topicId}`} onHeadings={setHeadings} />
+                        <ContentReady container={content} page={`${language}/${topicId}`} reported={reported} onHeadings={setHeadings} />
                     </Suspense>
                 </div>
 

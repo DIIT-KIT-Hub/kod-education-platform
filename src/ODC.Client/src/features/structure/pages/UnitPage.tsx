@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Network, Pencil, Plus, Users } from "lucide-react";
+import { ArrowLeft, MessageCircle, Network, Pencil, Plus, Users } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { UnitDetailsDto, UnitStaffItemDto } from "@/shared/api/schema";
@@ -41,7 +41,15 @@ export function UnitPage() {
                 <PageHeader title={t`Підрозділ`} breadcrumbs={[{ text: t`Структура`, to: "/structure" }, { text: t`Підрозділ` }]} />
                 {isRefusal(unit.error) && (
                     <Card>
-                        <EmptyState icon={Network} title={t`Підрозділ не знайдено`} />
+                        <EmptyState
+                            icon={Network}
+                            title={t`Підрозділ не знайдено`}
+                            text={t`Його могли видалити або він належить іншій організації.`}
+                        >
+                            <ButtonLink to="/structure" icon={ArrowLeft}>
+                                {t`До структури`}
+                            </ButtonLink>
+                        </EmptyState>
                     </Card>
                 )}
             </>
@@ -135,6 +143,7 @@ function UnitView({ unit }: { readonly unit: UnitDetailsDto }) {
  */
 function Staff({ unitId }: { readonly unitId: string }) {
     const { t } = useLingui();
+    const user = useCurrentUser();
     const [params, setParams] = useViewParams();
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
@@ -187,25 +196,42 @@ function Staff({ unitId }: { readonly unitId: string }) {
         },
     ];
 
+    if (hasPermission(user, Permissions.chatsUse)) {
+        columns.push({
+            key: "chat",
+            title: t`Дії`,
+            actions: true,
+            render: (item) =>
+                item.userId === user.id ? null : (
+                    <ButtonLink to={`/chats?with=${item.userId}`} variant="ghost" size="sm" icon={MessageCircle}>
+                        {t`Написати`}
+                    </ButtonLink>
+                ),
+        });
+    }
+
     return (
         <>
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={search ?? ""}
-                    placeholder={t`Пошук працівника`}
-                    onSearch={(value) => {
-                        const next = new URLSearchParams(params);
-                        if (value) {
-                            next.set("search", value);
-                        } else {
-                            next.delete("search");
-                        }
+            {/* Where nobody works there is nobody to search for. */}
+            {(search !== undefined || staff.data?.totalCount !== 0) && (
+                <div className={styles.toolbar}>
+                    <SearchInput
+                        value={search ?? ""}
+                        placeholder={t`Пошук працівника`}
+                        onSearch={(value) => {
+                            const next = new URLSearchParams(params);
+                            if (value) {
+                                next.set("search", value);
+                            } else {
+                                next.delete("search");
+                            }
 
-                        next.delete("page");
-                        setParams(next, { replace: true, preventScrollReset: true });
-                    }}
-                />
-            </div>
+                            next.delete("page");
+                            setParams(next, { replace: true, preventScrollReset: true });
+                        }}
+                    />
+                </div>
+            )}
             {staff.isPending && <SkeletonTable columns={2} avatar />}
             {staff.data && (
                 <DataGrid
@@ -214,7 +240,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
                     rowKey={(item) => `${item.userId}:${item.position}:${item.isPrimary}`}
                     caption={t`Працівники підрозділу`}
                     emptyIcon={Users}
-                    emptyTitle={t`Працівників не знайдено`}
+                    emptyTitle={search === undefined ? t`У підрозділі ще немає працівників` : t`Працівників не знайдено`}
                 />
             )}
         </>

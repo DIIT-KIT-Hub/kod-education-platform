@@ -58,9 +58,9 @@ export function pageWindow(page: number, total: number): (number | null)[] {
 
 /**
  * The page links and the page size of a list; both live in the view state of the page (`page`, `pageSize`, see
- * `useViewParams`).
+ * `useViewParams`). A list that fits on the smallest page shows nothing here: there is nothing to choose.
  * @param props The props.
- * @returns The pagination.
+ * @returns The pagination, or nothing for a short list.
  */
 export function Pagination({ page, pageSize, totalCount, pageParam = "page", pageSizes = offeredSizes }: PaginationProps) {
     const { t } = useLingui();
@@ -68,7 +68,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
     const nav = useRef<HTMLElement>(null);
     const [params, setParams, link] = useViewParams();
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-    const first = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+    const first = (page - 1) * pageSize + 1;
     const last = Math.min(page * pageSize, totalCount);
 
     /**
@@ -91,6 +91,10 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
             revealTop(nav.current?.parentElement);
         }
+    }
+
+    if (totalCount <= Math.min(pageSize, ...(pageSizes ?? []))) {
+        return null;
     }
 
     const firstText = formatNumber(first);

@@ -39,11 +39,7 @@ export function RouteError() {
 
     console.error(error);
     return (
-        <EmptyState
-            icon={TriangleAlert}
-            title={t`Сталася помилка`}
-            text={t`Сторінку не вдалося завантажити. Оновіть сторінку або спробуйте пізніше.`}
-        >
+        <EmptyState icon={TriangleAlert} title={t`Не вдалося завантажити сторінку`} text={t`Оновіть її або спробуйте пізніше.`}>
             <Button icon={RotateCw} onClick={() => window.location.reload()}>
                 {t`Оновити`}
             </Button>

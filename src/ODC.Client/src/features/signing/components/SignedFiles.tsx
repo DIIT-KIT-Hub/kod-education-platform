@@ -20,7 +20,6 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
 import { SearchInput } from "@/shared/ui/SearchInput";
-import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./SignedFiles.module.css";
 
@@ -48,8 +47,9 @@ const reasons: Record<string, MessageDescriptor> = {
 
 /**
  * The files the current user signed with the signing tool and keeps in the cabinet: the space they take, a search and a
- * grid with sorting, pages, the downloads and deleting.
- * @returns The section.
+ * grid with sorting, pages, the downloads and deleting. Nothing kept, nothing shown: the first copy makes the section
+ * appear, and the signing step says where it is kept.
+ * @returns The section, or nothing.
  */
 export function SignedFiles() {
     const { t } = useLingui();
@@ -70,7 +70,7 @@ export function SignedFiles() {
     const removal = useMutation({
         mutationFn: deleteSignedFile,
         onSuccess: () => {
-            toast(t`Файл видалено.`, { tone: "success" });
+            toast(t`Файл видалено`, { tone: "success" });
             void queries.invalidateQueries({ queryKey: signedFileKeys.all });
         },
         onError: (failure) => toast(describeError(failure, t`Не вдалося видалити файл.`), { tone: "error" }),
@@ -198,9 +198,15 @@ export function SignedFiles() {
     ];
 
     const data = files.data;
-    const used = data ? formatFileSize(data.usedBytes) : "";
-    const quota = data ? formatFileSize(data.quotaBytes) : "";
-    const share = data && data.quotaBytes > 0 ? Math.min(1, data.usedBytes / data.quotaBytes) : 0;
+    // A search that found nothing still shows the section (and keeps the field in it), also while the whole list is read
+    // again after the search was cleared: the previous answer stands in for it until then.
+    if (!data || (data.files.totalCount === 0 && !search && !files.isPlaceholderData)) {
+        return null;
+    }
+
+    const used = formatFileSize(data.usedBytes);
+    const quota = formatFileSize(data.quotaBytes);
+    const share = data.quotaBytes > 0 ? Math.min(1, data.usedBytes / data.quotaBytes) : 0;
 
     return (
         <section className={styles.section} aria-labelledby="signed-files">
@@ -213,46 +219,36 @@ export function SignedFiles() {
                         {t`Копії, які Ви вирішили зберегти. Бачите їх лише Ви. Коли підете з організації, їх буде видалено.`}
                     </p>
                 </div>
-                {data && (
-                    <div className={styles.usage}>
-                        <span>{t`Використано ${used} з ${quota}`}</span>
-                        <div
-                            className={styles.meter}
-                            role="meter"
-                            aria-label={t`Місце для підписаних файлів`}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.round(share * 100)}
-                            data-full={share >= 0.9 || undefined}
-                        >
-                            <span style={{ "--_share": share.toFixed(3) } as CSSProperties} />
-                        </div>
+                <div className={styles.usage}>
+                    <span>{t`Використано ${used} з ${quota}`}</span>
+                    <div
+                        className={styles.meter}
+                        role="meter"
+                        aria-label={t`Місце для підписаних файлів`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(share * 100)}
+                        data-full={share >= 0.9 || undefined}
+                    >
+                        <span style={{ "--_share": share.toFixed(3) } as CSSProperties} />
                     </div>
-                )}
+                </div>
             </header>
 
-            {(search || (data?.files.totalCount ?? 0) > 0) && (
-                <div className={styles.toolbar}>
-                    <SearchInput value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />
-                </div>
-            )}
+            <div className={styles.toolbar}>
+                <SearchInput value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />
+            </div>
 
-            {files.isPending && <SkeletonTable rows={5} columns={4} />}
-
-            {data && (
-                <DataGrid
-                    columns={columns}
-                    result={data.files}
-                    rowKey={(file) => file.id}
-                    caption={t`Мої підписані файли`}
-                    emptyIcon={FileSignature}
-                    emptyTitle={search ? t`Нічого не знайдено` : t`Підписаних файлів ще немає`}
-                    emptyText={
-                        search ? t`Спробуйте іншу назву.` : t`Підпишіть файл і позначте «Зберегти копію в кабінеті» — він з'явиться тут.`
-                    }
-                    pageParam={pageParam}
-                />
-            )}
+            <DataGrid
+                columns={columns}
+                result={data.files}
+                rowKey={(file) => file.id}
+                caption={t`Мої підписані файли`}
+                emptyIcon={FileSignature}
+                emptyTitle={t`Нічого не знайдено`}
+                emptyText={t`Спробуйте іншу назву.`}
+                pageParam={pageParam}
+            />
 
             <Dialog
                 open={opened !== null}

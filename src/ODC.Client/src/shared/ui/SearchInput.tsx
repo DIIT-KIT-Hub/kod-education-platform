@@ -22,6 +22,9 @@ export interface SearchInputProps {
     readonly autoFocus?: boolean;
 }
 
+/** How long after the last key the text is reported, in milliseconds. */
+const pause = 350;
+
 /**
  * A rounded search field with a magnifier that reports the text after a short pause. A typed text gets a clear button
  * of the design system (the browser's own one is hidden); Escape clears it too.
@@ -47,8 +50,29 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
             return;
         }
 
-        const timer = setTimeout(() => onSearch(text.trim()), 350);
-        return () => clearTimeout(timer);
+        let timer = setTimeout(report, pause);
+
+        /**
+         * Reports the text.
+         */
+        function report(): void {
+            onSearch(text.trim());
+        }
+
+        /**
+         * Waits anew after a click: a row chosen right after typing opens its page before this field learns of it, and the
+         * search must not get in between.
+         */
+        function wait(): void {
+            clearTimeout(timer);
+            timer = setTimeout(report, pause);
+        }
+
+        document.addEventListener("click", wait, true);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener("click", wait, true);
+        };
     }, [text, value, onSearch, leaving]);
 
     /**

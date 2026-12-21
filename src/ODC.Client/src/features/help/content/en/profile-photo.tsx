@@ -21,7 +21,7 @@ export function Content() {
                     wheel so the face is inside the circle.
                 </li>
                 <li>
-                    Click <Ui>Save photo</Ui> — “Profile photo saved” appears.
+                    Click <Ui>Save photo</Ui> — “Photo saved” appears.
                 </li>
             </Steps>
             <p>

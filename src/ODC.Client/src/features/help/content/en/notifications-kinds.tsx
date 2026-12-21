@@ -23,7 +23,7 @@ export function Content() {
                 <tbody>
                     <tr>
                         <td>Reply to your comment</td>
-                        <td>Someone answered your comment on a news article; the link leads straight to the reply.</td>
+                        <td>Someone answered your comment on a post; the link leads straight to the reply.</td>
                     </tr>
                     <tr>
                         <td>Document awaits your signature</td>
@@ -44,9 +44,9 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
-                        <td>New reply in a request / Request state</td>
+                        <td>New reply in a request / Request status</td>
                         <td>
-                            An answer or a change of state in your request (see “
+                            An answer or a change of status in your request (see “
                             <Ref to="requests-follow">Replies, statuses and closing</Ref>
                             ”).
                         </td>

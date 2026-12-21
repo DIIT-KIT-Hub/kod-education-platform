@@ -2,15 +2,18 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Signature, Users } from "lucide-react";
+import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Search, Signature, Users, X } from "lucide-react";
+import { dashboardQuery } from "@/shared/api/dashboard";
+import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
-import { formatDateTime } from "@/shared/i18n/format";
+import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
-import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
-import { ButtonLink } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
@@ -32,7 +35,7 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
     Involved: msg`Тут будуть документи, до маршруту яких Вас додали.`,
     SignedByMe: msg`Тут будуть документи, які Ви підписали.`,
     Accessible: msg`Тут будуть усі документи, які Ви можете переглядати.`,
-    Archive: msg`Тут будуть документи, переміщені в архів. В інших вкладках їх немає.`,
+    Archive: msg`Тут будуть документи, переміщені в архів. На інших вкладках їх немає.`,
 };
 
 /** The states, in the order of the filter (the archived documents have a section of their own). */
@@ -72,9 +75,12 @@ export function DocumentsPage() {
     const [params, setParams] = useViewParams();
     const scope = oneOf(params.get("scope"), scopes) ?? "AwaitingMe";
     const archive = scope === "Archive";
+    // Every document waiting for a signature is on a route now, and the archived ones have the archive's state.
+    const oneStatus = archive || scope === "AwaitingMe";
+    const canCreate = hasPermission(user, Permissions.documentsCreate);
     const filters: DocumentFilters = {
         scope,
-        status: archive ? undefined : oneOf(params.get("status"), statuses),
+        status: oneStatus ? undefined : oneOf(params.get("status"), statuses),
         kind: oneOf(params.get("kind"), kinds),
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
         search: params.get("search") ?? undefined,
@@ -86,6 +92,7 @@ export function DocumentsPage() {
     const result = useQuery(documentListQuery(filters));
     const unfiltered = !filters.search && !filters.status && !filters.kind && !filters.signedThisMonth;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
+    const nothingFound = result.data?.items.length === 0;
 
     /**
      * Changes a filter and returns to the first page.
@@ -102,6 +109,13 @@ export function DocumentsPage() {
 
         next.delete("page");
         setParams(next, { replace: true });
+    }
+
+    /**
+     * Shows the whole section again: no search, no filters.
+     */
+    function reset(): void {
+        setParams(new URLSearchParams({ scope }), { replace: true });
     }
 
     /**
@@ -131,7 +145,7 @@ export function DocumentsPage() {
             render: (item) => (
                 <div className={layout.cluster}>
                     <DocumentStatusBadge status={archive ? (item.archivedFrom ?? item.status) : item.status} />
-                    {item.awaitingMe && (
+                    {item.awaitingMe && scope !== "AwaitingMe" && (
                         <Badge tone="inverse" icon={Signature}>
                             {t`Ваш підпис`}
                         </Badge>
@@ -141,26 +155,37 @@ export function DocumentsPage() {
         },
         { key: "signatures", title: t`Підписи`, nowrap: true, render: (item) => `${item.signedCount} / ${item.signersCount}` },
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
-        { key: "created", title: t`Створено`, sortKey: "created", nowrap: true, render: (item) => formatDateTime(item.createdAt) },
         {
+            key: "created",
+            title: t`Створено`,
+            sortKey: "created",
+            nowrap: true,
+            render: (item) => <span title={formatDateTime(item.createdAt)}>{formatDay(item.createdAt)}</span>,
+        },
+    ];
+
+    // The title opens a document; a button of its own has only what waits for the person.
+    if (result.data?.items.some((item) => item.awaitingMe)) {
+        columns.push({
             key: "actions",
             title: t`Дії`,
             actions: true,
-            render: (item) => (
-                <ButtonLink to={`/documents/${item.id}`} variant={item.awaitingMe ? "primary" : "ghost"} size="sm" iconEnd={ArrowRight}>
-                    {item.awaitingMe ? t`Підписати` : t`Відкрити`}
-                </ButtonLink>
-            ),
-        },
-    ];
+            render: (item) =>
+                item.awaitingMe ? (
+                    <ButtonLink to={`/documents/${item.id}`} size="sm" iconEnd={ArrowRight}>
+                        {t`Підписати`}
+                    </ButtonLink>
+                ) : null,
+        });
+    }
 
     return (
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Реєстр документів і їхні маршрути підписання.`}
+                subtitle={t`Документи, доступні Вам, і перебіг їх підписання.`}
                 actions={
-                    hasPermission(user, Permissions.documentsCreate) && (
+                    canCreate && (
                         <ButtonLink to="/documents/new" icon={FilePlus}>
                             {t`Новий документ`}
                         </ButtonLink>
@@ -189,13 +214,15 @@ export function DocumentsPage() {
                 </Tab>
             </Tabs>
 
+            {scope === "AwaitingMe" && <AwaitingElsewhere />}
+
             <div className={styles.toolbar}>
                 <SearchInput
                     value={filters.search ?? ""}
                     placeholder={t`Назва або реєстраційний номер`}
                     onSearch={(value) => filter("search", value)}
                 />
-                {!archive && (
+                {!oneStatus && (
                     <Select
                         compact
                         aria-label={t`Статус`}
@@ -229,6 +256,12 @@ export function DocumentsPage() {
                         ]}
                     />
                 )}
+                {/* An empty list offers the same itself. */}
+                {(filters.status || filters.kind || filters.signedThisMonth) && !nothingFound && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
+                )}
             </div>
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
@@ -252,11 +285,71 @@ export function DocumentsPage() {
                         unfiltered
                             ? t(emptySection[filters.scope])
                             : archive
-                              ? t`Спробуйте змінити параметри пошуку або фільтри.`
-                              : t`Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів».`
+                              ? t`Змініть пошук або фільтри.`
+                              : t`Змініть пошук або фільтри. Документ також може бути на вкладці «Архів».`
+                    }
+                    emptyAction={
+                        !unfiltered ? (
+                            <>
+                                {filters.search && scope !== "Accessible" && (
+                                    <ButtonLink
+                                        to={`/documents?${new URLSearchParams({ scope: "Accessible", search: filters.search })}`}
+                                        icon={Search}
+                                    >
+                                        {t`Шукати в усіх доступних`}
+                                    </ButtonLink>
+                                )}
+                                <Button variant="secondary" icon={X} onClick={reset}>
+                                    {t`Скинути фільтри`}
+                                </Button>
+                            </>
+                        ) : (
+                            scope === "Authored" &&
+                            canCreate && (
+                                <ButtonLink to="/documents/new" icon={FilePlus}>
+                                    {t`Новий документ`}
+                                </ButtonLink>
+                            )
+                        )
                     }
                 />
             )}
         </>
+    );
+}
+
+/**
+ * The person's other organizations where documents wait for their signature: the registry holds the documents of one
+ * organization, while the figure of the home page and the notifications count them all.
+ * @returns A line with a link per organization, or nothing.
+ */
+function AwaitingElsewhere() {
+    const { t } = useLingui();
+    const organization = useOrganization();
+    const nameOf = useOrganizationNames();
+    // Only a hint beside the list: without it the page is whole, so a failure is not reported.
+    const summary = useQuery({ ...dashboardQuery, meta: { loadErrors: "quiet" } });
+    const others = summary.data?.organizations.filter(
+        (item) => item.awaitingMyDecision > 0 && isElsewhere(item.organizationCode, organization?.code),
+    );
+
+    if (!others?.length) {
+        return null;
+    }
+
+    return (
+        <Alert tone="outline" icon={Signature} className={styles.elsewhere}>
+            {others.map((item) => {
+                const name = nameOf(item.organizationCode);
+                const count = item.awaitingMyDecision;
+                return (
+                    <p key={item.organizationId}>
+                        <a className={layout.link} href={`/o/${item.organizationCode}/documents?scope=AwaitingMe`}>
+                            {t`Ще чекають на Ваш підпис в іншій організації: ${name} (${count})`}
+                        </a>
+                    </p>
+                );
+            })}
+        </Alert>
     );
 }

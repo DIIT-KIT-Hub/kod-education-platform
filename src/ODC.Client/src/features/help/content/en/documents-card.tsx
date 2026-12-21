@@ -9,8 +9,8 @@ export function Content() {
     return (
         <>
             <p>
-                Open a document from the registry (its title or <Ui>Open</Ui>). At the top are the title, status, type and number, and on
-                the right — the action buttons available to you right now.
+                To open a document, click its title in the registry. At the top are the number, title, status and type, and on the right —
+                the action buttons available to you right now.
             </p>
             <Figure
                 src={documentsCardImage}
@@ -19,20 +19,22 @@ export function Content() {
             />
             <ul>
                 <li>
-                    <strong>Document file</strong> — the file name, size and type, the <Ui>Download</Ui> button and the{" "}
-                    <strong>SHA-256</strong> line — the file's “fingerprint”, used to verify that the file hasn't been changed.
+                    <strong>Document file</strong> — the file name, size and type, and the <Ui>Download</Ui> button. Once there are
+                    signatures that gather in one file, “Document with all signatures” appears below it with a button of its own.
                 </li>
                 <li>
-                    <strong>Details</strong> — registration number, type, unit (a link to its page), author, signing order, the “Created”,
-                    “Sent for signing” and “Completed” dates, and the description.
+                    <strong>Details</strong> — registration number, unit (a link to its page if you may view the structure), author, the
+                    “Created”, “Sent for signing” and “Completed” or “Rejected” dates, and the description. Only what already exists is
+                    shown. Unfold <Ui>Technical details</Ui> to see the signature format the author set and <strong>SHA-256</strong> — the
+                    file's “fingerprint”, used to verify that the file hasn't been changed.
                 </li>
                 <li>
-                    <strong>Signatures</strong> — all applied QES: the full name from the certificate; signature format, level and type;
-                    date; provider, certificate number, individual tax number / EDRPOU code; a download button: <Ui>Signature file</Ui>, for
-                    PAdES <Ui>Signed PDF</Ui>, and for cumulative signatures <Ui>Version after this signature</Ui>. Under each signature it
-                    says who checked it: “Checked by the server: the signature, the document and the qualified certificate”. The server
-                    accepts only signatures it verified itself; “Not verified by the server” marks only signatures that old versions of the
-                    cabinet accepted without that check. If there are no signatures yet — “No signatures yet”.
+                    <strong>Signatures</strong> (once there is at least one) — every signature applied: the full name from the certificate;
+                    signature format, level and type; date; provider, certificate number, taxpayer ID / EDRPOU code; a download button:{" "}
+                    <Ui>Signature file</Ui>, for PAdES <Ui>Signed PDF</Ui>, and for cumulative signatures{" "}
+                    <Ui>Version after this signature</Ui>. Under each signature it says who checked it: “Checked by the server: the
+                    signature, the document and the qualified certificate”. The server accepts only signatures it verified itself; “Not
+                    verified by the server” marks only signatures that old versions of the cabinet accepted without that check.
                 </li>
                 <li>
                     <strong>Annulled signatures</strong> (only when there are any) — signatures that stopped counting after the document
@@ -40,18 +42,18 @@ export function Content() {
                     buttons.
                 </li>
                 <li>
-                    <strong>Signing route</strong> — a timeline: step number, full name, position and unit, status and decision date. The
-                    reason for declining is highlighted in red.
+                    <strong>Signing route</strong> — a timeline: each signer's full name, position and unit, status and decision date. The
+                    steps are numbered only when the signers sign one after another.
                 </li>
             </ul>
             <p>
-                If it's your turn now, the hint “The document is awaiting your signature” appears at the top. The author of a draft or
-                rejected document sees the <Ui>Edit</Ui> button, and for a rejected one also the “Document rejected” hint with advice on
-                what to do next.
+                If it's your turn now, the hint “The document is awaiting your signature” appears at the top. If the document was rejected,
+                “Document rejected” is there instead: who declined and why, and for the author also advice on what to do next. The author of
+                a draft or rejected document sees the <Ui>Edit</Ui> button.
             </p>
             <p>
                 If the document doesn't exist or you don't have access to it, you'll see “Document not found” with a{" "}
-                <Ui>Back to registry</Ui> button.
+                <Ui>Back to documents</Ui> button.
             </p>
         </>
     );

@@ -9,15 +9,19 @@ export function Content() {
         <>
             <Steps>
                 <li>
-                    Choose the signing order: <Ui>Sequential</Ui> (one after another, the default) or <Ui>Parallel</Ui> (in any order).
-                </li>
-                <li>
                     In the <Ui>Find a signer</Ui> box, start typing a last name, first name or email (at least 2 characters). Up to 10
                     active employees with their primary positions appear.
                 </li>
-                <li>Click an employee — they are added to the end of the route with a sequence number.</li>
                 <li>
-                    Change the order with the <Ui>Up</Ui> and <Ui>Down</Ui> buttons, remove signers with <Ui>Remove</Ui>.
+                    Click an employee — they are added to the end of the route. Take one off with the cross button (<Ui>Remove</Ui>).
+                </li>
+                <li>
+                    With two or more signers, choose the <Ui>Signing order</Ui> under the list: <Ui>Sequential</Ui> (one after another, the
+                    default) or <Ui>Parallel</Ui> (in any order).
+                </li>
+                <li>
+                    In a sequential route the signers are numbered: change the order with the <Ui>Move up</Ui> and <Ui>Move down</Ui>{" "}
+                    buttons.
                 </li>
             </Steps>
             <ul>
@@ -33,16 +37,17 @@ export function Content() {
                 <li>A maximum of 50 signers, each person only once.</li>
                 <li>A document without signers can only be saved as a draft.</li>
             </ul>
-            <h2>Signature</h2>
+            <h2>Signature format</h2>
             <p>
-                In the <Ui>Signature</Ui> card you choose how every participant of the route signs: the format (
-                <Ui>Choose a signing format</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
-                <Ui>Signature and data in separate files (detached)</Ui> or <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E
-                the signature in the container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui>
-                (for CAdES “CAdES-X Long – Long-term with full CA data for verification” at first, for PAdES and XAdES in a container B-LT).
-                Signers do not choose the format themselves: each adds their signature to the previous signer's file, so at the end of the
-                route one file holds the document with everyone's signatures. The route does not set the <Ui>Signature algorithm</Ui>: every
-                signer chooses it when signing. What each option means — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
+                The format is already chosen to suit nearly every document. To change how every participant of the route signs, unfold{" "}
+                <Ui>Signature format for all signers</Ui> under the details: there are the format (<Ui>Choose a signing format</Ui>), the{" "}
+                <Ui>Signature type</Ui> (for CAdES <Ui>Signature and data in separate files (detached)</Ui> or{" "}
+                <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E the signature in the container, <Ui>CAdES</Ui> or{" "}
+                <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui> (for CAdES “CAdES-X Long — long-term, with full CA data for verification”
+                by default, for PAdES and XAdES in a container B-LT). Signers do not choose the format themselves: each adds their signature
+                to the previous signer's file, so at the end of the route one file holds the document with everyone's signatures. The route
+                does not set the <Ui>Signature algorithm</Ui>: every signer chooses it when signing. What each option means — see “
+                <Ref to="signing-formats">Signature formats and levels</Ref>”.
             </p>
             <ul>
                 <li>

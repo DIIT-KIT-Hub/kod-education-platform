@@ -40,7 +40,7 @@ export function Content() {
                     <tr>
                         <td>Certificate</td>
                         <td>
-                            The public part of the key: who the owner is (full name, taxpayer number, organization), who issued it and until
+                            The public part of the key: who the owner is (full name, taxpayer ID, organization), who issued it and until
                             when it is valid.
                         </td>
                     </tr>
@@ -50,7 +50,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>Registration number</td>
-                        <td>A unique number the system assigns to a document.</td>
+                        <td>A unique number the cabinet assigns to a document.</td>
                     </tr>
                     <tr>
                         <td>SHA-256</td>

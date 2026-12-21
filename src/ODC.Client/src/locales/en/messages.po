@@ -62,6 +62,11 @@ msgstr "{0} or {1}"
 msgid "{0} з {count}"
 msgstr "{0} of {count}"
 
+#. placeholder {0}: person.fullName
+#: src/features/chats/components/MembersDialog.tsx
+msgid "{0} не матиме доступу до чату, доки хтось із учасників не додасть цю людину знову."
+msgstr "{0} will have no access to the chat until a member adds them again."
+
 #. placeholder {0}: shortName(first.fullName)
 #: src/features/chats/components/Conversation.tsx
 msgid "{0} пише…"
@@ -157,7 +162,6 @@ msgid "2FA не налаштовано"
 msgstr "2FA not set up"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/profile/pages/ProfilePage.tsx
 msgid "2FA увімкнено"
 msgstr "2FA enabled"
 
@@ -174,46 +178,36 @@ msgid "ASiC-S. Дані та підпис зберігаються в архів
 msgstr "ASiC-S. Data and signature are stored in an archive (simple format)"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-BES – базова перевірка достовірності і цілісності даних"
-msgstr "CAdES-BES – basic verification of authenticity and integrity of the data"
+msgid "CAdES-BES — базова перевірка достовірності й цілісності даних"
+msgstr "CAdES-BES — basic verification of authenticity and integrity of the data"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-C – додається посилання на повні дані для перевірки"
-msgstr "CAdES-C – references to the full verification data are added"
+msgid "CAdES-C — додається посилання на повні дані для перевірки"
+msgstr "CAdES-C — references to the full verification data are added"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-T – додається час підписання файлу КЕП"
-msgstr "CAdES-T – the signing time of the file is added"
+msgid "CAdES-T — додається позначка часу"
+msgstr "CAdES-T — a timestamp is added"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long – Довгостроковий з повними даними для перевірки"
-msgstr "CAdES-X Long – Long-term with full data for verification"
+msgid "CAdES-X Long — довгостроковий, з повними даними для перевірки"
+msgstr "CAdES-X Long — long-term, with full data for verification"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"
-msgstr "CAdES-X Long – Long-term with full CA data for verification"
+msgid "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"
+msgstr "CAdES-X Long — long-term, with full CA data for verification"
 
 #: src/shared/signing/formats.ts
 msgid "CAdES-X Long (повні дані ЦСК)"
 msgstr "CAdES-X Long (full CA data)"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)"
+msgid "CAdES. Дані та підпис зберігаються в CMS-файлі (*.p7s)"
 msgstr "CAdES. Data and signature are stored in a CMS file (*.p7s)"
 
 #: src/features/chats/components/Composer.tsx
 msgid "Ctrl+Enter — надіслати, Enter — новий рядок"
 msgstr "Ctrl+Enter to send, Enter for a new line"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "E-mail"
-msgstr "E-mail"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "E-mail підтверджено"
-msgstr "E-mail confirmed"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "ECDSA та RSA"
@@ -238,23 +232,23 @@ msgid "№ {number}"
 msgstr "No. {number}"
 
 #: src/shared/signing/formats.ts
-msgid "PAdES-B-B – базова перевірка достовірності і цілісності даних"
-msgstr "PAdES-B-B – basic verification of authenticity and integrity of the data"
+msgid "PAdES-B-B — базова перевірка достовірності й цілісності даних"
+msgstr "PAdES-B-B — basic verification of authenticity and integrity of the data"
 
 #: src/shared/signing/formats.ts
-msgid "PAdES-B-LT – додаються повні дані для перевірки"
-msgstr "PAdES-B-LT – full verification data are added"
+msgid "PAdES-B-LT — додаються повні дані для перевірки"
+msgstr "PAdES-B-LT — full verification data are added"
 
 #: src/shared/signing/formats.ts
-msgid "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
-msgstr "PAdES-B-LTA – e-signature for long-term (archival) storage"
+msgid "PAdES-B-LTA — підпис для тривалого (архівного) зберігання"
+msgstr "PAdES-B-LTA — signature for long-term (archival) storage"
 
 #: src/shared/signing/formats.ts
-msgid "PAdES-B-T – додається час підписання файлу КЕП"
-msgstr "PAdES-B-T – the signing time of the file is added"
+msgid "PAdES-B-T — додається позначка часу"
+msgstr "PAdES-B-T — a timestamp is added"
 
 #: src/shared/signing/formats.ts
-msgid "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)"
+msgid "PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)"
 msgstr "PAdES. Data and signature are stored in a PDF file (*.pdf)"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -265,33 +259,25 @@ msgstr "PDF, DOCX, XLSX, ODT and more · up to 25 MB. Choose a PDF for PAdES."
 msgid "QR-код для автентифікатора"
 msgstr "QR code for the authenticator"
 
-#: src/shared/signing/SigningWizard.tsx
-msgid "SHA-256 файлу збігається із зареєстрованим у кабінеті."
-msgstr "The file's SHA-256 matches the one registered in the cabinet."
+#: src/shared/signing/formats.ts
+msgid "XAdES-B-B — базова перевірка достовірності й цілісності даних"
+msgstr "XAdES-B-B — basic verification of authenticity and integrity of the data"
 
 #: src/shared/signing/formats.ts
-msgid "XAdES-B-B – базова перевірка достовірності і цілісності даних"
-msgstr "XAdES-B-B – basic verification of authenticity and integrity of the data"
+msgid "XAdES-B-LT — додаються повні дані для перевірки"
+msgstr "XAdES-B-LT — full verification data are added"
 
 #: src/shared/signing/formats.ts
-msgid "XAdES-B-LT – додаються повні дані для перевірки"
-msgstr "XAdES-B-LT – full verification data are added"
+msgid "XAdES-B-LTA — підпис для тривалого (архівного) зберігання"
+msgstr "XAdES-B-LTA — signature for long-term (archival) storage"
 
 #: src/shared/signing/formats.ts
-msgid "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
-msgstr "XAdES-B-LTA – e-signature for long-term (archival) storage"
+msgid "XAdES-B-T — додається позначка часу"
+msgstr "XAdES-B-T — a timestamp is added"
 
 #: src/shared/signing/formats.ts
-msgid "XAdES-B-T – додається час підписання файлу КЕП"
-msgstr "XAdES-B-T – the signing time of the file is added"
-
-#: src/shared/signing/formats.ts
-msgid "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)"
+msgid "XAdES. Дані та підпис зберігаються в XML-файлі (*.xml)"
 msgstr "XAdES. Data and signature are stored in an XML file (*.xml)"
-
-#: src/features/auth/pages/LoginPage.tsx
-msgid "Або пароль скинуто? Підтвердьте пошту кодом і задайте новий."
-msgstr "Or was your password reset? Confirm your email with a code and set a new one."
 
 #: src/features/chats/pages/ChatsPage.tsx
 msgid "Або почніть нову розмову з колегою чи групою."
@@ -310,14 +296,14 @@ msgctxt "audit"
 msgid "Автентифікатор підключено"
 msgstr "Authenticator enrolled"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Автентифікатор скинуто"
+msgstr "Authenticator reset"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Автентифікатор скинуто"
 msgstr "Authenticator reset"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Автентифікатор скинуто."
-msgstr "Authenticator reset."
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Автентифікатор ще не прив'язано"
@@ -340,6 +326,10 @@ msgctxt "audit-field"
 msgid "Автор"
 msgstr "Author"
 
+#: src/features/news/pages/ArticlePage.tsx
+msgid "Автор новини"
+msgstr "Author of the post"
+
 #: src/shared/i18n/display.ts
 msgid "автор обрав інший формат підпису"
 msgstr "the author chose another signature format"
@@ -347,10 +337,6 @@ msgstr "the author chose another signature format"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Автор побачить причину й зможе виправити документ."
 msgstr "The author will see the reason and can fix the document."
-
-#: src/features/news/pages/ArticlePage.tsx
-msgid "Автор публікації"
-msgstr "Author of the post"
 
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Адміністратор усіх організацій"
@@ -362,21 +348,8 @@ msgstr "Administrators"
 
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/AdminPage.tsx
-#: src/features/admin/pages/AuditPage.tsx
-#: src/features/admin/pages/OrganizationPage.tsx
-#: src/features/admin/pages/OrganizationsPage.tsx
-#: src/features/admin/pages/RoleEditorPage.tsx
-#: src/features/admin/pages/RolesPage.tsx
-#: src/features/admin/pages/UnitEditorPage.tsx
-#: src/features/admin/pages/UnitsPage.tsx
-#: src/features/admin/pages/UnitTypeEditorPage.tsx
-#: src/features/admin/pages/UnitTypesPage.tsx
-#: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/admin/pages/UsersPage.tsx
-#: src/features/tickets/pages/TicketPage.tsx
-#: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/useAdminCrumbs.ts
 msgid "Адміністрування"
 msgstr "Administration"
 
@@ -397,7 +370,7 @@ msgstr "Address"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Адреса новини"
-msgstr "Article address"
+msgstr "Post address"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -409,14 +382,14 @@ msgstr "Link address"
 msgid "Адресу {0} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення не надходять зовсім."
 msgstr "The address {0} is not confirmed yet. Until you confirm it, the cabinet's emails to it leave out your name, and it gets no emails about requests."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Адресу підтверджено"
+msgstr "Address confirmed"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Адресу підтверджено"
 msgstr "Address confirmed"
-
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Адресу підтверджено."
-msgstr "The address is confirmed."
 
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
@@ -425,8 +398,8 @@ msgstr "Act"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
-msgid "Активацію заблоковано після невдалих кодів"
-msgstr "Activation locked after failed codes"
+msgid "Активацію заблоковано після неправильних кодів"
+msgstr "Activation locked after wrong codes"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Активацію призупинено до"
@@ -498,6 +471,11 @@ msgstr "Signature algorithm"
 msgid "Анонс"
 msgstr "Summary"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Анонс"
+msgstr "Summary"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс не може бути довшим за 500 символів."
 msgstr "The summary cannot be longer than 500 characters."
@@ -547,7 +525,6 @@ msgid "Аудит"
 msgstr "Audit"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-#: src/features/admin/pages/OrganizationsPage.tsx
 msgid "База даних"
 msgstr "Database"
 
@@ -568,7 +545,7 @@ msgstr "Database not up to date"
 msgid "База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (docs/ORGANIZATION-DATABASES.md)."
 msgstr "The organization's database has not been updated to the current schema, so the organization answers no requests. Restart the server or run the migrate command (docs/ORGANIZATION-DATABASES.md)."
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Бази організацій: статус, призупинення, видалення, паролі."
 msgstr "Organizations' databases: status, suspension, deletion, passwords."
 
@@ -600,21 +577,13 @@ msgstr "Without a parent unit, it becomes a separate top-level organization."
 msgid "Без нього підписати документ не можна."
 msgstr "You cannot sign a document without it."
 
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Без позначки новина лишиться чернеткою."
-msgstr "Left unticked, the article stays a draft."
-
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Без посади користувач не матиме доступу до модулів."
-msgstr "Without a position, the user won't have access to any modules."
+msgid "Без посади користувач не матиме доступу до розділів кабінету."
+msgstr "Without a position, the user won't have access to the cabinet's sections."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без РНОКПП"
 msgstr "No taxpayer ID"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Без РНОКПП людина не може підписувати: сервер звіряє його з РНОКПП у сертифікаті ключа. Один РНОКПП — один обліковий запис."
-msgstr "Without a taxpayer ID the person cannot sign: the server compares it with the one in the key's certificate. One taxpayer ID, one account."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без фото"
@@ -623,6 +592,7 @@ msgstr "No photo"
 #: src/features/profile/components/ProfileTabs.tsx
 #: src/features/profile/pages/SecurityPage.tsx
 #: src/features/signing/components/SigningSecurity.tsx
+#: src/features/signing/pages/SigningPages.tsx
 msgid "Безпека"
 msgstr "Security"
 
@@ -640,13 +610,17 @@ msgctxt "help"
 msgid "Безпека: пароль, 2FA, резервні коди"
 msgstr "Security: password, 2FA, recovery codes"
 
+#: src/shared/signing/client.ts
+msgid "Бібліотека підпису не працює. Перезавантажте сторінку."
+msgstr "The signing library is not running. Reload the page."
+
+#: src/shared/signing/client.ts
+msgid "Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення."
+msgstr "The signing library reported an unknown error. Try again; if it happens again, create a request."
+
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Бібліотека підтвердила підписи, але браузер не зміг прочитати будову файлу (він зашифрований, пошкоджений або надто складний), тож не може сказати, чи не додано щось після останнього підпису. Не вважайте підписи дійсними за цією перевіркою: для документа кабінету остаточний висновок — перевірка підпису на сервері, яку показує картка документа."
 msgstr "The library confirmed the signatures, but the browser could not read the file's structure (it is encrypted, damaged or too complex), so it cannot tell whether anything was added after the last signature. Do not take the signatures as valid from this check: for a document of the cabinet, the final word is the server's signature check shown on the document's card."
-
-#: src/shared/signing/client.ts
-msgid "Бібліотеку підпису не запущено."
-msgstr "The signing library isn't running."
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Бібліотеку підпису: перед запуском кожен її файл звіряють із перевіреною версією."
@@ -665,18 +639,13 @@ msgctxt "audit-field"
 msgid "Блокування ввімкнено"
 msgstr "Lockout enabled"
 
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Блокування після спроб входу"
-msgstr "Locked out after failed sign-ins"
-
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Браузер читає файл прямо з Вашого пристрою й нікуди його не завантажує."
 msgstr "The browser reads the file straight from your device and uploads it nowhere."
 
 #: src/features/admin/components/OrganizationActions.tsx
-msgid "Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а також членства людей у ній. Повернути їх можна лише з резервної копії оператора."
-msgstr "The organization's database, its PostgreSQL roles, files and encryption key will be deleted, together with people's memberships in it. They can only be brought back from the operator's backup."
+msgid "Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а люди втратять доступ до неї. Повернути все це можна лише з резервної копії оператора."
+msgstr "The organization's database, its PostgreSQL roles, files and encryption key will be deleted, and people will lose access to it. All of this can be brought back only from the operator's backup."
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Буде оновлено"
@@ -693,10 +662,6 @@ msgstr "The PDF's structure could not be checked"
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Було"
 msgstr "Before"
-
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "В архів"
-msgstr "Archive"
 
 #: src/shared/i18n/display.ts
 msgid "В архіві"
@@ -726,13 +691,14 @@ msgstr "Your browser"
 msgid "Ваш підпис"
 msgstr "Your signature"
 
-#: src/features/news/components/Discussion.tsx
-msgid "Ваша відповідь для {authorName}…"
-msgstr "Your reply to {authorName}…"
+#. placeholder {0}: data.signatures
+#: src/shared/signing/SigningWizard.tsx
+msgid "Ваш підпис буде додано до наявних: {0}"
+msgstr "Your signature will be added to the existing ones: {0}"
 
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Ваших дозволів недостатньо, щоб змінювати цей обліковий запис. Це може зробити адміністратор із ширшими дозволами."
-msgstr "Your permissions are not enough to change this account. An administrator with broader permissions can."
+#: src/features/news/components/Discussion.tsx
+msgid "Ваша відповідь…"
+msgstr "Your reply…"
 
 #: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/SecurityPage.tsx
@@ -821,10 +787,6 @@ msgstr "You confirmed this number by signing with your key."
 msgid "Ви: {content}"
 msgstr "You: {content}"
 
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Вид"
-msgstr "Type"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Вид"
@@ -891,19 +853,19 @@ msgid "Видалити для всіх учасників"
 msgstr "Delete for all members"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Видалити документ остаточно?"
-msgstr "Delete the document permanently?"
+msgid "Видалити документ?"
+msgstr "Delete the document?"
 
 #: src/features/profile/components/PasskeysCard.tsx
-msgid "Видалити ключ"
+msgid "Видалити ключ доступу"
 msgstr "Remove passkey"
 
 #: src/features/profile/components/PasskeysCard.tsx
-msgid "Видалити ключ «{name}»"
+msgid "Видалити ключ доступу «{name}»"
 msgstr "Remove the passkey “{name}”"
 
 #: src/features/profile/components/PasskeysCard.tsx
-msgid "Видалити ключ «{name}»?"
+msgid "Видалити ключ доступу «{name}»?"
 msgstr "Remove the passkey “{name}”?"
 
 #: src/features/news/components/Discussion.tsx
@@ -913,6 +875,10 @@ msgstr "Delete the comment?"
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити назавжди"
 msgstr "Delete permanently"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Видалити новину?"
+msgstr "Delete the post?"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити організацію назавжди?"
@@ -939,10 +905,6 @@ msgstr "Delete read"
 msgid "Видалити прочитані сповіщення?"
 msgstr "Delete the read notifications?"
 
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Видалити публікацію остаточно?"
-msgstr "Delete this post permanently?"
-
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Видалити роль"
 msgstr "Delete role"
@@ -958,6 +920,15 @@ msgstr "Delete notification"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Видалити таблицю"
 msgstr "Delete table"
+
+#. placeholder {0}: peer?.user.fullName ?? ""
+#: src/features/chats/components/MembersDialog.tsx
+msgid "Видалити також у співрозмовника: {0}"
+msgstr "Also delete for the other person: {0}"
+
+#: src/features/chats/components/MessageList.tsx
+msgid "Видалити також у співрозмовника: {peerName}"
+msgstr "Also delete for the other person: {peerName}"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Видалити тип"
@@ -998,9 +969,16 @@ msgstr "Detect automatically"
 
 #: src/app/layout/UserMenu.tsx
 #: src/features/auth/pages/PhotoPage.tsx
-#: src/features/chats/components/MembersDialog.tsx
 msgid "Вийти"
 msgstr "Sign out"
+
+#: src/shared/lib/unsavedChanges.ts
+msgid "Вийти без збереження"
+msgstr "Leave without saving"
+
+#: src/shared/lib/unsavedChanges.ts
+msgid "Вийти без збереження?"
+msgstr "Leave without saving?"
 
 #: src/app/layout/UserMenu.tsx
 msgid "Вийти з кабінету?"
@@ -1025,16 +1003,21 @@ msgstr "Sign out on other devices"
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Виконавець"
-msgstr "Handler"
+msgstr "Assignee"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Виконавець"
+msgstr "Assignee"
 
 #. placeholder {0}: message.body
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Виконавець: {0}"
-msgstr "Handler: {0}"
+msgstr "Assignee: {0}"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Виконавця знято"
-msgstr "Handler removed"
+msgstr "Assignee removed"
 
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Використайте один із резервних кодів, отриманих під час підключення автентифікатора. Кожен код діє лише один раз."
@@ -1048,10 +1031,22 @@ msgstr "{used} of {quota} used"
 msgid "Використовуйте пароль, якого немає в інших сервісах. Змініть його, якщо підозрюєте, що він став комусь відомий."
 msgstr "Use a password you use nowhere else. Change it if you suspect someone knows it."
 
+#: src/features/chats/components/MembersDialog.tsx
+msgid "Вилучити"
+msgstr "Remove"
+
 #. placeholder {0}: member.user.fullName
 #: src/features/chats/components/MembersDialog.tsx
-msgid "Вилучити {0}"
-msgstr "Remove {0}"
+msgid "Вилучити з чату: {0}"
+msgstr "Remove from the chat: {0}"
+
+#: src/features/chats/components/MembersDialog.tsx
+msgid "Вилучити учасника з чату?"
+msgstr "Remove this member from the chat?"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Виправте документ або надішліть його без змін. Хто вже підписав цей файл, не підписуватиме знову."
+msgstr "Fix the document or send it as it is. Those who already signed this file will not sign again."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Виправте його та надішліть на підпис повторно. Підписи, накладені на поточний файл, збережуться — ці підписанти не підписуватимуть знову, якщо Ви не заміните файл і не приберете їх із маршруту."
@@ -1084,10 +1079,6 @@ msgctxt "help"
 msgid "Вихід на інших пристроях"
 msgstr "Signing out on other devices"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Вище"
-msgstr "Move up"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Вищий рівень"
@@ -1098,17 +1089,12 @@ msgid "Відкликати"
 msgstr "Withdraw"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Відкликати документ у чернетки?"
-msgstr "Withdraw the document to drafts?"
+msgid "Відкликати документ?"
+msgstr "Withdraw the document?"
 
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Відкрийте застосунок-автентифікатор і введіть 6-значний код для облікового запису КОД."
 msgstr "Open your authenticator app and enter the 6-digit code for your ODC account."
-
-#: src/features/admin/pages/UsersPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Відкрити"
-msgstr "Open"
 
 #. placeholder {0}: photo.fileName
 #: src/features/chats/components/Attachments.tsx
@@ -1128,10 +1114,6 @@ msgstr "Open"
 #: src/shared/i18n/display.ts
 msgid "Відмова"
 msgstr "Declined"
-
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Відмова в підписанні"
-msgstr "Decline to sign"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -1153,12 +1135,16 @@ msgid "Відмовити"
 msgstr "Decline"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Відмову зафіксовано"
-msgstr "Decline recorded"
+msgid "Відмовити в підписанні?"
+msgstr "Decline to sign?"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Відновити"
 msgstr "Resume"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Відновити її не можна буде."
+msgstr "It cannot be restored."
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -1175,11 +1161,6 @@ msgstr "Details"
 msgid "Відомості про підписи"
 msgstr "Signature details"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Відповідальна особа"
-msgstr "Assignee"
-
 #: src/features/news/components/Discussion.tsx
 msgid "відповідей: {replyCount}"
 msgstr "replies: {replyCount}"
@@ -1195,7 +1176,7 @@ msgstr "Answers to frequently asked questions and what to do when something does
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
-msgid "Відповіді, стани та закриття"
+msgid "Відповіді, статуси та закриття"
 msgstr "Replies, statuses and closing"
 
 #: src/features/tickets/pages/TicketPage.tsx
@@ -1209,6 +1190,10 @@ msgstr "Reply to your comment"
 #: src/features/news/components/Discussion.tsx
 msgid "Відповідь на коментар"
 msgstr "Reply to the comment"
+
+#: src/features/news/components/Discussion.tsx
+msgid "відповідь на коментар: {parentName}"
+msgstr "in reply to: {parentName}"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Відповісти"
@@ -1231,10 +1216,6 @@ msgstr "None"
 msgid "Відхилено"
 msgstr "Rejected"
 
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Він залишиться лише у вкладці «Архів». Повернути його можна будь-коли."
-msgstr "It stays only on the “Archive” tab. You can restore it at any time."
-
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Вітаємо, {name}!"
 msgstr "Welcome, {name}!"
@@ -1252,7 +1233,7 @@ msgstr "Enter a summary."
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Вкажіть електронну пошту."
-msgstr "Enter your email."
+msgstr "Enter the email address."
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Вкажіть заголовок."
@@ -1294,9 +1275,21 @@ msgstr "Enter the name."
 msgid "Вкажіть новий пароль."
 msgstr "Enter a new password."
 
+#: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Вкажіть номер телефону цифрами, наприклад +380 44 123 45 67."
+msgstr "Enter the phone number in digits, for example +380 44 123 45 67."
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Вкажіть пароль."
 msgstr "Enter your password."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/auth/pages/ActivationPage.tsx
+#: src/features/auth/pages/LoginPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Вкажіть повну адресу, наприклад name@example.com."
+msgstr "Enter a full address, such as name@example.com."
 
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Вкажіть поточний пароль."
@@ -1323,6 +1316,10 @@ msgstr "Enter the subject."
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Вкажіть число."
 msgstr "Enter a number."
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Вказати іншу пошту"
+msgstr "Use a different email"
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Вказати РНОКПП"
@@ -1373,13 +1370,21 @@ msgstr "The owner signs the taxpayer ID statement with their key, and the cabine
 msgid "Власні (власник і застосунок)"
 msgstr "Its own (owner and application)"
 
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Власні кольори"
+msgstr "Custom colors"
+
+#: src/shared/lib/unsavedChanges.ts
+msgid "Внесені зміни буде втрачено."
+msgstr "Your changes will be lost."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Внесено, приховано"
 msgstr "Entered, hidden"
 
 #: src/features/auth/pages/LoginPage.tsx
-msgid "Вперше в КОД?"
-msgstr "New to ODC?"
+msgid "Вперше в КОД або пароль скинуто?"
+msgstr "New to ODC, or your password was reset?"
 
 #: src/shared/i18n/display.ts
 msgid "Вражає"
@@ -1427,6 +1432,11 @@ msgstr "Signing in with a recovery code"
 msgid "Вхід заблоковано до"
 msgstr "Sign-in locked until"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Вхід заблоковано після невдалих спроб"
+msgstr "Sign-in locked after failed attempts"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Вхід і безпека облікового запису"
@@ -1457,8 +1467,8 @@ msgid "Входи на інших пристроях завершено"
 msgstr "Sign-ins on other devices have ended"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Входили за 30 днів"
-msgstr "Signed in within 30 days"
+msgid "Входили за останні 30 днів"
+msgstr "Signed in within the last 30 days"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -1499,6 +1509,10 @@ msgstr "The finished signature"
 msgid "Готові набори кольорів"
 msgstr "Ready-made color sets"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Готово"
+msgstr "Done"
+
 #: src/features/chats/lib/display.ts
 msgid "Груповий чат"
 msgstr "Group chat"
@@ -1531,11 +1545,7 @@ msgstr "Data changed"
 msgid "Дата та час"
 msgstr "Date and time"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Двоетапну перевірку ввімкнено"
-msgstr "Two-step verification enabled"
-
+#: src/features/profile/pages/ProfilePage.tsx
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Двофакторна автентифікація"
 msgstr "Two-factor authentication"
@@ -1544,34 +1554,30 @@ msgstr "Two-factor authentication"
 msgid "Двофакторна автентифікація обов'язкова для всіх."
 msgstr "Two-factor authentication is required for everyone."
 
-#: src/features/admin/pages/UnitsPage.tsx
-msgid "Дерево"
-msgstr "Tree"
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Двофакторну автентифікацію ввімкнено"
+msgstr "Two-factor authentication enabled"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Дерево організацій і підрозділів"
 msgstr "Tree of organizations and units"
 
-#: src/features/profile/components/ColorsCard.tsx
-msgid "Деякі кольори погано видно разом, тож текст або кнопки може бути важко розгледіти. Що саме не так, написано під полями. Ви можете зберегти їх так або спершу змінити."
-msgstr "Some colors are hard to see together, so the text or the buttons may be difficult to make out. The fields say what is wrong. You can save them as they are or change them first."
-
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Дзвіночок з лічильником: відповіді на коментарі, документи на підпис, нові повідомлення й відповіді у зверненнях."
 msgstr "The bell with a counter: replies to comments, documents to sign, new messages and answers in requests."
 
-#: src/features/admin/pages/OrganizationsPage.tsx
-#: src/features/admin/pages/RolesPage.tsx
-#: src/features/admin/pages/UnitsPage.tsx
-#: src/features/admin/pages/UnitTypesPage.tsx
-#: src/features/admin/pages/UsersPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
-#: src/features/news/pages/NewsManagePage.tsx
 #: src/features/signing/components/SignedFiles.tsx
+#: src/features/structure/pages/UnitPage.tsx
 msgid "Дії"
 msgstr "Actions"
+
+#: src/features/chats/components/MessageItem.tsx
+msgid "Дії з повідомленням"
+msgstr "Message actions"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Дійсний до"
@@ -1613,17 +1619,26 @@ msgstr "Back to all comments"
 msgid "До документа"
 msgstr "Back to document"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "До документів"
+msgstr "Back to documents"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "До документів на підпис"
+msgstr "Back to documents to sign"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "До звернень"
-msgstr "To requests"
+msgstr "Back to requests"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "До керування новинами"
-msgstr "To news management"
+msgstr "Back to news management"
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/admin/pages/UsersImportPage.tsx
 msgid "До користувачів"
-msgstr "To users"
+msgstr "Back to users"
 
 #: src/features/news/pages/ArticlePage.tsx
 msgid "До новин"
@@ -1635,19 +1650,15 @@ msgstr "To the help overview"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "До організацій"
-msgstr "To organizations"
+msgstr "Back to organizations"
 
 #: src/features/chats/components/Composer.tsx
 msgid "До повідомлення можна додати не більше {maxFiles} файлів."
 msgstr "A message can have at most {maxFiles} files."
 
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "До реєстру"
-msgstr "Back to registry"
-
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "До ролей"
-msgstr "To roles"
+msgstr "Back to roles"
 
 #: src/features/auth/pages/LockoutPage.tsx
 #: src/features/auth/pages/SetupAuthenticatorPage.tsx
@@ -1655,23 +1666,24 @@ msgid "До сторінки входу"
 msgstr "Back to sign-in"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
+#: src/features/structure/pages/UnitPage.tsx
 msgid "До структури"
-msgstr "To the structure"
+msgstr "Back to the structure"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "До типів підрозділів"
-msgstr "To unit types"
+msgstr "Back to unit types"
 
 #: src/features/chats/components/Conversation.tsx
 msgid "До чатів"
 msgstr "Back to chats"
 
 #: src/features/home/pages/HomePage.tsx
-msgid "Доброго вечора,"
+msgid "Добрий вечір,"
 msgstr "Good evening,"
 
 #: src/features/home/pages/HomePage.tsx
-msgid "Доброго дня,"
+msgid "Добрий день,"
 msgstr "Good afternoon,"
 
 #: src/features/home/pages/HomePage.tsx
@@ -1717,10 +1729,6 @@ msgstr "Contract"
 msgid "Додайте його"
 msgstr "Add it"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Додайте підписантів у потрібному порядку."
-msgstr "Add signers in the required order."
-
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Додайте подробиці або дайте відповідь…"
 msgstr "Add details or reply…"
@@ -1728,6 +1736,10 @@ msgstr "Add details or reply…"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Додайте працівників на сторінці користувачів організації."
 msgstr "Add employees on the organization's users page."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Додайте тих, хто має підписати документ."
+msgstr "Add the people who must sign the document."
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
@@ -1753,12 +1765,16 @@ msgid "Додати"
 msgstr "Add"
 
 #: src/features/profile/components/PasskeysCard.tsx
-msgid "Додати ключ"
+msgid "Додати ключ доступу"
 msgstr "Add passkey"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Додати людей"
 msgstr "Add people"
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Додати підписаний файл"
+msgstr "Add the signed file"
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Додати підрозділ"
@@ -1768,14 +1784,18 @@ msgstr "Add unit"
 msgid "Додати посаду"
 msgstr "Add position"
 
-#: src/shared/signing/KeyPanel.tsx
-msgid "Додати сертифікати вручну"
-msgstr "Add certificates manually"
-
 #: src/features/chats/components/Composer.tsx
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Додати файли"
 msgstr "Attach files"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Додати ще файли"
+msgstr "Add more files"
+
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Додаткові параметри"
+msgstr "More settings"
 
 #: src/features/help/components/RoleReference.tsx
 msgid "Дозвіл"
@@ -1802,7 +1822,6 @@ msgstr "Allow comments"
 
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
-#: src/shared/signing/SigningWizard.tsx
 msgid "Документ"
 msgstr "Document"
 
@@ -1820,10 +1839,6 @@ msgstr "Document"
 msgctxt "audit"
 msgid "Документ архівовано"
 msgstr "Document archived"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Документ без підписантів можна зберегти лише як чернетку."
-msgstr "A document without signers can only be saved as a draft."
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ видалено"
@@ -1855,8 +1870,8 @@ msgid "Документ змінено"
 msgstr "Document updated"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Документ знову матиме статус «{formerStatus}»."
-msgstr "The document gets the status “{formerStatus}” back."
+msgid "Документ і його файл буде видалено. Відновити їх не можна."
+msgstr "The document and its file will be deleted. They cannot be restored."
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Документ маршруту або копія, яку Ви самі зберегли"
@@ -1890,14 +1905,13 @@ msgid "Документ очікує Вашого підпису"
 msgstr "The document is awaiting your signature"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Документ переміщено в архів"
-msgstr "Document moved to the archive"
+msgid "Документ переміщено в архів. Він на вкладці «Архів»."
+msgstr "Document archived. Find it on the “Archive” tab."
 
 #: src/features/notifications/lib/display.ts
 msgid "Документ підписали всі підписанти"
 msgstr "All signers signed the document"
 
-#: src/features/documents/pages/DocumentPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Документ підписано"
 msgstr "Document signed"
@@ -1929,11 +1943,6 @@ msgstr "Document created"
 msgid "Документ створено й надіслано на підпис"
 msgstr "Document created and sent for signing"
 
-#. placeholder {0}: data.signatures
-#: src/shared/signing/SigningWizard.tsx
-msgid "Документ уже має підписів: {0}. Ваш підпис буде додано до того самого файлу, тож у ньому будуть усі підписи."
-msgstr "The document already has {0} signature(s). Your signature will be added to the same file, so it will hold every signature."
-
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Документ: перед підписом його контрольна сума має збігтися із зареєстрованою."
 msgstr "The document: before signing, its checksum must match the registered one."
@@ -1960,9 +1969,9 @@ msgstr "Documents by status"
 msgid "Документи, де зараз Ваша черга"
 msgstr "Documents where it's your turn"
 
-#: src/features/home/pages/HomePage.tsx
-msgid "Документи, що очікують Вашого підпису, новини організації та швидкий доступ до сервісів — в одному місці."
-msgstr "Documents awaiting your signature, organization news and quick access to services — all in one place."
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Документи, доступні Вам, і перебіг їх підписання."
+msgstr "The documents available to you and how their signing is going."
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів не знайдено"
@@ -1989,10 +1998,6 @@ msgstr "Access and permissions"
 #: src/app/pages/RouteError.tsx
 msgid "Доступ обмежено"
 msgstr "Access restricted"
-
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Доступні модулі"
-msgstr "Available modules"
 
 #: src/features/help/components/Manual.tsx
 msgid "Доступно Вам"
@@ -2055,6 +2060,11 @@ msgstr "Electronic seal"
 msgid "Електронна пошта"
 msgstr "Email"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Електронна пошта"
+msgstr "Email"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Електронна пошта (логін)"
@@ -2076,6 +2086,11 @@ msgstr "Electronically sign any file in the browser and verify signatures."
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Електронні підписи, накладені на документ"
 msgstr "Electronic signatures on the document"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Електронну пошту підтверджено"
+msgstr "Email confirmed"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -2111,9 +2126,9 @@ msgstr "Bold (Ctrl+B)"
 msgid "Журнал"
 msgstr "Log"
 
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
 msgid "Журнал аудиту"
 msgstr "Audit log"
 
@@ -2288,8 +2303,8 @@ msgid "Завантажте його зараз, щоб не втратити."
 msgstr "Download it now so you do not lose it."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
-msgstr "Upload a file, fill in the details and build the signing route."
+msgid "Завантажте файл, вкажіть реквізити й додайте підписантів."
+msgstr "Upload a file, fill in the details and add signers."
 
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Завантажуємо підпис заяви…"
@@ -2388,10 +2403,6 @@ msgctxt "audit-field"
 msgid "Закріплено"
 msgstr "Pinned"
 
-#: src/features/profile/pages/SecurityPage.tsx
-msgid "Залишили вхід на чужому комп'ютері або загубили телефон? Завершіть усі входи, крім входу в цьому браузері."
-msgstr "Left yourself signed in on someone else's computer or lost your phone? End every sign-in except the one in this browser."
-
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Замінити файл"
 msgstr "Replace file"
@@ -2399,10 +2410,6 @@ msgstr "Replace file"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Remember me on this device"
-
-#: src/shared/i18n/display.ts
-msgid "Запис кореневого підрозділу"
-msgstr "Writing the root unit"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -2420,8 +2427,8 @@ msgstr "Questions and answers"
 
 #. placeholder {0}: existing.email
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Запрошення надіслано на {0}."
-msgstr "Invitation sent to {0}."
+msgid "Запрошення надіслано на {0}"
+msgstr "Invitation sent to {0}"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Зараз діє"
@@ -2438,10 +2445,6 @@ msgstr "States who the key belongs to, who issued it and until when it is valid.
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Застосувати"
 msgstr "Apply"
-
-#: src/features/admin/components/OrganizationActions.tsx
-msgid "Застосунок одразу почне користуватися новими."
-msgstr "The application starts using the new ones at once."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/auth/pages/SetupAuthenticatorPage.tsx
@@ -2469,13 +2472,16 @@ msgstr "Application"
 msgid "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
 msgstr "The taxpayer ID statement could not be shown exactly as it would be signed, so it was not signed."
 
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Заяву прочитано, підписую саме її"
+msgstr "I have read the statement and am signing exactly this text"
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/MembersDialog.tsx
 #: src/features/news/components/Discussion.tsx
-#: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Зберегти"
 msgstr "Save"
@@ -2486,6 +2492,7 @@ msgstr "Save anyway"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зберегти зміни"
 msgstr "Save changes"
 
@@ -2519,6 +2526,7 @@ msgid "Зберегти фото"
 msgstr "Save photo"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зберегти чернетку"
 msgstr "Save draft"
 
@@ -2534,6 +2542,10 @@ msgstr "Saved in “My signed files” below."
 msgid "Збережено файлів цього місяця"
 msgstr "Files saved this month"
 
+#: src/features/profile/pages/SecurityPage.tsx
+msgid "Збережіть нові коди зараз: вдруге їх не буде показано."
+msgstr "Save the new codes now: they will not be shown again."
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Збережіть резервні коди в надійному місці: вони знадобляться, якщо Ви втратите телефон. Кожен код діє один раз."
 msgstr "Keep the recovery codes in a safe place: you will need them if you lose your phone. Each code works once."
@@ -2547,12 +2559,12 @@ msgid "Збільшити зображення: {alt}"
 msgstr "Enlarge the image: {alt}"
 
 #: src/app/layout/navigation.ts
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
 msgid "Звернення"
 msgstr "Requests"
 
@@ -2600,6 +2612,7 @@ msgid "Звернення побачить служба підтримки ка�
 msgstr "The cabinet's support team will see the request. A notification will tell you about the reply."
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
+#: src/features/tickets/pages/TicketsPage.tsx
 msgid "Звернень не знайдено"
 msgstr "No requests found"
 
@@ -2610,10 +2623,6 @@ msgstr "No requests yet"
 #: src/features/help/components/Manual.tsx
 msgid "Зверніть увагу"
 msgstr "Note"
-
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Зверніться до відділу кадрів."
-msgstr "Contact the HR department."
 
 #: src/shared/i18n/display.ts
 msgid "Звичайний"
@@ -2682,18 +2691,15 @@ msgstr "Changes"
 msgid "Зміни видно одразу. Збережені кольори діють на всіх Ваших пристроях; у кожної теми вони свої."
 msgstr "You see the changes at once. Saved colors apply on all your devices; each theme has its own."
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Зміни збережено"
 msgstr "Changes saved"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зміни збережено, документ надіслано на підпис"
 msgstr "Changes saved, document sent for signing"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Зміни збережено."
-msgstr "Changes saved."
 
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Зміни посад, прав і структури та дії з документами Вашої організації."
@@ -2729,20 +2735,28 @@ msgstr "Change password"
 msgid "Змінити посади можна в адмініструванні, на сторінці «Користувачі»."
 msgstr "You can change positions in the administration, on the “Users” page."
 
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "Змінити пошту"
-msgstr "Change email"
-
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Змінити фото"
 msgstr "Change photo"
 
+#: src/features/tickets/pages/TicketsPage.tsx
+msgid "Змініть запит або статус."
+msgstr "Change the search or the status."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Змініть пошук або фільтри."
+msgstr "Change the search or the filters."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Змініть пошук або фільтри. Документ також може бути на вкладці «Архів»."
+msgstr "Change the search or the filters. The document may also be on the “Archive” tab."
+
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Змініть запит."
+msgid "Змініть пошук."
 msgstr "Change the search."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Змініть файл, реквізити або маршрут і збережіть документ або надішліть його на підпис."
+msgid "Змініть файл, реквізити чи маршрут, а тоді збережіть документ або надішліть його на підпис."
 msgstr "Change the file, details or route, then save the document or send it for signing."
 
 #: src/features/help/components/HelpLayout.tsx
@@ -2767,15 +2781,14 @@ msgctxt "audit-field"
 msgid "Значення"
 msgstr "Value"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Значок"
-msgstr "Icon"
-
 #. placeholder {0}: formatFileSize(maxFileSize)
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Знімки екрана, документи, архіви — до {maxFiles} файлів, кожен до {0}."
 msgstr "Screenshots, documents, archives — up to {maxFiles} files, {0} each at most."
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Зняти з публікації"
+msgstr "Unpublish"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -2799,6 +2812,11 @@ msgstr "Identifier"
 msgid "Іконка"
 msgstr "Icon"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Іконка"
+msgstr "Icon"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ім'я"
@@ -2806,12 +2824,12 @@ msgstr "First name"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
-msgid "Ім’я"
+msgid "Ім'я"
 msgstr "First name"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
-msgid "Ім’я для входу"
+msgid "Ім'я для входу"
 msgstr "Sign-in name"
 
 #: src/features/admin/pages/OrganizationPage.tsx
@@ -2832,8 +2850,8 @@ msgstr "Import"
 msgid "Імпорт завершено. Створено: {0}, оновлено: {1}."
 msgstr "Import finished. Created: {0}, updated: {1}."
 
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Імпорт і експорт"
 msgstr "Import and export"
 
@@ -2924,6 +2942,10 @@ msgstr "History cleared up to message"
 msgid "Історія зникне у Вас, а чат повернеться до списку з новим повідомленням."
 msgstr "The history disappears for you, and the chat comes back to your list with a new message."
 
+#: src/features/structure/pages/UnitPage.tsx
+msgid "Його могли видалити або він належить іншій організації."
+msgstr "It may have been deleted, or it belongs to another organization."
+
 #: src/shared/ui/Brand.tsx
 msgid "К"
 msgstr "C"
@@ -2931,6 +2953,10 @@ msgstr "C"
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Кабінет забуває ключ"
 msgstr "The cabinet forgets the key"
+
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Кабінет одразу почне користуватися новими паролями."
+msgstr "The cabinet starts using the new passwords at once."
 
 #: src/shared/ui/Brand.tsx
 msgid "Кабінет організаційних<0/>документів"
@@ -2948,6 +2974,10 @@ msgstr "Document page"
 #: src/shared/signing/SignatureReport.tsx
 msgid "картка підпису"
 msgstr "signature card"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "карусель"
+msgstr "carousel"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Каталог типів спільний для всіх організацій кабінету, тому змінювати його може лише адміністратор усіх організацій."
@@ -3012,13 +3042,13 @@ msgstr "Manage news"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
-msgid "Керування організаціями та підрозділами"
-msgstr "Managing organizations and units"
+msgid "Керування новинами"
+msgstr "Managing posts"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
-msgid "Керування публікаціями"
-msgstr "Managing posts"
+msgid "Керування організаціями та підрозділами"
+msgstr "Managing organizations and units"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Керувати користувачами"
@@ -3126,6 +3156,10 @@ msgctxt "help"
 msgid "Ключі та надавачі"
 msgstr "Keys and providers"
 
+#: src/features/signing/pages/SigningPages.tsx
+msgid "Ключі, формати, рівні й алгоритми підпису"
+msgstr "Keys, formats, levels and signature algorithms"
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Ключів доступу ще немає."
 msgstr "No passkeys yet."
@@ -3134,7 +3168,6 @@ msgstr "No passkeys yet."
 msgid "Кнопки цього кольору погано видно на тлі. Оберіть контрастніший."
 msgstr "Buttons of this color are hard to see on the background. Choose one with more contrast."
 
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
@@ -3219,8 +3252,8 @@ msgstr "The code has 6 digits."
 
 #. placeholder {0}: profile.email
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "Код надіслано на {0}."
-msgstr "The code was sent to {0}."
+msgid "Код надіслано на {0}"
+msgstr "Code sent to {0}"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Код неправильний."
@@ -3297,8 +3330,8 @@ msgid "Кольори"
 msgstr "Colors"
 
 #: src/features/profile/components/ColorsCard.tsx
-msgid "Кольори збережено."
-msgstr "Colors saved."
+msgid "Кольори збережено"
+msgstr "Colors saved"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -3314,6 +3347,10 @@ msgstr "Server command: {0}"
 msgctxt "audit-field"
 msgid "Коментар"
 msgstr "Comment"
+
+#: src/features/news/components/Discussion.tsx
+msgid "Коментар видалено"
+msgstr "Comment deleted"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -3356,8 +3393,8 @@ msgid "Коментарів"
 msgstr "Comments"
 
 #: src/features/news/components/Discussion.tsx
-msgid "Коментарів ще немає. Будьте першими!"
-msgstr "No comments yet. Be the first!"
+msgid "Коментарів ще немає. Напишіть перший."
+msgstr "No comments yet. Write the first one."
 
 #: src/app/layout/navigation.ts
 msgid "Комунікації"
@@ -3365,7 +3402,7 @@ msgstr "Communication"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Контакти"
-msgstr "Contacts"
+msgstr "Contact details"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Контейнер ASiC-E: документ і підписи в одному архіві з переліком файлів."
@@ -3394,12 +3431,8 @@ msgid "Контрольна сума заяви"
 msgstr "Statement checksum"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
-msgstr "The checksum of the latest signed version does not match the registered one: it was changed after signing. Signing is not allowed."
-
-#: src/shared/signing/SigningWizard.tsx
-msgid "Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено."
-msgstr "The file checksum doesn't match the registered one. Signing is not allowed."
+msgid "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
+msgstr "The file's checksum does not match the registered one, so it cannot be signed. Tell your administrator."
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Копії, які Ви вирішили зберегти. Бачите їх лише Ви. Коли підете з організації, їх буде видалено."
@@ -3424,8 +3457,8 @@ msgid "Користувач"
 msgstr "User"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях; особисті дані, електронну пошту, статус і безпеку облікового запису змінює адміністратор, що керує всіма його організаціями."
-msgstr "This user also holds positions in organizations you don't manage. You can change only their positions in your organizations; personal data, email, status and account security are managed by an administrator who manages all of their organizations."
+msgid "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях. Особисті дані, електронну пошту, статус і безпеку облікового запису змінює адміністратор усіх організацій."
+msgstr "This user also holds positions in organizations you don't manage. You can change only their positions in your organizations. Personal data, email, status and account security are changed by the administrator of all organizations."
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Користувач ще не підтвердив пошту й не задав пароль"
@@ -3449,12 +3482,12 @@ msgctxt "audit"
 msgid "Користувача створено"
 msgstr "User created"
 
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
 msgid "Користувачі"
 msgstr "Users"
 
@@ -3481,11 +3514,6 @@ msgstr "No users found"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Користувачів: {0}"
 msgstr "Users: {0}"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Короткий зміст"
-msgstr "Summary"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Короткий зміст або коментар для підписантів."
@@ -3573,7 +3601,7 @@ msgstr "No email? Check the spam folder and the address, or contact your adminis
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Лист повернуто в чергу"
-msgstr "Email retried from the queue"
+msgstr "Email returned to the queue"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Лише геш для позначки часу"
@@ -3596,10 +3624,6 @@ msgstr "Only Latin letters, digits, “-” and “_”."
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Лише малі латинські літери, цифри та «-»."
 msgstr "Only lowercase Latin letters, digits and “-”."
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Лише перегляд"
-msgstr "View only"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Лише під час підпису"
@@ -3633,6 +3657,10 @@ msgstr "People of the organization"
 msgid "Людина"
 msgstr "Person"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Має збігатися з РНОКПП у сертифікаті ключа."
+msgstr "It must match the taxpayer ID in the key's certificate."
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Малий заголовок"
 msgstr "Small heading"
@@ -3656,7 +3684,7 @@ msgctxt "help"
 msgid "Маршрут підписання"
 msgstr "Signing route"
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Масове додавання та експорт користувачів у форматах XLSX і CSV."
 msgstr "Add users in bulk and export them, in XLSX and CSV."
 
@@ -3774,13 +3802,17 @@ msgctxt "audit-field"
 msgid "Можна синхронізувати"
 msgstr "Can be synchronized"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Мої дозволи"
+msgstr "My permissions"
+
+#: src/features/home/pages/HomePage.tsx
+msgid "Мої документи на підписанні"
+msgstr "My documents being signed"
+
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Мої звернення"
 msgstr "My requests"
-
-#: src/features/home/pages/HomePage.tsx
-msgid "Мої на підписанні"
-msgstr "My documents being signed"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Мої підписані файли"
@@ -3811,9 +3843,9 @@ msgstr "On this page"
 msgid "На цьому пристрої вже є ключ доступу до Вашого облікового запису."
 msgstr "This device already has a passkey for your account."
 
-#: src/features/admin/pages/AdminPage.tsx
-msgid "Набори дозволів для посад і модулів."
-msgstr "Permission sets for positions and modules."
+#: src/shared/session/adminSections.ts
+msgid "Набори дозволів, які дають посади."
+msgstr "The permission sets that positions give."
 
 #: src/features/help/pages/HelpTopicPage.tsx
 #: src/shared/ui/PageHeader.tsx
@@ -3828,6 +3860,10 @@ msgstr "Training and development"
 msgid "Надавач"
 msgstr "Provider"
 
+#: src/shared/signing/client.ts
+msgid "Надавач відповів, що сертифікат ключа недійсний (OCSP)."
+msgstr "The provider replied that the key certificate is not valid (OCSP)."
+
 #: src/shared/signing/KeyPanel.tsx
 msgid "Надавач електронних довірчих послуг"
 msgstr "Trust service provider"
@@ -3835,6 +3871,10 @@ msgstr "Trust service provider"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Надавач засвідчує, що на цей момент підпис уже існував."
 msgstr "The provider certifies that the signature already existed at that moment."
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Надавач і сертифікати"
+msgstr "Provider and certificates"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Надавач ключа"
@@ -3857,10 +3897,6 @@ msgstr "Sent for signing"
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Надіслати"
 msgstr "Send"
-
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Надіслати документ на підпис?"
-msgstr "Send the document for signing?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Надіслати запрошення ще раз"
@@ -3975,7 +4011,7 @@ msgstr "Unit name, abbreviation or code"
 msgid "Назви рівнів структури у словнику Вашої організації: департамент, управління, відділ, сектор, філія…"
 msgstr "Names of structure levels in your organization's vocabulary: department, directorate, division, section, branch…"
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Назви рівнів структури: організація, департамент, відділ, сектор…"
 msgstr "Names of structure levels: organization, department, division, section…"
 
@@ -4000,9 +4036,9 @@ msgstr "Order"
 msgid "Налаштування"
 msgstr "Settings"
 
-#: src/features/admin/pages/RolesPage.tsx
-msgid "Налаштувати"
-msgstr "Configure"
+#: src/features/structure/pages/UnitPage.tsx
+msgid "Написати"
+msgstr "Message"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Напишіть коментар…"
@@ -4062,8 +4098,8 @@ msgid "Натисніть або перетягніть інше фото, що�
 msgstr "Click or drop another photo to replace it."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Наявні підписи зроблено в іншому форматі або іншого типу, тому продовжити їх не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову."
-msgstr "The existing signatures were made in another format or of another type, so they cannot be continued. After saving they will be annulled (they stay on the card), and all signers will sign again."
+msgid "Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову."
+msgstr "The existing signatures were made in another format or of another type, so new ones cannot be added to them. After saving they will be annulled (they stay on the card), and all signers will sign again."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Не активували обліковий запис"
@@ -4071,7 +4107,7 @@ msgstr "Not activated"
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося видалити ключ доступу. Спробуйте ще раз."
-msgstr "Couldn't remove the passkey. Try again."
+msgstr "Could not remove the passkey. Try again."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Не вдалося видалити організацію."
@@ -4114,7 +4150,7 @@ msgstr "Could not remove the person from the chat."
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося додати ключ доступу. Спробуйте ще раз."
-msgstr "Couldn't add the passkey. Try again."
+msgstr "Could not add the passkey. Try again."
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося додати людей."
@@ -4143,7 +4179,7 @@ msgstr "Could not load the data. Try again."
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося завантажити ключі доступу."
-msgstr "Couldn't load the passkeys."
+msgstr "Could not load the passkeys."
 
 #: src/shared/signing/client.ts
 msgid "Не вдалося завантажити модуль підпису: кабінет міг оновитися. Перезавантажте сторінку."
@@ -4156,6 +4192,10 @@ msgstr "Could not download the latest signed version of the document."
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Не вдалося завантажити підпис заяви."
 msgstr "Could not download the statement's signature."
+
+#: src/app/pages/RouteError.tsx
+msgid "Не вдалося завантажити сторінку"
+msgstr "Could not load the page"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося завантажити файл документа."
@@ -4185,6 +4225,10 @@ msgstr "Could not save the changes. Try again."
 msgid "Не вдалося зберегти кольори."
 msgstr "Could not save the colors."
 
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Не вдалося зберегти новину. Спробуйте ще раз."
+msgstr "Could not save the post. Try again."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося зберегти підпис."
 msgstr "Could not save the signature."
@@ -4200,10 +4244,6 @@ msgstr "Could not save the unit. Try again."
 #: src/features/chats/components/Composer.tsx
 msgid "Не вдалося зберегти повідомлення."
 msgstr "Could not save the message."
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Не вдалося зберегти публікацію. Спробуйте ще раз."
-msgstr "Could not save the post. Try again."
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не вдалося зберегти РНОКПП. Спробуйте ще раз."
@@ -4272,8 +4312,8 @@ msgid "Не вдалося обробити файл. Спробуйте ще р
 msgstr "Could not process the file. Try again."
 
 #: src/shared/signing/client.ts
-msgid "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше."
-msgstr "Could not obtain a timestamp. Choose a basic signature format (CAdES-BES, XAdES-B-B or PAdES-B-B) or try again later."
+msgid "Не вдалося отримати позначку часу. Спробуйте пізніше. Для власних файлів можна також обрати формат без неї: CAdES-BES, XAdES-B-B чи PAdES-B-B."
+msgstr "Could not obtain a timestamp. Try again later. For your own files you can also choose a format without one: CAdES-BES, XAdES-B-B or PAdES-B-B."
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося очистити історію."
@@ -4296,6 +4336,7 @@ msgid "Не вдалося підтвердити РНОКПП підписом.
 msgstr "Could not confirm the taxpayer ID by a signature."
 
 #: src/features/chats/components/NewChatDialog.tsx
+#: src/features/chats/pages/ChatsPage.tsx
 msgid "Не вдалося почати чат."
 msgstr "Could not start the chat."
 
@@ -4329,11 +4370,15 @@ msgstr "Could not create the report."
 
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть із паролем."
-msgstr "Couldn't sign in with the passkey. Try again or sign in with your password."
+msgstr "Could not sign in with the passkey. Try again or sign in with your password."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Не визначено"
 msgstr "Not determined"
+
+#: src/features/profile/pages/SecurityPage.tsx
+msgid "Не вийшли з кабінету на чужому комп'ютері або загубили телефон? Вийдіть усюди, крім цього браузера."
+msgstr "Still signed in on someone else's computer, or lost your phone? Sign out everywhere except this browser."
 
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Не використовуйте на спільних комп'ютерах."
@@ -4375,6 +4420,10 @@ msgstr "Do not send the key by email or messenger, and tell nobody the password,
 msgid "Не налаштовано"
 msgstr "Not set up"
 
+#: src/shared/signing/client.ts
+msgid "Не обрано жодного файлу."
+msgstr "No file was chosen."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Не перевірено"
 msgstr "Not verified"
@@ -4387,10 +4436,6 @@ msgstr "Not verified"
 #: src/shared/i18n/display.ts
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Not verified by the server: accepted without a cryptographic check"
-
-#: src/shared/signing/client.ts
-msgid "Не передано жодного файлу."
-msgstr "No file was passed."
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Не підписано"
@@ -4451,30 +4496,12 @@ msgid "Невдалі спроби та блокування"
 msgstr "Failed attempts and lockout"
 
 #: src/shared/signing/client.ts
-msgid "Невідома помилка бібліотеки підпису."
-msgstr "Unknown signing library error."
-
-#: src/shared/signing/client.ts
 msgid "Невідомий рівень підпису {0} для формату {1}."
 msgstr "Unknown signature level {0} for the format {1}."
 
 #: src/shared/signing/client.ts
 msgid "Невідомий формат підпису."
 msgstr "Unknown signature format."
-
-#: src/features/auth/pages/ActivationPage.tsx
-#: src/features/auth/pages/LoginPage.tsx
-msgid "Некоректна адреса електронної пошти."
-msgstr "Invalid email address."
-
-#: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Некоректна адреса."
-msgstr "Invalid address."
-
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Некоректний номер телефону."
-msgstr "Invalid phone number."
 
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/home/pages/HomePage.tsx
@@ -4510,11 +4537,6 @@ msgstr "Wrong activation code"
 #: src/shared/signing/client.ts
 msgid "Неправильний пароль або пошкоджений файл ключа."
 msgstr "Wrong password or damaged key file."
-
-#: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/profile/pages/ProfilePage.tsx
-msgid "Неправильний РНОКПП: контрольна цифра не збігається."
-msgstr "Invalid taxpayer ID: the check digit does not match."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Неправильних кодів поспіль"
@@ -4557,10 +4579,6 @@ msgstr "Unread ({unread})"
 #: src/shared/signing/certificates.ts
 msgid "Неспростовність"
 msgstr "Non-repudiation"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Нижче"
-msgstr "Move down"
 
 #: src/shared/i18n/display.ts
 msgid "Низький"
@@ -4606,7 +4624,6 @@ msgstr "New reply in a request"
 
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
-#: src/features/admin/pages/UnitsPage.tsx
 #: src/features/structure/pages/StructurePage.tsx
 msgid "Нова організація"
 msgstr "New organization"
@@ -4614,12 +4631,6 @@ msgstr "New organization"
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Нова організація — це новий підрозділ верхнього рівня з типом «організація» у структурі. Видалити можна лише призупинену організацію: разом з нею назавжди зникнуть її база, файли та ключ. Резервні копії робить оператор сервера."
 msgstr "A new organization is a new top-level unit of an organization type in the structure. Only a suspended organization can be deleted: its database, files and key go away with it for good. Backups are made by the server's operator."
-
-#: src/features/news/pages/NewsEditorPage.tsx
-#: src/features/news/pages/NewsManagePage.tsx
-#: src/features/news/pages/NewsPage.tsx
-msgid "Нова публікація"
-msgstr "New post"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
@@ -4661,8 +4672,8 @@ msgid "Новий ключ доступу"
 msgstr "New passkey"
 
 #: src/features/auth/pages/ActivationPage.tsx
-msgid "Новий код надіслано."
-msgstr "A new code has been sent."
+msgid "Новий код надіслано"
+msgstr "New code sent"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Новий коментар"
@@ -4712,12 +4723,18 @@ msgstr "New file · {0}"
 msgid "Новий чат"
 msgstr "New chat"
 
+#: src/features/news/pages/NewsManagePage.tsx
 #: src/features/news/pages/NewsPage.tsx
 msgid "Новин не знайдено"
 msgstr "No news found"
 
 #: src/features/home/pages/HomePage.tsx
 msgid "Новин поки немає"
+msgstr "No news yet"
+
+#: src/features/news/pages/NewsManagePage.tsx
+#: src/features/news/pages/NewsPage.tsx
+msgid "Новин ще немає"
 msgstr "No news yet"
 
 #: src/features/news/pages/ArticlePage.tsx
@@ -4727,12 +4744,12 @@ msgstr "Post"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Новина"
-msgstr "News article"
+msgstr "Post"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Новина"
-msgstr "Article"
+msgstr "Post"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -4742,17 +4759,20 @@ msgstr "News of the whole cabinet"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Новина із зображенням"
-msgstr "Article with the image"
+msgstr "Post with the image"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новина не існує або у Вас немає до неї доступу."
+msgstr "The post doesn't exist or you don't have access to it."
 
 #: src/app/layout/navigation.ts
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
-#: src/features/home/pages/HomePage.tsx
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 #: src/features/news/pages/NewsPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
 msgid "Новини"
 msgstr "News"
 
@@ -4770,27 +4790,51 @@ msgstr "News and announcements: reading, reactions and comments, creating, publi
 msgid "Новини, оголошення та події організації."
 msgstr "Organization news, announcements and events."
 
-#: src/shared/i18n/display.ts
-msgctxt "audit"
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Новину видалено"
 msgstr "Post deleted"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Новину видалено"
+msgstr "Post deleted"
+
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Новину збережено"
-msgstr "News article saved"
+msgstr "Post saved"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Новину збережено"
+msgstr "Post saved"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новину збережено без обкладинки. {reason}"
+msgstr "The post was saved without its cover. {reason}"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новину знято з публікації"
+msgstr "Post unpublished"
 
 #: src/features/news/pages/ArticlePage.tsx
 msgid "Новину не знайдено"
 msgstr "Post not found"
 
 #: src/features/news/pages/NewsEditorPage.tsx
-msgid "Новину побачать працівники всіх організацій."
-msgstr "Employees of every organization will see the article."
+msgid "Новину не можна змінити"
+msgstr "The post cannot be changed"
 
 #: src/features/news/pages/NewsEditorPage.tsx
-msgid "Новину побачать працівники цієї організації, редагувати її можуть її фахівці з комунікацій."
-msgstr "Employees of this organization will see the article; its communications specialists can edit it."
+msgid "Новину опубліковано"
+msgstr "Post published"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новину побачать працівники всіх організацій."
+msgstr "Employees of every organization will see the post."
+
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новину побачать працівники цієї організації, а редагувати її зможуть фахівці з комунікацій цієї організації."
+msgstr "Employees of this organization will see the post, and its communications specialists can edit it."
 
 #. placeholder {0}: report.usersToCreate
 #. placeholder {1}: report.invitationsSent
@@ -4808,8 +4852,8 @@ msgid "Нові"
 msgstr "Newest"
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Нові коди — збережіть їх зараз, вони більше не відображатимуться:"
-msgstr "New codes — save them now, they will not be shown again:"
+msgid "Нові коди"
+msgstr "New codes"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Нові паролі бази"
@@ -4961,14 +5005,14 @@ msgctxt "audit-entity"
 msgid "Обліковий запис"
 msgstr "Account"
 
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Обліковий запис активовано"
+msgstr "Account activated"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Обліковий запис активовано"
 msgstr "Account activated"
-
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "Обліковий запис активовано. Ласкаво просимо до КОД!"
-msgstr "Your account is activated. Welcome to ODC!"
 
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Обліковий запис видає адміністратор Вашої організації."
@@ -4978,13 +5022,10 @@ msgstr "Your account is issued by the administrator of your organization."
 msgid "Обліковий запис головної бази"
 msgstr "Master database account"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Обліковий запис заблоковано"
-msgstr "The account is blocked"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Обліковий запис заблоковано."
-msgstr "Account blocked."
+msgstr "Account blocked"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис кількох організацій"
@@ -4995,8 +5036,8 @@ msgid "Обліковий запис не існує або у Вас немає
 msgstr "The account doesn't exist or you don't have access to it."
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Обліковий запис розблоковано."
-msgstr "Account unblocked."
+msgid "Обліковий запис розблоковано"
+msgstr "Account unblocked"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис створено. Користувач отримає лист-запрошення й активує його сам."
@@ -5007,20 +5048,16 @@ msgid "Обліковий запис створюється без пароля:
 msgstr "The account is created without a password: the user gets an invitation email, sets a password and links an authenticator app."
 
 #: src/features/admin/pages/UsersPage.tsx
-msgid "Облікові записи працівників і зовнішніх користувачів Вашої організації. Самостійна реєстрація вимкнена."
-msgstr "Accounts of the employees and external users of your organization. Self-registration is off."
+msgid "Облікові записи працівників і зовнішніх користувачів Вашої організації."
+msgstr "Accounts of the employees and external users of your organization."
 
 #: src/features/admin/pages/UsersPage.tsx
-msgid "Облікові записи працівників і зовнішніх користувачів усіх організацій кабінету. Самостійна реєстрація вимкнена."
-msgstr "Accounts of employees and external users of all organizations in the cabinet. Self-registration is disabled."
+msgid "Облікові записи працівників і зовнішніх користувачів усіх організацій кабінету."
+msgstr "Accounts of the employees and external users of all organizations in the cabinet."
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Облікові записи, посади, блокування, скидання пароля та 2FA."
 msgstr "Accounts, positions, blocking, password and 2FA resets."
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Обмеження зникне саме в зазначений час. «Завершити всі сесії» знімає блокування входу, «Надіслати запрошення ще раз» — обмеження активації."
-msgstr "The limit ends by itself at the time shown. “Sign out all sessions” lifts the sign-in locks, “Send the invitation again” the activation limits."
 
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Обрані люди"
@@ -5045,6 +5082,10 @@ msgstr "One or more files. The signature is written in XML, which information sy
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "один за одним"
 msgstr "one after another"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Один із кольорів записано з помилкою"
+msgstr "One of the colors is written incorrectly"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Один файл PDF із підписом усередині. Документ і далі відкривається як звичайний PDF."
@@ -5079,6 +5120,10 @@ msgstr "separate from the data (detached)"
 #: src/features/news/components/Discussion.tsx
 msgid "Оновити"
 msgstr "Reload"
+
+#: src/app/pages/RouteError.tsx
+msgid "Оновіть її або спробуйте пізніше."
+msgstr "Reload it or try again later."
 
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -5115,8 +5160,8 @@ msgid "Опишіть звернення докладніше."
 msgstr "Describe the request in more detail."
 
 #: src/features/tickets/pages/NewTicketPage.tsx
-msgid "Опишіть, що сталося."
-msgstr "Describe what happened."
+msgid "Опишіть звернення."
+msgstr "Describe the request."
 
 #: src/shared/i18n/display.ts
 msgid "Оплески"
@@ -5131,15 +5176,18 @@ msgctxt "help"
 msgid "Опрацювання звернень"
 msgstr "Handling requests"
 
-#: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 msgid "Опубліковано"
 msgstr "Published"
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Опублікувати"
+msgstr "Publish"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
 msgid "Організації"
 msgstr "Organizations"
 
@@ -5147,11 +5195,15 @@ msgstr "Organizations"
 msgid "Організації верхнього рівня створює лише адміністратор усіх організацій. Ви можете додавати підрозділи й дочірні організації у своїх організаціях."
 msgstr "Only the administrator of all organizations can create top-level organizations. You can add units and subsidiary organizations within your organizations."
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Організації та їхні підрозділи: департаменти, відділи, філії."
 msgstr "Organizations and their units: departments, divisions, branches."
 
+#: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
+#: src/features/admin/pages/UnitTypeEditorPage.tsx
+#: src/features/admin/pages/UnitTypesPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Організації та підрозділи"
 msgstr "Organizations and units"
 
@@ -5180,13 +5232,13 @@ msgstr "No organizations yet"
 
 #. placeholder {0}: insideQuotes(organization.name)
 #: src/features/admin/components/OrganizationActions.tsx
-msgid "Організацію «{0}» видалено."
-msgstr "The organization “{0}” was deleted."
+msgid "Організацію «{0}» видалено"
+msgstr "The organization “{0}” was deleted"
 
 #. placeholder {0}: insideQuotes(organization.name)
 #: src/features/admin/components/OrganizationActions.tsx
-msgid "Організацію «{0}» призупинено."
-msgstr "The organization “{0}” was suspended."
+msgid "Організацію «{0}» призупинено"
+msgstr "The organization “{0}” was suspended"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5200,6 +5252,10 @@ msgstr "The organization is registered. The server is creating its database — 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Організацію не знайдено"
 msgstr "Organization not found"
+
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Організацію не можна буде відкрити, а люди, які працюють лише в ній, втратять доступ до кабінету. Дані збережуться."
+msgstr "Nobody will be able to open the organization, and the people who work only there will lose access to the cabinet. The data is kept."
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5215,7 +5271,6 @@ msgid "організація"
 msgstr "organization"
 
 #: src/app/layout/navigation.ts
-#: src/app/layout/OrganizationSwitcher.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
@@ -5237,8 +5292,8 @@ msgstr "Organization"
 
 #. placeholder {0}: insideQuotes(organization.name)
 #: src/features/admin/components/OrganizationActions.tsx
-msgid "Організація «{0}» знову працює."
-msgstr "The organization “{0}” works again."
+msgid "Організація «{0}» знову працює"
+msgstr "The organization “{0}” is active again"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Організація (установа)"
@@ -5262,10 +5317,6 @@ msgstr "The organization is being deleted, but the last attempt ({0}) failed: {1
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Організація видаляється: сервер завершує це у фоні. Сторінка оновиться сама."
 msgstr "The organization is being deleted: the server is finishing it in the background. This page will refresh on its own."
-
-#: src/features/admin/components/OrganizationActions.tsx
-msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, втратять доступ до кабінету. Дані збережуться."
-msgstr "The organization stops answering requests, and the people who work only there lose access to the cabinet. The data is kept."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Організація створюється у фоні (крок: {step}). Сторінка оновиться сама, щойно організація запрацює."
@@ -5332,13 +5383,13 @@ msgctxt "help"
 msgid "Особисті та групові чати з колегами в реальному часі: повідомлення, форматування, файли й фото."
 msgstr "One-to-one and group chats with colleagues in real time: messages, formatting, files and photos."
 
+#: src/features/home/pages/HomePage.tsx
+msgid "Останні новини"
+msgstr "Latest news"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Останні події"
 msgstr "Latest events"
-
-#: src/features/home/pages/HomePage.tsx
-msgid "Останні публікації"
-msgstr "Latest articles"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
@@ -5354,6 +5405,10 @@ msgstr "Last sign-in: {0}"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Останній крок: колеги бачать Ваше фото в документах, новинах і структурі."
 msgstr "The last step: colleagues see your photo in documents, news and the structure."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Останню підписану версію змінено після підписання: її контрольна сума не збігається із зареєстрованою, тому підписати її не можна. Повідомте адміністратора."
+msgstr "The latest signed version was changed after signing: its checksum does not match the registered one, so it cannot be signed. Tell your administrator."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5475,6 +5530,10 @@ msgid "Параметри"
 msgstr "Parameters"
 
 #: src/shared/signing/SigningWizard.tsx
+msgid "Параметри підпису"
+msgstr "Signature settings"
+
+#: src/shared/signing/SigningWizard.tsx
 msgid "Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі."
 msgstr "The route's author set the signature options: every signer signs the document in a signature file of their own. Choose the signature algorithm yourself."
 
@@ -5484,8 +5543,8 @@ msgstr "The route's author set the signature options: the signatures of all sign
 
 #. placeholder {0}: insideQuotes(organization.name)
 #: src/features/admin/components/OrganizationActions.tsx
-msgid "Паролі бази «{0}» змінено."
-msgstr "The database passwords of “{0}” were changed."
+msgid "Паролі бази «{0}» змінено"
+msgstr "The database passwords of “{0}” were changed"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5519,26 +5578,23 @@ msgctxt "audit-field"
 msgid "Пароль застосунку до бази"
 msgstr "Application's database password"
 
-#: src/shared/signing/KeyPanel.tsx
-msgid "Пароль захисту ключа"
-msgstr "Key password"
-
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Пароль збережено. Введіть 6-значний код із застосунку-автентифікатора."
 msgstr "Password saved. Enter the 6-digit code from your authenticator app."
+
+#: src/features/auth/pages/ChangePasswordPage.tsx
+msgid "Пароль змінено"
+msgstr "Password changed"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Пароль змінено"
 msgstr "Password changed"
 
-#: src/features/auth/pages/ChangePasswordPage.tsx
-msgid "Пароль змінено."
-msgstr "Password changed."
-
 #: src/features/signing/components/SigningSecurity.tsx
+#: src/shared/signing/KeyPanel.tsx
 msgid "Пароль ключа"
-msgstr "The key password"
+msgstr "Key password"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/ChangePasswordPage.tsx
@@ -5548,10 +5604,6 @@ msgstr "The password must be 12 to 128 characters long."
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Пароль не може бути довшим за 128 символів."
 msgstr "The password can't be longer than 128 characters."
-
-#: src/shared/signing/KeyPanel.tsx
-msgid "Пароль не передається на сервер."
-msgstr "The password is not sent to the server."
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5578,7 +5630,6 @@ msgstr "Verified"
 msgid "Перевірено сервером: підпис, документ і кваліфікований сертифікат"
 msgstr "Checked by the server: the signature, the document and the qualified certificate"
 
-#: src/features/signing/components/VerifyPanel.tsx
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Перевірити"
 msgstr "Verify"
@@ -5591,6 +5642,10 @@ msgstr "Check"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Перевірити будь-який підпис можна на сторінці <0>«Перевірка підпису»</0>."
 msgstr "You can verify any signature on the <0>Signature verification</0> page."
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Перевірити ще раз"
+msgstr "Verify again"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Перевірка"
@@ -5653,7 +5708,6 @@ msgid "Переглядів"
 msgstr "Views"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
-#: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Переглянути"
 msgstr "View"
@@ -5696,8 +5750,16 @@ msgid "Перелік дозволів"
 msgstr "List of permissions"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Перемістити документ в архів?"
-msgstr "Move the document to the archive?"
+msgid "Перемістити в архів"
+msgstr "Move to the archive"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Перемістити вище"
+msgstr "Move up"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Перемістити нижче"
+msgstr "Move down"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5706,8 +5768,8 @@ msgstr "Forwarded from"
 
 #. placeholder {0}: shortName(message.forwardedFrom.fullName)
 #: src/features/chats/components/MessageItem.tsx
-msgid "Переслано від {0}"
-msgstr "Forwarded from {0}"
+msgid "Переслано від: {0}"
+msgstr "Forwarded from: {0}"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Переслати"
@@ -5775,7 +5837,6 @@ msgstr "Underline"
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Underline (Ctrl+U)"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 #: src/features/signing/components/SigningSupport.tsx
@@ -5798,10 +5859,6 @@ msgstr "A signature in one file with the data (enveloped) is placed inside the X
 #: src/shared/signing/signatureRows.ts
 msgid "Підпис дійсний"
 msgstr "The signature is valid"
-
-#: src/shared/signing/SigningWizard.tsx
-msgid "Підпис додається до попередніх"
-msgstr "Your signature joins the previous ones"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -5881,6 +5938,10 @@ msgid "Підпис та дані в окремих файлах (XAdES detached
 msgstr "Signature and data in separate files (XAdES detached)"
 
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "підписали {signedCount} з {signersCount}"
+msgstr "{signedCount} of {signersCount} signed"
+
+#: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписана версія"
 msgstr "Signed version"
 
@@ -5928,10 +5989,6 @@ msgstr "The signed file exists only on this device: download it."
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Підписаних заяв немає."
 msgstr "There are no signed statements."
-
-#: src/features/signing/components/SignedFiles.tsx
-msgid "Підписаних файлів ще немає"
-msgstr "No signed files yet"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5996,12 +6053,12 @@ msgid "підписанта прибрано з маршруту"
 msgstr "the signer was taken off the route"
 
 #: src/features/documents/pages/DocumentPage.tsx
+msgid "Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову."
+msgstr "Signers will no longer see it among the documents to sign. Send it again after your changes."
+
+#: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписантів не додано"
 msgstr "No signers added"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Підписантів ще немає"
-msgstr "No signers yet"
 
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -6035,7 +6092,7 @@ msgid "Підписати файли можна вже зараз. Щоб збе
 msgstr "You can sign files right now. To keep a copy in the cabinet, first confirm your email in your profile."
 
 #: src/shared/signing/TaxNumberStatus.tsx
-msgid "Підписати файли можна й без нього, а зберегти копію в кабінеті — ні. Впишіть номер у профілі."
+msgid "Підписати файли можна й без нього, а зберегти копію в кабінеті — ні. Вкажіть номер у профілі."
 msgstr "You can sign files without it, but not keep a copy in the cabinet. Enter the number in your profile."
 
 #: src/shared/signing/TaxNumberStatus.tsx
@@ -6080,13 +6137,10 @@ msgstr "Signatures in the file: {count}"
 msgid "Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено."
 msgstr "Signatures that no longer count after the document changed. Their files and the signed versions are kept."
 
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Підписів ще немає"
-msgstr "No signatures yet"
-
 #: src/features/signing/components/SigningSupport.tsx
-msgid "Підписування хмарними ключами, зокрема «Дія.Підпис», — у розробці. Підтримку токенів і смарт-карток буде додано пізніше."
-msgstr "Signing with cloud keys, including “Diia.Signature”, is in development. Support for tokens and smart cards will be added later."
+#: src/shared/signing/KeyPanel.tsx
+msgid "Підписування хмарними ключами («Дія.Підпис»), токенами й смарт-картками буде додано пізніше."
+msgstr "Signing with cloud keys (Diia.Signature), tokens and smart cards will be added later."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Підписувач"
@@ -6103,10 +6157,6 @@ msgstr "Sign with a key whose certificate contains this number: the cabinet acce
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Підпишіть будь-який файл своїм електронним ключем. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
 msgstr "Sign any file with your electronic key. The signature is made in your browser, and the key is sent nowhere. You download the signed file to your device and keep a copy in the cabinet only if you want to."
-
-#: src/features/signing/components/SignedFiles.tsx
-msgid "Підпишіть файл і позначте «Зберегти копію в кабінеті» — він з'явиться тут."
-msgstr "Sign a file and tick “Keep a copy in the cabinet”, and it will appear here."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
@@ -6183,7 +6233,7 @@ msgstr "Taxpayer ID confirmation"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Підтвердження РНОКПП"
-msgstr "Tax number confirmation"
+msgstr "Taxpayer ID confirmation"
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Підтверджено"
@@ -6201,7 +6251,6 @@ msgstr "Confirmed by the owner's signature {0}"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
-#: src/shared/ui/ConfirmHost.tsx
 msgid "Підтвердити"
 msgstr "Confirm"
 
@@ -6216,6 +6265,10 @@ msgstr "Confirm email"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Підтвердьте адресу"
 msgstr "Confirm the address"
+
+#: src/features/auth/pages/LoginPage.tsx
+msgid "Підтвердьте пошту кодом і задайте пароль."
+msgstr "Confirm your email with a code and set a password."
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"
@@ -6268,10 +6321,6 @@ msgid "По центру"
 msgstr "Align center"
 
 #: src/features/documents/pages/DocumentPage.tsx
-msgid "Повернути документ з архіву?"
-msgstr "Restore the document from the archive?"
-
-#: src/features/documents/pages/DocumentPage.tsx
 msgid "Повернути з архіву"
 msgstr "Restore from the archive"
 
@@ -6317,14 +6366,14 @@ msgstr "The messages disappear only for you; the other members of the chat still
 msgid "Повідомлення не надіслано."
 msgstr "The message was not sent."
 
+#: src/features/chats/components/ForwardDialog.tsx
+msgid "Повідомлення переслано"
+msgstr "Message forwarded"
+
 #. placeholder {0}: messageIds.length
 #: src/features/chats/components/ForwardDialog.tsx
-msgid "Повідомлення переслано ({0})."
-msgstr "Messages forwarded ({0})."
-
-#: src/features/chats/components/ForwardDialog.tsx
-msgid "Повідомлення переслано."
-msgstr "Message forwarded."
+msgid "Повідомлення переслано ({0})"
+msgstr "Messages forwarded ({0})"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -6363,7 +6412,6 @@ msgstr "No messages yet"
 msgid "Повідомте про помилку, запропонуйте покращення або поставте запитання — відповідь прийде сюди й у сповіщення."
 msgstr "Report a bug, suggest an improvement or ask a question — the answer comes here and in a notification."
 
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Повна назва"
 msgstr "Full name"
@@ -6395,12 +6443,12 @@ msgstr "No events yet."
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Подію вилучено з черги"
-msgstr "Outbox event discarded"
+msgstr "Event discarded from the queue"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Подію повернуто в чергу"
-msgstr "Outbox event retried"
+msgstr "Event returned to the queue"
 
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подія"
@@ -6426,7 +6474,7 @@ msgstr "Mark as read"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Позначка часу"
-msgstr "Time-stamp"
+msgstr "Timestamp"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "позначку часу документа видав надавач, якого немає в Довірчому списку"
@@ -6441,11 +6489,6 @@ msgstr "Select the permissions this role grants."
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Показано {0} з {1} за прізвищем."
 msgstr "Showing {0} of {1} by last name."
-
-#: src/features/notifications/pages/NotificationsPage.tsx
-#: src/features/tickets/pages/TicketsAdminPage.tsx
-msgid "Показати"
-msgstr "Show"
 
 #: src/shared/ui/PasswordInput.tsx
 msgid "Показати пароль"
@@ -6505,9 +6548,9 @@ msgstr "Import errors"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Помилки, пропозиції та запитання користувачів: відповідайте, призначайте виконавців і змінюйте статус."
-msgstr "Users' bug reports, suggestions and questions: reply, assign people and change the status."
+msgstr "Users' bug reports, suggestions and questions: reply, set assignees and change the status."
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Помилки, пропозиції та запитання користувачів: відповіді, виконавці, статус."
 msgstr "Users' bug reports, suggestions and questions: replies, assignees, status."
 
@@ -6516,8 +6559,8 @@ msgid "Помилок не знайдено"
 msgstr "No errors found"
 
 #: src/features/admin/pages/UsersImportPage.tsx
-msgid "Помилок не знайдено. Натисніть «Імпортувати», щоб зберегти зміни."
-msgstr "No errors found. Click “Import” to save the changes."
+msgid "Помилок не знайдено."
+msgstr "No errors found."
 
 #: src/features/news/components/ArticleBody.tsx
 msgid "Попереднє фото"
@@ -6573,7 +6616,7 @@ msgstr "Security tips"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Порядок"
-msgstr "Position"
+msgstr "Order"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Порядок відображення"
@@ -6589,7 +6632,6 @@ msgid "Порядок кореневого підрозділу"
 msgstr "Root unit's order"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-#: src/features/documents/pages/DocumentPage.tsx
 msgid "Порядок підписання"
 msgstr "Signing order"
 
@@ -6632,6 +6674,10 @@ msgstr "Positions"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Посади не призначено"
 msgstr "No positions assigned"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Посади призначає адміністратор Вашої організації або відділ кадрів."
+msgstr "Positions are assigned by your organization's administrator or the HR department."
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -6680,6 +6726,14 @@ msgstr "Permission required"
 #: src/features/help/components/Manual.tsx
 msgid "Потрібен дозвіл: {required}"
 msgstr "Permission required: {required}"
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Потрібен, якщо підпис зберігається окремо від файлу."
+msgstr "Needed when the signature is kept apart from the file."
+
+#: src/features/chats/components/ChatList.tsx
+msgid "Почати новий чат"
+msgstr "Start a new chat"
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Почати чат"
@@ -6740,10 +6794,6 @@ msgstr "Search news"
 msgid "Пошук чатів"
 msgstr "Search chats"
 
-#: src/features/chats/components/ForwardDialog.tsx
-msgid "Пошук…"
-msgstr "Searching…"
-
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Працівник"
 msgstr "Employee"
@@ -6751,7 +6801,7 @@ msgstr "Employee"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Працівник"
-msgstr "Staff member"
+msgstr "Employee"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
@@ -6764,7 +6814,7 @@ msgstr "Employees"
 msgid "Працівники підрозділу"
 msgstr "Unit employees"
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Працівники, їхні посади та статуси облікових записів."
 msgstr "Employees, their positions and account statuses."
 
@@ -6796,15 +6846,13 @@ msgstr "Active"
 
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Прибрати"
 msgstr "Remove"
 
-#. placeholder {0}: file.name
-#. placeholder {0}: person.fullName
-#: src/features/chats/components/Composer.tsx
-#: src/features/chats/components/PeoplePicker.tsx
-msgid "Прибрати {0}"
-msgstr "Remove {0}"
+#: src/shared/signing/SigningWizard.tsx
+msgid "Прибрати {name}"
+msgstr "Remove {name}"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Прибрати обкладинку"
@@ -6823,6 +6871,13 @@ msgstr "Remove link"
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Прибрати файл {0}"
 msgstr "Remove file {0}"
+
+#. placeholder {0}: file.name
+#. placeholder {0}: person.fullName
+#: src/features/chats/components/Composer.tsx
+#: src/features/chats/components/PeoplePicker.tsx
+msgid "Прибрати: {0}"
+msgstr "Remove {0}"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Придумайте пароль"
@@ -6877,10 +6932,6 @@ msgstr "Reason"
 msgid "Причина не може бути довшою за 1000 символів."
 msgstr "The reason cannot be longer than 1000 characters."
 
-#: src/features/documents/pages/DocumentPage.tsx
-msgid "Причину вказано в маршруті підписання. Щоб виправити файл, реквізити чи маршрут, натисніть «Редагувати». Щоб надіслати документ без змін, натисніть «Надіслати на підпис». Хто вже підписав поточний файл, не підписуватиме його знову."
-msgstr "The reason is shown in the signing route. To fix the file, details or route, click “Edit”. To send the document again unchanged, click “Send for signing”. Those who have already signed the current file won't need to sign it again."
-
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Прізвище"
@@ -6910,6 +6961,10 @@ msgstr "Priority"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Про чат"
 msgstr "About the chat"
+
+#: src/features/tickets/pages/NewTicketPage.tsx
+msgid "Про що звернення?"
+msgstr "What is the request about?"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -6964,29 +7019,9 @@ msgctxt "help"
 msgid "Профіль"
 msgstr "Profile"
 
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Публікації не існує або у Вас немає до неї доступу."
-msgstr "The article doesn't exist or you have no access to it."
-
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Публікації та оголошення."
 msgstr "Posts and announcements."
-
-#: src/features/news/pages/NewsManagePage.tsx
-msgid "Публікацій ще немає"
-msgstr "No posts yet"
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Публікацію видалено"
-msgstr "Post deleted"
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Публікацію збережено"
-msgstr "Post saved"
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Публікацію не можна змінити"
-msgstr "The article can't be changed"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Публікація"
@@ -7049,7 +7084,7 @@ msgid "Редагування документа"
 msgstr "Edit document"
 
 #: src/features/news/pages/NewsEditorPage.tsx
-msgid "Редагування публікації"
+msgid "Редагування новини"
 msgstr "Edit post"
 
 #: src/features/help/lib/contents.ts
@@ -7057,18 +7092,11 @@ msgctxt "help"
 msgid "Редагування чернетки та відхиленого документа"
 msgstr "Editing a draft or a rejected document"
 
-#: src/features/admin/pages/UnitsPage.tsx
-#: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/pages/ArticlePage.tsx
-#: src/features/news/pages/NewsManagePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Редагувати"
 msgstr "Edit"
-
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Реєстр документів і їхні маршрути підписання."
-msgstr "The document registry and the signing routes."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -7157,11 +7185,11 @@ msgstr "Taxpayer ID"
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "РНОКПП"
-msgstr "Tax number"
+msgstr "Taxpayer ID"
 
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "РНОКПП збережено."
-msgstr "Taxpayer ID saved."
+msgid "РНОКПП збережено"
+msgstr "Taxpayer ID saved"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
@@ -7171,7 +7199,7 @@ msgstr "The taxpayer ID must consist of 10 digits."
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "РНОКПП підтверджено"
-msgstr "Tax number confirmed at"
+msgstr "Taxpayer ID confirmed at"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -7185,7 +7213,7 @@ msgstr "An administrator enters the taxpayer ID on your employee card."
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "РНОКПП у сертифікаті"
-msgstr "Tax number in the certificate"
+msgstr "Taxpayer ID in the certificate"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -7255,10 +7283,6 @@ msgstr "Size of the file without the signature"
 msgid "Розмір файлу з підписом"
 msgstr "Size of the file with the signature"
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Розмір файлу не може перевищувати 25 МБ."
-msgstr "The file size cannot exceed 25 MB."
-
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
 msgid "Розпорядження"
@@ -7278,8 +7302,8 @@ msgstr "Roles"
 msgid "Ролі PostgreSQL"
 msgstr "PostgreSQL roles"
 
-#: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Ролі та дозволи"
 msgstr "Roles and permissions"
 
@@ -7342,6 +7366,10 @@ msgstr "Role saved"
 msgctxt "audit"
 msgid "Роль змінено"
 msgstr "Role changed"
+
+#: src/features/admin/pages/RoleEditorPage.tsx
+msgid "Роль можна видалити, коли її не має жоден користувач у жодній організації."
+msgstr "A role can be deleted once no user in any organization has it."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Роль не знайдено"
@@ -7439,10 +7467,6 @@ msgid "сертифікат видано іншій особі"
 msgstr "the certificate was issued to another person"
 
 #: src/shared/signing/client.ts
-msgid "Сертифікат ключа визнано недійсним за відповіддю OCSP."
-msgstr "The key certificate was reported invalid by OCSP."
-
-#: src/shared/signing/client.ts
 msgid "Сертифікат ключа скасовано (у списку відкликаних)."
 msgstr "The key certificate has been revoked (it is on the revocation list)."
 
@@ -7466,14 +7490,14 @@ msgstr "the certificate has been revoked"
 msgid "Сертифікати"
 msgstr "Certificates"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Сесії завершено"
+msgstr "Sessions signed out"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Сесії завершено"
 msgstr "Sessions ended"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Сесії завершено."
-msgstr "Sessions signed out."
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Синхронізується"
@@ -7509,6 +7533,8 @@ msgstr "Canceled."
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
 #: src/features/profile/components/ColorsCard.tsx
+#: src/features/profile/components/PasskeysCard.tsx
+#: src/features/profile/pages/SecurityPage.tsx
 #: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Скасувати"
@@ -7534,6 +7560,15 @@ msgstr "Reset password"
 msgid "Скинути пароль?"
 msgstr "Reset the password?"
 
+#: src/features/admin/components/ResetFilters.tsx
+#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/news/pages/NewsManagePage.tsx
+#: src/features/news/pages/NewsPage.tsx
+#: src/features/tickets/pages/TicketsAdminPage.tsx
+#: src/features/tickets/pages/TicketsPage.tsx
+msgid "Скинути фільтри"
+msgstr "Clear filters"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Скільки доказів лежить поруч із підписом. Кожен наступний рівень містить усе з попередніх і додає ще одне."
 msgstr "How much evidence is kept with the signature. Each level holds everything from the ones before and adds one more thing."
@@ -7551,7 +7586,6 @@ msgstr "Copy"
 msgid "Скопіювати коди"
 msgstr "Copy codes"
 
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Скорочена назва"
 msgstr "Short name"
@@ -7560,10 +7594,6 @@ msgstr "Short name"
 msgctxt "audit-field"
 msgid "Скорочена назва"
 msgstr "Short name"
-
-#: src/shared/signing/SignatureReport.tsx
-msgid "слайдер"
-msgstr "slider"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -7582,6 +7612,10 @@ msgstr "Funny"
 #: src/shared/ui/DataGrid.tsx
 msgid "Сортувати"
 msgstr "Sort"
+
+#: src/shared/signing/client.ts
+msgid "Спершу зчитайте ключ."
+msgstr "Read the key first."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Список з'явиться, коли база організації буде доступна."
@@ -7602,8 +7636,8 @@ msgid "Список чатів і новий чат"
 msgstr "The chat list and a new chat"
 
 #: src/features/chats/components/Conversation.tsx
-msgid "Співрозмовник більше не працює в цій організації. Листування лишається для Вас історією."
-msgstr "This person no longer works in this organization. The conversation stays with you as history."
+msgid "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
+msgstr "This person no longer works in this organization. You can no longer write here, but the conversation is kept."
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -7631,20 +7665,16 @@ msgstr "Packaging"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
-msgid "Способи з’єднання"
+msgid "Способи з'єднання"
 msgstr "Connection methods"
 
-#: src/shared/signing/client.ts
-msgid "Спочатку зчитайте ключ."
-msgstr "Read the key first."
+#: src/shared/signing/SigningWizard.tsx
+msgid "Спробувати ще раз"
+msgstr "Try again"
 
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Спробуйте змінити параметри пошуку або фільтри."
-msgstr "Try changing your search or filters."
-
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів»."
-msgstr "Try changing the search or the filters. The document may also be on the “Archive” tab."
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Спробуйте інше зображення."
+msgstr "Try another image."
 
 #: src/features/news/pages/NewsPage.tsx
 msgid "Спробуйте іншу категорію або пошуковий запит."
@@ -7658,18 +7688,9 @@ msgstr "Try another name or code."
 msgid "Спробуйте іншу назву."
 msgstr "Try another name."
 
-#: src/app/pages/RouteError.tsx
-msgid "Сталася помилка"
-msgstr "Something went wrong"
-
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Стало"
 msgstr "After"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Стан"
-msgstr "State"
 
 #: src/features/profile/lib/palettes.ts
 msgid "Стандартні"
@@ -7766,6 +7787,10 @@ msgctxt "help"
 msgid "Створення документів, маршрут підписання, підписання, відмова та архівування."
 msgstr "Creating documents, signing routes, signing, declining and archiving."
 
+#: src/shared/i18n/display.ts
+msgid "Створення кореневого підрозділу"
+msgstr "Creating the root unit"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення облікового запису"
@@ -7777,7 +7802,7 @@ msgstr "on the creation and verification of a qualified and advanced electronic 
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
-msgid "Створення та редагування публікації"
+msgid "Створення та редагування новини"
 msgstr "Creating and editing a post"
 
 #: src/shared/i18n/display.ts
@@ -7790,7 +7815,6 @@ msgstr "Creating the database tables"
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
-#: src/features/tickets/pages/TicketPage.tsx
 msgid "Створено"
 msgstr "Created"
 
@@ -7805,6 +7829,7 @@ msgid "Створити груповий чат"
 msgstr "Create a group chat"
 
 #: src/app/pages/RouteError.tsx
+#: src/features/help/components/HelpSearch.tsx
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Створити звернення"
 msgstr "Create a request"
@@ -7816,6 +7841,12 @@ msgstr "Create and send for signing"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Створити коди"
 msgstr "Create codes"
+
+#: src/features/news/pages/NewsEditorPage.tsx
+#: src/features/news/pages/NewsManagePage.tsx
+#: src/features/news/pages/NewsPage.tsx
+msgid "Створити новину"
+msgstr "New post"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Створити нові коди"
@@ -7867,10 +7898,6 @@ msgstr "Pages"
 msgid "Сторінку довідки не знайдено"
 msgstr "Help page not found"
 
-#: src/app/pages/RouteError.tsx
-msgid "Сторінку не вдалося завантажити. Оновіть сторінку або спробуйте пізніше."
-msgstr "The page could not be loaded. Reload the page or try again later."
-
 #: src/app/pages/NotFoundPage.tsx
 msgid "Сторінку не знайдено"
 msgstr "Page not found"
@@ -7884,10 +7911,6 @@ msgid "Строк дії сертифіката ключа закінчився 
 msgstr "The key certificate has expired or is not yet valid."
 
 #: src/app/layout/navigation.ts
-#: src/features/admin/pages/AdminPage.tsx
-#: src/features/admin/pages/UnitEditorPage.tsx
-#: src/features/admin/pages/UnitTypeEditorPage.tsx
-#: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/structure/pages/StructurePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 #: src/shared/i18n/display.ts
@@ -7918,7 +7941,7 @@ msgstr "Sad"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
-msgid "Схвалення довірчого списку"
+msgid "Схвалення Довірчого списку"
 msgstr "Trust list approval"
 
 #: src/features/admin/pages/OrganizationPage.tsx
@@ -7962,15 +7985,6 @@ msgstr "Yes"
 msgid "Так, щоб повідомити, чи він чинний"
 msgstr "Yes, to say whether it is valid"
 
-#. placeholder {0}: peer?.user.fullName ?? ""
-#: src/features/chats/components/MembersDialog.tsx
-msgid "Також видалити для {0}"
-msgstr "Also delete for {0}"
-
-#: src/features/chats/components/MessageList.tsx
-msgid "Також видалити для {peerName}"
-msgstr "Also delete for {peerName}"
-
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Такої сторінки в довідці немає"
 msgstr "The help has no such page"
@@ -7983,6 +7997,10 @@ msgstr "Text"
 msgctxt "audit-field"
 msgid "Текст"
 msgstr "Text"
+
+#: src/features/profile/components/ColorsCard.tsx
+msgid "Текст або кнопки цих кольорів буде важко розгледіти. Що саме не так, написано під полями."
+msgstr "Text or buttons in these colors will be hard to make out. The notes under the fields say what is wrong."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -8040,8 +8058,8 @@ msgid "Тема задовга."
 msgstr "The subject is too long."
 
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона відповідає налаштуванням системи."
-msgstr "The theme is remembered in this browser. Until you choose one, it follows your system settings."
+msgid "Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона така сама, як на Вашому пристрої."
+msgstr "The theme is remembered in this browser. Until you choose one, it follows your device."
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Тема оформлення"
@@ -8052,9 +8070,17 @@ msgctxt "audit-field"
 msgid "Тема оформлення"
 msgstr "Theme"
 
+#: src/features/help/pages/HelpHomePage.tsx
+msgid "Теми"
+msgstr "Topics"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Темна"
 msgstr "Dark"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Технічні відомості"
+msgstr "Technical details"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Тимчасово заблоковано"
@@ -8080,10 +8106,6 @@ msgstr "The XAdES type “Signature and data in one file (enveloped)” places t
 msgctxt "audit-field"
 msgid "Тип вмісту"
 msgstr "Content type"
-
-#: src/shared/signing/KeyPanel.tsx
-msgid "Тип ключа"
-msgstr "Key type"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Тип контейнера"
@@ -8135,10 +8157,9 @@ msgstr "Unit type changed"
 msgid "Тип підрозділу не знайдено"
 msgstr "Unit type not found"
 
-#: src/features/admin/pages/AdminPage.tsx
-#: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Типи підрозділів"
 msgstr "Unit types"
 
@@ -8179,7 +8200,7 @@ msgid "Тут будуть документи, до маршруту яких В
 msgstr "Documents whose route includes you will appear here."
 
 #: src/features/documents/pages/DocumentsPage.tsx
-msgid "Тут будуть документи, переміщені в архів. В інших вкладках їх немає."
+msgid "Тут будуть документи, переміщені в архів. На інших вкладках їх немає."
 msgstr "Documents moved to the archive appear here. The other tabs don't show them."
 
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -8199,6 +8220,10 @@ msgstr "All documents you can view will appear here."
 msgid "Тут з'являться відповіді, документи на підпис, повідомлення й звернення."
 msgstr "Replies, documents to sign, messages and requests will appear here."
 
+#: src/features/news/pages/NewsPage.tsx
+msgid "Тут з'являться новини, оголошення та події."
+msgstr "News, announcements and events will appear here."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "у будь-якому порядку"
 msgstr "in any order"
@@ -8211,17 +8236,17 @@ msgstr "You have it"
 msgid "У Вас немає доступу до цього розділу"
 msgstr "You don't have access to this section"
 
-#: src/features/news/components/Discussion.tsx
-msgid "у відповідь {parentName}"
-msgstr "in reply to {parentName}"
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "У зазначений час обмеження зникне автоматично. «Завершити всі сесії» знімає блокування входу одразу, «Надіслати запрошення ще раз» — обмеження активації."
+msgstr "The limit ends by itself at the time shown. “Sign out all sessions” lifts the sign-in locks at once, “Send the invitation again” the activation limits."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внесіть номер у поле «РНОКПП» нижче."
 msgstr "The card has no taxpayer ID, and the server compares it with the one in the key's certificate. Enter the number in the “Taxpayer ID” field below."
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внести номер може адміністратор, який керує всіма організаціями користувача."
-msgstr "The card has no taxpayer ID, and the server compares it with the one in the key's certificate. An administrator who manages all of the user's organizations can enter it."
+msgid "У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внести номер може адміністратор усіх організацій."
+msgstr "The card has no taxpayer ID, and the server compares it with the one in the key's certificate. The administrator of all organizations can enter it."
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "У листі код із 12 символів"
@@ -8231,9 +8256,14 @@ msgstr "The email has a 12-character code"
 msgid "У листі код із 6 цифр"
 msgstr "The email has a 6-digit code"
 
-#: src/shared/signing/KeyPanel.tsx
-msgid "у розробці"
-msgstr "in development"
+#: src/features/structure/pages/UnitPage.tsx
+msgid "У підрозділі ще немає працівників"
+msgstr "No employees in this unit yet"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
+msgstr "The taxpayer ID has a mistake: the check digit does not match. Check the number."
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі кілька нових підписів"
@@ -8286,8 +8316,8 @@ msgid "Увійти з ключем доступу"
 msgstr "Sign in with a passkey"
 
 #: src/features/profile/components/PasskeysCard.tsx
-msgid "Увійти з ним більше не вдасться. Якщо пристрій загублено, завершіть також входи на інших пристроях."
-msgstr "It will no longer sign you in. If the device is lost, also sign out on other devices."
+msgid "Увійти з ним більше не вдасться. Якщо пристрій загублено, вийдіть також на інших пристроях."
+msgstr "You will no longer be able to sign in with it. If the device is lost, also sign out on your other devices."
 
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Увійти за кодом з автентифікатора"
@@ -8307,6 +8337,8 @@ msgstr "Already activated your account? <0>Sign in with your password</0>."
 
 #: src/features/home/pages/HomePage.tsx
 #: src/features/news/pages/NewsPage.tsx
+#: src/features/notifications/pages/NotificationsPage.tsx
+#: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Усі"
 msgstr "All"
 
@@ -8321,10 +8353,6 @@ msgstr "All accessible"
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Усі журнали"
 msgstr "All logs"
-
-#: src/features/tickets/pages/TicketsAdminPage.tsx
-msgid "Усі звернення"
-msgstr "All requests"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Усі категорії"
@@ -8368,7 +8396,6 @@ msgid "Усі сесії буде завершено."
 msgstr "All sessions will end."
 
 #: src/features/notifications/components/NotificationPanel.tsx
-#: src/features/notifications/pages/NotificationsPage.tsx
 msgid "Усі сповіщення"
 msgstr "All notifications"
 
@@ -8393,7 +8420,7 @@ msgstr "Everyone found is already on the route"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Усіх кваліфікованих надавачів із Довірчого списку: «Дія», ДПС, ПриватБанк, monobank, «Вчасно», DepositSign та інших. Зазвичай кабінет визначає надавача сам."
-msgstr "Those of every qualified provider on the Trusted List: Diia, the State Tax Service, PrivatBank, monobank, Vchasno, DepositSign and others. The cabinet usually detects the provider itself."
+msgstr "Those of every qualified provider on the trust list: Diia, the State Tax Service, PrivatBank, monobank, Vchasno, DepositSign and others. The cabinet usually detects the provider itself."
 
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Усього працівників"
@@ -8444,23 +8471,22 @@ msgstr "File"
 msgid "Файл «{0}» більший за {1}."
 msgstr "The file “{0}” is larger than {1}."
 
-#. placeholder {0}: file.name
-#: src/features/tickets/components/FilePicker.tsx
-msgid "Файл «{0}» має недозволений тип."
-msgstr "The file “{0}” has a type that is not allowed."
+#. placeholder {0}: insideQuotes(tooLarge.name)
+#: src/features/chats/components/Composer.tsx
+msgid "Файл «{0}» більший за 25 МБ."
+msgstr "The file “{0}” is larger than 25 MB."
 
 #: src/shared/signing/client.ts
 msgid "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора."
 msgstr "The signing library file {0} does not match the checked version. Signing is not possible: tell your administrator."
 
-#. placeholder {0}: tooLarge.name
-#: src/features/chats/components/Composer.tsx
-msgid "Файл більший за 25 МБ: {0}"
-msgstr "The file is larger than 25 MB: {0}"
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Файл більший за 25 МБ. Оберіть менший."
+msgstr "The file is larger than 25 MB. Choose a smaller one."
 
 #: src/features/signing/components/SignedFiles.tsx
-msgid "Файл видалено."
-msgstr "File deleted."
+msgid "Файл видалено"
+msgstr "File deleted"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Файл від кваліфікованого надавача, яким Ви підписуєте замість ручки. До нього належать три речі."
@@ -8485,6 +8511,10 @@ msgstr "The file is too large to sign in the browser (over 25 MB)."
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Файл змінено після останнього підпису"
 msgstr "The file was changed after the last signature"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Файл із такою назвою вже додано"
+msgstr "A file with this name is already added"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Файл імпорту не може бути більшим за 5 МБ."
@@ -8546,8 +8576,8 @@ msgid "Файли підписано"
 msgstr "Files signed"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Файли понад 25 МБ не підтримуються."
-msgstr "Files over 25 MB are not supported."
+msgid "Файли понад 25 МБ не додано: {list}"
+msgstr "Files over 25 MB were not added: {list}"
 
 #. placeholder {0}: formatFileSize(maxTotalSize)
 #: src/features/tickets/components/FilePicker.tsx
@@ -8563,9 +8593,10 @@ msgstr "Certificate files"
 msgid "Файли такого типу не можна надсилати в чат: {0}"
 msgstr "Files of this type cannot be sent to a chat: {0}"
 
-#: src/shared/signing/KeyPanel.tsx
-msgid "Файловий ключ"
-msgstr "File key"
+#. placeholder {0}: file.name
+#: src/features/tickets/components/FilePicker.tsx
+msgid "Файли такого типу не підтримуються: «{0}»."
+msgstr "Files of this type are not supported: “{0}”."
 
 #: src/features/signing/components/SignedFiles.tsx
 #: src/features/signing/components/SigningSupport.tsx
@@ -8580,7 +8611,7 @@ msgstr "Format"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
-msgstr "A key format of certain providers, including ЦСК «Україна»."
+msgstr "A key format of certain providers, including the CA “Ukraine” (ЦСК «Україна»)."
 
 #: src/shared/signing/SignatureChoice.tsx
 #: src/shared/signing/signatureRows.ts
@@ -8592,6 +8623,10 @@ msgstr "Signature format"
 msgctxt "audit-field"
 msgid "Формат підпису"
 msgstr "Signature format"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Формат підпису для всіх підписантів"
+msgstr "Signature format for all signers"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -8634,8 +8669,8 @@ msgid "Фото в тексті"
 msgstr "Photo in the text"
 
 #: src/features/auth/components/PhotoForm.tsx
-msgid "Фото збережено."
-msgstr "Photo saved."
+msgid "Фото збережено"
+msgstr "Photo saved"
 
 #: src/features/auth/pages/PhotoPage.tsx
 msgid "Фото профілю"
@@ -8650,10 +8685,6 @@ msgstr "Profile photo"
 msgctxt "audit"
 msgid "Фото профілю змінено"
 msgstr "Profile photo changed"
-
-#: src/shared/signing/KeyPanel.tsx
-msgid "Хмарний / Дія.Підпис"
-msgstr "Cloud / Diia.Signature"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Хмарні ключі й токени"
@@ -8683,7 +8714,7 @@ msgstr "Created by"
 msgid "Хто що бачить"
 msgstr "Who sees what"
 
-#: src/features/admin/pages/AdminPage.tsx
+#: src/shared/session/adminSections.ts
 msgid "Хто, коли й що змінив: права, облікові записи, документи."
 msgstr "Who changed what and when: permissions, accounts, documents."
 
@@ -8937,7 +8968,7 @@ msgstr "Signing turn valid until"
 
 #: src/shared/i18n/display.ts
 msgid "Черга подій"
-msgstr "Event outbox"
+msgstr "Event queue"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -8959,6 +8990,7 @@ msgid "Чернетки та опубліковані матеріали орг�
 msgstr "Drafts and published posts of the organizations whose news you manage."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/news/pages/NewsEditorPage.tsx
 msgid "Чернетку збережено"
 msgstr "Draft saved"
 
@@ -9021,6 +9053,18 @@ msgstr "Width"
 msgid "Шифрування файлів"
 msgstr "File encryption"
 
+#: src/features/chats/components/ForwardDialog.tsx
+msgid "Шукаємо…"
+msgstr "Searching…"
+
+#: src/features/tickets/pages/TicketsAdminPage.tsx
+msgid "Шукати в усіх"
+msgstr "Search all"
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Шукати в усіх доступних"
+msgstr "Search all available"
+
 #: src/features/news/components/Discussion.tsx
 msgid "Ще відповідей: {hidden}"
 msgstr "More replies: {hidden}"
@@ -9032,6 +9076,14 @@ msgstr "Not sent yet"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Ще одна позначка часу захищає самі дані для перевірки. Для документів, які зберігають багато років."
 msgstr "One more timestamp protects the validation data itself. For documents kept for many years."
+
+#: src/features/documents/pages/DocumentsPage.tsx
+msgid "Ще чекають на Ваш підпис в іншій організації: {name} ({count})"
+msgstr "Also awaiting your signature in another organization: {name} ({count})"
+
+#: src/features/signing/pages/SigningPages.tsx
+msgid "Що бачить браузер, а що сервер"
+msgstr "What the browser sees and what the server sees"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Що Ви робили, що очікували побачити і що сталося натомість. Для помилки — кроки, щоб її повторити."
@@ -9058,6 +9110,7 @@ msgid "Що перевіряє кабінет"
 msgstr "What the cabinet checks"
 
 #: src/features/signing/components/SigningSupport.tsx
+#: src/features/signing/pages/SigningPages.tsx
 msgid "Що підтримується"
 msgstr "What's supported"
 
@@ -9065,10 +9118,6 @@ msgstr "What's supported"
 msgctxt "help"
 msgid "Що показує головна сторінка"
 msgstr "What the home page shows"
-
-#: src/features/tickets/pages/NewTicketPage.tsx
-msgid "Що сталося?"
-msgstr "What happened?"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -9085,8 +9134,8 @@ msgid "Що таке сертифікат?"
 msgstr "What is a certificate?"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Щоб надіслати документ, додайте хоча б одного підписанта."
-msgstr "Add at least one signer to send the document."
+msgid "Щоб надіслати документ, додайте хоча б одного підписанта. Чернетку можна зберегти й без нього."
+msgstr "To send the document, add at least one signer. A draft can be saved without one."
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Щоб підписати документ, номер треба підтвердити. Спершу підтвердьте електронну пошту в профілі."
@@ -9106,11 +9155,7 @@ msgstr "At least 12 characters: uppercase and lowercase Latin letters and digits
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Я в маршруті"
-msgstr "I'm in the route"
-
-#: src/shared/signing/TaxNumberStatement.tsx
-msgid "Я прочитав(-ла) заяву і підписую саме її"
-msgstr "I have read the statement and I am signing exactly it"
+msgstr "I'm on the route"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -9125,6 +9170,14 @@ msgstr "What the level is called in your organization: “Department”, “Facu
 msgid "Який файл у Вас"
 msgstr "Which file you have"
 
+#: src/features/tickets/pages/TicketsAdminPage.tsx
+msgid "Які звернення показати"
+msgstr "Which requests to show"
+
+#: src/features/notifications/pages/NotificationsPage.tsx
+msgid "Які сповіщення показати"
+msgstr "Which notifications to show"
+
 #: src/app/pages/RouteError.tsx
 msgid "Якщо він потрібен для роботи, створіть звернення — його розгляне служба підтримки кабінету."
 msgstr "If you need it for your work, create a request — the cabinet's support team will look into it."
@@ -9134,8 +9187,8 @@ msgid "Якщо ключ загублено або його міг скопію�
 msgstr "If the key is lost or someone else could have copied it, contact the provider at once to suspend the certificate."
 
 #: src/shared/signing/KeyPanel.tsx
-msgid "Якщо надавач не підтримує автоматичне завантаження"
-msgstr "If the provider doesn't support automatic download"
+msgid "Якщо ключ не зчитується автоматично"
+msgstr "If the key is not read automatically"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."

@@ -62,20 +62,35 @@ describe("NavGroups", () => {
     it("keeps every section folded on a page that belongs to none", () => {
         renderMenu("/notifications");
 
-        for (const name of ["Документообіг", "Комунікації", "Організація", "Особисте"]) {
+        for (const name of ["Документообіг", "Комунікації", "Організація"]) {
             expect(header(name)).toHaveAttribute("aria-expanded", "false");
         }
+    });
+
+    it("opens the first section on the home page, which belongs to none", () => {
+        renderMenu("/");
+
+        expect(header("Документообіг")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Документообіг")).not.toHaveAttribute("data-current");
+        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("shows the manual as a plain link and leaves the profile to the user's card", () => {
+        renderMenu("/documents");
+
+        expect(screen.getByRole("link", { name: "Довідка" })).toHaveAttribute("href", "/help");
+        expect(screen.queryByRole("link", { name: "Профіль" })).not.toBeInTheDocument();
     });
 
     it("opens another section and folds the open one, and folds a section that is clicked again", async () => {
         const page = renderMenu("/documents");
 
-        await page.user.click(header("Особисте"));
-        expect(header("Особисте")).toHaveAttribute("aria-expanded", "true");
+        await page.user.click(header("Організація"));
+        expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
         expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
 
-        await page.user.click(header("Особисте"));
-        expect(header("Особисте")).toHaveAttribute("aria-expanded", "false");
+        await page.user.click(header("Організація"));
+        expect(header("Організація")).toHaveAttribute("aria-expanded", "false");
         expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
     });
 
@@ -84,9 +99,9 @@ describe("NavGroups", () => {
 
         await page.user.click(header("Комунікації"));
         expect(header("Комунікації")).toHaveAttribute("aria-expanded", "true");
-        await act(() => page.router.navigate("/profile"));
+        await act(() => page.router.navigate("/structure"));
 
-        expect(header("Особисте")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
         expect(header("Комунікації")).toHaveAttribute("aria-expanded", "false");
     });
 
@@ -124,8 +139,8 @@ describe("NavGroups", () => {
 
         fireEvent.mouseEnter(header("Комунікації"));
         expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Комунікації");
-        fireEvent.focus(header("Особисте"));
-        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Особисте");
+        fireEvent.focus(header("Організація"));
+        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Організація");
     });
 
     it("reports a chosen link and the hint of an entry", async () => {

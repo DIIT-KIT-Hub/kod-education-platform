@@ -272,7 +272,7 @@ internal sealed class AuthController : ApiControllerBase
     {
         if (Languages.Normalize(language.Language) is not { } code)
         {
-            return Error.Validation(Texts.T("Непідтримувана мова інтерфейсу.")).ToProblem();
+            return Error.Validation(Texts.T("Такої мови інтерфейсу немає. Оберіть українську або англійську.")).ToProblem();
         }
 
         if (HttpContext.User.UserId is not null)

@@ -7,7 +7,7 @@ import { Ref, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>Point at a message (on a phone the buttons are always shown):</p>
+            <p>Point at a message (on a phone, tap the message or the three dots next to it):</p>
             <ul>
                 <li>
                     <Ui>React</Ui> — the same emotions as under news (<Ref to="news-discussion">Reactions and comments</Ref>). One reaction
@@ -16,7 +16,7 @@ export function Content() {
                 </li>
                 <li>
                     <Ui>Forward</Ui> — any message: choose a chat or find a colleague by name (the one-to-one chat with them opens by
-                    itself). The message appears there under your name marked “Forwarded from …” — always with the author of the original,
+                    itself). The message appears there under your name marked “Forwarded from: …” — always with the author of the original,
                     even when you forward a forwarded message. Files and photos are copied, so deleting the original keeps the copy. A
                     forwarded message cannot be edited.
                 </li>

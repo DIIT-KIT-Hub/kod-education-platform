@@ -9,12 +9,13 @@ export function Content() {
         <>
             <ul>
                 <li>
-                    In the user list, the <Ui>XLSX</Ui> / <Ui>CSV</Ui> buttons export users{" "}
+                    In the user list, the <Ui>Export XLSX</Ui> / <Ui>Export CSV</Ui> buttons at the end of the row of filters export users{" "}
                     <strong>with the current filters applied</strong> (search, status, unit, role; for an administrator of all
-                    organizations, the taxpayer number too).
+                    organizations, the taxpayer ID too).
                 </li>
                 <li>
-                    The “Export” card on the import page exports <strong>all</strong> users of your organizations.
+                    The <Ui>XLSX</Ui> and <Ui>CSV</Ui> buttons in the “Export” card on the import page export <strong>all</strong> users of
+                    your organizations.
                 </li>
             </ul>
             <p>
@@ -22,10 +23,10 @@ export function Content() {
                 organizations' units.
             </p>
             <p>
-                The format matches the import (the same 9 columns, each position on a separate row, status “активний” / “заблокований”);
-                passwords are not exported. So you can edit the export and import it back for bulk changes. The file name is{" "}
-                <Code>users-YYYYMMDD-HHMM.xlsx</Code> or <Code>.csv</Code> (CSV uses the “;” delimiter and opens in Excel without any
-                setup).
+                The format matches the import (the same 10 columns, each position on a separate row, status “активний” / “заблокований”).
+                The taxpayer ID column stays empty, and passwords are not exported. So you can edit the export and import it back for bulk
+                changes. The file name is <Code>users-YYYYMMDD-HHMM.xlsx</Code> or <Code>.csv</Code> (CSV uses the “;” delimiter and opens
+                in Excel without any setup).
             </p>
         </>
     );

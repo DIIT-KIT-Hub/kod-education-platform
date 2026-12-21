@@ -14,7 +14,6 @@ import {
     Shield,
     Signature,
     User,
-    UserRound,
     type LucideIcon,
 } from "lucide-react";
 import { hasPermission, Permissions, type CurrentUser } from "@/shared/session/session";
@@ -57,7 +56,7 @@ export interface Navigation {
     readonly home: NavigationItem;
     /** The sections with at least one entry, in their order. */
     readonly groups: readonly NavigationGroup[];
-    /** Every entry in the menu order (the tab bar of phones takes its entries from here). */
+    /** Every entry in the menu order and the profile (the tab bar of phones takes its entries from here). */
     readonly items: readonly NavigationItem[];
 }
 
@@ -82,7 +81,12 @@ export const adminPermissions: readonly string[] = [
 const home: NavigationItem = { to: "/", text: msg`Головна`, icon: House, permissions: [], tabBar: true };
 
 /**
- * The sections of the main menu in their order.
+ * The profile: the user's card under the menu leads there, so only the tab bar of phones has an entry for it.
+ */
+const profile: NavigationItem = { to: "/profile", text: msg`Профіль`, icon: User, permissions: [], tabBar: true };
+
+/**
+ * The sections of the main menu in their order. The last one holds the manual alone, so it shows as a plain link.
  */
 const groups: readonly NavigationGroup[] = [
     {
@@ -116,11 +120,8 @@ const groups: readonly NavigationGroup[] = [
     {
         id: "personal",
         text: msg`Особисте`,
-        icon: UserRound,
-        items: [
-            { to: "/profile", text: msg`Профіль`, icon: User, permissions: [], tabBar: true },
-            { to: "/help", text: msg`Довідка`, icon: BookOpen, permissions: [], tabBar: false },
-        ],
+        icon: BookOpen,
+        items: [{ to: "/help", text: msg`Довідка`, icon: BookOpen, permissions: [], tabBar: false }],
     },
 ];
 
@@ -143,5 +144,5 @@ export function navigationFor(user: CurrentUser): Navigation {
     const allowed = (item: NavigationItem) =>
         item.permissions.length === 0 || item.permissions.some((permission) => hasPermission(user, permission));
     const visible = groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
-    return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items)] };
+    return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items), profile] };
 }

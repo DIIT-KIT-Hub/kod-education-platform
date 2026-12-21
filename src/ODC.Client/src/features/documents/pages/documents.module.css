@@ -1,3 +1,39 @@
+/* The card of a document: the file, the signing route and the rest, in the order they are read. On a wide screen the
+   route stands beside them. */
+.card {
+    display: grid;
+    gap: var(--ds-space-6);
+    align-items: start;
+}
+
+.cardRoute {
+    min-width: 0;
+    animation: var(--ds-anim-fade-up);
+}
+
+@media (min-width: 1280px) {
+    .card {
+        grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+        grid-template-rows: auto 1fr;
+    }
+
+    .cardRoute {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+/* Who refused and why, as they wrote it. */
+.refusal {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+/* What waits for the signature in the person's other organizations. */
+.elsewhere {
+    margin-bottom: var(--ds-space-4);
+}
+
 /* Search and filters above the registry. */
 .toolbar {
     display: flex;
@@ -8,8 +44,10 @@
 }
 
 @media (max-width: 479.98px) {
-    .toolbar > button {
-        flex: 1 1 100%;
+    /* The search takes a line of its own, the filters stand two in a row. */
+    .toolbar > button[aria-haspopup] {
+        flex: 1 1 calc(50% - var(--ds-space-3));
+        min-width: 0;
     }
 }
 
@@ -76,8 +114,7 @@
 }
 
 .hash {
-    font-size: var(--ds-fs-xs);
-    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
     overflow-wrap: anywhere;
 }
 
@@ -125,6 +162,7 @@
 
 .routeItem {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--ds-space-3);
     padding: var(--ds-space-3);
@@ -146,12 +184,18 @@
     font-size: var(--ds-fs-sm);
 }
 
+/* The name keeps a readable width: the buttons take a line of their own where they would squeeze it. */
 .routeBody {
     display: grid;
     gap: 0.1rem;
-    flex: 1 1 auto;
+    flex: 1 1 9rem;
     min-width: 0;
     justify-items: start;
+}
+
+.routeActions {
+    display: flex;
+    margin-inline-start: auto;
 }
 
 .results {

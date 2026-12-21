@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import type { AuditEntryDto } from "@/shared/api/schema";
+import { auditEntityNames } from "@/shared/i18n/auditNames";
 import { auditActionNames, auditCategories } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -15,6 +16,8 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import { auditQuery } from "@/features/admin/api/adminApi";
 import { AuditChanges } from "@/features/admin/components/AuditChanges";
+import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/features/admin/hooks/useListParams";
 import styles from "./admin.module.css";
 
@@ -27,7 +30,8 @@ import styles from "./admin.module.css";
  */
 export function AuditPage() {
     const { t } = useLingui();
-    const { list, get, setFilter } = useListParams();
+    const hub = useAdminCrumbs();
+    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
     const from = get("from");
     const to = get("to");
     const trail = get("trail");
@@ -36,6 +40,26 @@ export function AuditPage() {
     const categories = auditCategories.filter((item) => everyTrail || !item.platform);
     const category = categories.find((item) => item.prefix === get("category"))?.prefix;
     const entries = useQuery(auditQuery({ ...list, category, from, to, trail }));
+
+    /**
+     * The line under the name of an event: its details, or — for a change nobody gave a name of its own — the kinds of
+     * things it changed (its details name a command of the server, which tells the reader nothing).
+     * @param entry The entry.
+     * @returns The line, if there is anything to say.
+     */
+    function aboutOf(entry: AuditEntryDto): string | null {
+        if (entry.action !== "data.changed") {
+            return entry.details;
+        }
+
+        const kinds = entry.changes
+            .filter((change) => change.state !== "Truncated")
+            .map(({ entity }) => {
+                const name = Object.hasOwn(auditEntityNames, entity) ? auditEntityNames[entity] : undefined;
+                return name ? t(name) : entity;
+            });
+        return [...new Set(kinds)].join(", ");
+    }
 
     const columns: GridColumn<AuditEntryDto>[] = [
         { key: "time", title: t`Час`, sortKey: "occurred", nowrap: true, render: (entry) => formatDateTime(entry.occurredAt) },
@@ -46,12 +70,11 @@ export function AuditPage() {
             render: (entry) => {
                 const name = Object.hasOwn(auditActionNames, entry.action) ? auditActionNames[entry.action] : undefined;
                 const eventName = name ? t(name) : entry.action;
+                const about = aboutOf(entry);
                 return (
                     <span className={layout.stackSm}>
                         <span className={layout.strong}>{eventName}</span>
-                        {entry.details && entry.action !== "data.changed" && (
-                            <span className={[layout.textSm, layout.muted].join(" ")}>{entry.details}</span>
-                        )}
+                        {about && <span className={[layout.textSm, layout.muted].join(" ")}>{about}</span>}
                         <AuditChanges entry={entry} eventName={eventName} />
                     </span>
                 );
@@ -95,7 +118,7 @@ export function AuditPage() {
                         ? t`Входи до кабінету, зміни прав і облікових записів, дії з документами.`
                         : t`Зміни посад, прав і структури та дії з документами Вашої організації.`
                 }
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Журнал аудиту` }]}
+                breadcrumbs={[...hub, { text: t`Журнал аудиту` }]}
             />
 
             <div className={[styles.toolbar, styles.rich].join(" ")}>
@@ -156,6 +179,11 @@ export function AuditPage() {
                         />
                     </div>
                 </div>
+                {narrowed && (
+                    <div className={styles.toolActions}>
+                        <ResetFilters quiet onReset={reset} />
+                    </div>
+                )}
             </div>
 
             {entries.isPending && <SkeletonTable rows={8} columns={3} />}
@@ -167,6 +195,7 @@ export function AuditPage() {
                     caption={t`Журнал аудиту`}
                     emptyIcon={History}
                     emptyTitle={t`Подій не знайдено`}
+                    emptyAction={filtered && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

@@ -25,6 +25,15 @@
     background: var(--ds-color-border-field);
 }
 
+/* No order, no line: a line would promise that one waits for another. */
+.unordered > .item {
+    padding-bottom: var(--ds-space-4);
+}
+
+.unordered > .item::before {
+    display: none;
+}
+
 /* The circle stands in the middle of the first line of the content (a person with a photo), however tall it is. */
 .marker {
     position: relative;

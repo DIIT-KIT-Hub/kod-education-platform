@@ -39,7 +39,7 @@ export function Content() {
                     <tr>
                         <td>Link</td>
                         <td>
-                            Select text, click <Ui>Link</Ui>, enter the address and click <Ui>Apply</Ui>. You can link to websites, e-mail
+                            Select text, click <Ui>Link</Ui>, enter the address and click <Ui>Apply</Ui>. You can link to websites, email
                             addresses, phone numbers and pages of the cabinet; links to other sites open in a new tab
                         </td>
                     </tr>

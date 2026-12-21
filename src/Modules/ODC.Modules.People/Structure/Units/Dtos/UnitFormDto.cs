@@ -19,4 +19,4 @@ public sealed record UnitFormDto(
     Guid TypeId,
     Guid? ParentId,
     int SortOrder,
-    [Display(Name = "Стан")][Required] bool? IsActive);
+    [Display(Name = "Статус")][Required] bool? IsActive);

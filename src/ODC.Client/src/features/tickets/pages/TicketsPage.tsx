@@ -25,6 +25,8 @@ export function TicketsPage() {
     const { t } = useLingui();
     const { filters, setFilter } = useTicketFilters();
     const tickets = useQuery(myTicketsQuery(filters));
+    // Whether an empty list may be the view's doing (a page past the end too), not that there are no requests.
+    const narrowed = Boolean(filters.search || filters.status || filters.category) || filters.page > 1;
 
     const columns: GridColumn<TicketListItemDto>[] = [
         {
@@ -90,8 +92,19 @@ export function TicketsPage() {
                     rowKey={(ticket) => ticket.id}
                     caption={t`Мої звернення`}
                     emptyIcon={LifeBuoy}
-                    emptyTitle={t`Звернень ще немає`}
-                    emptyText={t`Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету.`}
+                    emptyTitle={narrowed ? t`Звернень не знайдено` : t`Звернень ще немає`}
+                    emptyText={
+                        narrowed
+                            ? t`Змініть запит або статус.`
+                            : t`Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету.`
+                    }
+                    emptyAction={
+                        narrowed && (
+                            <ButtonLink to="/requests" variant="secondary">
+                                {t`Скинути фільтри`}
+                            </ButtonLink>
+                        )
+                    }
                 />
             )}
         </>

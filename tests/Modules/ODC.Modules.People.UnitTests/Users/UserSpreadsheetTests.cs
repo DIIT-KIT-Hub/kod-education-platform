@@ -118,7 +118,7 @@ public sealed class UserSpreadsheetTests
     {
         var exception = Assert.Throws<InvalidDataException>(() => _spreadsheet.Read(Utf8("Email;Телефон\r\na@example.com;1\r\n", bom: false), SpreadsheetFormat.Csv));
 
-        Assert.Equal("У файлі відсутні обов'язкові стовпці: Прізвище, Ім'я.", exception.Message);
+        Assert.Equal("У файлі немає обов'язкових стовпців: Прізвище, Ім'я. Додайте їх або візьміть шаблон.", exception.Message);
     }
 
     [Fact]

@@ -165,7 +165,8 @@ describe("UsersPage", () => {
         expect(within(row).getByText(formatDateTime("2026-11-01T08:30:00Z"))).toBeInTheDocument();
         expect(within(row).getByText("Активний")).toBeInTheDocument();
         expect(within(row).queryByText("Без 2FA")).not.toBeInTheDocument();
-        expect(within(row).getByRole("link", { name: "Відкрити" })).toHaveAttribute("href", `/admin/users/${ids.user}`);
+        // The name is the way in: no second link to the same place.
+        expect(within(row).getAllByRole("link")).toEqual([link]);
     });
 
     it("shows a dash for a user without a position", async () => {
@@ -207,6 +208,40 @@ describe("UsersPage", () => {
 
         expect(await screen.findByText("Користувачів не знайдено")).toBeInTheDocument();
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+    });
+
+    it("clears the search, the filters and the taxpayer number at once, keeping the order and the page size", async () => {
+        const calls = mockUsers();
+        mockApi("post", "/api/v1/users/searches", makePage([]));
+        const { user, router } = renderUsers({
+            user: userWith(Permissions.administrationAll, Permissions.usersView),
+            state: { view: "search=ivan&status=Blocked&sortBy=name&descending=true&pageSize=20&page=2" },
+        });
+
+        const taxNumber = await screen.findByRole("searchbox", { name: "РНОКПП" });
+        await user.type(taxNumber, "1234567899{Enter}");
+        const empty = (await screen.findByText("Користувачів не знайдено")).parentElement as HTMLElement;
+        await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
+
+        await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
+        expect(lastQuery(calls.users)).toEqual({ Page: "1", PageSize: "20", SortBy: "name", Descending: "true", Status: "All" });
+        expect(Object.fromEntries(viewOf(router))).toEqual({ sortBy: "name", descending: "true", pageSize: "20" });
+        expect(taxNumber).toHaveValue("");
+        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toHaveValue("");
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+    });
+
+    it("offers to clear the filters above the list only when one is chosen: the search has its own cross", async () => {
+        mockUsers();
+        const { user, router } = renderUsers({ state: { view: "search=ivan" } });
+
+        await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        await choose(user, screen.getByRole("combobox", { name: "Статус" }), "Активні");
+        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(viewOf(router).toString()).toBe(""));
     });
 
     it("shows a skeleton while the list loads", async () => {

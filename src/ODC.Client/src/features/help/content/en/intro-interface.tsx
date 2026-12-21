@@ -27,13 +27,13 @@ export function Content() {
                     <strong>On a computer</strong> (screens from 1024 px) the menu is always visible on the left. At the top are{" "}
                     <Ui>Home</Ui> and <Ui>Notifications</Ui> <Icon icon={Bell} />, then the sections: <Ui>Document workflow</Ui> (
                     <Ui>Documents</Ui>, <Ui>Signing</Ui>), <Ui>Communication</Ui> (<Ui>Chats</Ui>, <Ui>News</Ui>, <Ui>Requests</Ui>),{" "}
-                    <Ui>Organization</Ui> (<Ui>Structure</Ui>, <Ui>Administration</Ui>) and <Ui>Personal</Ui> (<Ui>Profile</Ui>,{" "}
-                    <Ui>Help</Ui>). One section is open at a time — the one of the page you are viewing; clicking the name of another
-                    section <Icon icon={ChevronDown} /> opens it and folds the previous one. A number next to <Ui>Chats</Ui> shows unread
-                    messages (next to the section name while it is folded). At the bottom are your name (a link to your profile) and the
-                    sign-out button. The round <Icon icon={ChevronLeft} /> button on the edge of the menu next to the logo collapses it to a
-                    narrow bar of icons: the name appears on hover, and clicking the icon of a section opens its items there as well. The
-                    same button expands the menu again; your choice is remembered in the browser.
+                    <Ui>Organization</Ui> (<Ui>Structure</Ui>, <Ui>Administration</Ui>), followed by <Ui>Help</Ui>. One section is open at a
+                    time — the one of the page you are viewing (on the home page, the first one); clicking the name of another section{" "}
+                    <Icon icon={ChevronDown} /> opens it and folds the previous one. A number next to <Ui>Chats</Ui> shows unread messages
+                    (next to the section name while it is folded). At the bottom are the card with your name, which opens your profile, and
+                    the sign-out button. The round <Icon icon={ChevronLeft} /> button on the edge of the menu next to the logo collapses it
+                    to a narrow bar of icons: the name appears on hover, and clicking the icon of a section opens its items there as well.
+                    The same button expands the menu again; your choice is remembered in the browser.
                 </li>
                 <li>
                     <strong>At the top of every page</strong> is the bar of the current organization: its name, code and the switch to other
@@ -50,7 +50,7 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                The menu shows only the modules you have access to. If an item is missing, you don't have the corresponding permission (see
+                The menu shows only the sections you have access to. If an item is missing, you don't have the corresponding permission (see
                 “<Ref to="intro-access">Roles and access</Ref>”).
             </p>
             <h2>Notifications</h2>
@@ -70,33 +70,30 @@ export function Content() {
                     disappear on their own.
                 </li>
                 <li>
-                    Important actions (signing out, deleting, generating new recovery codes, etc.) require confirmation in a dialog with the{" "}
-                    <Ui>Confirm</Ui> and <Ui>Cancel</Ui> buttons.
+                    Important actions (signing out, deleting, generating new recovery codes, etc.) are confirmed in a dialog: its button
+                    names the action itself (for example, <Ui>Delete</Ui>), and <Ui>Cancel</Ui> closes the dialog without changes.
                 </li>
                 <li>Form errors are shown in red under the corresponding field.</li>
             </ul>
             <h2>Tables</h2>
             <p>
                 Lists (documents, news, users, the audit log) have search, filters, sorting by column headers and pagination with a choice
-                of the number of rows per page (10, 20, 50 or 100; in the news feed — 9, 18, 36 or 72). Search runs as soon as you stop
+                of the number of rows per page (10, 20, 50 or 100; in the news feed — 12, 24, 48 or 96). Search runs as soon as you stop
                 typing (or at once with Enter); drop-down filters apply as soon as you pick a value. On a phone, each table row becomes a
                 separate card.
             </p>
             <h2>Dates and times</h2>
             <p>All dates are shown in Kyiv time, for example “25 Oct 2026, 14:05”. A dash “—” means there is no value.</p>
-            <h2>Interface language</h2>
-            <p>
-                The cabinet is available in Ukrainian and English. Choose the language in <Ui>Profile</Ui> → <Ui>Interface language</Ui>{" "}
-                (see “<Ref to="profile-overview">My profile</Ref>”) or with the language button in the top-right corner of the sign-in page.
-            </p>
+
             <h2>This manual</h2>
             <p>
                 The manual opens apart from the cabinet's menu: on the left — the chapters with their pages (on a phone — the{" "}
-                <Icon icon={Menu} /> <Ui>Help contents</Ui> button at the top), beside the text — “On this page” with the subheadings, at
-                the bottom — the previous and next pages. <Icon icon={Search} /> <Ui>Search the help…</Ui> (or Ctrl + K) searches the
-                titles, subheadings and text of every page. Pages of features you have no permission for carry a lock but stay readable. The
-                address of a page is a direct link you can share with a colleague. <Ui>Back to the cabinet</Ui> opens the page you came
-                from.
+                <Icon icon={Menu} /> <Ui>Help contents</Ui> button at the top), beside the text — “On this page” with the subheadings (on
+                phones and tablets, a folded panel above the text of a longer page), at the bottom — the previous and next pages.{" "}
+                <Icon icon={Search} /> <Ui>Search the help…</Ui> (or Ctrl + K) searches the titles, subheadings and text of every page; if
+                nothing is found, you can <Ui>Create a request</Ui> right there. Pages of features you have no permission for carry a lock
+                but stay readable. The address of a page is a direct link you can share with a colleague. <Ui>Back to the cabinet</Ui> opens
+                the page you came from.
             </p>
         </>
     );

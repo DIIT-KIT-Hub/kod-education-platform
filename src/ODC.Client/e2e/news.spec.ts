@@ -50,13 +50,14 @@ async function send(page: Page, label: string, submit: string, text: string): Pr
 /**
  * Edits an article of the manager through its editor and saves it.
  * @param page The manager's page, at an article.
- * @param change What to do in the open editor form.
+ * @param button The name of the button that saves it.
+ * @param change What to do in the open editor form first.
  */
-async function editAndSave(page: Page, change: () => Promise<void>): Promise<void> {
+async function editAndSave(page: Page, button: string, change?: () => Promise<void>): Promise<void> {
     await page.getByRole("link", { name: "Редагувати" }).first().click();
-    await expect(page.getByRole("heading", { name: "Редагування публікації" })).toBeVisible();
-    await change();
-    await page.getByRole("button", { name: "Зберегти", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Редагування новини" })).toBeVisible();
+    await change?.();
+    await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page).toHaveURL(/\/news\/manage$/);
 }
 
@@ -94,7 +95,8 @@ test.describe("news", () => {
                 .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: squarePng(200) });
             await expect(editor.locator("img")).toHaveCount(1);
             await expect(page.getByText(/^Завантаження фото/)).toHaveCount(0);
-            await page.getByRole("button", { name: "Зберегти", exact: true }).click();
+            await page.getByRole("button", { name: "Опублікувати", exact: true }).click();
+            await expect(page.getByText("Новину опубліковано")).toBeVisible();
             await expect(page).toHaveURL(/\/news\/manage$/);
             await expect(page.getByText(title).first()).toBeVisible();
         });
@@ -138,7 +140,7 @@ test.describe("news", () => {
             // The nesting is real: the answer sits inside the comment it answers, the last reply inside the answer.
             await expect(commentWith(reader, first).locator("article", { hasText: answer }).first()).toBeVisible();
             await expect(reader.locator(`#comment-${answerId}`).locator("article", { hasText: nested })).toHaveCount(1);
-            await expect(commentWith(reader, nested)).toContainText("у відповідь");
+            await expect(commentWith(reader, nested)).toContainText("відповідь на коментар");
         });
 
         await test.step("a link to a reply scrolls to it", async () => {
@@ -174,7 +176,7 @@ test.describe("news", () => {
 
         await test.step("the author edits the article", async () => {
             await page.goto(address);
-            await editAndSave(page, async () => {
+            await editAndSave(page, "Зберегти зміни", async () => {
                 await page.getByRole("textbox", { name: "Заголовок", exact: true }).fill(renamed);
             });
             await openFromList(reader, renamed);
@@ -182,9 +184,7 @@ test.describe("news", () => {
 
         await test.step("unpublished, it disappears for the reader", async () => {
             await openFromList(page, renamed);
-            await editAndSave(page, async () => {
-                await page.getByRole("checkbox", { name: "Опубліковано" }).uncheck();
-            });
+            await editAndSave(page, "Зняти з публікації");
             await reader.goto("/news");
             await reader.getByPlaceholder("Пошук у новинах").fill(suffix);
             await expect(reader.getByText("Новин не знайдено")).toBeVisible();
@@ -197,12 +197,12 @@ test.describe("news", () => {
                 .getByRole("link", { name: new RegExp(suffix) })
                 .first()
                 .click();
-            await expect(page.getByRole("heading", { name: "Редагування публікації" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "Редагування новини" })).toBeVisible();
             await page.getByRole("button", { name: "Видалити", exact: true }).click();
             await page.getByRole("dialog").getByRole("button", { name: "Видалити", exact: true }).click();
             await expect(page).toHaveURL(/\/news\/manage$/);
             await page.getByPlaceholder("Заголовок або анонс").fill(suffix);
-            await expect(page.getByText("Публікацій ще немає")).toBeVisible();
+            await expect(page.getByText("Новин не знайдено")).toBeVisible();
             await reader.goto(address);
             await expect(reader.getByText("Новину не знайдено").first()).toBeVisible();
         });

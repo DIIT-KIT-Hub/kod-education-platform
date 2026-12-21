@@ -277,3 +277,21 @@
         gap: var(--ds-space-2);
     }
 }
+
+/* Under a finger every action is as tall as the controls of the design system. */
+@media (pointer: coarse) and (max-width: 1023.98px) {
+    .action,
+    .more,
+    .collapsed {
+        min-height: var(--ds-control-height-sm);
+    }
+
+    .action,
+    .more {
+        padding-inline: var(--ds-space-2);
+    }
+
+    .actions {
+        gap: 0 var(--ds-space-1);
+    }
+}

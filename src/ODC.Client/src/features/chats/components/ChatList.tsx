@@ -43,6 +43,12 @@ export function ChatList({ onNew, open }: ChatListProps) {
     const needle = filter.toLocaleLowerCase();
     const shown = needle ? chats.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : chats;
 
+    const start = (
+        <Button variant="secondary" size="sm" icon={SquarePen} onClick={onNew}>
+            {t`Почати новий чат`}
+        </Button>
+    );
+
     return (
         <aside className={styles.sidebar} aria-label={t`Чати`}>
             <div className={styles.sidebarHeader}>
@@ -57,13 +63,18 @@ export function ChatList({ onNew, open }: ChatListProps) {
                 <SkeletonList rows={7} />
             ) : error ? null : shown.length === 0 ? (
                 filter ? (
-                    <p className={styles.pickerHint}>{t`Нічого не знайдено.`}</p>
+                    <div className={styles.nothing}>
+                        <p className={styles.pickerHint}>{t`Нічого не знайдено.`}</p>
+                        {start}
+                    </div>
                 ) : (
                     <EmptyState
                         icon={MessagesSquare}
                         title={t`Чатів ще немає`}
                         text={t`Почніть розмову з колегою або створіть груповий чат.`}
-                    />
+                    >
+                        {start}
+                    </EmptyState>
                 )
             ) : (
                 <nav aria-label={t`Список чатів`}>
@@ -75,7 +86,9 @@ export function ChatList({ onNew, open }: ChatListProps) {
                                         <ChatAvatar kind={chat.kind} others={chat.members} />
                                         <span className={styles.chatText}>
                                             <span className={styles.chatTop}>
-                                                <span className={styles.chatName}>{title}</span>
+                                                <span className={styles.chatName} title={title}>
+                                                    {title}
+                                                </span>
                                                 <time className={styles.chatTime} dateTime={chat.lastActivityAt}>
                                                     {formatShortMoment(chat.lastActivityAt)}
                                                 </time>
@@ -102,7 +115,9 @@ export function ChatList({ onNew, open }: ChatListProps) {
                                         <ChatAvatar kind={chat.kind} others={chat.members} />
                                         <span className={styles.chatText}>
                                             <span className={styles.chatTop}>
-                                                <span className={styles.chatName}>{title}</span>
+                                                <span className={styles.chatName} title={title}>
+                                                    {title}
+                                                </span>
                                                 <time className={styles.chatTime} dateTime={chat.lastActivityAt}>
                                                     {formatShortMoment(chat.lastActivityAt)}
                                                 </time>

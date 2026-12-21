@@ -22,8 +22,8 @@ export interface NavGroupsProps {
 }
 
 /**
- * The sections of the main menu as an accordion: one section is open at a time — the one of the current page, until the
- * user opens another (or closes it). A section with a single entry is that entry itself. The icon rail of the collapsed
+ * The sections of the main menu as an accordion: one section is open at a time — the one of the current page (on the home
+ * page the first one), until the user opens another (or closes it). A section with a single entry is that entry itself. The icon rail of the collapsed
  * sidebar is the same accordion without its labels, so collapsing the sidebar moves no row.
  * @param props The props.
  * @returns The sections.
@@ -33,10 +33,12 @@ export function NavGroups({ groups, counts, onNavigate, onHint }: NavGroupsProps
     const { pathname } = useLocation();
     const baseId = useId();
     const current = groups.find((group) => group.items.some((item) => isCurrent(item.to, pathname)))?.id ?? null;
+    // The home page belongs to no section: it opens the first one, so the main work is one click away.
+    const initial = current ?? (pathname === "/" ? (groups.find((group) => group.items.length > 1)?.id ?? null) : null);
 
     // The user's choice holds on the page where it was made; another page opens its own section again.
     const [choice, setChoice] = useState<{ readonly pathname: string; readonly id: string | null } | null>(null);
-    const open = choice?.pathname === pathname ? choice.id : current;
+    const open = choice?.pathname === pathname ? choice.id : initial;
 
     /**
      * Opens a section (closing the open one) or closes it.

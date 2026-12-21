@@ -1,8 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowRight, Ban, MailQuestion, Timer, Upload, UserPlus, Users } from "lucide-react";
-import { Link } from "react-router";
+import { Ban, MailQuestion, Timer, Upload, UserPlus, Users } from "lucide-react";
 import type { UserListItemDto, UserStatusFilter } from "@/shared/api/schema";
 import { userStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -11,14 +10,16 @@ import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { userListQuery, userRolesQuery, userUnitsQuery, type UserFilters } from "@/features/admin/api/adminApi";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { ResetFilters } from "@/features/admin/components/ResetFilters";
 import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
+import { useListParams } from "@/features/admin/hooks/useListParams";
 import styles from "./admin.module.css";
 
 /** The account states, in the order of the filter. */
@@ -42,7 +43,8 @@ function isTaxNumber(text: string): boolean {
 export function UsersPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
-    const { list, get, setFilter } = useListParams();
+    const hub = useAdminCrumbs();
+    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
     const platform = hasPermission(user, Permissions.administrationAll);
     const [taxNumber, setTaxNumber] = useState("");
     const filters: UserFilters = {
@@ -68,6 +70,16 @@ export function UsersPage() {
         }
     }
 
+    /**
+     * Clears the search and every filter, the taxpayer number, which the view does not keep, too.
+     */
+    function resetAll(): void {
+        setTaxNumber("");
+        reset();
+    }
+
+    const canExport = hasPermission(user, Permissions.usersExport);
+    const resettable = narrowed || taxNumber !== "";
     const columns: GridColumn<UserListItemDto>[] = [
         {
             key: "name",
@@ -77,11 +89,10 @@ export function UsersPage() {
             render: (item) => (
                 <span className={layout.row}>
                     <Avatar name={item.fullName} photoId={item.photoId} size="sm" decorative />
-                    <span className={layout.stackSm}>
-                        <Link className={layout.strong} to={`/admin/users/${item.id}`}>
+                    <span>
+                        <GridPrimary to={`/admin/users/${item.id}`} secondary={item.email}>
                             {item.fullName}
-                        </Link>
-                        <span className={[layout.textSm, layout.muted].join(" ")}>{item.email}</span>
+                        </GridPrimary>
                     </span>
                 </span>
             ),
@@ -133,16 +144,6 @@ export function UsersPage() {
             nowrap: true,
             render: (item) => (item.lastSignInAt ? formatDateTime(item.lastSignInAt) : t`Входів не було`),
         },
-        {
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (item) => (
-                <ButtonLink to={`/admin/users/${item.id}`} variant="ghost" size="sm" iconEnd={ArrowRight}>
-                    {t`Відкрити`}
-                </ButtonLink>
-            ),
-        },
     ];
 
     return (
@@ -150,14 +151,13 @@ export function UsersPage() {
             <PageHeader
                 title={t`Користувачі`}
                 subtitle={
-                    hasPermission(user, Permissions.administrationAll)
-                        ? t`Облікові записи працівників і зовнішніх користувачів усіх організацій кабінету. Самостійна реєстрація вимкнена.`
-                        : t`Облікові записи працівників і зовнішніх користувачів Вашої організації. Самостійна реєстрація вимкнена.`
+                    platform
+                        ? t`Облікові записи працівників і зовнішніх користувачів усіх організацій кабінету.`
+                        : t`Облікові записи працівників і зовнішніх користувачів Вашої організації.`
                 }
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Користувачі` }]}
+                breadcrumbs={[...hub, { text: t`Користувачі` }]}
                 actions={
                     <>
-                        {hasPermission(user, Permissions.usersExport) && <UserExportButtons filters={filters} named />}
                         {hasPermission(user, Permissions.usersImport) && (
                             <ButtonLink to="/admin/users/import" variant="secondary" icon={Upload}>
                                 {t`Імпорт`}
@@ -216,6 +216,12 @@ export function UsersPage() {
                         ]}
                     />
                 </div>
+                {(canExport || resettable) && (
+                    <div className={styles.toolActions}>
+                        {resettable && <ResetFilters quiet onReset={resetAll} />}
+                        {canExport && <UserExportButtons filters={filters} named size="sm" />}
+                    </div>
+                )}
             </div>
 
             {users.isPending && <SkeletonTable rows={8} columns={3} avatar />}
@@ -227,6 +233,7 @@ export function UsersPage() {
                     caption={t`Користувачі`}
                     emptyIcon={Users}
                     emptyTitle={t`Користувачів не знайдено`}
+                    emptyAction={(filtered || taxNumber !== "") && <ResetFilters onReset={resetAll} />}
                 />
             )}
         </>

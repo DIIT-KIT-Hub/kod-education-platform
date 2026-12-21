@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
 import { filterTree } from "@/features/structure/components/UnitTree";
 import { StructurePage } from "./StructurePage";
@@ -266,10 +266,53 @@ describe("UnitPage", () => {
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "Марія", Page: "1", PageSize: "10" }));
     });
 
-    it("says when nobody works in the unit", async () => {
+    it("says when nobody works in the unit and offers no search there", async () => {
         renderUnit(makeUnit(), []);
 
+        expect(await screen.findByText("У підрозділі ще немає працівників")).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    });
+
+    it("keeps the search when it finds nobody", async () => {
+        const { user } = renderUnit(makeUnit(), [makeStaff()]);
+        await screen.findByText("Коваленко Марія");
+        mockApi("get", "/api/v1/organization-units/{id}/staff", makePage([]));
+
+        await user.type(screen.getByRole("searchbox"), "Невідомий{Enter}");
+
         expect(await screen.findByText("Працівників не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("searchbox")).toHaveValue("Невідомий");
+    });
+
+    it("offers to write to everyone but oneself", async () => {
+        const reader = makeUser();
+        renderUnit(
+            makeUnit(),
+            [makeStaff(), makeStaff({ userId: reader.id, fullName: "Бондар Олег", position: "Інспектор", isLeadership: false })],
+            reader,
+        );
+
+        const other = (await screen.findByText("Коваленко Марія")).closest("tr") as HTMLElement;
+        const link = within(other).getByRole("link", { name: "Написати" });
+        expect(link).toHaveAttribute("href", "/chats");
+        const own = screen.getByText("Бондар Олег").closest("tr") as HTMLElement;
+        expect(within(own).queryByRole("link", { name: "Написати" })).not.toBeInTheDocument();
+    });
+
+    it("opens the chat with the chosen person", async () => {
+        const { user, router } = renderUnit();
+
+        await user.click(await screen.findByRole("link", { name: "Написати" }));
+
+        expect(await navigatedTo()).toBe("/chats");
+        expect(router.state.location.state).toMatchObject({ view: "with=u-1" });
+    });
+
+    it("does not offer to write to someone without the chats", async () => {
+        renderUnit(makeUnit(), [makeStaff()], makeUser({ permissions: [Permissions.structureView] }));
+
+        await screen.findByText("Коваленко Марія");
+        expect(screen.queryByRole("link", { name: "Написати" })).not.toBeInTheDocument();
     });
 
     it("says that a missing unit was not found", async () => {
@@ -277,6 +320,8 @@ describe("UnitPage", () => {
         renderPage(<UnitPage />, { path: "/structure/:id", url: "/structure/missing" });
 
         expect(await screen.findByText("Підрозділ не знайдено")).toBeInTheDocument();
+        expect(screen.getByText("Його могли видалити або він належить іншій організації.")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До структури" })).toHaveAttribute("href", "/structure");
         // A unit that does not exist is the page's own state, not a failure: no toast.
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });

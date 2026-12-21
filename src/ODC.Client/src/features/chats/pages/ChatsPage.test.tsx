@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetDrafts, keepDraft } from "@/shared/lib/messageDrafts";
 import { noteTyping } from "@/features/chats/lib/typing";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -28,6 +29,17 @@ vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 function renderChats(url = "/chats") {
     return renderPage(<ChatsPage />, { path: url === "/chats" ? "/chats" : "/chats/:chatId", url, user: me });
 }
+
+/**
+ * Renders the chats page as a link of another page opens it: with the person to write to.
+ * @param userId The person.
+ * @returns The rendered page.
+ */
+function renderChatWith(userId: string) {
+    return renderPage(<ChatsPage />, { path: "/chats", url: `/chats?with=${userId}`, user: me });
+}
+
+afterEach(forgetDrafts);
 
 /**
  * Mocks an open one-to-one conversation with Maria.
@@ -98,6 +110,10 @@ describe("ChatsPage", () => {
         await page.user.clear(screen.getByRole("searchbox", { name: /Пошук чатів/ }));
         await page.user.type(screen.getByRole("searchbox", { name: /Пошук чатів/ }), "zzz{Enter}");
         expect(await screen.findByText("Нічого не знайдено.")).toBeInTheDocument();
+
+        // The person sought may simply have no chat yet.
+        await page.user.click(screen.getByRole("button", { name: "Почати новий чат" }));
+        expect(await screen.findByRole("heading", { name: "Новий чат" })).toBeInTheDocument();
     });
 
     it("invites to start the first conversation and opens the new chat dialog", async () => {
@@ -106,7 +122,7 @@ describe("ChatsPage", () => {
         const page = renderChats();
 
         expect(await screen.findByText("Чатів ще немає")).toBeInTheDocument();
-        await page.user.click(screen.getAllByRole("button", { name: "Новий чат" })[0] as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Почати новий чат" }));
 
         expect(await screen.findByRole("heading", { name: "Новий чат" })).toBeInTheDocument();
     });
@@ -144,7 +160,7 @@ describe("ChatsPage", () => {
 
         expect(await screen.findByText("Повідомлення 1")).toBeInTheDocument();
         expect(screen.getByText("Більше не працює в цій організації")).toBeInTheDocument();
-        expect(screen.getByText(/Листування лишається для Вас історією/)).toBeInTheDocument();
+        expect(screen.getByText(/Написати сюди вже не можна, але листування збережено\./)).toBeInTheDocument();
         expect(screen.queryByRole("textbox", { name: "Повідомлення" })).not.toBeInTheDocument();
     });
 
@@ -187,6 +203,37 @@ describe("ChatsPage", () => {
 
         expect(await screen.findByText("Чат не знайдено")).toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("offers the text that was not sent when the chat is opened again", async () => {
+        keepDraft(me.id, chatId, "<p>Недописане</p>");
+        mockConversation();
+        renderChats(`/chats/${chatId}`);
+
+        expect(await screen.findByRole("textbox", { name: "Повідомлення" })).toHaveTextContent("Недописане");
+    });
+
+    it("opens the chat with the person a link of another page names, in place of that address", async () => {
+        mockApi("get", "/api/v1/chats", []);
+        const direct = mockApi("post", "/api/v1/chats/direct", { id: "chat-9" });
+        const page = renderChatWith(maria.id);
+
+        await waitFor(() => expect(page.router.state.location.pathname).toBe("/chats/chat-9"));
+        expect(page.router.state.historyAction).toBe("REPLACE");
+        // The address moves into the history state meanwhile: still one request.
+        expect(direct.map((call) => call.body)).toEqual([{ userId: maria.id }]);
+    });
+
+    it("says why the chat with the named person cannot be opened and shows the list", async () => {
+        mockApi("get", "/api/v1/chats", []);
+        const direct = mockApi("post", "/api/v1/chats/direct", () => problem(400, "validation", "Обліковий запис заблоковано."));
+        const page = renderChatWith(maria.id);
+
+        expect(await screen.findByText("Обліковий запис заблоковано.")).toBeInTheDocument();
+        expect(await screen.findByText("Оберіть чат")).toBeInTheDocument();
+        expect(page.router.state.location.pathname).toBe("/chats");
+        expect(page.router.state.location.search).toBe("");
+        expect(direct).toHaveLength(1);
     });
 
     it("tells the server how far the user has read", async () => {

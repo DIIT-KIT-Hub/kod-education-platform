@@ -112,14 +112,21 @@ describe("LinkAuthenticator", () => {
         expect(context).toHaveLength(1);
     });
 
-    it("shows the server's message for a wrong code and stays", async () => {
+    it("shows the server's message for a wrong code and waits for another in the emptied field", async () => {
         mockApi("get", "/api/v1/auth/login/authenticator", key);
-        mockApi("post", "/api/v1/auth/login/authenticator", () => problem(400, "invalid_code", "Невірний код підтвердження."));
+        const enroll = mockApi("post", "/api/v1/auth/login/authenticator", () =>
+            problem(400, "invalid_code", "Невірний код підтвердження."),
+        );
         const { user, onEnrolled } = renderLink();
 
-        await user.type(await screen.findByLabelText("Код із застосунку"), "000000");
+        const field = await screen.findByLabelText("Код із застосунку");
+        await user.type(field, "000000");
 
         expect(await screen.findByText("Невірний код підтвердження.")).toBeInTheDocument();
+        await waitFor(() => expect(field).toHaveFocus());
+        expect(field).toHaveValue("");
+        // Refused once, asked once: the form never sends a code again on its own.
+        expect(enroll).toHaveLength(1);
         expect(onEnrolled).not.toHaveBeenCalled();
         expect(screen.queryByTestId("location")).not.toBeInTheDocument();
     });
@@ -238,14 +245,23 @@ describe("AuthenticatorCodeForm", () => {
         expect(calls[0]?.body).toEqual({ code: "654321", rememberMe: false });
     });
 
-    it("shows the server's message for a wrong code", async () => {
-        mockApi("post", "/api/v1/auth/login/two-factor", () => problem(400, "invalid_code", "Невірний код підтвердження."));
+    it("shows the server's message for a wrong code, then takes the next one typed without a click", async () => {
+        const calls = mockApi("post", "/api/v1/auth/login/two-factor", () => problem(400, "invalid_code", "Невірний код підтвердження."));
         const { user, onVerified } = renderForm();
 
-        await user.type(await screen.findByLabelText("Код підтвердження"), "111111");
+        const field = await screen.findByLabelText("Код підтвердження");
+        await user.type(field, "111111");
 
         expect(await screen.findByText("Невірний код підтвердження.")).toBeInTheDocument();
+        await waitFor(() => expect(field).toHaveFocus());
+        expect(field).toHaveValue("");
+        // Refused once, asked once: the form never sends a code again on its own.
+        expect(calls).toHaveLength(1);
         expect(onVerified).not.toHaveBeenCalled();
+
+        await user.keyboard("222222");
+        await waitFor(() => expect(calls).toHaveLength(2));
+        expect(calls[1]?.body).toEqual({ code: "222222", rememberMe: false });
     });
 
     it("says the server cannot be reached", async () => {

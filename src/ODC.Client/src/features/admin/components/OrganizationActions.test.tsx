@@ -90,6 +90,46 @@ describe("OrganizationActionButtons", () => {
 });
 
 describe("useOrganizationActions", () => {
+    it("suspends an organization after a confirmation that says what happens", async () => {
+        const suspended = mockApi("post", "/api/v1/organizations/{id}/suspend", 204);
+        const page = renderPage(<Harness organization={makeTarget()} />);
+
+        await page.user.click(screen.getByRole("button", { name: "Призупинити" }));
+        expect(await screen.findByText(/^Організацію не можна буде відкрити/)).toBeInTheDocument();
+        expect(await answerConfirm(page.user, "Призупинити")).toBe("Призупинити «Фонд»?");
+
+        await findToast("Організацію «Фонд» призупинено");
+        expect(suspended[0]?.path).toBe("/api/v1/organizations/o-2/suspend");
+        expect(suspended[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("resumes a suspended organization at once and gives its database new passwords after a confirmation", async () => {
+        const resumed = mockApi("post", "/api/v1/organizations/{id}/resume", 204);
+        const rotated = mockApi("post", "/api/v1/organizations/{id}/rotate-passwords", 204);
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
+
+        await page.user.click(screen.getByRole("button", { name: "Відновити" }));
+        await findToast("Організація «Фонд» знову працює");
+        expect(resumed).toHaveLength(1);
+
+        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        expect(await answerConfirm(page.user, "Змінити паролі")).toBe("Змінити паролі бази «Фонд»?");
+        await findToast("Паролі бази «Фонд» змінено");
+        expect(rotated[0]?.path).toBe("/api/v1/organizations/o-2/rotate-passwords");
+    });
+
+    it("reports the refusal of a suspension", async () => {
+        mockApi("post", "/api/v1/organizations/{id}/suspend", () =>
+            problem(400, "validation", "Не можна призупинити останню активну організацію."),
+        );
+        const page = renderPage(<Harness organization={makeTarget()} />);
+
+        await page.user.click(screen.getByRole("button", { name: "Призупинити" }));
+        await answerConfirm(page.user, "Призупинити");
+
+        expect(await toastTone("Не можна призупинити останню активну організацію.")).toBe("error");
+    });
+
     it("suspends nothing when the confirmation is cancelled, and changes no passwords", async () => {
         const suspended = mockApi("post", "/api/v1/organizations/{id}/suspend", 204);
         const rotated = mockApi("post", "/api/v1/organizations/{id}/rotate-passwords", 204);
@@ -126,7 +166,7 @@ describe("useOrganizationActions", () => {
         const dialog = await openDeletion(page.user, " fund");
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
-        await findToast("Організацію «Фонд» видалено.");
+        await findToast("Організацію «Фонд» видалено");
         expect(deleted[0]?.query.get("confirmation")).toBe("fund");
         expect(deleted[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
         expect(onDeleted).toHaveBeenCalledTimes(1);

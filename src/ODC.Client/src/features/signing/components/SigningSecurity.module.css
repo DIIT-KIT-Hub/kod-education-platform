@@ -1,9 +1,8 @@
-/* How signing keeps the key safe: the way of a signature, who sees what, and who looks after what. */
+/* How signing keeps the key safe, inside a folding panel: the way of a signature, who sees what, who looks after what. */
 .security {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-8);
-    margin-top: var(--ds-space-12);
 }
 
 .security h3 {

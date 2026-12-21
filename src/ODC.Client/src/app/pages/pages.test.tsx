@@ -60,8 +60,8 @@ describe("RouteError", () => {
         const failure = new Error("Сервер недоступний");
         const page = renderFailing(failure);
 
-        expect(await screen.findByText("Сталася помилка")).toBeInTheDocument();
-        expect(screen.getByText("Сторінку не вдалося завантажити. Оновіть сторінку або спробуйте пізніше.")).toBeInTheDocument();
+        expect(await screen.findByText("Не вдалося завантажити сторінку")).toBeInTheDocument();
+        expect(screen.getByText("Оновіть її або спробуйте пізніше.")).toBeInTheDocument();
         expect(logged).toHaveBeenCalledWith(failure);
 
         await page.user.click(screen.getByRole("button", { name: "Оновити" }));

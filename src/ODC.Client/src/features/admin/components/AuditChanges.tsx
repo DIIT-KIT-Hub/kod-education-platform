@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { FileDiff } from "lucide-react";
 import { useState } from "react";
 import type { AuditChangeDto, AuditEntryDto } from "@/shared/api/schema";
 import { auditEntityNames, auditFieldName } from "@/shared/i18n/auditNames";
@@ -51,7 +52,7 @@ export function AuditChanges({ entry, eventName }: AuditChangesProps) {
     return (
         <>
             <span className={styles.open}>
-                <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+                <Button variant="ghost" size="sm" icon={FileDiff} onClick={() => setOpen(true)}>
                     {t`Зміни`} ({changes.length})
                 </Button>
             </span>

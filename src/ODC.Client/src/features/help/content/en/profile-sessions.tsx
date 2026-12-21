@@ -19,7 +19,7 @@ export function Content() {
                     In the <Ui>Other devices</Ui> card, click <Ui>Sign out on other devices</Ui> and confirm “Sign out on all other
                     devices?”.
                 </li>
-                <li>The message “Signed out on other devices” appears.</li>
+                <li>The message “Sign-ins on other devices have ended” appears.</li>
             </Steps>
             <p>
                 You stay signed in in this browser. Other devices lose access <strong>within a few minutes</strong> (at most 5 minutes).

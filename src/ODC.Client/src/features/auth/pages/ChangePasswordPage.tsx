@@ -52,7 +52,7 @@ export function ChangePasswordPage() {
         try {
             await authApi.changePassword(values.currentPassword, values.newPassword);
             await reloadAuthContext(queryClient);
-            toast(t`Пароль змінено.`);
+            toast(t`Пароль змінено`);
             await navigate("/profile/security", { replace: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });

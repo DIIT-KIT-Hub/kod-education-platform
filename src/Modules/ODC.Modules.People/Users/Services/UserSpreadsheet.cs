@@ -117,7 +117,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
         var missing = required.Where((_, column) => !map.ContainsKey(column)).ToList();
         return missing.Count == 0
             ? map
-            : throw new InvalidDataException(Texts.T("У файлі відсутні обов'язкові стовпці: {0}.", string.Join(", ", missing)));
+            : throw new InvalidDataException(Texts.T("У файлі немає обов'язкових стовпців: {0}. Додайте їх або візьміть шаблон.", string.Join(", ", missing)));
     }
 
     /// <summary>

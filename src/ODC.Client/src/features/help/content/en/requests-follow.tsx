@@ -11,24 +11,25 @@ export function Content() {
         <>
             <p>
                 The page of a request shows its whole history: your description, the answers (marked <Ui>Support</Ui>) and short notes about
-                changes of the state or the handler. On the right are the <Ui>Details</Ui>: state, handler, category, priority, dates.
+                changes of the status or the assignee. Under the subject are the status, the category and the creation date. On the right
+                are the <Ui>Details</Ui>: the author, the assignee, the priority and the time of the last change.
             </p>
-            <Figure src={requestsListImage} alt="My requests" caption="My requests with their state." />
+            <Figure src={requestsListImage} alt="My requests" caption="My requests with their statuses." />
             <Figure
                 src={requestsCardImage}
                 alt="A request with its messages"
-                caption="A request: the messages, the files and the current state."
+                caption="A request: the messages, the files and the current status."
             />
             <ul>
                 <li>
-                    Every answer and change of state brings a notification (see “<Ref to="notifications-kinds">Notifications</Ref>”); an
+                    Every answer and change of status brings a notification (see “<Ref to="notifications-kinds">Notifications</Ref>”); an
                     open request page updates itself.
                 </li>
                 <li>
                     Answer or add details in the box at the bottom, with files; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends.
                 </li>
                 <li>
-                    States: <Ui>New</Ui> (not handled yet), <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui> (you were asked
+                    Statuses: <Ui>New</Ui> (not handled yet), <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui> (you were asked
                     something), <Ui>Resolved</Ui> and <Ui>Closed</Ui>. If the problem is still there after “Resolved”, just write — the
                     request goes back to work.
                 </li>

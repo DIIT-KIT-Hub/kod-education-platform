@@ -15,7 +15,7 @@ export function Content() {
                 </li>
                 <li>
                     You can manage only accounts whose permissions you all have too. Otherwise: “This account has more permissions than you,
-                    so you can't manage it.” The same rule applies to import.
+                    so you cannot manage it.” The same rule applies to import.
                 </li>
                 <li>
                     Without the “Manage roles” permission you can't assign a role that grants more permissions than you have, nor the system

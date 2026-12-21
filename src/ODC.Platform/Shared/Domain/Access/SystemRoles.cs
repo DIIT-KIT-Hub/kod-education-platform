@@ -50,7 +50,7 @@ public static class SystemRoles
     /// </summary>
     public static IReadOnlyList<SystemRoleDefinition> All { get; } =
     [
-        new(Administrator, "Системний адміністратор", "Повний доступ до всіх модулів і налаштувань системи.", [.. P.Codes], IsLeadership: false),
+        new(Administrator, "Системний адміністратор", "Повний доступ до всіх модулів і налаштувань кабінету.", [.. P.Codes], IsLeadership: false),
         new(Head, "Керівник організації", "Директор, голова, ректор чи інший перший керівник: усі документи організації, підписання, працівники та журнал аудиту.", [.. BasePermissions, P.Documents.ViewOrganization, P.Documents.Manage, P.Users.View, P.Audit.View], IsLeadership: true),
         new(DeputyHead, "Заступник керівника", "Заступник першого керівника організації за напрямом діяльності.", [.. BasePermissions, P.Documents.ViewOrganization, P.Users.View], IsLeadership: true),
         new(HeadOfUnit, "Керівник підрозділу", "Керівник департаменту, управління, відділу, сектору чи філії: документи свого підрозділу та вкладених.", [.. BasePermissions, P.Documents.ViewUnit, P.Users.View], IsLeadership: true),

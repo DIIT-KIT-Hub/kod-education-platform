@@ -8,15 +8,13 @@ import { Link } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
-import { moduleNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
-import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { setTheme, useTheme, type Theme } from "@/shared/lib/preferences";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
-import { reloadAuthContext } from "@/shared/session/session";
+import { hasPermission, Permissions, reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import { TaxNumberBadge, taxNumberState } from "@/shared/signing/TaxNumberStatus";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -40,7 +38,8 @@ import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCod
 import styles from "./profile.module.css";
 
 /**
- * The profile overview: personal data, positions, modules and permissions, contacts, the interface language and the theme.
+ * The profile overview: the person's data, contacts, positions and permissions, and beside them how the cabinet looks for
+ * them (the language, the theme and the colours).
  * @returns The page.
  */
 export function ProfilePage() {
@@ -56,16 +55,16 @@ export function ProfilePage() {
                 <div className={layout.split}>
                     <div className={[layout.stackLg, layout.stagger].join(" ")}>
                         <Identity profile={profile.data} />
-                        <Positions profile={profile.data} />
-                        <Modules profile={profile.data} />
-                        <Language />
-                        <Appearance />
-                        <ColorsCard />
-                    </div>
-                    <div className={layout.stackLg}>
                         {!profile.data.emailConfirmed && <EmailConfirmation key={profile.data.email} profile={profile.data} />}
                         <Contacts profile={profile.data} />
                         <TaxNumber profile={profile.data} />
+                        <Positions profile={profile.data} />
+                        <MyPermissions profile={profile.data} />
+                    </div>
+                    <div className={layout.stackLg}>
+                        <Language />
+                        <Appearance />
+                        <ColorsCard />
                     </div>
                 </div>
             )}
@@ -104,7 +103,7 @@ function Identity({ profile }: ProfileCardProps) {
                     <div className={layout.cluster}>
                         {profile.twoFactorEnabled && (
                             <Badge tone="inverse" icon={ShieldCheck}>
-                                {t`2FA увімкнено`}
+                                {t`Двофакторна автентифікація`}
                             </Badge>
                         )}
                         <Badge tone="dashed">{t`Останній вхід: ${formatDateTime(profile.lastSignInAt)}`}</Badge>
@@ -116,22 +115,27 @@ function Identity({ profile }: ProfileCardProps) {
 }
 
 /**
- * The positions of the user, linked to their units.
+ * The positions of the user, linked to their units for whoever may open the structure.
  * @param props The profile.
  * @returns The card.
  */
 function Positions({ profile }: ProfileCardProps) {
     const { t } = useLingui();
+    const canOpen = hasPermission(useCurrentUser(), Permissions.structureView);
     return (
         <Card title={t`Посади`}>
             {profile.positions.length === 0 ? (
-                <EmptyState icon={Briefcase} title={t`Посади не призначено`} text={t`Зверніться до відділу кадрів.`} />
+                <EmptyState
+                    icon={Briefcase}
+                    title={t`Посади не призначено`}
+                    text={t`Посади призначає адміністратор Вашої організації або відділ кадрів.`}
+                />
             ) : (
                 <List>
                     {profile.positions.map((position) => (
                         <ListItem
                             key={`${position.unitId}:${position.roleId}`}
-                            to={`/structure/${position.unitId}`}
+                            to={canOpen ? `/structure/${position.unitId}` : undefined}
                             start={
                                 <span className={styles.tile}>
                                     <Icon icon={Briefcase} />
@@ -149,24 +153,14 @@ function Positions({ profile }: ProfileCardProps) {
 }
 
 /**
- * The modules the user can open and every effective permission.
+ * Every effective permission of the user, folded: the menu already shows the sections they open.
  * @param props The profile.
  * @returns The card.
  */
-function Modules({ profile }: ProfileCardProps) {
+function MyPermissions({ profile }: ProfileCardProps) {
     const { t } = useLingui();
     return (
-        <Card title={t`Доступні модулі`}>
-            <div className={styles.modules}>
-                {profile.modules.map((module) => (
-                    <div key={module} className={layout.row}>
-                        <span className={styles.tile}>
-                            <Icon icon={moduleIcons[module]} />
-                        </span>
-                        <span className={layout.strong}>{t(moduleNames[module])}</span>
-                    </div>
-                ))}
-            </div>
+        <Card title={t`Мої дозволи`}>
             <Disclosure icon={ShieldCheck} title={t`Усі мої дозволи`} count={profile.permissions.length}>
                 <List>
                     {profile.permissions.map((permission) => (
@@ -201,7 +195,7 @@ function TaxNumber({ profile }: ProfileCardProps) {
             .regex(/^(\d{10})?$/, t`РНОКПП має складатися з 10 цифр.`)
             .refine(
                 (value) => value === "" || !/^\d{10}$/.test(value) || hasTaxNumberCheckDigit(value),
-                t`Неправильний РНОКПП: контрольна цифра не збігається.`,
+                t`У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер.`,
             ),
     });
     const { register, handleSubmit, formState, reset, setError } = useForm({
@@ -218,7 +212,7 @@ function TaxNumber({ profile }: ProfileCardProps) {
             await profileApi.taxNumber(values.taxNumber || null);
             reset(values);
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
-            toast(t`РНОКПП збережено.`);
+            toast(t`РНОКПП збережено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "tax_number_taken") {
                 setError("taxNumber", { message: failure.detail || t`Цей РНОКПП уже вказано в іншому обліковому записі.` });
@@ -301,7 +295,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
             const sent = await profileApi.sendEmailCode(token);
             setToken(sent.token);
             reset({ code: "" });
-            toast(t`Код надіслано на ${profile.email}.`);
+            toast(t`Код надіслано на ${profile.email}`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "email_already_confirmed") {
                 await queryClient.invalidateQueries({ queryKey: profileKeys.all });
@@ -326,7 +320,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
         try {
             await profileApi.confirmEmail(token, normalizeEmailCode(values.code));
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
-            toast(t`Адресу підтверджено.`);
+            toast(t`Адресу підтверджено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "email_code_invalid") {
                 setError("code", { message: failure.detail || t`Код неправильний.` });
@@ -403,12 +397,15 @@ function Contacts({ profile }: ProfileCardProps) {
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
             .max(256)
-            .refine(isFullEmailAddress, t`Некоректна адреса.`),
+            .refine(isFullEmailAddress, t`Вкажіть повну адресу, наприклад name@example.com.`),
         phoneNumber: z
             .string()
             .trim()
-            .max(32, t`Некоректний номер телефону.`)
-            .refine((value) => value === "" || /^\+?[\d\s().-]{5,}$/u.test(value), t`Некоректний номер телефону.`),
+            .max(32, t`Вкажіть номер телефону цифрами, наприклад +380 44 123 45 67.`)
+            .refine(
+                (value) => value === "" || /^\+?[\d\s().-]{5,}$/u.test(value),
+                t`Вкажіть номер телефону цифрами, наприклад +380 44 123 45 67.`,
+            ),
         authenticatorCode: z.string().trim().max(16),
     });
 
@@ -450,7 +447,7 @@ function Contacts({ profile }: ProfileCardProps) {
                 await reloadAuthContext(queryClient);
             }
 
-            toast(t`Зміни збережено.`);
+            toast(t`Зміни збережено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "step_up_required") {
                 setError("authenticatorCode", { message: failure.detail });
@@ -595,7 +592,7 @@ function Appearance() {
         <Card title={t`Тема оформлення`}>
             <Segmented label={t`Тема оформлення`} value={theme} options={options} onChange={setTheme} />
             <p className={[layout.textSm, layout.muted].join(" ")}>
-                {t`Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона відповідає налаштуванням системи.`}
+                {t`Тема запам'ятовується в цьому браузері. Доки Ви її не оберете, вона така сама, як на Вашому пристрої.`}
             </p>
         </Card>
     );

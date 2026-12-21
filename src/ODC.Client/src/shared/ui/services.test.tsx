@@ -98,13 +98,17 @@ describe("confirm", () => {
         });
         const first = await dialog();
         expect(first.getByText("Цю дію не можна скасувати.")).toBeInTheDocument();
+        // Enter pressed out of habit destroys nothing.
+        expect(first.getByRole("button", { name: "Скасувати" })).toHaveFocus();
         await user.click(first.getByRole("button", { name: "Видалити" }));
         await expect(answer).resolves.toBe(true);
 
         act(() => {
-            answer = confirm({ title: "Вийти?" });
+            answer = confirm({ title: "Вийти?", confirmText: "Вийти" });
         });
-        await user.click((await dialog()).getByRole("button", { name: "Скасувати" }));
+        const second = await dialog();
+        expect(second.getByRole("button", { name: "Вийти" })).toHaveFocus();
+        await user.click(second.getByRole("button", { name: "Скасувати" }));
         await expect(answer).resolves.toBe(false);
     });
 
@@ -113,9 +117,9 @@ describe("confirm", () => {
 
         let first: Promise<boolean> = Promise.resolve(true);
         act(() => {
-            first = confirm({ title: "Перше?" });
+            first = confirm({ title: "Перше?", confirmText: "Так" });
         });
-        act(() => void confirm({ title: "Друге?" }));
+        act(() => void confirm({ title: "Друге?", confirmText: "Так" }));
 
         await expect(first).resolves.toBe(false);
         expect(await screen.findByRole("heading", { name: "Друге?" })).toBeInTheDocument();
@@ -138,7 +142,11 @@ describe("confirm", () => {
         await expect(answer).resolves.toBe(false);
 
         act(() => {
-            answer = confirmWithOption({ title: "Видалити чат?", option: { label: "Також для Марії" } });
+            answer = confirmWithOption({
+                title: "Видалити чат?",
+                confirmText: "Видалити",
+                option: { label: "Також для Марії" },
+            });
         });
         await user.click((await dialog()).getByRole("button", { name: "Скасувати" }));
         await expect(answer).resolves.toBeNull();
@@ -247,5 +255,23 @@ describe("Wizard", () => {
 
         await user.click(screen.getByRole("button", { name: "Назад" }));
         expect(screen.getByRole("checkbox", { name: "Готово" })).toBeInTheDocument();
+    });
+
+    it("is a plain form when it has one step", async () => {
+        const run = vi.fn(() => Promise.resolve());
+        const { user } = renderPage(
+            <Wizard
+                label="Підписання"
+                steps={[{ id: "key", title: "Ключ і підпис", content: <p>Крок ключа</p> }]}
+                finish={{ text: "Підписати", run }}
+            />,
+        );
+
+        expect(screen.queryByText(/Крок 1 з 1/)).not.toBeInTheDocument();
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Далі" })).not.toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Ключ і підпис" })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Підписати" }));
+        expect(run).toHaveBeenCalledOnce();
     });
 });

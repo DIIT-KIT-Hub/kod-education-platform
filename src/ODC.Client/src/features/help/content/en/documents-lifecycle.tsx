@@ -51,7 +51,10 @@ export function Content() {
                     </tr>
                 </tbody>
             </Table>
-            <p>Signer statuses in the route: “Awaiting signature”, “Signed”, “Declined”.</p>
+            <p>
+                Signer statuses in the route: “Awaiting signature” (it is this person's turn), “Waiting for their turn”, “Signed”,
+                “Declined”; in a draft — “Not sent yet”, and once the route has stopped — “Not signed”.
+            </p>
             <p>
                 Each document automatically gets a <strong>registration number</strong> in the <Code>YYYY/NNNNNN</Code> format, for example{" "}
                 <Code>2026/000123</Code>.
@@ -59,7 +62,7 @@ export function Content() {
             <Alert tone="outline" icon={Info} title="When a document can be changed">
                 The author can edit a document while it is “Draft” or “Rejected”. A document that is in signing, signed or archived cannot
                 be changed — all signers sign the same file. For details, see “
-                <Ref to="documents-edit">Editing a draft or rejected document</Ref>”.
+                <Ref to="documents-edit">Editing a draft or a rejected document</Ref>”.
             </Alert>
         </>
     );

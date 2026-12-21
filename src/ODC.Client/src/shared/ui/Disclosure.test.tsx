@@ -23,4 +23,21 @@ describe("Disclosure", () => {
         await user.click(screen.getByText("Що таке сертифікат?"));
         expect(panel).not.toHaveAttribute("open");
     });
+
+    it("unfolds by itself when something inside needs attention, and may be folded again", async () => {
+        const user = userEvent.setup();
+        const view = render(<Disclosure title="Додаткові параметри">Рівень підпису</Disclosure>);
+        const panel = screen.getByText("Рівень підпису").closest("details");
+        expect(panel).not.toHaveAttribute("open");
+
+        view.rerender(
+            <Disclosure title="Додаткові параметри" open>
+                Рівень підпису
+            </Disclosure>,
+        );
+        expect(panel).toHaveAttribute("open");
+
+        await user.click(screen.getByText("Додаткові параметри"));
+        expect(panel).not.toHaveAttribute("open");
+    });
 });

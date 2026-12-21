@@ -21,34 +21,40 @@ export function Content() {
                     temporarily unavailable while the others work. Tell the server's operator.
                 </li>
                 <li>
-                    <Ui>Database</Ui>: the database's name, whether it has its own PostgreSQL roles and when it was last updated.
-                </li>
-                <li>
-                    <Ui>Employees</Ui>: how many people hold positions in the organization.
+                    <Ui>Employees</Ui>: how many people hold positions in the organization; <Ui>Created</Ui> — when it was created.
                 </li>
             </ul>
+            <p>
+                The top of the page sums them up: how many organizations there are, how many work or are suspended, and how many employees
+                they have together.
+            </p>
             <p>
                 You can also get here with the <Ui>All organizations</Ui> button in the bar of the current organization at the top of every
                 page.
             </p>
-            <Figure src={adminOrganizationsImage} alt="The Organizations page" caption="Every organization: state, database and actions." />
+            <Figure
+                src={adminOrganizationsImage}
+                alt="The Organizations page"
+                caption="Every organization: status, employees and the date of creation."
+            />
             <h2>The page of an organization</h2>
             <p>
-                Click the name of an organization to open its page. The buttons at the top are the same actions as in the list, and{" "}
-                <Ui>Go to the organization</Ui> opens the cabinet in it.
+                Click the name of an organization to open its page. Everything that can be done with an organization is done only here, with
+                the buttons at the top: suspend, resume, delete, replace the database passwords. <Ui>Go to the organization</Ui> opens the
+                cabinet in it.
             </p>
             <ul>
                 <li>
-                    <strong>Key figures</strong>: employees, who signed in within the last 30 days, guests from other organizations, who has
-                    not activated the account yet, documents, units, news and chats. A card with an arrow opens that section in the
-                    organization itself.
+                    <strong>Four figures</strong>: employees, those who have not activated the account yet, units and news. A card with an
+                    arrow opens that section in the organization itself.
                 </li>
                 <li>
                     <Ui>Administrators</Ui>: the people who manage the organization's users (the administrator role or the “Manage users”
                     permission).
                 </li>
                 <li>
-                    <Ui>Details</Ui>: the names, code and address of the organization, when it was created and changed, when the latest
+                    <Ui>Details</Ui>: the address of the organization, how many people signed in within the last 30 days, how many guests
+                    from other organizations, documents, chats and signed files it has, when it was created and changed, when the latest
                     event happened.
                 </li>
                 <li>
@@ -56,7 +62,7 @@ export function Content() {
                     roles, the schema version and when it was updated.
                 </li>
                 <li>
-                    <Ui>People</Ui>: everyone who holds a position, with the position, unit, account state and last sign-in; with a search.
+                    <Ui>People</Ui>: everyone who holds a position, with the position, unit, account status and last sign-in; with a search.
                     Manage them with <Ui>Manage users</Ui> (the users page in the organization itself).
                 </li>
                 <li>
@@ -76,10 +82,10 @@ export function Content() {
             <h2>A new organization</h2>
             <p>
                 The <Ui>New organization</Ui> button opens the unit form: choose a type marked as an organization and leave the parent unit
-                empty (see “<Ref to="structure-manage">Managing the structure</Ref>”). Saving opens the new organization's page in the state{" "}
-                <Ui>Being created</Ui>: the cabinet creates its database, accounts and key in the background and adds the root of the
-                structure with the type and order you chose. The page shows the current step and updates itself; it may take a few minutes,
-                and you may close the page at any time — the creation goes on.
+                empty (see “<Ref to="structure-manage">Managing organizations and units</Ref>”). Saving opens the new organization's page
+                with the status <Ui>Being created</Ui>: the cabinet creates its database, accounts and key in the background and adds the
+                root of the structure with the type and order you chose. The page shows the current step and updates itself; it may take a
+                few minutes, and you may close the page at any time — the creation goes on.
             </p>
             <Note>
                 If the organization could not be created, the cabinet removes everything it had created, the page says so, and the audit log
@@ -88,28 +94,28 @@ export function Content() {
             <h2>Suspending and resuming</h2>
             <Steps>
                 <li>
-                    Click <Ui>Suspend</Ui> in the organization's row and confirm.
+                    Open the organization's page, click <Ui>Suspend</Ui> and confirm.
                 </li>
                 <li>
-                    The organization stops answering requests, leaves the switcher, and people who work only there are signed out. The data
-                    stays.
+                    Nobody can open the organization any more, it leaves the switcher, and people who work only there are signed out. The
+                    data stays.
                 </li>
                 <li>
-                    To bring the organization back, click <Ui>Resume</Ui>.
+                    To bring the organization back, click <Ui>Resume</Ui> on its page.
                 </li>
             </Steps>
             <p>
-                <Ui>New database passwords</Ui> replaces the passwords of the organization's database accounts with random ones; the cabinet
-                uses them at once. Do it when a password may have reached anyone else.
+                The <Ui>New database passwords</Ui> button on the organization's page replaces the passwords of the organization's database
+                accounts with random ones; the cabinet uses them at once. Do it when a password may have reached anyone else.
             </p>
             <h2>Deleting</h2>
             <Warning title="No way back">
-                Only a suspended organization can be deleted. Its database, files, encryption key and people's memberships go away with it
-                for good. The organization can be brought back only from a backup made by the server's operator.
+                Only a suspended organization can be deleted. Its database, files and encryption key go away with it for good, and people
+                lose access to it. The organization can be brought back only from a backup made by the server's operator.
             </Warning>
             <Steps>
                 <li>
-                    Suspend the organization, then click <Ui>Delete</Ui>.
+                    On the organization's page, suspend it, then click <Ui>Delete</Ui>.
                 </li>
                 <li>Type the organization's code to confirm.</li>
                 <li>

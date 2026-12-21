@@ -9,8 +9,8 @@ import { confirm } from "@/shared/ui/ConfirmHost";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Pagination } from "@/shared/ui/Pagination";
-import { Select } from "@/shared/ui/Select";
 import { SkeletonList } from "@/shared/ui/Skeleton";
+import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { toast } from "@/shared/ui/Toast";
 import { notificationApi, notificationKeys, notificationListQuery } from "@/features/notifications/api/notificationsApi";
 import { NotificationItem } from "@/features/notifications/components/NotificationItem";
@@ -24,12 +24,14 @@ import { useUnreadNotifications } from "@/features/notifications/components/Noti
 export function NotificationsPage() {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const [params, setParams] = useViewParams();
+    const [params] = useViewParams();
     const unreadOnly = params.get("filter") === "unread";
     const page = Math.max(1, Number(params.get("page")) || 1);
     const pageSize = pageSizeOf(params);
     const unread = useUnreadNotifications();
     const list = useQuery(notificationListQuery({ page, pageSize, unreadOnly }));
+    // The list of the unread ones does not tell whether read ones exist, so the button stays there.
+    const deletable = list.data !== undefined && (unreadOnly || list.data.totalCount > unread);
 
     /**
      * Runs a change of many notifications and reports a failure.
@@ -62,36 +64,30 @@ export function NotificationsPage() {
                     <>
                         <Button
                             variant="secondary"
+                            size="sm"
                             icon={CheckCheck}
                             disabled={unread === 0}
                             onClick={() => void run(notificationApi.markAllRead)}
                         >
                             {t`Позначити всі прочитаними`}
                         </Button>
-                        <Button
-                            variant="ghost"
-                            icon={Trash2}
-                            disabled={!list.data || (!unreadOnly && list.data.totalCount <= unread)}
-                            onClick={() => void clearRead()}
-                        >
-                            {t`Видалити прочитані`}
-                        </Button>
+                        {deletable && (
+                            <Button variant="ghost" size="sm" icon={Trash2} onClick={() => void clearRead()}>
+                                {t`Видалити прочитані`}
+                            </Button>
+                        )}
                     </>
                 }
             />
 
-            <div className={styles.filters}>
-                <Select
-                    compact
-                    aria-label={t`Показати`}
-                    value={unreadOnly ? "unread" : ""}
-                    onChange={(value) => setParams(value === "unread" ? { filter: "unread" } : {}, { replace: true })}
-                    options={[
-                        { value: "", label: t`Усі сповіщення` },
-                        { value: "unread", label: unread > 0 ? t`Непрочитані (${unread})` : t`Непрочитані` },
-                    ]}
-                />
-            </div>
+            <Tabs label={t`Які сповіщення показати`}>
+                <Tab to="/notifications" active={!unreadOnly}>
+                    {t`Усі`}
+                </Tab>
+                <Tab to="/notifications?filter=unread" active={unreadOnly}>
+                    {unread > 0 ? t`Непрочитані (${unread})` : t`Непрочитані`}
+                </Tab>
+            </Tabs>
 
             {list.isPending && <SkeletonList rows={8} media="icon" framed />}
             {list.data && list.data.items.length === 0 && (

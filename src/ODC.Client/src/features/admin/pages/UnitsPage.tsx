@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Layers, Network, Pencil, Plus } from "lucide-react";
+import { Network, Plus } from "lucide-react";
 import type { UnitListItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -14,6 +14,8 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitListQuery, unitOptionsQuery, unitTypesQuery } from "@/features/admin/api/adminApi";
+import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/features/admin/hooks/useListParams";
 import styles from "./admin.module.css";
 
@@ -25,7 +27,8 @@ export function UnitsPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const cabinetWide = hasPermission(user, Permissions.administrationAll);
-    const { list, get, setFilter } = useListParams();
+    const hub = useAdminCrumbs();
+    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
     const typeId = get("type");
     const organizationId = get("organization");
     const units = useQuery(unitListQuery({ ...list, typeId, organizationId }));
@@ -63,16 +66,6 @@ export function UnitsPage() {
             title: t`Статус`,
             render: (unit) => (unit.isActive ? <Badge tone="outline">{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
-        {
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (unit) => (
-                <ButtonLink to={`/admin/units/${unit.id}`} variant="ghost" size="sm" icon={Pencil}>
-                    {t`Редагувати`}
-                </ButtonLink>
-            ),
-        },
     ];
 
     return (
@@ -84,24 +77,11 @@ export function UnitsPage() {
                         ? t`Усі організації кабінету та їхні підрозділи.`
                         : t`Організації, структурою яких Ви керуєте, та їхні підрозділи.`
                 }
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Організації та підрозділи` }]}
+                breadcrumbs={[...hub, { text: t`Організації та підрозділи` }]}
                 actions={
-                    <>
-                        <ButtonLink to="/structure" variant="secondary" icon={Network}>
-                            {t`Дерево`}
-                        </ButtonLink>
-                        <ButtonLink to="/admin/unit-types" variant="secondary" icon={Layers}>
-                            {t`Типи підрозділів`}
-                        </ButtonLink>
-                        {cabinetWide && (
-                            <ButtonLink to="/admin/units/new?top=true" variant="secondary" icon={Plus}>
-                                {t`Нова організація`}
-                            </ButtonLink>
-                        )}
-                        <ButtonLink to="/admin/units/new" icon={Plus}>
-                            {t`Новий підрозділ`}
-                        </ButtonLink>
-                    </>
+                    <ButtonLink to="/admin/units/new" icon={Plus}>
+                        {t`Новий підрозділ`}
+                    </ButtonLink>
                 }
             />
 
@@ -133,6 +113,11 @@ export function UnitsPage() {
                         ]}
                     />
                 </div>
+                {narrowed && (
+                    <div className={styles.toolActions}>
+                        <ResetFilters quiet onReset={reset} />
+                    </div>
+                )}
             </div>
 
             {units.isPending && <SkeletonTable rows={8} columns={3} />}
@@ -144,6 +129,7 @@ export function UnitsPage() {
                     caption={t`Підрозділи`}
                     emptyIcon={Network}
                     emptyTitle={t`Підрозділів не знайдено`}
+                    emptyAction={filtered && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

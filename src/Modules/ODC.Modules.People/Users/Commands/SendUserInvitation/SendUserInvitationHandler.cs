@@ -26,7 +26,7 @@ internal sealed class SendUserInvitationHandler(UserDirectory directory, IIdenti
 
         if (!user.Value.IsActive || !user.Value.AwaitsActivation)
         {
-            return Error.Validation(Texts.T("Запрошення надсилається лише активним обліковим записам, які ще не активовано."));
+            return Error.Validation(Texts.T("Запрошення можна надіслати лише незаблокованому обліковому запису, який ще не активовано."));
         }
 
         if (!directory.CanSendEmail)

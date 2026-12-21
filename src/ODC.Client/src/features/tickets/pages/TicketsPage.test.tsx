@@ -66,6 +66,21 @@ describe("TicketsPage", () => {
         renderPage(<TicketsPage />, { path: "/requests" });
 
         expect(await screen.findByText("Звернень ще немає")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+    });
+
+    it("says when the search or the state matches nothing and clears both together", async () => {
+        const calls = mockApi("get", "/api/v1/tickets/mine", makePage([]));
+        const { user } = renderPage(<TicketsPage />, { path: "/requests", state: { view: "search=документ&status=Closed" } });
+
+        expect(await screen.findByText("Звернень не знайдено")).toBeInTheDocument();
+        expect(screen.getByText("Змініть запит або статус.")).toBeInTheDocument();
+        await user.click(screen.getByRole("link", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByText("Звернень ще немає")).toBeInTheDocument();
+        expect(lastQuery(calls).Search).toBeUndefined();
+        expect(lastQuery(calls).Status).toBeUndefined();
+        expect(screen.getByRole("searchbox")).toHaveValue("");
     });
 
     it("filters by state and searches", async () => {
@@ -125,19 +140,70 @@ describe("TicketsAdminPage", () => {
         expect(within(second).getByText("Бондар Олег")).toBeInTheDocument();
     });
 
-    it("narrows the list to open requests, those assigned to me and a category", async () => {
+    it("starts with the open requests and switches to mine and to all, keeping the category", async () => {
         const calls = mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
         const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
         await screen.findByRole("link", { name: /№ 17/ });
-
-        await choose(page, "Показати", "Призначені мені");
-        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "true", OpenOnly: "false" }));
-
-        await choose(page, "Показати", "Відкриті");
-        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "false", OpenOnly: "true" }));
+        expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "false", OpenOnly: "true" });
+        expect(screen.getByRole("link", { name: "Відкриті" })).toHaveAttribute("aria-current", "page");
 
         await choose(page, "Категорія", "Пропозиція");
         await waitFor(() => expect(lastQuery(calls).Category).toBe("Suggestion"));
+        await choose(page, "Статус", "В роботі");
+        await waitFor(() => expect(lastQuery(calls).Status).toBe("InProgress"));
+
+        await page.user.click(screen.getByRole("link", { name: "Призначені мені" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "true", OpenOnly: "false", Category: "Suggestion" }));
+        expect(lastQuery(calls).Status).toBeUndefined();
+
+        await page.user.click(screen.getByRole("link", { name: "Усі" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "false", OpenOnly: "false", Category: "Suggestion" }));
+        expect(screen.getByRole("link", { name: "Усі" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("offers among the open requests only the statuses they may have, and ignores another one kept in the view", async () => {
+        const calls = mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
+        const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests", state: { view: "status=Closed" } });
+        await screen.findByRole("link", { name: /№ 17/ });
+        expect(lastQuery(calls).Status).toBeUndefined();
+
+        await page.user.click(screen.getByRole("combobox", { name: "Статус" }));
+        expect(screen.getByRole("option", { name: "В роботі" })).toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: "Вирішено" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: "Закрито" })).not.toBeInTheDocument();
+        await page.user.keyboard("{Escape}");
+
+        await page.user.click(screen.getByRole("link", { name: "Усі" }));
+        await choose(page, "Статус", "Закрито");
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Status: "Closed", OpenOnly: "false" }));
+    });
+
+    it("offers to look among all requests for what is not among the open ones", async () => {
+        const calls = mockApi("get", "/api/v1/tickets", ({ query }) =>
+            Response.json(makePage(query.get("OpenOnly") === "true" ? [] : [makeRow({ status: "Closed" })])),
+        );
+        const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests", state: { view: "search=документ" } });
+
+        await page.user.click(await screen.findByRole("link", { name: "Шукати в усіх" }));
+
+        expect(await screen.findByRole("link", { name: /№ 17/ })).toBeInTheDocument();
+        expect(lastQuery(calls)).toMatchObject({ OpenOnly: "false", Search: "документ" });
+    });
+
+    it("clears the search and the filters of a list where nothing was found, staying in it", async () => {
+        const calls = mockApi("get", "/api/v1/tickets", ({ query }) =>
+            Response.json(makePage(query.get("Search") || query.get("Category") ? [] : [makeRow()])),
+        );
+        const page = renderPage(<TicketsAdminPage />, {
+            path: "/admin/requests",
+            state: { view: "scope=all&search=документ&category=Bug" },
+        });
+
+        await page.user.click(await screen.findByRole("link", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByRole("link", { name: /№ 17/ })).toBeInTheDocument();
+        expect(lastQuery(calls)).toMatchObject({ OpenOnly: "false", AssignedToMe: "false" });
+        expect(screen.getByRole("searchbox")).toHaveValue("");
     });
 
     it("says when nothing matches", async () => {
@@ -145,5 +211,7 @@ describe("TicketsAdminPage", () => {
         renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
 
         expect(await screen.findByText("Звернень не знайдено")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Шукати в усіх" })).not.toBeInTheDocument();
     });
 });

@@ -11,7 +11,6 @@
   "Повідомлення": "Messages",
   "Номер повідомлення": "Message number",
   "Ідентифікатор повідомлення": "Message identifier",
-  "Стан": "Status",
   "Вид документа": "Document type",
   "Порядок підписання": "Signing order",
   "Формат підпису": "Signature format",
@@ -23,5 +22,5 @@
   "Підпис": "Signature",
   "РНОКПП": "Taxpayer ID",
   "Код може містити лише латинські літери, цифри, «-» та «_».": "The code may contain only Latin letters, digits, “-” and “_”.",
-  "Непідтримувана мова інтерфейсу.": "Unsupported interface language."
+  "Такої мови інтерфейсу немає. Оберіть українську або англійську.": "This interface language is not available. Choose Ukrainian or English."
 }

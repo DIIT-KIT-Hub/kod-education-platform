@@ -27,7 +27,7 @@ export function Content() {
             <Figure
                 src={loginImage}
                 alt="The sign-in page"
-                caption="The sign-in page: e-mail, password and, on the next step, the authenticator code."
+                caption="The sign-in page: email, password and, on the next step, the authenticator code."
             />
             <h2>Signing in with a passkey</h2>
             <p>
@@ -38,7 +38,7 @@ export function Content() {
             <h2>The authenticator code</h2>
             <p>
                 Each code can be used <strong>only once</strong>. If a code has just been used (for example, you signed out and are signing
-                in again right away), wait for the next code in the app — the system will say “The code is incorrect or no longer valid. Try
+                in again right away), wait for the next code in the app — the cabinet will say “The code is incorrect or has expired. Try
                 the next code.”
             </p>
             <p>
@@ -47,10 +47,6 @@ export function Content() {
             </p>
             <p>
                 After signing in you return to the page that redirected you to sign in, or to <Ui>Home</Ui>.
-            </p>
-            <p>
-                To change the interface language before signing in, use the language button in the top-right corner of the sign-in page.
-                After you sign in, the language saved in your profile applies (see “<Ref to="profile-overview">My profile</Ref>”).
             </p>
         </>
     );

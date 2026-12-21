@@ -98,10 +98,6 @@ async function createDocument(
     }
 
     await page.getByLabel("Опис").fill("Автоматичний тест");
-    if (details.parallel) {
-        await page.getByRole("radio", { name: /Паралельно/ }).check({ force: true });
-    }
-
     const names: string[] = [];
     for (const email of details.signers) {
         const name = await fullNameOf(page, email);
@@ -109,6 +105,11 @@ async function createDocument(
         await page.getByPlaceholder("Прізвище, ім'я або електронна пошта").fill(email);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await expect(page.getByRole("list").getByText(name).first()).toBeVisible();
+    }
+
+    // The order is asked once there are two signers.
+    if (details.parallel) {
+        await page.getByRole("radio", { name: /Паралельно/ }).check({ force: true });
     }
 
     await page.getByRole("button", { name: details.submit ? "Створити й надіслати на підпис" : "Зберегти чернетку" }).click();
@@ -162,7 +163,7 @@ test.describe.serial("documents", () => {
         await page.getByRole("searchbox").or(page.getByPlaceholder("Назва або реєстраційний номер")).first().fill(title);
         const row = page.getByRole("row", { name: new RegExp(title) });
         await expect(row).toBeVisible();
-        await expect(row.getByText("Ваш підпис")).toBeVisible();
+        await expect(row.getByRole("link", { name: "Підписати" })).toBeVisible();
         await row.getByRole("link", { name: title }).click();
         await expectPlace(page, cardUrl);
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
@@ -176,14 +177,15 @@ test.describe.serial("documents", () => {
         const { statSync } = await import("node:fs");
         expect(statSync(path).size).toBe(smallPdf(title).length);
 
-        // The signing window: the integrity step, then the key step with the signature the author chose for the route (no
-        // format to choose, only the «Алгоритм підпису»); no key is available, so it is closed.
+        // The signing window is one step: the integrity of the file, the key, and folded the signature the author chose for
+        // the route (no format to choose, only the «Алгоритм підпису»); no key is available, so it is closed.
         await page.getByRole("button", { name: "Підписати" }).click();
         const dialog = page.getByRole("dialog", { name: "Підписання документа" });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
-        await dialog.getByRole("button", { name: "Далі" }).click();
-        await expect(dialog.locator(`[aria-current="step"]`)).toContainText("Ключ і підпис");
+        await expect(dialog.getByRole("button", { name: "Далі" })).toHaveCount(0);
+        await expect(dialog.getByRole("button", { name: "Підписати" })).toBeDisabled();
+        await dialog.getByText("Параметри підпису", { exact: true }).click();
         await expect(dialog.getByText("Параметри підпису задав автор маршруту", { exact: false })).toBeVisible();
         await expect(dialog.getByText("PAdES", { exact: true })).toBeVisible();
         await expect(dialog.getByText("PAdES-B-LT", { exact: true })).toBeVisible();
@@ -199,14 +201,14 @@ test.describe.serial("documents", () => {
         await signInPage(page, accounts.headFin);
         await page.goto(cardUrl);
         await page.getByRole("button", { name: "Відмовити" }).click();
-        const dialog = page.getByRole("dialog", { name: "Відмова в підписанні" });
+        const dialog = page.getByRole("dialog", { name: "Відмовити в підписанні?" });
         // A reason is required.
         await dialog.getByRole("button", { name: "Відмовити" }).click();
         await expect(dialog.getByText("Вкажіть причину відмови.")).toBeVisible();
         const reason = `Не відповідає бюджету ${suffix}`;
         await dialog.getByLabel("Причина").fill(reason);
         await dialog.getByRole("button", { name: "Відмовити" }).click();
-        await expect(page.getByText("Відмову зафіксовано")).toBeVisible();
+        await expect(page.getByText("Документ відхилено").first()).toBeVisible();
         await expect(page.getByText("Відхилено").first()).toBeVisible();
         await expect(page.getByText(reason)).toBeVisible();
 
@@ -265,11 +267,15 @@ test.describe.serial("documents", () => {
         await choose(page, "Статус", "Усі статуси");
         await choose(page, "Вид документа", "Договір");
         await expect(page.getByText("Документів не знайдено")).toBeVisible();
+        // The empty list offers the way out of its filters.
+        await page.getByRole("button", { name: "Скинути фільтри" }).click();
+        await expect(page.getByLabel("Вид документа").first()).toContainText("Усі види");
+        await expect(page.getByPlaceholder("Назва або реєстраційний номер")).toHaveValue("");
 
         // Delete from the card.
         await page.goto(draftUrl);
         await page.getByRole("button", { name: "Видалити" }).click();
-        await page.getByRole("dialog", { name: "Видалити документ остаточно?" }).getByRole("button", { name: "Видалити" }).click();
+        await page.getByRole("dialog", { name: "Видалити документ?" }).getByRole("button", { name: "Видалити" }).click();
         await expect(page.getByText("Документ видалено")).toBeVisible();
         await expect(page).toHaveURL(/\/documents$/);
         const gone = await callApi(page.request, "GET", `/api/v1${draftUrl}`);

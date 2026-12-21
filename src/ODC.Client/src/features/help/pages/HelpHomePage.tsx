@@ -1,11 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowRight, Lock, Search } from "lucide-react";
+import { useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { Icon } from "@/shared/ui/Icon";
 import { Access } from "@/features/help/components/Manual";
 import { useManual } from "@/features/help/hooks/manualContext";
-import { findEntry, helpChapters, topicPath } from "@/features/help/lib/contents";
+import { findEntry, helpChapters, topicPath, type HelpChapter } from "@/features/help/lib/contents";
 import styles from "./HelpHomePage.module.css";
 
 /**
@@ -17,20 +19,37 @@ interface HelpOutlet {
 }
 
 /**
- * The pages to start with.
+ * The pages to start with, for somebody already signed in.
  */
-const startHere = [
-    "intro-interface",
-    "account-activation",
-    "documents-create",
-    "documents-sign",
-    "chats-start",
-    "requests-new",
-    "faq-common",
-];
+const startHere = ["intro-interface", "documents-create", "documents-sign", "chats-start", "requests-new", "faq-common"];
 
 /**
- * The start page of the manual: the search and a card for every chapter. The former one-page manual linked to topics
+ * The topics of a chapter.
+ * @param props The chapter.
+ * @returns The list of links.
+ */
+function ChapterTopics({ chapter }: { readonly chapter: HelpChapter }) {
+    const { t } = useLingui();
+    const { has } = useManual();
+    return (
+        <ul className={styles.chapterTopics}>
+            {chapter.topics.map((topic) => (
+                <li key={topic.id}>
+                    <Link to={topicPath(topic.id)}>{t(topic.title)}</Link>
+                    {topic.permissions.length > 0 && !topic.permissions.some(has) && (
+                        <span className={styles.locked} title={t`Потрібен дозвіл`}>
+                            <Icon icon={Lock} size="sm" label={t`Потрібен дозвіл`} />
+                        </span>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * The start page of the manual: the search and a card for every chapter (on a phone its topics are folded, so the
+ * chapters fit a few screens). The former one-page manual linked to topics
  * with an anchor (`/help#documents-list`); such an address opens that page.
  * @returns The page.
  */
@@ -38,6 +57,8 @@ export function HelpHomePage() {
     const { t } = useLingui();
     const { has } = useManual();
     const location = useLocation();
+    // Measured once: turning the phone must not fold a list being read.
+    const [phone] = useState(() => window.matchMedia("(max-width: 767.98px)").matches);
     const openSearch = useOutletContext<HelpOutlet | undefined>()?.openSearch;
     const anchor = decodeURIComponent(location.hash.slice(1));
 
@@ -101,18 +122,15 @@ export function HelpHomePage() {
                             </h3>
                             <p className={styles.chapterSummary}>{t(chapter.summary)}</p>
                             <Access permissions={chapter.permissions} />
-                            <ul className={styles.chapterTopics}>
-                                {chapter.topics.map((topic) => (
-                                    <li key={topic.id}>
-                                        <Link to={topicPath(topic.id)}>{t(topic.title)}</Link>
-                                        {topic.permissions.length > 0 && !topic.permissions.some(has) && (
-                                            <span className={styles.locked} title={t`Потрібен дозвіл`}>
-                                                <Icon icon={Lock} size="sm" label={t`Потрібен дозвіл`} />
-                                            </span>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
+                            {phone ? (
+                                <div className={styles.folded}>
+                                    <Disclosure title={t`Теми`} count={chapter.topics.length}>
+                                        <ChapterTopics chapter={chapter} />
+                                    </Disclosure>
+                                </div>
+                            ) : (
+                                <ChapterTopics chapter={chapter} />
+                            )}
                         </li>
                     ))}
                 </ul>

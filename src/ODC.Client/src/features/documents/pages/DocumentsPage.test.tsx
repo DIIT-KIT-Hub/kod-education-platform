@@ -43,17 +43,55 @@ function mockList(
 }
 
 /**
- * Renders the registry.
- * @param options The user, the address and the history state.
- * @returns The rendered page.
+ * The documents waiting for the signature in an organization, as the home page's data names them.
+ * @param organizationCode The organization.
+ * @param awaitingMyDecision Their number.
+ * @returns The organization's figures.
  */
-function renderList(options: { user?: Schemas["CurrentUserResponseDto"]; url?: string; state?: unknown } = {}) {
-    return renderPage(<DocumentsPage />, {
-        path: "/documents",
-        url: options.url ?? "/documents",
-        user: options.user,
-        state: options.state,
-    });
+function awaiting(organizationCode: string, awaitingMyDecision: number): Schemas["DashboardOrganizationDto"] {
+    return {
+        organizationId: `id-${organizationCode}`,
+        organizationCode,
+        awaitingMyDecision,
+        myDrafts: 0,
+        myInSigning: 0,
+        signedThisMonth: 0,
+        filesSignedThisMonth: 0,
+    };
+}
+
+/**
+ * Renders the registry.
+ * @param options The user, the address, the history state and what each organization holds for the signature.
+ * @returns The rendered page and the calls for the home page's data.
+ */
+function renderList(
+    options: {
+        user?: Schemas["CurrentUserResponseDto"];
+        url?: string;
+        state?: unknown;
+        organizations?: Schemas["DashboardOrganizationDto"][];
+    } = {},
+) {
+    const dashboard = mockApi("get", "/api/v1/dashboard", {
+        awaitingMyDecision: 0,
+        myDrafts: 0,
+        myInSigning: 0,
+        signedThisMonth: 0,
+        filesSignedThisMonth: 0,
+        awaiting: [],
+        latestNews: [],
+        organizations: options.organizations ?? [awaiting("ORG", 1)],
+    } satisfies Schemas["DashboardSummaryDto"]);
+    return {
+        dashboard,
+        ...renderPage(<DocumentsPage />, {
+            path: "/documents",
+            url: options.url ?? "/documents",
+            user: options.user,
+            state: options.state,
+        }),
+    };
 }
 
 /**
@@ -97,19 +135,49 @@ describe("DocumentsPage", () => {
         expect(cells.getByText("На підписанні")).toBeInTheDocument();
         expect(cells.getByText("1 / 3")).toBeInTheDocument();
         expect(cells.getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
-        expect(cells.getByText("01.11.2026, 11:30")).toBeInTheDocument();
-        expect(cells.getByRole("link", { name: "Відкрити" })).toHaveAttribute("href", "/documents/doc-1");
+        // The day; the moment is in the tooltip.
+        expect(cells.getByText("01.11.2026")).toHaveAttribute("title", "01.11.2026, 11:30");
         expect(cells.queryByText("Ваш підпис")).not.toBeInTheDocument();
+        // The title opens the document: a row that waits for nothing has no button, and a list without any no column.
+        expect(cells.getAllByRole("link")).toHaveLength(1);
+        expect(screen.queryByRole("columnheader", { name: "Дії" })).not.toBeInTheDocument();
     });
 
     it("marks a document awaiting my signature and offers to sign it", async () => {
-        mockList([makeItem({ awaitingMe: true })]);
-        renderList();
+        mockList([makeItem({ awaitingMe: true }), makeItem({ id: "doc-2", title: "Договір оренди" })]);
+        const { unmount } = renderList({ state: { view: "scope=Involved" } });
 
         const link = await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         const row = within(link.closest("tr") as HTMLElement);
         expect(row.getByText("Ваш підпис")).toBeInTheDocument();
         expect(row.getByRole("link", { name: "Підписати" })).toHaveAttribute("href", "/documents/doc-1");
+        expect(screen.getAllByRole("link", { name: "Підписати" })).toHaveLength(1);
+        unmount();
+
+        // Where every document waits for the signature, no row needs the mark.
+        renderList();
+        expect(await screen.findByRole("link", { name: "Підписати" })).toBeInTheDocument();
+        expect(screen.queryByText("Ваш підпис")).not.toBeInTheDocument();
+    });
+
+    it("says what waits for the signature in the other organizations", async () => {
+        mockList([]);
+        renderList({ organizations: [awaiting("ORG", 2), awaiting("FUND", 3), awaiting("LAB", 0)] });
+
+        expect(await screen.findByRole("link", { name: "Ще чекають на Ваш підпис в іншій організації: FUND (3)" })).toHaveAttribute(
+            "href",
+            "/o/FUND/documents?scope=AwaitingMe",
+        );
+        expect(screen.getAllByRole("link", { name: /Ще чекають на Ваш підпис/ })).toHaveLength(1);
+    });
+
+    it("asks about the other organizations only in the section of documents to sign", async () => {
+        mockList();
+        const { dashboard } = renderList({ state: { view: "scope=Authored" }, organizations: [awaiting("FUND", 3)] });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(dashboard).toHaveLength(0);
+        expect(screen.queryByText(/Ще чекають на Ваш підпис/)).not.toBeInTheDocument();
     });
 
     it.each([
@@ -230,6 +298,16 @@ describe("DocumentsPage", () => {
         expect(screen.queryByRole("combobox", { name: "Статус" })).not.toBeInTheDocument();
     });
 
+    it("has no filter of states where every document has the same one", async () => {
+        const calls = mockList();
+        renderList({ state: { view: "status=Rejected" } });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls).Status).toBeUndefined();
+        expect(screen.queryByRole("combobox", { name: "Статус" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+    });
+
     it("says what an empty archive is for and reminds of it when a search finds nothing elsewhere", async () => {
         mockList([]);
         const { unmount } = renderList({ state: { view: "scope=Archive" } });
@@ -237,7 +315,7 @@ describe("DocumentsPage", () => {
         unmount();
 
         renderList({ state: { view: "scope=Authored&search=наказ" } });
-        expect(await screen.findByText(/може бути у вкладці «Архів»/)).toBeInTheDocument();
+        expect(await screen.findByText(/може бути на вкладці «Архів»/)).toBeInTheDocument();
     });
 
     it("ignores unknown or invalid values of the view", async () => {
@@ -283,7 +361,7 @@ describe("DocumentsPage", () => {
 
     it("filters by state and resets the page", async () => {
         const calls = mockList();
-        const { user } = renderList({ state: { view: "page=2" } });
+        const { user } = renderList({ state: { view: "scope=Authored&page=2" } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Статус" }));
@@ -297,13 +375,24 @@ describe("DocumentsPage", () => {
 
     it("removes the state filter with «Усі статуси»", async () => {
         const calls = mockList();
-        const { user } = renderList({ state: { view: "status=Rejected" } });
+        const { user } = renderList({ state: { view: "scope=Authored&status=Rejected" } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Статус" }));
         await user.click(screen.getByRole("option", { name: "Усі статуси" }));
 
         await waitFor(() => expect(lastQuery(calls).Status).toBeUndefined());
+    });
+
+    it("resets the filters above the list with one button", async () => {
+        const calls = mockList();
+        const { user, router } = renderList({ state: { view: "scope=Authored&status=Draft&kind=Memo&page=2" } });
+
+        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toEqual({ Scope: "Authored", Page: "1", PageSize: "10", Descending: "false" }));
+        expect(router.state.location.state).toMatchObject({ view: "scope=Authored" });
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
     it("filters by kind", async () => {
@@ -377,9 +466,22 @@ describe("DocumentsPage", () => {
         renderList({ state: { view: "search=немає" } });
 
         expect(await screen.findByText("Документів не знайдено")).toBeInTheDocument();
-        expect(
-            screen.getByText("Спробуйте змінити параметри пошуку або фільтри. Документ також може бути у вкладці «Архів»."),
-        ).toBeInTheDocument();
+        expect(screen.getByText("Змініть пошук або фільтри. Документ також може бути на вкладці «Архів».")).toBeInTheDocument();
+    });
+
+    it("offers to search everywhere and to reset the filters when a search finds nothing", async () => {
+        const calls = mockList([]);
+        const { user } = renderList({ state: { view: "scope=Authored&status=Draft&search=наказ" } });
+
+        await user.click(await screen.findByRole("link", { name: "Шукати в усіх доступних" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", Search: "наказ" }));
+        expect(lastQuery(calls).Status).toBeUndefined();
+        await waitFor(() => expect(screen.queryByRole("link", { name: "Шукати в усіх доступних" })).not.toBeInTheDocument());
+
+        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+        await waitFor(() => expect(lastQuery(calls).Search).toBeUndefined());
+        expect(lastQuery(calls).Scope).toBe("Accessible");
+        expect(screen.getByRole("searchbox", { name: "Назва або реєстраційний номер" })).toHaveValue("");
     });
 
     it("says what another empty section is for", async () => {
@@ -388,6 +490,16 @@ describe("DocumentsPage", () => {
 
         expect(await screen.findByText("Документів ще немає")).toBeInTheDocument();
         expect(screen.getByText("Тут будуть документи, які Ви створите.")).toBeInTheDocument();
+        // One in the page's header, one where the list would be.
+        expect(screen.getAllByRole("link", { name: "Новий документ" })).toHaveLength(2);
+    });
+
+    it("offers no new document in an empty section to someone who may not create one", async () => {
+        mockList([]);
+        renderList({ state: { view: "scope=Authored" }, user: makeUser({ permissions: ["documents.view"] }) });
+
+        expect(await screen.findByText("Документів ще немає")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Новий документ" })).not.toBeInTheDocument();
     });
 
     it("shows the server's message when the registry fails to load", async () => {
@@ -408,7 +520,7 @@ describe("DocumentsPage", () => {
         mockList();
         const { user } = renderList();
 
-        await user.click(await screen.findByRole("link", { name: "Відкрити" }));
+        await user.click(await screen.findByRole("link", { name: "Про затвердження графіка відпусток" }));
 
         expect(await navigatedTo()).toBe("/documents/doc-1");
     });

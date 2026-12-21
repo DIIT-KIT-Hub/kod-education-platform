@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import type { SignFormat } from "@/shared/signing/client";
+import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { FormatScheme } from "./FormatScheme";
 import styles from "./SigningSupport.module.css";
@@ -192,7 +193,7 @@ export function SigningSupport() {
     return (
         <section className={styles.guide} aria-labelledby="signing-support">
             <header className={styles.intro}>
-                <h2 id="signing-support">{t`Що підтримується`}</h2>
+                <h2 id="signing-support" className={layout.visuallyHidden}>{t`Що підтримується`}</h2>
                 <p>{t`Підпис складається з чотирьох речей: ключа, формату файлу, рівня й алгоритму. Кабінет пропонує їх сам, а тут пояснено, що вони означають.`}</p>
             </header>
 
@@ -211,7 +212,7 @@ export function SigningSupport() {
                     </p>
                     <p>
                         <strong>{t`Хмарні ключі й токени`}</strong>{" "}
-                        {t`Підписування хмарними ключами, зокрема «Дія.Підпис», — у розробці. Підтримку токенів і смарт-карток буде додано пізніше.`}
+                        {t`Підписування хмарними ключами («Дія.Підпис»), токенами й смарт-картками буде додано пізніше.`}
                     </p>
                 </div>
             </Chapter>

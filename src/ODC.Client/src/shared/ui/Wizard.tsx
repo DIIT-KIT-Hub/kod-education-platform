@@ -48,7 +48,8 @@ export interface WizardProps {
 /**
  * A multi-step form: a stepper, one step at a time and Back / Next / Finish. Moves are guarded: "Next" and the stepper
  * go forward only when every earlier step is complete, and the guard is checked on every move, not only through the
- * disabled state of the buttons. Focus moves to the heading of the new step and a live region announces it.
+ * disabled state of the buttons. Focus moves to the heading of the new step and a live region announces it. A wizard of
+ * one step is a plain form: no stepper, and its title is left to the page or the dialog around it.
  * @param props The props.
  * @returns The wizard.
  */
@@ -77,6 +78,7 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
     const open = Math.min(furthest, reachable);
     const step = steps[current];
     const last = current === steps.length - 1;
+    const single = steps.length === 1;
 
     useEffect(() => {
         if (!moved.current) {
@@ -139,31 +141,33 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
 
     return (
         <div ref={root} className={styles.wizard} role="group" aria-label={label} aria-busy={busy || undefined}>
-            <ol className={styles.stepper}>
-                {steps.map((item, index) => {
-                    const state =
-                        index === current ? "current" : index < current || (index <= open && complete(index)) ? "done" : "upcoming";
-                    return (
-                        <li key={item.id} className={styles.item} data-state={state}>
-                            <button
-                                type="button"
-                                className={styles.trigger}
-                                aria-controls={`${id}-panel-${index}`}
-                                aria-current={index === current ? "step" : undefined}
-                                disabled={busy || index === current || index > open}
-                                onClick={() => go(index)}
-                            >
-                                <span className={styles.marker}>
-                                    <span className={styles.number}>{index + 1}</span>
-                                    <Check className={styles.check} aria-hidden="true" />
-                                </span>
-                                <span className={styles.title}>{item.title}</span>
-                            </button>
-                        </li>
-                    );
-                })}
-            </ol>
-            <p className={styles.counter}>{t`Крок ${counterNumber} з ${counterTotal} · ${counterTitle}`}</p>
+            {!single && (
+                <ol className={styles.stepper}>
+                    {steps.map((item, index) => {
+                        const state =
+                            index === current ? "current" : index < current || (index <= open && complete(index)) ? "done" : "upcoming";
+                        return (
+                            <li key={item.id} className={styles.item} data-state={state}>
+                                <button
+                                    type="button"
+                                    className={styles.trigger}
+                                    aria-controls={`${id}-panel-${index}`}
+                                    aria-current={index === current ? "step" : undefined}
+                                    disabled={busy || index === current || index > open}
+                                    onClick={() => go(index)}
+                                >
+                                    <span className={styles.marker}>
+                                        <span className={styles.number}>{index + 1}</span>
+                                        <Check className={styles.check} aria-hidden="true" />
+                                    </span>
+                                    <span className={styles.title}>{item.title}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+            {!single && <p className={styles.counter}>{t`Крок ${counterNumber} з ${counterTotal} · ${counterTitle}`}</p>}
             <p className={layout.visuallyHidden} aria-live="polite">
                 {announcement}
             </p>
@@ -183,7 +187,7 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
                             ref={(element) => {
                                 headings.current[index] = element;
                             }}
-                            className={styles.heading}
+                            className={single ? layout.visuallyHidden : styles.heading}
                             tabIndex={-1}
                         >
                             {item.title}

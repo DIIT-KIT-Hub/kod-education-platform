@@ -6,6 +6,7 @@ import type { AuthContextResponseDto, CurrentUserResponseDto } from "@/shared/ap
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
 import { showColors } from "@/shared/lib/interfaceColors";
 import { forgetLastPage } from "@/shared/lib/lastPage";
+import { forgetDrafts } from "@/shared/lib/messageDrafts";
 
 /**
  * The signed-in user as the application sees it.
@@ -42,13 +43,14 @@ export async function reloadAuthContext(queryClient: QueryClient): Promise<AuthC
 
 /**
  * Forgets what was loaded for the identity whose sign-in ended (or before another one signs in): every query but the
- * auth context, the steps of a sign-in too, and the remembered last page, so the next person who signs in in this tab
- * never sees the previous one's data (chats, for one, are cached without going stale).
+ * auth context, the steps of a sign-in too, the remembered last page and the unsent chat messages, so the next person
+ * who signs in in this tab never sees the previous one's data (chats, for one, are cached without going stale).
  * @param queryClient The query client.
  */
 export function forgetSignedOut(queryClient: QueryClient): void {
     queryClient.removeQueries({ predicate: (query) => !(query.queryKey[0] === "auth" && query.queryKey[1] === "context") });
     forgetLastPage();
+    forgetDrafts();
 }
 
 /**

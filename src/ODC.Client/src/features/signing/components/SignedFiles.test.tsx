@@ -160,13 +160,22 @@ describe("SignedFiles", () => {
         expect(asked[0]?.path).toBe("/api/v1/signing/files/f-1/originals/o-2");
     });
 
-    it("shows an empty list without the search when nothing is kept", async () => {
-        mockApi("get", "/api/v1/signing/files", makeSignedFiles([], { usedBytes: 0, quotaBytes: 0 }));
-        renderFiles();
+    it("shows nothing at all while nothing is kept, and the section once something is", async () => {
+        let kept: Schemas["SignedFileDto"][] = [];
+        const calls = mockApi("get", "/api/v1/signing/files", () => json(makeSignedFiles(kept, { usedBytes: 0 })));
+        const { queryClient } = renderFiles();
 
-        expect(await screen.findByText("Підписаних файлів ще немає")).toBeInTheDocument();
-        expect(screen.getByRole("meter", { name: "Місце для підписаних файлів" })).toHaveAttribute("aria-valuenow", "0");
+        await waitFor(() => expect(calls).toHaveLength(1));
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+        expect(screen.queryByRole("heading", { name: "Мої підписані файли" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("meter")).not.toBeInTheDocument();
         expect(screen.queryByPlaceholderText("Назва підписаного файлу")).not.toBeInTheDocument();
+
+        // The signing wizard kept a copy and asks for the list again.
+        kept = [makeSignedFile()];
+        await queryClient.invalidateQueries();
+        expect(await screen.findByRole("heading", { name: "Мої підписані файли" })).toBeInTheDocument();
+        expect(screen.getByText("Наказ.pdf")).toBeInTheDocument();
     });
 
     it("searches by name from the first page and says when nothing is found", async () => {
@@ -220,10 +229,11 @@ describe("SignedFiles", () => {
         const confirmButtons = within(dialog).getAllByRole("button", { name: "Видалити" });
         await user.click(confirmButtons.at(-1) as HTMLElement);
 
-        await findToast("Файл видалено.");
+        await findToast("Файл видалено");
         expect(removals[0]?.path).toBe("/api/v1/signing/files/f-1");
         expect(removals[0]?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
-        expect(await screen.findByText("Підписаних файлів ще немає")).toBeInTheDocument();
+        // The last file is gone, and the section with it.
+        await waitFor(() => expect(screen.queryByRole("heading", { name: "Мої підписані файли" })).not.toBeInTheDocument());
     });
 
     it("keeps the file when the question is cancelled and reports a refused deletion", async () => {

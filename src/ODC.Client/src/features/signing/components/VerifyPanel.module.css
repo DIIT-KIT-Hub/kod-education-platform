@@ -1,11 +1,11 @@
 /* The action of the tab stands where the steps of signing have theirs: on the right, across a phone. */
-.submit {
+.again {
     display: grid;
     justify-items: end;
 }
 
 @media (max-width: 479.98px) {
-    .submit {
+    .again {
         justify-items: stretch;
     }
 }

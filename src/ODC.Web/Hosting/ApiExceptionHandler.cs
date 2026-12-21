@@ -47,11 +47,11 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."), "forbidden"),
             PendingSignInTakenException or SignInRefusedException => (StatusCodes.Status401Unauthorized, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), "no_pending_sign_in"),
             SignInEndedException => (StatusCodes.Status401Unauthorized, Texts.T("Увійдіть, щоб продовжити."), "unauthenticated"),
-            NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній."), "no_organization"),
+            NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Ви не працюєте в жодній організації. Попросіть адміністратора призначити Вам посаду."), "no_organization"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
-            _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася внутрішня помилка. Спробуйте пізніше."), "internal_error"),
+            _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася помилка на сервері. Спробуйте пізніше."), "internal_error"),
         };
 
         if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)

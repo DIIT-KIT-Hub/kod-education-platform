@@ -6141,6 +6141,44 @@ export interface components {
             organizationCode: string;
         };
         /**
+         * @description What one organization adds to the figures of the home page: the registry of documents shows one organization, so a
+         *     figure leads to an organization that holds some of what it counts.
+         */
+        DashboardOrganizationDto: {
+            /**
+             * Format: uuid
+             * @description The organization.
+             */
+            organizationId: string;
+            /** @description Its code (its pages are at `/o/{code}/…`). */
+            organizationCode: string;
+            /**
+             * Format: int32
+             * @description The number of documents waiting for the user's signature there.
+             */
+            awaitingMyDecision: number;
+            /**
+             * Format: int32
+             * @description The number of the user's drafts there.
+             */
+            myDrafts: number;
+            /**
+             * Format: int32
+             * @description The number of the user's documents on signing routes there.
+             */
+            myInSigning: number;
+            /**
+             * Format: int32
+             * @description The number of documents the user signed there this month.
+             */
+            signedThisMonth: number;
+            /**
+             * Format: int32
+             * @description The number of signatures of the file signing tool the user kept there this month.
+             */
+            filesSignedThisMonth: number;
+        };
+        /**
          * @description Data of the home page. The documents and their counts come from every organization the user works in or takes part
          *     in; the news from the organization of the request.
          */
@@ -6175,6 +6213,8 @@ export interface components {
             awaiting: components["schemas"]["DashboardDocumentDto"][];
             /** @description The latest published news. */
             latestNews: components["schemas"]["NewsListItemDto"][];
+            /** @description What each of those organizations adds to the figures, in the order of the user's organizations. */
+            organizations: components["schemas"]["DashboardOrganizationDto"][];
         };
         /** @description The actions the current user may perform on a document. */
         DocumentActionsDto: {
@@ -8953,6 +8993,7 @@ export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto
 export type CreateGroupChatRequestDto = components['schemas']['CreateGroupChatRequestDto'];
 export type CurrentUserResponseDto = components['schemas']['CurrentUserResponseDto'];
 export type DashboardDocumentDto = components['schemas']['DashboardDocumentDto'];
+export type DashboardOrganizationDto = components['schemas']['DashboardOrganizationDto'];
 export type DashboardSummaryDto = components['schemas']['DashboardSummaryDto'];
 export type DocumentActionsDto = components['schemas']['DocumentActionsDto'];
 export type DocumentDetailsDto = components['schemas']['DocumentDetailsDto'];

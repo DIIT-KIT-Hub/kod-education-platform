@@ -13,7 +13,7 @@ export function Content() {
                     Click <Ui>New user</Ui>.
                 </li>
                 <li>
-                    Fill in “Personal details”: <Ui>Last name</Ui>, <Ui>First name</Ui> (required), <Ui>Middle name</Ui>, <Ui>Phone</Ui>,{" "}
+                    Fill in “Personal data”: <Ui>Last name</Ui>, <Ui>First name</Ui> (required), <Ui>Middle name</Ui>, <Ui>Phone</Ui>,{" "}
                     <Ui>Taxpayer ID</Ui>, <Ui>Email (sign-in name)</Ui> (required, unique).
                 </li>
                 <li>
@@ -26,8 +26,10 @@ export function Content() {
                     it again.
                 </li>
                 <li>
-                    Add at least one position (see “<Ref to="admin-users-edit">Personal details and positions</Ref>”) — without a position
-                    the user won't have access to the modules.
+                    The first position is already in the “Positions” card: choose the <Ui>Unit</Ui> and the <Ui>Role</Ui> and, if needed,
+                    enter the <Ui>Position title</Ui>. The <Ui>Add position</Ui> button adds others (see “
+                    <Ref to="admin-users-edit">Personal data and positions</Ref>”) — without a position the user won't have access to the
+                    cabinet's sections.
                 </li>
                 <li>
                     Click <Ui>Create account</Ui> — “The account has been created. The user will get an invitation email and activate it.”
@@ -36,7 +38,7 @@ export function Content() {
             <Figure
                 src={adminUserNewImage}
                 alt="The new user form"
-                caption="A new user: the details, positions and roles. No password: the person sets it themself."
+                caption="A new user: the details, positions and roles. No password: the person chooses their own."
             />
             <p>
                 The account is created <strong>without a password</strong>: administrators neither issue nor see passwords. An email “Your
@@ -50,9 +52,9 @@ export function Content() {
                 activated without the email — with the <Ui>Activate</Ui> button on the sign-in page.
             </p>
             <p>
-                Possible errors: “A user with this email already exists.”, “Enter a valid email address.”, “Select a unit and a role for
-                each position.”, “You can assign positions only in units of organizations you manage.”, “Assign at least one position in a
-                unit of your organization…”
+                Possible errors: “A user with this email already exists.”, “Enter a full address, such as name@example.com.”, “Select a
+                unit and a role for each position.”, “You can assign positions only in units of the organizations you manage.”, “Assign at
+                least one position in a unit of your organization…”
             </p>
         </>
     );

@@ -14,10 +14,12 @@ export function Content() {
                 </li>
                 <li>
                     Drag in the signed file (<Code>*.p7s</Code>, <Code>*.pdf</Code>, <Code>*.xml</Code>, <Code>*.asics</Code>,{" "}
-                    <Code>*.asice</Code>). For a detached signature, also add the original file.
+                    <Code>*.asice</Code>). The files are checked as soon as you choose them.
                 </li>
                 <li>
-                    Click <Ui>Verify</Ui>.
+                    A detached signature is checked together with the original file: choose both at once. If you chose only the signature (
+                    <Code>*.p7s</Code> or <Code>*.xml</Code>) and the check failed, the <Ui>Add the signed file</Ui> area appears — add the
+                    original there, and the files are checked again.
                 </li>
                 <li>
                     If the signatures are valid, “Signatures are valid” appears with the format, container name and number of signatures,
@@ -31,7 +33,15 @@ export function Content() {
                 <li>
                     If the signature contains the data inside, the <Ui>Download …</Ui> button lets you save the original document.
                 </li>
-                <li>If verification fails, “Verification failed” appears with an explanation of the reason.</li>
+                <li>
+                    If the file could not be checked or a signature is not valid, a message with the reason appears. To check the same files
+                    again, click <Ui>Verify again</Ui>; to check others, choose them in the same area.
+                </li>
+                <li>
+                    If something was appended to a PDF after its last signature, “The file was changed after the last signature” appears
+                    instead of “Signatures are valid”: the signatures cover only the earlier version of the file, and nobody signed what was
+                    added later. The details of the signatures are shown then too.
+                </li>
                 <li>
                     If the browser could not read the PDF's structure (the file is encrypted, damaged or too complex), the warning “The
                     PDF's structure could not be checked” appears instead of “Signatures are valid”: do not take such signatures as valid.
@@ -42,11 +52,17 @@ export function Content() {
                 alt="Checking a signature"
                 caption="Checking a signature: add a signed file to see who signed it and when."
             />
-            <p>Verification takes place in your browser — the file is not sent to the server.</p>
+            <p>
+                {" "}
+                Verification takes place in your browser — the file is not sent to the server. The folded guide <Ui>Security</Ui> under the
+                tool explains what the browser sees and what the server sees.{" "}
+            </p>
             <h2>Signature details</h2>
             <p>
                 For every signature in the file the same details as in Diia are shown. Rows the signature holds nothing about are left out.
-                The same details also appear right after signing — a document or files.
+                With several signatures there is a list of the signers beside them: click a name to see the card of that signature; the
+                “Needs attention” mark points to a signature with something shown in red. The same details also appear right after signing —
+                a document or files.
             </p>
             <Table>
                 <thead>

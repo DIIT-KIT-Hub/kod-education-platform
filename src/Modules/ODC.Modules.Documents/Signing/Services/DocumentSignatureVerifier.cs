@@ -1016,7 +1016,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         return certificate.Extensions[QcStatementsOid] is null
-            ? Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим: підпишіть кваліфікованим ключем (КЕП)."))
+            ? Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим. Підпишіть ключем, для якого надавач видав кваліфікований сертифікат."))
             : null;
     }
 
@@ -1055,7 +1055,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// The refusal of a revoked certificate.
     /// </summary>
     /// <returns>The error.</returns>
-    private static Error Revoked() => Refused("certificate_revoked", Texts.T("Сертифікат ключа скасовано або блоковано. Отримайте новий ключ у свого надавача."));
+    private static Error Revoked() => Refused("certificate_revoked", Texts.T("Сертифікат ключа скасовано або заблоковано. Отримайте новий ключ у свого надавача."));
 
     /// <summary>
     /// The refusal of a certificate whose status is unknown.

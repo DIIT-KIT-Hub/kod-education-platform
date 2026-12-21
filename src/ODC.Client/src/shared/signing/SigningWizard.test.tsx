@@ -100,12 +100,47 @@ function pick(title: string, ...files: File[]): void {
 }
 
 /**
- * Reads the test key on the last step.
+ * Finds a folding panel by its title.
+ * @param title The title.
+ * @returns The panel.
+ */
+function panel(title: string): HTMLDetailsElement {
+    const details = screen.getByText(title).closest("details");
+    if (!details) {
+        throw new Error(`No folding panel "${title}".`);
+    }
+
+    return details;
+}
+
+/**
+ * A promise a test settles itself: it holds an answer of the server back.
+ * @returns The promise and what settles it.
+ */
+function gate(): { readonly opened: Promise<void>; readonly open: () => void } {
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+        open = resolve;
+    });
+    return { opened, open: () => open() };
+}
+
+/**
+ * Checks that nothing asks for a key and nothing can be signed.
+ */
+function expectNoKeyForm(): void {
+    expect(screen.queryByText("Оберіть файл ключа")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Пароль ключа")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
+}
+
+/**
+ * Reads the test key.
  * @param user The user.
  */
 async function readKey(user: ReturnType<typeof renderPage>["user"]): Promise<void> {
     pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-    await user.type(screen.getByLabelText("Пароль захисту ключа"), "secret");
+    await user.type(screen.getByLabelText("Пароль ключа"), "secret");
     await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
     expect(await screen.findByText("Шевченко Тарас Григорович")).toBeInTheDocument();
 }
@@ -132,7 +167,7 @@ async function statementDialog(): Promise<HTMLElement> {
 async function signStatement(user: ReturnType<typeof renderPage>["user"]): Promise<string | null> {
     const dialog = within(await statementDialog());
     const shown = dialog.getByLabelText("Текст заяви").textContent;
-    await user.click(dialog.getByRole("checkbox", { name: "Я прочитав(-ла) заяву і підписую саме її" }));
+    await user.click(dialog.getByRole("checkbox", { name: "Заяву прочитано, підписую саме її" }));
     await user.click(dialog.getByRole("button", { name: "Підписати заяву" }));
     return shown;
 }
@@ -315,7 +350,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             // Nothing is asked before the person signs.
             expect(challenges).toHaveLength(0);
@@ -373,7 +407,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
             await signStatement(user);
@@ -402,7 +435,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             emailConfirmed = false;
             await user.click(screen.getByRole("button", { name: "Підписати" }));
@@ -428,7 +460,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
             await user.click(within(await statementDialog()).getByRole("button", { name: "Скасувати" }));
@@ -456,7 +487,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -500,7 +530,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -533,9 +562,11 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            expect(screen.queryByText("Параметри")).not.toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
-            expect(screen.getByText("ASiC-E")).toBeInTheDocument();
+            // What the author chose is told in one line, folded: the signer has nothing to decide but the algorithm.
+            expect(panel("Параметри підпису")).not.toHaveAttribute("open");
+            expect(panel("Параметри підпису")).toHaveTextContent("XAdES-B-LTA · ДСТУ 4145 з ДСТУ 7564");
+            await user.click(screen.getByText("Параметри підпису"));
+            expect(screen.getByText("ASiC-E")).toBeVisible();
             // The level names the signature inside the container.
             expect(screen.getByText("XAdES")).toBeInTheDocument();
             expect(screen.getByText("XAdES-B-LTA")).toBeInTheDocument();
@@ -555,7 +586,7 @@ describe("SigningWizard", () => {
             expect(form.get("algorithm")).toBeNull();
         });
 
-        it("checks the file, takes the turn, reads the key on the last step and uploads the signature", async () => {
+        it("checks the file, takes the turn, reads the key and uploads the signature, all in one step", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
             let commandsAtUpload: string[] = [];
@@ -567,10 +598,11 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} onSigned={onSigned} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            expect(screen.queryByText("Підпис додається до попередніх")).not.toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.queryByText(/Ваш підпис буде додано до наявних/)).not.toBeInTheDocument();
 
-            // The key is read only now, on the last step.
+            // One step: nothing to go through, and no key was read yet.
+            expect(screen.queryByRole("button", { name: "Далі" })).not.toBeInTheDocument();
+            expect(screen.queryByText(/Крок 1 з/)).not.toBeInTheDocument();
             expect(signingCommands()).not.toContain("readKey");
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
@@ -617,17 +649,100 @@ describe("SigningWizard", () => {
             renderPage(<Host target={await documentTarget()} />);
 
             expect(
-                await screen.findByText("Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено."),
+                await screen.findByText(
+                    "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора.",
+                ),
             ).toBeInTheDocument();
+            expectNoKeyForm();
             expect(screen.queryByText("Цілісність підтверджено")).not.toBeInTheDocument();
             expect(sessions).toHaveLength(0);
         });
 
-        it("toasts a file that could not be loaded", async () => {
-            mockApi("get", "/api/v1/documents/{id}/file", 500);
-            renderPage(<Host target={await documentTarget()} />);
+        it("toasts a file that could not be loaded and loads it again on request", async () => {
+            let broken = true;
+            mockApi("get", "/api/v1/documents/{id}/file", () =>
+                broken ? new Response(null, { status: 500 }) : file("order.pdf", documentText),
+            );
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Не вдалося завантажити файл документа.")).toBeInTheDocument();
+            expectNoKeyForm();
+            expect(sessions).toHaveLength(0);
+
+            broken = false;
+            await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+            expect(await screen.findByText("Оберіть файл ключа")).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Спробувати ще раз" })).not.toBeInTheDocument();
+            expect(sessions).toHaveLength(1);
+        });
+
+        it("asks for the key only after the file is checked and the turn is taken", async () => {
+            const loading = gate();
+            const turn = gate();
+            mockApi("get", "/api/v1/documents/{id}/file", async () => {
+                await loading.opened;
+                return file("order.pdf", documentText);
+            });
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", async () => {
+                await turn.opened;
+                return json(makeSession());
+            });
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Перевіряємо, що файл не змінювався після реєстрації.")).toBeInTheDocument();
+            expectNoKeyForm();
+            expect(sessions).toHaveLength(0);
+
+            // The checked file alone is not enough: another signer may hold the turn.
+            loading.open();
+            await waitFor(() => expect(sessions).toHaveLength(1));
+            expectNoKeyForm();
+            expect(screen.queryByText("Параметри підпису")).not.toBeInTheDocument();
+
+            turn.open();
+            expect(await screen.findByText("Оберіть файл ключа")).toBeInTheDocument();
+            expect(screen.getByText("Цілісність підтверджено")).toBeInTheDocument();
+            expect(panel("Параметри підпису")).toBeInTheDocument();
+            // The key is not read yet, so nothing can be signed.
+            expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
+        });
+
+        it("takes no turn when the window was closed while the file was loading", async () => {
+            const loading = gate();
+            const files = mockApi("get", "/api/v1/documents/{id}/file", async () => {
+                await loading.opened;
+                return file("order.pdf", documentText);
+            });
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            await waitFor(() => expect(files).toHaveLength(1));
+            await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
+            loading.open();
+
+            // Time enough for the answer to arrive and be checked.
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            expect(sessions).toHaveLength(0);
+        });
+
+        it("gives up a turn granted after the window was closed", async () => {
+            const turn = gate();
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", async () => {
+                await turn.opened;
+                return json(makeSession());
+            });
+            const released = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            await waitFor(() => expect(sessions).toHaveLength(1));
+            await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
+            expect(released).toHaveLength(0);
+            turn.open();
+
+            await waitFor(() => expect(released).toHaveLength(1));
+            expect(screen.queryByText("Оберіть файл ключа")).not.toBeInTheDocument();
         });
 
         it("waits while another signer holds the turn", async () => {
@@ -639,9 +754,10 @@ describe("SigningWizard", () => {
 
             expect(await screen.findByText("Зачекайте своєї черги")).toBeInTheDocument();
             expect(screen.getByText("Документ зараз підписує інша особа.")).toBeInTheDocument();
+            expectNoKeyForm();
         });
 
-        it("says in the step that an account without a taxpayer number cannot sign, before any key is read", async () => {
+        it("says in the window that an account without a taxpayer number cannot sign, before any key is read", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
                 problem(403, "tax_number_required", "У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна."),
@@ -651,6 +767,7 @@ describe("SigningWizard", () => {
             expect(await screen.findByText("У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна.")).toBeInTheDocument();
             expect(screen.queryByText("Цілісність підтверджено")).not.toBeInTheDocument();
             expect(sessions).toHaveLength(1);
+            expectNoKeyForm();
             expect(signingCommands()).not.toContain("readKey");
         });
 
@@ -667,8 +784,7 @@ describe("SigningWizard", () => {
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
-            expect(await screen.findByText("Підпис додається до попередніх")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(await screen.findByText("Ваш підпис буде додано до наявних: 1")).toBeInTheDocument();
             expect(
                 screen.getByText(
                     "Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.",
@@ -693,8 +809,7 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            expect(screen.queryByText("Підпис додається до попередніх")).not.toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.queryByText(/Ваш підпис буде додано до наявних/)).not.toBeInTheDocument();
             expect(
                 screen.getByText(
                     "Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.",
@@ -725,9 +840,31 @@ describe("SigningWizard", () => {
 
             expect(
                 await screen.findByText(
-                    "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено.",
+                    "Останню підписану версію змінено після підписання: її контрольна сума не збігається із зареєстрованою, тому підписати її не можна. Повідомте адміністратора.",
                 ),
             ).toBeInTheDocument();
+            expectNoKeyForm();
+        });
+
+        it("releases the key and signs nothing when the version another signer left cannot be signed", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", "змінено"));
+            const later = makeSession({ baseSignatureId: "s2", baseSha256: await hashOf(signedText), signatureCount: 1 });
+            let granted = 0;
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () => json(granted++ === 0 ? makeSession() : later));
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText(/^Останню підписану версію змінено після підписання/)).toBeInTheDocument();
+            expect(signingCommands().at(-1)).toBe("reset");
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+            await waitFor(() => expectNoKeyForm());
+            expect(signingCommands()).not.toContain("sign");
+            expect(uploads).toHaveLength(0);
         });
 
         it("loads the newest version again when another signer signed meanwhile and does not sign", async () => {
@@ -745,7 +882,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -772,7 +908,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -798,7 +933,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} onSigned={onSigned} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -814,7 +948,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget("d-closed")} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             const before = signing.calls.length;
             await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
@@ -825,12 +958,137 @@ describe("SigningWizard", () => {
             expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
             expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
         });
+
+        it("releases the key and gives up the turn when the page is left", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const released = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+            const { user, unmount } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await readKey(user);
+            const before = signing.calls.length;
+            unmount();
+
+            await waitFor(() => expect(released).toHaveLength(1));
+            expect(signing.calls.slice(before).map((call) => call.command)).toEqual(["reset", "dispose"]);
+        });
+
+        it("releases the key when the browser hides the page, and takes the turn again when it comes back", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const released = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await readKey(user);
+            const before = signing.calls.length;
+            fireEvent(window, new Event("pagehide"));
+
+            await waitFor(() => expect(released).toHaveLength(1));
+            expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+            expectNoKeyForm();
+
+            // The "back" button of the browser shows the kept page: the turn is asked for again, and so is the key.
+            fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
+            expect(await screen.findByText("Оберіть файл ключа")).toBeInTheDocument();
+            expect(sessions).toHaveLength(2);
+        });
+
+        it("signs nothing when the window goes away while the turn is being renewed", async () => {
+            const renewal = gate();
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            let granted = 0;
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", async () => {
+                if (granted++ > 0) {
+                    await renewal.opened;
+                }
+
+                return json(makeSession());
+            });
+            const released = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            await waitFor(() => expect(sessions).toHaveLength(2));
+            await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
+            await waitFor(() => expect(released).toHaveLength(1));
+            renewal.open();
+
+            // The renewed turn is given up too.
+            await waitFor(() => expect(released).toHaveLength(2));
+            expect(signingCommands()).not.toContain("sign");
+        });
     });
 
     describe("local files", () => {
         beforeEach(() => {
             // A copy in the cabinet needs the bound number: bound already unless a test says otherwise.
             mockApi("post", "/api/v1/signing/tax-number/challenge", { confirmed: true, challenge: null, data: null, expiresAt: null });
+        });
+
+        it("adds files to the chosen ones and takes them off, keeping the focus in the list", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+            const first = new File(["перший"], "a.txt", { lastModified: 1 });
+
+            pick("Перетягніть файли або натисніть, щоб обрати", first);
+            pick("Додати ще файли", new File(["другий"], "b.txt"));
+            expect(screen.getByRole("button", { name: "Прибрати a.txt" })).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Прибрати b.txt" })).toBeInTheDocument();
+
+            // The very same file again changes nothing and needs no words.
+            pick("Додати ще файли", first);
+            expect(screen.getAllByRole("button", { name: /^Прибрати / })).toHaveLength(2);
+            expect(screen.queryByText("Файл із такою назвою вже додано")).not.toBeInTheDocument();
+
+            // Another file of that name could not be told from it in the signature.
+            pick("Додати ще файли", new File(["інакше"], "a.txt", { lastModified: 2 }));
+            expect(await screen.findByText("Файл із такою назвою вже додано")).toBeInTheDocument();
+            expect(screen.getAllByRole("button", { name: /^Прибрати / })).toHaveLength(2);
+
+            await user.click(screen.getByRole("button", { name: "Прибрати a.txt" }));
+            expect(screen.queryByRole("button", { name: "Прибрати a.txt" })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Прибрати b.txt" })).toHaveFocus();
+
+            await user.click(screen.getByRole("button", { name: "Прибрати b.txt" }));
+            expect(screen.queryByRole("button", { name: /^Прибрати / })).not.toBeInTheDocument();
+            expect(document.querySelector("input[type=file]")).toHaveFocus();
+            expect(screen.getByText("Перетягніть файли або натисніть, щоб обрати")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Далі" })).toBeDisabled();
+        });
+
+        it("signs every file added in turn", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["перший"], "a.txt"));
+            pick("Додати ще файли", new File(["другий"], "b.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(signCall().files).toEqual([
+                { name: "a.txt", text: "перший" },
+                { name: "b.txt", text: "другий" },
+            ]);
+        });
+
+        it("releases the key when the person goes back from its step", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            const before = signing.calls.length;
+            await user.click(screen.getByRole("button", { name: "Назад" }));
+
+            expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
         });
 
         it("signs on the device and uploads nothing unless the user keeps a copy", async () => {
@@ -964,28 +1222,34 @@ describe("SigningWizard", () => {
             expectFormat("ASiC-E");
             const offered = await optionsOf(user, formatChoice);
             expect(offered).toContain("ASiC-E. Дані та підпис зберігаються в архіві (розширений формат) (рекомендовано)");
-            expect(offered).toContain("PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)");
+            expect(offered).toContain("PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)");
             expect(screen.getByText(/Рекомендуємо підписувати документи у форматі ASiC-E/)).toBeInTheDocument();
+
+            // The rest is folded, and what it holds is told in its line: the defaults suit most files.
+            expect(panel("Додаткові параметри")).not.toHaveAttribute("open");
+            expect(within(panel("Додаткові параметри")).getByText("XAdES-B-LT · ДСТУ 4145 з ДСТУ 7564")).toBeInTheDocument();
+            await user.click(screen.getByText("Додаткові параметри"));
+            expect(screen.getByRole("combobox", { name: "Алгоритм підпису" })).toBeVisible();
             expect(await optionsOf(user, "Алгоритм підпису")).toEqual(["ДСТУ 4145 з ДСТУ 7564", "ДСТУ 4145 з ГОСТ 34.311"]);
 
             // ASiC-E holds XAdES unless the user chooses CAdES, which switches the levels.
             expect(await optionsOf(user, "Тип підпису")).toEqual(["CAdES", "XAdES"]);
             expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
-                "XAdES-B-LT – додаються повні дані для перевірки",
+                "XAdES-B-LT — додаються повні дані для перевірки",
             );
             await chooseOption(user, "Тип підпису", "CAdES");
             expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
-                "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки",
+                "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки",
             );
 
             // PAdES has no type; its levels are the baseline ones, highest first.
             await chooseFormat(user, "PAdES");
             expect(screen.queryByRole("combobox", { name: "Тип підпису" })).not.toBeInTheDocument();
             expect(await optionsOf(user, "Формат підпису")).toEqual([
-                "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання",
-                "PAdES-B-LT – додаються повні дані для перевірки",
-                "PAdES-B-T – додається час підписання файлу КЕП",
-                "PAdES-B-B – базова перевірка достовірності і цілісності даних",
+                "PAdES-B-LTA — підпис для тривалого (архівного) зберігання",
+                "PAdES-B-LT — додаються повні дані для перевірки",
+                "PAdES-B-T — додається позначка часу",
+                "PAdES-B-B — базова перевірка достовірності й цілісності даних",
             ]);
 
             await chooseFormat(user, "CAdES");
@@ -994,8 +1258,9 @@ describe("SigningWizard", () => {
                 "Підпис та дані в одному файлі (enveloped)",
             ]);
             await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
-            await chooseOption(user, "Формат підпису", "CAdES-T – додається час підписання файлу КЕП");
+            await chooseOption(user, "Формат підпису", "CAdES-T — додається позначка часу");
             await chooseOption(user, "Алгоритм підпису", "ДСТУ 4145 з ГОСТ 34.311");
+            expect(screen.getByText("Підпис та дані в одному файлі (enveloped) · CAdES-T · ДСТУ 4145 з ГОСТ 34.311")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
 
             // The summary of the next step (the fields of the previous one stay in the page, hidden).
@@ -1048,7 +1313,8 @@ describe("SigningWizard", () => {
                     "Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)».",
                 ),
             ).toBeInTheDocument();
-            // The step does not go on while the type cannot sign the file.
+            // The step does not go on while the type cannot sign the file, and the settings that say why unfold.
+            expect(panel("Додаткові параметри")).toHaveAttribute("open");
             expect(screen.getByRole("button", { name: "Далі" })).toBeDisabled();
 
             await chooseOption(user, "Тип підпису", "Підпис та дані в окремих файлах (detached)");
@@ -1100,15 +1366,16 @@ describe("SigningWizard", () => {
             expect(screen.getByRole("button", { name: "Завантажити підписаний файл" })).toBeInTheDocument();
         });
 
-        it("refuses files over 25 MB", async () => {
+        it("leaves out files over 25 MB, names them and keeps the rest", async () => {
             renderPage(<Host target={{ kind: "files" }} />);
             const large = new File(["x"], "big.bin");
             Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
 
-            pick("Перетягніть файли або натисніть, щоб обрати", large);
+            pick("Перетягніть файли або натисніть, щоб обрати", large, new File(["текст"], "note.txt"));
 
-            expect(await screen.findByText("Файли понад 25 МБ не підтримуються.")).toBeInTheDocument();
+            expect(await screen.findByText("Файли понад 25 МБ не додано: big.bin")).toBeInTheDocument();
             expect(screen.queryByText("big.bin")).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Прибрати note.txt" })).toBeInTheDocument();
         });
 
         it("shows the library's message when the key cannot be read", async () => {
@@ -1119,11 +1386,11 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-            await user.type(screen.getByLabelText("Пароль захисту ключа"), "wrong");
+            await user.type(screen.getByLabelText("Пароль ключа"), "wrong");
             await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
 
             expect(await screen.findByText("Невірний пароль або пошкоджений ключ.")).toBeInTheDocument();
-            expect(screen.getByLabelText("Пароль захисту ключа")).toHaveValue("");
+            expect(screen.getByLabelText("Пароль ключа")).toHaveValue("");
         });
 
         it("toasts a library that does not load", async () => {

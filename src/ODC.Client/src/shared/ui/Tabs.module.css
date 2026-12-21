@@ -1,7 +1,9 @@
 .tabs {
+    position: relative; /* The offsets of the tabs are measured from it. */
     display: flex;
     gap: var(--ds-space-2);
     overflow-x: auto;
+    scroll-behavior: smooth;
     scrollbar-width: none;
     padding: 0.25rem;
     margin: 0 0 var(--ds-space-5);
@@ -30,6 +32,13 @@
     transition:
         background-color var(--ds-duration-base) var(--ds-ease-out),
         color var(--ds-duration-base) var(--ds-ease-out);
+}
+
+/* Fingers need 44 px (WCAG 2.5.5). */
+@media (pointer: coarse) {
+    .tab {
+        min-height: 2.75rem;
+    }
 }
 
 .tab:hover {

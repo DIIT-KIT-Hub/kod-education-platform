@@ -22,6 +22,14 @@ function renderCard(list: readonly Schemas["PasskeyDto"][] = passkeys) {
     return renderPage(<PasskeysCard twoFactorEnabled />, { path: "/profile/security" });
 }
 
+/**
+ * Opens the form of a new passkey.
+ * @param user The person at the page.
+ */
+async function openForm(user: ReturnType<typeof renderCard>["user"]) {
+    await user.click(await screen.findByRole("button", { name: "Новий ключ доступу" }));
+}
+
 afterEach(forgetPasskeys);
 
 describe("PasskeysCard", () => {
@@ -32,7 +40,22 @@ describe("PasskeysCard", () => {
         expect(screen.getByText(/Ще не використовувався/)).toBeInTheDocument();
         expect(screen.getByText("Синхронізується")).toBeInTheDocument();
         expect(screen.getByText(/Цей браузер не підтримує/)).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Додати ключ" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
+    });
+
+    it("opens the form on request and closes it without adding anything", async () => {
+        mockPasskeys();
+        const { user } = renderCard([]);
+
+        expect(await screen.findByText("Ключів доступу ще немає.")).toBeInTheDocument();
+        expect(screen.queryByRole("form", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
+        await openForm(user);
+        expect(screen.getByRole("form", { name: "Новий ключ доступу" })).toBeInTheDocument();
+        expect(screen.getByLabelText("Назва нового ключа")).toHaveFocus();
+
+        await user.click(screen.getByRole("button", { name: "Скасувати" }));
+        expect(screen.queryByRole("form", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Новий ключ доступу" })).toHaveFocus();
     });
 
     it("adds a passkey after the name and the code", async () => {
@@ -43,17 +66,28 @@ describe("PasskeysCard", () => {
         const added = mockApi("post", "/api/v1/profile/passkeys");
         const { user } = renderCard([]);
 
-        await user.click(await screen.findByRole("button", { name: "Додати ключ" }));
+        await openForm(user);
+        await user.click(screen.getByRole("button", { name: "Додати ключ доступу" }));
+        const name = screen.getByLabelText("Назва нового ключа");
+        const code = screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
         expect(await screen.findByText("Назвіть ключ, щоб потім упізнати його в списку.")).toBeInTheDocument();
-        await user.type(screen.getByLabelText("Назва нового ключа"), " Телефон ");
-        await user.click(screen.getByRole("button", { name: "Додати ключ" }));
-        expect(await screen.findByText("Введіть 6 цифр із застосунку-автентифікатора.")).toBeInTheDocument();
+        expect(screen.getByText("Введіть 6 цифр із застосунку-автентифікатора.")).toBeInTheDocument();
+        expect(name).toHaveAttribute("aria-invalid", "true");
+        expect(name).toHaveFocus();
+
+        // The error of a field goes as it is corrected, the other one stays.
+        await user.type(name, " Телефон ");
+        expect(screen.queryByText("Назвіть ключ, щоб потім упізнати його в списку.")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Додати ключ доступу" }));
+        expect(screen.getByText("Введіть 6 цифр із застосунку-автентифікатора.")).toBeInTheDocument();
+        expect(code).toHaveFocus();
         expect(options).toHaveLength(0);
 
-        await user.type(screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "654321");
-        await user.click(screen.getByRole("button", { name: "Додати ключ" }));
+        await user.type(code, "654321");
+        await user.click(screen.getByRole("button", { name: "Додати ключ доступу" }));
 
         expect(await screen.findByText("Ключ доступу додано")).toBeInTheDocument();
+        expect(screen.queryByRole("form", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
         expect(options[0]?.body).toEqual({ code: "654321" });
         expect(create).toHaveBeenCalledOnce();
         expect(added[0]?.body).toMatchObject({ name: "Телефон" });
@@ -71,9 +105,10 @@ describe("PasskeysCard", () => {
         const added = mockApi("post", "/api/v1/profile/passkeys");
         const { user } = renderCard([]);
 
-        await user.type(await screen.findByLabelText("Назва нового ключа"), "Телефон");
+        await openForm(user);
+        await user.type(screen.getByLabelText("Назва нового ключа"), "Телефон");
         await user.type(screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "654321");
-        await user.click(screen.getByRole("button", { name: "Додати ключ" }));
+        await user.click(screen.getByRole("button", { name: "Додати ключ доступу" }));
 
         expect(await screen.findByText(text)).toBeInTheDocument();
         expect(added).toHaveLength(0);
@@ -84,9 +119,9 @@ describe("PasskeysCard", () => {
         const removed = mockApi("delete", "/api/v1/profile/passkeys/{id}");
         const { user } = renderCard();
 
-        await user.click(await screen.findByRole("button", { name: "Видалити ключ «Телефон»" }));
-        const dialog = (await screen.findByRole("heading", { name: "Видалити ключ «Телефон»?" })).closest("dialog") as HTMLElement;
-        await user.click(within(dialog).getByRole("button", { name: "Видалити ключ" }));
+        await user.click(await screen.findByRole("button", { name: "Видалити ключ доступу «Телефон»" }));
+        const dialog = (await screen.findByRole("heading", { name: "Видалити ключ доступу «Телефон»?" })).closest("dialog") as HTMLElement;
+        await user.click(within(dialog).getByRole("button", { name: "Видалити ключ доступу" }));
 
         await waitFor(() => expect(removed).toHaveLength(1));
         expect(removed[0]?.path).toBe("/api/v1/profile/passkeys/p-2");
@@ -98,10 +133,13 @@ describe("PasskeysCard", () => {
         mockApi("post", "/api/v1/profile/passkeys/options", () => problem(400, "validation", "Код неправильний."));
         const { user } = renderCard([]);
 
-        await user.type(await screen.findByLabelText("Назва нового ключа"), "Телефон");
+        await openForm(user);
+        await user.type(screen.getByLabelText("Назва нового ключа"), "Телефон");
         await user.type(screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "000000");
-        await user.click(screen.getByRole("button", { name: "Додати ключ" }));
+        await user.click(screen.getByRole("button", { name: "Додати ключ доступу" }));
 
         expect(await screen.findByText("Код неправильний.")).toBeInTheDocument();
+        // The form stays with the name for the next code.
+        expect(screen.getByLabelText("Назва нового ключа")).toHaveValue("Телефон");
     });
 });

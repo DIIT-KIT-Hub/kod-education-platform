@@ -82,25 +82,40 @@ describe("NewsPage", () => {
         renderNews();
 
         expect(await screen.findByRole("link", { name: "Керування" })).toHaveAttribute("href", "/news/manage");
-        expect(screen.getByRole("link", { name: "Нова публікація" })).toHaveAttribute("href", "/news/manage/new");
+        expect(screen.getByRole("link", { name: "Створити новину" })).toHaveAttribute("href", "/news/manage/new");
     });
 
     it("hides the management from readers", async () => {
         mockApi("get", "/api/v1/news", makePage([]));
         renderNews({ user: makeUser({ permissions: [Permissions.newsView] }) });
 
-        expect(await screen.findByText("Новин не знайдено")).toBeInTheDocument();
+        expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Керування" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Нова публікація" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Створити новину" })).not.toBeInTheDocument();
     });
 
-    it("says when nothing was found", async () => {
+    it("says when there is no news yet, without a filter to clear", async () => {
         mockApi("get", "/api/v1/news", makePage([]));
         renderNews();
 
+        expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
+        expect(screen.getByText("Тут з'являться новини, оголошення та події.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
+    });
+
+    it("says when nothing was found and clears the category and the search together", async () => {
+        const calls = mockApi("get", "/api/v1/news", makePage([]));
+        const { user } = renderNews({ state: { view: "category=Event&search=корпус" } });
+
         expect(await screen.findByText("Новин не знайдено")).toBeInTheDocument();
         expect(screen.getByText("Спробуйте іншу категорію або пошуковий запит.")).toBeInTheDocument();
-        expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("link", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
+        expect(calls.at(-1)?.query.has("Category")).toBe(false);
+        expect(calls.at(-1)?.query.has("Search")).toBe(false);
+        expect(screen.getByRole("searchbox", { name: "Пошук у новинах" })).toHaveValue("");
     });
 
     it("shows the server's message when the list cannot be loaded", async () => {
@@ -140,7 +155,7 @@ describe("NewsPage", () => {
         const calls = mockApi("get", "/api/v1/news", makePage([]));
         renderNews({ state: { view: "category=Nonsense" } });
 
-        await screen.findByText("Новин не знайдено");
+        await screen.findByText("Новин ще немає");
         expect(calls[0]?.query.has("Category")).toBe(false);
     });
 

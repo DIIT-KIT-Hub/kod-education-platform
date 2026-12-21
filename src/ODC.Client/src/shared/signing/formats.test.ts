@@ -33,9 +33,9 @@ describe("the options of a qualified signature", () => {
     it("offers every format with its description, ASiC-E recommended", () => {
         expect(formats.map((format) => format.id)).toEqual(["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"]);
         expect(formats.map((format) => source(format.label))).toEqual([
-            "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)",
-            "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)",
-            "CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)",
+            "XAdES. Дані та підпис зберігаються в XML-файлі (*.xml)",
+            "PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)",
+            "CAdES. Дані та підпис зберігаються в CMS-файлі (*.p7s)",
             "ASiC-E. Дані та підпис зберігаються в архіві (розширений формат)",
             "ASiC-S. Дані та підпис зберігаються в архіві (простий формат)",
         ]);
@@ -55,23 +55,23 @@ describe("the options of a qualified signature", () => {
 
     it("offers every level of each kind, highest first", () => {
         expect(levels.CAdES.map((item) => [item.id, source(item.title)])).toEqual([
-            ["XL-CSK", "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"],
-            ["XL", "CAdES-X Long – Довгостроковий з повними даними для перевірки"],
-            ["C", "CAdES-C – додається посилання на повні дані для перевірки"],
-            ["T", "CAdES-T – додається час підписання файлу КЕП"],
-            ["BES", "CAdES-BES – базова перевірка достовірності і цілісності даних"],
+            ["XL-CSK", "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"],
+            ["XL", "CAdES-X Long — довгостроковий, з повними даними для перевірки"],
+            ["C", "CAdES-C — додається посилання на повні дані для перевірки"],
+            ["T", "CAdES-T — додається позначка часу"],
+            ["BES", "CAdES-BES — базова перевірка достовірності й цілісності даних"],
         ]);
         expect(levels.XAdES.map((item) => [item.id, source(item.title)])).toEqual([
-            ["B-LTA", "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"],
-            ["B-LT", "XAdES-B-LT – додаються повні дані для перевірки"],
-            ["B-T", "XAdES-B-T – додається час підписання файлу КЕП"],
-            ["B-B", "XAdES-B-B – базова перевірка достовірності і цілісності даних"],
+            ["B-LTA", "XAdES-B-LTA — підпис для тривалого (архівного) зберігання"],
+            ["B-LT", "XAdES-B-LT — додаються повні дані для перевірки"],
+            ["B-T", "XAdES-B-T — додається позначка часу"],
+            ["B-B", "XAdES-B-B — базова перевірка достовірності й цілісності даних"],
         ]);
         expect(levels.PAdES.map((item) => [item.id, source(item.title)])).toEqual([
-            ["B-LTA", "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"],
-            ["B-LT", "PAdES-B-LT – додаються повні дані для перевірки"],
-            ["B-T", "PAdES-B-T – додається час підписання файлу КЕП"],
-            ["B-B", "PAdES-B-B – базова перевірка достовірності і цілісності даних"],
+            ["B-LTA", "PAdES-B-LTA — підпис для тривалого (архівного) зберігання"],
+            ["B-LT", "PAdES-B-LT — додаються повні дані для перевірки"],
+            ["B-T", "PAdES-B-T — додається позначка часу"],
+            ["B-B", "PAdES-B-B — базова перевірка достовірності й цілісності даних"],
         ]);
     });
 

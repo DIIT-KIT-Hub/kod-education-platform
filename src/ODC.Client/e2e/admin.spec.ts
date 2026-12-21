@@ -22,7 +22,6 @@ test.describe("administration", () => {
         await page.getByRole("textbox", { name: /^Прізвище/ }).fill(lastName);
         await page.getByRole("textbox", { name: /^Ім'я/ }).fill("Андрій");
         await page.getByRole("textbox", { name: /^Електронна пошта/ }).fill(email);
-        await page.getByRole("button", { name: "Додати посаду" }).click();
         await choose(page, "Підрозділ", /Відділ кадрів/);
         await choose(page, "Роль", "Фахівець з персоналу");
         await page.getByRole("textbox", { name: "Назва посади" }).fill("Інспектор e2e");
@@ -43,14 +42,14 @@ test.describe("administration", () => {
         const row = page.getByRole("row", { name: new RegExp(lastName) });
         await expect(row).toBeVisible();
         await expect(row).toContainText("Інспектор e2e");
-        await row.getByRole("link", { name: "Відкрити" }).click();
+        await row.getByRole("link", { name: new RegExp(lastName) }).click();
         await expect(page.getByRole("heading", { name: new RegExp(lastName) })).toBeVisible({ timeout: 40_000 });
         await expect(page.getByRole("textbox", { name: /^Електронна пошта/ })).toHaveValue(email);
 
         // An invitation can be sent again while the account awaits activation.
         const again = Date.now();
         await page.getByRole("button", { name: "Надіслати запрошення ще раз" }).click();
-        await expect(page.getByText(`Запрошення надіслано на ${email}.`)).toBeVisible();
+        await expect(page.getByText(`Запрошення надіслано на ${email}`)).toBeVisible();
         expect(await mailTo(email, again)).toContain(email);
 
         // The person activates the account in a browser of their own (through the API: the pages are tested elsewhere).
@@ -70,11 +69,11 @@ test.describe("administration", () => {
         await expect(page.getByText("Очікує активації")).toHaveCount(0);
         await page.getByRole("button", { name: "Заблокувати", exact: true }).click();
         await page.getByRole("dialog", { name: "Заблокувати обліковий запис?" }).getByRole("button", { name: "Заблокувати" }).click();
-        await expect(page.getByText("Обліковий запис заблоковано.")).toBeVisible();
+        await expect(page.getByText("Обліковий запис заблоковано", { exact: true })).toBeVisible();
         await expect(page.getByText("Заблоковано", { exact: true })).toBeVisible();
         await page.getByRole("button", { name: "Розблокувати", exact: true }).click();
         await page.getByRole("dialog", { name: "Розблокувати обліковий запис?" }).getByRole("button", { name: "Розблокувати" }).click();
-        await expect(page.getByText("Обліковий запис розблоковано.")).toBeVisible();
+        await expect(page.getByText("Обліковий запис розблоковано", { exact: true })).toBeVisible();
         await expect(page.getByText("Активний", { exact: true })).toBeVisible();
 
         // Resetting the password sends the owner back through the activation.
@@ -109,8 +108,10 @@ test.describe("administration", () => {
         const file = page.locator("input[type=file]");
         await file.setInputFiles({ name: "wrong.csv", mimeType: "text/csv", buffer: Buffer.from("це не таблиця імпорту") });
         await page.getByRole("button", { name: "Перевірити" }).click();
-        await expect(page.getByText("У файлі відсутні обов'язкові стовпці: Email, Прізвище, Ім'я.")).toBeVisible();
-        await expect(page.getByRole("button", { name: "Імпортувати" })).toBeDisabled();
+        await expect(
+            page.getByText("У файлі немає обов'язкових стовпців: Email, Прізвище, Ім'я. Додайте їх або візьміть шаблон."),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: "Імпортувати" })).toHaveCount(0);
 
         // A table with an unknown unit and role reports errors by row and cannot be imported.
         const header = "Email;Прізвище;Ім'я;По батькові;Телефон;Код підрозділу;Код ролі;Посада;Статус";
@@ -123,7 +124,7 @@ test.describe("administration", () => {
         await expect(page.getByRole("heading", { name: "2. Результат перевірки" })).toBeVisible();
         await expect(page.getByText(/Знайдено помилок: \d+/).first()).toBeVisible();
         await expect(page.getByRole("table", { name: "Помилки імпорту" })).toContainText(email);
-        await expect(page.getByRole("button", { name: "Імпортувати" })).toBeDisabled();
+        await expect(page.getByRole("button", { name: "Імпортувати" })).toHaveCount(0);
 
         // A right table is checked and then imported.
         await file.setInputFiles({
@@ -132,7 +133,7 @@ test.describe("administration", () => {
             buffer: Buffer.from(`${header}\n${email};Імпортенко${suffix};Ігор;;;HR;hr-specialist;Інспектор імпорту;активний\n`),
         });
         await page.getByRole("button", { name: "Перевірити" }).click();
-        await expect(page.getByText("Помилок не знайдено. Натисніть «Імпортувати», щоб зберегти зміни.")).toBeVisible();
+        await expect(page.getByText("Помилок не знайдено.", { exact: true })).toBeVisible();
         await page.getByRole("button", { name: "Імпортувати" }).click();
         await expect(page.getByRole("heading", { name: "2. Імпорт виконано" })).toBeVisible();
 
@@ -168,7 +169,7 @@ test.describe("administration", () => {
         await expect(row.getByRole("cell").nth(3)).toHaveText("3");
 
         // Edit: another name and one permission less.
-        await row.getByRole("link", { name: "Налаштувати" }).click();
+        await row.getByRole("link", { name }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
         await page.locator("fieldset input[type=checkbox]").nth(2).uncheck({ force: true });
         await page.getByRole("textbox", { name: /^Назва/ }).fill(renamed);
@@ -179,7 +180,7 @@ test.describe("administration", () => {
         await expect(changed.getByRole("cell").nth(3)).toHaveText("2");
 
         // Delete.
-        await changed.getByRole("link", { name: "Налаштувати" }).click();
+        await changed.getByRole("link", { name: renamed }).click();
         await page.getByRole("button", { name: "Видалити роль" }).click();
         await page.getByRole("dialog", { name: "Видалити роль?" }).getByRole("button", { name: "Видалити" }).click();
         await expect(page.getByText("Роль видалено")).toBeVisible();
@@ -224,7 +225,7 @@ test.describe("administration", () => {
         await search(page, "Назва або код", suffix);
         const row = page.getByRole("row", { name: new RegExp(unitName) });
         await expect(row).toContainText("Моя організація");
-        await row.getByRole("link", { name: "Редагувати" }).click();
+        await row.getByRole("link", { name: unitName }).click();
         await page.getByRole("textbox", { name: /^Повна назва/ }).fill(`${unitName} (змінено)`);
         await page.getByRole("checkbox", { name: /^Активний/ }).uncheck({ force: true });
         await page.getByRole("button", { name: "Зберегти", exact: true }).click();
@@ -253,8 +254,9 @@ test.describe("administration", () => {
         await expect(page.getByText("Працює").first()).toBeVisible({ timeout: 150_000 });
 
         await page.goto("/admin/organizations");
-        await expect(page.getByRole("link", { name })).toBeVisible();
-        await page.goto(`/admin/organizations/${code}`);
+        // The registry only lists the organizations; the actions are on the page of one.
+        await page.getByRole("link", { name }).click();
+        await expectPlace(page, `/admin/organizations/${code}`);
         await expect(page.getByRole("heading", { name })).toBeVisible();
 
         await page.getByRole("button", { name: "Призупинити" }).click();
@@ -262,11 +264,11 @@ test.describe("administration", () => {
             .getByRole("dialog", { name: `Призупинити «${name}»?` })
             .getByRole("button", { name: "Призупинити" })
             .click();
-        await expect(page.getByText(`Організацію «${name}» призупинено.`)).toBeVisible();
+        await expect(page.getByText(`Організацію «${name}» призупинено`)).toBeVisible();
         await expect(page.getByText("Призупинена").first()).toBeVisible();
 
         await page.getByRole("button", { name: "Відновити" }).click();
-        await expect(page.getByText(`Організація «${name}» знову працює.`)).toBeVisible();
+        await expect(page.getByText(`Організація «${name}» знову працює`)).toBeVisible();
         await expect(page.getByRole("button", { name: "Призупинити" })).toBeVisible();
 
         await page.getByRole("button", { name: "Призупинити" }).click();

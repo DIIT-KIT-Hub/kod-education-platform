@@ -9,8 +9,8 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Administration</Ui> menu item is visible to users with at least one administrative permission. The page contains
-                tiles, each shown only if you have the matching permission:
+                The <Ui>Administration</Ui> menu item is visible to users with at least one administrative permission. If only one section
+                is open to you, it opens at once. Otherwise you see a page of tiles, each shown only if you have the matching permission:
             </p>
             <Figure src={adminImage} alt="The administration page" caption="Administration: the sections your permissions open." />
             <Table>
@@ -30,15 +30,23 @@ export function Content() {
                     <tr>
                         <td>Import and export</td>
                         <td>Bulk adding of users from XLSX/CSV and exporting them.</td>
-                        <td>Import users or Export users</td>
+                        <td>Import users or Export users (with “View users” there is no tile: import and export are in the user list)</td>
                     </tr>
                     <tr>
                         <td>Roles and permissions</td>
-                        <td>Permission sets for positions and modules.</td>
+                        <td>The permission sets that positions give.</td>
                         <td>Manage roles</td>
                     </tr>
                     <tr>
-                        <td>Structure</td>
+                        <td>Organizations</td>
+                        <td>
+                            Organizations' databases: status, suspension, deletion, passwords (see “
+                            <Ref to="admin-organizations">Organizations: databases, suspension, deletion</Ref>”).
+                        </td>
+                        <td>Administer all organizations</td>
+                    </tr>
+                    <tr>
+                        <td>Organizations and units</td>
                         <td>
                             Organizations and their units: departments, divisions, branches (see “
                             <Ref to="structure-manage">Managing organizations and units</Ref>”).
@@ -48,7 +56,7 @@ export function Content() {
                     <tr>
                         <td>Unit types</td>
                         <td>
-                            Names of the structure levels: organization, department, division, section… (see “
+                            Names of the structure levels: organization, department, division, sector… (see “
                             <Ref to="structure-types">Unit types</Ref>”).
                         </td>
                         <td>Manage structure</td>
@@ -62,12 +70,11 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>Requests</td>
-                        <td>Bugs, suggestions and questions from users: answers, handlers, status.</td>
+                        <td>Bugs, suggestions and questions from users: answers, assignees, status.</td>
                         <td>Handling requests</td>
                     </tr>
                     <tr>
-                        <td>Audit log</td>
-                        <td>Sign-ins, permission changes, document signing.</td>
+                        <td>Audit log</td> <td>Who changed what and when: permissions, accounts, documents.</td>
                         <td>Audit log</td>
                     </tr>
                 </tbody>
@@ -75,6 +82,10 @@ export function Content() {
             <p>
                 You manage users, structure and news only in the organizations of your positions — see “
                 <Ref to="admin-scope">Administration within organizations</Ref>”.
+            </p>
+            <p>
+                If you have changed something on the page of a user, a role, a unit, a unit type or a post and leave it without saving, the
+                cabinet asks “Leave without saving?”.
             </p>
         </>
     );

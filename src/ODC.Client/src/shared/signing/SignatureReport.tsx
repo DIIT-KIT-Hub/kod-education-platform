@@ -220,7 +220,7 @@ export function SignatureReport({ input }: SignatureReportProps) {
                             })}
                         </ol>
                     </div>
-                    <div className={styles.slider} role="group" aria-roledescription={t`слайдер`} aria-label={t`Відомості про підписи`}>
+                    <div className={styles.slider} role="group" aria-roledescription={t`карусель`} aria-label={t`Відомості про підписи`}>
                         <div className={styles.sliderBar}>
                             <button
                                 type="button"

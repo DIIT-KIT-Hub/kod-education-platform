@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { PasskeyDto } from "@/shared/api/schema";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
 import { createPasskey, passkeyRefusal, supportsPasskeys } from "@/shared/lib/passkeys";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -31,7 +32,8 @@ const maxPasskeys = 10;
 const maxNameLength = 64;
 
 /**
- * The person's passkeys: the list with a button to remove each, and a new one after the authenticator code is confirmed.
+ * The person's passkeys: the list with a button to remove each, and a button that opens the form of a new one (added after
+ * the authenticator code is confirmed).
  * @param props Whether the account has an authenticator (adding a passkey asks for its code).
  * @returns The card.
  */
@@ -39,6 +41,8 @@ export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: 
     const { t } = useLingui();
     const passkeys = useQuery(passkeysQuery);
     const full = (passkeys.data?.length ?? 0) >= maxPasskeys;
+    // "closed": the form was open, so the button that opened it takes the focus back.
+    const [form, setForm] = useState<"untouched" | "open" | "closed">("untouched");
 
     return (
         <Card
@@ -69,7 +73,19 @@ export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: 
                     className={[layout.textSm, layout.muted].join(" ")}
                 >{t`Це найбільша кількість ключів. Щоб додати новий, видаліть непотрібний.`}</p>
             )}
-            {supportsPasskeys() && passkeys.data && !full && twoFactorEnabled && <NewPasskey />}
+            {supportsPasskeys() &&
+                passkeys.data &&
+                !full &&
+                twoFactorEnabled &&
+                (form === "open" ? (
+                    <NewPasskey onClose={() => setForm("closed")} />
+                ) : (
+                    <div>
+                        <Button variant="secondary" icon={Plus} autoFocus={form === "closed"} onClick={() => setForm("open")}>
+                            {t`Новий ключ доступу`}
+                        </Button>
+                    </div>
+                ))}
         </Card>
     );
 }
@@ -83,7 +99,7 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
-    const name = passkey.name;
+    const name = insideQuotes(passkey.name);
     const added = formatDate(passkey.createdAt);
     const used = formatDateTime(passkey.lastUsedAt);
 
@@ -92,9 +108,9 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
      */
     async function remove(): Promise<void> {
         const confirmed = await confirm({
-            title: t`Видалити ключ «${name}»?`,
-            text: t`Увійти з ним більше не вдасться. Якщо пристрій загублено, завершіть також входи на інших пристроях.`,
-            confirmText: t`Видалити ключ`,
+            title: t`Видалити ключ доступу «${name}»?`,
+            text: t`Увійти з ним більше не вдасться. Якщо пристрій загублено, вийдіть також на інших пристроях.`,
+            confirmText: t`Видалити ключ доступу`,
             danger: true,
         });
         if (!confirmed) {
@@ -116,13 +132,13 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
     return (
         <ListItem
             start={<Icon icon={Fingerprint} />}
-            title={name}
+            title={passkey.name}
             meta={passkey.lastUsedAt ? t`Додано ${added} · Останній вхід ${used}` : t`Додано ${added} · Ще не використовувався`}
             end={
                 <span className={layout.cluster}>
                     {passkey.isSynced && <Badge>{t`Синхронізується`}</Badge>}
                     <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={busy} onClick={() => void remove()}>
-                        {t`Видалити ключ «${name}»`}
+                        {t`Видалити ключ доступу «${name}»`}
                     </Button>
                 </span>
             }
@@ -131,27 +147,32 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
 }
 
 /**
- * The form of a new passkey: its name and the authenticator code, then the browser asks the device.
+ * The form of a new passkey: its name and the authenticator code, then the browser asks the device. It closes once the
+ * passkey is added.
+ * @param props What to call when the form is done with.
  * @returns The form.
  */
-function NewPasskey() {
+function NewPasskey({ onClose }: { readonly onClose: () => void }) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [name, setName] = useState("");
     const [code, setCode] = useState("");
+    const [errors, setErrors] = useState<{ readonly name?: string; readonly code?: string }>({});
     const [busy, setBusy] = useState(false);
+    const nameInput = useRef<HTMLInputElement>(null);
+    const codeInput = useRef<HTMLInputElement>(null);
 
     /**
      * Confirms the code, asks the device for a passkey and adds it.
      */
     async function add(): Promise<void> {
-        if (!name.trim()) {
-            toast(t`Назвіть ключ, щоб потім упізнати його в списку.`, { tone: "warning" });
-            return;
-        }
-
-        if (code.length !== 6) {
-            toast(t`Введіть 6 цифр із застосунку-автентифікатора.`, { tone: "warning" });
+        const found = {
+            ...(!name.trim() && { name: t`Назвіть ключ, щоб потім упізнати його в списку.` }),
+            ...(code.length !== 6 && { code: t`Введіть 6 цифр із застосунку-автентифікатора.` }),
+        };
+        setErrors(found);
+        if (found.name || found.code) {
+            (found.name ? nameInput : codeInput).current?.focus();
             return;
         }
 
@@ -159,8 +180,8 @@ function NewPasskey() {
         try {
             const { options } = await profileApi.passkeyOptions(code);
             await profileApi.addPasskey(await createPasskey(options), name.trim());
-            setName("");
             toast(t`Ключ доступу додано`);
+            onClose();
             await queryClient.invalidateQueries({ queryKey: passkeysQuery.queryKey });
         } catch (failure) {
             const refusal = passkeyRefusal(failure);
@@ -187,24 +208,47 @@ function NewPasskey() {
                 void add();
             }}
         >
-            <Field label={t`Назва нового ключа`}>
-                {(ids) => (
-                    <TextInput
-                        {...ids}
-                        value={name}
-                        maxLength={maxNameLength}
-                        placeholder={t`Наприклад, Робочий ноутбук`}
-                        disabled={busy}
-                        onChange={(event) => setName(event.target.value)}
-                    />
-                )}
-            </Field>
-            <Field label={t`Код із застосунку-автентифікатора`}>
-                {(ids) => <OtpInput {...ids} value={code} onChange={setCode} disabled={busy} />}
-            </Field>
-            <Button type="submit" icon={Plus} busy={busy}>
-                {t`Додати ключ`}
-            </Button>
+            <div className={styles.fields}>
+                <Field label={t`Назва нового ключа`} error={errors.name}>
+                    {(ids) => (
+                        <TextInput
+                            {...ids}
+                            ref={nameInput}
+                            value={name}
+                            maxLength={maxNameLength}
+                            placeholder={t`Наприклад, Робочий ноутбук`}
+                            disabled={busy}
+                            autoFocus
+                            onChange={(event) => {
+                                setName(event.target.value);
+                                setErrors({ ...errors, name: undefined });
+                            }}
+                        />
+                    )}
+                </Field>
+                <Field label={t`Код із застосунку-автентифікатора`} error={errors.code}>
+                    {(ids) => (
+                        <OtpInput
+                            {...ids}
+                            ref={codeInput}
+                            value={code}
+                            onChange={(value) => {
+                                setCode(value);
+                                setErrors({ ...errors, code: undefined });
+                            }}
+                            disabled={busy}
+                        />
+                    )}
+                </Field>
+            </div>
+            <div className={layout.cluster}>
+                <Button type="submit" variant="secondary" icon={Plus} busy={busy}>
+                    {t`Додати ключ доступу`}
+                </Button>
+                <Button variant="ghost" disabled={busy} onClick={onClose}>
+                    {t`Скасувати`}
+                </Button>
+            </div>
         </form>
     );
 }

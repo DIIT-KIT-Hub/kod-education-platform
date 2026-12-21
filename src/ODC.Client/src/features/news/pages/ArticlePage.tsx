@@ -92,7 +92,6 @@ export function ArticlePage() {
                 }
             >
                 <div className={styles.meta}>
-                    <Badge>{category}</Badge>
                     {!data.publishedAt && <Badge tone="dashed">{t`Чернетка`}</Badge>}
                     <span>{formatDate(data.publishedAt ?? data.updatedAt)}</span>
                     {data.organization && <span>· {data.organization.name}</span>}
@@ -103,7 +102,7 @@ export function ArticlePage() {
                 </div>
             </PageHeader>
             {data.coverImageUrl && <img className={styles.articleCover} src={data.coverImageUrl} alt="" fetchPriority="high" />}
-            <PersonName name={data.author.fullName} photoId={data.author.photoId} meta={t`Автор публікації`} size="md" />
+            <PersonName name={data.author.fullName} photoId={data.author.photoId} meta={t`Автор новини`} size="md" />
             <p className={styles.lead}>{data.summary}</p>
             <ArticleBody html={data.bodyHtml} />
             <hr className={styles.divider} />

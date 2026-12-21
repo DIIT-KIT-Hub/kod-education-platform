@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { lastPage } from "@/shared/lib/lastPage";
 import { Permissions } from "@/shared/session/session";
@@ -7,6 +7,7 @@ import { makeAuthContext, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { AppShell } from "./AppShell";
+import styles from "./AppShell.module.css";
 import { isCurrent, navigationFor } from "./navigation";
 import { UserMenu } from "./UserMenu";
 
@@ -23,7 +24,7 @@ function menuOf(...permissions: string[]): string[] {
 
 describe("navigationFor", () => {
     it("gives everyone the home page, requests, profile and the manual", () => {
-        expect(menuOf()).toEqual(["/", "/requests", "/profile", "/help"]);
+        expect(menuOf()).toEqual(["/", "/requests", "/help", "/profile"]);
     });
 
     it("adds the sections the user's permissions open", () => {
@@ -34,8 +35,8 @@ describe("navigationFor", () => {
             "/news",
             "/requests",
             "/structure",
-            "/profile",
             "/help",
+            "/profile",
         ]);
     });
 
@@ -119,6 +120,16 @@ describe("AppShell", () => {
         await waitFor(() => expect(lastPage().path).toBe("/documents?x=1#route"));
     });
 
+    it("marks the bell on the page of the notifications and the user's card on the profile", async () => {
+        const { router } = renderShell("/notifications");
+        const menu = await screen.findByRole("complementary", { name: "Головне меню" });
+
+        expect(within(menu).getByRole("button", { name: /Сповіщення/ })).toHaveClass(String(styles.active));
+        await act(() => router.navigate("/profile/security"));
+        expect(within(menu).getByRole("button", { name: /Сповіщення/ })).not.toHaveClass(String(styles.active));
+        expect(within(menu).getByRole("link", { name: /Мій профіль/ })).toHaveAttribute("aria-current", "page");
+    });
+
     it("offers a link that skips to the content", async () => {
         renderShell("/");
 
@@ -160,7 +171,8 @@ describe("AppShell", () => {
             // The name stands beside the icon in a tooltip of its own (hidden from screen readers: the link has it).
             await waitFor(() => expect(screen.getAllByText("Головна")).toHaveLength(names + 1));
 
-            // The rail is the same accordion: the icon of a section opens its entries.
+            // The rail is the same accordion: the icon of a section opens its entries (the home page opened this one itself).
+            await user.click(section);
             expect(section).toHaveAttribute("aria-expanded", "false");
             await user.click(section);
             expect(section).toHaveAttribute("aria-expanded", "true");
@@ -198,6 +210,16 @@ describe("UserMenu", () => {
         expect(logout[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
         // Nothing of the signed-out person stays for the next one in this tab.
         expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
+    });
+
+    it("tells that the profile was chosen, so the drawer closes", async () => {
+        const onNavigate = vi.fn();
+        const { user } = renderPage(<UserMenu onNavigate={onNavigate} />, { path: "/" });
+
+        await user.click(screen.getByRole("link", { name: /Мій профіль/ }));
+
+        expect(onNavigate).toHaveBeenCalledTimes(1);
+        expect(await navigatedTo()).toBe("/profile");
     });
 
     it("stays signed in when the question is cancelled", async () => {

@@ -13,6 +13,8 @@ export type TimelineState = "done" | "current" | "failed" | "pending";
 export interface TimelineProps {
     /** The steps ({@link TimelineItem}). */
     readonly children: ReactNode;
+    /** The steps have no order (a parallel route): no line joins them. */
+    readonly unordered?: boolean;
 }
 
 /**
@@ -20,8 +22,9 @@ export interface TimelineProps {
  * @param props The props.
  * @returns The timeline.
  */
-export function Timeline({ children }: TimelineProps) {
-    return <ol className={[styles.timeline, layout.stagger].join(" ")}>{children}</ol>;
+export function Timeline({ children, unordered = false }: TimelineProps) {
+    const List = unordered ? "ul" : "ol";
+    return <List className={[styles.timeline, unordered && styles.unordered, layout.stagger].filter(Boolean).join(" ")}>{children}</List>;
 }
 
 /**

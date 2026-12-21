@@ -64,13 +64,13 @@ describe("UsersImportPage", () => {
         expect(screen.getByRole("button", { name: "Перевірити" })).toBeDisabled();
         pick(sheet);
         expect(await screen.findByText("users.csv")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Імпортувати" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Імпортувати" })).not.toBeInTheDocument();
 
         await page.user.click(screen.getByRole("button", { name: "Перевірити" }));
         await findToast("Перевірку файлу розпочато.");
         await findToast("Перевірку завершено: помилок не знайдено.");
         expect(await screen.findByRole("heading", { name: "2. Результат перевірки" })).toBeInTheDocument();
-        expect(screen.getByText("Помилок не знайдено. Натисніть «Імпортувати», щоб зберегти зміни.")).toBeInTheDocument();
+        expect(screen.getByText("Помилок не знайдено.")).toBeInTheDocument();
         expect(calls[0]?.query.get("dryRun")).toBe("true");
         expect((calls[0]?.body as FormData).get("file")).toBeInstanceOf(File);
 
@@ -82,7 +82,32 @@ describe("UsersImportPage", () => {
         expect(
             screen.getByText(/Запрошення надіслано: 3\. Користувачі активують облікові записи самі — паролі ніхто не передає\./),
         ).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Імпортувати" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Імпортувати" })).not.toBeInTheDocument();
+        // Whoever may not see the users has nowhere to go from here.
+        expect(screen.queryByRole("link", { name: "До користувачів" })).not.toBeInTheDocument();
+    });
+
+    it("leads to the users after the import when they may be seen", async () => {
+        mockApi("post", "/api/v1/user-imports", ({ query }) => Response.json(makeReport({ applied: query.get("dryRun") === "false" })));
+        const page = renderImport(userWith(Permissions.usersView, Permissions.usersImport));
+
+        pick(sheet);
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
+        const importing = await screen.findByRole("button", { name: "Імпортувати" });
+        expect(screen.queryByRole("link", { name: "До користувачів" })).not.toBeInTheDocument();
+        await page.user.click(importing);
+
+        expect(await screen.findByRole("link", { name: "До користувачів" })).toHaveAttribute("href", "/admin/users");
+    });
+
+    it("links the users in the breadcrumbs only for whoever may see them", async () => {
+        const without = renderImport();
+        const crumb = await screen.findByText("Користувачі");
+        expect(crumb.closest("a")).toBeNull();
+        without.unmount();
+
+        renderImport(userWith(Permissions.usersView, Permissions.usersImport));
+        expect(await screen.findByRole("link", { name: "Користувачі" })).toHaveAttribute("href", "/admin/users");
     });
 
     it("lists the errors of the file and does not let it be imported", async () => {
@@ -105,7 +130,7 @@ describe("UsersImportPage", () => {
         expect(await screen.findByText("Знайдено помилок: 2")).toBeInTheDocument();
         expect(screen.getByText("Некоректна адреса.")).toBeInTheDocument();
         expect(screen.getByText("Невідома роль «boss».")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Імпортувати" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Імпортувати" })).not.toBeInTheDocument();
     });
 
     it("says the import was not done when the file got errors since the check", async () => {

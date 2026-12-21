@@ -9,26 +9,26 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Manage structure</Ui> button on the structure page (or <Ui>Administration</Ui> → <Ui>Structure</Ui>) opens the
-                “Organizations and units” table.
+                The <Ui>Manage structure</Ui> button on the structure page (or <Ui>Administration</Ui> → <Ui>Organizations and units</Ui>)
+                opens the “Organizations and units” table.
             </p>
-            <Figure src={adminUnitsImage} alt="Managing the units" caption="Administration → Units." />
+            <Figure src={adminUnitsImage} alt="Managing the units" caption="Administration → Organizations and units." />
             <ul>
                 <li>
                     The table lists the organizations whose structure you manage (an administrator of all organizations sees the whole
-                    cabinet). Search by name or code, filter by organization (when there are several) and by type; columns “Name” (and the
-                    parent unit), “Code”, “Type”, “Employees”, “Status”.
+                    cabinet). Search by name or code, filter by organization (when there are several) and by type, <Ui>Clear filters</Ui>;
+                    columns “Name” (and the parent unit), “Code”, “Type”, “Employees”, “Status”.
                 </li>
                 <li>
-                    <Ui>Tree</Ui> returns to the structure view; <Ui>Unit types</Ui> opens the type catalog.
+                    To change a unit, click its name in the table or <Ui>Edit</Ui> on the unit's page.
                 </li>
                 <li>
-                    <Ui>New organization</Ui> creates a top-level organization — only an administrator of all organizations sees this
-                    button. <Ui>New unit</Ui> creates a unit within your organization; a subsidiary organization within your organization
-                    can be created as a unit with an organization type.
+                    <Ui>New unit</Ui> above the table creates a unit within your organization; a subsidiary organization within your
+                    organization can be created as a unit with an organization type.
                 </li>
                 <li>
-                    You can edit with the <Ui>Edit</Ui> button in the table or on the unit's page.
+                    <Ui>New organization</Ui> creates a top-level organization — the button is on the structure page and on{" "}
+                    <Ui>Administration</Ui> → <Ui>Organizations</Ui>, and only an administrator of all organizations sees it.
                 </li>
             </ul>
             <h2>How to create an organization from scratch</h2>
@@ -46,7 +46,7 @@ export function Content() {
                     automatically.
                 </li>
                 <li>
-                    Assign employees to positions in the new units (see “<Ref to="admin-users-edit">Personal details and positions</Ref>
+                    Assign employees to positions in the new units (see “<Ref to="admin-users-edit">Personal data and positions</Ref>
                     ”).
                 </li>
             </Steps>
@@ -61,8 +61,8 @@ export function Content() {
                     it with care.
                 </li>
                 <li>
-                    <Ui>Type</Ui> (required) — from the list of types; types are grouped into “Organizations” and “Units”. The{" "}
-                    <Ui>Add it</Ui> link below the field opens the creation of a new type.
+                    <Ui>Type</Ui> (required) — from the list of types; organization types are marked “organization”. The <Ui>Add it</Ui>{" "}
+                    link below the field (only an administrator of all organizations sees it) opens the creation of a new type.
                 </li>
                 <li>
                     <Ui>Parent unit</Ui> — what the unit is part of; the list contains only units of organizations whose structure you
@@ -78,16 +78,17 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                Click <Ui>Save</Ui> — “Unit saved”. A unit cannot be deleted, only made inactive.
+                Click <Ui>Save</Ui> — “Unit saved”. A unit cannot be deleted, only made inactive. If you leave the page without saving the
+                changes, the cabinet asks “Leave without saving?”.
             </p>
             <p>
-                Possible errors: “A unit with code “X” already exists.”, “Select a unit type.”, “Only organizations can be at the top level
-                of the structure…”, “A unit cannot be nested in itself.”, “Only Latin letters, digits, “-” and “_”.”, “The unit belongs to
-                an organization whose structure you don't manage.”, “Only an administrator of all organizations can create and move
-                top-level organizations…”, “Only an administrator of all organizations can turn an organization into a regular unit…”
+                Possible errors: “A unit with the code “X” already exists.”, “Select a unit type.”, “Only organizations can be at the top
+                level of the structure…”, “A unit cannot be nested inside itself.”, “Only Latin letters, digits, “-” and “_”.”, “The unit
+                belongs to an organization whose structure you don't manage.”, “Only the administrator of all organizations creates and
+                moves top-level organizations…”, “Only the administrator of all organizations can turn an organization into a regular unit…”
             </p>
             <p>
-                A unit of another organization opens read-only: “The unit belongs to an organization whose structure you don't manage, so
+                A unit of another organization opens read-only: “This unit belongs to an organization whose structure you don't manage, so
                 you can only view it.”
             </p>
         </>

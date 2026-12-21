@@ -13,9 +13,9 @@ export function Content() {
         <>
             <p>
                 The bell <Icon icon={Bell} /> (in the left menu on a computer, in the top bar on phones and tablets) opens a panel with the
-                latest notifications. Unread ones are marked with a dot; clicking a notification opens the document, the article, the chat
-                or the request. <Ui>Mark all as read</Ui> <Icon icon={CheckCheck} /> marks all of them read; <Ui>All notifications</Ui>{" "}
-                leads to the full list.
+                latest notifications. Unread ones are marked with a dot; clicking a notification opens the document, the post, the chat or
+                the request. <Ui>Mark all as read</Ui> <Icon icon={CheckCheck} /> marks all of them read; <Ui>All notifications</Ui> leads
+                to the full list.
             </p>
             <Figure
                 src={notificationsPanelImage}
@@ -24,8 +24,9 @@ export function Content() {
             />
             <Figure src={notificationsPageImage} alt="The notifications page" caption="The “Notifications” page with the whole history." />
             <p>
-                On the <Ui>Notifications</Ui> page the <Ui>All notifications</Ui> / <Ui>Unread</Ui> filter narrows the list, the buttons
-                next to each notification mark it read or delete it <Icon icon={Trash2} />, and <Ui>Delete read</Ui> clears the read ones.
+                The <Ui>Notifications</Ui> page has the <Ui>All</Ui> and <Ui>Unread</Ui> tabs. The buttons next to each notification mark it
+                read or delete it <Icon icon={Trash2} />, and <Ui>Delete read</Ui> clears the read ones (on the <Ui>All</Ui> tab the button
+                is there only when there are read ones).
             </p>
         </>
     );

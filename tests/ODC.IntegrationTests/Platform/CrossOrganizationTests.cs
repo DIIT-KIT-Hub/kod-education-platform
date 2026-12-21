@@ -56,6 +56,11 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         var home = await fundHead.GetAsync<DashboardSummaryDto>("/api/v1/dashboard");
         Assert.Contains(home.Awaiting, d => d.Document.Id == id && d.OrganizationCode == "ORG");
 
+        // The figure says which organization holds it, so its card leads there.
+        Assert.True(Assert.Single(home.Organizations, static o => o.OrganizationCode == "ORG").AwaitingMyDecision >= 1);
+        Assert.Contains(home.Organizations, static o => o.OrganizationCode == "FUND");
+        Assert.Equal(home.AwaitingMyDecision, home.Organizations.Sum(static o => o.AwaitingMyDecision));
+
         var notifications = await fundHead.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?UnreadOnly=true");
         var notification = Assert.Single(notifications.Items, n => n.EntityId == id);
         Assert.Equal("ORG", notification.OrganizationCode);

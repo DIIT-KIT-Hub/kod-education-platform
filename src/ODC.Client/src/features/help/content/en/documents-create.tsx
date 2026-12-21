@@ -9,7 +9,8 @@ export function Content() {
     return (
         <>
             <p>
-                Click <Ui>New document</Ui> in the registry or on the home page. The page has three cards.
+                Click <Ui>New document</Ui> in the registry or on the home page. On the left are the file and the details, on the right the
+                signing route and the buttons that save.
             </p>
             <Figure
                 src={documentsNewImage}
@@ -38,8 +39,8 @@ export function Content() {
                 <li>
                     <Ui>Unit</Ui> (required) — the unit on whose behalf the document is issued. The list contains the units of your
                     positions and the units nested in them; with the “Organization documents” permission — all units of your organizations;
-                    with the “All documents” permission — all units of the cabinet. If there is only one such unit, it is selected
-                    automatically.
+                    with the “All documents” permission — all units of the current top-level organization. If there is only one such unit,
+                    it is selected automatically.
                 </li>
                 <li>
                     <Ui>Description</Ui> (up to 4000 characters) — a short summary or a comment for the signers.
@@ -61,12 +62,14 @@ export function Content() {
                     “Draft saved”.
                 </li>
             </ul>
-            <p>After saving, the document page opens.</p>
+            <p>After saving, the document page opens. If you leave the page without saving, the cabinet asks “Leave without saving?”.</p>
             <h2>Possible errors</h2>
             <ul>
-                <li>“Select the document file.”, “This file type is not supported.”, “The file size cannot exceed 25 MB.”</li>
+                <li>
+                    “Choose the document file.”, “This file type is not supported.”, “The file is larger than 25 MB. Choose a smaller one.”
+                </li>
                 <li>“Enter the document title.”, “Select a unit.”, “Select a unit you belong to.”</li>
-                <li>“Some signers are inactive or don't exist.” — one of the signers has been blocked; remove them from the route.</li>
+                <li>“Some signers are blocked or no longer in the cabinet. Remove them from the route.”</li>
             </ul>
         </>
     );

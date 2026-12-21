@@ -60,7 +60,7 @@ export function PeoplePicker({ selected, onChange, exclude = [], single }: Peopl
                             <button
                                 type="button"
                                 className={styles.chipRemove}
-                                aria-label={t`Прибрати ${person.fullName}`}
+                                aria-label={t`Прибрати: ${person.fullName}`}
                                 onClick={() => toggle(person)}
                             >
                                 <Icon icon={X} size="sm" />

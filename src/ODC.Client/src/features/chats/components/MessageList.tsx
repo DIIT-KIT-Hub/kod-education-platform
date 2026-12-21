@@ -181,6 +181,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [unseen, setUnseen] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
+    // The message whose actions are open on a touch screen: one at a time, and still open when its row is mounted again.
+    const [active, setActive] = useState<string | null>(null);
     const [freshId, setFreshId] = useState<string | null>(null);
     const [announcements, setAnnouncements] = useState<readonly Announcement[]>([]);
     // The newest message number known when the conversation opened or announced since (null before the first look):
@@ -190,7 +192,7 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const messages = thread.messages.filter((m) => !m.isHidden);
     const rows = rowsOf(messages);
     const newest = thread.messages.filter((m) => !m.pending).at(-1)?.sequence ?? 0;
-    const everyoneLabel = kind === "Direct" && peerName ? t`Також видалити для ${peerName}` : t`Видалити для всіх учасників`;
+    const everyoneLabel = kind === "Direct" && peerName ? t`Видалити також у співрозмовника: ${peerName}` : t`Видалити для всіх учасників`;
     const editingIndex = editing === null ? -1 : rows.findIndex((row) => row.key === editing);
 
     // The virtualizer is used as the library documents it; the component opts out of the compiler above.
@@ -409,6 +411,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
                         fresh={row.message.id === freshId}
                         editing={editing === row.message.id}
                         onEditing={(on) => setEditing(on ? row.message.id : null)}
+                        active={active === row.message.id}
+                        onActive={(on) => setActive(on ? row.message.id : null)}
                         everyoneLabel={everyoneLabel}
                         row={place}
                     />

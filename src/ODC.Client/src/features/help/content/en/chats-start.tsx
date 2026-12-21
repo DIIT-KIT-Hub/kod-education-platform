@@ -1,5 +1,5 @@
 import chatsImage from "@/features/help/images/en/chats.webp";
-import { Figure, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-start" (English).
@@ -21,7 +21,8 @@ export function Content() {
             />
             <Steps>
                 <li>
-                    Click <Ui>New chat</Ui> (the pencil next to the title).
+                    Click <Ui>New chat</Ui> (the pencil next to the title). If there are no chats yet or the search found none, the{" "}
+                    <Ui>Start a new chat</Ui> button stands in place of the list.
                 </li>
                 <li>
                     In the <Ui>Name or email</Ui> field type at least two characters and choose a person from the list (the position under
@@ -29,13 +30,15 @@ export function Content() {
                 </li>
                 <li>
                     One person — <Ui>Start the chat</Ui>: your one-to-one chat with them opens (the same one if it already exists). Several
-                    people — <Ui>Create a group chat</Ui>; the <Ui>Chat name</Ui> field is optional, without a title the chat is named after
-                    its members.
+                    people — <Ui>Create a group chat</Ui>; the <Ui>Chat name</Ui> field is optional, without it the chat is named after its
+                    members.
                 </li>
             </Steps>
             <p>
                 You can write to colleagues of every organization of the cabinet who have chats; blocked people and people with chats turned
-                off are not found. A one-to-one chat appears for the other person with its first message.
+                off are not found. A one-to-one chat appears for the other person with its first message. You can also start it from the
+                structure of the organization: the <Ui>Message</Ui> button next to an employee (see “
+                <Ref to="structure-unit">Unit page and employees</Ref>”).
             </p>
         </>
     );

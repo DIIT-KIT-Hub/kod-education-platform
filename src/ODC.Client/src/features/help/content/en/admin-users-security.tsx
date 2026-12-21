@@ -7,7 +7,10 @@ import { Table, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>The “Account security” card on the user's page. Each action requires confirmation.</p>
+            <p>
+                The “Account security” card on the user's page. Every action except <Ui>Send the invitation again</Ui> requires
+                confirmation.
+            </p>
             <Table>
                 <thead>
                     <tr>
@@ -21,7 +24,7 @@ export function Content() {
                     <tr>
                         <td>Block</td>
                         <td>Manage users</td>
-                        <td>A new sign-in becomes impossible, the sign-ins on all devices end within a few minutes. “Account blocked.”</td>
+                        <td>A new sign-in becomes impossible, the sign-ins on all devices end within a few minutes. “Account blocked”.</td>
                         <td>Dismissal, long absence, suspected compromise.</td>
                     </tr>
                     <tr>
@@ -29,7 +32,7 @@ export function Content() {
                         <td>Manage users</td>
                         <td>
                             Sign-in is allowed again. An owner who has not activated the account yet, or whose password was reset meanwhile,
-                            gets an email with the activation button. “Account unblocked.”
+                            gets an email with the activation button. “Account unblocked”.
                         </td>
                         <td>The employee returns.</td>
                     </tr>
@@ -38,7 +41,7 @@ export function Content() {
                         <td>Account security</td>
                         <td>
                             The user gets the invitation email with the “Activate the account” button again. The button is shown only for
-                            active accounts awaiting activation. “Invitation sent to ….”
+                            active accounts awaiting activation. “Invitation sent to …”.
                         </td>
                         <td>The user didn't receive or deleted the invitation email.</td>
                     </tr>
@@ -60,7 +63,7 @@ export function Content() {
                         <td>Account security</td>
                         <td>
                             2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
-                            a few minutes. On next sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset.”
+                            a few minutes. On next sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset”.
                         </td>
                         <td>The user changed or lost their phone.</td>
                     </tr>
@@ -69,7 +72,7 @@ export function Content() {
                         <td>Account security</td>
                         <td>
                             All of the user's sign-ins on all devices end within a few minutes; the temporary lockout after failed sign-in
-                            attempts is also lifted. “Sessions signed out.”
+                            attempts is also lifted. “Sessions signed out”.
                         </td>
                         <td>The user forgot to sign out on someone else's device; the account needs unlocking after failed sign-ins.</td>
                     </tr>

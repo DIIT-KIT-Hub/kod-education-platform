@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeProfile } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
-import { makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
-import { SigningCancelledError } from "@/shared/signing/client";
+import { FakeSigningClient, makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
+import { SigningCancelledError, type VerifyResult } from "@/shared/signing/client";
 import { SignFilesPage, VerifySignaturePage } from "./SigningPages";
 
 vi.mock("@/shared/signing/pdfWriter", () => ({
@@ -34,6 +34,15 @@ beforeEach(() => {
  */
 function fileInput(): HTMLInputElement {
     return document.querySelector('input[type="file"]') as HTMLInputElement;
+}
+
+/**
+ * Finds a folding panel by what its row says.
+ * @param hint The line under the title (the title repeats inside, as the heading of the guide).
+ * @returns The panel.
+ */
+function guide(hint: string): HTMLElement {
+    return screen.getByText(hint).closest("details") as HTMLElement;
 }
 
 /**
@@ -82,6 +91,9 @@ describe("SignFilesPage", () => {
         const tabs = screen.getByRole("navigation", { name: "Інструменти підпису" });
         expect(within(tabs).getByRole("link", { name: "Підписати" })).toHaveAttribute("aria-current", "page");
         expect(within(tabs).getByRole("link", { name: "Перевірити" })).toHaveAttribute("href", "/signing/verify");
+        // The guides are read once, the tool every day: folded, under names of their own.
+        expect(guide("Ключі, формати, рівні й алгоритми підпису")).not.toHaveAttribute("open");
+        expect(guide("Що бачить браузер, а що сервер")).not.toHaveAttribute("open");
         const support = within(screen.getByRole("region", { name: "Що підтримується" }));
         for (const chapter of ["Ключ", "Формат", "Рівень", "Алгоритм і надавач"]) {
             expect(support.getByRole("heading", { name: chapter, level: 3 })).toBeInTheDocument();
@@ -101,6 +113,8 @@ describe("SignFilesPage", () => {
                 .map((cell) => cell.textContent),
         ).toEqual(["Лише під час підпису", "Ніколи", "Ніколи"]);
         await waitFor(() => expect(signingCommands()).toContain("init"));
+        // Nothing is kept yet, so nothing is said about it.
+        expect(screen.queryByRole("heading", { name: "Мої підписані файли" })).not.toBeInTheDocument();
     });
 });
 
@@ -136,16 +150,18 @@ describe("VerifySignaturePage", () => {
         };
         const page = renderVerify();
         expect(screen.getByRole("link", { name: "Перевірити" })).toHaveAttribute("aria-current", "page");
-        const check = screen.getByRole("button", { name: "Перевірити" });
-        expect(check).toBeDisabled();
+        // Choosing the files is enough: there is no button to press first.
+        expect(screen.queryByRole("button", { name: /Перевірити/ })).not.toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Безпека" })).toBeInTheDocument();
+        expect(screen.queryByRole("region", { name: "Що підтримується" })).not.toBeInTheDocument();
 
         await page.user.upload(fileInput(), [new File(["sig"], "nakaz.pdf.p7s"), new File(["pdf"], "nakaz.pdf")]);
         expect(screen.getByText("nakaz.pdf.p7s, nakaz.pdf")).toBeInTheDocument();
-        await page.user.click(check);
 
-        expect(await screen.findByText("Підписи дійсні")).toBeInTheDocument();
+        // The signatures hold for an earlier version: the file as it is now is never called valid.
+        expect(await screen.findByText("Файл змінено після останнього підпису")).toBeInTheDocument();
+        expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
         expect(screen.getByText("PAdES · PDF · підписів: 3")).toBeInTheDocument();
-        expect(screen.getByText("Файл змінено після останнього підпису")).toBeInTheDocument();
         // Every signer as Дія lists them: numbered, the time with what confirms it, the container and the level.
         expect(screen.getByText("Підписувач - 1")).toBeInTheDocument();
         expect(screen.getByText("Підписувач - 2")).toBeInTheDocument();
@@ -171,9 +187,65 @@ describe("VerifySignaturePage", () => {
         await page.user.click(screen.getByRole("button", { name: "Завантажити nakaz.pdf" }));
         expect(saved.map((file) => file.name)).toEqual(["nakaz.pdf"]);
 
-        // Choosing other files forgets the result.
-        await page.user.upload(fileInput(), new File(["x"], "other.p7s"));
-        expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
+        // Choosing another file verifies it instead.
+        signing.verifyResult = {
+            ...signing.verifyResult,
+            container: "other.pdf",
+            changedAfterSigning: false,
+            signatures: signing.verifyResult.signatures.slice(0, 1),
+        };
+        await page.user.upload(fileInput(), new File(["x"], "other.pdf"));
+        expect(await screen.findByText("Підписи дійсні")).toBeInTheDocument();
+        expect(screen.getByText("PAdES · other.pdf · підписів: 1")).toBeInTheDocument();
+        expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
+        expect(signing.calls.at(-1)).toEqual({ command: "verify", files: ["other.pdf"] });
+    });
+
+    it("shows the answer about the files chosen last, whichever verification ends first", async () => {
+        /** Answers a verification with one valid signature. */
+        const answer = (container: string): VerifyResult => ({
+            format: "PAdES",
+            container,
+            content: null,
+            signatures: [{ signer: makeKeyOwner(), time: "2026-11-30T08:00:00Z", isTimeStamp: false, isClaimed: true }],
+        });
+        let finishFirst: (result: VerifyResult) => void = () => undefined;
+        const verify = vi
+            .spyOn(FakeSigningClient.prototype, "verify")
+            .mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)))
+            .mockImplementationOnce(() => Promise.resolve(answer("second.pdf")));
+        const page = renderVerify();
+
+        await page.user.upload(fileInput(), new File(["1"], "first.pdf"));
+        await waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
+        await page.user.upload(fileInput(), new File(["2"], "second.pdf"));
+        expect(await screen.findByText("PAdES · second.pdf · підписів: 1")).toBeInTheDocument();
+
+        finishFirst(answer("first.pdf"));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(screen.getByText("PAdES · second.pdf · підписів: 1")).toBeInTheDocument();
+        expect(screen.queryByText("PAdES · first.pdf · підписів: 1")).not.toBeInTheDocument();
+        verify.mockRestore();
+    });
+
+    it("takes the signed file of a signature kept apart and verifies both", async () => {
+        signing.verifyFailure = new Error("Оберіть також підписаний файл.");
+        const page = renderVerify();
+        await page.user.upload(fileInput(), new File(["sig"], "nakaz.docx.p7s"));
+        expect(await screen.findByText("Оберіть також підписаний файл.")).toBeInTheDocument();
+
+        signing.verifyResult = {
+            format: "CAdES",
+            container: "nakaz.docx.p7s",
+            content: null,
+            signatures: [{ signer: makeKeyOwner(), time: "2026-11-30T08:00:00Z", isTimeStamp: true, isClaimed: false }],
+        };
+        const add = screen.getByText("Додати підписаний файл").closest("label")?.querySelector("input") as HTMLInputElement;
+        fireEvent.change(add, { target: { files: [new File(["doc"], "nakaz.docx")] } });
+
+        expect(await screen.findByText("Підписи дійсні")).toBeInTheDocument();
+        expect(signing.calls.at(-1)).toEqual({ command: "verify", files: ["nakaz.docx.p7s", "nakaz.docx"] });
+        expect(screen.queryByText("Додати підписаний файл")).not.toBeInTheDocument();
     });
 
     it("warns instead of calling the signatures valid when the PDF's structure could not be checked (R6-Q01)", async () => {
@@ -186,7 +258,6 @@ describe("VerifySignaturePage", () => {
         };
         const page = renderVerify();
         await page.user.upload(fileInput(), new File(["pdf"], "nakaz.pdf"));
-        await page.user.click(screen.getByRole("button", { name: "Перевірити" }));
 
         const warning = (await screen.findByText("Будову PDF не вдалося перевірити")).closest("[role]");
         expect(warning).toHaveAttribute("role", "alert");
@@ -203,12 +274,15 @@ describe("VerifySignaturePage", () => {
     it("reports a file that does not pass and a library that cannot load", async () => {
         signing.verifyFailure = new Error("У файлі не знайдено підписів.");
         const page = renderVerify();
-        await page.user.upload(fileInput(), new File(["x"], "plain.p7s"));
+        await page.user.upload(fileInput(), new File(["x"], "plain.pdf"));
 
-        await page.user.click(screen.getByRole("button", { name: "Перевірити" }));
         expect(await screen.findByText("У файлі не знайдено підписів.")).toBeInTheDocument();
         expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Перевірити" })).toBeEnabled();
+        // A PDF holds its signatures inside: no other file would help.
+        expect(screen.queryByText("Додати підписаний файл")).not.toBeInTheDocument();
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити ще раз" }));
+        await waitFor(() => expect(signingCommands().filter((command) => command === "verify")).toHaveLength(2));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Перевірити ще раз" })).toBeEnabled());
         page.unmount();
         expect(signingCommands()).toContain("dispose");
 

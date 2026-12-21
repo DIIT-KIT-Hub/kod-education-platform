@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Info, Layers, Pencil, Plus } from "lucide-react";
+import { Info, Layers, Plus } from "lucide-react";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -13,6 +13,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitTypesQuery } from "@/features/admin/api/adminApi";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/features/admin/hooks/useListParams";
 
 /**
@@ -22,6 +23,7 @@ import { useListParams } from "@/features/admin/hooks/useListParams";
 export function UnitTypesPage() {
     const { t } = useLingui();
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
+    const hub = useAdminCrumbs();
     const types = useQuery(unitTypesQuery);
     const { list } = useListParams();
 
@@ -47,16 +49,6 @@ export function UnitTypesPage() {
                 type.isOrganization ? <Badge tone="inverse">{t`Організація`}</Badge> : <Badge tone="outline">{t`Підрозділ`}</Badge>,
         },
         { key: "units", title: t`Підрозділів`, end: true, render: (type) => type.unitCount },
-        {
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (type) => (
-                <ButtonLink to={`/admin/unit-types/${type.id}`} variant="ghost" size="sm" icon={cabinetWide ? Pencil : Eye}>
-                    {cabinetWide ? t`Редагувати` : t`Переглянути`}
-                </ButtonLink>
-            ),
-        },
     ];
 
     return (
@@ -64,11 +56,7 @@ export function UnitTypesPage() {
             <PageHeader
                 title={t`Типи підрозділів`}
                 subtitle={t`Назви рівнів структури у словнику Вашої організації: департамент, управління, відділ, сектор, філія…`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Структура`, to: "/admin/units" },
-                    { text: t`Типи підрозділів` },
-                ]}
+                breadcrumbs={[...hub, { text: t`Організації та підрозділи`, to: "/admin/units" }, { text: t`Типи підрозділів` }]}
                 actions={
                     cabinetWide && (
                         <ButtonLink to="/admin/unit-types/new" icon={Plus}>

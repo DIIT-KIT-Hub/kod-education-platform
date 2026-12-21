@@ -96,6 +96,10 @@
     text-align: center;
 }
 
+.empty p {
+    margin: 0;
+}
+
 .list {
     display: grid;
     gap: 0.125rem;

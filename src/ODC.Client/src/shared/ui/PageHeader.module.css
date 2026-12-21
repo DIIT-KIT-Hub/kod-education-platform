@@ -19,6 +19,11 @@
 .text h1 {
     overflow-wrap: anywhere;
 }
+/* A long title (a document's name, a request's subject) stays a heading and does not push the content off the screen. */
+.text h1[data-long] {
+    font-size: var(--ds-fs-2xl);
+    text-wrap: pretty;
+}
 .subtitle {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-lg);
@@ -39,6 +44,10 @@
     :where(.actions > *) {
         flex: 1 1 auto;
         padding-inline: var(--ds-space-4);
+    }
+    /* The main action of the page comes first where the buttons wrap into rows. */
+    .actions > :global([data-primary]) {
+        order: -1;
     }
 }
 
@@ -69,6 +78,13 @@
     padding-block: 0.125rem;
     text-decoration: none;
     font-weight: 600;
+}
+/* Fingers: a taller target that takes no more room than the line had (the margin gives it back). */
+@media (pointer: coarse) {
+    .breadcrumbs a {
+        padding-block: 0.625rem;
+        margin-block: -0.5rem;
+    }
 }
 .breadcrumbs a:hover {
     color: var(--ds-color-text);

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberPage } from "@/shared/lib/lastPage";
 import { makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -38,6 +38,10 @@ beforeEach(() => {
     sessionStorage.clear();
 });
 
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
 describe("HelpHomePage", () => {
     it("shows the chapters with their pages and the pages to start with", async () => {
         renderPage(<HelpHomePage />, { path: "/help" });
@@ -47,7 +51,32 @@ describe("HelpHomePage", () => {
         expect(chapters.getByRole("link", { name: "Документи" })).toHaveAttribute("href", "/help/documents-list");
         expect(chapters.getByRole("link", { name: "Створення документа" })).toHaveAttribute("href", "/help/documents-create");
         const start = within(screen.getByRole("region", { name: "З чого почати" }));
-        expect(start.getByRole("link", { name: /Активація облікового запису/ })).toHaveAttribute("href", "/help/account-activation");
+        expect(start.getByRole("link", { name: /Нове звернення/ })).toHaveAttribute("href", "/help/requests-new");
+        // The page stands outside the help layout here, so the reader holds no permission: their pages are not offered.
+        expect(start.queryByRole("link", { name: /Створення документа/ })).not.toBeInTheDocument();
+        // Of no use to somebody who is signed in.
+        expect(start.queryByRole("link", { name: /Активація облікового запису/ })).not.toBeInTheDocument();
+        // A wide window shows the topics at once.
+        expect(chapters.queryByText("Теми")).not.toBeInTheDocument();
+    });
+
+    it("folds the topics of every chapter on a phone", async () => {
+        vi.spyOn(window, "matchMedia").mockImplementation(
+            (query) => ({ matches: query === "(max-width: 767.98px)", media: query }) as MediaQueryList,
+        );
+        const { user } = renderPage(<HelpHomePage />, { path: "/help" });
+
+        const chapters = within(await screen.findByRole("region", { name: "Розділи довідки" }));
+        const panels = chapters.getAllByText("Теми").map((title) => title.closest("details"));
+        expect(panels).toHaveLength(chapters.getAllByRole("heading", { level: 3 }).length);
+        for (const panel of panels) {
+            expect(panel).not.toHaveAttribute("open");
+        }
+
+        const documents = chapters.getByText("Створення документа").closest("details") as HTMLElement;
+        await user.click(within(documents).getByText("Теми"));
+        expect(documents).toHaveAttribute("open");
+        expect(within(documents).getByRole("link", { name: "Створення документа" })).toHaveAttribute("href", "/help/documents-create");
     });
 
     it("opens the page of an anchor of the former one-page manual", async () => {
@@ -86,6 +115,29 @@ describe("HelpTopicPage", { timeout: 45_000 }, () => {
         const toc = within(await screen.findByRole("navigation", { name: "На цій сторінці" }, { timeout: 30_000 }));
         expect(screen.getByRole("heading", { level: 2, name: "Файл" })).toHaveAttribute("id", "файл");
         expect(toc.getByRole("link", { name: "Файл" })).toHaveAttribute("href", "#файл");
+    });
+
+    it("holds the subheadings in a folded panel above the text for narrower windows", async () => {
+        renderPage(topicPage(), { path: "/help/:topicId", url: "/help/documents-create" });
+
+        const toc = await screen.findByRole("navigation", { name: "На цій сторінці" }, { timeout: 30_000 });
+        const panel = screen
+            .getAllByText("На цій сторінці")
+            .map((title) => title.closest("details"))
+            .find((details) => details !== null) as HTMLElement;
+        expect(panel).not.toHaveAttribute("open");
+        // The same links as beside the text (a folded panel hides its own from the roles).
+        const linksOf = (element: HTMLElement) => [...element.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+        expect(linksOf(panel).length).toBeGreaterThan(2);
+        expect(linksOf(panel)).toEqual(linksOf(toc));
+    });
+
+    it("scrolls to the section of the address once the page is in place", async () => {
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+        renderPage(topicPage(), { path: "/help/:topicId", url: `/help/documents-create#${encodeURIComponent("файл")}` });
+
+        const heading = await screen.findByRole("heading", { level: 2, name: "Файл" }, { timeout: 30_000 });
+        await waitFor(() => expect(scrolled.mock.contexts).toContain(heading));
     });
 
     it("names the permission a reader lacks", async () => {
@@ -206,6 +258,9 @@ describe("HelpLayout", { timeout: 45_000 }, () => {
         const input = await screen.findByRole("combobox");
         await user.type(input, "ґґґґ неіснуюче");
         expect(await screen.findByText(/Нічого не знайдено/, {}, { timeout: 30_000 })).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("dialog", { name: "Пошук у довідці" })).getByRole("link", { name: "Створити звернення" }),
+        ).toHaveAttribute("href", "/requests/new");
 
         await user.clear(input);
         await user.type(input, "документ");

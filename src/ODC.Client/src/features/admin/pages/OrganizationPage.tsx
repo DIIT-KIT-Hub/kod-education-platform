@@ -1,19 +1,6 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import {
-    ArrowUpRight,
-    Building2,
-    FileSignature,
-    FileText,
-    History,
-    MessagesSquare,
-    Network,
-    Newspaper,
-    UserCheck,
-    UserRoundX,
-    Users,
-    UsersRound,
-} from "lucide-react";
+import { ArrowUpRight, Building2, History, Network, Newspaper, UserRoundX, Users } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { openInOrganization } from "@/shared/api/organization";
@@ -36,17 +23,17 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { organizationQuery } from "@/features/admin/api/adminApi";
-import { useListParams } from "@/features/admin/hooks/useListParams";
-import styles from "./OrganizationPage.module.css";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
+import { useListParams } from "@/features/admin/hooks/useListParams";
+import styles from "./OrganizationPage.module.css";
 
 /** The order of document states in the summary. */
 const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected", "Archived"];
 
 /**
- * One organization for a platform administrator: its state and actions, key figures (people, activity, documents,
- * structure), its people with their positions, its administrators, the registry, the database and the files, and its
+ * One organization for a platform administrator: its state and actions, key figures (people, structure, news), its people with their positions, its administrators, the registry, the database and the files, and its
  * latest events. Links lead into the organization itself (a full load at its address).
  * @returns The page.
  */
@@ -56,10 +43,7 @@ export function OrganizationPage() {
     const navigate = useNavigate();
     const details = useQuery(organizationQuery(code));
     const actions = useOrganizationActions(() => navigate("/admin/organizations", { replace: true }));
-    const breadcrumbs = [
-        { text: t`Адміністрування`, to: "/admin" },
-        { text: t`Організації`, to: "/admin/organizations" },
-    ];
+    const breadcrumbs = [...useAdminCrumbs(), { text: t`Організації`, to: "/admin/organizations" }];
 
     if (isRefusal(details.error) && details.data?.state === "Creating") {
         // It was being created and is gone: the background work failed and removed what it had begun.
@@ -127,7 +111,7 @@ export function OrganizationPage() {
                                 {t`Перейти в організацію`}
                             </Button>
                         )}
-                        <OrganizationActionButtons organization={target} actions={actions} variant="secondary" size="md" />
+                        <OrganizationActionButtons organization={target} actions={actions} />
                     </>
                 }
             />
@@ -137,19 +121,7 @@ export function OrganizationPage() {
                 <KeyFigures organization={organization} />
                 <div className={[styles.pair, styles.even].join(" ")}>
                     <AdministratorsCard organization={organization} />
-                    <Card title={t`Відомості`}>
-                        <DescriptionList
-                            items={[
-                                [t`Повна назва`, organization.name],
-                                [t`Скорочена назва`, organization.shortName ?? "—"],
-                                [t`Код`, organization.code],
-                                [t`Адреса`, `/o/${organization.code}`],
-                                [t`Створено`, formatDateTime(organization.createdAt)],
-                                [t`Змінено`, formatDateTime(organization.updatedAt)],
-                                [t`Остання подія`, formatDateTime(organization.content?.lastActivityAt)],
-                            ]}
-                        />
-                    </Card>
+                    <FactsCard organization={organization} />
                 </div>
                 <StorageCard organization={organization} />
                 <PeopleCard organization={organization} />
@@ -238,7 +210,8 @@ function StateNotice({ organization }: PartProps) {
 }
 
 /**
- * The key figures: people, guests, activity and what the database holds, linked into the organization.
+ * The key figures: the people, those still to activate their accounts, the structure and the news, linked into the
+ * organization. The other counts are rows of {@link FactsCard}.
  * @param props The props.
  * @returns The cards.
  */
@@ -250,19 +223,42 @@ function KeyFigures({ organization }: PartProps) {
     return (
         <div className={[layout.colsStats, styles.figures].join(" ")}>
             <StatCard icon={Users} label={t`Працівники`} value={formatNumber(organization.memberCount)} href={at("/admin/users")} inverse />
-            <StatCard icon={UserCheck} label={t`Входили за 30 днів`} value={content ? formatNumber(content.activeLast30Days) : "—"} />
-            <StatCard icon={UsersRound} label={t`Гості з інших організацій`} value={formatNumber(organization.guestCount)} />
             <StatCard
                 icon={UserRoundX}
                 label={t`Не активували обліковий запис`}
                 value={content ? formatNumber(content.awaitingActivation) : "—"}
             />
-            <StatCard icon={FileText} label={t`Документи`} value={content ? formatNumber(content.documents) : "—"} />
             <StatCard icon={Network} label={t`Підрозділи`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
             <StatCard icon={Newspaper} label={t`Новини`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
-            <StatCard icon={MessagesSquare} label={t`Чати`} value={content ? formatNumber(content.chats) : "—"} />
-            <StatCard icon={FileSignature} label={t`Підписані файли`} value={content ? formatNumber(content.signedFiles) : "—"} />
         </div>
+    );
+}
+
+/**
+ * What else is known of the organization: its address, the activity, the counts of its content and the dates. The name,
+ * the short name and the code stand in the header of the page.
+ * @param props The props.
+ * @returns The card.
+ */
+function FactsCard({ organization }: PartProps) {
+    const { t } = useLingui();
+    const content = organization.content;
+    return (
+        <Card title={t`Відомості`}>
+            <DescriptionList
+                items={[
+                    [t`Адреса`, `/o/${organization.code}`],
+                    [t`Входили за останні 30 днів`, content ? formatNumber(content.activeLast30Days) : "—"],
+                    [t`Гості з інших організацій`, formatNumber(organization.guestCount)],
+                    [t`Документи`, content ? formatNumber(content.documents) : "—"],
+                    [t`Чати`, content ? formatNumber(content.chats) : "—"],
+                    [t`Підписані файли`, content ? formatNumber(content.signedFiles) : "—"],
+                    [t`Створено`, formatDateTime(organization.createdAt)],
+                    [t`Змінено`, formatDateTime(organization.updatedAt)],
+                    [t`Остання подія`, formatDateTime(content?.lastActivityAt)],
+                ]}
+            />
+        </Card>
     );
 }
 
@@ -350,7 +346,7 @@ function PeopleCard({ organization }: PartProps) {
                     caption={t`Люди організації`}
                     emptyIcon={Users}
                     emptyTitle={search ? t`Нікого не знайдено` : t`Людей ще немає`}
-                    emptyText={search ? t`Змініть запит.` : t`Додайте працівників на сторінці користувачів організації.`}
+                    emptyText={search ? t`Змініть пошук.` : t`Додайте працівників на сторінці користувачів організації.`}
                 />
             </div>
         </Card>
@@ -440,6 +436,9 @@ function DocumentsCard({ organization }: PartProps) {
  */
 function EventsCard({ organization }: PartProps) {
     const { t } = useLingui();
+    // "Other data changes" says nothing here, where the record of the changes is not at hand: the whole log shows it.
+    const named = organization.recentEvents.filter((event) => event.action !== "data.changed");
+    const events = named.length > 0 ? named : organization.recentEvents;
     return (
         <Card
             title={t`Останні події`}
@@ -450,11 +449,11 @@ function EventsCard({ organization }: PartProps) {
                 </ButtonLink>
             }
         >
-            {organization.recentEvents.length === 0 ? (
+            {events.length === 0 ? (
                 <p className={[layout.textSm, layout.muted].join(" ")}>{t`Подій ще немає.`}</p>
             ) : (
                 <List>
-                    {organization.recentEvents.map((event) => {
+                    {events.map((event) => {
                         const name = Object.hasOwn(auditActionNames, event.action) ? auditActionNames[event.action] : undefined;
                         return (
                             <ListItem

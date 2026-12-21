@@ -1,4 +1,4 @@
-/* What is about to be signed, shown above the key on the last step. */
+/* What is about to be signed, shown above the key on the last step of signing files. */
 .summary {
     padding: var(--ds-space-4) var(--ds-space-5);
     border: 1px solid var(--ds-color-border);
@@ -214,6 +214,15 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
     white-space: nowrap;
+}
+
+/* What the check of a document found: a quiet line, since nothing is asked of the signer. */
+.fact {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
 }
 
 /* The statement binding the taxpayer number, shown whole before the key signs exactly these lines (review R2-W02). */

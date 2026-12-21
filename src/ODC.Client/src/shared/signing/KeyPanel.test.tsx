@@ -37,12 +37,28 @@ beforeEach(() => {
 });
 
 describe("KeyPanel", () => {
-    it("offers the file key only, with the cloud key unavailable", () => {
-        renderPanel();
+    /**
+     * The folded panel with the provider and the certificates.
+     * @returns The panel.
+     */
+    function moreOf(): HTMLElement {
+        return screen.getByText("Надавач і сертифікати").closest("details") as HTMLElement;
+    }
 
-        expect(screen.getByRole("radio", { name: /Файловий ключ/ })).toBeChecked();
-        expect(screen.getAllByRole("radio")).toHaveLength(2);
-        expect(screen.getByRole("radio", { name: /Хмарний/ })).toBeDisabled();
+    it("asks for the key file and its password, and folds the provider and the certificates", async () => {
+        const { user } = renderPanel();
+
+        expect(screen.getByText("Оберіть файл ключа")).toBeVisible();
+        expect(screen.getByLabelText("Пароль ключа")).toBeVisible();
+        expect(moreOf()).not.toHaveAttribute("open");
+        expect(within(moreOf()).getByText("Якщо ключ не зчитується автоматично")).toBeInTheDocument();
+
+        await user.click(screen.getByText("Надавач і сертифікати"));
+        expect(screen.getByRole("combobox", { name: "Надавач електронних довірчих послуг" })).toBeVisible();
+        expect(screen.getByText("Файли сертифікатів")).toBeVisible();
+        // No choice with one answer: the other kinds of keys are only told of.
+        expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+        expect(screen.getByText(/буде додано пізніше/)).toBeVisible();
     });
 
     it("lists the providers the library reports after automatic detection", async () => {
@@ -81,7 +97,7 @@ describe("KeyPanel", () => {
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
         expect(await screen.findByText("Введіть пароль.")).toBeInTheDocument();
-        expect(screen.getByLabelText("Пароль захисту ключа")).toHaveFocus();
+        expect(screen.getByLabelText("Пароль ключа")).toHaveFocus();
         expect(signingCommands()).not.toContain("readKey");
         expect(onRead).not.toHaveBeenCalled();
     });
@@ -99,7 +115,7 @@ describe("KeyPanel", () => {
         pick("Файли сертифікатів", new File(["a"], "a.cer"), new File(["b"], "b.crt"));
         expect(screen.getByText("Key-6.dat")).toBeInTheDocument();
         expect(screen.getByText("a.cer, b.crt")).toBeInTheDocument();
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "secret");
+        await user.type(screen.getByLabelText("Пароль ключа"), "secret");
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
 
         await waitFor(() => expect(onRead).toHaveBeenCalledWith(makeKeyOwner()));
@@ -110,14 +126,14 @@ describe("KeyPanel", () => {
             provider: 1,
             certificates: 2,
         });
-        expect(screen.getByLabelText("Пароль захисту ключа")).toHaveValue("");
+        expect(screen.getByLabelText("Пароль ключа")).toHaveValue("");
     });
 
     it("reads the key on Enter in the password field and uses automatic detection by default", async () => {
         const { user, onRead } = renderPanel();
 
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "secret{Enter}");
+        await user.type(screen.getByLabelText("Пароль ключа"), "secret{Enter}");
 
         await waitFor(() => expect(onRead).toHaveBeenCalledOnce());
         expect(signing.calls.find((call) => call.command === "readKey")).toMatchObject({ provider: -1, certificates: 0 });
@@ -128,15 +144,17 @@ describe("KeyPanel", () => {
         const { user, onRead } = renderPanel();
 
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "wrong");
+        await user.type(screen.getByLabelText("Пароль ключа"), "wrong");
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
 
         expect(await screen.findByText("Невірний пароль або пошкоджений ключ.")).toBeInTheDocument();
         expect(onRead).not.toHaveBeenCalled();
-        expect(screen.getByLabelText("Пароль захисту ключа")).toHaveValue("");
+        expect(screen.getByLabelText("Пароль ключа")).toHaveValue("");
+        // The provider or the certificates may be what is missing.
+        expect(moreOf()).toHaveAttribute("open");
 
         signing.readKeyFailure = null;
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "right");
+        await user.type(screen.getByLabelText("Пароль ключа"), "right");
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
         await waitFor(() => expect(onRead).toHaveBeenCalledOnce());
     });
@@ -146,7 +164,7 @@ describe("KeyPanel", () => {
         const { user } = renderPanel();
 
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "x");
+        await user.type(screen.getByLabelText("Пароль ключа"), "x");
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
 
         expect(await screen.findByText("відмова")).toBeInTheDocument();
@@ -157,7 +175,7 @@ describe("KeyPanel", () => {
         let finish: (owner: KeyOwner) => void = () => undefined;
         vi.spyOn(client, "readKey").mockImplementation(() => new Promise<KeyOwner>((resolve) => (finish = resolve)));
         pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
-        await user.type(screen.getByLabelText("Пароль захисту ключа"), "secret");
+        await user.type(screen.getByLabelText("Пароль ключа"), "secret");
         await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
         await waitFor(() => expect(client.readKey).toHaveBeenCalled());
         unmount();

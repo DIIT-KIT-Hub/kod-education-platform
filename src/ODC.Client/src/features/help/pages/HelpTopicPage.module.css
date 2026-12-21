@@ -52,12 +52,15 @@
     letter-spacing: -0.01em;
 }
 
-/* On this page */
+/* On this page: a folding panel above the text, on wide screens a column beside it. */
 .toc {
     display: none;
 }
 
 @media (min-width: 1280px) {
+    .folded {
+        display: none;
+    }
     .toc {
         position: sticky;
         top: 6rem;
@@ -74,7 +77,7 @@
     margin: 0;
     font-weight: 750;
 }
-.toc ul {
+.contents {
     display: grid;
     gap: 0.125rem;
     margin: 0;
@@ -82,7 +85,7 @@
     list-style: none;
     border-left: 1px solid var(--ds-color-border);
 }
-.toc a {
+.contents a {
     display: block;
     margin-left: -1px;
     padding: 0.3rem 0 0.3rem var(--ds-space-3);
@@ -91,13 +94,17 @@
     line-height: 1.35;
     text-decoration: none;
 }
-.toc a:hover {
+.contents a:hover {
     color: var(--ds-color-text);
 }
-.toc a[aria-current="location"] {
+.contents a[aria-current="location"] {
     border-left-color: var(--ds-color-text);
     color: var(--ds-color-text);
     font-weight: 700;
+}
+/* A finger's height for the links of the panel. */
+.folded .contents a {
+    padding-block: var(--ds-space-2);
 }
 
 /* "Could not find the answer?" */

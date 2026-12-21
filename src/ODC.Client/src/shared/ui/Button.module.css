@@ -102,6 +102,15 @@
     --_fill-fg: var(--ds-color-on-danger);
 }
 
+.dangerQuiet {
+    --_bg: transparent;
+    --_fg: var(--ds-color-danger);
+    --_border: var(--ds-color-danger);
+    --_fill: var(--ds-color-danger);
+    --_fill-fg: var(--ds-color-on-danger);
+    --_fill-border: var(--ds-color-danger);
+}
+
 /* A faded red fill still reads as a button that works. */
 .danger:disabled {
     --_bg: transparent;

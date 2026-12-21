@@ -119,6 +119,16 @@ export async function answerConfirm(user: UserEvent, button: string): Promise<st
 }
 
 /**
+ * Goes to another page as a link of the menu would, with nothing to wait for: a form with unsaved changes asks first.
+ * @param router The router of the rendered page.
+ * @param router.navigate Its navigation.
+ * @param address The address.
+ */
+export function leaveFor(router: { readonly navigate: (address: string) => Promise<void> }, address: string): void {
+    act(() => void router.navigate(address));
+}
+
+/**
  * The view state of the current history entry (list pages keep their filters there).
  * @param router The router of the rendered page.
  * @param router.state The router state.

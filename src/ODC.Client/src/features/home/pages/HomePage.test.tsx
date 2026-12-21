@@ -58,6 +58,25 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 viewCount: 0,
             },
         ],
+        organizations: [makeFigures({ awaitingMyDecision: 2, myDrafts: 1, myInSigning: 3, signedThisMonth: 12, filesSignedThisMonth: 4 })],
+        ...overrides,
+    };
+}
+
+/**
+ * What an organization adds to the figures: nothing in the page's own organization unless said otherwise.
+ * @param overrides Changed fields.
+ * @returns The figures.
+ */
+function makeFigures(overrides: Partial<Schemas["DashboardOrganizationDto"]> = {}): Schemas["DashboardOrganizationDto"] {
+    return {
+        organizationId: "00000000-0000-7000-8000-0000000000f1",
+        organizationCode: "ORG",
+        awaitingMyDecision: 0,
+        myDrafts: 0,
+        myInSigning: 0,
+        signedThisMonth: 0,
+        filesSignedThisMonth: 0,
         ...overrides,
     };
 }
@@ -79,10 +98,10 @@ describe("HomePage", () => {
     });
 
     it.each([
-        ["2026-11-09T00:30:00Z", "Доброго вечора,"],
+        ["2026-11-09T00:30:00Z", "Добрий вечір,"],
         ["2026-11-09T06:00:00Z", "Доброго ранку,"],
-        ["2026-11-09T12:00:00Z", "Доброго дня,"],
-        ["2026-11-09T18:00:00Z", "Доброго вечора,"],
+        ["2026-11-09T12:00:00Z", "Добрий день,"],
+        ["2026-11-09T18:00:00Z", "Добрий вечір,"],
     ])("greets by the hour in Kyiv at %s", async (moment, greeting) => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(moment));
@@ -90,6 +109,31 @@ describe("HomePage", () => {
         renderPage(<HomePage />, { path: "/" });
 
         expect(screen.getByText(greeting)).toBeInTheDocument();
+    });
+
+    it("leads from a figure to the organization that holds what it counts", async () => {
+        mockApi(
+            "get",
+            "/api/v1/dashboard",
+            makeSummary({
+                organizations: [
+                    makeFigures({ myDrafts: 1, signedThisMonth: 5 }),
+                    makeFigures({ organizationCode: "FUND", awaitingMyDecision: 2, signedThisMonth: 7, filesSignedThisMonth: 4 }),
+                    makeFigures({ organizationCode: "LAB", awaitingMyDecision: 1 }),
+                ],
+            }),
+        );
+        renderPage(<HomePage />, { path: "/" });
+
+        const stats = within(await screen.findByRole("region", { name: "Показники" }));
+        // Only elsewhere: the first organization that holds some, at its own address with the view in the query.
+        expect(stats.getByRole("link", { name: /Очікують мого підпису/ })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
+        expect(screen.getAllByRole("link", { name: "Усі" })[0]).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
+        expect(stats.getByRole("link", { name: /Збережено файлів цього місяця/ })).toHaveAttribute("href", "/o/FUND/signing");
+        // Here (also when others hold some too), and nowhere at all: this organization's registry.
+        expect(stats.getByRole("link", { name: /Мої чернетки/ })).toHaveAttribute("href", "/documents");
+        expect(stats.getByRole("link", { name: /Підписано документів цього місяця/ })).toHaveAttribute("href", "/documents");
+        expect(stats.getByRole("link", { name: /Мої документи на підписанні/ })).toHaveAttribute("href", "/documents");
     });
 
     it("says when nothing awaits a signature and there is no news", async () => {

@@ -35,6 +35,9 @@ export function Content() {
             </p>
             <Steps>
                 <li>
+                    Click <Ui>New passkey</Ui>.
+                </li>
+                <li>
                     Enter a name in the <Ui>Name of the new passkey</Ui> field, to recognize it in the list later, and the current code from
                     the authenticator app.
                 </li>
@@ -56,12 +59,15 @@ export function Content() {
             <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, create a new set:</p>
             <Steps>
                 <li>
-                    Open the authenticator app and enter the current 6-digit code in the field next to the <Ui>Create new codes</Ui> button.
+                    Click <Ui>New codes</Ui> — a field for the code opens.
+                </li>
+                <li>
+                    Open the authenticator app and enter the current 6-digit code in the <Ui>Code from the authenticator app</Ui> field.
                     This is an extra confirmation: without your phone the codes cannot be changed, even by someone who has access to your
                     signed-in browser.
                 </li>
                 <li>
-                    Click <Ui>Create new codes</Ui> and confirm “Create new codes? The old ones will stop working.”
+                    Click <Ui>Create new codes</Ui> and confirm with <Ui>Create codes</Ui>: the old codes will stop working.
                 </li>
                 <li>
                     10 new codes appear. Click <Ui>Copy</Ui> and save them — they will not be shown again. The old codes no longer work.

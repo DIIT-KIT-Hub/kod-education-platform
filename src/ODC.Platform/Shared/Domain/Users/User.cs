@@ -258,7 +258,7 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// </summary>
     /// <param name="language">A supported language code (<see cref="Languages"/>).</param>
     public void SetLanguage(string language)
-        => Language = Languages.Normalize(language) ?? throw new DomainException(Texts.T("Непідтримувана мова інтерфейсу."));
+        => Language = Languages.Normalize(language) ?? throw new DomainException(Texts.T("Такої мови інтерфейсу немає. Оберіть українську або англійську."));
 
     /// <summary>
     /// Sets the profile photo.

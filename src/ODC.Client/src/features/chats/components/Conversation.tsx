@@ -77,6 +77,7 @@ export function Conversation({ chatId }: ConversationProps) {
         : chat.kind === "Direct"
           ? (others[0]?.position ?? "")
           : t`Учасників: ${chat.members.length}`;
+    const aboutLabel = chat.kind === "Group" ? t`Учасники` : t`Про чат`;
     const myRead = chat.members.find((m) => m.user.id === me)?.lastReadSequence ?? 0;
     const peerRead = chat.kind === "Direct" ? (others[0]?.lastReadSequence ?? 0) : 0;
 
@@ -112,11 +113,19 @@ export function Conversation({ chatId }: ConversationProps) {
                 </ButtonLink>
                 <ChatAvatar kind={chat.kind} others={others.map((m) => m.user)} />
                 <div className={styles.conversationTitle}>
-                    <h1>{title}</h1>
+                    <h1 title={title}>{title}</h1>
                     {subtitle && <p>{subtitle}</p>}
                 </div>
-                <Button variant="ghost" size="sm" icon={Users} onClick={() => setMembersOpen(true)}>
-                    {chat.kind === "Group" ? t`Учасники` : t`Про чат`}
+                {/* Phones show only the icon: the width belongs to the name of the chat. */}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Users}
+                    title={aboutLabel}
+                    className={styles.about}
+                    onClick={() => setMembersOpen(true)}
+                >
+                    <span className={styles.aboutLabel}>{aboutLabel}</span>
                 </Button>
             </header>
 
@@ -135,7 +144,7 @@ export function Conversation({ chatId }: ConversationProps) {
             </p>
             {peerLeft ? (
                 <p className={styles.closed}>
-                    {t`Співрозмовник більше не працює в цій організації. Листування лишається для Вас історією.`}
+                    {t`Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено.`}
                 </p>
             ) : (
                 <Composer chatId={chatId} />

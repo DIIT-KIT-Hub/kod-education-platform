@@ -39,6 +39,8 @@ export function NewsPage() {
     const pageSize = Number(params.get("pageSize")) || 12;
     const result = useQuery(newsListQuery({ category, search, page, pageSize }));
     const canManage = hasPermission(user, Permissions.newsManage);
+    // A page past the end is a narrowed view too: the way out is the same.
+    const narrowed = category !== undefined || search !== undefined || page > 1;
 
     return (
         <>
@@ -52,7 +54,7 @@ export function NewsPage() {
                                 {t`Керування`}
                             </ButtonLink>
                             <ButtonLink to="/news/manage/new" icon={Plus}>
-                                {t`Нова публікація`}
+                                {t`Створити новину`}
                             </ButtonLink>
                         </>
                     )
@@ -92,7 +94,19 @@ export function NewsPage() {
             {result.data &&
                 (result.data.items.length === 0 ? (
                     <Card>
-                        <EmptyState icon={Newspaper} title={t`Новин не знайдено`} text={t`Спробуйте іншу категорію або пошуковий запит.`} />
+                        {narrowed ? (
+                            <EmptyState
+                                icon={Newspaper}
+                                title={t`Новин не знайдено`}
+                                text={t`Спробуйте іншу категорію або пошуковий запит.`}
+                            >
+                                <ButtonLink to="/news" variant="secondary">
+                                    {t`Скинути фільтри`}
+                                </ButtonLink>
+                            </EmptyState>
+                        ) : (
+                            <EmptyState icon={Newspaper} title={t`Новин ще немає`} text={t`Тут з'являться новини, оголошення та події.`} />
+                        )}
                     </Card>
                 ) : (
                     <>

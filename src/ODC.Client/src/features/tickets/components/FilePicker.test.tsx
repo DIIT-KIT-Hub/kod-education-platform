@@ -88,7 +88,7 @@ describe("FilePicker", () => {
 
         fireEvent.change(input(), { target: { files: [makeFile("virus.exe"), makeFile("notes.txt")] } });
 
-        expect(await screen.findByText("Файл «virus.exe» має недозволений тип.")).toBeInTheDocument();
+        expect(await screen.findByText("Файли такого типу не підтримуються: «virus.exe».")).toBeInTheDocument();
         expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ name: "notes.txt" })]);
     });
 

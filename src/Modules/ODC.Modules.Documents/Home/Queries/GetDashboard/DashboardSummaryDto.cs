@@ -16,6 +16,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// </param>
 /// <param name="Awaiting">The newest documents waiting for the user's signature.</param>
 /// <param name="LatestNews">The latest published news.</param>
+/// <param name="Organizations">What each of those organizations adds to the figures, in the order of the user's organizations.</param>
 public sealed record DashboardSummaryDto(
     int AwaitingMyDecision,
     int MyDrafts,
@@ -23,4 +24,5 @@ public sealed record DashboardSummaryDto(
     int SignedThisMonth,
     int FilesSignedThisMonth,
     IReadOnlyList<DashboardDocumentDto> Awaiting,
-    IReadOnlyList<NewsListItemDto> LatestNews);
+    IReadOnlyList<NewsListItemDto> LatestNews,
+    IReadOnlyList<DashboardOrganizationDto> Organizations);

@@ -565,7 +565,7 @@ public sealed partial class OrganizationProvisioning(
 
         if (organization.OwnerPassword is null)
         {
-            return Error.Validation(Texts.T("База цієї організації працює з обліковим записом головної бази."));
+            return Error.Validation(Texts.T("База цієї організації не має власних паролів: вона працює з обліковим записом головної бази. Змінювати нічого."));
         }
 
         if (organization.PendingOwnerPassword is not null)

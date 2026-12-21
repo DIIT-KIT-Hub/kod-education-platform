@@ -12,12 +12,12 @@ import {
     Info,
     Save,
     Send,
+    Signature,
     TriangleAlert,
-    Users,
     X,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
@@ -26,8 +26,17 @@ import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptio
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { revealTop } from "@/shared/lib/reveal";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
-import { asLevel, breaksChain, effectivePackaging, isXmlFile, packagingProblem, routeFormats } from "@/shared/signing/formats";
+import {
+    asLevel,
+    breaksChain,
+    effectivePackaging,
+    isXmlFile,
+    packagingProblem,
+    routeFormats,
+    signatureName,
+} from "@/shared/signing/formats";
 import { SignatureChoice } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -36,6 +45,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { profileQuery } from "@/shared/session/profile";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -50,7 +60,13 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { authorUnitsQuery, documentEditQuery, documentKeys, documentsApi, signerSearchQuery } from "@/features/documents/api/documentsApi";
+import {
+    authorUnitsQuery,
+    documentEditQuery,
+    documentsApi,
+    refreshDocuments,
+    signerSearchQuery,
+} from "@/features/documents/api/documentsApi";
 import styles from "./documents.module.css";
 
 /** The largest document file (matches FileRules.MaxDocumentSize). */
@@ -114,6 +130,16 @@ export function DocumentEditorPage() {
 }
 
 /**
+ * Whether two routes name the same people in the same order.
+ * @param route A route.
+ * @param other The other one.
+ * @returns True for equal routes.
+ */
+function sameSigners(route: readonly UserLookupItemDto[], other: readonly UserLookupItemDto[]): boolean {
+    return route.length === other.length && route.every((signer, index) => signer.id === other[index]?.id);
+}
+
+/**
  * Props of {@link DocumentForm}.
  */
 interface DocumentFormProps {
@@ -139,6 +165,8 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
     const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(existing?.signers ?? []);
     const [term, setTerm] = useState("");
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
+    // The form is on the server: leaving it loses nothing.
+    const saved = useRef(false);
     // The signature of the route: a PDF is signed as a PDF (PAdES) unless the author chooses otherwise.
     const [chosenFormat, setFormat] = useState<SignFormat | null>(existing?.signature.format ?? null);
     const [packaging, setPackaging] = useState<SignPackaging>(existing?.signature.packaging ?? "Enveloped");
@@ -174,6 +202,10 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
         },
     });
 
+    // An order needs two signers, and only a route signed in turn has one to show and to change.
+    const mode = useWatch({ control, name: "mode" });
+    const ordered = mode === "Sequential" && signers.length > 1;
+
     const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
     // XAdES puts the signature inside the document (enveloped) only for an XML file: another one is refused, not
     // silently signed detached.
@@ -200,6 +232,15 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
             : existing.signedBy.filter((userId) => !signers.some((s) => s.id === userId)).length
         : 0;
 
+    const dirty =
+        formState.isDirty ||
+        file !== null ||
+        !sameSigners(signers, existing?.signers ?? []) ||
+        chosenFormat !== (existing?.signature.format ?? null) ||
+        packaging !== (existing?.signature.packaging ?? "Enveloped") ||
+        chosenLevel !== (existing?.signature.level ?? null);
+    useUnsavedChanges(() => dirty && !saved.current);
+
     /**
      * Takes a chosen file after checking its type and size.
      * @param files The chosen files.
@@ -218,7 +259,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
         }
 
         if (chosen.size > maxFileBytes) {
-            toast(t`Розмір файлу не може перевищувати 25 МБ.`, { tone: "warning" });
+            toast(t`Файл більший за 25 МБ. Оберіть менший.`, { tone: "warning" });
             setFile(null);
             return;
         }
@@ -271,7 +312,8 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
         };
         try {
             const documentId = existing ? (await documentsApi.update(existing.id, form), existing.id) : await documentsApi.create(form);
-            await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+            saved.current = true;
+            await refreshDocuments(queryClient);
             toast(
                 existing
                     ? form.submit
@@ -317,7 +359,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
             {existing ? (
                 <PageHeader
                     title={t`Редагування документа`}
-                    subtitle={t`Змініть файл, реквізити або маршрут і збережіть документ або надішліть його на підпис.`}
+                    subtitle={t`Змініть файл, реквізити чи маршрут, а тоді збережіть документ або надішліть його на підпис.`}
                     breadcrumbs={[
                         { text: t`Документи`, to: "/documents" },
                         { text: t`№ ${number}`, to: `/documents/${existing.id}` },
@@ -327,7 +369,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
             ) : (
                 <PageHeader
                     title={t`Новий документ`}
-                    subtitle={t`Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання.`}
+                    subtitle={t`Завантажте файл, вкажіть реквізити й додайте підписантів.`}
                     breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Новий документ` }]}
                 />
             )}
@@ -449,11 +491,17 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                         </div>
                     </Card>
 
-                    <Card
-                        title={t`Підпис`}
-                        subtitle={t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}
+                    {/* The defaults suit nearly every document; the panel unfolds itself when the choice needs attention. */}
+                    <Disclosure
+                        icon={Signature}
+                        title={t`Формат підпису для всіх підписантів`}
+                        hint={signatureName(format, level)}
+                        open={packagingIssue !== null || reformatted}
                     >
                         <div className={layout.stack}>
+                            <p
+                                className={[layout.textSm, layout.muted].join(" ")}
+                            >{t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}</p>
                             <SignatureChoice
                                 offered={offered}
                                 format={format}
@@ -468,31 +516,15 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                             <p className={[layout.textSm, layout.muted].join(" ")}>{formatHint(format)}</p>
                             {reformatted && (
                                 <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
-                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому продовжити їх не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
+                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
                                 </Alert>
                             )}
                         </div>
-                    </Card>
+                    </Disclosure>
                 </div>
 
                 <div className={layout.stackLg}>
-                    <Card title={t`Маршрут підписання`} subtitle={t`Додайте підписантів у потрібному порядку.`}>
-                        <Controller
-                            control={control}
-                            name="mode"
-                            render={({ field }) => (
-                                <Segmented
-                                    label={t`Порядок підписання`}
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                    options={[
-                                        { value: "Sequential", label: t(signingModeNames.Sequential), hint: t`один за одним` },
-                                        { value: "Parallel", label: t(signingModeNames.Parallel), hint: t`у будь-якому порядку` },
-                                    ]}
-                                />
-                            )}
-                        />
-
+                    <Card title={t`Маршрут підписання`} subtitle={t`Додайте тих, хто має підписати документ.`}>
                         <Field label={t`Знайти підписанта`}>
                             {(ids) => (
                                 <SearchInput
@@ -526,17 +558,11 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                             </ul>
                         )}
 
-                        {signers.length === 0 ? (
-                            <EmptyState
-                                icon={Users}
-                                title={t`Підписантів ще немає`}
-                                text={t`Документ без підписантів можна зберегти лише як чернетку.`}
-                            />
-                        ) : (
+                        {signers.length > 0 && (
                             <ol className={styles.route}>
                                 {signers.map((signer, index) => (
                                     <li key={signer.id} className={styles.routeItem}>
-                                        <span className={styles.routeOrder}>{index + 1}</span>
+                                        {ordered && <span className={styles.routeOrder}>{index + 1}</span>}
                                         <Avatar name={signer.fullName} photoId={signer.photoId} size="sm" decorative />
                                         <span className={styles.routeBody}>
                                             <span className={layout.strong}>{signer.fullName}</span>
@@ -549,38 +575,61 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                                                 </Badge>
                                             )}
                                         </span>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            iconOnly
-                                            icon={ChevronUp}
-                                            disabled={index === 0}
-                                            onClick={() => move(index, -1)}
-                                        >
-                                            {t`Вище`}
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            iconOnly
-                                            icon={ChevronDown}
-                                            disabled={index === signers.length - 1}
-                                            onClick={() => move(index, 1)}
-                                        >
-                                            {t`Нижче`}
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            iconOnly
-                                            icon={X}
-                                            onClick={() => setSigners(signers.filter((item) => item.id !== signer.id))}
-                                        >
-                                            {t`Прибрати`}
-                                        </Button>
+                                        <span className={styles.routeActions}>
+                                            {ordered && (
+                                                <>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        iconOnly
+                                                        icon={ChevronUp}
+                                                        disabled={index === 0}
+                                                        onClick={() => move(index, -1)}
+                                                    >
+                                                        {t`Перемістити вище`}
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        iconOnly
+                                                        icon={ChevronDown}
+                                                        disabled={index === signers.length - 1}
+                                                        onClick={() => move(index, 1)}
+                                                    >
+                                                        {t`Перемістити нижче`}
+                                                    </Button>
+                                                </>
+                                            )}
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                iconOnly
+                                                icon={X}
+                                                onClick={() => setSigners(signers.filter((item) => item.id !== signer.id))}
+                                            >
+                                                {t`Прибрати`}
+                                            </Button>
+                                        </span>
                                     </li>
                                 ))}
                             </ol>
+                        )}
+                        {signers.length > 1 && (
+                            <Controller
+                                control={control}
+                                name="mode"
+                                render={({ field }) => (
+                                    <Segmented
+                                        label={t`Порядок підписання`}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        options={[
+                                            { value: "Sequential", label: t(signingModeNames.Sequential), hint: t`один за одним` },
+                                            { value: "Parallel", label: t(signingModeNames.Parallel), hint: t`у будь-якому порядку` },
+                                        ]}
+                                    />
+                                )}
+                            />
                         )}
                         {/* Where the signer was taken off, not at the top of the page. */}
                         {toRemove > 0 && !file && !reformatted && (
@@ -604,7 +653,7 @@ function DocumentForm({ existing, units, mainUnitId }: DocumentFormProps) {
                             {signers.length === 0 && (
                                 <p
                                     className={[layout.textSm, layout.muted].join(" ")}
-                                >{t`Щоб надіслати документ, додайте хоча б одного підписанта.`}</p>
+                                >{t`Щоб надіслати документ, додайте хоча б одного підписанта. Чернетку можна зберегти й без нього.`}</p>
                             )}
                             <Button
                                 variant="secondary"

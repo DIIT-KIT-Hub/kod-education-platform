@@ -1,7 +1,7 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, LogOut, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
 import { useReveal } from "@/shared/lib/reveal";
@@ -78,8 +78,8 @@ export function SecurityPage() {
 }
 
 /**
- * The number of unused recovery codes and a new set after the authenticator code is confirmed (a valid session alone
- * is not enough to replace them).
+ * The number of unused recovery codes and a button that opens the form of a new set: it is created after the authenticator
+ * code is confirmed (a valid session alone is not enough to replace them), and the form closes.
  * @param props The profile.
  * @returns The card.
  */
@@ -88,16 +88,21 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
     const queryClient = useQueryClient();
     const [code, setCode] = useState("");
     const [codes, setCodes] = useState<readonly string[] | null>(null);
-    // The new codes are shown once, above the form that asked for them.
+    // The new codes are shown once, above the button that asks for the next ones.
     const secret = useReveal(codes);
+    // "cancelled": the button that opened the form takes the focus back (after a success the new codes come into view).
+    const [form, setForm] = useState<"closed" | "open" | "cancelled">("closed");
+    const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    const codeInput = useRef<HTMLInputElement>(null);
 
     /**
      * Replaces the recovery codes after a confirmation.
      */
     async function regenerate(): Promise<void> {
         if (code.length !== 6) {
-            toast(t`Введіть 6 цифр із застосунку-автентифікатора.`, { tone: "warning" });
+            setError(t`Введіть 6 цифр із застосунку-автентифікатора.`);
+            codeInput.current?.focus();
             return;
         }
 
@@ -109,6 +114,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
         try {
             const result = await profileApi.recoveryCodes(code);
             setCodes(result.codes);
+            setForm("closed");
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося створити коди. Спробуйте ще раз.`), { tone: "error" });
@@ -134,7 +140,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
             </p>
             {codes && (
                 <div ref={secret} className={styles.secret}>
-                    <span className={layout.strong}>{t`Нові коди — збережіть їх зараз, вони більше не відображатимуться:`}</span>
+                    <span className={layout.strong}>{t`Збережіть нові коди зараз: вдруге їх не буде показано.`}</span>
                     <ul className={styles.codes}>
                         {codes.map((item) => (
                             <li key={item}>{item}</li>
@@ -147,7 +153,14 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
                     </div>
                 </div>
             )}
-            {profile.twoFactorEnabled && (
+            {profile.twoFactorEnabled && form !== "open" && (
+                <div>
+                    <Button variant="secondary" icon={RefreshCw} autoFocus={form === "cancelled"} onClick={() => setForm("open")}>
+                        {t`Нові коди`}
+                    </Button>
+                </div>
+            )}
+            {profile.twoFactorEnabled && form === "open" && (
                 <form
                     className={styles.stepUp}
                     noValidate
@@ -159,12 +172,37 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
                     <p
                         className={[layout.textSm, layout.muted].join(" ")}
                     >{t`Щоб створити нові коди, введіть код із застосунку. Попередні коди перестануть діяти.`}</p>
-                    <Field label={t`Код із застосунку-автентифікатора`}>
-                        {(ids) => <OtpInput {...ids} value={code} onChange={setCode} disabled={busy} />}
+                    <Field label={t`Код із застосунку-автентифікатора`} error={error}>
+                        {(ids) => (
+                            <OtpInput
+                                {...ids}
+                                ref={codeInput}
+                                value={code}
+                                onChange={(value) => {
+                                    setCode(value);
+                                    setError(undefined);
+                                }}
+                                disabled={busy}
+                                autoFocus
+                            />
+                        )}
                     </Field>
-                    <Button type="submit" variant="secondary" icon={RefreshCw} busy={busy}>
-                        {t`Створити нові коди`}
-                    </Button>
+                    <div className={layout.cluster}>
+                        <Button type="submit" variant="secondary" icon={RefreshCw} busy={busy}>
+                            {t`Створити нові коди`}
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => {
+                                setCode("");
+                                setError(undefined);
+                                setForm("cancelled");
+                            }}
+                        >
+                            {t`Скасувати`}
+                        </Button>
+                    </div>
                 </form>
             )}
         </Card>
@@ -201,7 +239,7 @@ function OtherDevices() {
     return (
         <Card
             title={t`Інші пристрої`}
-            subtitle={t`Залишили вхід на чужому комп'ютері або загубили телефон? Завершіть усі входи, крім входу в цьому браузері.`}
+            subtitle={t`Не вийшли з кабінету на чужому комп'ютері або загубили телефон? Вийдіть усюди, крім цього браузера.`}
         >
             <p className={[layout.textSm, layout.muted].join(" ")}>{t`Інші пристрої втратять доступ протягом кількох хвилин.`}</p>
             <div>

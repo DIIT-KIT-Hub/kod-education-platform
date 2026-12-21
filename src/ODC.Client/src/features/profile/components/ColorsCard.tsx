@@ -21,9 +21,10 @@ import { reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { confirm } from "@/shared/ui/ConfirmHost";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
-import { confirm } from "@/shared/ui/ConfirmHost";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { palettePresets } from "@/features/profile/lib/palettes";
@@ -62,7 +63,8 @@ function completeColor(value: string): string {
  * The person's own colours: a ready set or four colours for the theme in use. They are shown at once, kept in the profile
  * when saved (so they follow the person to every device) and given up when the page is left without saving. Only a code
  * that is no colour keeps them from being saved: colours that are hard to see together are the person's choice, so the
- * save shows the warnings under the fields and asks once before it keeps them.
+ * save shows the warnings under the fields and asks once before it keeps them. The four colours are folded while a ready set
+ * is in use and unfold as soon as the palette is the person's own; a save with warnings unfolds them again.
  * @returns The card.
  */
 export function ColorsCard() {
@@ -74,6 +76,8 @@ export function ColorsCard() {
     const [busy, setBusy] = useState(false);
     // The themes whose warnings are shown: from the first save of colours that have some until they are saved or given up.
     const [warned, setWarned] = useState<Partial<Record<Theme, boolean>>>({});
+    // Counts the saves that showed warnings: a new panel each time, unfolded even when the person had folded the former one.
+    const [warnings, setWarnings] = useState(0);
 
     const saved = colors[theme] ?? defaultPalettes[theme];
     const draft = drafts[theme];
@@ -82,6 +86,7 @@ export function ColorsCard() {
     const isComplete = !Object.values(problems).includes("format");
     const hasWarnings = isComplete && Object.keys(problems).length > 0;
     const isChanged = draft !== undefined && !samePalette(draft, saved);
+    const isReadySet = palettePresets.some((preset) => samePalette(palette, preset.palettes[theme]));
 
     useEffect(() => {
         if (!draft) {
@@ -118,9 +123,10 @@ export function ColorsCard() {
 
         if (hasWarnings) {
             setWarned((current) => ({ ...current, [theme]: true }));
+            setWarnings((count) => count + 1);
             const agreed = await confirm({
                 title: t`Зберегти кольори з попередженнями?`,
-                text: t`Деякі кольори погано видно разом, тож текст або кнопки може бути важко розгледіти. Що саме не так, написано під полями. Ви можете зберегти їх так або спершу змінити.`,
+                text: t`Текст або кнопки цих кольорів буде важко розгледіти. Що саме не так, написано під полями.`,
                 confirmText: t`Зберегти все одно`,
             });
             if (!agreed) {
@@ -133,7 +139,7 @@ export function ColorsCard() {
             await profileApi.colors({ ...colors, [theme]: samePalette(palette, defaultPalettes[theme]) ? null : palette });
             await reloadAuthContext(queryClient);
             edit(undefined);
-            toast(t`Кольори збережено.`);
+            toast(t`Кольори збережено`);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти кольори.`), { tone: "error" });
         } finally {
@@ -167,43 +173,54 @@ export function ColorsCard() {
                         );
                     })}
                 </div>
-                <div className={styles.colors}>
-                    {colorNames.map(([color, descriptor]) => {
-                        const name = t(descriptor);
-                        const problem = problems[color];
-                        const text = problem && t(problemTexts[problem]);
-                        return (
-                            <Field
-                                key={color}
-                                label={name}
-                                error={problem === "format" ? text : undefined}
-                                warning={warned[theme] && problem !== "format" ? text : undefined}
-                            >
-                                {(ids) => (
-                                    <div className={styles.color}>
-                                        <input
-                                            type="color"
-                                            className={styles.picker}
-                                            aria-label={t`Палітра: ${name}`}
-                                            value={(isColor(palette[color]) ? palette : saved)[color].toLowerCase()}
-                                            disabled={busy}
-                                            onChange={(event) => edit({ ...palette, [color]: event.target.value })}
-                                        />
-                                        <TextInput
-                                            {...ids}
-                                            value={palette[color]}
-                                            maxLength={7}
-                                            spellCheck={false}
-                                            autoComplete="off"
-                                            disabled={busy}
-                                            onChange={(event) => edit({ ...palette, [color]: completeColor(event.target.value) })}
-                                        />
-                                    </div>
-                                )}
-                            </Field>
-                        );
-                    })}
-                </div>
+                <Disclosure
+                    key={warnings}
+                    title={
+                        <>
+                            {t`Власні кольори`}
+                            {!isComplete && <span className={styles.flaw}>{t`Один із кольорів записано з помилкою`}</span>}
+                        </>
+                    }
+                    open={!isReadySet}
+                >
+                    <div className={styles.colors}>
+                        {colorNames.map(([color, descriptor]) => {
+                            const name = t(descriptor);
+                            const problem = problems[color];
+                            const text = problem && t(problemTexts[problem]);
+                            return (
+                                <Field
+                                    key={color}
+                                    label={name}
+                                    error={problem === "format" ? text : undefined}
+                                    warning={warned[theme] && problem !== "format" ? text : undefined}
+                                >
+                                    {(ids) => (
+                                        <div className={styles.color}>
+                                            <input
+                                                type="color"
+                                                className={styles.picker}
+                                                aria-label={t`Палітра: ${name}`}
+                                                value={(isColor(palette[color]) ? palette : saved)[color].toLowerCase()}
+                                                disabled={busy}
+                                                onChange={(event) => edit({ ...palette, [color]: event.target.value })}
+                                            />
+                                            <TextInput
+                                                {...ids}
+                                                value={palette[color]}
+                                                maxLength={7}
+                                                spellCheck={false}
+                                                autoComplete="off"
+                                                disabled={busy}
+                                                onChange={(event) => edit({ ...palette, [color]: completeColor(event.target.value) })}
+                                            />
+                                        </div>
+                                    )}
+                                </Field>
+                            );
+                        })}
+                    </div>
+                </Disclosure>
                 <div className={layout.cluster}>
                     <Button type="submit" variant="secondary" icon={Save} busy={busy} disabled={!isChanged || !isComplete}>
                         {t`Зберегти кольори`}

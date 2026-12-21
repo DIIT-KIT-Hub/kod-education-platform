@@ -13,19 +13,6 @@ function renderForm() {
 }
 
 /**
- * Chooses an option of the custom drop-down list.
- * @param page The rendered page.
- * @param name The list label.
- * @param option The option text.
- */
-async function choose(page: ReturnType<typeof renderForm>, name: string, option: string) {
-    const combobox = screen.getByRole("combobox", { name });
-    await page.user.click(combobox);
-    const listbox = document.getElementById(combobox.getAttribute("aria-controls") ?? "");
-    await page.user.click(within(listbox as HTMLElement).getByRole("option", { name: option }));
-}
-
-/**
  * The hidden file input of the attachment picker.
  * @returns The input.
  */
@@ -41,7 +28,7 @@ describe("NewTicketPage", () => {
         await page.user.click(screen.getByRole("radio", { name: "Доступ і права" }));
         await page.user.type(screen.getByRole("textbox", { name: /Тема/ }), "  Немає доступу до реєстру  ");
         await page.user.type(screen.getByRole("textbox", { name: /Опис/ }), "Після входу розділ «Документи» порожній.");
-        await choose(page, "Пріоритет", "Високий");
+        await page.user.click(screen.getByRole("radio", { name: "Високий" }));
         await page.user.upload(fileInput(), new File(["png"], "screen.png", { type: "image/png" }));
         expect(screen.getByText("screen.png")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Надіслати звернення" }));
@@ -61,7 +48,9 @@ describe("NewTicketPage", () => {
         renderForm();
 
         expect(screen.getByRole("radio", { name: "Помилка" })).toBeChecked();
-        expect(screen.getByRole("combobox", { name: "Пріоритет" })).toHaveTextContent("Звичайний");
+        const priorities = within(screen.getByRole("radiogroup", { name: "Пріоритет" }));
+        expect(priorities.getAllByRole("radio")).toHaveLength(4);
+        expect(priorities.getByRole("radio", { name: "Звичайний" })).toBeChecked();
     });
 
     it("asks for a subject and a longer description without sending anything", async () => {
@@ -78,7 +67,7 @@ describe("NewTicketPage", () => {
 
         // An empty description was never begun: it is not asked to be longer.
         await page.user.clear(screen.getByRole("textbox", { name: /Опис/ }));
-        expect(await screen.findByText("Опишіть, що сталося.")).toBeInTheDocument();
+        expect(await screen.findByText("Опишіть звернення.")).toBeInTheDocument();
         expect(screen.queryByText("Опишіть звернення докладніше.")).not.toBeInTheDocument();
     });
 
@@ -95,7 +84,7 @@ describe("NewTicketPage", () => {
         renderForm();
         fireEvent.change(fileInput(), { target: { files: [new File(["MZ"], "setup.exe", { type: "application/octet-stream" })] } });
 
-        expect(await screen.findByText("Файл «setup.exe» має недозволений тип.")).toBeInTheDocument();
+        expect(await screen.findByText("Файли такого типу не підтримуються: «setup.exe».")).toBeInTheDocument();
         expect(screen.queryByText("setup.exe")).not.toBeInTheDocument();
     });
 

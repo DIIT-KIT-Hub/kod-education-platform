@@ -13,7 +13,7 @@ export function Content() {
             <p>
                 Open <Ui>Structure</Ui> in the menu (on a phone — via the <Icon icon={Menu} /> menu). The page shows a tree:{" "}
                 <strong>organizations</strong> are at the top level, and below them are their units of any depth (departments, directorates,
-                divisions, sections, branches, etc.).
+                divisions, sectors, branches, etc.).
             </p>
             <Figure
                 src={structureImage}
@@ -31,9 +31,9 @@ export function Content() {
                 <li>Inactive (dissolved) units are not shown in the tree.</li>
             </ul>
             <p>
-                The names of the structure levels are not built into the system: the administrator defines them in the “
-                <Ref to="structure-types">Unit types</Ref>” catalog, so the structure speaks the language of your organization — a company,
-                an institution, a school or a medical facility, a nonprofit.
+                The administrator defines the names of the structure levels in the “<Ref to="structure-types">Unit types</Ref>” catalog, so
+                the structure speaks the language of your organization — a company, an institution, a school or a medical facility, a
+                nonprofit.
             </p>
             <p>
                 The unit determines on whose behalf documents are created and the scope of document visibility for managers (see “

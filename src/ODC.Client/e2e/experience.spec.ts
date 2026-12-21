@@ -47,7 +47,6 @@ test.describe("experience", () => {
         await page.goto("/documents");
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 
-        await page.getByRole("button", { name: "Особисте" }).first().click();
         await page.getByRole("link", { name: "Довідка", exact: true }).first().click();
         await expect(page).toHaveURL(/\/help$/);
         await expect(page.getByRole("heading", { name: "Довідка Кабінету організаційних документів" })).toBeVisible();
@@ -126,11 +125,14 @@ test.describe("experience", () => {
             await page.goto("/profile");
             await page.getByRole("button", { name: "Океан" }).click();
             await expect.poll(() => accentOf(page)).toBe("#0b5cad");
+            // The colours of a ready set are folded; a palette of one's own stays open (after the reload below).
+            await page.getByText("Власні кольори", { exact: true }).click();
             await page.getByLabel("Основний колір", { exact: true }).fill("#1f6b3a");
             await page.getByRole("button", { name: "Зберегти кольори" }).click();
-            await expect(page.getByText("Кольори збережено.")).toBeVisible();
+            await expect(page.getByText("Кольори збережено", { exact: true })).toBeVisible();
 
             await page.reload();
+            await expect(page.getByLabel("Основний колір", { exact: true })).toBeVisible();
             await expect(page.getByLabel("Основний колір", { exact: true })).toHaveValue("#1f6b3a");
             await expect(page.locator("body")).toHaveCSS("background-color", "rgb(234, 242, 251)");
 
@@ -148,7 +150,7 @@ test.describe("experience", () => {
 
             await page.getByRole("button", { name: "Стандартні" }).click();
             await page.getByRole("button", { name: "Зберегти кольори" }).click();
-            await expect(page.getByText("Кольори збережено.")).toBeVisible();
+            await expect(page.getByText("Кольори збережено", { exact: true })).toBeVisible();
             await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
         } finally {
             await callApi(page.request, "PUT", "/api/v1/profile/colors", { light: null, dark: null });

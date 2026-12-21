@@ -72,12 +72,12 @@ is the user's default organization). `shared/api/organization.ts` reads the code
 `api.GET("/api/v1/…")` stay as they are. Links the browser fetches itself (files, exports) go through `apiUrl(path)`.
 The auth context carries `organization` (the page's) and `organizations` (where the user may go: `Member`, `Guest`,
 `Platform`); `useOrganization()` / `useOrganizationNames()` in `shared/session`. `OrganizationSwitcher` (app
-layout: a bar at the top of every page of the shell) shows the current organization (name, short name, code, how the
-user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
+layout: a one-line bar at the top of every page of the shell) shows the current organization (name, short name, code, how
+the user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
 another database) and leads a platform administrator to `/admin/organizations` (`OrganizationsPage`: totals and the
 registry) and on to one organization (`OrganizationPage` at `/admin/organizations/:code`: figures, administrators, the
-registry, the database and files, its people with a search, its latest events). Both share the actions and the deletion
-dialog through `useOrganizationActions` (`features/admin/components/OrganizationActions`). The manual's screenshots
+registry, the database and files, its people with a search, its latest events), whose header alone has the actions
+(`useOrganizationActions` in `features/admin/components/OrganizationActions`: suspend, resume, passwords, delete). The manual's screenshots
 `organization-bar`, `admin-organizations` and `admin-organization` show them. Lists gathered from several organizations
 (notifications, the home page, chats, news of the whole cabinet) carry `organizationCode`: `linkTo` /
 `OrganizationLink` open an item of another organization with a full load there, and calls about such an item pass
@@ -143,10 +143,16 @@ there is none, `GET login/pending` (password already set → the authenticator s
   the press also started there.
 - Global UI services are module stores read with `useSyncExternalStore`: `toast(text, { tone })` (`success` by
   default, `error`, `warning`, `info`; a top-layer popover, so it shows above modal dialogs), `await confirm({...})`,
-  `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled).
+  `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled). `confirmText` is
+  required: the button repeats the verb of the question, there is no «Підтвердити». A `danger` question gives the focus to
+  «Скасувати», another one to its action (`data-initial-focus`, which every `Dialog` reads: React's `autoFocus` comes too
+  early for `showModal`). An action that is easy to take back asks nothing: it runs with a busy button and a toast.
 - **Dialogs** ask one short question: `title` is the question alone ("Скинути пароль?"), the explanation goes to
   `text` of `confirm` / `description` of `Dialog` (muted, smaller). A form inside a dialog ends with `DialogActions`
   (cancel first, the action last, right-aligned, full width on phones) so its submit button stays in the form.
+- **Unsaved work**: an editor calls `useUnsavedChanges(isDirty)` (`shared/lib/unsavedChanges.ts`: the router's blocker and
+  `beforeunload`); `isDirty` is asked at the moment of leaving, so a form that saves and then navigates marks itself saved
+  (a ref) first.
 - Loading data shows skeletons shaped like the content (`shared/ui/Skeleton`: `SkeletonTable`, `SkeletonList`,
   `SkeletonCards`, `SkeletonPage`, `SkeletonMessages`, `SkeletonText`, primitives `Skeleton` in a `SkeletonGroup`), not
   a spinner; `Spinner` stays only for a running action (a message being sent).
@@ -169,12 +175,34 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 10, 20, 50 and 100 rows
   and starts at 10: read the size with `pageSizeOf(params)`, and page a list loaded whole on the client the same way.) `DatePicker` (`shared/ui`) takes and returns
   `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
+- **Documents**: sending, archiving and restoring run at once (busy button, toast); withdrawing and deleting ask. The
+  signing window stays open with the wizard's result until «Готово». The home page's figures count every organization of
+  the person (`dashboardQuery` in `shared/api/dashboard.ts`, `organizations` says what each adds), so a card leads to this
+  organization when it holds some of what is counted, else to the first one that does; the tab «Очікують мого підпису»
+  names the others. The route's order and its numbers show only where they mean something (two signers or more, a
+  sequential route).
+- **Chats on touch screens** (`(hover: none)`): a tap on a message or its three dots opens its actions (one message at a
+  time, the id in `MessageList`), Enter starts a new line. An unsent text is kept per person, organization and chat in the
+  memory of the page only (`shared/lib/messageDrafts.ts`, forgotten by `forgetSignedOut`), never in the browser's storage.
+  `/chats?with=<userId>` opens the one-to-one chat with a person («Написати» in a unit's staff).
+- **A refused code** (authenticator, activation) empties its field and gives it the focus (`features/auth/lib/refusedCode.ts`);
+  nothing is sent again by itself.
+- **The discussion of a news** draws six levels in place, two on a phone; a deeper branch, or the one that holds the
+  comment of a `#comment-…` link, opens on its own.
+- **Administration**: `shared/session/adminSections.ts` lists the sections of the hub and who sees them; a person with a
+  single section is led straight to it, and `useAdminCrumbs` leaves «Адміністрування» out of their breadcrumbs. Lists have
+  no row actions: the name is the link. «Скинути фільтри» (`ResetFilters`) stands in the toolbar while a filter is set
+  and in an empty list. The import offers «Імпортувати» only after a check without errors. The requests of all users
+  start with the open ones (tabs «Відкриті», «Призначені мені», «Усі»).
+- **The news editor** has two verbs, «Опублікувати» and «Зберегти чернетку» («Зняти з публікації» for a published one), no
+  check box; the audience starts with the organization of the page.
 - Admin users: accounts are created without a password (the user gets an invitation); "Скинути пароль" sends the user
   back through the activation; "Надіслати запрошення ще раз" for active accounts awaiting activation; status filter
   `AwaitingActivation`. No password is ever shown in the UI.
 - **Main menu** (`app/layout/navigation.ts`): `home` + sections (`NavigationGroup`) rendered by `NavGroups` as an
-  accordion — the section of the current page is open until the user opens another (the choice is kept per pathname,
-  no effects); a one-item section renders as a plain link; folded sections are `inert`. The tab bar of phones takes `navigation.items` with `tabBar`.
+  accordion — the section of the current page (on the home page the first one) is open until the user opens another (the
+  choice is kept per pathname, no effects); a one-item section renders as a plain link (the manual); the profile has no entry:
+  the user's card (`UserMenu`) leads there, and only the tab bar of phones names it; folded sections are `inert`. The tab bar of phones takes `navigation.items` with `tabBar`.
 - **The desktop sidebar and its icon rail are one layout** (`AppShell.module.css`; `toggleSidebar` only switches
   `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
   nothing at the end. Everything moves by CSS transitions of one token (`--_sidebar-move`): the width of the contained
@@ -193,7 +221,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   server (permission titles, role and unit type names).
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
   through a table in `client.ts`), `SigningWizard` (document or local files; for a document the signing session gives the format, packaging and
-  level the author chose for the route, so there is no parameters step), `KeyPanel`, format rules in `formats.ts`
+  level the author chose for the route, so its signing is ONE step: the file's check and the signing turn, the key form,
+  «Параметри підпису» folded, «Підписати», enabled only with both the checked file and the turn; local files keep three steps,
+  with the format in sight and the rest under «Додаткові параметри»), `KeyPanel` (file, password and the folded «Надавач і
+  сертифікати», which opens after a failed reading), format rules in `formats.ts`
   (`routeFormats(pdf, kept)`: the formats a route may take — the cumulative CAdES, PAdES (a PDF only) and ASiC-E, plus
   the XAdES or ASiC-S an earlier version set for the route; `levels`, `asLevel(format, value)`, `levelName`,
   `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf(format)`, `effectivePackaging(format, packaging)`,
@@ -233,10 +264,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `trustList.ts` (`readTrustList`) checks each file against the SHA-256 the server sends as its entity tag
   (`TrustList.ETag`; a weak `W/` tag of a compressing proxy is read too) before the worker hands it
   to the library, and refuses a file without one or with other bytes (review R6-V02). The signing session answers 403 `tax_number_required` for an account without a
-  taxpayer number; the wizard shows it in its first step and reads no key. Before a signature the server keeps (a
+  taxpayer number; the wizard shows it before the key form and reads no key. Before a signature the server keeps (a
   document's, a copy of files) the wizard binds the number (`taxNumberConfirmation.ts`, review R2-V01):
   `POST /api/v1/signing/tax-number/challenge`; unless `confirmed`, the wizard shows the statement whole in
-  `TaxNumberStatement` (a dialog: the text in a `pre`, «Я прочитав(-ла) заяву і підписую саме її», «Підписати заяву»
+  `TaxNumberStatement` (a dialog: the text in a `pre`, «Заяву прочитано, підписую саме її», «Підписати заяву»
   disabled until ticked; reviews R2-W02, R3-W06, R6-W01) — `statementText` decodes `data` as strict UTF-8 and refuses
   text that does not encode back to the very bytes (`TaxNumberStatementUnreadable`) —, and only after the person agreed
   the read key signs those bytes as an enveloped CAdES-BES (`odc-tax-number-confirmation.txt`) and `POST …/confirmation`
@@ -257,8 +288,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   loaded only on click). Their tests: `certificates.test.ts`, `signatureRows.test.ts`, `SignatureReport.test.tsx`,
   `pdfWriter.test.ts` and `trueType.test.ts`, which also writes small TrueType fonts (`src/test/trueTypeFont.ts`:
   character maps of formats 4 and 12, optional tables, names of every platform, broken tables). The wizard verifies what it signed
-  (after the key was released) and shows the report under its result; `VerifyPanel` shows it for checked files.
-  Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
+  (after the key was released) and shows the report under its result; `VerifyPanel` shows it for checked files (it checks
+  by itself once a file is chosen, only the latest run's answer counts).
+  Keep the order: key read only on the last step, released after signing / a refused upload / going back / closing /
+  leaving; a signing that failed before a signature existed keeps it for another try. The private
   key and its password never leave the worker.
   **The taxpayer number is shown from the start**: `TaxNumberStatus` (above the steps of `SigningWizard` in every mode:
   files, a document) says «Підтверджено», «Не підтверджено» or «Не вказано» and what to do about it; `TaxNumberBadge` is
@@ -267,7 +300,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   «Мої підписані файли». `SignatureReport` keeps many signatures short: a numbered line of the signers (name, time, a
   mark when a row warns) beside a slider of their cards (`SignatureReport.module.css`; one signature is its card alone).
   `/signing` (`features/signing`): `SignedFiles` is a `DataGrid` of 10 rows (its page in the view parameter of its own,
-  `pageParam`), `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
+  `pageParam`; nothing while nothing is kept), folded under them `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
   levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file
   key makes an advanced signature (УЕП) based on a qualified certificate, never «кваліфікований» (КЕП), and no format is
   "required".
@@ -307,7 +340,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
 
 ## Design system
 
-- **The person's own colours** (`ColorsCard` in the profile, kept in the profile: `PUT /api/v1/profile/colors`, read as
+- **The person's own colours** (`ColorsCard` in the profile: ready sets, the four fields folded under «Власні кольори» unless
+  the palette matches no set; kept in the profile: `PUT /api/v1/profile/colors`, read as
   `user.colors` of the auth context): four colours per theme (accent, page, cards, text; null = the cabinet's own).
   `shared/lib/palette.ts` derives every `--ds-color-*` token from them (`tokensOf`) with the contrast below and says what
   is wrong with a palette (`paletteProblems`: a code that is no colour blocks the save, a poor contrast only warns — the
@@ -321,14 +355,17 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for the tab bar and counters), layers from
   `--ds-z-*`, text on a danger fill from `--ds-color-on-danger`. Small controls (`--ds-control-height-sm`) grow to 44 px on
   touch screens below 1024 px; nothing clickable is smaller than 24 px (WCAG 2.2).
-- `SearchInput` reports a typed text after a pause, but never while a navigation is under way (`useNavigation`): a late
-  search would cancel it and bring the person back to the list. It therefore needs a data router in tests (`renderPage`).
+- `SearchInput` reports a typed text after a pause, but never while a navigation is under way (`useNavigation`), and waits
+  anew after every click: a late search would cancel the opening of a chosen row and bring the person back to the list. It therefore needs a data router in tests (`renderPage`).
 - A date in a table cell is `formatDay` (25.10.2026), the moment in its tooltip where the time matters; `formatDate`
   (25 жовтня 2026) is for texts and cards.
 - `DataGrid` decides between a table and cards by its own room (the container `data-grid`), and its rules reach only its own
   rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
 - `DataGrid`: `end` right-aligns a column of numbers; on phones rows become cards, and a «Сортувати» drop-down replaces the
-  sortable headings. `pageParam` names the page's view parameter when a page has two grids.
+  sortable headings. `pageParam` names the page's view parameter when a page has two grids. The title of a row
+  (`GridPrimary`) is its underlined link, and on phones the whole card is its target, so a grid has no column «Відкрити».
+  `emptyAction` is the way on from an empty list («Скинути фільтри», the first item). `Pagination` shows nothing while
+  everything fits on the smallest page.
 - Words: «підписант», «кабінет» (not «система»), «електронна пошта», «застосунок-автентифікатор», «Довірчий список»,
   «надіслати на підпис», «Статус»; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
   "Could not …". A button names its action, an event of the audit log what happened («Роль змінено»).
@@ -337,6 +374,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
   leaves. A name that may hold its own «…» goes into a quoted text through `insideQuotes` (`shared/lib/quotes.ts`).
 - An address of something that does not exist or is out of reach shows an `EmptyState` with the way back
   (`loadErrors: "refusal-is-content"` + `isRefusal`), never an empty page with a toast.
+- Buttons: one `primary` per screen. `danger` is filled and stands only in the dialog that asks; a destructive button on a
+  page is `dangerQuiet` (its outline). `PageHeader` puts its primary button first where the buttons wrap on phones and
+  makes a long title (over 48 characters) smaller.
 - `Field` shows the error right under the control, above the hint.
 - Buttons and button-like controls have the "ink" hover (only under `@media (hover: hover)`: a tapped one would keep it): a `::before` fill of the theme's contrast colour fades in
   (opacity, `--ds-hover-duration`/`--ds-hover-ease`; compose `ink` from `shared/styles/ink.module.css`). Hover shadows
@@ -355,7 +395,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `--ds-container` is 85rem, 96rem from 1600 px. Wide layouts (`@media (min-width: 1600px)`, Material 3
   "extra-large") add columns or widen side panels (news grid 16rem cards, chat list 20–26rem) instead of only growing.
   Do not use CSS `zoom`, `transform: scale` or `vw`-only font sizes; check new layouts at 1366, 1920 and 2560 px.
-- **Folding panels**: `Disclosure` (`shared/ui`: title, optional hint, icon, count) — a sheet that unfolds under a
+- **Folding panels**: `Disclosure` (`shared/ui`: title, optional hint, icon, count; `open` unfolds it when it becomes true,
+  e.g. for an error inside) — a sheet that unfolds under a
   perforated line, its knob turning from plus to minus — never a bare `<details>`. It is the native element (keyboard,
   the browser's search in the page) with CSS motion only; another folding shape composes the same motion from
   `shared/styles/unfold.module.css` (the branches of `UnitTree`). Its tones are mixed from its own ink, so it stands on
@@ -364,7 +405,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   is brought to the top with `revealTop(element)` or `useReveal(value)` (`shared/lib/reveal.ts`), which move nothing when
   it is already in sight; never a bare `scrollIntoView` for that. `Wizard`, `SigningResult`, `PhotoPicker` and
   `Pagination` (the start of its own list: the element that holds it) do it themselves.
-- Steppers: `Wizard` (`shared/ui`) for forms the user moves through freely (Back / Next); `StepProgress` for flows the
+- Steppers: `Wizard` (`shared/ui`) for forms the user moves through freely (Back / Next; with a single step it is a plain form
+  without a stepper); `StepProgress` for flows the
   server drives one step at a time (activation). Both share the same look.
 - **Sign-in pages fit the screen** (every step from 1366 × 650 and 375 × 667 up, checked by measuring): `AuthLayout`
   sets the vertical rhythm from the screen height within rem bounds (`--auth-space` between blocks, `--auth-space-sm`

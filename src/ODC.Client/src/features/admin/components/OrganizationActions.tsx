@@ -6,7 +6,7 @@ import { describeError } from "@/shared/api/problem";
 import type { OrganizationState } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
-import { Button, type ButtonSize, type ButtonVariant } from "@/shared/ui/Button";
+import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
@@ -15,7 +15,7 @@ import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys } from "@/features/admin/api/adminApi";
 
 /**
- * What the actions need to know of an organization (a row of the registry or its details).
+ * What the actions need to know of an organization.
  */
 export interface OrganizationTarget {
     /** The identifier. */
@@ -90,7 +90,7 @@ export function useOrganizationActions(onDeleted?: () => Promise<void> | void): 
     return {
         busy,
         suspend: async (organization) => {
-            const text = t`Організація перестане відповідати на запити, а люди, які працюють лише в ній, втратять доступ до кабінету. Дані збережуться.`;
+            const text = t`Організацію не можна буде відкрити, а люди, які працюють лише в ній, втратять доступ до кабінету. Дані збережуться.`;
             if (
                 await confirm({
                     title: t`Призупинити «${insideQuotes(organization.name)}»?`,
@@ -101,23 +101,27 @@ export function useOrganizationActions(onDeleted?: () => Promise<void> | void): 
             ) {
                 await run(organization.id, async () => {
                     await adminApi.suspendOrganization(organization.id);
-                    return t`Організацію «${insideQuotes(organization.name)}» призупинено.`;
+                    return t`Організацію «${insideQuotes(organization.name)}» призупинено`;
                 });
             }
         },
         resume: (organization) =>
             run(organization.id, async () => {
                 await adminApi.resumeOrganization(organization.id);
-                return t`Організація «${insideQuotes(organization.name)}» знову працює.`;
+                return t`Організація «${insideQuotes(organization.name)}» знову працює`;
             }),
         rotate: async (organization) => {
             const question = t`Змінити паролі бази «${insideQuotes(organization.name)}»?`;
             if (
-                await confirm({ title: question, text: t`Застосунок одразу почне користуватися новими.`, confirmText: t`Змінити паролі` })
+                await confirm({
+                    title: question,
+                    text: t`Кабінет одразу почне користуватися новими паролями.`,
+                    confirmText: t`Змінити паролі`,
+                })
             ) {
                 await run(organization.id, async () => {
                     await adminApi.rotateOrganizationPasswords(organization.id);
-                    return t`Паролі бази «${insideQuotes(organization.name)}» змінено.`;
+                    return t`Паролі бази «${insideQuotes(organization.name)}» змінено`;
                 });
             }
         },
@@ -144,35 +148,30 @@ export interface OrganizationActionButtonsProps {
     readonly organization: OrganizationTarget;
     /** The actions. */
     readonly actions: OrganizationActions;
-    /** The look of the buttons (ghost in a table row, secondary in a page header). */
-    readonly variant?: ButtonVariant;
-    /** The size of the buttons. */
-    readonly size?: ButtonSize;
 }
 
 /**
- * The buttons of the actions that fit the state of an organization.
+ * The buttons of the actions that fit the state of an organization, for the header of its page.
  * @param props The props.
  * @returns The buttons.
  */
-export function OrganizationActionButtons({ organization, actions, variant = "ghost", size = "sm" }: OrganizationActionButtonsProps) {
+export function OrganizationActionButtons({ organization, actions }: OrganizationActionButtonsProps) {
     const { t } = useLingui();
     const busy = actions.busy === organization.id;
     return (
         <>
             {organization.state === "Active" && (
-                <Button variant={variant} size={size} icon={Pause} busy={busy} onClick={() => void actions.suspend(organization)}>
+                <Button variant="secondary" icon={Pause} busy={busy} onClick={() => void actions.suspend(organization)}>
                     {t`Призупинити`}
                 </Button>
             )}
             {organization.state === "Suspended" && (
                 <>
-                    <Button variant={variant} size={size} icon={Play} busy={busy} onClick={() => void actions.resume(organization)}>
+                    <Button variant="secondary" icon={Play} busy={busy} onClick={() => void actions.resume(organization)}>
                         {t`Відновити`}
                     </Button>
                     <Button
-                        variant={variant}
-                        size={size}
+                        variant="dangerQuiet"
                         icon={Trash2}
                         disabled={actions.busy !== null}
                         onClick={() => actions.remove(organization)}
@@ -183,8 +182,7 @@ export function OrganizationActionButtons({ organization, actions, variant = "gh
             )}
             {organization.ownRoles && organization.state !== "Deleting" && (
                 <Button
-                    variant={variant}
-                    size={size}
+                    variant="secondary"
                     icon={KeyRound}
                     disabled={actions.busy !== null}
                     onClick={() => void actions.rotate(organization)}
@@ -240,7 +238,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
         setBusy(true);
         try {
             await adminApi.deleteOrganization(organization.id, code.trim());
-            toast(t`Організацію «${insideQuotes(organization.name)}» видалено.`);
+            toast(t`Організацію «${insideQuotes(organization.name)}» видалено`);
             setCode("");
             await onDeleted();
         } catch (failure) {
@@ -260,7 +258,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void submit(event)}>
                 <p className={[layout.textSm, layout.muted].join(" ")}>
-                    {t`Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а також членства людей у ній. Повернути їх можна лише з резервної копії оператора.`}
+                    {t`Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а люди втратять доступ до неї. Повернути все це можна лише з резервної копії оператора.`}
                 </p>
                 <Field label={t`Введіть код організації (${organization?.code ?? ""})`}>
                     {(ids) => <TextInput {...ids} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" />}

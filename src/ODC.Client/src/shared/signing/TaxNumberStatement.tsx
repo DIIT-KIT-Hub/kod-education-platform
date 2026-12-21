@@ -64,7 +64,7 @@ export function TaxNumberStatement({ text, onAnswer }: TaxNumberStatementProps) 
                     {text}
                 </pre>
                 <Checkbox checked={read} onChange={(event) => setRead(event.target.checked)}>
-                    {t`Я прочитав(-ла) заяву і підписую саме її`}
+                    {t`Заяву прочитано, підписую саме її`}
                 </Checkbox>
             </div>
         </Dialog>

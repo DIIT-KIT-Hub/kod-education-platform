@@ -15,7 +15,7 @@ import { Card } from "@/shared/ui/Card";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Select } from "@/shared/ui/Select";
+import { Segmented } from "@/shared/ui/Segmented";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
@@ -35,7 +35,8 @@ const categoryIcons: Record<TicketCategory, LucideIcon> = {
 };
 
 /**
- * A new request: what it is about, how urgent, the subject, the description and files.
+ * A new request in one column, in the order it is thought of: what it is about, the subject, the description, the files
+ * and how urgent it is.
  * @returns The page.
  */
 export function NewTicketPage() {
@@ -55,7 +56,7 @@ export function NewTicketPage() {
         description: z
             .string()
             .trim()
-            .min(1, t`Опишіть, що сталося.`)
+            .min(1, t`Опишіть звернення.`)
             .min(10, t`Опишіть звернення докладніше.`)
             .max(10_000, t`Опис задовгий.`),
     });
@@ -84,96 +85,85 @@ export function NewTicketPage() {
         <>
             <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }, { text: t`Нове звернення` }]} />
 
-            <form className={layout.split} noValidate onSubmit={handleSubmit(submit)}>
-                <div className={layout.stackLg}>
-                    <Card title={t`Що сталося?`}>
-                        <Controller
-                            control={control}
-                            name="category"
-                            render={({ field }) => (
-                                <div className={styles.categories} role="radiogroup" aria-label={t`Категорія`}>
-                                    {(Object.keys(ticketCategoryNames) as TicketCategory[]).map((category) => (
-                                        <label key={category} className={styles.category}>
-                                            <input
-                                                type="radio"
-                                                name={field.name}
-                                                value={category}
-                                                checked={field.value === category}
-                                                onChange={() => field.onChange(category)}
-                                            />
-                                            <Icon icon={categoryIcons[category]} />
-                                            <span>{t(ticketCategoryNames[category])}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            )}
-                        />
-                    </Card>
-                    <Card>
-                        <div className={styles.formGrid}>
-                            <Field
-                                label={t({ message: "Тема", context: "ticket" })}
-                                required
-                                error={formState.errors.subject?.message}
-                                className={styles.full}
-                            >
-                                {(ids) => (
-                                    <TextInput
-                                        {...ids}
-                                        {...register("subject")}
-                                        maxLength={200}
-                                        placeholder={t`Наприклад: не завантажується файл документа`}
-                                    />
-                                )}
-                            </Field>
-                            <Field
-                                label={t`Опис`}
-                                required
-                                hint={t`Що Ви робили, що очікували побачити і що сталося натомість. Для помилки — кроки, щоб її повторити.`}
-                                error={formState.errors.description?.message}
-                                className={styles.full}
-                            >
-                                {(ids) => <Textarea {...ids} {...register("description")} rows={8} maxLength={10_000} />}
-                            </Field>
-                            <div className={styles.full}>
-                                <span className={styles.label}>{t`Вкладення`}</span>
-                                <FilePicker files={files} onChange={setFiles} disabled={formState.isSubmitting} />
+            <form className={styles.form} noValidate onSubmit={handleSubmit(submit)}>
+                <Card title={t`Про що звернення?`}>
+                    <Controller
+                        control={control}
+                        name="category"
+                        render={({ field }) => (
+                            <div className={styles.categories} role="radiogroup" aria-label={t`Категорія`}>
+                                {(Object.keys(ticketCategoryNames) as TicketCategory[]).map((category) => (
+                                    <label key={category} className={styles.category}>
+                                        <input
+                                            type="radio"
+                                            name={field.name}
+                                            value={category}
+                                            checked={field.value === category}
+                                            onChange={() => field.onChange(category)}
+                                        />
+                                        <Icon icon={categoryIcons[category]} />
+                                        <span>{t(ticketCategoryNames[category])}</span>
+                                    </label>
+                                ))}
                             </div>
+                        )}
+                    />
+                </Card>
+                <Card>
+                    <div className={layout.stackLg}>
+                        <Field label={t({ message: "Тема", context: "ticket" })} required error={formState.errors.subject?.message}>
+                            {(ids) => (
+                                <TextInput
+                                    {...ids}
+                                    {...register("subject")}
+                                    maxLength={200}
+                                    placeholder={t`Наприклад: не завантажується файл документа`}
+                                />
+                            )}
+                        </Field>
+                        <Field
+                            label={t`Опис`}
+                            required
+                            hint={t`Що Ви робили, що очікували побачити і що сталося натомість. Для помилки — кроки, щоб її повторити.`}
+                            error={formState.errors.description?.message}
+                        >
+                            {(ids) => <Textarea {...ids} {...register("description")} rows={8} maxLength={10_000} />}
+                        </Field>
+                        <div>
+                            <span className={styles.label}>{t`Вкладення`}</span>
+                            <FilePicker files={files} onChange={setFiles} disabled={formState.isSubmitting} />
                         </div>
-                    </Card>
-                </div>
-
-                <div className={layout.stackLg}>
-                    <Card>
-                        <div className={layout.stack}>
-                            <Field label={t`Пріоритет`}>
-                                {(ids) => (
-                                    <Controller
-                                        control={control}
-                                        name="priority"
-                                        render={({ field }) => (
-                                            <Select
-                                                {...ids}
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                                options={(Object.keys(ticketPriorityNames) as TicketPriority[]).map((priority) => ({
-                                                    value: priority,
-                                                    label: t(ticketPriorityNames[priority]),
-                                                }))}
-                                            />
-                                        )}
+                        <div>
+                            {/* The group names itself for a screen reader. */}
+                            <span className={styles.label} aria-hidden="true">
+                                {t`Пріоритет`}
+                            </span>
+                            <Controller
+                                control={control}
+                                name="priority"
+                                render={({ field }) => (
+                                    <Segmented
+                                        label={t`Пріоритет`}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        options={(Object.keys(ticketPriorityNames) as TicketPriority[]).map((priority) => ({
+                                            value: priority,
+                                            label: t(ticketPriorityNames[priority]),
+                                        }))}
                                     />
                                 )}
-                            </Field>
-                            <Button type="submit" block icon={Send} busy={formState.isSubmitting}>
+                            />
+                        </div>
+                        <div className={styles.submit}>
+                            <Button type="submit" icon={Send} busy={formState.isSubmitting}>
                                 {t`Надіслати звернення`}
                             </Button>
                             <span className={[layout.textSm, layout.muted].join(" ")}>
                                 {t`Звернення побачить служба підтримки кабінету. Про відповідь Ви дізнаєтеся зі сповіщення.`}
                             </span>
                         </div>
-                    </Card>
-                </div>
+                    </div>
+                </Card>
             </form>
         </>
     );

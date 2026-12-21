@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { i18n } from "@/shared/i18n/i18n";
 import { emitLive, reconnectLive } from "@/shared/realtime/fakeLive";
@@ -183,12 +183,24 @@ describe("NotificationsPage", () => {
         const { user } = renderList([makeNotification()], 0);
 
         await screen.findByText("Документ очікує Вашого підпису");
-        await waitFor(() => expect(screen.getByRole("button", { name: "Видалити прочитані" })).toBeEnabled());
-        await user.click(screen.getByRole("button", { name: "Видалити прочитані" }));
+        await user.click(await screen.findByRole("button", { name: "Видалити прочитані" }));
         const dialog = (await screen.findByRole("heading", { name: "Видалити прочитані сповіщення?" })).closest("dialog") as HTMLElement;
         await user.click(within(dialog).getByRole("button", { name: "Видалити" }));
 
         await waitFor(() => expect(removed).toHaveLength(1));
+    });
+
+    it("offers to delete the read ones only when there are some", async () => {
+        const { queryClient } = renderList([makeNotification()], 1);
+
+        await screen.findByText("Наказ № 12");
+        await waitFor(() => expect(queryClient.getQueryData(notificationKeys.unread)).toBe(1));
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Видалити прочитані" })).not.toBeInTheDocument());
+
+        act(() => {
+            queryClient.setQueryData(notificationKeys.unread, 0);
+        });
+        expect(await screen.findByRole("button", { name: "Видалити прочитані" })).toBeInTheDocument();
     });
 
     it("reports a failed change", async () => {
@@ -206,13 +218,16 @@ describe("NotificationsPage", () => {
         const { calls, user } = renderList([], 3);
 
         expect(await screen.findByText("Сповіщень немає")).toBeInTheDocument();
-        const filter = screen.getByRole("combobox", { name: "Показати" });
-        await user.click(filter);
-        const listbox = document.getElementById(filter.getAttribute("aria-controls") ?? "") as HTMLElement;
-        await user.click(within(listbox).getByRole("option", { name: "Непрочитані (3)" }));
+        const tabs = within(screen.getByRole("navigation", { name: "Які сповіщення показати" }));
+        expect(tabs.getByRole("link", { name: "Усі" })).toHaveAttribute("aria-current", "page");
+        await user.click(await tabs.findByRole("link", { name: "Непрочитані (3)" }));
 
         await waitFor(() => expect(lastQuery(calls).UnreadOnly).toBe("true"));
         expect(await screen.findByText("Непрочитаних сповіщень немає")).toBeInTheDocument();
+        expect(tabs.getByRole("link", { name: "Непрочитані (3)" })).toHaveAttribute("aria-current", "page");
+
+        await user.click(tabs.getByRole("link", { name: "Усі" }));
+        expect(await screen.findByText("Сповіщень немає")).toBeInTheDocument();
     });
 
     it("shows the server's message when the list fails", async () => {

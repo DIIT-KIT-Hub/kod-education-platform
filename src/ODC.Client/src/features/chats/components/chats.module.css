@@ -165,6 +165,14 @@
     font-weight: 750;
 }
 
+/* A search without a match: the text and the way to a new chat. */
+.nothing {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--ds-space-3);
+}
+
 /* Chat pictures */
 
 .groupAvatar {
@@ -693,6 +701,36 @@ a.file:hover {
     cursor: pointer;
 }
 
+/* The three dots beside a message on a touch screen, where nothing hovers; 44 px for a finger. The empty edge of the
+   circle reaches into the gap beside the message and into the padding of the list, so the text keeps its width. */
+.more {
+    display: none;
+    flex: none;
+    place-items: center;
+    align-self: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-inline: calc(-1 * var(--ds-space-2)) calc(-1 * var(--ds-space-3));
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ds-color-text-muted);
+    cursor: pointer;
+}
+
+.message[data-mine] .more {
+    margin-inline: calc(-1 * var(--ds-space-3)) calc(-1 * var(--ds-space-2));
+}
+
+.more[aria-expanded="true"] {
+    color: var(--ds-color-text);
+}
+
+.more:focus-visible {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: -4px;
+}
+
 /* Actions on hover */
 
 .actions {
@@ -709,12 +747,6 @@ a.file:hover {
     opacity: 1;
 }
 
-@media (hover: none) {
-    .actions {
-        opacity: 1;
-    }
-}
-
 .action {
     display: grid;
     place-items: center;
@@ -727,10 +759,16 @@ a.file:hover {
     cursor: pointer;
 }
 
-.action:hover,
 .action[aria-expanded="true"] {
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text);
+}
+
+@media (hover: hover) {
+    .action:hover {
+        background: var(--ds-color-surface-3);
+        color: var(--ds-color-text);
+    }
 }
 
 .action:focus-visible {
@@ -773,10 +811,16 @@ a.file:hover {
     transition: transform var(--ds-duration-fast);
 }
 
-.pickerItem:hover,
 .pickerItem:focus-visible {
     background: var(--ds-color-surface-3);
     transform: scale(1.15);
+}
+
+@media (hover: hover) {
+    .pickerItem:hover {
+        background: var(--ds-color-surface-3);
+        transform: scale(1.15);
+    }
 }
 
 /* Typing and the editor */
@@ -1120,6 +1164,8 @@ a.file:hover {
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--ds-space-3);
+    padding-top: var(--ds-space-4);
+    border-top: 1px solid var(--ds-color-border);
 }
 
 .grow {
@@ -1166,21 +1212,17 @@ a.file:hover {
     gap: var(--ds-space-3);
 }
 
-/* Clearing the history and deleting the chat, under the people of a group. */
+/* Leaving, clearing the history and deleting the chat, at the end of a group. */
 .chatActions {
     composes: dialogActions;
     padding-top: var(--ds-space-4);
     border-top: 1px solid var(--ds-color-border);
 }
 
-/* Phones: the message takes the width of the conversation and its actions stand under it, not beside it. */
-@media (max-width: 767.98px) {
+/* Phones and touch screens of any width: the actions stand under the message, not beside it. */
+@media (max-width: 767.98px), (hover: none) {
     .message {
         flex-wrap: wrap;
-        padding-right: 0;
-    }
-    .message[data-mine] {
-        padding-left: 0;
     }
     .messageBody {
         max-width: calc(100% - 2.5rem);
@@ -1198,5 +1240,101 @@ a.file:hover {
     }
     .message:not([data-mine]) .picker {
         left: 2.5rem;
+    }
+}
+
+/* Phones: the message takes the width of the conversation, the name of the chat that of the header, the text that of the
+   editor. */
+@media (max-width: 767.98px) {
+    .message {
+        padding-right: 0;
+    }
+    .message[data-mine] {
+        padding-left: 0;
+    }
+
+    .conversationHeader {
+        gap: var(--ds-space-2);
+        padding: var(--ds-space-2);
+    }
+    .conversationTitle h1 {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        font-size: var(--ds-fs-md);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .conversationHeader .about {
+        flex: none;
+        padding-inline: var(--ds-space-3);
+    }
+    .aboutLabel {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .editorRow {
+        flex-wrap: wrap;
+    }
+    .editor {
+        flex: 1 0 100%;
+    }
+    .composerActions {
+        flex: 1;
+        justify-content: flex-end;
+    }
+}
+
+/* Touch screens: a message shows its actions only while it is open (a tap on it or on its three dots), as a row in the
+   flow of the message. The row is part of the list item the virtual list measures and has no margin, so opening it is a
+   change of height like any other. Not on focus: a second tap must be able to close them. */
+@media (hover: none) {
+    .more {
+        display: grid;
+    }
+    .messageBody {
+        max-width: calc(100% - 4.75rem);
+    }
+    .message[data-mine] .messageBody {
+        max-width: calc(100% - 2.25rem);
+    }
+
+    .actions {
+        display: none;
+    }
+    .message[data-active] .actions {
+        display: flex;
+        opacity: 1;
+    }
+    .message[data-compact][data-active] .meta {
+        display: flex;
+    }
+
+    .action,
+    .tool {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .removeFile,
+    .chipRemove {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .message:not([data-mine]) .picker {
+        left: 0;
+    }
+    .picker {
+        grid-template-columns: repeat(5, 2.75rem);
+    }
+    .pickerItem {
+        width: 2.75rem;
+        height: 2.75rem;
     }
 }

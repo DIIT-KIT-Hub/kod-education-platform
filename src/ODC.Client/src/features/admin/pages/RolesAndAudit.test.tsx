@@ -9,6 +9,7 @@ import {
     clearToastsAfterEach,
     findToast,
     ids,
+    leaveFor,
     makeAuditEntry,
     makeCatalog,
     makeRoleDetails,
@@ -74,6 +75,50 @@ describe("AuditPage", () => {
 
         await page.user.type(screen.getByRole("searchbox"), "10.0.0.7{Enter}");
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "10.0.0.7", Action: "documents." }));
+    });
+
+    it("clears the category, the dates and the search of a log where nothing was found", async () => {
+        const calls = mockApi("get", "/api/v1/audit-entries", ({ query }) =>
+            Response.json(makePage(query.get("From") ? [] : [makeAuditEntry()])),
+        );
+        const page = renderPage(<AuditPage />, {
+            path: "/admin/audit",
+            state: { view: "search=ivan&from=2026-11-01&category=documents.&sortBy=occurred" },
+        });
+
+        const empty = (await screen.findByText("Подій не знайдено")).parentElement as HTMLElement;
+        await page.user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(lastQuery(calls).From).toBeUndefined());
+        await waitFor(() => expect(screen.queryByText("Подій не знайдено")).not.toBeInTheDocument());
+        expect(lastQuery(calls)).toMatchObject({ SortBy: "occurred", Page: "1" });
+        expect(lastQuery(calls).Search).toBeUndefined();
+        expect(lastQuery(calls).Action).toBeUndefined();
+    });
+
+    it("names what a change without a name of its own touched, not the command of the server", async () => {
+        const change = { key: "k", state: "Modified", before: null, after: null, changed: null, person: null } as const;
+        mockApi(
+            "get",
+            "/api/v1/audit-entries",
+            makePage([
+                makeAuditEntry({
+                    action: "data.changed",
+                    details: "SaveSomething",
+                    changes: [
+                        { ...change, entity: "UnitType" },
+                        { ...change, entity: "UnitType", key: "k-2" },
+                        { ...change, entity: "constructor" },
+                        { ...change, entity: "…", state: "Truncated" },
+                    ],
+                }),
+            ]),
+        );
+        renderPage(<AuditPage />, { path: "/admin/audit" });
+
+        expect(await screen.findByText("Тип підрозділу, constructor")).toBeInTheDocument();
+        // The command stands only in the dialog with the changes, for whoever looks into them.
+        expect(screen.getByText(/SaveSomething/).closest("dialog")).not.toBeNull();
     });
 
     it("ignores an unknown category kept in the view", async () => {
@@ -253,18 +298,30 @@ describe("RolesPage", () => {
         const own = (await screen.findByRole("link", { name: /^Працівник/ })).closest("tr") as HTMLElement;
         expect(within(own).getByText("Власна")).toBeInTheDocument();
         expect(within(own).getByText("12")).toBeInTheDocument();
-        expect(within(own).getByRole("link", { name: "Налаштувати" })).toHaveAttribute("href", `/admin/roles/${ids.role}`);
+        expect(within(own).getAllByRole("link")).toHaveLength(1);
+        expect(within(own).getByRole("link")).toHaveAttribute("href", `/admin/roles/${ids.role}`);
         const system = screen.getByRole("link", { name: /^Адміністратор/ }).closest("tr") as HTMLElement;
         expect(within(system).getByText("Системна")).toBeInTheDocument();
         expect(within(system).getByText("Керівна")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Нова роль" })).toHaveAttribute("href", "/admin/roles/new");
     });
 
-    it("says when no role matches", async () => {
-        mockApi("get", "/api/v1/roles", makePage([]));
-        renderPage(<RolesPage />, { path: "/admin/roles" });
+    it("says when no role matches and clears the search", async () => {
+        mockApi("get", "/api/v1/roles", ({ query }) => json(makePage(query.get("Search") ? [] : [makeRoleListItem()])));
+        const page = renderPage(<RolesPage />, { path: "/admin/roles", state: { view: "search=немає" } });
 
         expect(await screen.findByText("Ролей не знайдено")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByRole("link", { name: /^Працівник/ })).toBeInTheDocument();
+    });
+
+    it("has no way back to the hub for whoever has only this section", async () => {
+        mockApi("get", "/api/v1/roles", makePage([makeRoleListItem()]));
+        renderPage(<RolesPage />, { path: "/admin/roles", user: makeUser({ permissions: ["roles.manage"] }) });
+
+        await screen.findByRole("link", { name: /^Працівник/ });
+        expect(screen.queryByRole("link", { name: "Адміністрування" })).not.toBeInTheDocument();
     });
 });
 
@@ -338,15 +395,26 @@ describe("RoleEditorPage", () => {
         expect(updated[0]?.body).toMatchObject({ name: "Працівник", description: "Звичайна посада", permissions: ["users.view"] });
     });
 
-    it("shows the administrator role with every permission and nothing to tick", async () => {
+    it("asks before a ticked permission is lost, but not when it was put back", async () => {
+        const page = renderExisting();
+
+        const permission = await screen.findByRole("checkbox", { name: /Створення документів/ });
+        await page.user.click(permission);
+        leaveFor(page.router, "/admin/roles");
+        expect(await answerConfirm(page.user, "Скасувати")).toBe("Вийти без збереження?");
+
+        await page.user.click(permission);
+        leaveFor(page.router, "/admin/roles");
+        expect(await navigatedTo()).toBe("/admin/roles");
+    });
+
+    it("says that the administrator's role has every permission instead of a list nobody can change", async () => {
         renderExisting(makeRoleDetails({ isSystem: true, isAdministrator: true, name: "Адміністратор", permissions: [] }));
 
         expect(await screen.findByText("Системний адміністратор завжди має всі дозволи.")).toBeInTheDocument();
-        for (const name of [/Перегляд документів/, /Створення документів/, /Перегляд користувачів/, /users.manage/]) {
-            const checkbox = screen.getByRole("checkbox", { name });
-            expect(checkbox).toBeChecked();
-            expect(checkbox).toBeDisabled();
-        }
+        expect(screen.queryByRole("heading", { name: "Дозволи" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("checkbox", { name: /Перегляд документів/ })).not.toBeInTheDocument();
+        expect(screen.getByRole("checkbox", { name: /Керівна посада/ })).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Видалити роль" })).not.toBeInTheDocument();
     });
 
@@ -354,6 +422,7 @@ describe("RoleEditorPage", () => {
         renderExisting(makeRoleDetails({ userCount: 3 }));
 
         expect(await screen.findByRole("button", { name: "Видалити роль" })).toBeDisabled();
+        expect(screen.getByText("Роль можна видалити, коли її не має жоден користувач у жодній організації.")).toBeInTheDocument();
     });
 
     it("deletes an unused role after confirmation", async () => {

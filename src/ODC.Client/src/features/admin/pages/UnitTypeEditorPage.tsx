@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Info, Layers, Save, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcons } from "@/shared/lib/unitTypeIcons";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -27,6 +28,7 @@ import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, unitTypeQuery } from "@/features/admin/api/adminApi";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
 
 /**
@@ -36,6 +38,7 @@ import styles from "./admin.module.css";
 export function UnitTypeEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
+    const hub = useAdminCrumbs();
     const existing = useQuery({ ...unitTypeQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
     if (id !== undefined && existing.isPending) {
@@ -49,8 +52,8 @@ export function UnitTypeEditorPage() {
                 <PageHeader
                     title={t`Тип підрозділу`}
                     breadcrumbs={[
-                        { text: t`Адміністрування`, to: "/admin" },
-                        { text: t`Структура`, to: "/admin/units" },
+                        ...hub,
+                        { text: t`Організації та підрозділи`, to: "/admin/units" },
                         { text: t`Типи підрозділів`, to: "/admin/unit-types" },
                     ]}
                 />
@@ -80,6 +83,8 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
+    const hub = useAdminCrumbs();
+    const leaving = useRef(false);
     const [deleting, setDeleting] = useState(false);
 
     const schema = z.object({
@@ -111,6 +116,8 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
             sortOrder: existing?.sortOrder ?? 100,
         },
     });
+    const { isDirty } = formState;
+    useUnsavedChanges(() => !leaving.current && isDirty);
 
     /**
      * Saves the type.
@@ -125,6 +132,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                 await adminApi.createUnitType(command);
             }
 
+            leaving.current = true;
             await queryClient.invalidateQueries({ queryKey: adminKeys.all });
             await queryClient.invalidateQueries({ queryKey: ["structure"] });
             toast(t`Тип підрозділу збережено`);
@@ -145,6 +153,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
         setDeleting(true);
         try {
             await adminApi.deleteUnitType(existing.id);
+            leaving.current = true;
             await queryClient.invalidateQueries({ queryKey: adminKeys.all });
             toast(t`Тип підрозділу видалено`);
             await navigate("/admin/unit-types", { replace: true });
@@ -160,8 +169,8 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
             <PageHeader
                 title={existing?.name ?? t`Новий тип підрозділу`}
                 breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Структура`, to: "/admin/units" },
+                    ...hub,
+                    { text: t`Організації та підрозділи`, to: "/admin/units" },
                     { text: t`Типи підрозділів`, to: "/admin/unit-types" },
                     { text: existing ? t`Редагування` : t`Новий тип підрозділу` },
                 ]}
@@ -176,7 +185,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                 )}
             </PageHeader>
 
-            <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
+            <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <fieldset className={[styles.fieldset, layout.stackLg].join(" ")} disabled={!cabinetWide}>
                     {!cabinetWide && (
                         <Alert tone="outline" icon={Info}>
@@ -245,7 +254,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                     </Card>
                 </fieldset>
                 {cabinetWide && (
-                    <div className={layout.stackLg}>
+                    <div className={styles.side}>
                         <Card>
                             <div className={layout.stack}>
                                 <Button type="submit" block icon={Save} busy={formState.isSubmitting} disabled={deleting}>
@@ -253,7 +262,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                                 </Button>
                                 {existing && (
                                     <Button
-                                        variant="danger"
+                                        variant="dangerQuiet"
                                         block
                                         icon={Trash2}
                                         busy={deleting}

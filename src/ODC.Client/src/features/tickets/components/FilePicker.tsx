@@ -36,7 +36,7 @@ export function FilePicker({ files, onChange, disabled }: FilePickerProps) {
     function add(added: readonly File[]): void {
         const allowed = added.filter((file) => {
             if (!isAllowedFile(file)) {
-                toast(t`Файл «${file.name}» має недозволений тип.`, { tone: "warning" });
+                toast(t`Файли такого типу не підтримуються: «${file.name}».`, { tone: "warning" });
                 return false;
             }
 

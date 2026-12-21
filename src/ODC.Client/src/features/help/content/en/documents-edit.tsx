@@ -1,4 +1,4 @@
-import { Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-edit" (English).
@@ -23,12 +23,13 @@ export function Content() {
                     Change the <Ui>Title</Ui>, <Ui>Document type</Ui>, <Ui>Unit</Ui> or <Ui>Description</Ui>.
                 </li>
                 <li>
-                    Change the route: the signing order, new signers, the sequence with the <Ui>Up</Ui> / <Ui>Down</Ui> buttons, unneeded
-                    signers with <Ui>Remove</Ui>.
+                    Change the route: add signers, take off unneeded ones with <Ui>Remove</Ui>, choose the <Ui>Signing order</Ui> (see “
+                    <Ref to="documents-route">Signing route</Ref>”).
                 </li>
                 <li>
                     Click <Ui>Save changes</Ui> (the document keeps its current status) or <Ui>Save and send for signing</Ui>.{" "}
-                    <Ui>Cancel</Ui> returns to the document without changes.
+                    <Ui>Cancel</Ui> returns to the document without changes: if you have already changed something, the cabinet first asks
+                    “Leave without saving?”.
                 </li>
             </Steps>
             <h2>What happens to signatures already applied</h2>
@@ -68,7 +69,7 @@ export function Content() {
             </p>
             <p>
                 The document's registration number doesn't change when it is edited. Every change is recorded in the audit log as “Document
-                changed” (with the new file name and the number of revoked signatures).
+                updated” (with the new file name and the number of annulled signatures).
             </p>
         </>
     );

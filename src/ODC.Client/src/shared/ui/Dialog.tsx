@@ -27,7 +27,8 @@ export interface DialogProps {
 }
 
 /**
- * A modal dialog built on the native dialog element (focus trap, Escape and the top layer come from the browser).
+ * A modal dialog built on the native dialog element (focus trap, Escape and the top layer come from the browser). The
+ * focus starts on the element marked with `data-initial-focus`, else on the first one.
  * @param props The props.
  * @returns The dialog.
  */
@@ -55,6 +56,7 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
 
         if (open && !dialog.open) {
             dialog.showModal();
+            dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
         } else if (!open && dialog.open) {
             dialog.close();
         }

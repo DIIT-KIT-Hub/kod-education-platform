@@ -5,6 +5,9 @@ import { viewTarget } from "@/shared/lib/viewParams";
 import { DocumentTitle } from "./DocumentTitle";
 import styles from "./PageHeader.module.css";
 
+/** Titles longer than this take a smaller size: at the usual one they would fill a phone's screen. */
+const longTitle = 48;
+
 /**
  * A step of the breadcrumbs.
  */
@@ -57,7 +60,10 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions, children }: 
                         </ol>
                     </nav>
                 )}
-                <h1 tabIndex={-1}>{title}</h1>
+                <h1 tabIndex={-1} data-long={title.length > longTitle || undefined}>
+                    {/* The number sign stays with its number at a line break. */}
+                    {title.replaceAll("№ ", "№\u00a0")}
+                </h1>
                 {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
                 {children}
             </div>

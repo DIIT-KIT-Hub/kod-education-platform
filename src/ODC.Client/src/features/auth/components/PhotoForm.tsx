@@ -20,7 +20,7 @@ export interface PhotoFormProps {
 
 /**
  * Chooses, crops and uploads the profile photo of the signed-in user (the server re-issues this browser's tokens, so
- * the session is reloaded afterwards).
+ * the session is reloaded afterwards). The button works at once and says what is missing.
  * @param props The props.
  * @returns The form.
  */
@@ -28,7 +28,6 @@ export function PhotoForm({ onSaved }: PhotoFormProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const selection = useRef<PhotoSelection | null>(null);
-    const [chosen, setChosen] = useState(false);
     const [busy, setBusy] = useState(false);
 
     /**
@@ -45,7 +44,7 @@ export function PhotoForm({ onSaved }: PhotoFormProps) {
         try {
             await uploadPhoto(photo.file, photo.crop);
             await reloadAuthContext(queryClient);
-            toast(t`Фото збережено.`);
+            toast(t`Фото збережено`);
             await onSaved();
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти фото. Спробуйте ще раз.`), { tone: "error" });
@@ -67,10 +66,9 @@ export function PhotoForm({ onSaved }: PhotoFormProps) {
                 disabled={busy}
                 onChange={(next) => {
                     selection.current = next;
-                    setChosen(next !== null);
                 }}
             />
-            <Button type="submit" icon={Save} block busy={busy} disabled={!chosen}>
+            <Button type="submit" icon={Save} block busy={busy}>
                 {t`Зберегти фото`}
             </Button>
         </form>

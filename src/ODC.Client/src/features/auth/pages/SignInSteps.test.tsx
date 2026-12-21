@@ -158,7 +158,7 @@ describe("ChangePasswordPage", () => {
 
         await fill(page, "Old-Password-1", "New-Password-2026", "New-Password-2026");
 
-        expect(await screen.findByText("Пароль змінено.")).toBeInTheDocument();
+        expect(await screen.findByText("Пароль змінено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/profile/security");
         expect(calls[0]?.body).toEqual({ currentPassword: "Old-Password-1", newPassword: "New-Password-2026" });
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");

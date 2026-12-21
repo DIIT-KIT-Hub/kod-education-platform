@@ -215,7 +215,7 @@ let loaded = null;
  */
 function library() {
     if (!euSign) {
-        throw new Error(t("Бібліотеку підпису не запущено."));
+        throw new Error(t("Бібліотека підпису не працює. Перезавантажте сторінку."));
     }
 
     return euSign;
@@ -230,7 +230,7 @@ function library() {
 function firstOf(files) {
     const [first] = files;
     if (!first) {
-        throw new Error(t("Не передано жодного файлу."));
+        throw new Error(t("Не обрано жодного файлу."));
     }
 
     return first;
@@ -291,13 +291,16 @@ function normalizeError(error) {
         0x0034: t("Строк дії сертифіката ключа закінчився або ще не настав."),
         0x0035: t("Сертифікат ключа скасовано (у списку відкликаних)."),
         0x0041: t(
-            "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.",
+            "Не вдалося отримати позначку часу. Спробуйте пізніше. Для власних файлів можна також обрати формат без неї: CAdES-BES, XAdES-B-B чи PAdES-B-B.",
         ),
         0x0051: t("Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."),
-        0x0053: t("Сертифікат ключа визнано недійсним за відповіддю OCSP."),
+        0x0053: t("Надавач відповів, що сертифікат ключа недійсний (OCSP)."),
     };
     const own = Object.hasOwn(known, code) ? known[code] : undefined;
-    const message = own || (error && (error.message || (error.toString && error.toString()))) || t("Невідома помилка бібліотеки підпису.");
+    const message =
+        own ||
+        (error && (error.message || (error.toString && error.toString()))) ||
+        t("Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення.");
     const args = !own && error && Array.isArray(error.args) ? error.args.map(String) : undefined;
     return { code, message: String(message), args };
 }
@@ -942,7 +945,7 @@ const handlers = {
      */
     async sign(params) {
         if (!privateKey) {
-            throw new Error(t("Спочатку зчитайте ключ."));
+            throw new Error(t("Спершу зчитайте ключ."));
         }
 
         const files = params.files.map((f) => ({ name: f.name, data: new Uint8Array(f.data) }));
@@ -960,7 +963,7 @@ const handlers = {
 
             // The page may have released the key ("reset") while the check was waiting.
             if (!privateKey) {
-                throw new Error(t("Спочатку зчитайте ключ."));
+                throw new Error(t("Спершу зчитайте ключ."));
             }
         }
         const detached = params.packaging === "Detached";

@@ -25,6 +25,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import { formatFileSize } from "@/shared/i18n/format";
+import { draftOf, keepDraft } from "@/shared/lib/messageDrafts";
+import { insideQuotes } from "@/shared/lib/quotes";
 import { sendLive } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
@@ -38,6 +40,15 @@ import styles from "./chats.module.css";
  * How often the "typing" signal is sent while the person types.
  */
 const typingInterval = 2500;
+
+/**
+ * Whether the person types on a screen keyboard: it has no Shift+Enter, so Enter has to start a new line there and the
+ * button sends.
+ * @returns True on a touch screen without a mouse.
+ */
+function typesOnScreen(): boolean {
+    return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
 
 /**
  * Props of {@link Tool}.
@@ -88,8 +99,10 @@ export interface ComposerProps {
 /**
  * The message editor of a chat, like in Teams: Enter sends, Shift+Enter starts a new line; the "Format" button opens the
  * formatting bar (bold, italic, underline, strike, code, lists, quotes, links), where Enter makes new lines and
- * Ctrl+Enter sends. Files are attached with the clip, by pasting or by dropping them; photos show in the conversation,
- * other files as downloads. While the person types, the other members see it.
+ * Ctrl+Enter sends. On a touch screen Enter always starts a new line and the button sends. Files are attached with the
+ * clip, by pasting or by dropping them; photos show in the conversation, other files as downloads. While the person types,
+ * the other members see it. A text that was not sent waits for the person when they open another chat and come back
+ * (`shared/lib/messageDrafts`; the attached files do not).
  * @param props The props.
  * @returns The editor.
  */
@@ -104,6 +117,9 @@ export function Composer({ chatId, editing }: ComposerProps) {
     const [linkOpen, setLinkOpen] = useState(false);
     const [link, setLink] = useState("");
     const [saving, setSaving] = useState(false);
+    const [touch] = useState(typesOnScreen);
+    // Read once: the editor takes its content only when it is created.
+    const [initialHtml] = useState(() => editing?.html ?? draftOf(user.id, chatId));
 
     // The latest values for the editor's key handler, which Tiptap keeps from the first render.
     const submitRef = useRef<() => void>(() => undefined);
@@ -115,7 +131,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
     });
 
     const editor = useEditor({
-        content: editing?.html ?? "",
+        content: initialHtml,
         immediatelyRender: true,
         // The CSP forbids inline <style>: the base styles are in shared/styles/global.module.css.
         injectCSS: false,
@@ -146,7 +162,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     return false;
                 }
 
-                if (event.ctrlKey || event.metaKey || (!event.shiftKey && !expandedRef.current)) {
+                if (event.ctrlKey || event.metaKey || (!touch && !event.shiftKey && !expandedRef.current)) {
                     event.preventDefault();
                     submitRef.current();
                     return true;
@@ -158,8 +174,14 @@ export function Composer({ chatId, editing }: ComposerProps) {
             handleDrop: (_view, event, _slice, moved) => !moved && addFiles(Array.from(event.dataTransfer?.files ?? [])),
         },
         onUpdate: ({ editor: current }) => {
+            if (editing) {
+                return;
+            }
+
+            // Sending clears the editor with an update as well, so a sent message leaves no draft.
+            keepDraft(user.id, chatId, current.isEmpty ? "" : current.getHTML());
             const now = Date.now();
-            if (!editing && !current.isEmpty && now - lastTyping.current > typingInterval) {
+            if (!current.isEmpty && now - lastTyping.current > typingInterval) {
                 lastTyping.current = now;
                 sendLive("Typing", chatId);
             }
@@ -199,7 +221,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
         if (refused) {
             toast(t`Файли такого типу не можна надсилати в чат: ${refused.name}`, { tone: "warning" });
         } else if (tooLarge) {
-            toast(t`Файл більший за 25 МБ: ${tooLarge.name}`, { tone: "warning" });
+            toast(t`Файл «${insideQuotes(tooLarge.name)}» більший за 25 МБ.`, { tone: "warning" });
         }
 
         if (next.length > maxFiles) {
@@ -362,7 +384,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                             <button
                                 type="button"
                                 className={styles.removeFile}
-                                aria-label={t`Прибрати ${file.name}`}
+                                aria-label={t`Прибрати: ${file.name}`}
                                 onClick={() => setFiles(files.filter((_, i) => i !== index))}
                             >
                                 <Icon icon={X} size="sm" />
@@ -413,7 +435,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     )}
                 </div>
             </div>
-            {expanded && !editing && <p className={styles.composerHint}>{t`Ctrl+Enter — надіслати, Enter — новий рядок`}</p>}
+            {expanded && !editing && !touch && <p className={styles.composerHint}>{t`Ctrl+Enter — надіслати, Enter — новий рядок`}</p>}
         </div>
     );
 }

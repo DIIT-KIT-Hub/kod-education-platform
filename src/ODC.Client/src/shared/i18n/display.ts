@@ -211,7 +211,7 @@ export const organizationCreationStepNames: Record<OrganizationCreationStep, Mes
     Queued: msg`У черзі на створення`,
     Database: msg`Створення бази даних і її ролей`,
     Schema: msg`Створення таблиць бази`,
-    Structure: msg`Запис кореневого підрозділу`,
+    Structure: msg`Створення кореневого підрозділу`,
 };
 
 /**
@@ -221,7 +221,7 @@ export const organizationCreationStepNames: Record<OrganizationCreationStep, Mes
 export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "auth.sign-in": msg({ message: "Вхід до кабінету", context: "audit" }),
     "auth.sign-in-failed": msg({ message: "Невдала спроба входу", context: "audit" }),
-    "auth.locked-out": msg({ message: "Блокування після спроб входу", context: "audit" }),
+    "auth.locked-out": msg({ message: "Вхід заблоковано після невдалих спроб", context: "audit" }),
     "auth.sign-out": msg({ message: "Вихід із кабінету", context: "audit" }),
     "auth.authenticator-enrolled": msg({ message: "Автентифікатор підключено", context: "audit" }),
     "auth.authenticator-reset": msg({ message: "Автентифікатор скинуто", context: "audit" }),
@@ -232,7 +232,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "auth.password-reset": msg({ message: "Пароль скинуто", context: "audit" }),
     "auth.activation-code-sent": msg({ message: "Код активації надіслано", context: "audit" }),
     "auth.activation-failed": msg({ message: "Неправильний код активації", context: "audit" }),
-    "auth.activation-locked": msg({ message: "Активацію заблоковано після невдалих кодів", context: "audit" }),
+    "auth.activation-locked": msg({ message: "Активацію заблоковано після неправильних кодів", context: "audit" }),
     "auth.account-activated": msg({ message: "Обліковий запис активовано", context: "audit" }),
     "auth.email-confirmation-sent": msg({ message: "Код підтвердження адреси надіслано", context: "audit" }),
     "auth.email-confirmed": msg({ message: "Адресу підтверджено", context: "audit" }),

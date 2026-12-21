@@ -52,10 +52,11 @@ test.describe("sign-in", () => {
         });
 
         await page.goto("/profile/security");
+        await page.getByRole("button", { name: "Новий ключ доступу" }).click();
         const form = page.getByRole("form", { name: "Новий ключ доступу" });
         await form.getByLabel("Назва нового ключа").fill("Ключ перевірки");
         await form.getByLabel("Код із застосунку-автентифікатора").fill(await nextCode(accounts.engineer));
-        await form.getByRole("button", { name: "Додати ключ" }).click();
+        await form.getByRole("button", { name: "Додати ключ доступу" }).click();
         await expect(page.getByText("Ключ доступу додано")).toBeVisible();
 
         await page.getByRole("button", { name: "Вийти", exact: true }).click();
@@ -67,8 +68,11 @@ test.describe("sign-in", () => {
 
         await page.goto("/profile/security");
         await expect(page.getByText(/Останній вхід/)).toBeVisible();
-        await page.getByRole("button", { name: "Видалити ключ «Ключ перевірки»" }).click();
-        await page.getByRole("dialog", { name: "Видалити ключ «Ключ перевірки»?" }).getByRole("button", { name: "Видалити ключ" }).click();
+        await page.getByRole("button", { name: "Видалити ключ доступу «Ключ перевірки»" }).click();
+        await page
+            .getByRole("dialog", { name: "Видалити ключ доступу «Ключ перевірки»?" })
+            .getByRole("button", { name: "Видалити ключ доступу" })
+            .click();
         await expect(page.getByText("Ключів доступу ще немає.")).toBeVisible();
     });
 
@@ -95,7 +99,7 @@ test.describe("sign-in", () => {
             .getByRole("dialog", { name: "Вийти на всіх інших пристроях?" })
             .getByRole("button", { name: "Вийти на інших пристроях" })
             .click();
-        await expect(page.getByText(/вийшли|завершено/i).first()).toBeVisible();
+        await expect(page.getByText("Входи на інших пристроях завершено", { exact: true })).toBeVisible();
 
         // The revoked sign-in is anonymous now: its antiforgery token or its authentication is refused.
         expect([400, 401]).toContain((await callApi(other.request, "PUT", "/api/v1/auth/language", { language: "uk" })).status);

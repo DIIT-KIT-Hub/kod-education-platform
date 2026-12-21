@@ -115,3 +115,25 @@
         border-radius: var(--ds-radius-lg);
     }
 }
+
+/* Under a finger every reaction is as large as the controls of the design system; the menu takes two rows then. */
+@media (pointer: coarse) and (max-width: 1023.98px) {
+    .chip,
+    .add,
+    .compact .chip,
+    .compact .add {
+        justify-content: center;
+        min-width: var(--ds-control-height-sm);
+        height: var(--ds-control-height-sm);
+    }
+
+    .menu {
+        grid-template-columns: repeat(5, auto);
+        border-radius: var(--ds-radius-lg);
+    }
+
+    .option {
+        width: var(--ds-control-height-sm);
+        height: var(--ds-control-height-sm);
+    }
+}

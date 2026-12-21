@@ -11,7 +11,7 @@ export function Content() {
     return (
         <>
             <p>
-                A permission is the right to perform a specific action. Below are all permissions of the cabinet, grouped by module. Your
+                A permission is the right to perform a specific action. Below are all permissions of the cabinet, grouped by section. Your
                 own permissions are marked <Icon icon={CircleCheck} />.
             </p>
             <PermissionReference />

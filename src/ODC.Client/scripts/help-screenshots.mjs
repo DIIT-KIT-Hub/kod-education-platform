@@ -320,6 +320,11 @@ async function signIn(page) {
  */
 async function prepare(page) {
     const me = (await page.api("GET", "/api/v1/auth/context")).user;
+    // Without a taxpayer number the signing window shows only a refusal, never the key form (a made-up number of the demo).
+    if (!(await page.api("GET", "/api/v1/profile")).taxNumber) {
+        await page.api("PUT", "/api/v1/profile/tax-number", { taxNumber: "9876543215" });
+    }
+
     const documents = await page.api("GET", "/api/v1/documents?scope=AwaitingMe&page=1&pageSize=5");
     let documentId = documents.items[0]?.id;
     if (!documentId) {
@@ -375,18 +380,23 @@ async function prepare(page) {
     }
 
     const articles = await page.api("GET", "/api/v1/news?page=1&pageSize=5");
-    const units = await page.api("GET", "/api/v1/organization-units/list?page=1&pageSize=5");
+    const units = await page.api("GET", "/api/v1/organization-units/list?page=1&pageSize=50");
+    // The unit with the most people under the organization itself: an empty one shows nothing of its page.
+    const inner = (units.items ?? units).filter((unit) => unit.parentName).sort((a, b) => b.staffCount - a.staffCount);
     const users = await page.api("GET", "/api/v1/users?page=1&pageSize=5");
     const roles = await page.api("GET", "/api/v1/roles?Page=1&PageSize=20");
     const organizations = await page.api("GET", "/api/v1/organizations");
+    // The administrator's role holds every permission and shows no list of them: another one is pictured.
+    const allRoles = roles.items ?? roles;
+    const everyPermission = Math.max(...allRoles.map((role) => role.permissionCount));
     return {
         documentId,
         chatId: chat.id,
         ticketId,
         articleSlug: articles.items[0]?.slug,
-        unitId: (units.items ?? units)[0]?.id,
+        unitId: inner[0]?.id,
         userId: users.items.find((user) => user.id !== me.id)?.id ?? me.id,
-        roleId: (roles.items ?? roles)[0]?.id,
+        roleId: allRoles.find((role) => role.permissionCount < everyPermission)?.id,
         organizationCode: organizations[0]?.code,
     };
 }
@@ -458,10 +468,10 @@ function shots(ids) {
         { name: "admin-import", path: "/admin/users/import", ready: { uk: "Імпорт", en: "Import" } },
         { name: "admin-roles", path: "/admin/roles", ready: { uk: "Ролі", en: "Roles" } },
         { name: "admin-role-edit", path: `/admin/roles/${ids.roleId}`, ready: { uk: "Дозволи", en: "Permissions" } },
-        { name: "admin-units", path: "/admin/units", ready: { uk: "Підрозділи", en: "Units" } },
+        { name: "admin-units", path: "/admin/units", ready: { uk: "Новий підрозділ", en: "New unit" } },
         { name: "admin-unit-types", path: "/admin/unit-types", ready: { uk: "Типи підрозділів", en: "Unit types" } },
         { name: "admin-audit", path: "/admin/audit", ready: { uk: "Журнал аудиту", en: "Audit log" } },
-        { name: "admin-organizations", path: "/admin/organizations", ready: { uk: "odc_", en: "odc_" } },
+        { name: "admin-organizations", path: "/admin/organizations", ready: { uk: "Відкрийте організацію", en: "Open an organization" } },
         {
             name: "admin-organization",
             path: `/admin/organizations/${ids.organizationCode}`,
@@ -578,7 +588,8 @@ async function main() {
         socket?.close();
         browser.kill();
         await sleep(500);
-        rmSync(profile, { recursive: true, force: true });
+        // The browser's processes let go of their files a moment after it was stopped.
+        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }
 
     if (failed.length > 0) {

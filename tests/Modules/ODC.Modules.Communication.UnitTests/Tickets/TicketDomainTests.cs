@@ -115,8 +115,8 @@ public sealed class TicketDomainTests
 
         Assert.Throws<DomainException>(() => ticket.ChangeStatus(Author, isHandler: false, TicketStatus.Resolved, Submitted));
         Assert.Throws<DomainException>(() => ticket.ChangeStatus(Guid.CreateVersion7(), isHandler: false, TicketStatus.Closed, Submitted));
-        Assert.Equal("Невідомий стан звернення.", Assert.Throws<DomainException>(() => ticket.ChangeStatus(Handler, isHandler: true, (TicketStatus)99, Submitted)).Message);
-        Assert.Equal("Звернення вже має цей стан.", Assert.Throws<DomainException>(() => ticket.ChangeStatus(Handler, isHandler: true, TicketStatus.New, Submitted)).Message);
+        Assert.Equal("Невідомий статус звернення.", Assert.Throws<DomainException>(() => ticket.ChangeStatus(Handler, isHandler: true, (TicketStatus)99, Submitted)).Message);
+        Assert.Equal("Звернення вже має цей статус.", Assert.Throws<DomainException>(() => ticket.ChangeStatus(Handler, isHandler: true, TicketStatus.New, Submitted)).Message);
 
         var note = ticket.ChangeStatus(Handler, isHandler: true, TicketStatus.Resolved, Submitted.AddHours(2));
 

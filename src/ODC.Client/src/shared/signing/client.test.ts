@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
 import { SigningCancelledError, SigningClient, SigningError } from "./client";
@@ -240,15 +242,36 @@ describe("SigningClient", () => {
         );
     });
 
+    it("translates every message the worker writes itself: both files hold the same texts", () => {
+        const source = (name: string) => readFileSync(join(process.cwd(), "src/shared/signing", name), "utf8");
+        const known = [...source("client.ts").matchAll(/"([^"\n]+)": msg`([^`]+)`/g)].map(([, key, text]) => ({ key, text }));
+        const written = [...source("eusign.worker.js").matchAll(/\bt\(\s*"([^"\n]+)",?\s*\)/g)].map(([, text]) => text);
+
+        // The key the worker's text is looked up by is the text that is translated.
+        expect(known.filter(({ key, text }) => key !== text)).toEqual([]);
+        expect(written.length).toBeGreaterThan(10);
+        expect(written.filter((text) => !known.some(({ key }) => key === text))).toEqual([]);
+    });
+
     it("starts afresh after a failed start and refuses calls without a worker", async () => {
         const client = new SigningClient();
-        await expect(client.readKey("k.dat", new ArrayBuffer(1), "x", 0, [])).rejects.toThrow("Бібліотеку підпису не запущено.");
+        await expect(client.readKey("k.dat", new ArrayBuffer(1), "x", 0, [])).rejects.toThrow(
+            "Бібліотека підпису не працює. Перезавантажте сторінку.",
+        );
         await expect(client.resetKey()).resolves.toBeUndefined();
 
         const first = client.init();
         const failed = worker();
-        failed.reply({ id: failed.last().id, error: { code: -1, message: "Невідома помилка бібліотеки підпису." } });
-        await expect(first).rejects.toThrow("Невідома помилка бібліотеки підпису.");
+        failed.reply({
+            id: failed.last().id,
+            error: {
+                code: -1,
+                message: "Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення.",
+            },
+        });
+        await expect(first).rejects.toThrow(
+            "Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення.",
+        );
         await Promise.resolve();
         expect(failed.terminated).toBe(true);
 

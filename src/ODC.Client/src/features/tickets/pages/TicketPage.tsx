@@ -8,6 +8,7 @@ import type { TicketCategory, TicketDetailsDto, TicketPriority, TicketStatus } f
 import { ticketCategoryNames, ticketPriorityNames, ticketStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { useCurrentUser } from "@/shared/session/session";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -26,6 +27,24 @@ import { TicketStatusBadge } from "@/features/tickets/components/TicketStatusBad
 import { ReplyBox, TicketThread } from "@/features/tickets/components/TicketThread";
 
 /**
+ * Gives a function that changes a request and loads the requests again; a refusal is a toast.
+ * @returns The function: it takes the call that changes the request.
+ */
+function useTicketChange(): (change: () => Promise<unknown>) => Promise<void> {
+    const { t } = useLingui();
+    const queryClient = useQueryClient();
+
+    return async (change) => {
+        try {
+            await change();
+            await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+        } catch (error) {
+            toast(describeError(error, t`Не вдалося змінити звернення.`), { tone: "error" });
+        }
+    };
+}
+
+/**
  * A request with its history: the author and the handlers write in it; a handler changes the state, the handler, the
  * category and the priority; the author may close it. Live notifications refresh it.
  * @returns The page.
@@ -33,6 +52,9 @@ import { ReplyBox, TicketThread } from "@/features/tickets/components/TicketThre
 export function TicketPage() {
     const { t } = useLingui();
     const { id = "" } = useParams();
+    const me = useCurrentUser().id;
+    const hub = useAdminCrumbs();
+    const run = useTicketChange();
     const ticket = useQuery({ ...ticketQuery(id), meta: { loadErrors: "refusal-is-content" } });
 
     if (ticket.isPending) {
@@ -69,18 +91,22 @@ export function TicketPage() {
                 title={data.subject}
                 breadcrumbs={
                     fromAdmin
-                        ? [
-                              { text: t`Адміністрування`, to: "/admin" },
-                              { text: t`Звернення`, to: "/admin/requests" },
-                              { text: `№ ${data.number}` },
-                          ]
+                        ? [...hub, { text: t`Звернення`, to: "/admin/requests" }, { text: `№ ${data.number}` }]
                         : [{ text: t`Звернення`, to: "/requests" }, { text: `№ ${data.number}` }]
+                }
+                actions={
+                    data.canManage &&
+                    data.assignee?.id !== me && (
+                        <Button variant="secondary" icon={UserCheck} onClick={() => void run(() => ticketApi.assign(data.id, me))}>
+                            {t`Взяти собі`}
+                        </Button>
+                    )
                 }
             >
                 <div className={layout.cluster}>
                     <TicketStatusBadge status={data.status} />
                     <span className={[layout.textSm, layout.muted].join(" ")}>
-                        № {data.number} · {t(ticketCategoryNames[data.category])} · {formatDateTime(data.createdAt)}
+                        {t(ticketCategoryNames[data.category])} · {formatDateTime(data.createdAt)}
                     </span>
                 </div>
             </PageHeader>
@@ -100,8 +126,8 @@ export function TicketPage() {
                     )}
                 </div>
                 <div className={layout.stackLg}>
-                    <DetailsCard ticket={data} />
                     {data.canManage && <ManageCard ticket={data} />}
+                    <DetailsCard ticket={data} />
                     {!data.canManage && data.canClose && <CloseCard ticketId={data.id} />}
                 </div>
             </div>
@@ -110,7 +136,7 @@ export function TicketPage() {
 }
 
 /**
- * The facts of a request.
+ * The facts of a request that the line under the title does not name: the category and the moment it was created are there.
  * @param props The request.
  * @returns The card.
  */
@@ -143,11 +169,12 @@ function DetailsCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
                                       t`Не призначено`
                                   ),
                               ] as const,
-                              [t`Категорія`, t(ticketCategoryNames[ticket.category])] as const,
                               [t`Пріоритет`, t(ticketPriorityNames[ticket.priority])] as const,
                           ]),
-                    [t`Створено`, formatDateTime(ticket.createdAt)],
-                    [t`Остання зміна`, formatDateTime(ticket.lastActivityAt)],
+                    // Nothing happened yet: the moment is the one it was created at.
+                    ...(ticket.lastActivityAt === ticket.createdAt
+                        ? []
+                        : [[t`Остання зміна`, formatDateTime(ticket.lastActivityAt)] as const]),
                 ]}
             />
         </Card>
@@ -161,22 +188,8 @@ function DetailsCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
  */
 function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
     const { t } = useLingui();
-    const me = useCurrentUser().id;
-    const queryClient = useQueryClient();
+    const run = useTicketChange();
     const handlers = useQuery(handlersQuery);
-
-    /**
-     * Runs a change and refreshes the request.
-     * @param change The change.
-     */
-    async function run(change: () => Promise<unknown>): Promise<void> {
-        try {
-            await change();
-            await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
-        } catch (error) {
-            toast(describeError(error, t`Не вдалося змінити звернення.`), { tone: "error" });
-        }
-    }
 
     return (
         <Card title={t`Опрацювання`}>
@@ -207,11 +220,6 @@ function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
                         />
                     )}
                 </Field>
-                {ticket.assignee?.id !== me && (
-                    <Button variant="secondary" block icon={UserCheck} onClick={() => void run(() => ticketApi.assign(ticket.id, me))}>
-                        {t`Взяти собі`}
-                    </Button>
-                )}
                 <Field label={t`Категорія`}>
                     {(ids) => (
                         <Select

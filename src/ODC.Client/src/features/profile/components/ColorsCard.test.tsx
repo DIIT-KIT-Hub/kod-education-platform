@@ -27,6 +27,14 @@ function accent(): string {
     return document.documentElement.style.getPropertyValue("--ds-color-primary");
 }
 
+/**
+ * The folding panel of the person's own colours.
+ * @returns The details element.
+ */
+function panel(): HTMLDetailsElement {
+    return screen.getByText("Власні кольори").closest("details") as HTMLDetailsElement;
+}
+
 beforeEach(() => setTheme("light"));
 
 afterEach(() => {
@@ -50,12 +58,26 @@ describe("ColorsCard", () => {
         expect(accent()).toBe("#0b5cad");
 
         await user.click(screen.getByRole("button", { name: "Зберегти кольори" }));
-        expect(await screen.findByText("Кольори збережено.")).toBeInTheDocument();
+        expect(await screen.findByText("Кольори збережено")).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ light: ocean, dark });
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
         expect(screen.getByRole("button", { name: "Океан" })).toHaveAttribute("aria-pressed", "true");
         expect(screen.getByRole("button", { name: "Зберегти кольори" })).toBeDisabled();
         expect(accent()).toBe("#0b5cad");
+    });
+
+    it("folds the four colours while a ready set is in use and unfolds them for a palette of one's own", async () => {
+        const { user, unmount } = renderCard({ light: ocean, dark: null });
+        expect(panel()).not.toHaveAttribute("open");
+        await user.click(screen.getByRole("button", { name: "Ліс" }));
+        expect(panel()).not.toHaveAttribute("open");
+
+        fireEvent.change(screen.getByLabelText("Палітра: Тло сторінки"), { target: { value: "#fff3df" } });
+        expect(panel()).toHaveAttribute("open");
+        unmount();
+
+        renderCard({ light: { ...ocean, accent: "#1f6b3a" }, dark: null });
+        expect(panel()).toHaveAttribute("open");
     });
 
     it("takes a colour from the palette or typed, with or without its #", async () => {
@@ -90,6 +112,8 @@ describe("ColorsCard", () => {
         await user.type(field, "#12");
         expect(screen.getByText("Вкажіть колір у форматі #RRGGBB, наприклад #1f6feb.")).toBeInTheDocument();
         expect(field).toBeInvalid();
+        // Said on the panel too, for whoever folds it.
+        expect(screen.getByText("Один із кольорів записано з помилкою")).toBeInTheDocument();
         expect(accent()).toBe("#0b5cad");
         expect(screen.getByRole("button", { name: "Зберегти кольори" })).toBeDisabled();
         await user.type(field, "{Enter}");
@@ -114,11 +138,14 @@ describe("ColorsCard", () => {
         const button = screen.getByRole("button", { name: "Зберегти кольори" });
         expect(button).toBeEnabled();
 
-        // The save shows the warnings under their fields and asks first; cancelling keeps the colours unsaved.
+        // The save shows the warnings under their fields, in a panel folded meanwhile too, and asks first; cancelling keeps
+        // the colours unsaved.
+        panel().open = false;
         await user.click(button);
         const question = (await screen.findByRole("heading", { name: "Зберегти кольори з попередженнями?" })).closest("dialog");
         expect(screen.getByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
         expect(screen.getByText("Текст цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
+        expect(panel()).toHaveAttribute("open");
         await user.click(within(question as HTMLElement).getByRole("button", { name: "Скасувати" }));
         expect(calls).toHaveLength(0);
         expect(screen.getByText("Кнопки цього кольору погано видно на тлі. Оберіть контрастніший.")).toBeInTheDocument();
@@ -126,7 +153,7 @@ describe("ColorsCard", () => {
         // Agreeing keeps them.
         await user.click(button);
         await user.click(await screen.findByRole("button", { name: "Зберегти все одно" }));
-        expect(await screen.findByText("Кольори збережено.")).toBeInTheDocument();
+        expect(await screen.findByText("Кольори збережено")).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ light: { ...ocean, accent: "#ffffff", text: "#dddddd" }, dark: null });
     });
 

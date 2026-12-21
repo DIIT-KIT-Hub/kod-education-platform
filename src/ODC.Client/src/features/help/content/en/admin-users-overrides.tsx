@@ -8,8 +8,9 @@ export function Content() {
     return (
         <>
             <p>
-                The “Individual permissions” card (visible with the “Manage roles” permission) lets you grant or deny specific permissions
-                on top of the position roles. For each permission choose:
+                The folded <Ui>Individual permissions</Ui> row under the positions on the user card (visible with the “Manage roles”
+                permission) lets you grant or deny specific permissions on top of the position roles; the number beside it says how many
+                such exceptions there are. Unfold it and for each permission choose:
             </p>
             <ul>
                 <li>
@@ -23,8 +24,9 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                The “in effect” badge marks the permissions the user actually has. Denials don't apply to system administrators. Use
-                individual permissions for exceptions; for typical cases, configure a role instead.
+                Under each permission it says “In effect now” or “Not in effect now”: whether the user has it at present, by the saved data.
+                Denials don't apply to system administrators. Use individual permissions for exceptions; for typical cases, configure a role
+                instead.
             </p>
         </>
     );

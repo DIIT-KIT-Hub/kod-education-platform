@@ -7,7 +7,10 @@ import { Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>Cards with counters; each one leads to the list of what it counts:</p>
+            <p>
+                Cards with counters. Each one counts in all your organizations together and leads to the list of what it counts — in this
+                organization if there is any here, otherwise in the first organization that has some:
+            </p>
             <Table>
                 <thead>
                     <tr>

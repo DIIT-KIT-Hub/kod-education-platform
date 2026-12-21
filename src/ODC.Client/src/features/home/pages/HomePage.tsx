@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
     ArrowRight,
     BadgeCheck,
@@ -13,9 +13,9 @@ import {
     Pin,
     Signature,
 } from "lucide-react";
-import { api } from "@/shared/api/client";
+import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere, linkTo } from "@/shared/api/organization";
-import { unwrap } from "@/shared/api/problem";
+import type { DashboardOrganizationDto } from "@/shared/api/schema";
 import { documentKindNames, newsCategoryNames } from "@/shared/i18n/display";
 import { formatDate, formatNumber, kyivHour } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
@@ -32,14 +32,6 @@ import { StatCard } from "@/shared/ui/StatCard";
 import styles from "./HomePage.module.css";
 
 /**
- * The home page data.
- */
-const dashboardQuery = queryOptions({
-    queryKey: ["dashboard"],
-    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/dashboard", { signal })),
-});
-
-/**
  * The home page: greeting, key figures, documents awaiting the user's signature and the latest news.
  * @returns The page.
  */
@@ -51,27 +43,42 @@ export function HomePage() {
     const summary = useQuery(dashboardQuery);
     const canDocuments = hasPermission(user, Permissions.documentsView);
     const canNews = hasPermission(user, Permissions.newsView);
+    const canSign = hasPermission(user, Permissions.signingUse);
     const parts = user.fullName.split(" ").filter(Boolean);
     const firstName = parts.length > 1 ? parts[1] : user.fullName;
     const hour = kyivHour(new Date());
-    const greeting = hour < 5 ? t`Доброго вечора,` : hour < 12 ? t`Доброго ранку,` : hour < 18 ? t`Доброго дня,` : t`Доброго вечора,`;
+    const greeting = hour < 5 ? t`Добрий вечір,` : hour < 12 ? t`Доброго ранку,` : hour < 18 ? t`Добрий день,` : t`Добрий вечір,`;
+
+    /**
+     * Where a figure leads. It counts every organization of the person while a page shows one: the page's organization
+     * when it holds some of what is counted (or nobody does), else the first one that does.
+     * @param figure Reads the figure of an organization.
+     * @param path The page with the counted items.
+     * @returns The route of this organization, or the address of the other one.
+     */
+    function target(figure: (item: DashboardOrganizationDto) => number, path: string) {
+        const holders = summary.data?.organizations.filter((item) => figure(item) > 0) ?? [];
+        const here = holders.some((item) => !isElsewhere(item.organizationCode, organization?.code));
+        return linkTo(here ? undefined : holders[0]?.organizationCode, organization?.code, path);
+    }
+
+    const awaitingTarget = target((item) => item.awaitingMyDecision, "/documents?scope=AwaitingMe");
 
     return (
         <div className={layout.stackXl}>
             <DocumentTitle>{t`Головна`}</DocumentTitle>
             <section className={styles.hero} data-inverse>
-                <p className={[layout.textSm, layout.strong].join(" ")}>{greeting}</p>
-                <h1 tabIndex={-1}>{firstName}</h1>
-                <p
-                    className={styles.lead}
-                >{t`Документи, що очікують Вашого підпису, новини організації та швидкий доступ до сервісів — в одному місці.`}</p>
+                <div className={styles.greeting}>
+                    <p>{greeting}</p>
+                    <h1 tabIndex={-1}>{firstName}</h1>
+                </div>
                 <div className={layout.cluster}>
                     {hasPermission(user, Permissions.documentsCreate) && (
                         <ButtonLink to="/documents/new" icon={FilePlus}>
                             {t`Новий документ`}
                         </ButtonLink>
                     )}
-                    {hasPermission(user, Permissions.signingUse) && (
+                    {canSign && (
                         <ButtonLink to="/signing" variant="secondary" icon={Signature}>
                             {t`Підписати файл`}
                         </ButtonLink>
@@ -81,7 +88,7 @@ export function HomePage() {
 
             {summary.isPending && (
                 <>
-                    <SkeletonCards variant="stats" count={4} />
+                    {canDocuments && <SkeletonCards variant="stats" count={canSign ? 5 : 4} />}
                     <SkeletonPage header={false} />
                 </>
             )}
@@ -94,33 +101,33 @@ export function HomePage() {
                                 label={t`Очікують мого підпису`}
                                 value={formatNumber(summary.data.awaitingMyDecision)}
                                 icon={Signature}
-                                to="/documents?scope=AwaitingMe"
+                                {...awaitingTarget}
                                 inverse={summary.data.awaitingMyDecision > 0}
                             />
                             <StatCard
                                 label={t`Мої чернетки`}
                                 value={formatNumber(summary.data.myDrafts)}
                                 icon={Pencil}
-                                to="/documents?scope=Authored&status=Draft"
+                                {...target((item) => item.myDrafts, "/documents?scope=Authored&status=Draft")}
                             />
                             <StatCard
-                                label={t`Мої на підписанні`}
+                                label={t`Мої документи на підписанні`}
                                 value={formatNumber(summary.data.myInSigning)}
                                 icon={Hourglass}
-                                to="/documents?scope=Authored&status=InSigning"
+                                {...target((item) => item.myInSigning, "/documents?scope=Authored&status=InSigning")}
                             />
                             <StatCard
                                 label={t`Підписано документів цього місяця`}
                                 value={formatNumber(summary.data.signedThisMonth)}
                                 icon={BadgeCheck}
-                                to="/documents?scope=SignedByMe&signed=month"
+                                {...target((item) => item.signedThisMonth, "/documents?scope=SignedByMe&signed=month")}
                             />
-                            {hasPermission(user, Permissions.signingUse) && (
+                            {canSign && (
                                 <StatCard
                                     label={t`Збережено файлів цього місяця`}
                                     value={formatNumber(summary.data.filesSignedThisMonth)}
                                     icon={FileSignature}
-                                    to="/signing"
+                                    {...target((item) => item.filesSignedThisMonth, "/signing")}
                                 />
                             )}
                         </section>
@@ -132,7 +139,7 @@ export function HomePage() {
                                 title={t`Очікують мого підпису`}
                                 subtitle={t`Документи, де зараз Ваша черга`}
                                 actions={
-                                    <ButtonLink to="/documents?scope=AwaitingMe" variant="ghost" size="sm" iconEnd={ArrowRight}>
+                                    <ButtonLink {...awaitingTarget} variant="ghost" size="sm" iconEnd={ArrowRight}>
                                         {t`Усі`}
                                     </ButtonLink>
                                 }
@@ -169,8 +176,7 @@ export function HomePage() {
 
                         {canNews && (
                             <Card
-                                title={t`Новини`}
-                                subtitle={t`Останні публікації`}
+                                title={t`Останні новини`}
                                 actions={
                                     <ButtonLink to="/news" variant="ghost" size="sm" iconEnd={ArrowRight}>
                                         {t`Усі`}

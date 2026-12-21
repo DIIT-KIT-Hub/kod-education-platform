@@ -18,12 +18,12 @@ export function Content() {
             <Figure
                 src={activationImage}
                 alt="The account activation page"
-                caption="Activation: enter your work e-mail and a code will arrive there."
+                caption="Activation: enter your work email and a code will arrive there."
             />
             <p>
                 As soon as the account is created, an email “Your ODC account has been created” with an <Ui>Activate the account</Ui> button
-                arrives at your work address. If there is no email, open the sign-in page and click <Ui>Activate</Ui> in the “New to ODC?”
-                block — the result is the same.
+                arrives at your work address. If there is no email, open the sign-in page and click <Ui>Activate</Ui> in the “New to ODC, or
+                your password was reset?” block — the result is the same.
             </p>
             <p>
                 Have a smartphone ready with an authenticator app: <strong>Google Authenticator</strong>,{" "}
@@ -31,11 +31,11 @@ export function Content() {
                 Bitwarden, Authy).
             </p>
             <p>
-                Activation is one form with the steps <strong>E-mail → Code → Password → Authenticator → Photo</strong>; the current step is
+                Activation is one form with the steps <strong>Email → Code → Password → Authenticator → Photo</strong>; the current step is
                 marked at the top of the page. It is tied to the browser where you started it: if you reload the page, you continue from the
                 same step.
             </p>
-            <h2>Step 1. E-mail</h2>
+            <h2>Step 1. Email</h2>
             <Steps>
                 <li>
                     In the <Ui>Email</Ui> field, enter your work address — the one the account was created for.
@@ -74,7 +74,7 @@ export function Content() {
                     from one network, and at most 20 per hour to one address in all. A new code cancels all the previous ones.
                 </li>
                 <li>
-                    Mistyped the address — click <Ui>Change email</Ui> and start over.
+                    Mistyped the address — click <Ui>Use a different email</Ui> and start over.
                 </li>
             </ul>
             <Alert tone="outline" icon={Info} title="No email?">
@@ -90,7 +90,7 @@ export function Content() {
                     letters and digits.
                 </li>
                 <li>
-                    Click <Ui>Save password</Ui>. If the password appears in known data breaches, the system asks you to choose another one
+                    Click <Ui>Save password</Ui>. If the password appears in known data breaches, the cabinet asks you to choose another one
                     — this protects you from guessing attacks based on “popular” passwords.
                 </li>
             </Steps>
@@ -112,8 +112,8 @@ export function Content() {
                     <Ui>Code from the app</Ui> field and click <Ui>Verify and sign in</Ui>.
                 </li>
                 <li>
-                    The system shows <strong>10 recovery codes</strong>. Click <Ui>Copy codes</Ui> and keep them in a safe place (a password
-                    manager, a printed sheet in a safe). They will not be shown again.
+                    The cabinet shows <strong>10 recovery codes</strong>. Click <Ui>Copy codes</Ui> and keep them in a safe place (a
+                    password manager, a printed sheet in a safe). They will not be shown again.
                 </li>
                 <li>
                     Click <Ui>Next</Ui>.
@@ -127,7 +127,7 @@ export function Content() {
             <p>
                 On the <Ui>Add a profile photo</Ui> step, choose a photo, place the face inside the circle and click <Ui>Save photo</Ui>{" "}
                 (see “<Ref to="profile-photo">Profile photo</Ref>”). The cabinet cannot be used without a photo. Then the cabinet opens with
-                the message “Your account is activated. Welcome to ODC!”
+                the message “Account activated”.
             </p>
             <Alert tone="outline" icon={Info} title="Why this is mandatory">
                 Two-factor authentication is mandatory for all accounts, including administrators. Even if someone learns your password,
@@ -135,7 +135,7 @@ export function Content() {
             </Alert>
             <p>
                 If you don't link the authenticator within 10 minutes of saving the password, the password already works: sign in on the
-                sign-in page with your new password — the system continues with linking the authenticator.
+                sign-in page with your new password — the cabinet continues with linking the authenticator.
             </p>
         </>
     );

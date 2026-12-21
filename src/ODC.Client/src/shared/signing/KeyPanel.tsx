@@ -11,7 +11,6 @@ import { Disclosure } from "@/shared/ui/Disclosure";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PasswordInput } from "@/shared/ui/PasswordInput";
-import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import { toast } from "@/shared/ui/Toast";
 import { certificateFileName, orderCertificates, usageLabels } from "./certificates";
@@ -30,9 +29,11 @@ export interface KeyPanelProps {
 }
 
 /**
- * Reads a file key: the provider, the key file, its password and optional certificates. The key file and the password
- * go only to the Web Worker; the password field is cleared as soon as it is handed over. Remount the panel (a new `key`) to clear
- * it after the key is released: a key that finishes reading after the panel was replaced is released, not reported.
+ * Reads a file key: the key file and its password, and in a folded panel the provider and the certificates, which the
+ * cabinet usually finds by itself; the panel unfolds after a failed reading, whose message may ask for them. The key file
+ * and the password go only to the Web Worker; the password field is cleared as soon as it is handed over. Remount the
+ * panel (a new `key`) to clear it after the key is released: a key that finishes reading after the panel was replaced is
+ * released, not reported.
  * Not a form: browsers neither submit it anywhere nor offer to save the key's password.
  * @param props The props.
  * @returns The panel.
@@ -45,6 +46,8 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
     const [certificates, setCertificates] = useState<readonly File[]>([]);
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
+    // Whether the last reading failed: the provider and the certificates are shown then.
+    const [failed, setFailed] = useState(false);
     const mounted = useRef(true);
     const root = useRef<HTMLDivElement>(null);
 
@@ -98,6 +101,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
         }
 
         setBusy(true);
+        setFailed(false);
         const secret = password;
         setPassword("");
         try {
@@ -113,6 +117,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
             onRead(owner);
         } catch (failure) {
             if (mounted.current) {
+                setFailed(true);
                 toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
             }
         } finally {
@@ -135,28 +140,6 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
 
     return (
         <div ref={root} className={layout.stack}>
-            <Segmented
-                label={t`Тип ключа`}
-                value="file"
-                onChange={() => undefined}
-                options={[
-                    { value: "file", label: t`Файловий ключ`, hint: "Key-6.dat, PFX, JKS…" },
-                    { value: "cloud", label: t`Хмарний / Дія.Підпис`, hint: t`у розробці`, disabled: true },
-                ]}
-            />
-            <Field label={t`Надавач електронних довірчих послуг`}>
-                {(control) => (
-                    <Select
-                        {...control}
-                        value={provider}
-                        onChange={setProvider}
-                        options={[
-                            { value: "-1", label: t`Визначити автоматично` },
-                            ...(providers ?? []).map((name, index) => ({ value: String(index), label: name })),
-                        ]}
-                    />
-                )}
-            </Field>
             <FileDrop
                 icon={FileKey}
                 accept={keyAccept}
@@ -164,7 +147,7 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                 hint="Key-6.dat, *.pfx, *.p12, *.pk8, *.jks, *.zs2"
                 onFiles={(files) => setKeyFile(files[0] ?? null)}
             />
-            <Field label={t`Пароль захисту ключа`} hint={t`Пароль не передається на сервер.`}>
+            <Field label={t`Пароль ключа`}>
                 {(control) => (
                     <PasswordInput
                         {...control}
@@ -176,7 +159,20 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                     />
                 )}
             </Field>
-            <Disclosure icon={FileBadge} title={t`Додати сертифікати вручну`} hint={t`Якщо надавач не підтримує автоматичне завантаження`}>
+            <Disclosure icon={FileBadge} title={t`Надавач і сертифікати`} hint={t`Якщо ключ не зчитується автоматично`} open={failed}>
+                <Field label={t`Надавач електронних довірчих послуг`}>
+                    {(control) => (
+                        <Select
+                            {...control}
+                            value={provider}
+                            onChange={setProvider}
+                            options={[
+                                { value: "-1", label: t`Визначити автоматично` },
+                                ...(providers ?? []).map((name, index) => ({ value: String(index), label: name })),
+                            ]}
+                        />
+                    )}
+                </Field>
                 <FileDrop
                     icon={FileBadge}
                     accept=".cer,.crt,.der,.p7b"
@@ -185,6 +181,9 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                     hint="*.cer, *.crt, *.p7b"
                     onFiles={setCertificates}
                 />
+                <p className={[layout.textSm, layout.muted].join(" ")}>
+                    {t`Підписування хмарними ключами («Дія.Підпис»), токенами й смарт-картками буде додано пізніше.`}
+                </p>
             </Disclosure>
             <Button icon={KeyRound} block busy={busy} onClick={() => void read()}>
                 {t`Зчитати ключ`}

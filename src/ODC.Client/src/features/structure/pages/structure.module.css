@@ -49,6 +49,18 @@
     background: var(--ds-color-surface-3);
 }
 
+/* Phones: more units on a screen. */
+@media (max-width: 479.98px) {
+    .units {
+        gap: var(--ds-space-2);
+    }
+
+    .unit {
+        padding: var(--ds-space-3) var(--ds-space-4);
+        border-radius: var(--ds-radius-md);
+    }
+}
+
 .unitBody {
     display: grid;
     gap: var(--ds-space-1);

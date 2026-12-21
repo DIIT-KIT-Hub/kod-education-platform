@@ -191,17 +191,17 @@ public sealed class Ticket : AuditableEntity
     {
         if (!Enum.IsDefined(status))
         {
-            throw new DomainException(Texts.T("Невідомий стан звернення."));
+            throw new DomainException(Texts.T("Невідомий статус звернення."));
         }
 
         if (!isHandler && (userId != AuthorId || status != TicketStatus.Closed))
         {
-            throw new DomainException(Texts.T("Змінювати стан звернення можуть лише ті, хто опрацьовує звернення."));
+            throw new DomainException(Texts.T("Змінювати статус звернення можуть лише ті, хто опрацьовує звернення."));
         }
 
         if (status == Status)
         {
-            throw new DomainException(Texts.T("Звернення вже має цей стан."));
+            throw new DomainException(Texts.T("Звернення вже має цей статус."));
         }
 
         var note = SetStatus(userId, status, moment);

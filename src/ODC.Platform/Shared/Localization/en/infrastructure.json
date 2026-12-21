@@ -21,7 +21,7 @@
   "Пароль має містити велику латинську літеру.": "The password must contain an uppercase Latin letter.",
   "Резервний код недійсний.": "The recovery code is invalid.",
   "Файл містить більше {0} рядків.": "The file contains more than {0} rows.",
-  "У файлі відсутні обов'язкові стовпці: {0}.": "The file is missing required columns: {0}.",
+  "У файлі немає обов'язкових стовпців: {0}. Додайте їх або візьміть шаблон.": "The file is missing required columns: {0}. Add them or use the template.",
   "Не вдалося прочитати файл XLSX. Переконайтеся, що це коректна книга Excel.": "Could not read the XLSX file. Make sure it is a valid Excel workbook.",
   "Забагато запитів коду для цієї адреси. Спробуйте пізніше.": "Too many code requests for this address. Try again later.",
   "Код застарів або його вже використано. Надішліть новий код.": "The code has expired or was already used. Send a new code.",
@@ -32,7 +32,7 @@
   "Призупинити можна лише активну організацію.": "Only an active organization can be suspended.",
   "Спершу призупиніть організацію.": "Suspend the organization first.",
   "Організація тимчасово недоступна: її базу даних оновлюють.": "The organization is temporarily unavailable: its database is being updated.",
-  "База цієї організації працює з обліковим записом головної бази.": "This organization's database works with the master database's account.",
+  "База цієї організації не має власних паролів: вона працює з обліковим записом головної бази. Змінювати нічого.": "This organization's database has no passwords of its own: it works with the master database's account. There is nothing to change.",
   "Відновити можна лише призупинену організацію.": "Only a suspended organization can be resumed.",
   "Не можна призупинити останню активну організацію.": "The last active organization cannot be suspended.",
   "З організацією зараз виконується інша дія (резервне копіювання, відновлення, зміна паролів, призупинення чи видалення). Спробуйте за хвилину.": "Another operation is under way on the organization (a backup, a restore, a password change, a suspension or a deletion). Try again in a minute."

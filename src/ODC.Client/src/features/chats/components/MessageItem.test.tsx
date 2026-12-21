@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@/features/chats/api/chatsApi";
 import { renderPage } from "@/test/render";
@@ -16,21 +17,36 @@ vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
  */
 function renderMessage(message: ChatMessage, props: { seen?: boolean; editing?: boolean } = {}) {
     const onEditing = vi.fn();
-    const page = renderPage(
-        <ul>
-            <MessageItem
-                message={message}
-                me={me.id}
-                compact={false}
-                showAuthor
-                seen={props.seen ?? false}
-                editing={props.editing ?? false}
-                onEditing={onEditing}
-                everyoneLabel="Також видалити для Марії"
-            />
-        </ul>,
-        { path: "/chats/:chatId", url: `/chats/${chatId}`, user: me },
-    );
+
+    /**
+     * The message with its actions opened and closed by its owner, as the list does it.
+     * @returns The message.
+     */
+    function Shown() {
+        const [active, setActive] = useState(false);
+        return (
+            <ul>
+                <MessageItem
+                    message={message}
+                    me={me.id}
+                    compact={false}
+                    showAuthor
+                    seen={props.seen ?? false}
+                    editing={props.editing ?? false}
+                    onEditing={onEditing}
+                    active={active}
+                    onActive={setActive}
+                    everyoneLabel="Видалити також у співрозмовника: Марія"
+                />
+            </ul>
+        );
+    }
+
+    const page = renderPage(<Shown />, {
+        path: "/chats/:chatId",
+        url: `/chats/${chatId}`,
+        user: me,
+    });
     page.queryClient.setQueryData(["chats", "thread", chatId], makeMessagePage([message]));
     return { ...page, onEditing };
 }
@@ -66,7 +82,7 @@ describe("MessageItem", () => {
     it("does not let the author edit a forwarded message and names where it came from", () => {
         renderMessage(makeMessage(1, { author: meRef, forwardedFrom: maria }));
 
-        expect(screen.getByText(/^Переслано від/)).toBeInTheDocument();
+        expect(screen.getByText(/^Переслано від: \S/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Змінити" })).not.toBeInTheDocument();
     });
 
@@ -121,7 +137,7 @@ describe("MessageItem", () => {
 
         await user.click(screen.getByRole("button", { name: "Видалити" }));
         const confirmation = await dialog("Видалити повідомлення?");
-        expect(confirmation.getByRole("checkbox", { name: /Також видалити для Марії/ })).toBeChecked();
+        expect(confirmation.getByRole("checkbox", { name: /Видалити також у співрозмовника: Марія/ })).toBeChecked();
         await user.click(confirmation.getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
         await waitFor(() => expect(deleted).toHaveLength(1));
@@ -135,7 +151,7 @@ describe("MessageItem", () => {
 
         await user.click(screen.getByRole("button", { name: "Видалити" }));
         const confirmation = await dialog("Видалити повідомлення?");
-        await user.click(confirmation.getByRole("checkbox", { name: /Також видалити для Марії/ }));
+        await user.click(confirmation.getByRole("checkbox", { name: /Видалити також у співрозмовника: Марія/ }));
         await user.click(confirmation.getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
         await waitFor(() => expect(hidden).toHaveLength(1));
@@ -164,10 +180,55 @@ describe("MessageItem", () => {
         expect(hidden).toHaveLength(0);
     });
 
+    it("opens and closes its actions on a touch screen with the three dots or a tap on the message", () => {
+        renderMessage(makeMessage(1));
+        const dots = screen.getByRole("button", { name: "Дії з повідомленням" });
+        const item = screen.getByRole("listitem");
+        expect(dots).toHaveAttribute("aria-expanded", "false");
+        expect(item).not.toHaveAttribute("data-active");
+
+        fireEvent.click(dots);
+        expect(dots).toHaveAttribute("aria-expanded", "true");
+        expect(item).toHaveAttribute("data-active");
+
+        fireEvent.click(screen.getByText("Повідомлення 1"));
+        expect(dots).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(screen.getByText("Повідомлення 1"));
+        expect(dots).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("leaves a tap on a link and a selection of the text alone", () => {
+        renderMessage(makeMessage(1, { body: '<p>Дивіться <a href="#act">акт</a></p>', text: "Дивіться акт" }));
+        const dots = screen.getByRole("button", { name: "Дії з повідомленням" });
+
+        fireEvent.click(screen.getByRole("link", { name: "акт" }));
+        expect(dots).toHaveAttribute("aria-expanded", "false");
+
+        window.getSelection()?.selectAllChildren(screen.getByText(/Дивіться/));
+        fireEvent.click(screen.getByText(/Дивіться/));
+        expect(dots).toHaveAttribute("aria-expanded", "false");
+
+        window.getSelection()?.removeAllRanges();
+        fireEvent.click(screen.getByText(/Дивіться/));
+        expect(dots).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("closes its actions once one is chosen", () => {
+        const { onEditing } = renderMessage(makeMessage(1, { author: meRef }));
+        const dots = screen.getByRole("button", { name: "Дії з повідомленням" });
+
+        fireEvent.click(dots);
+        fireEvent.click(screen.getByRole("button", { name: "Змінити" }));
+
+        expect(onEditing).toHaveBeenCalledWith(true);
+        expect(dots).toHaveAttribute("aria-expanded", "false");
+    });
+
     it("shows a message being sent without actions", () => {
         renderMessage({ ...makeMessage(1, { author: meRef, clientId: "c-1" }), pending: { failed: false, files: [] } });
 
         expect(screen.getByText("Надсилання…")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Дії з повідомленням" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
     });
 

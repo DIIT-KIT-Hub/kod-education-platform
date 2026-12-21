@@ -290,7 +290,9 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
                     onBlur?.();
                 }}
             >
-                <span className={chosen ? styles.value : styles.placeholder}>{chosen?.label ?? placeholder ?? ""}</span>
+                <span className={chosen ? styles.value : styles.placeholder} title={chosen?.label}>
+                    {chosen?.label ?? placeholder ?? ""}
+                </span>
                 <Icon icon={ChevronDown} className={styles.chevron} />
             </button>
             <div ref={panel} id={listId} className={styles.panel} popover="manual" role="listbox" hidden={!open}>

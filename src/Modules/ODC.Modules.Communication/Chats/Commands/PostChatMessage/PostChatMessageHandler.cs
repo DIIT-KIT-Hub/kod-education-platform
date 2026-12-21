@@ -38,7 +38,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
 
         if (message.ClientId == Guid.Empty)
         {
-            return Error.Validation(Texts.T("Повідомлення не має ідентифікатора."));
+            return Error.Validation(Texts.T("Не вдалося надіслати повідомлення. Оновіть сторінку та спробуйте ще раз."));
         }
 
         var members = await room.GetMemberIdsAsync(chatId, cancellationToken);

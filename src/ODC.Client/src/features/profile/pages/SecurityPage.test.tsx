@@ -59,6 +59,16 @@ async function confirmDialog(page: ReturnType<typeof renderSecurity>, title: str
     await page.user.click(within(dialog).getAllByRole("button", { name: action }).at(-1) as HTMLElement);
 }
 
+/**
+ * Opens the form of new recovery codes.
+ * @param page The rendered page.
+ * @returns The field of the authenticator code.
+ */
+async function openCodesForm(page: ReturnType<typeof renderSecurity>): Promise<HTMLElement> {
+    await page.user.click(await screen.findByRole("button", { name: "Нові коди" }));
+    return screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
+}
+
 describe("SecurityPage", () => {
     it("shows the 2FA state, the recovery codes left and the password link", async () => {
         renderSecurity();
@@ -72,17 +82,34 @@ describe("SecurityPage", () => {
         renderSecurity(makeProfile({ twoFactorEnabled: false }));
 
         expect(await screen.findByText("Не налаштовано")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Створити нові коди" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Нові коди" })).not.toBeInTheDocument();
+    });
+
+    it("asks for the authenticator code only once new codes are wanted, and puts the form away on request", async () => {
+        const page = renderSecurity();
+
+        await screen.findByRole("button", { name: "Нові коди" });
+        expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
+        const input = await openCodesForm(page);
+        expect(input).toHaveFocus();
+        await page.user.type(input, "12");
+
+        await page.user.click(screen.getByRole("button", { name: "Скасувати" }));
+        expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Нові коди" })).toHaveFocus();
+        expect(await openCodesForm(page)).toHaveValue("");
     });
 
     it("asks for the six digits before generating new codes", async () => {
         const calls = mockApi("post", "/api/v1/profile/recovery-codes", { codes: [] });
         const page = renderSecurity();
 
-        await page.user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "123");
+        const input = await openCodesForm(page);
+        await page.user.type(input, "123");
         await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
 
         expect(await screen.findByText("Введіть 6 цифр із застосунку-автентифікатора.")).toBeInTheDocument();
+        expect(input).toHaveAttribute("aria-invalid", "true");
         expect(calls).toHaveLength(0);
     });
 
@@ -90,22 +117,24 @@ describe("SecurityPage", () => {
         const calls = mockApi("post", "/api/v1/profile/recovery-codes", { codes: ["AAAA-1111", "BBBB-2222"] });
         const page = renderSecurity();
 
-        await page.user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "654321");
+        await page.user.type(await openCodesForm(page), "654321");
         await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
         await confirmDialog(page, "Створити нові коди?", "Створити коди");
 
         expect(await screen.findByText("AAAA-1111")).toBeInTheDocument();
         expect(screen.getByText("BBBB-2222")).toBeInTheDocument();
+        expect(screen.getByText("Збережіть нові коди зараз: вдруге їх не буде показано.")).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ code: "654321" });
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-        expect(screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" })).toHaveValue("");
+        expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
+        expect(await openCodesForm(page)).toHaveValue("");
     });
 
     it("reports a wrong code and clears it", async () => {
         mockApi("post", "/api/v1/profile/recovery-codes", () => problem(400, "validation", "Неправильний код."));
         const page = renderSecurity();
 
-        const input = await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" });
+        const input = await openCodesForm(page);
         await page.user.type(input, "000000");
         await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
         await confirmDialog(page, "Створити нові коди?", "Створити коди");

@@ -2,13 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Save, ShieldX, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleDetailsDto } from "@/shared/api/schema";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -24,6 +25,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, permissionsQuery, roleQuery } from "@/features/admin/api/adminApi";
 import { PermissionModules } from "@/features/admin/components/PermissionModules";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
 
 /**
@@ -33,6 +35,7 @@ import styles from "./admin.module.css";
 export function RoleEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
+    const hub = useAdminCrumbs();
     const existing = useQuery({ ...roleQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
     const permissions = useQuery(permissionsQuery);
 
@@ -45,13 +48,7 @@ export function RoleEditorPage() {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
-                <PageHeader
-                    title={t`Роль`}
-                    breadcrumbs={[
-                        { text: t`Адміністрування`, to: "/admin" },
-                        { text: t`Ролі`, to: "/admin/roles" },
-                    ]}
-                />
+                <PageHeader title={t`Роль`} breadcrumbs={[...hub, { text: t`Ролі`, to: "/admin/roles" }]} />
                 {isRefusal(existing.error) && (
                     <Card>
                         <EmptyState icon={ShieldX} title={t`Роль не знайдено`} text={t`Можливо, її вже видалено.`}>
@@ -77,6 +74,16 @@ interface RoleFormProps {
 }
 
 /**
+ * Whether two sets of permissions differ.
+ * @param granted The ticked ones.
+ * @param saved The saved ones.
+ * @returns Whether anything was granted or withdrawn.
+ */
+function differ(granted: ReadonlySet<string>, saved: readonly string[]): boolean {
+    return granted.size !== new Set(saved).size || saved.some((code) => !granted.has(code));
+}
+
+/**
  * The role form: the permission matrix and the role's name.
  * @param props The role and the permission catalog.
  * @returns The form.
@@ -85,6 +92,8 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const hub = useAdminCrumbs();
+    const leaving = useRef(false);
     const [granted, setGranted] = useState<ReadonlySet<string>>(() => new Set(existing?.permissions ?? []));
     const [deleting, setDeleting] = useState(false);
     const readOnly = existing?.isAdministrator === true;
@@ -114,6 +123,8 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
             isLeadership: existing?.isLeadership ?? false,
         },
     });
+    const { isDirty } = formState;
+    useUnsavedChanges(() => !leaving.current && (isDirty || differ(granted, existing?.permissions ?? [])));
 
     /**
      * Grants or withdraws a permission.
@@ -146,6 +157,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                 await adminApi.createRole(command);
             }
 
+            leaving.current = true;
             await queryClient.invalidateQueries({ queryKey: adminKeys.all });
             toast(t`Роль збережено`);
             await navigate("/admin/roles", { replace: true });
@@ -165,6 +177,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
         setDeleting(true);
         try {
             await adminApi.deleteRole(existing.id);
+            leaving.current = true;
             await queryClient.invalidateQueries({ queryKey: adminKeys.all });
             toast(t`Роль видалено`);
             await navigate("/admin/roles", { replace: true });
@@ -180,11 +193,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
             <PageHeader
                 title={existing?.name ?? t`Нова роль`}
                 subtitle={readOnly ? t`Системний адміністратор завжди має всі дозволи.` : t`Позначте дозволи, які надає роль.`}
-                breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Ролі`, to: "/admin/roles" },
-                    { text: existing ? t`Налаштування` : t`Нова роль` },
-                ]}
+                breadcrumbs={[...hub, { text: t`Ролі`, to: "/admin/roles" }, { text: existing ? t`Налаштування` : t`Нова роль` }]}
             >
                 {existing && (
                     <div className={layout.cluster}>
@@ -196,7 +205,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                 )}
             </PageHeader>
 
-            <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
+            <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     <Card title={t`Роль`}>
                         <div className={layout.stack}>
@@ -232,22 +241,25 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                             </Checkbox>
                         </div>
                     </Card>
-                    <Card title={t`Дозволи`}>
-                        <fieldset className={styles.fieldset} disabled={readOnly}>
-                            <PermissionModules permissions={catalog}>
-                                {(permission) => (
-                                    <Checkbox
-                                        key={permission.code}
-                                        checked={readOnly || granted.has(permission.code)}
-                                        onChange={(event) => toggle(permission.code, event.target.checked)}
-                                        hint={permission.description}
-                                    >
-                                        {permission.title || permission.code}
-                                    </Checkbox>
-                                )}
-                            </PermissionModules>
-                        </fieldset>
-                    </Card>
+                    {/* The administrator's role has every permission: a list of boxes nobody can change would say nothing more. */}
+                    {!readOnly && (
+                        <Card title={t`Дозволи`}>
+                            <fieldset className={styles.fieldset}>
+                                <PermissionModules permissions={catalog}>
+                                    {(permission) => (
+                                        <Checkbox
+                                            key={permission.code}
+                                            checked={granted.has(permission.code)}
+                                            onChange={(event) => toggle(permission.code, event.target.checked)}
+                                            hint={permission.description}
+                                        >
+                                            {permission.title || permission.code}
+                                        </Checkbox>
+                                    )}
+                                </PermissionModules>
+                            </fieldset>
+                        </Card>
+                    )}
                 </div>
 
                 <div className={styles.side}>
@@ -258,7 +270,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                             </Button>
                             {existing && !existing.isSystem && (
                                 <Button
-                                    variant="danger"
+                                    variant="dangerQuiet"
                                     block
                                     icon={Trash2}
                                     busy={deleting}
@@ -267,6 +279,11 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                                 >
                                     {t`Видалити роль`}
                                 </Button>
+                            )}
+                            {existing && !existing.isSystem && existing.userCount > 0 && (
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t`Роль можна видалити, коли її не має жоден користувач у жодній організації.`}
+                                </span>
                             )}
                         </div>
                     </Card>

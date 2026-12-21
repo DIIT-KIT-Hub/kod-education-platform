@@ -82,7 +82,7 @@ describe("NewChatDialog", () => {
 
         await search(page, "Мар");
         await page.user.click(await screen.findByRole("button", { name: new RegExp(maria.fullName) }));
-        await page.user.click(screen.getByRole("button", { name: `Прибрати ${maria.fullName}` }));
+        await page.user.click(screen.getByRole("button", { name: `Прибрати: ${maria.fullName}` }));
 
         expect(screen.getByRole("button", { name: "Почати чат" })).toBeDisabled();
     });
@@ -123,7 +123,7 @@ describe("ForwardDialog", () => {
 
         await waitFor(() => expect(forwarded[0]?.path).toBe("/api/v1/chats/chat-2/forward"));
         expect(forwarded[0]?.body).toEqual({ sourceChatId: chatId, messageIds: ["m-1", "m-2"] });
-        expect(await screen.findByText("Повідомлення переслано (2).")).toBeInTheDocument();
+        expect(await screen.findByText("Повідомлення переслано (2)")).toBeInTheDocument();
     });
 
     it("opens a one-to-one chat with a person who has none yet", async () => {
@@ -138,7 +138,7 @@ describe("ForwardDialog", () => {
 
         await waitFor(() => expect(forwarded[0]?.path).toBe("/api/v1/chats/chat-olena/forward"));
         expect(direct[0]?.body).toEqual({ userId: olena.id });
-        expect(await screen.findByText("Повідомлення переслано.")).toBeInTheDocument();
+        expect(await screen.findByText("Повідомлення переслано")).toBeInTheDocument();
     });
 
     it("reports a failed forward", async () => {
@@ -174,8 +174,36 @@ describe("MembersDialog", () => {
         expect(screen.getByText("Власник")).toBeInTheDocument();
         expect(screen.getByText("Ви")).toBeInTheDocument();
         expect(screen.getByText("Обліковий запис заблоковано")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: `Вилучити ${maria.fullName}` })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: `Вилучити ${me.fullName}` })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: `Вилучити з чату: ${maria.fullName}` })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: `Вилучити з чату: ${me.fullName}` })).not.toBeInTheDocument();
+    });
+
+    it("begins with the people and ends with what takes the chat away", () => {
+        renderDialog(<MembersDialog open onClose={vi.fn()} chat={group} me={me.id} />);
+
+        const order = [
+            screen.getByText("Власник"),
+            screen.getByRole("heading", { name: "Додати людей" }),
+            screen.getByRole("textbox", { name: "Назва чату" }),
+            screen.getByRole("button", { name: "Вийти з чату" }),
+            screen.getByRole("button", { name: "Очистити історію" }),
+            screen.getByRole("button", { name: "Видалити чат для всіх" }),
+        ];
+        for (const [index, element] of order.slice(1).entries()) {
+            expect(order[index]?.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        }
+    });
+
+    it("keeps a person whose removal is cancelled", async () => {
+        const removed = mockApi("delete", "/api/v1/chats/{id}/members/{userId}");
+        const page = renderDialog(<MembersDialog open onClose={vi.fn()} chat={group} me={me.id} />);
+
+        await page.user.click(screen.getByRole("button", { name: `Вилучити з чату: ${maria.fullName}` }));
+        const question = await confirmation("Вилучити учасника з чату?");
+        expect(question.getByText(new RegExp(`^${maria.fullName} не матиме доступу до чату`))).toBeInTheDocument();
+        await page.user.click(question.getByRole("button", { name: "Скасувати" }));
+
+        expect(removed).toHaveLength(0);
     });
 
     it("lets the owner rename the group, remove someone and add people", async () => {
@@ -191,7 +219,8 @@ describe("MembersDialog", () => {
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
         await waitFor(() => expect(renamed[0]?.body).toEqual({ title: "Проєкт 2026" }));
 
-        await page.user.click(screen.getByRole("button", { name: `Вилучити ${maria.fullName}` }));
+        await page.user.click(screen.getByRole("button", { name: `Вилучити з чату: ${maria.fullName}` }));
+        await page.user.click((await confirmation("Вилучити учасника з чату?")).getByRole("button", { name: "Вилучити" }));
         await waitFor(() => expect(removed[0]?.path).toBe(`/api/v1/chats/${chatId}/members/${maria.id}`));
 
         await search(page, "Оле");
@@ -204,7 +233,7 @@ describe("MembersDialog", () => {
     it("hides removing and deleting for everyone from a member who is not the owner", () => {
         renderDialog(<MembersDialog open onClose={vi.fn()} chat={{ ...group, myRole: "Member" }} me={me.id} />);
 
-        expect(screen.queryByRole("button", { name: `Вилучити ${maria.fullName}` })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: `Вилучити з чату: ${maria.fullName}` })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Видалити чат для всіх" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Очистити історію" })).toBeInTheDocument();
     });
@@ -214,7 +243,7 @@ describe("MembersDialog", () => {
         const page = renderDialog(<MembersDialog open onClose={vi.fn()} chat={group} me={me.id} />);
 
         await page.user.click(screen.getByRole("button", { name: "Вийти з чату" }));
-        await page.user.click((await confirmation("Вийти з чату?")).getByRole("button", { name: "Вийти" }));
+        await page.user.click((await confirmation("Вийти з чату?")).getByRole("button", { name: "Вийти з чату" }));
 
         expect(await navigatedTo()).toBe("/chats");
         expect(left[0]?.path).toBe(`/api/v1/chats/${chatId}/members/${me.id}`);
@@ -250,7 +279,7 @@ describe("MembersDialog", () => {
         expect(screen.getByRole("heading", { name: "Про чат" })).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Видалити чат" }));
         const dialog = await confirmation("Видалити чат?");
-        expect(dialog.getByRole("checkbox", { name: /Також видалити для/ })).not.toBeChecked();
+        expect(dialog.getByRole("checkbox", { name: /Видалити також у співрозмовника/ })).not.toBeChecked();
         await page.user.click(dialog.getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
         await waitFor(() => expect(cleared).toHaveLength(1));
@@ -264,7 +293,7 @@ describe("MembersDialog", () => {
 
         await page.user.click(screen.getByRole("button", { name: "Видалити чат" }));
         const dialog = await confirmation("Видалити чат?");
-        await page.user.click(dialog.getByRole("checkbox", { name: /Також видалити для/ }));
+        await page.user.click(dialog.getByRole("checkbox", { name: /Видалити також у співрозмовника/ }));
         await page.user.click(dialog.getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
         await waitFor(() => expect(deleted).toHaveLength(1));
@@ -275,7 +304,8 @@ describe("MembersDialog", () => {
         mockApi("delete", "/api/v1/chats/{id}/members/{userId}", () => problem(403, "forbidden", "Вилучати може лише власник."));
         const page = renderDialog(<MembersDialog open onClose={vi.fn()} chat={group} me={me.id} />);
 
-        await page.user.click(screen.getByRole("button", { name: `Вилучити ${maria.fullName}` }));
+        await page.user.click(screen.getByRole("button", { name: `Вилучити з чату: ${maria.fullName}` }));
+        await page.user.click((await confirmation("Вилучити учасника з чату?")).getByRole("button", { name: "Вилучити" }));
 
         expect(await screen.findByText("Вилучати може лише власник.")).toBeInTheDocument();
     });

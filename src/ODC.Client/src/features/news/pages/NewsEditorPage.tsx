@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, ImageUp, Lock, Save, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, Eye, EyeOff, ImageUp, Lock, Save, Send, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -12,6 +12,8 @@ import type { NewsArticleDto, NewsCategory } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { imageAccept } from "@/shared/lib/image";
 import { revealTop } from "@/shared/lib/reveal";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
+import { useOrganization } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -37,6 +39,16 @@ const categories = Object.keys(newsCategoryNames) as NewsCategory[];
 const maxImageBytes = 15 * 1024 * 1024;
 
 /**
+ * A cover chosen on this page and not uploaded yet.
+ */
+interface ChosenCover {
+    /** The picture. */
+    readonly file: File;
+    /** The address of its preview (an object URL, revoked when the picture is replaced or the page goes). */
+    readonly url: string;
+}
+
+/**
  * Creates or changes an article: text, publication settings and the cover.
  * @returns The page.
  */
@@ -51,19 +63,20 @@ export function NewsEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (id !== undefined && existing.isError) {
+    // Without the article there is nothing to edit; one that only failed to refresh keeps the form and its changes.
+    if (id !== undefined && !existing.data) {
         return (
             <>
                 <PageHeader
-                    title={t`Редагування публікації`}
+                    title={t`Редагування новини`}
                     breadcrumbs={[{ text: t`Новини`, to: "/news" }, { text: t`Керування`, to: "/news/manage" }, { text: t`Редагування` }]}
                 />
                 {isRefusal(existing.error) && (
                     <Card>
                         <EmptyState
                             icon={Lock}
-                            title={t`Публікацію не можна змінити`}
-                            text={describeError(existing.error, t`Публікації не існує або у Вас немає до неї доступу.`)}
+                            title={t`Новину не можна змінити`}
+                            text={describeError(existing.error, t`Новина не існує або у Вас немає до неї доступу.`)}
                         >
                             <ButtonLink to="/news/manage" variant="secondary" icon={ArrowLeft}>
                                 {t`До керування новинами`}
@@ -95,7 +108,7 @@ interface ArticleEditorProps {
 }
 
 /**
- * The editor form.
+ * The editor form. Publishing and keeping a draft are two buttons, so nothing goes out by a tick left from before.
  * @param props The props.
  * @returns The form.
  */
@@ -103,10 +116,27 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [cover, setCover] = useState<File | null>(null);
+    const currentOrganization = useOrganization();
+    const [cover, setCover] = useState<ChosenCover | null>(null);
     const text = useRef<HTMLDivElement>(null);
     const [uploading, setUploading] = useState(0);
-    const [busy, setBusy] = useState(false);
+    /** The button whose save is under way: the one that publishes or the one that leaves a draft. */
+    const [saving, setSaving] = useState<"public" | "draft" | null>(null);
+    const [published, setPublished] = useState(existing !== null && existing.publishedAt !== null);
+    /** The article this form saved: another attempt after a refused cover changes it instead of creating a second one. */
+    const savedId = useRef(existing?.id ?? null);
+    /** Set right before the page is left on purpose: nothing is lost then. */
+    const leaving = useRef(false);
+    const busy = saving !== null;
+
+    useEffect(
+        () => () => {
+            if (cover) {
+                URL.revokeObjectURL(cover.url);
+            }
+        },
+        [cover],
+    );
 
     const schema = z.object({
         title: z
@@ -122,25 +152,21 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
         body: z.string().min(1, t`Напишіть текст новини.`),
         category: z.string(),
         organizationId: z.string(),
-        publish: z.boolean(),
         isPinned: z.boolean(),
         allowComments: z.boolean(),
         removeCover: z.boolean(),
     });
 
-    const { register, control, handleSubmit, formState, setValue } = useForm({
+    // A new article begins in the organization of the page; the whole cabinet is a deliberate choice.
+    const ownOrganization = organizations.find((organization) => organization.id === currentOrganization?.id) ?? organizations[0];
+    const { register, control, handleSubmit, formState, setValue, reset } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
             title: existing?.title ?? "",
             summary: existing?.summary ?? "",
             body: existing?.bodyHtml ?? "",
             category: existing?.category ?? "News",
-            organizationId: existing
-                ? (existing.organization?.id ?? "")
-                : cabinetWide || organizations.length === 0
-                  ? ""
-                  : (organizations[0]?.id ?? ""),
-            publish: existing ? existing.publishedAt !== null : true,
+            organizationId: (existing ? existing.organization?.id : ownOrganization?.id) ?? "",
             isPinned: existing?.isPinned ?? false,
             allowComments: existing?.allowComments ?? true,
             removeCover: false,
@@ -148,43 +174,83 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
     });
     const removeCover = useWatch({ control, name: "removeCover" });
     const everyone = useWatch({ control, name: "organizationId" }) === "";
+    const { isDirty } = formState;
+    useUnsavedChanges(() => !leaving.current && (isDirty || cover !== null || uploading > 0));
 
     /**
-     * Saves the article and its cover.
-     * @param values The form values.
+     * Leaves the form for the list; what it holds is saved or deleted by now.
      */
-    async function save(values: z.infer<typeof schema>): Promise<void> {
+    async function leave(): Promise<void> {
+        leaving.current = true;
+        await navigate("/news/manage", { replace: true });
+    }
+
+    /**
+     * What a successful save did, for the notification.
+     * @param publish Whether the article is public now.
+     * @returns The text.
+     */
+    function outcome(publish: boolean): string {
+        if (publish) {
+            return published ? t`Новину збережено` : t`Новину опубліковано`;
+        }
+
+        return published ? t`Новину знято з публікації` : t`Чернетку збережено`;
+    }
+
+    /**
+     * Saves the article, then its cover. A refused cover leaves the saved article and the form open for another picture.
+     * @param values The form values.
+     * @param publish Whether the article is public afterwards.
+     */
+    async function save(values: z.infer<typeof schema>, publish: boolean): Promise<void> {
         if (uploading > 0) {
             toast(t`Дочекайтеся, поки завантажаться фото.`, { tone: "warning" });
             return;
         }
 
-        setBusy(true);
+        setSaving(publish ? "public" : "draft");
         const form = {
             title: values.title,
             summary: values.summary,
             body: values.body,
             category: values.category as NewsCategory,
             isPinned: values.isPinned,
-            publish: values.publish,
+            publish,
             removeCover: values.removeCover,
             organizationId: values.organizationId || null,
             allowComments: values.allowComments,
         };
         try {
-            const id = existing ? (await newsApi.update(existing.id, form), existing.id) : await newsApi.create(form);
-            if (cover) {
-                await newsApi.cover(id, cover);
+            if (savedId.current) {
+                await newsApi.update(savedId.current, form);
+            } else {
+                savedId.current = await newsApi.create(form);
             }
-
-            await queryClient.invalidateQueries({ queryKey: newsKeys.all });
-            toast(t`Публікацію збережено`);
-            await navigate("/news/manage", { replace: true });
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося зберегти публікацію. Спробуйте ще раз.`), { tone: "error" });
-        } finally {
-            setBusy(false);
+            toast(describeError(failure, t`Не вдалося зберегти новину. Спробуйте ще раз.`), { tone: "error" });
+            setSaving(null);
+            return;
         }
+
+        try {
+            if (cover) {
+                await newsApi.cover(savedId.current, cover.file);
+            }
+        } catch (failure) {
+            // The text is saved and, if asked, published: only the picture is left to replace or take back.
+            setPublished(publish);
+            reset({ ...values, removeCover: false });
+            await queryClient.invalidateQueries({ queryKey: newsKeys.all });
+            const reason = describeError(failure, t`Спробуйте інше зображення.`);
+            toast(t`Новину збережено без обкладинки. ${reason}`, { tone: "warning" });
+            setSaving(null);
+            return;
+        }
+
+        await queryClient.invalidateQueries({ queryKey: newsKeys.all });
+        toast(outcome(publish));
+        await leave();
     }
 
     /**
@@ -203,28 +269,58 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
      * Deletes the article after a confirmation.
      */
     async function remove(): Promise<void> {
-        if (!existing || !(await confirm({ title: t`Видалити публікацію остаточно?`, confirmText: t`Видалити`, danger: true }))) {
+        if (!existing) {
+            return;
+        }
+
+        const confirmed = await confirm({
+            title: t`Видалити новину?`,
+            text: t`Відновити її не можна буде.`,
+            confirmText: t`Видалити`,
+            danger: true,
+        });
+        if (!confirmed) {
             return;
         }
 
         try {
             await newsApi.remove(existing.id);
             await queryClient.invalidateQueries({ queryKey: newsKeys.all });
-            toast(t`Публікацію видалено`);
-            await navigate("/news/manage", { replace: true });
+            toast(t`Новину видалено`);
+            await leave();
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
+    /**
+     * Takes a chosen cover: shows it, and uploads it with the next save.
+     * @param files The chosen files.
+     */
+    function chooseCover(files: readonly File[]): void {
+        const file = files[0];
+        if (!file) {
+            return;
+        }
+
+        if (file.size > maxImageBytes) {
+            toast(t`Зображення не може бути більшим за 15 МБ.`, { tone: "warning" });
+            return;
+        }
+
+        setCover({ file, url: URL.createObjectURL(file) });
+    }
+
+    const keptCover = existing?.coverImageUrl && !removeCover ? existing.coverImageUrl : null;
+
     return (
         <>
             <PageHeader
-                title={existing ? t`Редагування публікації` : t`Нова публікація`}
+                title={existing ? t`Редагування новини` : t`Створити новину`}
                 breadcrumbs={[
                     { text: t`Новини`, to: "/news" },
                     { text: t`Керування`, to: "/news/manage" },
-                    { text: existing ? t`Редагування` : t`Нова публікація` },
+                    { text: existing ? t`Редагування` : t`Створити новину` },
                 ]}
                 actions={
                     existing?.publishedAt && (
@@ -235,7 +331,11 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                 }
             />
 
-            <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save, showMissing)(event)}>
+            <form
+                className={layout.split}
+                noValidate
+                onSubmit={(event) => void handleSubmit((values) => save(values, true), showMissing)(event)}
+            >
                 <div className={layout.stackLg}>
                     <Card>
                         <div className={layout.stack}>
@@ -264,7 +364,9 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                                             placeholder={t`Почніть писати новину…`}
                                             invalid={formState.errors.body !== undefined}
                                             onUploadingChange={setUploading}
-                                            onChange={(html) => setValue("body", html, { shouldValidate: formState.isSubmitted })}
+                                            onChange={(html) =>
+                                                setValue("body", html, { shouldDirty: true, shouldValidate: formState.isSubmitted })
+                                            }
                                         />
                                     </div>
                                 )}
@@ -273,7 +375,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                     </Card>
                 </div>
 
-                <div className={layout.stackLg}>
+                <div className={styles.editorSide}>
                     <Card title={t`Публікація`}>
                         <div className={layout.stack}>
                             <Field
@@ -281,7 +383,7 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                                 hint={
                                     everyone
                                         ? t`Новину побачать працівники всіх організацій.`
-                                        : t`Новину побачать працівники цієї організації, редагувати її можуть її фахівці з комунікацій.`
+                                        : t`Новину побачать працівники цієї організації, а редагувати її зможуть фахівці з комунікацій цієї організації.`
                                 }
                             >
                                 {(ids) => (
@@ -328,9 +430,6 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                                     />
                                 )}
                             </Field>
-                            <Checkbox {...register("publish")} hint={t`Без позначки новина лишиться чернеткою.`}>
-                                {t`Опубліковано`}
-                            </Checkbox>
                             <Checkbox {...register("isPinned")}>{t`Закріпити зверху`}</Checkbox>
                             <Checkbox {...register("allowComments")} hint={t`Реакції доступні завжди.`}>
                                 {t`Дозволити коментарі`}
@@ -339,36 +438,50 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                     </Card>
 
                     <Card title={t`Обкладинка`}>
-                        {existing?.coverImageUrl && !removeCover && !cover && (
-                            <>
-                                <img className={styles.editorCover} src={existing.coverImageUrl} alt="" />
+                        <div className={layout.stack}>
+                            {cover ? (
+                                <>
+                                    <img className={styles.editorCover} src={cover.url} alt="" />
+                                    <div>
+                                        <Button variant="ghost" size="sm" icon={X} disabled={busy} onClick={() => setCover(null)}>
+                                            {t`Прибрати`}
+                                        </Button>
+                                    </div>
+                                </>
+                            ) : (
+                                keptCover && <img className={styles.editorCover} src={keptCover} alt="" />
+                            )}
+                            {existing?.coverImageUrl && !cover && (
                                 <Checkbox {...register("removeCover")}>{t`Прибрати обкладинку`}</Checkbox>
-                            </>
-                        )}
-                        <FileDrop
-                            icon={ImageUp}
-                            accept={imageAccept}
-                            title={cover?.name ?? t`Оберіть зображення`}
-                            hint={t`JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Зображення стиснеться автоматично.`}
-                            onFiles={(files) => {
-                                const file = files[0] ?? null;
-                                if (file && file.size > maxImageBytes) {
-                                    toast(t`Зображення не може бути більшим за 15 МБ.`, { tone: "warning" });
-                                    return;
-                                }
-
-                                setCover(file);
-                            }}
-                        />
+                            )}
+                            <FileDrop
+                                icon={ImageUp}
+                                accept={imageAccept}
+                                title={cover?.file.name ?? t`Оберіть зображення`}
+                                hint={t`JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Зображення стиснеться автоматично.`}
+                                compact={cover !== null || keptCover !== null}
+                                onFiles={chooseCover}
+                            />
+                        </div>
                     </Card>
 
-                    <Card>
+                    <Card className={styles.editorActions}>
                         <div className={layout.stack}>
-                            <Button type="submit" block icon={Save} busy={busy}>
-                                {t`Зберегти`}
+                            <Button type="submit" block icon={published ? Save : Send} busy={saving === "public"} disabled={busy}>
+                                {published ? t`Зберегти зміни` : t`Опублікувати`}
+                            </Button>
+                            <Button
+                                variant="secondary"
+                                block
+                                icon={published ? EyeOff : Save}
+                                busy={saving === "draft"}
+                                disabled={busy}
+                                onClick={() => void handleSubmit((values) => save(values, false), showMissing)()}
+                            >
+                                {published ? t`Зняти з публікації` : t`Зберегти чернетку`}
                             </Button>
                             {existing && (
-                                <Button variant="danger" block icon={Trash2} disabled={busy} onClick={() => void remove()}>
+                                <Button variant="dangerQuiet" block icon={Trash2} disabled={busy} onClick={() => void remove()}>
                                     {t`Видалити`}
                                 </Button>
                             )}

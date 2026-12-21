@@ -30,9 +30,14 @@
     flex: 1 1 9rem;
 }
 
+/* Both lines in the small size: the question is long, and the page has to fit a phone without scrolling. */
+.firstTime strong,
+.firstTime p {
+    font-size: var(--ds-fs-sm);
+}
+
 .firstTime p {
     color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-sm);
 }
 
 .actions {

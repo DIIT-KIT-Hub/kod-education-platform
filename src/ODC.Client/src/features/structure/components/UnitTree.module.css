@@ -60,7 +60,9 @@ details[open] > ul {
     font-weight: 650;
     text-decoration: none;
     min-width: 0;
-    overflow-wrap: anywhere;
+    /* A long word is hyphenated, never cut anywhere to the width of a letter. */
+    overflow-wrap: break-word;
+    hyphens: auto;
 }
 .name:hover {
     text-decoration: underline;
@@ -79,5 +81,16 @@ details[open] > ul {
 @media (max-width: 767.98px) {
     .type {
         display: none;
+    }
+
+    /* A deep branch leaves its names room to be read. */
+    .tree ul {
+        margin-left: 0.75rem;
+        padding-left: var(--ds-space-2);
+    }
+
+    .row {
+        gap: var(--ds-space-2);
+        padding-inline: var(--ds-space-2);
     }
 }

@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Newspaper, Pencil, Pin, Plus } from "lucide-react";
+import { Check, Newspaper, Pin, Plus, X } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { ButtonLink } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
@@ -17,7 +17,7 @@ import { newsListQuery } from "@/features/news/api/newsApi";
 import styles from "./news.module.css";
 
 /**
- * A day, with the time in the tooltip: two moments in full would not leave the table room for its actions.
+ * A day, with the time in the tooltip: two moments in full would take the room of the titles.
  * @param props The props.
  * @param props.moment The moment, or null when it has not come.
  * @returns The day.
@@ -79,17 +79,23 @@ export function NewsManagePage() {
         { key: "published", title: t`Опубліковано`, nowrap: true, render: (item) => <Day moment={item.publishedAt} /> },
         { key: "updated", title: t`Змінено`, sortKey: "updated", nowrap: true, render: (item) => <Day moment={item.updatedAt} /> },
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
-        {
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (item) => (
-                <ButtonLink to={`/news/manage/${item.id}`} variant="ghost" size="sm" icon={Pencil}>
-                    {t`Редагувати`}
-                </ButtonLink>
-            ),
-        },
     ];
+
+    /**
+     * Shows the articles a search finds, from the first page.
+     * @param value The search; empty shows every article again.
+     */
+    function searchFor(value: string): void {
+        const next = new URLSearchParams(params);
+        if (value) {
+            next.set("search", value);
+        } else {
+            next.delete("search");
+        }
+
+        next.delete("page");
+        setParams(next, { replace: true });
+    }
 
     return (
         <>
@@ -99,26 +105,12 @@ export function NewsManagePage() {
                 breadcrumbs={[{ text: t`Новини`, to: "/news" }, { text: t`Керування` }]}
                 actions={
                     <ButtonLink to="/news/manage/new" icon={Plus}>
-                        {t`Нова публікація`}
+                        {t`Створити новину`}
                     </ButtonLink>
                 }
             />
             <div className={styles.toolbar}>
-                <SearchInput
-                    value={search ?? ""}
-                    placeholder={t`Заголовок або анонс`}
-                    onSearch={(value) => {
-                        const next = new URLSearchParams(params);
-                        if (value) {
-                            next.set("search", value);
-                        } else {
-                            next.delete("search");
-                        }
-
-                        next.delete("page");
-                        setParams(next, { replace: true });
-                    }}
-                />
+                <SearchInput value={search ?? ""} placeholder={t`Заголовок або анонс`} onSearch={searchFor} />
             </div>
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (
@@ -128,7 +120,18 @@ export function NewsManagePage() {
                     rowKey={(item) => item.id}
                     caption={t`Новини`}
                     emptyIcon={Newspaper}
-                    emptyTitle={t`Публікацій ще немає`}
+                    emptyTitle={search ? t`Новин не знайдено` : t`Новин ще немає`}
+                    emptyAction={
+                        search ? (
+                            <Button variant="secondary" icon={X} onClick={() => searchFor("")}>
+                                {t`Скинути фільтри`}
+                            </Button>
+                        ) : (
+                            <ButtonLink to="/news/manage/new" variant="secondary" icon={Plus}>
+                                {t`Створити новину`}
+                            </ButtonLink>
+                        )
+                    }
                 />
             )}
         </>

@@ -13,16 +13,16 @@ export function Content() {
                 organizations whose news you manage (an administrator of all organizations sees all of them), including drafts — only
                 editors can see them.
             </p>
-            <Figure src={newsManageImage} alt="Managing the news" caption="Managing the news: drafts, published and pinned articles." />
+            <Figure src={newsManageImage} alt="Managing the news" caption="Managing the news: drafts, published and pinned posts." />
             <ul>
                 <li>Search — by title or summary.</li>
                 <li>
-                    Columns: <strong>Title</strong> (and category), <strong>Status</strong> (“Draft” / “Published”, “Pinned”),{" "}
-                    <strong>Published</strong>, <strong>Modified</strong>, <strong>Organization</strong> (“Entire cabinet” — for general
-                    news), <strong>Author</strong>, the <Ui>Edit</Ui> button.
+                    Columns: <strong>Title</strong> (click it to edit the post; the category and the organization or “Entire cabinet” are
+                    below it), <strong>Status</strong> (“Draft” / “Published”, “Pinned”), <strong>Published</strong>,{" "}
+                    <strong>Modified</strong>, <strong>Author</strong>.
                 </li>
                 <li>
-                    <Ui>New post</Ui> — create a news post.
+                    <Ui>New post</Ui> — write a new one.
                 </li>
             </ul>
         </>

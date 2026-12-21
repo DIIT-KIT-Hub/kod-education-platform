@@ -23,8 +23,8 @@ export function Content() {
             />
             <ul>
                 <li>
-                    List: search by name or code, columns “Role”, “Code”, “Type” (“System” / “Custom”, and also “Managerial”), “Permissions”
-                    (count), “Users” (count), <Ui>Configure</Ui>.
+                    List: search by name or code, columns “Role”, “Code”, “Type” (“System” / “Custom”, and also “Leadership”), “Permissions”
+                    (count), “Users” (count). To configure a role, click its name.
                 </li>
                 <li>
                     <Ui>New role</Ui> — create a custom role for the needs of your field (for example, “Project manager”, “Dean”, “Chief
@@ -39,7 +39,7 @@ export function Content() {
                     <Ui>Description</Ui>. The <Ui>Leadership position</Ui> checkbox lists holders of the role first among the unit's staff,
                     with the “Head” badge.
                 </li>
-                <li>In the “Permissions” card, check the permissions you need — they are grouped by module, each with a description.</li>
+                <li>In the “Permissions” card, check the permissions you need — they are grouped by section, each with a description.</li>
                 <li>
                     Click <Ui>Save</Ui> — “Role saved”. The changes take effect for all holders of the role within 5 minutes at most,
                     without signing in again.
@@ -49,11 +49,11 @@ export function Content() {
                 <li>
                     The names, descriptions and permissions of system roles can be changed (for example, rename “Head of organization” to
                     “Rector” or “CEO”), but the system roles themselves can't be deleted. The “System administrator” role always has all
-                    permissions.
+                    permissions, so its page shows no list of them.
                 </li>
                 <li>
-                    <Ui>Delete role</Ui> — only for custom roles that aren't assigned to anyone (otherwise: “The role is assigned to users —
-                    change their positions first.”).
+                    <Ui>Delete role</Ui> — only for custom roles. While anyone holds the role, the button is disabled, and the text under it
+                    says that a role can be deleted once no user has it in any organization.
                 </li>
             </ul>
             <Alert

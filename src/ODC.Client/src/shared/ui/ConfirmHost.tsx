@@ -12,8 +12,8 @@ interface ConfirmRequest {
     readonly title: string;
     /** An explanation. */
     readonly text?: string;
-    /** The label of the confirming button. */
-    readonly confirmText?: string;
+    /** The label of the confirming button: the action itself («Видалити»), never a bare «Підтвердити». */
+    readonly confirmText: string;
     /** Whether confirming destroys something (red button). */
     readonly danger?: boolean;
     /** A check box that widens the action ("also delete for…"). */
@@ -85,7 +85,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * Renders the confirmation dialog; rendered once by the application root.
+ * Renders the confirmation dialog; rendered once by the application root. The focus starts on the confirming button,
+ * but on «Скасувати» when confirming destroys something: Enter pressed out of habit deletes nothing.
  * @returns The dialog.
  */
 export function ConfirmHost() {
@@ -117,11 +118,15 @@ export function ConfirmHost() {
             description={request?.text}
             actions={
                 <>
-                    <Button variant="secondary" onClick={() => answer(false)}>
+                    <Button variant="secondary" onClick={() => answer(false)} data-initial-focus={request?.danger || undefined}>
                         {t`Скасувати`}
                     </Button>
-                    <Button variant={request?.danger ? "danger" : "primary"} onClick={() => answer(true)} autoFocus>
-                        {request?.confirmText ?? t`Підтвердити`}
+                    <Button
+                        variant={request?.danger ? "danger" : "primary"}
+                        onClick={() => answer(true)}
+                        data-initial-focus={!request?.danger || undefined}
+                    >
+                        {request?.confirmText}
                     </Button>
                 </>
             }

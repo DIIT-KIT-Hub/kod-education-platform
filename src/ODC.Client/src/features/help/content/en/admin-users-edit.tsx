@@ -9,15 +9,16 @@ export function Content() {
     return (
         <>
             <p>
-                Open the user (<Ui>Open</Ui> in the list). At the top are the full name, email and badges: “Active” / “Blocked”, “2FA
-                enabled” / “2FA not set up”, “Awaiting activation” (the user hasn't chosen a password yet), “No photo”.
+                To open a card, click the user's name in the list. At the top are the full name, email and badges: “Active” / “Blocked”,
+                “2FA enabled” / “2FA not set up”, “Awaiting activation” (the user hasn't chosen a password yet), “No photo”, “No taxpayer
+                ID” (cannot sign documents).
             </p>
             <Figure src={adminUserEditImage} alt="A user card" caption="A user card: positions, permissions and account actions." />
             <h2>Positions</h2>
             <p>The role of a position defines permissions; the unit defines the scope of access to documents.</p>
             <Steps>
                 <li>
-                    Click <Ui>Add position</Ui>.
+                    Click <Ui>Add position</Ui>: an empty position appears below the existing ones.
                 </li>
                 <li>
                     Select a <Ui>Unit</Ui> and a <Ui>Role</Ui>, and enter the <Ui>Position title</Ui> (for example, “Chief accountant”; up
@@ -25,20 +26,21 @@ export function Content() {
                     assigned by their administrators (see “<Ref to="admin-scope">Administration within organizations</Ref>”).
                 </li>
                 <li>
-                    Check <Ui>Primary</Ui> for the main position (only one; if none is selected, the first one becomes primary). The primary
-                    position is shown in lists and signing routes; the others count as secondary positions.
+                    With several positions, choose <Ui>Primary</Ui> next to the main one (only one; if you remove the primary position, the
+                    first of the others becomes primary). The primary position is shown in lists and signing routes; the others count as
+                    secondary positions.
                 </li>
                 <li>
                     Remove an unneeded position with <Ui>Remove position</Ui>. The same “unit + role” pair cannot appear twice.
                 </li>
                 <li>
-                    Click <Ui>Save changes</Ui> — “Changes saved.” The new permissions take effect for the user within 5 minutes at most,
-                    without signing in again.
+                    Click <Ui>Save changes</Ui> — “Changes saved”. The new permissions take effect for the user within 5 minutes at most,
+                    without signing in again. If you leave the page without saving the changes, the cabinet asks “Leave without saving?”.
                 </li>
             </Steps>
             <p>
                 Without the “Manage roles” permission you can assign only roles whose permissions you all have yourself; the system
-                administrator role is unavailable. Error: “You can't assign the role “X” because it grants more permissions than you have.”
+                administrator role is unavailable. Error: “You cannot assign the role “X” because it grants more permissions than you have.”
             </p>
             <h2>Taxpayer ID confirmation</h2>
             <p>
@@ -50,8 +52,7 @@ export function Content() {
                 The administrator of all organizations also sees <Ui>Other accounts with this taxpayer ID</Ui> there (with the date of
                 confirmation, if any) and the <Ui>Show the signed statements</Ui> button: the text of each statement, the issuer and serial
                 number of the certificate, and <Ui>Download the signature (.p7s)</Ui>. Every reading of the statements is recorded in the
-                audit log. They find every account with a given number in the user list: the <Ui>Taxpayer ID (10 digits)</Ui> field next to
-                the search.
+                audit log. They find every account with a given number in the user list: the <Ui>Taxpayer ID</Ui> field next to the search.
             </p>
             <p>An account cannot be deleted — only blocked. This preserves the history of documents and signatures.</p>
         </>

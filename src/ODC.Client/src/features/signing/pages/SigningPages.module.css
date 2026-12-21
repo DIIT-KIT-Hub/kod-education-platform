@@ -1,0 +1,7 @@
+/* The folded guides stand apart from the tool and from the kept files above them. */
+.guides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    margin-top: var(--ds-space-8);
+}

@@ -18,8 +18,8 @@ export function Content() {
                     protected part of the page. Neither the key nor its password is sent to the server.
                 </li>
                 <li>
-                    Only service requests go to the provider through the cabinet: whether your certificate is valid and the exact time
-                    stamp. The document itself is never sent to the provider.
+                    Only service requests go to the provider through the cabinet: whether your certificate is valid and the exact timestamp.
+                    The document itself is never sent to the provider.
                 </li>
                 <li>
                     The key is released from memory right after signing, and also when you go back in the wizard, close the signing window
@@ -33,7 +33,7 @@ export function Content() {
             <p>Where the signature is used:</p>
             <ul>
                 <li>
-                    <strong>Signing documents</strong> in the “Documents” module — the signature is stored in the system together with the
+                    <strong>Signing documents</strong> in the “Documents” section — the signature is stored in the cabinet together with the
                     document (see “<Ref to="documents-sign">Signing a document</Ref>”).
                 </li>
                 <li>
@@ -42,7 +42,7 @@ export function Content() {
                     <Ui>Keep a copy in the cabinet</Ui>: the server verifies the signature as yours and only then keeps the copy under{" "}
                     <Ui>My signed files</Ui> below the tool — only you see it, and you can download it again or delete it there. The space
                     for these copies is limited (250 MB per person by default); keeping and deleting them goes to the audit log. If several
-                    people must sign along a route, create a document in the Documents module.
+                    people must sign along a route, create a document in the “Documents” section.
                 </li>
                 <li>
                     <strong>Verifying signed files</strong> on the <Ui>Verify</Ui> tab.
@@ -58,17 +58,18 @@ export function Content() {
                 <li>
                     Your account must have a taxpayer ID. The administrator enters it on your employee card (see “
                     <Ref to="admin-users-create">Creating an account</Ref>”); a system administrator who manages every organization enters
-                    their own number themself, in the <Ui>Taxpayer ID</Ui> card of the profile. Your profile shows your number and whether
-                    it is confirmed (see “<Ref to="profile-overview">My profile</Ref>”).
+                    their own number in the <Ui>Taxpayer ID</Ui> card of the profile. Your profile shows your number and whether it is
+                    confirmed (see “<Ref to="profile-overview">My profile</Ref>”).
                 </li>
                 <li>
                     Before your first signature of a document (or the first copy of signed files you keep in the cabinet) the number must be{" "}
                     <strong>confirmed by a signature</strong>. After you click <Ui>Sign</Ui>, the signing window first shows a short
-                    statement of the cabinet: the cabinet's name and address, your taxpayer ID, the account's e-mail and identifier, a
+                    statement of the cabinet: the cabinet's name and address, your taxpayer ID, the account's email and identifier, a
                     one-time code and the time. The chosen key signs exactly this text, and only after you tick{" "}
-                    <Ui>I have read the statement and I am signing exactly it</Ui> and click <Ui>Sign the statement</Ui>; the window then
-                    sends the signed statement to the server. The server verifies that signature just like a document's and binds the number
-                    to your account only if the key's certificate carries exactly that number. Only then is the document itself signed.
+                    <Ui>I have read the statement and am signing exactly this text</Ui> and click <Ui>Sign the statement</Ui>; the window
+                    then sends the signed statement to the server. The server verifies that signature just like a document's and binds the
+                    number to your account only if the key's certificate carries exactly that number. Only then is the document itself
+                    signed.
                 </li>
                 <li>
                     This happens once: the profile then shows <Ui>Confirmed</Ui>. If the taxpayer ID on the card is changed, it must be

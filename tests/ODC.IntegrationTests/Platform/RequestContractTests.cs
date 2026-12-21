@@ -30,7 +30,7 @@ public sealed class RequestContractTests(OdcApplication app)
 
         // Communication: a list, a nullable value type and a form.
         await RefusedAsync(await director.PostAsync($"/api/v1/chats/{nowhere}/forward", new { sourceChatId = nowhere, messageIds = Array.Empty<Guid>() }), "Кількість елементів у полі «Повідомлення» не може бути меншою за 1.");
-        await RefusedAsync(await director.PutAsync($"/api/v1/tickets/{nowhere}/status", new { }), "Поле «Стан» є обов'язковим.");
+        await RefusedAsync(await director.PutAsync($"/api/v1/tickets/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, "/api/v1/tickets", [("priority", "Normal"), ("subject", "a"), ("description", "b")]), "Поле «Категорія» є обов'язковим.");
 
         // Identity: a signed-in person's profile and a visitor's activation.
@@ -60,12 +60,12 @@ public sealed class RequestContractTests(OdcApplication app)
         await RefusedAsync(
             await director.SendFormAsync(HttpMethod.Put, $"/api/v1/documents/{nowhere}", [.. document, ("Kind", "Order")], UploadedFile.Text("file", "a.txt", "a")),
             "Поле «Порядок підписання» є обов'язковим.");
-        await RefusedAsync(await director.PutAsync($"/api/v1/documents/{nowhere}/status", new { }), "Поле «Стан» є обов'язковим.");
+        await RefusedAsync(await director.PutAsync($"/api/v1/documents/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(await press.PostAsync("/api/v1/news", new { title = "а", summary = "б", body = "<p>в</p>", publish = false }), "Поле «Категорія» є обов'язковим.");
-        await RefusedAsync(await hr.PutAsync($"/api/v1/users/{nowhere}/status", new { }), "Поле «Стан» є обов'язковим.");
+        await RefusedAsync(await hr.PutAsync($"/api/v1/users/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(
             await admin.PutAsync($"/api/v1/organization-units/{nowhere}", new { code = "A", name = "а", typeId = nowhere, sortOrder = 0 }),
-            "Поле «Стан» є обов'язковим.");
+            "Поле «Статус» є обов'язковим.");
         await RefusedAsync(await hr.PostAsync("/api/v1/user-exports", new { taxNumber = "1234567899" }), "Поле «Формат файлу» є обов'язковим.");
     }
 

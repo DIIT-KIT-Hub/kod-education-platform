@@ -14,7 +14,8 @@
 
 .item {
     display: flex;
-    gap: var(--ds-space-4);
+    flex-wrap: wrap;
+    gap: var(--ds-space-2) var(--ds-space-4);
     align-items: center;
     padding: var(--ds-space-4) 0;
     min-width: 0;
@@ -24,7 +25,11 @@
     display: grid;
     gap: 0.1rem;
     min-width: 0;
-    flex: 1;
+    /* Where a badge leaves the text less than this, it goes under the text instead of breaking its words. */
+    flex: 1 1 8rem;
+}
+.body + * {
+    margin-inline-start: auto;
 }
 .title {
     font-weight: 700;

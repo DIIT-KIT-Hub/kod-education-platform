@@ -1,5 +1,5 @@
 import { I18nProvider } from "@lingui/react";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
 import { createContext, use, useState, type ReactNode } from "react";
@@ -11,6 +11,8 @@ import { DataGrid, type GridColumn } from "./DataGrid";
 import { Pagination, pageWindow } from "./Pagination";
 import { SearchInput } from "./SearchInput";
 import { Select } from "./Select";
+import { Tab, Tabs } from "./Tabs";
+import { Timeline, TimelineItem } from "./Timeline";
 
 /** The options of the drop-down tests. */
 const options = [
@@ -197,6 +199,28 @@ describe("SearchInput", () => {
         expect(onSearch).not.toHaveBeenCalled();
     });
 
+    it("waits anew after a click, so that a chosen row opens before the search", () => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn();
+        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "наказ" } });
+
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+        fireEvent.click(document.body);
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+        expect(onSearch).not.toHaveBeenCalled();
+
+        // A click that led nowhere only puts the search off.
+        act(() => {
+            vi.advanceTimersByTime(100);
+        });
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("наказ");
+    });
+
     it("searches at once on Enter", async () => {
         const onSearch = vi.fn();
         const user = userEvent.setup();
@@ -303,10 +327,55 @@ describe("Pagination", () => {
         expect(screen.queryByRole("link", { name: "Наступна сторінка" })).not.toBeInTheDocument();
     });
 
-    it("counts an empty list as zero rows", () => {
-        renderPage(<Pagination page={1} pageSize={20} totalCount={0} />, { path: "/list" });
+    it("shows nothing while everything fits on the smallest page", () => {
+        const short = renderPage(<Pagination page={1} pageSize={20} totalCount={10} />, { path: "/list" });
+        expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
+        short.unmount();
 
-        expect(screen.getByText("0–0 з 0")).toBeInTheDocument();
+        const fixed = renderPage(<Pagination page={1} pageSize={5} totalCount={5} pageSizes={null} />, { path: "/list" });
+        expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
+        fixed.unmount();
+
+        // Eleven rows on a page of twenty: a smaller page is still a choice.
+        renderPage(<Pagination page={1} pageSize={20} totalCount={11} />, { path: "/list" });
+        expect(screen.getByRole("navigation", { name: "Сторінки" })).toBeInTheDocument();
+    });
+});
+
+describe("Timeline", () => {
+    it("is an ordered list, or a plain one when nobody waits for anybody", () => {
+        const step = (
+            <TimelineItem state="current" marker={1}>
+                Підписант
+            </TimelineItem>
+        );
+        const view = render(<Timeline>{step}</Timeline>);
+        expect(screen.getByRole("list").tagName).toBe("OL");
+
+        view.rerender(<Timeline unordered>{step}</Timeline>);
+        expect(screen.getByRole("list").tagName).toBe("UL");
+    });
+});
+
+describe("Tabs", () => {
+    it("brings the current tab into sight when the row is wider than the screen", () => {
+        const offset = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(600);
+        const own = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+        const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+        renderPage(
+            <Tabs label="Розділи">
+                <Tab to="?scope=first" active={false}>
+                    Перший
+                </Tab>
+                <Tab to="?scope=last" active>
+                    Останній
+                </Tab>
+            </Tabs>,
+            { path: "/list" },
+        );
+
+        expect(screen.getByRole("navigation", { name: "Розділи" }).scrollLeft).toBe(500);
+        [offset, own, room].forEach((spy) => spy.mockRestore());
     });
 });
 

@@ -8,6 +8,7 @@ import {
     clearToastsAfterEach,
     findToast,
     ids,
+    leaveFor,
     makeUnitType,
     makeUnitTypes,
     toastTone,
@@ -29,10 +30,9 @@ describe("UnitTypesPage", () => {
         const department = (await screen.findByRole("link", { name: /^Кафедра/ })).closest("tr") as HTMLElement;
         expect(within(department).getByText("Підрозділ")).toBeInTheDocument();
         expect(within(department).getByText("4")).toBeInTheDocument();
-        expect(within(department).getByRole("link", { name: "Редагувати" })).toHaveAttribute(
-            "href",
-            `/admin/unit-types/${ids.departmentType}`,
-        );
+        expect(within(department).getAllByRole("link")).toHaveLength(1);
+        expect(within(department).getByRole("link")).toHaveAttribute("href", `/admin/unit-types/${ids.departmentType}`);
+        expect(screen.getByRole("link", { name: "Організації та підрозділи" })).toHaveAttribute("href", "/admin/units");
         const organization = screen.getByRole("link", { name: /^Заклад/ }).closest("tr") as HTMLElement;
         expect(within(organization).getByText("Організація")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Новий тип" })).toHaveAttribute("href", "/admin/unit-types/new");
@@ -42,7 +42,8 @@ describe("UnitTypesPage", () => {
         mockApi("get", "/api/v1/unit-types", makeUnitTypes());
         renderPage(<UnitTypesPage />, { path: "/admin/unit-types", user: organizationAdmin });
 
-        expect(await screen.findAllByRole("link", { name: "Переглянути" })).toHaveLength(2);
+        expect(await screen.findByRole("link", { name: /^Кафедра/ })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /^Заклад/ })).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Новий тип" })).not.toBeInTheDocument();
         expect(screen.getByText(/Каталог типів спільний для всіх організацій кабінету/)).toBeInTheDocument();
     });
@@ -120,6 +121,16 @@ describe("UnitTypeEditorPage", () => {
             isOrganization: false,
             sortOrder: 20,
         });
+    });
+
+    it("asks before unsaved changes are lost, a chosen icon too", async () => {
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("radio", { name: "flask-conical" }));
+        leaveFor(page.router, "/admin/unit-types");
+        expect(await answerConfirm(page.user, "Вийти без збереження")).toBe("Вийти без збереження?");
+
+        expect(await navigatedTo()).toBe("/admin/unit-types");
     });
 
     it("cannot delete a type that units use", async () => {

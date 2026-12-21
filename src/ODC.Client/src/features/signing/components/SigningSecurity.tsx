@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowRight, Building2, Landmark, Laptop, type LucideIcon } from "lucide-react";
+import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./SigningSecurity.module.css";
 
@@ -64,7 +65,7 @@ export function SigningSecurity() {
     return (
         <section className={styles.security} aria-labelledby="signing-security">
             <header className={styles.intro}>
-                <h2 id="signing-security">{t`Безпека`}</h2>
+                <h2 id="signing-security" className={layout.visuallyHidden}>{t`Безпека`}</h2>
                 <p>{t`Ключ і пароль ніколи не надсилаються на сервер. Ось шлях одного підпису від початку до кінця.`}</p>
             </header>
 

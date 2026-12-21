@@ -9,10 +9,9 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Unit types</Ui> (or the <Ui>Unit types</Ui> button above the units table) — the catalog of
-                structure levels. On first launch, default types are created: “Organization”, “Department”, “Directorate”, “Division”,
-                “Section”, “Service”, “Group / team”, “Branch / representative office”. You can rename or delete them or add your own —
-                “Faculty department”, “Ward”, “Workshop”, “Clinic”, “Chapter”, etc.
+                <Ui>Administration</Ui> → <Ui>Unit types</Ui> — the catalog of structure levels. On first launch, default types are created:
+                “Organization”, “Department”, “Directorate”, “Division”, “Sector”, “Service”, “Group / team”, “Branch / representative
+                office”. You can rename or delete them or add your own — “Faculty department”, “Ward”, “Workshop”, “Clinic”, “Chapter”, etc.
             </p>
             <Figure src={adminUnitTypesImage} alt="Unit types" caption="Administration → Unit types." />
             <p>
@@ -25,7 +24,7 @@ export function Content() {
                     units of this type.
                 </li>
                 <li>
-                    <Ui>New type</Ui> — create a type; <Ui>Edit</Ui> — change it.
+                    To open or change a type, click its name; <Ui>New type</Ui> creates another one.
                 </li>
             </ul>
             <h2>Type fields</h2>

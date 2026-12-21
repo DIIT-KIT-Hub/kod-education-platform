@@ -64,7 +64,7 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
             await chatApi.forward(to, chatId, messageIds);
             await queryClient.invalidateQueries({ queryKey: chatKeys.list });
             onClose();
-            toast(messageIds.length === 1 ? t`Повідомлення переслано.` : t`Повідомлення переслано (${messageIds.length}).`);
+            toast(messageIds.length === 1 ? t`Повідомлення переслано` : t`Повідомлення переслано (${messageIds.length})`);
             if (to !== chatId) {
                 void navigate(`/chats/${to}`);
             }
@@ -122,7 +122,7 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
                 )}
 
                 {!chats.isPending && shownChats.length === 0 && shownPeople.length === 0 && (
-                    <p className={styles.pickerHint}>{needle.length >= 2 && people.isFetching ? t`Пошук…` : t`Нічого не знайдено.`}</p>
+                    <p className={styles.pickerHint}>{needle.length >= 2 && people.isFetching ? t`Шукаємо…` : t`Нічого не знайдено.`}</p>
                 )}
             </div>
         </Dialog>

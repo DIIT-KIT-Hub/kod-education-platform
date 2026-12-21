@@ -181,8 +181,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--ds-control-height-sm);
+    height: var(--ds-control-height-sm);
     border: 1px solid var(--ds-color-border-strong);
     border-radius: 50%;
     background: var(--ds-color-surface);

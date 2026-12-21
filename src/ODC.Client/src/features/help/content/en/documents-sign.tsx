@@ -16,38 +16,44 @@ export function Content() {
                     file carefully — the <Ui>Download</Ui> button in the “Document file” card.
                 </li>
                 <li>
-                    Click <Ui>Sign</Ui> at the top of the page. The “Sign document” window opens with the number and file name.
+                    Click <Ui>Sign</Ui> at the top of the page. The “Sign the document” window opens with the number and file name.
                 </li>
                 <li>
-                    <strong>The “Document” step.</strong> The browser downloads the file and compares its SHA-256 fingerprint with the
-                    registered one. If everything is fine — “Integrity confirmed”. If the fingerprint doesn't match — “The file checksum
-                    doesn't match the registered one. Signing is not allowed.” (contact your administrator). If your account has no taxpayer
-                    ID, a message says so here, and you cannot sign until the number is entered (see “
-                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). Click <Ui>Next</Ui>.
+                    Everything happens in one window. First the browser downloads the file and compares its SHA-256 fingerprint with the
+                    registered one. If everything is fine — “Integrity confirmed”, and when somebody has already signed the document, a line
+                    saying that your signature will be added to the existing ones. If the fingerprint doesn't match — “The file's checksum
+                    does not match the registered one, so it cannot be signed. Tell your administrator.” If your account has no taxpayer ID,
+                    the window says so at once, and you cannot sign until the number is entered (see “
+                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
                 </li>
                 <li>
-                    You don't choose the format, the signature type and the signature format: the author set them on the route (see “
-                    <Ref to="documents-route">Signing route</Ref>”). They are shown on the next step. There you choose the{" "}
-                    <Ui>Signature algorithm</Ui> — <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or <Ui>DSTU 4145 with GOST 34.311</Ui>; it
-                    applies to DSTU 4145 keys.
-                </li>
-                <li>
-                    <strong>The “Key and signature” step.</strong> Select the key file, enter the password, click <Ui>Read key</Ui>, check
-                    the owner's details (the key card with its certificates is described in “
-                    <Ref to="signing-wizard">Signing files: the step-by-step wizard</Ref>”) and click <Ui>Sign</Ui>. More about keys — “
+                    Once the file is checked and it is your turn, the key form appears. Select the key file, enter the <Ui>Key password</Ui>
+                    , click <Ui>Read key</Ui> and check the owner's details (the key card with its certificates is described in “
+                    <Ref to="signing-wizard">Signing files: the step-by-step wizard</Ref>”). More about keys — “
                     <Ref to="signing-keys">Keys and providers</Ref>”.
                 </li>
                 <li>
+                    You don't choose the file format, the signature type or the signature format: the author set them on the route (see “
+                    <Ref to="documents-route">Signing route</Ref>”). To see them, unfold <Ui>Signature settings</Ui> under the key. There
+                    you can also choose the <Ui>Signature algorithm</Ui> — <Ui>DSTU 4145 with DSTU 7564</Ui> (the default) or{" "}
+                    <Ui>DSTU 4145 with GOST 34.311</Ui>; it applies to DSTU 4145 keys.
+                </li>
+                <li>
+                    Click <Ui>Sign</Ui> at the bottom of the window. The button is enabled when the file is checked, it is your turn and the
+                    key is read.
+                </li>
+                <li>
                     If you sign for the first time (or your taxpayer ID was changed), the same key first confirms your taxpayer ID: the
-                    window shows a short statement of the cabinet (the cabinet's name and address, your taxpayer ID, the account's e-mail
-                    and identifier, the time). Read it, tick <Ui>I have read the statement and I am signing exactly it</Ui> and click{" "}
+                    window shows a short statement of the cabinet (the cabinet's name and address, your taxpayer ID, the account's email and
+                    identifier, the time). Read it, tick <Ui>I have read the statement and am signing exactly this text</Ui> and click{" "}
                     <Ui>Sign the statement</Ui>; the server checks that the certificate carries exactly your number. If you click{" "}
                     <Ui>Cancel</Ui>, nothing is signed.
                 </li>
                 <li>
                     “Document signed” appears — “The signature has been saved.”, and below it the details of your signature and the
                     verification report button (see “<Ref to="signing-verify">Verifying a signature</Ref>”). The signature appears in the
-                    “Signatures” card, and your step in the route becomes “Signed”.
+                    “Signatures” card, and your step in the route becomes “Signed”. The window stays open until you click <Ui>Done</Ui>;{" "}
+                    <Ui>Back to documents to sign</Ui> leads to the other documents awaiting your signature.
                 </li>
             </Steps>
             <p>
@@ -57,7 +63,7 @@ export function Content() {
             <p>
                 <strong>All signatures in one file.</strong> Each next signer adds their signature to the file the previous signers signed:
                 CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC-E one container. The
-                “Document” step shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered for
+                signing window shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered for
                 a new route; in documents that were set to them earlier, every participant signs the document itself in a signature file of
                 their own.
             </p>
@@ -72,9 +78,9 @@ export function Content() {
                 you'll need to read the key again.
             </p>
             <p>
-                Possible errors: “The document is not awaiting your signature right now.” (it isn't your turn yet or the document has
-                changed — refresh the page), “The PAdES format is available only for PDF documents.”, “The data was just changed by another
-                user. Refresh the page and try again.”, as well as key errors (see “<Ref to="signing-problems">Error messages</Ref>”).
+                Possible errors: “The document is not awaiting your signature now.” (it isn't your turn yet or the document has changed —
+                refresh the page), “The PAdES format is available only for PDF documents.”, “Another user has just changed this data.
+                Refresh the page and try again.”, as well as key errors (see “<Ref to="signing-problems">Error messages</Ref>”).
             </p>
         </>
     );

@@ -19,12 +19,12 @@ export function Content() {
                 </li>
                 <li>
                     <strong>Quick actions</strong>: <Ui>New document</Ui> — opens document creation (requires the “Create documents”
-                    permission); <Ui>Sign a file</Ui> — opens file signing (requires the “Signing and verifying files” permission).
+                    permission); <Ui>Sign a file</Ui> — opens file signing (requires the “Sign and verify files” permission).
                 </li>
                 <li>
                     <strong>Awaiting my signature</strong> — up to 5 documents where it is currently your turn to sign, shown as “No. number
                     · type · author”. Click a document to open it, or <Ui>All</Ui> to see the full list. If the queue is empty, you will see
-                    “No documents to sign” — “When it is your turn, the document will appear here.”
+                    “No documents to sign” — “When your turn comes, the document appears here.”
                 </li>
                 <li>
                     <strong>News</strong> — the three latest posts (pinned ones first), with category and date. <Ui>All</Ui> opens the news

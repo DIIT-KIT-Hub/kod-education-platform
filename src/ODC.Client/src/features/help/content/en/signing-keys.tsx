@@ -11,7 +11,7 @@ export function Content() {
         <>
             <h2>File keys</h2>
             <p>
-                <strong>File keys</strong> from all qualified trust service providers (QTSPs) on the Trusted List are supported: Diia, the
+                <strong>File keys</strong> from all qualified trust service providers (QTSPs) on the trust list are supported: Diia, the
                 State Tax Service, PrivatBank, monobank, Vchasno, DepositSign and others.
             </p>
             <Table>
@@ -43,7 +43,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>*.zs2</td>
-                        <td>A key format of certain providers, including ЦСК «Україна».</td>
+                        <td>A key format of certain providers, including the CA “Ukraine” (ЦСК «Україна»).</td>
                     </tr>
                 </tbody>
             </Table>
@@ -52,8 +52,9 @@ export function Content() {
                 only if automatic detection didn't work.
             </p>
             <p>
-                If the provider doesn't support automatic certificate download, expand <Ui>Add certificates manually</Ui> and add the{" "}
-                <Code>*.cer</Code>, <Code>*.crt</Code> or <Code>*.p7b</Code> certificate files issued to you by the provider.
+                If the key could not be read, <Ui>Provider and certificates</Ui> unfolds under the password (you can also open it yourself).
+                Select the provider there, and if it doesn't support automatic certificate download, add the <Code>*.cer</Code>,{" "}
+                <Code>*.crt</Code> or <Code>*.p7b</Code> files it issued to you under <Ui>Certificate files</Ui>.
             </p>
             <Note title="Qualified or advanced?">
                 By Ukrainian law a signature made with a file key is an advanced one (УЕП) based on a qualified certificate. A qualified one
@@ -65,8 +66,7 @@ export function Content() {
                 most of them, including Diia and the State Tax Service, issue it free of charge.
             </Note>
             <Alert tone="outline" icon={Info} title="Cloud keys">
-                Signing with cloud keys (the “Cloud / Diia.Signature” option) is in development, so this option is shown as disabled and
-                marked “in development”.
+                Signing with cloud keys (Diia.Signature) will be added later. For now sign with a file key.
             </Alert>
         </>
     );

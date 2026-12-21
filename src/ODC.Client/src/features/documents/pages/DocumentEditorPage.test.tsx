@@ -38,23 +38,21 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     signedBy: ["u-1"],
 };
 
-/** The heading of the choice of format. */
-
 /** The levels of CAdES, highest first. */
 const cadesLevels = [
-    "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки",
-    "CAdES-X Long – Довгостроковий з повними даними для перевірки",
-    "CAdES-C – додається посилання на повні дані для перевірки",
-    "CAdES-T – додається час підписання файлу КЕП",
-    "CAdES-BES – базова перевірка достовірності і цілісності даних",
+    "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки",
+    "CAdES-X Long — довгостроковий, з повними даними для перевірки",
+    "CAdES-C — додається посилання на повні дані для перевірки",
+    "CAdES-T — додається позначка часу",
+    "CAdES-BES — базова перевірка достовірності й цілісності даних",
 ];
 
 /** The levels of XAdES, highest first. */
 const xadesLevels = [
-    "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання",
-    "XAdES-B-LT – додаються повні дані для перевірки",
-    "XAdES-B-T – додається час підписання файлу КЕП",
-    "XAdES-B-B – базова перевірка достовірності і цілісності даних",
+    "XAdES-B-LTA — підпис для тривалого (архівного) зберігання",
+    "XAdES-B-LT — додаються повні дані для перевірки",
+    "XAdES-B-T — додається позначка часу",
+    "XAdES-B-B — базова перевірка достовірності й цілісності даних",
 ];
 
 /**
@@ -98,6 +96,17 @@ async function addSigner(page: ReturnType<typeof renderPage>, name: string): Pro
     await page.user.click(await screen.findByRole("button", { name: new RegExp(name) }));
 }
 
+/**
+ * Unfolds the settings of the signature (a folded panel hides its fields).
+ * @param page The rendered page.
+ */
+async function openSignature(page: ReturnType<typeof renderPage>): Promise<void> {
+    const title = await screen.findByText("Формат підпису для всіх підписантів");
+    expect(title.closest("details")).not.toHaveAttribute("open");
+    await page.user.click(title);
+    expect(title.closest("details")).toHaveAttribute("open");
+}
+
 describe("DocumentEditorPage", () => {
     it("says when the search of signers finds nobody or only people already on the route", async () => {
         mockApi("get", "/api/v1/documents/signers", (request) =>
@@ -121,13 +130,18 @@ describe("DocumentEditorPage", () => {
         const page = renderNew();
 
         expect(await screen.findByRole("heading", { name: "Новий документ" })).toBeInTheDocument();
-        expect(screen.getByText("Підписантів ще немає")).toBeInTheDocument();
+        expect(
+            screen.getByText("Щоб надіслати документ, додайте хоча б одного підписанта. Чернетку можна зберегти й без нього."),
+        ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Створити й надіслати на підпис" })).toBeDisabled();
 
         await page.user.upload(fileInput(), new File(["%PDF"], "Grafik.pdf", { type: "application/pdf" }));
         expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Grafik");
         await addSigner(page, "Ірина Коваль");
         expect(searched[0]?.query.get("term")).toBe("Ір");
+        // One signer has no order to choose.
+        expect(screen.queryByRole("radio", { name: /Паралельно/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Перемістити вище" })).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
 
         expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
@@ -152,6 +166,7 @@ describe("DocumentEditorPage", () => {
         const page = renderNew();
         await screen.findByRole("heading", { name: "Новий документ" });
         await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
+        await openSignature(page);
 
         // Without XAdES and ASiC-S (the library appends nothing to them) and PAdES (not a PDF); a document that is no PDF
         // is signed as CAdES.
@@ -195,6 +210,7 @@ describe("DocumentEditorPage", () => {
         const page = renderNew();
         await screen.findByRole("heading", { name: "Новий документ" });
         await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
+        await openSignature(page);
 
         await chooseFormat(page.user, "ASiC-E");
         // ASiC-E holds XAdES unless the author chooses CAdES.
@@ -215,6 +231,7 @@ describe("DocumentEditorPage", () => {
         const page = renderExisting(rejected);
         await screen.findByRole("heading", { name: "Редагування документа" });
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
+        await openSignature(page);
 
         // Another level of the same kind continues the signatures.
         await chooseOption(page.user, "Формат підпису", /^PAdES-B-LTA/);
@@ -233,6 +250,7 @@ describe("DocumentEditorPage", () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
         const page = renderExisting({ ...rejected, signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" } });
         await screen.findByRole("heading", { name: "Редагування документа" });
+        await openSignature(page);
 
         expect(await formatsOffered(page.user)).toEqual(["PAdES", "CAdES", "ASiC-E", "ASiC-S"]);
         expectFormat("ASiC-S");
@@ -258,6 +276,7 @@ describe("DocumentEditorPage", () => {
             file: { fileName: "nakaz.docx", contentType: "application/octet-stream", size: 2048, sha256: "aa", isPdf: false },
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
+        await openSignature(page);
         expectFormat("XAdES");
         expect(await optionsOf(page.user, "Тип підпису")).toEqual([
             "Підпис та дані в окремих файлах (detached)",
@@ -285,6 +304,7 @@ describe("DocumentEditorPage", () => {
     it("warns that another signature inside an ASiC container annuls the signatures, another level does not", async () => {
         const page = renderExisting({ ...rejected, signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" } });
         await screen.findByRole("heading", { name: "Редагування документа" });
+        await openSignature(page);
         expectFormat("ASiC-E");
         expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("XAdES");
 
@@ -323,7 +343,7 @@ describe("DocumentEditorPage", () => {
         const large = new File(["x"], "big.pdf");
         Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
         fireEvent.change(fileInput(), { target: { files: [large] } });
-        expect(await screen.findByText("Розмір файлу не може перевищувати 25 МБ.")).toBeInTheDocument();
+        expect(await screen.findByText("Файл більший за 25 МБ. Оберіть менший.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
     });
 
@@ -356,8 +376,8 @@ describe("DocumentEditorPage", () => {
         expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
 
         // The signer who signed moves down; then is taken off the route, so their signature goes.
-        await page.user.click(screen.getAllByRole("button", { name: "Нижче" })[0] as HTMLElement);
-        const route = (screen.getAllByRole("button", { name: "Вище" })[0] as HTMLElement).closest("ol") as HTMLElement;
+        await page.user.click(screen.getAllByRole("button", { name: "Перемістити нижче" })[0] as HTMLElement);
+        const route = (screen.getAllByRole("button", { name: "Перемістити вище" })[0] as HTMLElement).closest("ol") as HTMLElement;
         expect(within(route).getAllByRole("listitem")[0]).toHaveTextContent("Петро Шевчук");
         await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[1] as HTMLElement);
         expect(screen.getByText("Частину підписів буде анульовано")).toBeInTheDocument();
@@ -370,6 +390,71 @@ describe("DocumentEditorPage", () => {
         expect(form.getAll("signerIds")).toEqual(["u-2"]);
         expect(form.get("kind")).toBe("Order");
         expect(form.get("file")).toBeNull();
+    });
+
+    it("asks for the order only once there are two signers and numbers only a route signed in turn", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        expect(screen.getAllByRole("button", { name: "Перемістити вище" })).toHaveLength(2);
+
+        await page.user.click(screen.getByRole("radio", { name: /Паралельно/ }));
+        expect(screen.queryByRole("button", { name: "Перемістити вище" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Перемістити нижче" })).not.toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: "Прибрати" })).toHaveLength(2);
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        expect((updated[0]?.body as FormData).get("signingMode")).toBe("Parallel");
+    });
+
+    it("unfolds the settings of the signature when the chosen type does not suit a new file", async () => {
+        const page = renderExisting({
+            ...rejected,
+            signature: { format: "XAdES", packaging: "Enveloped", level: "B-LT" },
+            signedBy: [],
+            file: { fileName: "nakaz.xml", contentType: "application/xml", size: 2048, sha256: "aa", isPdf: false },
+        });
+        const panel = (await screen.findByText("Формат підпису для всіх підписантів")).closest("details");
+        expect(panel).not.toHaveAttribute("open");
+
+        await page.user.upload(fileInput(), new File(["PK"], "nakaz.docx"));
+
+        await waitFor(() => expect(panel).toHaveAttribute("open"));
+        expect(screen.getByRole("button", { name: "Зберегти зміни" })).toBeDisabled();
+    });
+
+    it("asks before unsaved changes are left behind", async () => {
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        await page.user.type(screen.getByRole("textbox", { name: /Назва/ }), " 2027");
+
+        await page.user.click(screen.getByRole("link", { name: "Скасувати" }));
+        const question = (await screen.findByRole("heading", { name: "Вийти без збереження?" })).closest("dialog") as HTMLElement;
+        expect(screen.queryByTestId("location")).not.toBeInTheDocument();
+        await page.user.click(within(question).getByRole("button", { name: "Скасувати" }));
+        await waitFor(() => expect(screen.queryByRole("heading", { name: "Вийти без збереження?" })).not.toBeInTheDocument());
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки 2027");
+
+        await page.user.click(screen.getByRole("link", { name: "Скасувати" }));
+        const again = (await screen.findByRole("heading", { name: "Вийти без збереження?" })).closest("dialog") as HTMLElement;
+        await page.user.click(within(again).getByRole("button", { name: "Вийти без збереження" }));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+
+    it("leaves an unchanged or a saved document without a question", async () => {
+        mockApi("put", "/api/v1/documents/{id}", 204);
+        const unchanged = renderExisting(rejected);
+        await unchanged.user.click(await screen.findByRole("link", { name: "Скасувати" }));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+        unchanged.unmount();
+
+        const saved = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        await saved.user.click(screen.getAllByRole("button", { name: "Прибрати" })[1] as HTMLElement);
+        await saved.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+        expect(screen.queryByRole("heading", { name: "Вийти без збереження?" })).not.toBeInTheDocument();
     });
 
     it("warns that a new file annuls every signature and keeps none", async () => {

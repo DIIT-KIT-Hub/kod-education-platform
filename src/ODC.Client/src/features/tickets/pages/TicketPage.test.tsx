@@ -110,6 +110,30 @@ describe("TicketPage", () => {
         expect(screen.getByRole("combobox", { name: "Виконавець" })).toHaveTextContent("Не призначено");
     });
 
+    it("names the category and the moment of creation once, and the last change only when there was one", async () => {
+        const untouched = makeTicket({ isMine: true, canManage: false, lastActivityAt: "2026-11-02T08:00:00Z" });
+        const page = renderTicket(untouched);
+
+        expect(await screen.findByText(/^Помилка · 02\.11\.2026/)).toBeInTheDocument();
+        expect(screen.getAllByText(/№ 17/)).toHaveLength(1);
+        expect(screen.queryByText("Категорія")).not.toBeInTheDocument();
+        expect(screen.queryByText("Створено")).not.toBeInTheDocument();
+        expect(screen.getByText("Пріоритет")).toBeInTheDocument();
+        expect(screen.queryByText("Остання зміна")).not.toBeInTheDocument();
+
+        page.unmount();
+        renderTicket(makeTicket({ isMine: true, canManage: false }));
+        expect(await screen.findByText("Остання зміна")).toBeInTheDocument();
+    });
+
+    it("puts the work of a handler above the details", async () => {
+        renderTicket();
+
+        const work = await screen.findByRole("heading", { name: "Опрацювання" });
+        const details = screen.getByRole("heading", { name: "Відомості" });
+        expect(work.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("leads a handler back to the administration list", async () => {
         renderTicket();
 
@@ -191,6 +215,7 @@ describe("TicketPage", () => {
         const assignee = mockApi("put", "/api/v1/tickets/{id}/assignee");
         const page = renderTicket();
 
+        // The only one, beside the title: a phone shows it before the history.
         await page.user.click(await screen.findByRole("button", { name: "Взяти собі" }));
         await waitFor(() => expect(assignee[0]?.body).toEqual({ assigneeId: me.id }));
 

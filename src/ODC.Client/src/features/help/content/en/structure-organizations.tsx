@@ -40,8 +40,8 @@ export function Content() {
             <p>
                 A person can hold positions in different organizations at the same time and switch between them (see “
                 <Ref to="intro-organizations">Organizations: the switcher and work in several organizations</Ref>”). News belongs to an
-                organization or to the whole cabinet; the news of the whole cabinet is visible in every organization. Roles, the unit type
-                catalog and the audit log are shared by the whole cabinet.
+                organization or to the whole cabinet; the news of the whole cabinet is visible in every organization. Roles and the unit
+                type catalog are shared by the whole cabinet; every organization has its own audit log.
             </p>
         </>
     );

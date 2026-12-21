@@ -6,9 +6,10 @@ import styles from "./Button.module.css";
 import { Icon } from "./Icon";
 
 /**
- * Button looks.
+ * Button looks. `danger` is filled: the button that destroys something, in the dialog that asks about it. `dangerQuiet`
+ * is its outline for a button standing on a page beside others: the colour warns without leading the eye.
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerQuiet";
 
 /**
  * Button sizes.
@@ -109,6 +110,7 @@ export function Button({
             aria-busy={busy || undefined}
             data-busy={busy || undefined}
             data-ghost={variant === "ghost" || undefined}
+            data-primary={(variant ?? "primary") === "primary" || undefined}
             title={iconOnly && typeof children === "string" ? children : rest.title}
             className={classes({ variant, size, block, iconOnly, className, children })}
         >
@@ -134,6 +136,7 @@ export function ButtonLink({ to, href, download, variant, size, block, icon, ico
         className: classes({ variant, size, block, iconOnly, className, children }),
         title: iconOnly && typeof children === "string" ? children : undefined,
         "data-ghost": variant === "ghost" || undefined,
+        "data-primary": (variant ?? "primary") === "primary" || undefined,
     };
     return to ? (
         <Link {...viewTarget(to)} {...props}>

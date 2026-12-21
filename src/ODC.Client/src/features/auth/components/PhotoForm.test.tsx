@@ -48,7 +48,6 @@ describe("PhotoForm", () => {
         const reloaded = mockApi("get", "/api/v1/auth/context", makeAuthContext());
         const { page, onSaved } = renderForm();
         const save = screen.getByRole("button", { name: "Зберегти фото" });
-        expect(save).toBeDisabled();
 
         await page.user.upload(fileInput(), new File(["png"], "me.png", { type: "image/png" }));
         const frame = await screen.findByRole("img", { name: "Попередній перегляд фото" });
@@ -59,7 +58,7 @@ describe("PhotoForm", () => {
         fireEvent.load(image);
         await page.user.click(save);
 
-        expect(await screen.findByText("Фото збережено.")).toBeInTheDocument();
+        expect(await screen.findByText("Фото збережено")).toBeInTheDocument();
         await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
         expect(reloaded).toHaveLength(1);
         const form = uploaded[0]?.body as FormData;
@@ -84,11 +83,14 @@ describe("PhotoForm", () => {
         expect(screen.getByRole("button", { name: "Зберегти фото" })).toBeEnabled();
     });
 
-    it("asks for a photo when the form is sent without one", async () => {
-        renderForm();
+    it("asks for a photo when the button is pressed without one", async () => {
+        const uploaded = mockApi("put", "/api/v1/profile/photo", { id: "photo-1" });
+        const { page, onSaved } = renderForm();
 
-        fireEvent.submit(screen.getByRole("button", { name: "Зберегти фото" }).closest("form") as HTMLFormElement);
+        await page.user.click(screen.getByRole("button", { name: "Зберегти фото" }));
 
         expect(await screen.findByText("Оберіть фото.")).toBeInTheDocument();
+        expect(uploaded).toHaveLength(0);
+        expect(onSaved).not.toHaveBeenCalled();
     });
 });

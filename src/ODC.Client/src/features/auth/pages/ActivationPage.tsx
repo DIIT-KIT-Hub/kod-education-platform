@@ -24,6 +24,7 @@ import { activationApi, authApi } from "@/features/auth/api/authApi";
 import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { PhotoForm } from "@/features/auth/components/PhotoForm";
+import { useRefusedCode } from "@/features/auth/lib/refusedCode";
 import styles from "./auth.module.css";
 
 /**
@@ -156,7 +157,7 @@ export function ActivationPage() {
      * Ends the activation in the cabinet.
      */
     async function finish(): Promise<void> {
-        toast(t`Обліковий запис активовано. Ласкаво просимо до КОД!`);
+        toast(t`Обліковий запис активовано`);
         await navigate("/", { replace: true });
     }
 
@@ -277,7 +278,7 @@ function EmailStep({ onSent }: EmailStepProps) {
             .string()
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
-            .refine(isEmailAddress, t`Некоректна адреса електронної пошти.`),
+            .refine(isEmailAddress, t`Вкажіть повну адресу, наприклад name@example.com.`),
     });
     const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { email: "" } });
 
@@ -377,7 +378,11 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
     const [longCode, setLongCode] = useState(false);
     const wait = useSecondsUntil(resendAt);
     const schema = z.object({ code: z.string().regex(/^\d{6}$/, t`Код містить 6 цифр.`) });
-    const { control, handleSubmit, formState, reset } = useForm({ resolver: zodResolver(schema), defaultValues: { code: "" } });
+    const { control, handleSubmit, formState, reset, setFocus } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { code: "" },
+    });
+    const refuse = useRefusedCode({ reset, setFocus, checking: formState.isSubmitting });
 
     /**
      * Checks a code (six digits, or a long one sent after many wrong codes).
@@ -410,7 +415,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
      */
     async function verify(values: z.infer<typeof schema>): Promise<void> {
         if (!(await check(values.code))) {
-            reset({ code: "" });
+            refuse();
         }
     }
 
@@ -421,7 +426,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
         setResending(true);
         try {
             const status = await activationApi.start(email);
-            toast(t`Новий код надіслано.`, { tone: "info" });
+            toast(t`Новий код надіслано`, { tone: "info" });
             onResent(status, answeredAt());
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
@@ -503,7 +508,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                         </Button>
                     )}
                     <Button variant="ghost" size="sm" icon={PencilLine} onClick={() => void onRestart()}>
-                        {t`Змінити пошту`}
+                        {t`Вказати іншу пошту`}
                     </Button>
                 </div>
             </div>
@@ -537,10 +542,11 @@ function LongCodeForm({ onCheck, onShortCode }: LongCodeFormProps) {
             .transform((value) => value.replace(/[\s-]/g, "").toUpperCase())
             .pipe(z.string().regex(/^[0-9A-Z]{12}$/, t`Код містить 12 літер і цифр.`)),
     });
-    const { register, handleSubmit, formState, reset } = useForm({
+    const { register, handleSubmit, formState, reset, setFocus } = useForm({
         resolver: zodResolver(schema),
         defaultValues: { code: "" },
     });
+    const refuse = useRefusedCode({ reset, setFocus, checking: formState.isSubmitting });
 
     /**
      * Checks the long code.
@@ -548,7 +554,7 @@ function LongCodeForm({ onCheck, onShortCode }: LongCodeFormProps) {
      */
     async function verify(values: z.output<typeof schema>): Promise<void> {
         if (!(await onCheck(values.code))) {
-            reset({ code: "" });
+            refuse();
         }
     }
 

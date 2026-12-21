@@ -12,8 +12,8 @@ export function Content() {
                     <p>
                         There is no self-registration. Contact the HR department or the system administrator — they will create an account
                         for you, and an invitation email will arrive at your work address. You choose the password yourself: click the
-                        button in the email (or <Ui>Activate</Ui> in the “New to ODC?” block on the sign-in page). Then see “
-                        <Ref to="account-activation">Account activation</Ref>”.
+                        button in the email (or <Ui>Activate</Ui> in the “New to ODC, or your password was reset?” block on the sign-in
+                        page). Then see “<Ref to="account-activation">Account activation</Ref>”.
                     </p>
                 </Question>
                 <Question title="The authenticator code is not accepted.">
@@ -49,16 +49,16 @@ export function Content() {
                         </li>
                     </ul>
                 </Question>
-                <Question title="A module I need is missing from the menu.">
+                <Question title="A section I need is missing from the menu.">
                     <p>
-                        The menu shows only the modules you have permissions for. Check your permissions in <Ui>Profile</Ui> →{" "}
+                        The menu shows only the sections you have permissions for. Check your permissions in <Ui>Profile</Ui> →{" "}
                         <Ui>All my permissions</Ui> and create a request (<Ui>Requests</Ui>) or write to the administrator. Changes to
                         permissions take effect within 5 minutes at most, without signing in again.
                     </p>
                 </Question>
                 <Question title="My document was rejected. What should I do?">
                     <p>
-                        Open the document, read the reason in the signing route, click <Ui>Edit</Ui>, correct the file, the details or the
+                        Open the document, read the reason at the top of its card, click <Ui>Edit</Ui>, correct the file, the details or the
                         route, and click <Ui>Save and send for signing</Ui>. Those who have already signed the current file don't sign
                         again; if you replace the file, everyone will have to sign it. Details — “
                         <Ref to="documents-edit">Editing a draft or a rejected document</Ref>”.
@@ -72,24 +72,24 @@ export function Content() {
                 </Question>
                 <Question title="Is my key or key password sent to the server?">
                     <p>
-                        No. The key is read only in your browser, in a separate protected thread, and is released from memory right after
-                        signing. Only the finished signature (for documents, and once the signature of the cabinet's short statement that
-                        confirms your taxpayer ID) and service requests to the provider reach the server: the certificate status check and
-                        the timestamp (only a hash of the data).
+                        No. The key is read only in your browser, in a separate protected part of the page, and is released from memory
+                        right after signing. Only the finished signature (for documents, and once the signature of the cabinet's short
+                        statement that confirms your taxpayer ID) and service requests to the provider reach the server: the certificate
+                        status check and the timestamp (only a hash of the data).
                     </p>
                 </Question>
                 <Question title="Which signature format should I choose?">
                     <p>
-                        Unless the recipient requires something else — the recommended <strong>ASiC-E</strong> (it is chosen at first). For
-                        a PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format most common in
+                        Unless the recipient requires something else — the recommended <strong>ASiC-E</strong> (selected by default). For a
+                        PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format most common in
                         Ukraine — <strong>CAdES</strong>. Details — “<Ref to="signing-formats">Signature formats and levels</Ref>”.
                     </p>
                 </Question>
                 <Question title="My key is on a token (Almaz, Crystal) or in the cloud (Diia.Signature). Can I sign?">
                     <p>
-                        Not yet: for now the cabinet signs with file keys (see “<Ref to="signing-keys">Keys and providers</Ref>”). Cloud
-                        keys are in development, support for tokens will be added later. Most providers, including Diia and the State Tax
-                        Service, issue file keys free of charge.
+                        Not yet: for now the cabinet signs with file keys (see “<Ref to="signing-keys">Keys and providers</Ref>”). Support
+                        for cloud keys and tokens will be added later. Most providers, including Diia and the State Tax Service, issue file
+                        keys free of charge.
                     </p>
                 </Question>
                 <Question title="Can I sign a document from my phone?">

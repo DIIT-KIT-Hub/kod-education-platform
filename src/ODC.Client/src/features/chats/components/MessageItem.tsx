@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, FileText, Forward, Pencil, RotateCcw, SmilePlus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { CircleAlert, Ellipsis, FileText, Forward, Pencil, RotateCcw, SmilePlus, Trash2 } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ReactionKind } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
@@ -52,6 +52,10 @@ export interface MessageItemProps {
     readonly editing: boolean;
     /** Starts or stops editing the message. */
     readonly onEditing: (editing: boolean) => void;
+    /** Whether the actions of the message are open on a touch screen (a mouse shows them by hovering). */
+    readonly active: boolean;
+    /** Opens or closes the actions on a touch screen (the list keeps one message open at a time). */
+    readonly onActive: (active: boolean) => void;
     /** The label of the check box that deletes an own message for the others too. */
     readonly everyoneLabel: string;
     /** Whether the message has just arrived (it fades in; one shown again by scrolling does not). */
@@ -65,11 +69,25 @@ export interface MessageItemProps {
  * the middle. The text is the HTML sanitized by the server. Hovering or focusing shows the actions: a reaction for
  * everyone, forwarding to another chat, editing for the author (not of a forwarded message), and deleting: anyone's
  * message for oneself, an own one also for everyone. A forwarded message names its original author. A message that
- * could not be sent offers "send again".
+ * could not be sent offers "send again". On a touch screen the actions stay hidden until the message or its three-dots
+ * button is tapped; they open as a row of the message itself, so the list measures it like any other change of height.
  * @param props The props.
  * @returns The message.
  */
-export function MessageItem({ message, me, compact, showAuthor, seen, editing, onEditing, everyoneLabel, fresh, row }: MessageItemProps) {
+export function MessageItem({
+    message,
+    me,
+    compact,
+    showAuthor,
+    seen,
+    editing,
+    onEditing,
+    active,
+    onActive,
+    everyoneLabel,
+    fresh,
+    row,
+}: MessageItemProps) {
     const { t, i18n } = useLingui();
     const queryClient = useQueryClient();
     const [picking, setPicking] = useState(false);
@@ -78,13 +96,7 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
 
     if (message.kind === "System") {
         return (
-            <li
-                className={styles.system}
-                ref={row?.measure}
-                data-index={row?.index}
-                aria-posinset={row?.position}
-                aria-setsize={row?.size}
-            >
+            <li className={styles.system} ref={row?.measure} data-index={row?.index} aria-posinset={row?.position} aria-setsize={row?.size}>
                 <span>{eventText(message.event, message.author, message.text)}</span>
                 <time dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
             </li>
@@ -92,11 +104,33 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
     }
 
     /**
+     * Opens or closes the actions on a touch screen; the reactions are folded either way.
+     * @param open Whether the actions are shown.
+     */
+    function showActions(open: boolean): void {
+        setPicking(false);
+        onActive(open);
+    }
+
+    /**
+     * Opens or closes the actions by a tap on the message, unless the tap was meant for something in it: a link, a file,
+     * a photo or the text the user is selecting.
+     * @param event The click.
+     */
+    function tap(event: MouseEvent<HTMLDivElement>): void {
+        const selection = window.getSelection();
+        const selecting = selection !== null && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode);
+        if (!selecting && !(event.target as Element).closest("a, button, img")) {
+            showActions(!active);
+        }
+    }
+
+    /**
      * Sets or removes the user's reaction.
      * @param kind The emotion.
      */
     function react(kind: ReactionKind): void {
-        setPicking(false);
+        showActions(false);
         chatApi
             .react(message.chatId, message.id, kind)
             .then((updated) => receiveMessage(queryClient, updated))
@@ -108,6 +142,7 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
      * the user, someone else's message or a deleted placeholder only for the user.
      */
     async function remove(): Promise<void> {
+        showActions(false);
         if (mine && !message.isDeleted) {
             const forEveryone = await confirmWithOption({
                 title: t`Видалити повідомлення?`,
@@ -169,6 +204,7 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
             aria-setsize={row?.size}
             data-mine={mine ? "" : undefined}
             data-compact={compact ? "" : undefined}
+            data-active={active ? "" : undefined}
             data-fresh={fresh ? "" : undefined}
             onMouseLeave={() => setPicking(false)}
         >
@@ -194,8 +230,11 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
                         }}
                     />
                 ) : (
+                    // A tap is a shortcut for fingers: the keyboard and assistive technology use the three-dots button.
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- see above
                     <div
                         className={styles.bubble}
+                        onClick={actionable ? tap : undefined}
                         data-deleted={message.isDeleted ? "" : undefined}
                         data-failed={message.pending?.failed ? "" : undefined}
                     >
@@ -206,7 +245,7 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
                                 {message.forwardedFrom && (
                                     <span className={styles.forwarded}>
                                         <Icon icon={Forward} size="sm" />
-                                        {t`Переслано від ${shortName(message.forwardedFrom.fullName)}`}
+                                        {t`Переслано від: ${shortName(message.forwardedFrom.fullName)}`}
                                     </span>
                                 )}
                                 {message.body && (
@@ -289,6 +328,18 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
             </div>
 
             {actionable && !editing && (
+                <button
+                    type="button"
+                    className={styles.more}
+                    aria-label={t`Дії з повідомленням`}
+                    aria-expanded={active}
+                    onClick={() => showActions(!active)}
+                >
+                    <Icon icon={Ellipsis} />
+                </button>
+            )}
+
+            {actionable && !editing && (
                 <div className={styles.actions}>
                     {live && (
                         <button
@@ -308,7 +359,10 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
                             className={styles.action}
                             aria-label={t`Переслати`}
                             title={t`Переслати`}
-                            onClick={() => setForwarding(true)}
+                            onClick={() => {
+                                showActions(false);
+                                setForwarding(true);
+                            }}
                         >
                             <Icon icon={Forward} size="sm" />
                         </button>
@@ -319,7 +373,10 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
                             className={styles.action}
                             aria-label={t`Змінити`}
                             title={t`Змінити`}
-                            onClick={() => onEditing(true)}
+                            onClick={() => {
+                                showActions(false);
+                                onEditing(true);
+                            }}
                         >
                             <Icon icon={Pencil} size="sm" />
                         </button>

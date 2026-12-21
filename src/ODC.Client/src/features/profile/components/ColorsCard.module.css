@@ -1,7 +1,17 @@
+/*
+ * Six ready sets in whole rows: two of three, or three of two where the longest name needs the room. The width of the card
+ * decides (it is a container), not the window's: it stands in the narrow column of the profile or across the page.
+ */
 .presets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ds-space-2);
+}
+
+@container (min-width: 19rem) {
+    .presets {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 .preset {
@@ -9,7 +19,7 @@
     gap: var(--ds-space-2);
     justify-items: center;
     align-content: start;
-    padding: var(--ds-space-3) var(--ds-space-2);
+    padding: var(--ds-space-3) var(--ds-space-1);
     border: 1.5px solid var(--ds-color-border);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);
@@ -43,11 +53,29 @@
     border-radius: var(--ds-radius-sm);
 }
 
+/* What keeps the colours from being saved, said on the folded panel; unfolded, the field itself says it. */
+.flaw {
+    display: block;
+    color: var(--ds-color-danger);
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
+}
+
+details[open] .flaw {
+    display: none;
+}
+
 .colors {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-4);
     align-items: start;
+}
+
+@container (min-width: 32rem) {
+    .colors {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .color {

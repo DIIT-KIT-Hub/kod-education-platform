@@ -1,7 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/shared/api/organization";
-import { Archive, BadgeCheck, Download, FileCheck2, FileText, MonitorSmartphone, RefreshCw, Signature } from "lucide-react";
+import {
+    Archive,
+    BadgeCheck,
+    Download,
+    FileCheck2,
+    FileText,
+    MonitorSmartphone,
+    RefreshCw,
+    Signature,
+    SlidersHorizontal,
+    X,
+} from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
@@ -16,6 +27,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
+import { Disclosure } from "@/shared/ui/Disclosure";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { Icon } from "@/shared/ui/Icon";
 import { Progress } from "@/shared/ui/Progress";
@@ -51,6 +63,7 @@ import {
     sha256,
     signatureFileName,
     signatureKind,
+    signatureName,
     type FixedParameters,
 } from "./formats";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
@@ -106,7 +119,7 @@ interface DataFile {
 }
 
 /**
- * The state of the data step of a document.
+ * The state of the document to sign: its file is loaded and checked, then the turn to sign is taken.
  */
 type DataState =
     | { readonly kind: "idle" }
@@ -175,14 +188,14 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * A failure of the document step with a message of its own. A file the browser refuses to sign (too large, another
- * checksum) is a check result shown in the step; a failed load is a toast like every other failed load.
+ * A failure to open the document with a message of its own. A file the browser refuses to sign (too large, another
+ * checksum) is a check result shown in the window; a failed load is a toast like every other failed load.
  */
 class DataStepError extends Error {
     /**
      * Creates the error.
      * @param message The message for the user (translated).
-     * @param rejected Whether the file was refused (shown in the step) rather than not loaded.
+     * @param rejected Whether the file was refused (shown in the window) rather than not loaded.
      */
     constructor(
         message: string,
@@ -207,15 +220,16 @@ async function download(url: string): Promise<ArrayBuffer> {
 }
 
 /**
- * The signing wizard: 1) the data, 2) the signature parameters, 3) the key and the signature. The key is read only on
- * the last step, right before signing, so the private key spends as little time in memory as possible; it is released
- * after signing, when the user goes back, when the panel is hidden and when the page goes away. The key file and the
- * password go only to the Web Worker.
+ * The signing wizard. Local files take three steps: 1) the files, 2) the signature parameters, 3) the key and the
+ * signature. A document takes one, since its route fixes the parameters: the check of its file and the turn, then the
+ * key; the parameters and the choice of the algorithm are folded under it. The key is read right before signing, so the
+ * private key spends as little time in memory as possible; it is released after signing, when the user goes back, when
+ * the panel is hidden and when the page goes away. The key file and the password go only to the Web Worker.
  *
- * For a document the browser checks the SHA-256 of the file against the registered one, takes the turn to sign
- * (waiting while another signer of a parallel route holds it), adds the signature to the newest signed version in the
- * cumulative formats (CAdES, PAdES, ASiC-E; in XAdES and ASiC-S every signer signs the document itself) and renews the
- * turn right before signing.
+ * For a document the key is not asked for before the browser checked the file and the server gave the turn. The browser
+ * checks the SHA-256 of the file against the registered one, takes the turn to sign (waiting while another signer of a
+ * parallel route holds it), adds the signature to the newest signed version in the cumulative formats (CAdES, PAdES,
+ * ASiC-E; in XAdES and ASiC-S every signer signs the document itself) and renews the turn right before signing.
  * @param props The props.
  * @returns The wizard.
  */
@@ -268,7 +282,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // refuses it, and never signed detached behind the user's back.
     const packagingIssue = fixed ? null : packagingProblem(chosenFormat, chosenPackaging, files.length, xml);
     const formatInfo = formats.find((info) => info.id === chosenFormat);
-    const integrityOk = !documentMode || data.kind === "ready";
+    // A document may be signed only once its file is checked and the turn is held (closing the window gives it up).
+    const ready = !documentMode || (data.kind === "ready" && session !== null);
     const chosenLevel = fixed ? fixed.level : asLevel(chosenFormat, level);
     const summaryFormat = formatInfo?.title ?? chosenFormat;
     const packagingTitle = packagings.find((item) => item.id === chosenPackaging)?.title;
@@ -297,6 +312,56 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
     const keep = offersCopy && keepCopy && keepBlocked === null;
+
+    /**
+     * Adds files to the chosen ones: a file already in the list is left alone, another one under a taken name or over the
+     * size the library signs is refused, and the rest are added.
+     * @param selected The files the user chose or dropped.
+     */
+    function addFiles(selected: readonly File[]): void {
+        const next = [...files];
+        const large: string[] = [];
+        let nameTaken = false;
+        for (const file of selected) {
+            const known = next.find((item) => item.name === file.name)?.file;
+            if (known && known.size === file.size && known.lastModified === file.lastModified) {
+                continue;
+            }
+
+            if (file.size > maxDataBytes) {
+                large.push(file.name);
+            } else if (known) {
+                // A signature names its files, so two of one name could not be told apart.
+                nameTaken = true;
+            } else {
+                next.push({ name: file.name, size: file.size, file });
+            }
+        }
+
+        setFiles(next);
+        if (large.length > 0) {
+            const list = large.join(", ");
+            toast(t`Файли понад 25 МБ не додано: ${list}`, { tone: "warning" });
+        }
+
+        if (nameTaken) {
+            toast(t`Файл із такою назвою вже додано`, { tone: "warning" });
+        }
+    }
+
+    /**
+     * Takes a file off the list and moves the focus, whose button goes away, to the next one (without any, to the choice
+     * of files).
+     * @param name The name of the file.
+     * @param button The pressed button.
+     */
+    function removeFile(name: string, button: HTMLElement): void {
+        const row = button.closest("li");
+        const neighbour = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector("button");
+        const choice = root.current?.querySelector<HTMLElement>("input[type=file]");
+        setFiles(files.filter((file) => file.name !== name));
+        (neighbour ?? choice)?.focus();
+    }
 
     /**
      * Why a copy of this signature cannot be kept in the cabinet (an account without a taxpayer number is not offered one): several files
@@ -362,13 +427,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     /**
      * Takes the turn to sign and loads the version to add the signature to. While another signer holds the turn, waits
      * and asks again every few seconds (only while the panel is shown).
+     * @param current The attempt it belongs to: once another one began or the panel was hidden, it changes nothing.
      */
-    async function prepareSession(): Promise<void> {
+    async function prepareSession(current: number): Promise<void> {
         if (target.kind !== "document") {
             return;
         }
 
-        const current = ++attempt.current;
         setSession(null);
         setData({ kind: "loading" });
         let fresh: SigningSessionDto;
@@ -403,10 +468,15 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         if (current !== attempt.current) {
+            // The panel was hidden while the server was giving the turn: nothing else would give it up.
+            if (!shown.current) {
+                giveUpTurn();
+            }
+
             return;
         }
 
-        previous.current = null;
+        let base: ArrayBuffer | null = null;
         if (fresh.baseSignatureId) {
             const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`)).catch(
                 () => {
@@ -415,18 +485,91 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             );
             if ((await sha256(buffer)) !== (fresh.baseSha256 ?? "").toLowerCase()) {
                 throw new DataStepError(
-                    t`Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено.`,
+                    t`Останню підписану версію змінено після підписання: її контрольна сума не збігається із зареєстрованою, тому підписати її не можна. Повідомте адміністратора.`,
                     true,
                 );
             }
 
-            previous.current = buffer;
+            base = buffer;
         }
 
         if (current === attempt.current) {
+            previous.current = base;
             setSession(fresh);
             setData({ kind: "ready", signatures: fresh.baseSignatureId ? fresh.signatureCount : null });
         }
+    }
+
+    /**
+     * Loads and checks the file of the document (once), then takes the turn to sign (every time the panel is shown).
+     */
+    async function openDocument(): Promise<void> {
+        if (target.kind !== "document") {
+            return;
+        }
+
+        const current = ++attempt.current;
+        try {
+            if (files.length === 0) {
+                setData({ kind: "loading" });
+                const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/file`)).catch(() => {
+                    throw new DataStepError(t`Не вдалося завантажити файл документа.`, false);
+                });
+                if (buffer.byteLength > maxDataBytes) {
+                    throw new DataStepError(t`Файл завеликий для підписання у браузері (понад 25 МБ).`, true);
+                }
+
+                if ((await sha256(buffer)) !== target.sha256.toLowerCase()) {
+                    throw new DataStepError(
+                        t`Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора.`,
+                        true,
+                    );
+                }
+
+                // The panel was hidden while the file was loading: no turn is taken for it.
+                if (current !== attempt.current) {
+                    return;
+                }
+
+                setFiles([{ name: target.fileName, size: buffer.byteLength, buffer }]);
+            }
+
+            await prepareSession(current);
+        } catch (failure) {
+            if (current === attempt.current) {
+                showProblem(failure);
+            }
+        }
+    }
+
+    /**
+     * Shows why the document cannot be signed now: a refused file in the window, a failed load as a toast with a button
+     * to try again.
+     * @param failure The failure of {@link openDocument} or {@link prepareSession}.
+     */
+    function showProblem(failure: unknown): void {
+        if (failure instanceof DataStepError && failure.rejected) {
+            setData({ kind: "error", message: failure.message });
+            return;
+        }
+
+        setData({ kind: "failed" });
+        const message = failure instanceof DataStepError ? failure.message : describeError(failure, t`Не вдалося розпочати підписання.`);
+        toast(message, { tone: "error" });
+    }
+
+    /**
+     * Tells the server that the turn to sign is free.
+     */
+    function giveUpTurn(): void {
+        if (target.kind !== "document") {
+            return;
+        }
+
+        turnTaken.current = false;
+        void api
+            .DELETE("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } }, keepalive: true })
+            .catch(() => undefined);
     }
 
     /**
@@ -434,12 +577,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     function endSession(): void {
         attempt.current++;
-        if (target.kind === "document" && (turnTaken.current || session)) {
-            turnTaken.current = false;
+        if (turnTaken.current || session) {
             setSession(null);
-            void api
-                .DELETE("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } }, keepalive: true })
-                .catch(() => undefined);
+            giveUpTurn();
         }
     }
 
@@ -454,43 +594,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 toast(describeError(failure, t`Не вдалося завантажити бібліотеку підпису.`), { tone: "error" });
             }
         });
-        if (target.kind !== "document" || documentSigned) {
-            return;
+        if (!documentSigned) {
+            void openDocument();
         }
-
-        const fail = (failure: unknown) => {
-            if (failure instanceof DataStepError && failure.rejected) {
-                setData({ kind: "error", message: failure.message });
-                return;
-            }
-
-            setData({ kind: "failed" });
-            const message =
-                failure instanceof DataStepError ? failure.message : describeError(failure, t`Не вдалося розпочати підписання.`);
-            toast(message, { tone: "error" });
-        };
-        if (files.length > 0) {
-            prepareSession().catch(fail);
-            return;
-        }
-
-        download(apiUrl(`/api/v1/documents/${target.documentId}/file`))
-            .catch(() => {
-                throw new DataStepError(t`Не вдалося завантажити файл документа.`, false);
-            })
-            .then(async (buffer) => {
-                if (buffer.byteLength > maxDataBytes) {
-                    throw new DataStepError(t`Файл завеликий для підписання у браузері (понад 25 МБ).`, true);
-                }
-
-                if ((await sha256(buffer)) !== target.sha256.toLowerCase()) {
-                    throw new DataStepError(t`Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено.`, true);
-                }
-
-                setFiles([{ name: target.fileName, size: buffer.byteLength, buffer }]);
-                await prepareSession();
-            })
-            .catch(fail);
     });
 
     /**
@@ -509,10 +615,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
         // Started as a task, not in the effect body: activation updates state (loading, the turn to sign).
         const timer = setTimeout(activate, 0);
+        // A page the browser kept and shows again (its "back" button) gave the turn up when it was hidden.
+        const restore = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                activate();
+            }
+        };
         window.addEventListener("pagehide", deactivate);
+        window.addEventListener("pageshow", restore);
         return () => {
             clearTimeout(timer);
             window.removeEventListener("pagehide", deactivate);
+            window.removeEventListener("pageshow", restore);
             deactivate();
         };
     }, [active]);
@@ -590,7 +704,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     async function signData(): Promise<void> {
         // Every precondition is checked again here instead of trusting the state of the buttons.
-        if (!owner || files.length === 0 || !integrityOk) {
+        if (!owner || files.length === 0 || !ready) {
             toast(t`Не всі кроки завершено.`, { tone: "warning" });
             return;
         }
@@ -617,8 +731,26 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     api.POST("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } } }),
                 );
                 turnTaken.current = true;
+                // The page was left while the server was renewing the turn: the key is released, nothing is signed.
+                if (!shown.current) {
+                    giveUpTurn();
+                    return;
+                }
+
                 if (fresh.baseSignatureId !== (session?.baseSignatureId ?? null)) {
-                    await prepareSession();
+                    try {
+                        await prepareSession(++attempt.current);
+                    } catch (failure) {
+                        // The version the other signer left cannot be signed: the window says why, and the key does not wait.
+                        forget();
+                        showProblem(failure);
+                        return;
+                    }
+
+                    if (!shown.current) {
+                        return;
+                    }
+
                     throw new Error(
                         t`Поки Ви підписували, документ підписав інший підписант. Завантажено останню версію — натисніть «Підписати» ще раз.`,
                     );
@@ -818,7 +950,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 </li>
             </ul>
             <div className={layout.stackSm} aria-live="polite">
-                {data.kind === "loading" && <Progress />}
+                {data.kind === "loading" && (
+                    <>
+                        <p className={styles.fact}>{t`Перевіряємо, що файл не змінювався після реєстрації.`}</p>
+                        <Progress />
+                    </>
+                )}
                 {data.kind === "error" && <Alert tone="danger">{data.message}</Alert>}
                 {data.kind === "waiting" && (
                     <>
@@ -828,15 +965,24 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         <Progress />
                     </>
                 )}
+                {data.kind === "failed" && (
+                    <div className={layout.row}>
+                        <Button variant="secondary" icon={RefreshCw} onClick={() => void openDocument()}>
+                            {t`Спробувати ще раз`}
+                        </Button>
+                    </div>
+                )}
                 {data.kind === "ready" && (
                     <>
-                        <Alert tone="outline" title={t`Цілісність підтверджено`}>
-                            {t`SHA-256 файлу збігається із зареєстрованим у кабінеті.`}
-                        </Alert>
+                        <p className={styles.fact}>
+                            <Icon icon={BadgeCheck} size="sm" />
+                            <span>{t`Цілісність підтверджено`}</span>
+                        </p>
                         {data.signatures !== null && (
-                            <Alert tone="outline" title={t`Підпис додається до попередніх`}>
-                                {t`Документ уже має підписів: ${data.signatures}. Ваш підпис буде додано до того самого файлу, тож у ньому будуть усі підписи.`}
-                            </Alert>
+                            <p className={styles.fact}>
+                                <Icon icon={Signature} size="sm" />
+                                <span>{t`Ваш підпис буде додано до наявних: ${data.signatures}`}</span>
+                            </p>
                         )}
                     </>
                 )}
@@ -847,27 +993,23 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             <FileDrop
                 icon={FileText}
                 multiple
-                title={t`Перетягніть файли або натисніть, щоб обрати`}
+                compact={files.length > 0}
+                title={files.length > 0 ? t`Додати ще файли` : t`Перетягніть файли або натисніть, щоб обрати`}
                 hint={t`До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF.`}
-                onFiles={(selected) => {
-                    if (selected.some((file) => file.size > maxDataBytes)) {
-                        setFiles([]);
-                        toast(t`Файли понад 25 МБ не підтримуються.`, { tone: "warning" });
-                        return;
-                    }
-
-                    setFiles(selected.map((file) => ({ name: file.name, size: file.size, file })));
-                }}
+                onFiles={addFiles}
             />
             {files.length > 0 && (
                 <ul className={styles.files}>
-                    {files.map((file) => (
-                        <li key={file.name} className={styles.file}>
+                    {files.map(({ name, size }) => (
+                        <li key={name} className={styles.file}>
                             <span className={styles.fileIcon}>
                                 <Icon icon={FileText} />
                             </span>
-                            <span className={styles.fileName}>{file.name}</span>
-                            <span className={styles.fileSize}>{formatFileSize(file.size)}</span>
+                            <span className={styles.fileName}>{name}</span>
+                            <span className={styles.fileSize}>{formatFileSize(size)}</span>
+                            <Button variant="ghost" size="sm" icon={X} iconOnly onClick={(event) => removeFile(name, event.currentTarget)}>
+                                {t`Прибрати ${name}`}
+                            </Button>
                         </li>
                     ))}
                 </ul>
@@ -883,6 +1025,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 packaging={chosenPackaging}
                 packagingError={packagingIssue ? t(packagingIssue) : null}
                 level={chosenLevel}
+                summary={[formatInfo?.packaging ? summaryType : null, summaryLevel, summaryAlgorithm].filter(Boolean).join(" · ")}
                 onFormatChange={setFormat}
                 onPackagingChange={setPackaging}
                 onLevelChange={setLevel}
@@ -906,42 +1049,63 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         </div>
     );
 
+    // The format, the type and the level, as both ways of signing list them.
+    const signatureItems = [
+        [t`Формат`, summaryFormat] as const,
+        ...(summaryType === null ? [] : [[t`Тип підпису`, summaryType] as const]),
+        [t`Формат підпису`, summaryLevel] as const,
+    ];
+
+    const keyForm = (
+        <div ref={keyArea} className={styles.key} tabIndex={-1}>
+            {owner ? (
+                <OwnerCard owner={owner} onForget={forget} busy={signing} />
+            ) : (
+                <KeyPanel key={keyRound} client={client} onRead={setOwner} />
+            )}
+        </div>
+    );
+
     const keyStep = (
         <div className={layout.stack}>
             <div className={styles.summary}>
                 <DescriptionList
                     items={[
-                        target.kind === "document" ? [t`Документ`, target.title || target.fileName] : [t`Файли`, names.join(", ")],
-                        [t`Формат`, summaryFormat],
-                        ...(summaryType === null ? [] : [[t`Тип підпису`, summaryType] as const]),
-                        [t`Формат підпису`, summaryLevel],
-                        ...(documentMode
-                            ? []
-                            : [
-                                  [t`Алгоритм підпису`, summaryAlgorithm] as const,
-                                  [t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const,
-                              ]),
+                        [t`Файли`, names.join(", ")],
+                        ...signatureItems,
+                        [t`Алгоритм підпису`, summaryAlgorithm],
+                        [t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`],
                     ]}
                 />
             </div>
-            {fixed && (
-                <p className={layout.muted}>
-                    {isCumulative(fixed.format)
-                        ? t`Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.`
-                        : t`Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
-                </p>
-            )}
-            {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
-            {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
-            <div ref={keyArea} className={styles.key} tabIndex={-1}>
-                {owner ? (
-                    <OwnerCard owner={owner} onForget={forget} busy={signing} />
-                ) : (
-                    <KeyPanel key={keyRound} client={client} onRead={setOwner} />
-                )}
-            </div>
+            {keyForm}
         </div>
     );
+
+    // Nothing asks for the key before the file is checked and the turn is held. The owner of a key already read stays on
+    // the screen while a newer version of the document is loaded.
+    const documentStep = (
+        <div className={layout.stack}>
+            {dataStep}
+            {(ready || owner !== null) && keyForm}
+            {fixed && ready && (
+                <Disclosure
+                    icon={SlidersHorizontal}
+                    title={t`Параметри підпису`}
+                    hint={`${signatureName(fixed.format, fixed.level)} · ${summaryAlgorithm}`}
+                >
+                    <DescriptionList items={signatureItems} />
+                    <p className={[layout.textSm, layout.muted].join(" ")}>
+                        {isCumulative(fixed.format)
+                            ? t`Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.`
+                            : t`Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
+                    </p>
+                    <AlgorithmField value={algorithm} onChange={setAlgorithm} />
+                </Disclosure>
+            )}
+        </div>
+    );
+    const keyDescription = t`Ключ зчитується лише у Вашому браузері; пароль не передається на сервер.`;
 
     return (
         <div ref={root} className={layout.stackLg}>
@@ -951,20 +1115,26 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 label={documentMode ? t`Підписання документа` : t`Підписання файлів`}
                 onBusyChange={onBusyChange}
                 finish={{ text: t`Підписати`, icon: Signature, run: sign }}
-                steps={[
-                    {
-                        id: "data",
-                        title: documentMode ? t`Документ` : t`Файли`,
-                        description: documentMode
-                            ? t`Перевіряємо, що файл не змінювався після реєстрації.`
-                            : t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
-                        content: dataStep,
-                        complete: integrityOk && files.length > 0,
-                    },
-                    // A document's route fixes the parameters, so its signer goes straight to the key.
-                    ...(documentMode
-                        ? []
+                steps={
+                    documentMode
+                        ? [
+                              // The only step is never left: closing the window releases the key and gives up the turn.
+                              {
+                                  id: "key",
+                                  title: t`Ключ і підпис`,
+                                  description: keyDescription,
+                                  content: documentStep,
+                                  complete: ready && files.length > 0 && owner !== null,
+                              },
+                          ]
                         : [
+                              {
+                                  id: "data",
+                                  title: t`Файли`,
+                                  description: t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
+                                  content: dataStep,
+                                  complete: files.length > 0,
+                              },
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
@@ -972,17 +1142,17 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                   content: parametersStep,
                                   complete: packagingIssue === null,
                               },
-                          ]),
-                    {
-                        id: "key",
-                        title: t`Ключ і підпис`,
-                        description: t`Ключ зчитується лише у Вашому браузері; пароль не передається на сервер.`,
-                        content: keyStep,
-                        complete: owner !== null,
-                        // The private key never outlives the step it is needed for.
-                        onLeave: () => forget(),
-                    },
-                ]}
+                              {
+                                  id: "key",
+                                  title: t`Ключ і підпис`,
+                                  description: keyDescription,
+                                  content: keyStep,
+                                  complete: owner !== null,
+                                  // The private key never outlives the step it is needed for.
+                                  onLeave: () => forget(),
+                              },
+                          ]
+                }
             />
             {statement && <TaxNumberStatement key={statement.text} text={statement.text} onAnswer={statement.answer} />}
         </div>

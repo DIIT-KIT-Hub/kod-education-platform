@@ -99,7 +99,7 @@ internal sealed class DocumentService(
         var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
         var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
-        return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));
+        return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Деяких підписантів заблоковано або вже немає в кабінеті. Приберіть їх із маршруту."));
     }
 
     /// <summary>

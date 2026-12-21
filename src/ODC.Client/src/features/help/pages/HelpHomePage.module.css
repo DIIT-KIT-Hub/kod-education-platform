@@ -207,6 +207,19 @@
     list-style: none;
     font-size: var(--ds-fs-sm);
 }
+/* On a phone: the topics in a folding panel, a finger's height apart. */
+.folded {
+    justify-self: stretch;
+    min-width: 0;
+}
+.folded .chapterTopics {
+    gap: 0;
+    margin: 0;
+}
+.folded .chapterTopics a {
+    display: inline-block;
+    padding-block: var(--ds-space-2);
+}
 /* A topic about something the reader has no permission for. */
 .locked {
     margin-inline-start: var(--ds-space-1);

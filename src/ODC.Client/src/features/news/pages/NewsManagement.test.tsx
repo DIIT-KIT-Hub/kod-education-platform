@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { makePage } from "@/test/factories";
+import { makeOrganization, makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { makeArticle, makeNewsItem } from "@/features/news/testing/helpers";
@@ -65,9 +65,11 @@ describe("NewsManagePage", () => {
         const draft = screen.getByRole("link", { name: /^Чернетка новини/ }).closest("tr") as HTMLElement;
         expect(within(draft).getByText("Чернетка")).toBeInTheDocument();
         expect(within(draft).getByText(/Університет$/)).toBeInTheDocument();
-        expect(within(draft).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/news/manage/n-2");
+        // The title is the one link of the row.
+        expect(within(draft).getAllByRole("link")).toEqual([screen.getByRole("link", { name: /^Чернетка новини/ })]);
+        expect(screen.getByRole("link", { name: /^Чернетка новини/ })).toHaveAttribute("href", "/news/manage/n-2");
         expect(lastQuery(calls)).toMatchObject({ IncludeDrafts: "true", Page: "1" });
-        expect(screen.getByRole("link", { name: "Нова публікація" })).toHaveAttribute("href", "/news/manage/new");
+        expect(screen.getByRole("link", { name: "Створити новину" })).toHaveAttribute("href", "/news/manage/new");
     });
 
     it("searches the articles from the first page", async () => {
@@ -80,11 +82,26 @@ describe("NewsManagePage", () => {
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "корпус", Page: "1" }));
     });
 
-    it("says when there is nothing yet", async () => {
+    it("says when there is nothing yet and offers to write the first article", async () => {
         mockApi("get", "/api/v1/news", makePage([]));
         renderPage(<NewsManagePage />, { path: "/news/manage" });
 
-        expect(await screen.findByText("Публікацій ще немає")).toBeInTheDocument();
+        expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
+        expect(screen.getAllByRole("link", { name: "Створити новину" })).toHaveLength(2);
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+    });
+
+    it("does not call an empty search an empty list, and leads out of it", async () => {
+        const calls = mockApi("get", "/api/v1/news", ({ query }) => json(makePage(query.get("Search") ? [] : [makeNewsItem()])));
+        const page = renderPage(<NewsManagePage />, { path: "/news/manage", state: { view: "search=немає&sortBy=title" } });
+
+        expect(await screen.findByText("Новин не знайдено")).toBeInTheDocument();
+        expect(screen.queryByText("Новин ще немає")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByRole("link", { name: /^Відкриття нового корпусу/ })).toBeInTheDocument();
+        expect(lastQuery(calls)).toMatchObject({ SortBy: "title" });
+        expect(lastQuery(calls).Search).toBeUndefined();
     });
 
     it("shows the server's message when the list fails", async () => {
@@ -117,22 +134,31 @@ describe("NewsEditorPage", () => {
         return renderPage(<NewsEditorPage />, { path: "/news/manage/:id", url: `/news/manage/${article.id}` });
     }
 
-    it("starts a new article published in the user's first organization", async () => {
+    it("starts a new article in the user's first organization, with one button to publish and one to keep a draft", async () => {
         renderNew();
 
-        expect(await screen.findByRole("heading", { name: "Нова публікація" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Створити новину" })).toBeInTheDocument();
         expect(screen.getByRole("combobox", { name: "Організація" })).toHaveTextContent("Університет");
-        expect(screen.getByRole("checkbox", { name: /Опубліковано/ })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Опублікувати" })).toHaveAttribute("type", "submit");
+        expect(screen.getByRole("button", { name: "Зберегти чернетку" })).toBeInTheDocument();
         expect(screen.getByRole("checkbox", { name: /Дозволити коментарі/ })).toBeChecked();
         expect(screen.getByRole("checkbox", { name: /Закріпити зверху/ })).not.toBeChecked();
         expect(screen.queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
     });
 
-    it("offers the whole cabinet only to cabinet-wide editors", async () => {
+    it("starts a new article in the organization of the page", async () => {
+        const { id, name } = makeOrganization({ name: "Організація сторінки" });
+        mockApi("get", "/api/v1/news/organizations", { organizations: [...organizations, { id, name }], cabinetWide: true });
+        renderPage(<NewsEditorPage />, { path: "/news/manage/new" });
+
+        expect(await screen.findByRole("combobox", { name: "Організація" })).toHaveTextContent("Організація сторінки");
+    });
+
+    it("offers the whole cabinet only to cabinet-wide editors, and never chooses it for them", async () => {
         const page = renderNew(true);
 
         const organization = await screen.findByRole("combobox", { name: "Організація" });
-        expect(organization).toHaveTextContent("Увесь кабінет (усі організації)");
+        expect(organization).toHaveTextContent("Університет");
         await page.user.click(organization);
         const listbox = document.getElementById(organization.getAttribute("aria-controls") ?? "") as HTMLElement;
         expect(
@@ -146,7 +172,7 @@ describe("NewsEditorPage", () => {
         const created = mockApi("post", "/api/v1/news", { id: "never" });
         const page = renderNew();
 
-        await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
+        await page.user.click(await screen.findByRole("button", { name: "Опублікувати" }));
 
         expect(await screen.findByText("Вкажіть заголовок.")).toBeInTheDocument();
         expect(screen.getByText("Вкажіть анонс.")).toBeInTheDocument();
@@ -154,7 +180,7 @@ describe("NewsEditorPage", () => {
         expect(created).toHaveLength(0);
     });
 
-    it("creates the article with every setting and returns to the list", async () => {
+    it("keeps a draft with every setting and returns to the list without a question", async () => {
         const created = mockApi("post", "/api/v1/news", { id: "n-9" });
         const page = renderNew();
 
@@ -163,10 +189,11 @@ describe("NewsEditorPage", () => {
         await page.user.click(screen.getByRole("textbox", { name: "Текст новини" }));
         await page.user.keyboard("Запрошуємо всіх");
         await page.user.click(screen.getByRole("checkbox", { name: /Закріпити зверху/ }));
-        await page.user.click(screen.getByRole("checkbox", { name: /Опубліковано/ }));
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
 
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/news/manage");
+        expect(screen.queryByRole("heading", { name: "Вийти без збереження?" })).not.toBeInTheDocument();
         expect(created[0]?.body).toMatchObject({
             title: "Новий корпус",
             summary: "Відкриття у п'ятницю",
@@ -192,14 +219,15 @@ describe("NewsEditorPage", () => {
         const page = renderExisting(article);
 
         const title = await screen.findByRole("textbox", { name: /Заголовок/ });
-        expect(screen.getByRole("heading", { name: "Редагування публікації" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
         expect(title).toHaveValue(article.title);
         expect(screen.getByRole("combobox", { name: "Організація" })).toHaveTextContent("Лабораторія");
         expect(screen.getByRole("checkbox", { name: /Дозволити коментарі/ })).not.toBeChecked();
         await page.user.clear(title);
         await page.user.type(title, "Оновлений заголовок");
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
+        expect(await screen.findByText("Новину збережено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/news/manage");
         expect(updated[0]?.path).toBe(`/api/v1/news/${article.id}`);
         expect(updated[0]?.body).toMatchObject({
@@ -211,15 +239,62 @@ describe("NewsEditorPage", () => {
         });
     });
 
+    it("takes a published article down", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Зняти з публікації" }));
+
+        expect(await screen.findByText("Новину знято з публікації")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated[0]?.body).toMatchObject({ publish: false });
+    });
+
+    it("publishes a draft", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const page = renderExisting(makeArticle({ canManage: true, publishedAt: null }));
+
+        expect(await screen.findByRole("button", { name: "Зберегти чернетку" })).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Опублікувати" }));
+
+        expect(await screen.findByText("Новину опубліковано")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated[0]?.body).toMatchObject({ publish: true });
+    });
+
+    it("lets an untouched form go", async () => {
+        const page = renderExisting();
+        await screen.findByRole("heading", { name: "Редагування новини" });
+        await page.user.click(screen.getByRole("link", { name: "Керування" }));
+        expect(await navigatedTo()).toBe("/news/manage");
+    });
+
+    it("asks before the text is lost", async () => {
+        const page = renderExisting();
+        const editor = await screen.findByRole("textbox", { name: "Текст новини" });
+        await page.user.click(editor);
+        await page.user.keyboard("Ще одне речення");
+        await waitFor(() => expect(editor).toHaveTextContent("Ще одне речення"));
+        await page.user.click(screen.getByRole("link", { name: "Керування" }));
+        const dialog = (await screen.findByRole("heading", { name: "Вийти без збереження?" })).closest("dialog") as HTMLElement;
+        await page.user.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+        expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("link", { name: "Керування" }));
+        const again = (await screen.findByRole("heading", { name: "Вийти без збереження?" })).closest("dialog") as HTMLElement;
+        await page.user.click(within(again).getByRole("button", { name: "Вийти без збереження" }));
+        expect(await navigatedTo()).toBe("/news/manage");
+    });
+
     it("deletes an article after confirmation", async () => {
         const removed = mockApi("delete", "/api/v1/news/{id}");
         const page = renderExisting();
 
         await page.user.click(await screen.findByRole("button", { name: "Видалити" }));
-        const dialog = (await screen.findByRole("heading", { name: "Видалити публікацію остаточно?" })).closest("dialog") as HTMLElement;
+        const dialog = (await screen.findByRole("heading", { name: "Видалити новину?" })).closest("dialog") as HTMLElement;
         await page.user.click(within(dialog).getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
-        expect(await screen.findByText("Публікацію видалено")).toBeInTheDocument();
+        expect(await screen.findByText("Новину видалено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/news/manage");
         expect(removed).toHaveLength(1);
     });
@@ -228,10 +303,10 @@ describe("NewsEditorPage", () => {
         mockApi("put", "/api/v1/news/{id}", () => problem(403, "forbidden", "Ви не керуєте новинами цієї організації."));
         const page = renderExisting();
 
-        await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
+        await page.user.click(await screen.findByRole("button", { name: "Зберегти зміни" }));
 
         expect(await screen.findByText("Ви не керуєте новинами цієї організації.")).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Редагування публікації" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
     });
 
     /**
@@ -268,15 +343,70 @@ describe("NewsEditorPage", () => {
         await page.user.keyboard("Запрошуємо");
         fireEvent.change(coverInput(), { target: { files: [picture("cover.png")] } });
         expect(await screen.findByText("cover.png")).toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Опублікувати" }));
 
+        expect(await screen.findByText("Новину опубліковано")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/news/manage");
         expect(created).toHaveLength(1);
+        expect(created[0]?.body).toMatchObject({ publish: true });
         expect(cover).toHaveLength(1);
         expect(cover[0]?.path).toBe("/api/v1/news/n-9/cover");
         expect((cover[0]?.body as FormData).get("file")).toBeInstanceOf(File);
         expect(((cover[0]?.body as FormData).get("file") as File).name).toBe("cover.png");
         expect(cover[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("changes the article it has already created when the cover was refused", async () => {
+        const created = mockApi("post", "/api/v1/news", { id: "n-9" });
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        let refused = true;
+        const cover = mockApi("put", "/api/v1/news/{id}/cover", () =>
+            refused ? problem(400, "image_too_complex", "Зображення не вдалося обробити.") : new Response(null, { status: 204 }),
+        );
+        const page = renderNew();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Заголовок/ }), "Новий корпус");
+        await page.user.type(screen.getByRole("textbox", { name: /Анонс/ }), "Відкриття");
+        await page.user.click(screen.getByRole("textbox", { name: "Текст новини" }));
+        await page.user.keyboard("Запрошуємо");
+        fireEvent.change(coverInput(), { target: { files: [picture("bad.png")] } });
+        await page.user.click(screen.getByRole("button", { name: "Опублікувати" }));
+
+        expect(await screen.findByText("Новину збережено без обкладинки. Зображення не вдалося обробити.")).toBeInTheDocument();
+        expect(screen.queryByText("Новину опубліковано")).not.toBeInTheDocument();
+        // The article is public now, and the form says so.
+        expect(await screen.findByRole("button", { name: "Зняти з публікації" })).toBeInTheDocument();
+
+        refused = false;
+        fireEvent.change(coverInput(), { target: { files: [picture("good.png")] } });
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        expect(await screen.findByText("Новину збережено")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(created).toHaveLength(1);
+        expect(updated.map(({ path }) => path)).toEqual(["/api/v1/news/n-9"]);
+        expect(((cover.at(-1)?.body as FormData).get("file") as File).name).toBe("good.png");
+    });
+
+    it("shows a chosen cover and takes it back", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const cover = mockApi("put", "/api/v1/news/{id}/cover");
+        const page = renderExisting(makeArticle({ canManage: true, coverImageUrl: "/media/cover-1" }));
+
+        await screen.findByRole("heading", { name: "Редагування новини" });
+        fireEvent.change(coverInput(), { target: { files: [picture("new.png")] } });
+        expect(await screen.findByText("new.png")).toBeInTheDocument();
+        expect(document.querySelector('img[src^="blob:"]')).not.toBeNull();
+        expect(document.querySelector('img[src="/media/cover-1"]')).toBeNull();
+
+        await page.user.click(screen.getByRole("button", { name: "Прибрати" }));
+        expect(document.querySelector('img[src^="blob:"]')).toBeNull();
+        expect(document.querySelector('img[src="/media/cover-1"]')).not.toBeNull();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated).toHaveLength(1);
+        expect(cover).toHaveLength(0);
     });
 
     it("uploads the cover of an existing article after it is saved", async () => {
@@ -285,9 +415,9 @@ describe("NewsEditorPage", () => {
         const article = makeArticle({ canManage: true });
         const page = renderExisting(article);
 
-        await screen.findByRole("heading", { name: "Редагування публікації" });
+        await screen.findByRole("heading", { name: "Редагування новини" });
         fireEvent.change(coverInput(), { target: { files: [picture("new.png")] } });
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await navigatedTo()).toBe("/news/manage");
         expect(updated).toHaveLength(1);
@@ -300,12 +430,12 @@ describe("NewsEditorPage", () => {
         const cover = mockApi("put", "/api/v1/news/{id}/cover");
         const page = renderExisting();
 
-        await screen.findByRole("heading", { name: "Редагування публікації" });
+        await screen.findByRole("heading", { name: "Редагування новини" });
         fireEvent.change(coverInput(), { target: { files: [picture("huge.png", 16 * 1024 * 1024)] } });
 
         expect(await screen.findByText("Зображення не може бути більшим за 15 МБ.")).toBeInTheDocument();
         expect(screen.queryByText("huge.png")).not.toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
         expect(await navigatedTo()).toBe("/news/manage");
         expect(updated).toHaveLength(1);
         expect(cover).toHaveLength(0);
@@ -323,10 +453,10 @@ describe("NewsEditorPage", () => {
         const updated = mockApi("put", "/api/v1/news/{id}");
         const page = renderExisting();
 
-        await screen.findByRole("heading", { name: "Редагування публікації" });
+        await screen.findByRole("heading", { name: "Редагування новини" });
         fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [picture("text.png")] } });
         expect(await screen.findByText(/Завантаження фото… \(1\)/)).toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await screen.findByText("Дочекайтеся, поки завантажаться фото.")).toBeInTheDocument();
         expect(updated).toHaveLength(0);
@@ -334,15 +464,19 @@ describe("NewsEditorPage", () => {
         await waitFor(() => expect(screen.queryByText(/Завантаження фото…/)).not.toBeInTheDocument());
     });
 
-    it("shows the current cover and removes it on request", async () => {
+    it("shows the current cover and removes it on request, which can be taken back before the save", async () => {
         const updated = mockApi("put", "/api/v1/news/{id}");
         const page = renderExisting(makeArticle({ canManage: true, coverImageUrl: "/media/cover-1" }));
 
-        await screen.findByRole("heading", { name: "Редагування публікації" });
+        await screen.findByRole("heading", { name: "Редагування новини" });
         expect(document.querySelector('img[src="/media/cover-1"]')).not.toBeNull();
-        await page.user.click(screen.getByRole("checkbox", { name: "Прибрати обкладинку" }));
+        const removal = screen.getByRole("checkbox", { name: "Прибрати обкладинку" });
+        await page.user.click(removal);
         expect(document.querySelector('img[src="/media/cover-1"]')).toBeNull();
-        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await page.user.click(removal);
+        expect(document.querySelector('img[src="/media/cover-1"]')).not.toBeNull();
+        await page.user.click(removal);
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await navigatedTo()).toBe("/news/manage");
         expect(updated[0]?.body).toMatchObject({ removeCover: true });
@@ -353,10 +487,10 @@ describe("NewsEditorPage", () => {
         const page = renderExisting();
 
         await page.user.click(await screen.findByRole("button", { name: "Видалити" }));
-        const dialog = (await screen.findByRole("heading", { name: "Видалити публікацію остаточно?" })).closest("dialog") as HTMLElement;
+        const dialog = (await screen.findByRole("heading", { name: "Видалити новину?" })).closest("dialog") as HTMLElement;
         await page.user.click(within(dialog).getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
 
         expect(await screen.findByText("Видаляти цю новину заборонено.")).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Редагування публікації" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
     });
 });

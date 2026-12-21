@@ -39,7 +39,7 @@ describe("ActivationPage", () => {
 
         await page.user.type(screen.getByRole("textbox", { name: "Електронна пошта" }), "не пошта");
         await page.user.click(screen.getByRole("button", { name: "Надіслати код" }));
-        expect(await screen.findByText("Некоректна адреса електронної пошти.")).toBeInTheDocument();
+        expect(await screen.findByText("Вкажіть повну адресу, наприклад name@example.com.")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Увійдіть із паролем" })).toHaveAttribute("href", "/account/login");
     });
 
@@ -62,18 +62,26 @@ describe("ActivationPage", () => {
 
         await waitFor(() => expect(calls).toHaveLength(2));
         expect(calls[1]?.body).toEqual({ email: "ivan@example.com" });
-        expect(await screen.findByText("Новий код надіслано.")).toBeInTheDocument();
+        expect(await screen.findByText("Новий код надіслано")).toBeInTheDocument();
     });
 
     it("reports a wrong code and lets the user try again", async () => {
         const page = renderFresh();
         await startWith(page);
-        mockApi("post", "/api/v1/auth/activation/code", () => problem(400, "activation_invalid", "Невірний код."));
+        const checked = mockApi("post", "/api/v1/auth/activation/code", () => problem(400, "activation_invalid", "Невірний код."));
 
-        await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "111111");
+        const field = screen.getByRole("textbox", { name: "Код із листа" });
+        await page.user.type(field, "111111");
 
         expect(await screen.findByText("Невірний код.")).toBeInTheDocument();
-        expect(screen.getByRole("textbox", { name: "Код із листа" })).toHaveValue("");
+        await waitFor(() => expect(field).toHaveFocus());
+        expect(field).toHaveValue("");
+        expect(checked).toHaveLength(1);
+
+        // The next digits go straight into the field.
+        await page.user.keyboard("222222");
+        await waitFor(() => expect(checked).toHaveLength(2));
+        expect(checked[1]?.body).toEqual({ code: "222222" });
     });
 
     it("says an expired code no longer works and offers only a new one", async () => {
@@ -105,7 +113,7 @@ describe("ActivationPage", () => {
         await startWith(page);
         const cancelled = mockApi("delete", "/api/v1/auth/activation");
 
-        await page.user.click(screen.getByRole("button", { name: "Змінити пошту" }));
+        await page.user.click(screen.getByRole("button", { name: "Вказати іншу пошту" }));
 
         expect(await screen.findByRole("button", { name: "Надіслати код" })).toBeInTheDocument();
         expect(cancelled).toHaveLength(1);
@@ -143,6 +151,7 @@ describe("ActivationPage", () => {
 
         expect(await screen.findByText("Невірний код.")).toBeInTheDocument();
         await waitFor(() => expect(field).toHaveValue(""));
+        await waitFor(() => expect(field).toHaveFocus());
         await page.user.click(screen.getByRole("button", { name: "У листі код із 6 цифр" }));
         expect(await screen.findByRole("textbox", { name: "Код із листа" })).toBeInTheDocument();
     });
@@ -207,7 +216,7 @@ describe("ActivationPage", () => {
         await page.user.type(await screen.findByLabelText("Код підтвердження"), "123456");
 
         // The toast first: it comes before the navigation and leaves after 4.5 s, which a loaded run can exceed.
-        expect(await screen.findByText("Обліковий запис активовано. Ласкаво просимо до КОД!")).toBeInTheDocument();
+        expect(await screen.findByText("Обліковий запис активовано")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/");
     });
 

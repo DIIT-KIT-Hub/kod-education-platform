@@ -24,7 +24,7 @@ export function Content() {
                 </li>
                 <li>
                     The private key of your electronic signature and its password are separate from your ODC account; they are never sent to
-                    the server (see the “<Ref to="signing">Signing and verifying files</Ref>” chapter).
+                    the server (see the “<Ref to="signing">Sign and verify files</Ref>” chapter).
                 </li>
             </ul>
         </>

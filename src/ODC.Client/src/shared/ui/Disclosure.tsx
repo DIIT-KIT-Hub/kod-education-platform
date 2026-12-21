@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import styles from "./Disclosure.module.css";
 import { Icon } from "./Icon";
 
@@ -15,6 +15,8 @@ export interface DisclosureProps {
     readonly icon?: LucideIcon;
     /** A number beside the knob (how many items are inside). */
     readonly count?: number;
+    /** Unfolds the panel when it becomes true (something inside needs attention); the person may fold it again. */
+    readonly open?: boolean;
     /** What unfolds. */
     readonly children: ReactNode;
 }
@@ -26,9 +28,17 @@ export interface DisclosureProps {
  * @param props The props.
  * @returns The panel.
  */
-export function Disclosure({ title, hint, icon, count, children }: DisclosureProps) {
+export function Disclosure({ title, hint, icon, count, open = false, children }: DisclosureProps) {
+    const panel = useRef<HTMLDetailsElement>(null);
+
+    useEffect(() => {
+        if (open && panel.current) {
+            panel.current.open = true;
+        }
+    }, [open]);
+
     return (
-        <details className={styles.disclosure}>
+        <details ref={panel} className={styles.disclosure}>
             <summary className={styles.summary}>
                 {icon && (
                     <span className={styles.tile}>

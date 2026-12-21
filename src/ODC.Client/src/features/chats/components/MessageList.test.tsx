@@ -27,6 +27,8 @@ vi.mock("@tanstack/react-virtual", async (importOriginal) => {
 
 /** The height of every row and of the window the list scrolls in (happy-dom lays nothing out). */
 const rowHeight = 50;
+/** What the opened actions of a message add to the height of its row on a touch screen. */
+const actionsHeight = 46;
 /** The height of the scrolling window. */
 const windowHeight = 400;
 /** The gap the styles put between rows. */
@@ -44,13 +46,17 @@ function isLog(element: Element): boolean {
 }
 
 /**
- * The height a child of the list takes in the stand-in layout: a row is as tall as the others, the empty space the list
- * leaves for rows it does not draw is as tall as its style says.
+ * The height a child of the list takes in the stand-in layout: a row is as tall as the others, one with its actions open
+ * taller by them, the empty space the list leaves for rows it does not draw is as tall as its style says.
  * @param element The child.
  * @returns The height in pixels.
  */
 function heightOf(element: Element): number {
-    return element instanceof HTMLElement && element.style.height ? parseFloat(element.style.height) : rowHeight;
+    if (element instanceof HTMLElement && element.style.height) {
+        return parseFloat(element.style.height);
+    }
+
+    return element.hasAttribute("data-active") ? rowHeight + actionsHeight : rowHeight;
 }
 
 /**
@@ -58,8 +64,10 @@ function heightOf(element: Element): number {
  * virtualizer measures rows that come into view during a scroll only through it. Only the tests that compare where
  * rows are drawn with where the virtualizer placed them need it; it makes every scroll measure again, which slows
  * the scrolling tests down beyond their time under the full parallel run.
+ * @returns Reports the sizes of the observed rows still in the page again, as a browser does when they change.
  */
-function measureOnObserve(): void {
+function measureOnObserve(): () => void {
+    const reports = new Map<Element, () => void>();
     vi.stubGlobal(
         "ResizeObserver",
         class {
@@ -74,10 +82,15 @@ function measureOnObserve(): void {
              * @param target The element.
              */
             observe(target: Element): void {
-                const blockSize = isLog(target) ? windowHeight : target.tagName === "LI" ? heightOf(target) : 0;
-                queueMicrotask(() =>
-                    this.callback([{ target, borderBoxSize: [{ blockSize, inlineSize: 600 }] } as unknown as ResizeObserverEntry], this),
-                );
+                const report = () => {
+                    const blockSize = isLog(target) ? windowHeight : target.tagName === "LI" ? heightOf(target) : 0;
+                    this.callback([{ target, borderBoxSize: [{ blockSize, inlineSize: 600 }] } as unknown as ResizeObserverEntry], this);
+                };
+                if (target.tagName === "LI") {
+                    reports.set(target, report);
+                }
+
+                queueMicrotask(report);
             }
 
             /** Stops observing an element. */
@@ -87,6 +100,14 @@ function measureOnObserve(): void {
             disconnect(): void {}
         },
     );
+
+    return () => {
+        for (const [target, report] of reports) {
+            if (target.isConnected) {
+                report();
+            }
+        }
+    };
 }
 
 beforeEach(() => {
@@ -510,6 +531,50 @@ describe("MessageList of a long conversation", () => {
             }
         });
         expect(log.querySelector("ol > li:not([data-index])")).toBeNull();
+    });
+
+    it("opens the actions of one message at a time and places the rows after it anew", async () => {
+        const reportSizes = measureOnObserve();
+        renderList(messagesFrom(1, 80));
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        /**
+         * The row of a message.
+         * @param number The number of the message.
+         * @returns The list item.
+         */
+        function rowOf(number: number): HTMLElement {
+            return screen.getByText(`Повідомлення ${number}`).closest("li") as HTMLElement;
+        }
+
+        /**
+         * Expects a message to be the only one with its actions open, its row to have grown by them and every row to be
+         * drawn where the virtualizer placed it.
+         * @param number The number of the message.
+         */
+        async function expectOpen(number: number): Promise<void> {
+            expect([...log.querySelectorAll("li[data-active]")]).toEqual([rowOf(number)]);
+            act(reportSizes);
+            await waitFor(() => {
+                const placed = placedAt();
+                const index = Number(rowOf(number).getAttribute("data-index"));
+                expect((placed.get(index + 1) ?? 0) - (placed.get(index) ?? 0)).toBeCloseTo(rowHeight + actionsHeight + gap, 3);
+                const drawn = drawnAt(log);
+                for (const [row, start] of placed) {
+                    expect(drawn.get(row), `row ${row}`).toBeCloseTo(start, 3);
+                }
+            });
+            // The user was at the end and still is.
+            await waitFor(() => expect(log.scrollTop).toBeGreaterThanOrEqual(log.scrollHeight - windowHeight));
+        }
+
+        fireEvent.click(within(rowOf(77)).getByRole("button", { name: "Дії з повідомленням" }));
+        await expectOpen(77);
+
+        // A tap on another message closes the first one.
+        fireEvent.click(screen.getByText("Повідомлення 79"));
+        await expectOpen(79);
     });
 
     it("announces each message that arrives once, and nothing when it opens or the user scrolls", async () => {

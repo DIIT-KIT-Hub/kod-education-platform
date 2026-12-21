@@ -17,9 +17,10 @@ export function Content() {
                 <li>Cards of nested units with their type and number of employees.</li>
                 <li>
                     The <strong>Employees</strong> block: search by last and first name, columns “Employee”, “Position”, “Email” (click to
-                    write an email), “Phone”. Managers are listed first — holders of roles marked as “Managerial position” (with the{" "}
+                    write an email), “Phone”. If you have chats, the <Ui>Message</Ui> button opens the one-to-one chat with the employee.
+                    Managers are listed first — holders of roles marked as “Leadership position” (with the{" "}
                     <Badge tone="inverse">Head</Badge> badge next to the name), then everyone else by last name. A secondary position is
-                    marked “(secondary)”.
+                    marked “(secondary position)”.
                 </li>
                 <li>
                     With the “Manage structure” permission, the pages of units in your organizations have <Ui>Add unit</Ui> (a new unit

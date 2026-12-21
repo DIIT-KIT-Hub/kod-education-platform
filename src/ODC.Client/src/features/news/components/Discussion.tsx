@@ -27,6 +27,12 @@ const visibleReplies = 5;
 /** The deepest level drawn in place; deeper branches open on their own ("continue this thread"). */
 const maxVisibleDepth = 6;
 
+/** The same on a phone, where every level takes a step of the narrow screen from the text. */
+const maxVisibleDepthOnPhone = 2;
+
+/** The start of the anchor of a comment (`#comment-{id}`), which the links of notifications carry. */
+const commentAnchor = "#comment-";
+
 /** The longest comment (matches NewsComment.BodyMaxLength). */
 const bodyMaxLength = 2000;
 
@@ -40,6 +46,8 @@ interface DiscussionActions {
     readonly discussion: NewsDiscussionDto;
     readonly replyTo: string | null;
     readonly editing: string | null;
+    /** The deepest level drawn in place on this screen. */
+    readonly maxDepth: number;
     readonly setReplyTo: (id: string | null) => void;
     readonly setEditing: (id: string | null) => void;
     readonly react: (commentId: string | null, kind: ReactionKind) => Promise<void>;
@@ -67,7 +75,11 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const discussion = useQuery(discussionQuery(articleId, page, sort));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [editing, setEditing] = useState<string | null>(null);
-    const [focused, setFocused] = useState<NewsCommentDto | null>(null);
+    // Measured once: turning the phone does not regroup the branches the reader is in.
+    const [maxDepth] = useState(() => (window.matchMedia("(max-width: 767.98px)").matches ? maxVisibleDepthOnPhone : maxVisibleDepth));
+    // The branch the reader opened on its own (null: all the comments). It holds for the address it was chosen at, so a
+    // link to another comment decides again.
+    const [chosen, setChosen] = useState<{ readonly hash: string; readonly id: string | null } | null>(null);
     const section = useRef<HTMLElement>(null);
     const thread = useRef<HTMLOListElement>(null);
     // After the reader's own comment: show the end of the thread where it is (the start, with the newest first).
@@ -79,7 +91,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
 
     // A link to a comment (a reply notification) scrolls to it once the discussion is there; :target marks it.
     useEffect(() => {
-        if (loaded && hash.startsWith("#comment-")) {
+        if (loaded && hash.startsWith(commentAnchor)) {
             document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
         }
     }, [loaded, hash]);
@@ -123,6 +135,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         discussion: data,
         replyTo,
         editing,
+        maxDepth,
         setReplyTo: (id) => {
             setEditing(null);
             setReplyTo(id);
@@ -164,18 +177,21 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         remove: async (commentId) => {
             if (await confirm({ title: t`Видалити коментар?`, confirmText: t`Видалити`, danger: true })) {
                 if (await run(() => newsApi.deleteComment(articleId, commentId))) {
-                    toast(t`Коментар видалено.`);
+                    toast(t`Коментар видалено`);
                 }
             }
         },
         focus: (comment) => {
-            setFocused(comment);
+            setChosen({ hash, id: comment.id });
             section.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         },
     };
 
-    // The focused branch follows the reloads (its replies may change), or closes when it is gone.
-    const branch = focused ? findComment(data.comments, focused.id) : null;
+    // The branch shown on its own: the reader's choice, else the one that holds the comment of the link when the list
+    // would fold it away. It follows the reloads (its replies may change), and closes when it is gone.
+    const linked = hash.startsWith(commentAnchor) ? hash.slice(commentAnchor.length) : null;
+    const branchId = chosen?.hash === hash ? chosen.id : linked && foldedBranchOf(data.comments, linked, maxDepth);
+    const branch = branchId ? (findPath(data.comments, branchId).at(-1) ?? null) : null;
     const commentCount = data.commentCount;
 
     return (
@@ -213,7 +229,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
 
             {branch ? (
                 <>
-                    <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => setFocused(null)}>
+                    <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => setChosen({ hash, id: null })}>
                         {t`До всіх коментарів`}
                     </Button>
                     <ol className={styles.thread}>
@@ -223,7 +239,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             ) : (
                 <>
                     {data.comments.length === 0 && data.canComment && (
-                        <p className={[layout.muted, layout.textSm].join(" ")}>{t`Коментарів ще немає. Будьте першими!`}</p>
+                        <p className={[layout.muted, layout.textSm].join(" ")}>{t`Коментарів ще немає. Напишіть перший.`}</p>
                     )}
                     <ol ref={thread} className={styles.thread}>
                         {data.comments.map((comment) => (
@@ -258,24 +274,46 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
 }
 
 /**
- * Finds a comment anywhere in the threads.
+ * Finds a comment anywhere in the threads with the comments it stands under.
  * @param comments The threads.
  * @param id The comment.
- * @returns The comment, or null.
+ * @returns The comments from the start of the thread down to the comment itself; empty when it is not there.
  */
-function findComment(comments: readonly NewsCommentDto[], id: string): NewsCommentDto | null {
+function findPath(comments: readonly NewsCommentDto[], id: string): readonly NewsCommentDto[] {
     for (const comment of comments) {
         if (comment.id === id) {
-            return comment;
+            return [comment];
         }
 
-        const found = findComment(comment.replies, id);
-        if (found) {
-            return found;
+        const below = findPath(comment.replies, id);
+        if (below.length > 0) {
+            return [comment, ...below];
         }
     }
 
-    return null;
+    return [];
+}
+
+/**
+ * The branch to open on its own so that a comment shows: the list folds away what is too deep or beyond the first
+ * replies.
+ * @param comments The threads.
+ * @param id The comment.
+ * @param maxDepth The deepest level drawn in place.
+ * @returns The comment to open the branch of, or null when the list shows the comment anyway.
+ */
+function foldedBranchOf(comments: readonly NewsCommentDto[], id: string, maxDepth: number): string | null {
+    const path = findPath(comments, id);
+    const parent = path.at(-2);
+    // Whether the branch of the comment above (null: the start of a thread) shows the comment without "more replies".
+    const inSight = (comment: NewsCommentDto, above: NewsCommentDto | undefined) =>
+        !above || above.replies.indexOf(comment) < visibleReplies;
+    if (!parent || (path.length - 1 <= maxDepth && path.every((comment, index) => inSight(comment, path[index - 1])))) {
+        return null;
+    }
+
+    const comment = path.at(-1);
+    return comment && inSight(comment, parent) ? parent.id : id;
 }
 
 /**
@@ -304,7 +342,7 @@ function CommentNode({ comment, actions, depthOffset }: CommentNodeProps) {
     const parentName = comment.replyTo?.fullName ?? "";
     const hidden = comment.replies.length - visibleReplies;
     const replies = showAll ? comment.replies : comment.replies.slice(0, visibleReplies);
-    const tooDeep = depth >= maxVisibleDepth && comment.replies.length > 0;
+    const tooDeep = depth >= actions.maxDepth && comment.replies.length > 0;
     const canAnswer = actions.discussion.canComment && !comment.isDeleted;
 
     if (collapsed) {
@@ -362,7 +400,7 @@ function CommentNode({ comment, actions, depthOffset }: CommentNodeProps) {
                     {comment.replyTo && (
                         <span className={styles.replyTo}>
                             <CornerDownRight aria-hidden="true" />
-                            {t`у відповідь ${parentName}`}
+                            {t`відповідь на коментар: ${parentName}`}
                         </span>
                     )}
 
@@ -411,7 +449,7 @@ function CommentNode({ comment, actions, depthOffset }: CommentNodeProps) {
                     {actions.replyTo === comment.id && (
                         <CommentForm
                             label={t`Відповідь на коментар`}
-                            placeholder={t`Ваша відповідь для ${authorName}…`}
+                            placeholder={t`Ваша відповідь…`}
                             submitText={t`Відповісти`}
                             autoFocus
                             onSubmit={(body) => actions.comment(comment.id, body)}

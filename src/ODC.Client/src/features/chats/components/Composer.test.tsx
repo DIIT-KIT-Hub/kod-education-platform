@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { draftOf, forgetDrafts } from "@/shared/lib/messageDrafts";
 import { sendLive } from "@/shared/realtime/fakeLive";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -33,6 +35,45 @@ function editor(): HTMLElement {
 function fileInput(): HTMLInputElement {
     return document.querySelector('input[type="file"]') as HTMLInputElement;
 }
+
+/** Another chat of the user. */
+const otherChatId = "20000000-0000-7000-8000-000000000099";
+
+/**
+ * Two chats with one composer at a time, as the conversation page shows them.
+ * @returns The composer of the open chat and the button that opens the other one.
+ */
+function TwoChats() {
+    const [open, setOpen] = useState(chatId);
+    return (
+        <>
+            <button type="button" onClick={() => setOpen((current) => (current === chatId ? otherChatId : chatId))}>
+                Інший чат
+            </button>
+            <Composer key={open} chatId={open} />
+        </>
+    );
+}
+
+/**
+ * Makes the page believe it runs on a touch screen without a mouse.
+ */
+function onTouchScreen(): void {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+        (query: string) =>
+            ({
+                matches: query === "(hover: none) and (pointer: coarse)",
+                media: query,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }) as unknown as MediaQueryList,
+    );
+}
+
+afterEach(() => {
+    forgetDrafts();
+    vi.restoreAllMocks();
+});
 
 describe("Composer", () => {
     it("is empty at first and cannot send nothing", () => {
@@ -88,7 +129,7 @@ describe("Composer", () => {
         const page = renderComposer();
 
         fireEvent.change(fileInput(), { target: { files: [makeFile("акт.pdf")] } });
-        await page.user.click(await screen.findByRole("button", { name: "Прибрати акт.pdf" }));
+        await page.user.click(await screen.findByRole("button", { name: "Прибрати: акт.pdf" }));
 
         expect(screen.queryByText("акт.pdf")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Надіслати" })).toBeDisabled();
@@ -101,7 +142,7 @@ describe("Composer", () => {
         expect(await screen.findByText("Файли такого типу не можна надсилати в чат: run.exe")).toBeInTheDocument();
 
         fireEvent.change(fileInput(), { target: { files: [makeFile("big.pdf", 26 * 1024 * 1024)] } });
-        expect(await screen.findByText("Файл більший за 25 МБ: big.pdf")).toBeInTheDocument();
+        expect(await screen.findByText("Файл «big.pdf» більший за 25 МБ.")).toBeInTheDocument();
 
         fireEvent.change(fileInput(), { target: { files: Array.from({ length: 11 }, (_, index) => makeFile(`f${index}.pdf`)) } });
         expect(await screen.findByText("До повідомлення можна додати не більше 10 файлів.")).toBeInTheDocument();
@@ -149,6 +190,64 @@ describe("Composer", () => {
 
         await page.user.click(screen.getByRole("button", { name: "Сховати форматування" }));
         expect(screen.queryByRole("toolbar", { name: "Форматування" })).not.toBeInTheDocument();
+    });
+
+    it("starts a new line with Enter on a touch screen, where only the button sends", async () => {
+        onTouchScreen();
+        const calls = mockApi("post", "/api/v1/chats/{id}/messages", makeMessage(1));
+        const page = renderComposer();
+
+        await page.user.click(editor());
+        await page.user.keyboard("Перший{Enter}Другий");
+        expect(calls).toHaveLength(0);
+        await page.user.click(screen.getByRole("button", { name: "Надіслати" }));
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect((calls[0]?.body as FormData).get("body")).toMatch(/<p>Перший<\/p><p>Другий<\/p>$/);
+
+        // The hint speaks of keys a screen keyboard does not have.
+        await page.user.click(screen.getByRole("button", { name: "Форматування" }));
+        expect(screen.queryByText("Ctrl+Enter — надіслати, Enter — новий рядок")).not.toBeInTheDocument();
+    });
+
+    it("keeps an unsent text while another chat is open", async () => {
+        const page = renderPage(<TwoChats />, { path: "/chats/:chatId", url: `/chats/${chatId}`, user: me });
+        await page.user.click(editor());
+        await page.user.keyboard("Недописане");
+
+        await page.user.click(screen.getByRole("button", { name: "Інший чат" }));
+        expect(editor()).toHaveTextContent("");
+        expect(screen.getByRole("button", { name: "Надіслати" })).toBeDisabled();
+
+        await page.user.click(screen.getByRole("button", { name: "Інший чат" }));
+        expect(editor()).toHaveTextContent("Недописане");
+        expect(screen.getByRole("button", { name: "Надіслати" })).toBeEnabled();
+    });
+
+    it("leaves no draft of a message that was sent", async () => {
+        const calls = mockApi("post", "/api/v1/chats/{id}/messages", makeMessage(1));
+        const page = renderComposer();
+        await page.user.click(editor());
+        await page.user.keyboard("Готово");
+        expect(draftOf(me.id, chatId)).toContain("Готово");
+
+        await page.user.click(screen.getByRole("button", { name: "Надіслати" }));
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(draftOf(me.id, chatId)).toBe("");
+    });
+
+    it("does not mix an edited message with the draft of the chat", async () => {
+        const page = renderPage(<Composer chatId={chatId} editing={{ html: "<p>Старий</p>", save: vi.fn(), cancel: vi.fn() }} />, {
+            path: "/chats/:chatId",
+            url: `/chats/${chatId}`,
+            user: me,
+        });
+
+        await page.user.click(editor());
+        await page.user.keyboard(" і новий");
+
+        expect(draftOf(me.id, chatId)).toBe("");
     });
 
     it("formats the text with the bar", async () => {

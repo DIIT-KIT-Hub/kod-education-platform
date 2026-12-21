@@ -47,7 +47,7 @@ export function Content() {
                         <td>In any unit.</td>
                     </tr>
                     <tr>
-                        <td>Personal details, email, blocking, password, 2FA, sessions, individual permissions</td>
+                        <td>Personal data, email, blocking, password, 2FA, sessions, individual permissions</td>
                         <td>Only for accounts whose positions are all in their organizations.</td>
                         <td>
                             For all accounts (subject to the “<Ref to="admin-hierarchy">authority limits</Ref>”).
@@ -62,7 +62,7 @@ export function Content() {
                         <td>Without these restrictions.</td>
                     </tr>
                     <tr>
-                        <td>Structure</td>
+                        <td>Organizations and units</td>
                         <td>Creates, edits and moves units and subsidiary organizations within their own organizations.</td>
                         <td>
                             Also creates and moves top-level organizations, turns an organization into a regular unit and maintains the unit
@@ -80,10 +80,10 @@ export function Content() {
             <p>
                 If a person holds positions both in your organization and in another one, you see them in the list, and their card is marked
                 “Account in several organizations”. You change only their positions in your organizations; positions in other organizations
-                are shown but cannot be edited (“This position is changed by the organization's administrator.”), and if the primary
-                position is there, it stays primary. The personal details, email, status and security of such an account are changed by an
-                administrator who manages all of its organizations, or by an administrator of all organizations. Otherwise you will see:
-                “The user also holds positions in organizations you don't manage…”
+                are shown but cannot be edited (“An administrator of the organization changes this position.”), and if the primary position
+                is there, it stays primary. The personal data, email, status, password and authenticator of such an account are changed only
+                by the administrator of all organizations. If you try, you will see: “The user also holds positions in organizations you
+                don't manage…”
             </p>
             <p>
                 An account without any position belongs to no organization, so only an administrator of all organizations can see it. An
@@ -94,11 +94,7 @@ export function Content() {
                 Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
                 organization; the logs of other organizations and of the platform are read only by the administrator of all organizations.
             </p>
-            <p>
-                The account of a person who also works in another organization is changed as a whole (e-mail, name, blocking, password,
-                authenticator) only by the administrator of all organizations; an organization's administrator changes only that person's
-                positions in their own. Cabinet-wide permissions (such as handling requests) are granted only by those who manage roles.
-            </p>
+            <p>Cabinet-wide permissions (such as “Handling requests”) are granted only by those who manage roles.</p>
         </>
     );
 }

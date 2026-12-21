@@ -2,12 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Info, Network, Save } from "lucide-react";
+import { useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitDetailsDto, UnitOptionDto, UnitTypeItemDto } from "@/shared/api/schema";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -23,6 +25,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, unitOptionsQuery, unitQuery, unitTypesQuery } from "@/features/admin/api/adminApi";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
 
 /**
@@ -32,6 +35,7 @@ import styles from "./admin.module.css";
 export function UnitEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
+    const hub = useAdminCrumbs();
     const existing = useQuery({ ...unitQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
     const options = useQuery(unitOptionsQuery);
     const types = useQuery(unitTypesQuery);
@@ -45,13 +49,7 @@ export function UnitEditorPage() {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
-                <PageHeader
-                    title={t`Підрозділ`}
-                    breadcrumbs={[
-                        { text: t`Адміністрування`, to: "/admin" },
-                        { text: t`Структура`, to: "/admin/units" },
-                    ]}
-                />
+                <PageHeader title={t`Підрозділ`} breadcrumbs={[...hub, { text: t`Організації та підрозділи`, to: "/admin/units" }]} />
                 {isRefusal(existing.error) && (
                     <Card>
                         <EmptyState
@@ -91,6 +89,8 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [params] = useViewParams();
+    const hub = useAdminCrumbs();
+    const leaving = useRef(false);
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const top = existing === null && params.get("top") === "true";
     const canBeTopLevel = cabinetWide || existing?.parentId === null;
@@ -140,6 +140,8 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             isActive: existing?.isActive ?? true,
         },
     });
+    const { isDirty } = formState;
+    useUnsavedChanges(() => !leaving.current && isDirty);
 
     /**
      * Saves the unit.
@@ -162,6 +164,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 await adminApi.createUnit(command);
             }
 
+            leaving.current = true;
             if (!existing && command.parentId === null) {
                 // A new organization is created in the background: its page follows the progress.
                 await queryClient.invalidateQueries({ queryKey: adminKeys.all });
@@ -193,9 +196,9 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             <PageHeader
                 title={existing ? existing.name : top ? t`Нова організація` : t`Новий підрозділ`}
                 breadcrumbs={[
-                    { text: t`Адміністрування`, to: "/admin" },
-                    { text: t`Структура`, to: "/admin/units" },
-                    { text: existing ? t`Редагування` : t`Новий підрозділ` },
+                    ...hub,
+                    { text: t`Організації та підрозділи`, to: "/admin/units" },
+                    { text: existing ? t`Редагування` : top ? t`Нова організація` : t`Новий підрозділ` },
                 ]}
                 actions={
                     existing && (
@@ -206,7 +209,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 }
             />
 
-            <form className={layout.split} noValidate onSubmit={handleSubmit(save)}>
+            <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     {notice && (
                         <Alert tone="outline" icon={Info}>
@@ -301,7 +304,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                     </Card>
                 </div>
                 {!readOnly && (
-                    <div className={layout.stackLg}>
+                    <div className={styles.side}>
                         <Card>
                             <Button type="submit" block icon={Save} busy={formState.isSubmitting}>
                                 {t`Зберегти`}

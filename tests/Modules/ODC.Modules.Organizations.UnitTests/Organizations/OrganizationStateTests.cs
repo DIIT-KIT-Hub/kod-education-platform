@@ -93,7 +93,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     public async Task Passwords_are_rotated_only_for_own_roles_and_once_at_a_time()
     {
         var admin = As(_world.Admin);
-        Assert.Equal("База цієї організації працює з обліковим записом головної бази.", (await admin.SendAsync(new RotateOrganizationPasswordsCommand(_world.B.Id))).Error?.Message);
+        Assert.Equal("База цієї організації не має власних паролів: вона працює з обліковим записом головної бази. Змінювати нічого.", (await admin.SendAsync(new RotateOrganizationPasswordsCommand(_world.B.Id))).Error?.Message);
 
         var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
         b.BeginCreation("owner", "app", "files");

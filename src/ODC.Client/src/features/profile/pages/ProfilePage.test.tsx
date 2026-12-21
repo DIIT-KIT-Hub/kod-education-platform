@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeAuthContext, type Schemas } from "@/test/factories";
+import { Permissions } from "@/shared/session/session";
+import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { ProfilePage } from "./ProfilePage";
@@ -52,23 +53,25 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
 /**
  * Renders the profile page.
  * @param profile The profile.
+ * @param user The signed-in user (with every permission).
  * @returns The rendered page.
  */
-function renderProfile(profile: Schemas["ProfileDto"] = makeProfile()) {
+function renderProfile(profile: Schemas["ProfileDto"] = makeProfile(), user = makeUser()) {
     mockApi("get", "/api/v1/profile", profile);
-    return renderPage(<ProfilePage />, { path: "/profile" });
+    return renderPage(<ProfilePage />, { path: "/profile", user });
 }
 
 describe("ProfilePage", () => {
-    it("shows the name, e-mail, 2FA, positions, modules and permissions", async () => {
+    it("shows the name, e-mail, 2FA, positions and permissions", async () => {
         renderProfile();
 
         expect(await screen.findByRole("heading", { name: "Шевченко Тарас Григорович" })).toBeInTheDocument();
-        expect(screen.getByText("2FA увімкнено")).toBeInTheDocument();
+        expect(screen.getByText("Двофакторна автентифікація")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Інспектор з кадрів/ })).toHaveAttribute("href", "/structure/unit-1");
         expect(screen.getByText("Відділ кадрів · роль «Кадровик»")).toBeInTheDocument();
         expect(screen.getByText("Основна")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Працівник/ })).toHaveAttribute("href", "/structure/unit-2");
+        expect(screen.getByRole("heading", { name: "Мої дозволи" })).toBeInTheDocument();
         const permissions = screen.getByText("Усі мої дозволи").closest("details");
         expect(permissions).not.toHaveAttribute("open");
         expect(permissions).toHaveTextContent("Усі мої дозволи1");
@@ -76,10 +79,36 @@ describe("ProfilePage", () => {
         expect(screen.getByRole("link", { name: "Змінити фото" })).toHaveAttribute("href", "/account/photo");
     });
 
+    it("names the positions without links for whoever may not open the structure", async () => {
+        renderProfile(makeProfile(), makeUser({ permissions: [Permissions.documentsView] }));
+
+        expect(await screen.findByText("Інспектор з кадрів")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /Інспектор з кадрів/ })).not.toBeInTheDocument();
+    });
+
+    it("puts the person's data before the settings of the interface", async () => {
+        renderProfile(makeProfile({ emailConfirmed: false }));
+
+        await screen.findByRole("heading", { name: "Підтвердьте адресу" });
+        const cards = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+        expect(cards).toEqual([
+            "Шевченко Тарас Григорович",
+            "Підтвердьте адресу",
+            "Контакти",
+            "РНОКПП",
+            "Посади",
+            "Мої дозволи",
+            "Мова інтерфейсу",
+            "Тема оформлення",
+            "Кольори",
+        ]);
+    });
+
     it("says when no position is assigned", async () => {
         renderProfile(makeProfile({ positions: [] }));
 
         expect(await screen.findByText("Посади не призначено")).toBeInTheDocument();
+        expect(screen.getByText("Посади призначає адміністратор Вашої організації або відділ кадрів.")).toBeInTheDocument();
     });
 
     it("lets an employee change only the phone, sending nothing else", async () => {
@@ -104,7 +133,7 @@ describe("ProfilePage", () => {
             phoneNumber: "+380 50 111 22 33",
         });
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-        expect(await screen.findByText("Зміни збережено.")).toBeInTheDocument();
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
     });
 
     it("refuses a malformed phone number", async () => {
@@ -114,7 +143,7 @@ describe("ProfilePage", () => {
         await page.user.type(await screen.findByRole("textbox", { name: "Телефон" }), "дзвоніть");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
 
-        expect(await screen.findByText("Некоректний номер телефону.")).toBeInTheDocument();
+        expect(await screen.findByText("Вкажіть номер телефону цифрами, наприклад +380 44 123 45 67.")).toBeInTheDocument();
         expect(calls).toHaveLength(0);
     });
 
@@ -173,7 +202,7 @@ describe("ProfilePage", () => {
 
         expect(await screen.findByText("Вкажіть прізвище.")).toBeInTheDocument();
         expect(screen.getByText("Вкажіть ім'я.")).toBeInTheDocument();
-        expect(screen.getByText("Некоректна адреса.")).toBeInTheDocument();
+        expect(screen.getByText("Вкажіть повну адресу, наприклад name@example.com.")).toBeInTheDocument();
         expect(calls).toHaveLength(0);
     });
 
@@ -248,14 +277,14 @@ describe("ProfilePage", () => {
             expect(screen.queryByRole("textbox", { name: /Код із листа/ })).not.toBeInTheDocument();
 
             await page.user.click(screen.getByRole("button", { name: "Надіслати код" }));
-            expect(await screen.findByText("Код надіслано на taras@example.com.")).toBeInTheDocument();
+            expect(await screen.findByText("Код надіслано на taras@example.com")).toBeInTheDocument();
             expect(sent[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
 
             mockApi("get", "/api/v1/profile", makeProfile({ emailConfirmed: true }));
             await page.user.type(screen.getByRole("textbox", { name: /Код із листа/ }), "123 456");
             await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
 
-            expect(await screen.findByText("Адресу підтверджено.")).toBeInTheDocument();
+            expect(await screen.findByText("Адресу підтверджено")).toBeInTheDocument();
             expect(sent[0]?.body).toEqual({ previousToken: null });
             expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123456" });
             await waitFor(() => expect(screen.queryByRole("heading", { name: "Підтвердьте адресу" })).not.toBeInTheDocument());
@@ -374,7 +403,7 @@ describe("ProfilePage", () => {
             mockApi("get", "/api/v1/profile", makeProfile({ canEditTaxNumber: true, taxNumber: "1234567899" }));
             await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
 
-            expect(await screen.findByText("РНОКПП збережено.")).toBeInTheDocument();
+            expect(await screen.findByText("РНОКПП збережено")).toBeInTheDocument();
             expect(calls[0]?.body).toEqual({ taxNumber: "1234567899" });
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
             expect(await screen.findByText("Не підтверджено")).toBeInTheDocument();
@@ -393,7 +422,7 @@ describe("ProfilePage", () => {
             await page.user.clear(field);
             await page.user.type(field, "1234567890");
             await page.user.click(save);
-            expect(await screen.findByText("Неправильний РНОКПП: контрольна цифра не збігається.")).toBeInTheDocument();
+            expect(await screen.findByText("У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер.")).toBeInTheDocument();
             expect(calls).toHaveLength(0);
         });
 

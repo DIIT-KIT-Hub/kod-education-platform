@@ -35,7 +35,7 @@ internal sealed class GetDashboardHandler(
     public async Task<DashboardSummaryDto> HandleAsync(GetDashboardQuery request, CancellationToken cancellationToken)
     {
         var awaiting = new List<DashboardDocumentDto>();
-        int awaitingCount = 0, drafts = 0, inSigning = 0, signedThisMonth = 0, filesSignedThisMonth = 0;
+        var organizations = new List<DashboardOrganizationDto>();
 
         if (currentUser.Id is { } me && currentUser.Has(Permissions.Documents.View))
         {
@@ -64,11 +64,14 @@ internal sealed class GetDashboardHandler(
                 .SelectMany(static p => p.Value.Awaiting.Select(d => new DashboardDocumentDto(d, p.Organization.Id, p.Organization.Code)))
                 .OrderByDescending(static d => d.Document.CreatedAt)
                 .Take(5));
-            awaitingCount = parts.Sum(static p => p.Value.AwaitingCount);
-            drafts = parts.Sum(static p => p.Value.Drafts);
-            inSigning = parts.Sum(static p => p.Value.InSigning);
-            signedThisMonth = parts.Sum(static p => p.Value.SignedThisMonth);
-            filesSignedThisMonth = parts.Sum(static p => p.Value.FilesSignedThisMonth);
+            organizations.AddRange(parts.Select(static p => new DashboardOrganizationDto(
+                p.Organization.Id,
+                p.Organization.Code,
+                p.Value.AwaitingCount,
+                p.Value.Drafts,
+                p.Value.InSigning,
+                p.Value.SignedThisMonth,
+                p.Value.FilesSignedThisMonth)));
         }
 
         var latestNews = currentUser.Has(Permissions.News.View)
@@ -76,12 +79,13 @@ internal sealed class GetDashboardHandler(
             : null;
 
         return new DashboardSummaryDto(
-            awaitingCount,
-            drafts,
-            inSigning,
-            signedThisMonth,
-            filesSignedThisMonth,
+            organizations.Sum(static o => o.AwaitingMyDecision),
+            organizations.Sum(static o => o.MyDrafts),
+            organizations.Sum(static o => o.MyInSigning),
+            organizations.Sum(static o => o.SignedThisMonth),
+            organizations.Sum(static o => o.FilesSignedThisMonth),
             awaiting,
-            latestNews is { IsSuccess: true } ? latestNews.Value.Items : []);
+            latestNews is { IsSuccess: true } ? latestNews.Value.Items : [],
+            organizations);
     }
 }

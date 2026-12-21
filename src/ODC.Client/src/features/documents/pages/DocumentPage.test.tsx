@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SigningWizardProps } from "@/shared/signing/SigningWizard";
-import { makeUserRef, type Schemas } from "@/test/factories";
+import { Permissions } from "@/shared/session/session";
+import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { DocumentPage } from "./DocumentPage";
@@ -47,7 +48,6 @@ vi.mock("@/shared/signing/SigningWizard", async () => {
 afterEach(() => {
     wizardProps.length = 0;
     wizardMounts.count = 0;
-    vi.useRealTimers();
 });
 
 /** No action allowed. */
@@ -154,10 +154,11 @@ function mockDocument(document: Schemas["DocumentDetailsDto"]) {
 
 /**
  * Renders the card of document `doc-1`.
+ * @param user The signed-in user (with every permission by default).
  * @returns The rendered page.
  */
-function renderDocument() {
-    return renderPage(<DocumentPage />, { path: "/documents/:id", url: "/documents/doc-1" });
+function renderDocument(user?: Schemas["CurrentUserResponseDto"]) {
+    return renderPage(<DocumentPage />, { path: "/documents/:id", url: "/documents/doc-1", user });
 }
 
 /**
@@ -194,7 +195,7 @@ describe("DocumentPage", () => {
         expect(screen.getByText("Документ не існує або у Вас немає до нього доступу.")).toBeInTheDocument();
         // The answer is the page's own state, not a failure: no toast.
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        await user.click(screen.getByRole("link", { name: "До реєстру" }));
+        await user.click(screen.getByRole("link", { name: "До документів" }));
         expect(await navigatedTo()).toBe("/documents");
     });
 
@@ -218,7 +219,8 @@ describe("DocumentPage", () => {
         const header = within(screen.getByRole("navigation", { name: "Навігаційний ланцюжок" }).closest("header") ?? document.body);
         expect(header.getByText("Підписано")).toBeInTheDocument();
         expect(header.getByText("Договір")).toBeInTheDocument();
-        expect(header.getAllByText("№ 2026/0001").length).toBeGreaterThan(0);
+        // The number stands in the breadcrumbs and in the details, not in a badge as well.
+        expect(header.getAllByText("№ 2026/0001")).toHaveLength(1);
     });
 
     it("shows the file with its size, type, SHA-256 and a download link", async () => {
@@ -228,7 +230,7 @@ describe("DocumentPage", () => {
         await loaded();
         expect(screen.getByText("order.pdf")).toBeInTheDocument();
         expect(screen.getByText("2 КБ · PDF")).toBeInTheDocument();
-        expect(screen.getByText("ab".repeat(32))).toBeInTheDocument();
+        expect(screen.getByText("Технічні відомості").closest("details")).toContainElement(screen.getByText("ab".repeat(32)));
         const download = screen.getByRole("link", { name: "Завантажити" });
         expect(download).toHaveAttribute("href", "/api/v1/documents/doc-1/file");
         expect(download).toHaveAttribute("download", "");
@@ -247,22 +249,35 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByText("Реєстраційний номер").nextElementSibling).toHaveTextContent("2026/0001");
-        expect(screen.getByText("Вид").nextElementSibling).toHaveTextContent("Службова записка");
+        // The kind is in the header and the order of signing in the route: neither is repeated.
+        expect(screen.queryByText("Вид")).not.toBeInTheDocument();
+        expect(screen.queryByText("Порядок підписання")).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Відділ кадрів" })).toHaveAttribute("href", "/structure/unit-1");
         expect(screen.getByText("Автор").nextElementSibling).toHaveTextContent("Шевченко Тарас Григорович");
-        expect(screen.getByText("Порядок підписання").nextElementSibling).toHaveTextContent("Паралельно");
         expect(screen.getByText("Створено").nextElementSibling).toHaveTextContent("01.11.2026, 11:30");
         expect(screen.getByText("Надіслано на підпис").nextElementSibling).toHaveTextContent("02.11.2026, 10:00");
-        expect(screen.getByText("Завершено").nextElementSibling).toHaveTextContent("—");
+        // What has not happened has no row.
+        expect(screen.queryByText("Завершено")).not.toBeInTheDocument();
         expect(screen.getByText("Графік на 2027 рік.")).toBeInTheDocument();
     });
 
-    it("says there are no signatures and no signers yet", async () => {
+    it("does not lead where the person may not go", async () => {
+        mockDocument(makeDocument({ signatures: [makeSignature()] }));
+        renderDocument(makeUser({ permissions: [Permissions.documentsView] }));
+
+        await loaded();
+        expect(screen.getByText("Підрозділ").nextElementSibling).toHaveTextContent("Відділ кадрів");
+        expect(screen.queryByRole("link", { name: "Відділ кадрів" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "«Перевірка підпису»" })).not.toBeInTheDocument();
+    });
+
+    it("says there are no signers yet and shows no empty card of signatures", async () => {
         mockDocument(makeDocument());
         renderDocument();
 
         await loaded();
-        expect(screen.getByText("Підписів ще немає")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Підписи" })).not.toBeInTheDocument();
+        expect(screen.queryByText("Надіслано на підпис")).not.toBeInTheDocument();
         expect(screen.getByText("Підписантів не додано")).toBeInTheDocument();
         expect(screen.queryByText(/Це оригінал без підписів/)).not.toBeInTheDocument();
         expect(screen.queryByText("Документ з усіма підписами")).not.toBeInTheDocument();
@@ -414,7 +429,10 @@ describe("DocumentPage", () => {
         expect(screen.getByText("Перший Підписант")).toBeInTheDocument();
         expect(screen.getByText("Підписано · 03.11.2026, 12:00")).toBeInTheDocument();
         expect(screen.getByText("Відмова · 04.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getByText("Невірна дата в пункті 2.")).toBeInTheDocument();
+        // The reason stands once, at the top of the card with the name of who refused.
+        expect(screen.getByText("Другий Підписант: Невірна дата в пункті 2.")).toBeInTheDocument();
+        expect(screen.getAllByText(/Невірна дата в пункті 2\./)).toHaveLength(1);
+        expect(screen.getByText("Послідовно · підписали 1 з 3")).toBeInTheDocument();
         expect(screen.getByText("Третій Підписант")).toBeInTheDocument();
         // A rejected document waits for nobody.
         expect(screen.getByText("Не підписано")).toBeInTheDocument();
@@ -443,6 +461,24 @@ describe("DocumentPage", () => {
         const route = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("Підписант"));
         expect(route).toHaveLength(2);
         states.forEach((state, index) => expect(route[index]).toHaveTextContent(state));
+        // Only a route signed in turn is a numbered list.
+        expect(route[0]?.parentElement?.tagName).toBe(signingMode === "Parallel" ? "UL" : "OL");
+        expect(route[1]?.textContent?.startsWith("2")).toBe(signingMode === "Sequential");
+    });
+
+    it("keeps the reason of a refusal in the route of an archived document", async () => {
+        mockDocument(
+            makeDocument({
+                status: "Archived",
+                archivedFrom: "Rejected",
+                signers: [makeSigner({ status: "Rejected", decidedAt: "2026-11-04T10:00:00Z", comment: "Невірна дата в пункті 2." })],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Невірна дата в пункті 2.")).toBeInTheDocument();
+        expect(screen.queryByText("Документ відхилено")).not.toBeInTheDocument();
     });
 
     it("shows no action the server does not allow", async () => {
@@ -450,7 +486,15 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Повернути з архіву", "Видалити"]) {
+        for (const name of [
+            "Підписати",
+            "Відмовити",
+            "Надіслати на підпис",
+            "Відкликати",
+            "Перемістити в архів",
+            "Повернути з архіву",
+            "Видалити",
+        ]) {
             expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
         }
 
@@ -476,42 +520,63 @@ describe("DocumentPage", () => {
         renderDocument();
 
         await loaded();
-        for (const name of ["Підписати", "Відмовити", "Надіслати на підпис", "Відкликати", "В архів", "Повернути з архіву", "Видалити"]) {
+        for (const name of [
+            "Підписати",
+            "Відмовити",
+            "Надіслати на підпис",
+            "Відкликати",
+            "Перемістити в архів",
+            "Повернути з архіву",
+            "Видалити",
+        ]) {
             expect(screen.getByRole("button", { name })).toBeInTheDocument();
         }
 
         expect(screen.getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/documents/doc-1/edit");
     });
 
-    it("explains how to fix a rejected document to its editor", async () => {
-        mockDocument(makeDocument({ status: "Rejected", actions: { ...noActions, canEdit: true } }));
+    it("says who refused and why and leads the editor to the correction first", async () => {
+        mockDocument(
+            makeDocument({
+                status: "Rejected",
+                signers: [makeSigner({ status: "Rejected", comment: "Невірна дата." })],
+                actions: { ...noActions, canEdit: true, canSubmit: true },
+            }),
+        );
         renderDocument();
 
         await loaded();
-        expect(screen.getByText("Документ відхилено")).toBeInTheDocument();
+        const alert = screen.getByRole("alert");
+        expect(alert).toHaveTextContent("Документ відхилено");
+        expect(alert).toHaveTextContent("Коваленко Марія Андріївна: Невірна дата.");
+        expect(alert).toHaveTextContent(
+            "Виправте документ або надішліть його без змін. Хто вже підписав цей файл, не підписуватиме знову.",
+        );
+        expect(screen.getByRole("link", { name: "Редагувати" })).toHaveAttribute("data-primary", "true");
+        expect(screen.getByRole("button", { name: "Надіслати на підпис" })).not.toHaveAttribute("data-primary");
     });
 
-    it("does not explain the fix to someone who cannot edit the rejected document", async () => {
-        mockDocument(makeDocument({ status: "Rejected" }));
+    it("tells the reason, but no way to fix, to someone who cannot edit the rejected document", async () => {
+        mockDocument(makeDocument({ status: "Rejected", signers: [makeSigner({ status: "Rejected", comment: "Невірна дата." })] }));
         renderDocument();
 
         await loaded();
-        expect(screen.queryByText("Документ відхилено")).not.toBeInTheDocument();
+        const alert = screen.getByRole("alert");
+        expect(alert).toHaveTextContent("Коваленко Марія Андріївна: Невірна дата.");
+        expect(alert).not.toHaveTextContent("Виправте документ");
     });
 
     describe("status changes", () => {
         it.each([
-            ["Надіслати на підпис", "Надіслати документ на підпис?", "InSigning", "Документ надіслано на підпис", "canSubmit"],
-            ["Відкликати", "Відкликати документ у чернетки?", "Draft", "Документ повернуто в чернетки", "canWithdraw"],
-            ["В архів", "Перемістити документ в архів?", "Archived", "Документ переміщено в архів", "canArchive"],
-        ] as const)("«%s» asks «%s» and sets the state %s", async (button, question, status, done, action) => {
+            ["Надіслати на підпис", "InSigning", "Документ надіслано на підпис", "canSubmit"],
+            ["Перемістити в архів", "Archived", "Документ переміщено в архів. Він на вкладці «Архів».", "canArchive"],
+        ] as const)("«%s» sets the state %s at once, without a question", async (button, status, done, action) => {
             const loads = mockDocument(makeDocument({ actions: { ...noActions, [action]: true } }));
             const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
             const { user } = renderDocument();
 
             await loaded();
             await user.click(screen.getByRole("button", { name: button }));
-            await user.click((await dialog(question)).getByRole("button", { name: "Підтвердити" }));
 
             expect(await screen.findByText(done)).toBeInTheDocument();
             expect(calls).toHaveLength(1);
@@ -522,7 +587,50 @@ describe("DocumentPage", () => {
             await waitFor(() => expect(loads).toHaveLength(2));
         });
 
-        it("restores an archived document after naming the state it gets back", async () => {
+        it("runs one change at a time: the button is busy, the others wait, a double click sends one call", async () => {
+            mockDocument(makeDocument({ actions: { ...noActions, canSubmit: true, canArchive: true, canDelete: true } }));
+            let answer: (response: Response) => void = () => undefined;
+            const calls = mockApi("put", "/api/v1/documents/{id}/status", () => new Promise<Response>((resolve) => (answer = resolve)));
+            renderDocument();
+
+            await loaded();
+            const submit = screen.getByRole("button", { name: "Надіслати на підпис" });
+            // Both clicks come before the page is drawn again.
+            act(() => {
+                submit.click();
+                submit.click();
+            });
+
+            await waitFor(() => expect(submit).toHaveAttribute("aria-busy", "true"));
+            expect(screen.getByRole("button", { name: "Перемістити в архів" })).toBeDisabled();
+            expect(screen.getByRole("button", { name: "Видалити" })).toBeDisabled();
+            await waitFor(() => expect(calls).toHaveLength(1));
+            answer(new Response(null, { status: 204 }));
+
+            expect(await screen.findByText("Документ надіслано на підпис")).toBeInTheDocument();
+            await waitFor(() => expect(submit).toBeEnabled());
+            expect(calls).toHaveLength(1);
+        });
+
+        it("withdraws a document after saying what it means for its signers", async () => {
+            const loads = mockDocument(makeDocument({ actions: { ...noActions, canWithdraw: true } }));
+            const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            await user.click(screen.getByRole("button", { name: "Відкликати" }));
+            const question = await dialog("Відкликати документ?");
+            expect(
+                question.getByText("Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову."),
+            ).toBeInTheDocument();
+            await user.click(question.getByRole("button", { name: "Відкликати" }));
+
+            expect(await screen.findByText("Документ повернуто в чернетки")).toBeInTheDocument();
+            expect(calls.map((call) => call.body)).toEqual([{ status: "Draft" }]);
+            await waitFor(() => expect(loads).toHaveLength(2));
+        });
+
+        it("restores an archived document at once; the card names the state it gets back", async () => {
             const loads = mockDocument(
                 makeDocument({ status: "Archived", archivedFrom: "Signed", actions: { ...noActions, canRestore: true } }),
             );
@@ -530,11 +638,8 @@ describe("DocumentPage", () => {
             const { user } = renderDocument();
 
             await loaded();
-            expect(screen.getByText("Статус до архіву")).toBeInTheDocument();
+            expect(screen.getByText("Статус до архіву").nextElementSibling).toHaveTextContent("Підписано");
             await user.click(screen.getByRole("button", { name: "Повернути з архіву" }));
-            const question = await dialog("Повернути документ з архіву?");
-            expect(question.getByText("Документ знову матиме статус «Підписано».")).toBeInTheDocument();
-            await user.click(question.getByRole("button", { name: "Підтвердити" }));
 
             expect(await screen.findByText("Документ повернуто з архіву")).toBeInTheDocument();
             expect(calls.map((call) => call.path)).toEqual(["/api/v1/documents/doc-1/restore"]);
@@ -542,15 +647,15 @@ describe("DocumentPage", () => {
         });
 
         it("does nothing when the question is cancelled", async () => {
-            mockDocument(makeDocument({ actions: { ...noActions, canSubmit: true } }));
+            mockDocument(makeDocument({ actions: { ...noActions, canWithdraw: true } }));
             const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
             const { user } = renderDocument();
 
             await loaded();
-            await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
-            await user.click((await dialog("Надіслати документ на підпис?")).getByRole("button", { name: "Скасувати" }));
+            await user.click(screen.getByRole("button", { name: "Відкликати" }));
+            await user.click((await dialog("Відкликати документ?")).getByRole("button", { name: "Скасувати" }));
 
-            await waitFor(() => expect(screen.queryByRole("heading", { name: "Надіслати документ на підпис?" })).not.toBeInTheDocument());
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відкликати документ?" })).not.toBeInTheDocument());
             expect(calls).toHaveLength(0);
         });
 
@@ -561,7 +666,6 @@ describe("DocumentPage", () => {
 
             await loaded();
             await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
-            await user.click((await dialog("Надіслати документ на підпис?")).getByRole("button", { name: "Підтвердити" }));
 
             expect(await screen.findByRole("alert")).toHaveTextContent("Додайте хоча б одного підписанта.");
         });
@@ -572,8 +676,7 @@ describe("DocumentPage", () => {
             const { user } = renderDocument();
 
             await loaded();
-            await user.click(screen.getByRole("button", { name: "В архів" }));
-            await user.click((await dialog("Перемістити документ в архів?")).getByRole("button", { name: "Підтвердити" }));
+            await user.click(screen.getByRole("button", { name: "Перемістити в архів" }));
 
             expect(await screen.findByRole("alert")).toBeInTheDocument();
         });
@@ -588,7 +691,8 @@ describe("DocumentPage", () => {
 
             await loaded();
             await user.click(screen.getByRole("button", { name: "Видалити" }));
-            const confirmation = await dialog("Видалити документ остаточно?");
+            const confirmation = await dialog("Видалити документ?");
+            expect(confirmation.getByText("Документ і його файл буде видалено. Відновити їх не можна.")).toBeInTheDocument();
             await user.click(confirmation.getByRole("button", { name: "Видалити" }));
 
             expect(await screen.findByText("Документ видалено")).toBeInTheDocument();
@@ -606,9 +710,9 @@ describe("DocumentPage", () => {
 
             await loaded();
             await user.click(screen.getByRole("button", { name: "Видалити" }));
-            await user.click((await dialog("Видалити документ остаточно?")).getByRole("button", { name: "Скасувати" }));
+            await user.click((await dialog("Видалити документ?")).getByRole("button", { name: "Скасувати" }));
 
-            await waitFor(() => expect(screen.queryByRole("heading", { name: "Видалити документ остаточно?" })).not.toBeInTheDocument());
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Видалити документ?" })).not.toBeInTheDocument());
             expect(calls).toHaveLength(0);
             expect(screen.queryByTestId("location")).not.toBeInTheDocument();
         });
@@ -620,7 +724,7 @@ describe("DocumentPage", () => {
 
             await loaded();
             await user.click(screen.getByRole("button", { name: "Видалити" }));
-            await user.click((await dialog("Видалити документ остаточно?")).getByRole("button", { name: "Видалити" }));
+            await user.click((await dialog("Видалити документ?")).getByRole("button", { name: "Видалити" }));
 
             expect(await screen.findByRole("alert")).toHaveTextContent("Підписаний документ не можна видалити.");
             expect(screen.queryByTestId("location")).not.toBeInTheDocument();
@@ -637,7 +741,7 @@ describe("DocumentPage", () => {
             const page = renderDocument();
             await loaded();
             await page.user.click(screen.getByRole("button", { name: "Відмовити" }));
-            return { ...page, loads, form: await dialog("Відмова в підписанні") };
+            return { ...page, loads, form: await dialog("Відмовити в підписанні?") };
         }
 
         it("asks for a reason", async () => {
@@ -682,11 +786,11 @@ describe("DocumentPage", () => {
             await user.type(form.getByLabelText(/Причина/), "  Невірна дата в пункті 2.  ");
             await user.click(form.getByRole("button", { name: "Відмовити" }));
 
-            expect(await screen.findByText("Відмову зафіксовано")).toBeInTheDocument();
+            expect(await screen.findByText("Документ відхилено")).toBeInTheDocument();
             expect(calls[0]?.path).toBe("/api/v1/documents/doc-1/rejections");
             expect(calls[0]?.body).toEqual({ reason: "Невірна дата в пункті 2." });
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відмова в підписанні" })).not.toBeInTheDocument());
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відмовити в підписанні?" })).not.toBeInTheDocument());
             await waitFor(() => expect(loads).toHaveLength(2));
         });
 
@@ -698,7 +802,7 @@ describe("DocumentPage", () => {
             await user.click(form.getByRole("button", { name: "Відмовити" }));
 
             expect(await screen.findByRole("alert")).toHaveTextContent("Зараз не Ваша черга.");
-            expect(screen.getByRole("heading", { name: "Відмова в підписанні" })).toBeInTheDocument();
+            expect(screen.getByRole("heading", { name: "Відмовити в підписанні?" })).toBeInTheDocument();
             expect(form.getByLabelText(/Причина/)).toHaveValue("Причина");
         });
 
@@ -707,7 +811,7 @@ describe("DocumentPage", () => {
 
             await user.click(form.getByRole("button", { name: "Скасувати" }));
 
-            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відмова в підписанні" })).not.toBeInTheDocument());
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відмовити в підписанні?" })).not.toBeInTheDocument());
         });
     });
 
@@ -763,25 +867,51 @@ describe("DocumentPage", () => {
             expect(wizardProps.at(-1)?.active).toBe(false);
         });
 
-        it("reloads the card after signing and closes the dialog with a fresh wizard a moment later", async () => {
-            const { user, loads } = await renderSignable();
+        it("keeps the window with the result after signing, even when nothing is left to sign", async () => {
+            const { user } = await renderSignable();
 
             await user.click(screen.getByRole("button", { name: "Підписати" }));
             const signing = await dialog("Підписання документа");
-            expect(wizardMounts.count).toBe(1);
-            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-            fireEvent.click(signing.getByRole("button", { name: "wizard signed" }));
+            expect(signing.queryByRole("button", { name: "Готово" })).not.toBeInTheDocument();
+            // The signature ends the right to sign: the card read again says so.
+            const loads = mockDocument(makeDocument({ status: "Signed" }));
+            await user.click(signing.getByRole("button", { name: "wizard signed" }));
 
-            expect(screen.getByText("Документ підписано")).toBeInTheDocument();
+            await waitFor(() => expect(loads).toHaveLength(1));
+            await waitFor(() => expect(screen.queryByText("Документ очікує Вашого підпису")).not.toBeInTheDocument());
             expect(screen.getByRole("heading", { name: "Підписання документа" })).toBeInTheDocument();
-            await act(async () => {
-                await vi.advanceTimersByTimeAsync(1400);
-            });
-            vi.useRealTimers();
+            expect(wizardMounts.count).toBe(1);
+            // The wizard names the result itself: no notification beside it.
+            expect(screen.queryByText("Документ підписано")).not.toBeInTheDocument();
 
+            await user.click(screen.getByRole("button", { name: "Готово" }));
             await waitFor(() => expect(screen.queryByRole("heading", { name: "Підписання документа" })).not.toBeInTheDocument());
-            await waitFor(() => expect(loads.length).toBeGreaterThanOrEqual(2));
-            expect(wizardMounts.count).toBe(2);
+        });
+
+        it("starts with a fresh wizard after a closed result", async () => {
+            const { user } = await renderSignable();
+
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            const signing = await dialog("Підписання документа");
+            await user.click(signing.getByRole("button", { name: "wizard signed" }));
+            await user.click(await signing.findByRole("button", { name: "Готово" }));
+
+            await waitFor(() => expect(wizardMounts.count).toBe(2));
+            expect(wizardProps.at(-1)?.active).toBe(false);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            expect((await dialog("Підписання документа")).queryByRole("button", { name: "Готово" })).not.toBeInTheDocument();
+        });
+
+        it("leads from the result to the next documents to sign", async () => {
+            const { user, router } = await renderSignable();
+
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            const signing = await dialog("Підписання документа");
+            await user.click(signing.getByRole("button", { name: "wizard signed" }));
+            await user.click(await signing.findByRole("link", { name: "До документів на підпис" }));
+
+            expect(await navigatedTo()).toBe("/documents");
+            expect(router.state.location.state).toMatchObject({ view: "scope=AwaitingMe" });
         });
     });
 });

@@ -1,5 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentKind, DocumentScope, DocumentStatus, SignatureProfileDto, SigningMode } from "@/shared/api/schema";
@@ -28,6 +29,18 @@ export const documentKeys = {
     details: (id: string) => ["documents", "details", id] as const,
     edit: (id: string) => ["documents", "edit", id] as const,
 };
+
+/**
+ * Reads the documents again after a change of one: its card, the lists and the figures of the home page, which count them.
+ * @param queryClient The query cache.
+ * @returns Settles once what is on the screen is fresh.
+ */
+export async function refreshDocuments(queryClient: QueryClient): Promise<void> {
+    await Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey }),
+    ]);
+}
 
 /**
  * A page of the registry.

@@ -9,8 +9,8 @@ export function Content() {
     return (
         <>
             <p>
-                If the document contains a mistake or you disagree with it, decline to sign — the author will see the reason and can prepare
-                a corrected document.
+                If the document contains a mistake or you disagree with it, decline to sign — the author will see the reason, correct the
+                document and can send it again.
             </p>
             <Figure
                 src={documentsRejectImage}
@@ -22,17 +22,17 @@ export function Content() {
                     Open the document and click <Ui>Decline</Ui>.
                 </li>
                 <li>
-                    In the “Decline signing” window, enter the <Ui>Reason</Ui> (required, up to 1000 characters) — specifically what needs
+                    In the “Decline to sign?” window, enter the <Ui>Reason</Ui> (required, up to 1000 characters) — specifically what needs
                     to be fixed.
                 </li>
                 <li>
-                    Click <Ui>Decline</Ui>. “Decline recorded” appears.
+                    Click <Ui>Decline</Ui>. “Document rejected” appears.
                 </li>
             </Steps>
             <p>
                 The very first decline stops the route: the document gets the “Rejected” status, and the other signers can no longer sign
-                it. The reason is shown in red in the route. The author will correct the document and send it again — then it will reappear
-                in your queue.
+                it. Your name and the reason are shown at the top of the document card. The author will correct the document and send it
+                again — then it will reappear in your queue.
             </p>
         </>
     );

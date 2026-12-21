@@ -5,10 +5,12 @@ import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import {
+    answerConfirm,
     choose,
     clearToastsAfterEach,
     findToast,
     ids,
+    leaveFor,
     makeUnitDetails,
     makeUnitListItem,
     makeUnitOptions,
@@ -59,7 +61,8 @@ describe("UnitsPage", () => {
         expect(within(law).getByText("Університет")).toBeInTheDocument();
         expect(within(law).getByText("7")).toBeInTheDocument();
         expect(within(law).getByText("Активний")).toBeInTheDocument();
-        expect(within(law).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", `/admin/units/${ids.department}`);
+        expect(within(law).getAllByRole("link")).toHaveLength(1);
+        expect(within(law).getByRole("link")).toHaveAttribute("href", `/admin/units/${ids.department}`);
         const top = screen.getByRole("link", { name: /^Університет/ }).closest("tr") as HTMLElement;
         expect(within(top).getByText("Організація верхнього рівня")).toBeInTheDocument();
         expect(within(top).getByText("Неактивний")).toBeInTheDocument();
@@ -81,20 +84,33 @@ describe("UnitsPage", () => {
         );
     });
 
-    it("offers new organizations only to cabinet-wide administrators", async () => {
-        mockApi("get", "/api/v1/organization-units/list", makePage([]));
-        mockChoices();
-        const page = renderPage(<UnitsPage />, { path: "/admin/units", user: organizationAdmin });
-
-        expect(await screen.findByText("Підрозділів не знайдено")).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Нова організація" })).not.toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Новий підрозділ" })).toHaveAttribute("href", "/admin/units/new");
-        page.unmount();
-
-        mockApi("get", "/api/v1/organization-units/list", makePage([]));
+    it("offers one action, a new unit: the tree, the types and the organizations have places of their own", async () => {
+        mockApi("get", "/api/v1/organization-units/list", makePage([makeUnitListItem()]));
         mockChoices();
         renderPage(<UnitsPage />, { path: "/admin/units" });
-        expect(await screen.findByRole("link", { name: "Нова організація" })).toBeInTheDocument();
+
+        expect(await screen.findByRole("link", { name: "Новий підрозділ" })).toHaveAttribute("href", "/admin/units/new");
+        for (const name of ["Нова організація", "Дерево", "Типи підрозділів"]) {
+            expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+        }
+    });
+
+    it("leads out of an empty list with every filter cleared", async () => {
+        const calls = mockApi("get", "/api/v1/organization-units/list", ({ query }) =>
+            json(makePage(query.get("TypeId") ? [] : [makeUnitListItem()])),
+        );
+        mockChoices();
+        const page = renderPage(<UnitsPage />, {
+            path: "/admin/units",
+            state: { view: `search=LAW&type=${ids.departmentType}&organization=${ids.otherOrganization}` },
+        });
+
+        const empty = (await screen.findByText("Підрозділів не знайдено")).parentElement as HTMLElement;
+        await page.user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByRole("link", { name: /^Кафедра права/ })).toBeInTheDocument();
+        expect(lastQuery(calls)).toEqual({ Page: "1", PageSize: "10", Descending: "false" });
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 });
 
@@ -156,6 +172,9 @@ describe("UnitEditorPage", () => {
         const page = renderNew("top=true");
 
         expect(await screen.findByRole("heading", { name: "Нова організація" })).toBeInTheDocument();
+        const crumbs = within(screen.getByRole("link", { name: "Організації та підрозділи" }).closest("nav") as HTMLElement);
+        expect(crumbs.getByText("Нова організація")).toBeInTheDocument();
+        expect(crumbs.queryByText("Новий підрозділ")).not.toBeInTheDocument();
         await page.user.type(screen.getByRole("textbox", { name: /Повна назва/ }), "Коледж");
         await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "col");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
@@ -202,6 +221,19 @@ describe("UnitEditorPage", () => {
             sortOrder: 5,
             isActive: false,
         });
+    });
+
+    it("asks before unsaved changes are lost", async () => {
+        const page = renderExisting();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Повна назва/ }), " і політології");
+        leaveFor(page.router, "/admin/units");
+        expect(await answerConfirm(page.user, "Скасувати")).toBe("Вийти без збереження?");
+        expect(screen.getByRole("textbox", { name: /Повна назва/ })).toHaveValue("Кафедра права і політології");
+
+        leaveFor(page.router, "/admin/units");
+        await answerConfirm(page.user, "Вийти без збереження");
+        expect(await navigatedTo()).toBe("/admin/units");
     });
 
     it("shows a unit of an organization the user does not manage read-only", async () => {

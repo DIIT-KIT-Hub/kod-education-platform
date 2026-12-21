@@ -24,15 +24,19 @@ export function Content() {
                     log together with the platform's entries about it. The <Ui>Full log</Ui> button on an organization's page leads here.
                 </li>
                 <li>
-                    Category filter: <Ui>All events</Ui>, “Authentication”, “Documents”, “Users”, “Roles”, “Structure”, “News”.
+                    Category filter: <Ui>All events</Ui> or one category, from “Authentication” and “Documents” to “Other data changes”. The
+                    platform's categories (“Authentication”, “Roles”, “Organizations”, “Event queue”, “Email queue”, “File storage”) are
+                    shown only to the administrator of all organizations.
                 </li>
                 <li>
                     Period: <Ui>From date</Ui> and <Ui>To date</Ui> (inclusive). Dates are calendar days in Kyiv time, as are the event
-                    times in the table: “to 25.10” covers events up to 23:59 on October 25, Kyiv time.
+                    times in the table: “to 25.10” covers events up to 23:59 on October 25, Kyiv time. <Ui>Clear filters</Ui> removes every
+                    filter and the search.
                 </li>
                 <li>
                     Columns “Time” (newest first), “Event” (with details), “User” (the photo, name and place of work: position, unit,
-                    organization), “IP”. “System” is an action of the cabinet itself. 50 entries per page.
+                    organization), “IP” and, for the administrator of all organizations, “Log” (the platform or the organization's code).
+                    “System” is an action of the cabinet itself. There are 10 entries per page at first; you can change the number.
                 </li>
                 <li>
                     The <Ui>Changes</Ui> button under an event shows what exactly the action changed: every record it added, changed or
@@ -52,35 +56,54 @@ export function Content() {
                     <tr>
                         <td>Authentication</td>
                         <td>
-                            Sign-in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
-                            Passkey removed, Failed sign-in attempt, Lockout after sign-in attempts, Sign-out, Authenticator connected,
-                            Authenticator reset, New recovery codes, Password change, Password reset, Activation code sent, Wrong activation
-                            code, Account activated, Sessions ended.
+                            Signed in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
+                            Passkey removed, Failed sign-in attempt, Sign-in locked after failed attempts, Signed out, Authenticator
+                            enrolled, Authenticator reset, Recovery codes regenerated, Password changed, Password reset, Activation code
+                            sent, Wrong activation code, Activation locked after wrong codes, Account activated, Address confirmation code
+                            sent, Address confirmed, Sessions ended.
                         </td>
                     </tr>
                     <tr>
                         <td>Users</td>
-                        <td>User created, User changed, User status change, User import, User export.</td>
+                        <td>User created, User updated, User status changed, Users imported, Users exported, Profile photo changed.</td>
                     </tr>
                     <tr>
                         <td>Roles</td>
-                        <td>Role change, Role deletion.</td>
+                        <td>Role changed, Role deleted.</td>
                     </tr>
                     <tr>
                         <td>Structure</td>
-                        <td>Structure change.</td>
+                        <td>Structure changed, Unit type changed, Unit type deleted.</td>
                     </tr>
                     <tr>
                         <td>Documents</td>
                         <td>
-                            Document created, Document changed (with the new file name and the number of revoked signatures), Document sent
+                            Document created, Document updated (with the new file name and the number of annulled signatures), Document sent
                             for signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing
                             declined, Document archived, Document restored from the archive, Document deleted.
                         </td>
                     </tr>
                     <tr>
                         <td>News</td>
-                        <td>News article saved, News article deleted.</td>
+                        <td>Post saved, Post deleted, Comment deleted.</td>
+                    </tr>
+                    <tr>
+                        <td>File signing</td>
+                        <td>Files signed, Signed file deleted, Taxpayer ID confirmed by signature, Trust list approved.</td>
+                    </tr>
+                    <tr>
+                        <td>Organizations</td>
+                        <td>
+                            {" "}
+                            Organization suspended, Organization resumed, Organization deleted, Organization database passwords changed,
+                            Organization creation failed.{" "}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Other data changes</td>
+                        <td>
+                            Data changed — changes without a name of their own; the kinds of data that changed are named under the event.
+                        </td>
                     </tr>
                 </tbody>
             </Table>

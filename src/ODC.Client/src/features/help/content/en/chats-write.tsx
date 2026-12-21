@@ -9,8 +9,9 @@ export function Content() {
         <>
             <p>
                 Type in the <Ui>Type a message</Ui> field at the bottom of the chat and press <kbd>Enter</kbd> or <Ui>Send</Ui>.{" "}
-                <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. The message appears at once marked “Sending…”, and for the other
-                members without reloading the page. While you type, the others see “… is typing…” under the messages.
+                <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. On a phone, Enter starts a new line; the button sends the message. The
+                message appears at once marked “Sending…”, and for the other members without reloading the page. While you type, the others
+                see “… is typing…” under the messages.
             </p>
             <ul>
                 <li>
@@ -30,6 +31,10 @@ export function Content() {
                     Photos (JPEG, PNG, WebP, AVIF) show in the chat and open full screen with a <Ui>Download</Ui> button; other files show
                     as cards to download. You can send documents (PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT, CSV), signature
                     files (P7S, ASiC), archives (ZIP, 7Z, RAR), audio and video; executables, pages and scripts cannot be sent.
+                </li>
+                <li>
+                    Unsent text stays in the field while you open other chats, until you reload the page or sign out; attached files are not
+                    kept.
                 </li>
                 <li>
                     If the connection dropped and a message did not get through, it is marked “Not sent” with the <Ui>Send again</Ui> and{" "}

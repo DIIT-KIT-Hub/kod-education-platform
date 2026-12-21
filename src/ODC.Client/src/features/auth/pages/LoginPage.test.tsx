@@ -71,7 +71,7 @@ describe("LoginPage", () => {
         await user.type(screen.getByLabelText("Пароль"), "secret");
         await user.click(screen.getByRole("button", { name: "Продовжити" }));
 
-        expect(await screen.findByText("Некоректна адреса електронної пошти.")).toBeInTheDocument();
+        expect(await screen.findByText("Вкажіть повну адресу, наприклад name@example.com.")).toBeInTheDocument();
     });
 
     it("sends the credentials with the antiforgery token and opens the second factor step", async () => {
@@ -145,9 +145,10 @@ describe("LoginPage", () => {
         expect(await screen.findByText(/Не вдалося зв'язатися з сервером/)).toBeInTheDocument();
     });
 
-    it("links to the account activation", async () => {
+    it("links to the account activation, for a new account and a reset password alike", async () => {
         renderLogin();
 
+        expect(await screen.findByText("Вперше в КОД або пароль скинуто?")).toBeInTheDocument();
         expect(await screen.findByRole("link", { name: /Активувати/ })).toHaveAttribute("href", "/account/activate");
     });
 });

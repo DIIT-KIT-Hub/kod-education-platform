@@ -16,6 +16,7 @@ import { Skeleton, SkeletonGroup } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
 import { completeSignIn } from "@/features/auth/lib/flow";
+import { useRefusedCode } from "@/features/auth/lib/refusedCode";
 import styles from "@/features/auth/pages/auth.module.css";
 import { AuthHeader } from "./AuthHeader";
 
@@ -33,7 +34,7 @@ export interface LinkAuthenticatorProps {
 
 /**
  * Links the authenticator app of a sign-in waiting for the second factor: QR code or key, then the first code. The
- * user is signed in when the code is right.
+ * user is signed in when the code is right; after a refused one the field is empty and ready for the next.
  * @param props The props.
  * @returns The step.
  */
@@ -49,7 +50,11 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
     });
 
     const schema = z.object({ code: z.string().regex(/^\d{6}$/, t`Код містить 6 цифр.`) });
-    const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { code: "" } });
+    const { control, handleSubmit, formState, reset, setFocus } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { code: "" },
+    });
+    const refuse = useRefusedCode({ reset, setFocus, checking: formState.isSubmitting });
 
     /**
      * Checks the first code: the authenticator is linked and the user signed in.
@@ -67,6 +72,7 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
             }
 
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
+            refuse();
         }
     }
 
@@ -205,7 +211,7 @@ export interface AuthenticatorCodeFormProps {
 
 /**
  * The code of the enrolled authenticator app that completes a sign-in waiting for the second factor. A code is
- * single-use, so the form never sends the same one twice.
+ * single-use, so the form never sends the same one twice: after a refusal the field is empty and has the focus.
  * @param props The props.
  * @returns The form.
  */
@@ -214,7 +220,11 @@ export function AuthenticatorCodeForm({ rememberMe, submitText, onVerified }: Au
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const schema = z.object({ code: z.string().regex(/^\d{6}$/, t`Код містить 6 цифр.`) });
-    const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { code: "" } });
+    const { control, handleSubmit, formState, reset, setFocus } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { code: "" },
+    });
+    const refuse = useRefusedCode({ reset, setFocus, checking: formState.isSubmitting });
 
     /**
      * Checks the code.
@@ -232,6 +242,7 @@ export function AuthenticatorCodeForm({ rememberMe, submitText, onVerified }: Au
             }
 
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
+            refuse();
         }
     }
 

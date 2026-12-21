@@ -14,7 +14,7 @@ describe("PhotoPage", () => {
 
         expect(screen.getByRole("heading", { name: "Додайте фото профілю" })).toBeInTheDocument();
         expect(screen.getByText(/Без фото кабінетом користуватися не можна/)).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Зберегти фото" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Зберегти фото" })).toBeEnabled();
         await user.click(screen.getByRole("button", { name: "Вийти" }));
 
         expect(await navigatedTo()).toBe("/account/login");

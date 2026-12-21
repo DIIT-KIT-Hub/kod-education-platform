@@ -226,7 +226,7 @@ test.describe.serial("chats", () => {
         // A member leaves: the chat leaves their list and the owner sees two members.
         await other.getByRole("button", { name: "Учасники" }).click();
         await other.getByRole("dialog", { name: "Учасники чату" }).getByRole("button", { name: "Вийти з чату" }).click();
-        await other.getByRole("dialog", { name: "Вийти з чату?" }).getByRole("button", { name: "Вийти" }).click();
+        await other.getByRole("dialog", { name: "Вийти з чату?" }).getByRole("button", { name: "Вийти з чату" }).click();
         // The page leads to the list only once the server answered: a navigation of the test's own before then could cut
         // the request off on a slow machine.
         await expectPlace(other, /\/chats$/);

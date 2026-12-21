@@ -24,7 +24,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, TimeProv
             DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
             DocumentStatus.Draft => await desk.UpdateAsAuthorAsync(request.Id, static document => document.Withdraw(), AuditActions.DocumentWithdrawn, cancellationToken),
             DocumentStatus.Archived => await desk.UpdateAsManagerAsync(request.Id, static document => document.Archive(), AuditActions.DocumentArchived, cancellationToken),
-            _ => Result.Failure(Error.Validation(Texts.T("Цю дію не можна виконати з документом."))),
+            _ => Result.Failure(Error.Validation(Texts.T("Документ не можна перевести в цей статус."))),
         };
     }
 

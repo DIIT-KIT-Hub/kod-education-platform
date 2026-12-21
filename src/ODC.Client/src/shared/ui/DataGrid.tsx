@@ -61,6 +61,8 @@ export interface DataGridProps<T> {
     readonly emptyTitle: string;
     /** The text of the empty state. */
     readonly emptyText?: string;
+    /** What to do about an empty list: a button that creates the first item or resets the filters. */
+    readonly emptyAction?: ReactNode;
     /** Shows the pagination (off for short lists loaded at once). */
     readonly paged?: boolean;
     /**
@@ -83,6 +85,7 @@ export function DataGrid<T>({
     emptyIcon,
     emptyTitle,
     emptyText,
+    emptyAction,
     paged = true,
     pageParam = "page",
 }: DataGridProps<T>) {
@@ -122,14 +125,16 @@ export function DataGrid<T>({
     if (result.items.length === 0) {
         return (
             <div className={styles.grid}>
-                <EmptyState icon={emptyIcon} title={emptyTitle} text={emptyText} />
+                <EmptyState icon={emptyIcon} title={emptyTitle} text={emptyText}>
+                    {emptyAction}
+                </EmptyState>
             </div>
         );
     }
 
     return (
         <div className={styles.room}>
-            {sortable.length > 0 && (
+            {sortable.length > 0 && result.totalCount > 1 && (
                 <div className={styles.sort}>
                     <Select
                         compact

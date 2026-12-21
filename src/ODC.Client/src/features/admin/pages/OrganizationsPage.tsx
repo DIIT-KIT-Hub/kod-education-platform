@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
 import type { OrganizationListItemDto } from "@/shared/api/schema";
-import { formatDate, formatNumber } from "@/shared/i18n/format";
+import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./admin.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -12,20 +12,20 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { organizationsQuery } from "@/features/admin/api/adminApi";
-import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/features/admin/hooks/useListParams";
 
 /**
- * The registry of organizations for a platform administrator: the totals, every organization with its state,
- * database, people and creation date, and the actions (suspend, resume, new database passwords, deletion). A row
- * opens the organization's page. A new organization is a new top-level unit of the structure.
+ * The registry of organizations for a platform administrator: the totals and every organization with its state, people
+ * and creation date. A row opens the organization's page, which holds its database and the actions on it (suspend,
+ * resume, new database passwords, deletion). A new organization is a new top-level unit of the structure.
  * @returns The page.
  */
 export function OrganizationsPage() {
     const { t } = useLingui();
     const organizations = useQuery(organizationsQuery);
-    const actions = useOrganizationActions();
+    const hub = useAdminCrumbs();
     const items = organizations.data ?? [];
     const { list } = useListParams();
 
@@ -50,22 +50,12 @@ export function OrganizationsPage() {
                 <OrganizationStateBadge state={organization.state} isCurrent={organization.isCurrent} step={organization.creationStep} />
             ),
         },
-        {
-            key: "database",
-            title: t`База даних`,
-            render: (organization) => organization.databaseName,
-        },
         { key: "members", title: t`Працівники`, end: true, render: (organization) => formatNumber(organization.memberCount) },
-        { key: "created", title: t`Створено`, nowrap: true, render: (organization) => formatDate(organization.createdAt) },
         {
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (organization) => (
-                <span className={styles.rowActions}>
-                    <OrganizationActionButtons organization={organization} actions={actions} />
-                </span>
-            ),
+            key: "created",
+            title: t`Створено`,
+            nowrap: true,
+            render: (organization) => <span title={formatDateTime(organization.createdAt)}>{formatDay(organization.createdAt)}</span>,
         },
     ];
 
@@ -74,7 +64,7 @@ export function OrganizationsPage() {
             <PageHeader
                 title={t`Організації`}
                 subtitle={t`Кожна організація має власну базу даних, ролі PostgreSQL і ключ шифрування файлів. Відкрийте організацію, щоб побачити її людей, адміністраторів, дані й останні події.`}
-                breadcrumbs={[{ text: t`Адміністрування`, to: "/admin" }, { text: t`Організації` }]}
+                breadcrumbs={[...hub, { text: t`Організації` }]}
                 actions={
                     <ButtonLink to="/admin/units/new?top=true" icon={Plus}>
                         {t`Нова організація`}
@@ -103,7 +93,7 @@ export function OrganizationsPage() {
                         />
                     </div>
                 )}
-                {organizations.isPending && <SkeletonTable columns={6} />}
+                {organizations.isPending && <SkeletonTable columns={4} />}
                 {organizations.data && (
                     <DataGrid
                         columns={columns}
@@ -124,8 +114,6 @@ export function OrganizationsPage() {
                     {t`Нова організація — це новий підрозділ верхнього рівня з типом «організація» у структурі. Видалити можна лише призупинену організацію: разом з нею назавжди зникнуть її база, файли та ключ. Резервні копії робить оператор сервера.`}
                 </Alert>
             </div>
-
-            {actions.dialog}
         </>
     );
 }

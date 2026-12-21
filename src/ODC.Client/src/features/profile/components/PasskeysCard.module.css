@@ -1,15 +1,24 @@
-/* The whole width of the page: the list and the form of three fields need it. */
+/* The whole width of the page: the list and the two fields of the form need it. */
 .card {
     grid-column: 1 / -1;
 }
 
 .form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--ds-space-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    animation: var(--ds-anim-fade-in);
 }
 
-.form > :first-child {
+/* The labels and the controls stay in line when an error appears under one of them. */
+.fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--ds-space-4);
+}
+
+.fields > :first-child {
     flex: 1 1 14rem;
+    max-width: 28rem;
 }

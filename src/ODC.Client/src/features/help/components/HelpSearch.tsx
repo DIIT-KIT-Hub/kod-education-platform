@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { CornerDownLeft, FileText, Search, SearchX, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
+import { ButtonLink } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { loadPages } from "@/features/help/lib/pages";
@@ -97,7 +98,8 @@ function Indexer({
 
 /**
  * The search of the manual (opened with the header button, Ctrl + K or "/"): every word of the query must appear on a
- * page; titles count most. Arrows move through the results, Enter opens one, Escape closes.
+ * page; titles count most. Arrows move through the results, Enter opens one, Escape closes. Where nothing is found it
+ * offers to write to the support (leaving the manual closes the search with it).
  * @param props Whether it is open.
  * @returns The dialog.
  */
@@ -217,10 +219,13 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
                 <div className={styles.results}>
                     {open && !ready && query.trim().length >= 2 && <SkeletonText lines={4} />}
                     {ready && query.trim().length >= 2 && hits.length === 0 && (
-                        <p className={styles.empty}>
+                        <div className={styles.empty}>
                             <Icon icon={SearchX} size="lg" />
-                            {t`Нічого не знайдено. Спробуйте інші слова або коротший запит.`}
-                        </p>
+                            <p>{t`Нічого не знайдено. Спробуйте інші слова або коротший запит.`}</p>
+                            <ButtonLink to="/requests/new" variant="secondary" size="sm">
+                                {t`Створити звернення`}
+                            </ButtonLink>
+                        </div>
                     )}
                     {query.trim().length < 2 && (
                         <p

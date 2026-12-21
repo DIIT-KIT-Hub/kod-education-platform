@@ -5,13 +5,12 @@
 
 .input {
     composes: input from "./TextInput.module.css";
-    padding-right: 3rem;
+    padding-right: calc(var(--ds-control-height-sm) + 0.75rem);
     font-variant-numeric: tabular-nums;
 }
 
 /* The look of toolbars: as high and as round as a compact select beside it. */
 .compact .input {
-    padding-right: 3rem;
     border-radius: var(--ds-radius-pill);
 }
 
@@ -51,6 +50,16 @@
 .compact .toggle {
     width: 1.85rem;
     height: 1.85rem;
+}
+
+/* Fingers get the whole height of the field as the target; the ink stays inside its border. */
+@media (pointer: coarse) {
+    .toggle,
+    .compact .toggle {
+        width: var(--ds-control-height-sm);
+        height: var(--ds-control-height-sm);
+        right: 0;
+    }
 }
 .picker[data-open] .toggle {
     color: var(--ds-color-on-inverse);

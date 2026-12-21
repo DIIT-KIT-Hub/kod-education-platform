@@ -55,13 +55,7 @@
     }
 }
 
-/* Modules and permissions ------------------------------------------------------------------------------------------ */
-
-.modules {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-    gap: var(--ds-space-4);
-}
+/* Positions --------------------------------------------------------------------------------------------------------- */
 
 .tile {
     display: grid;
@@ -124,11 +118,12 @@
     letter-spacing: 0.08em;
 }
 
+/* The confirmation with a code: what it does, the code and the buttons, one under another. */
 .stepUp {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--ds-space-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    animation: var(--ds-anim-fade-in);
 }
 
 /* Taxpayer number ----------------------------------------------------------------------------------------------- */

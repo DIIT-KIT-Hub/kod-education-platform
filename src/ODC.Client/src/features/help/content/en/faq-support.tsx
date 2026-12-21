@@ -10,7 +10,7 @@ export function Content() {
                     <strong>Account, full name, positions, forgotten password</strong> — the HR department.
                 </li>
                 <li>
-                    <strong>Access to modules, authenticator reset, blocking, technical problems</strong> — the system administrator.
+                    <strong>Access to sections, authenticator reset, blocking, technical problems</strong> — the system administrator.
                 </li>
                 <li>
                     <strong>Signing route, document content, declined signing</strong> — the author of the document.

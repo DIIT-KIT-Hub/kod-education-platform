@@ -10,7 +10,8 @@ export function Content() {
         <>
             <Steps>
                 <li>
-                    Click <Ui>New post</Ui> (in the feed or on the management page) or <Ui>Edit</Ui> next to an existing one.
+                    Click <Ui>New post</Ui> (in the feed or on the management page). To change an existing post, click its title on the
+                    management page or <Ui>Edit</Ui> on its own page.
                 </li>
                 <li>
                     Fill in the <Ui>Title</Ui> (up to 200 characters) and <Ui>Summary</Ui> (up to 500 characters, 1–2 sentences for the
@@ -21,15 +22,14 @@ export function Content() {
                     see “<Ref to="news-formatting">Text formatting, photos and galleries</Ref>”.
                 </li>
                 <li>
-                    In the “Publication” card, choose the <Ui>Organization</Ui> the post belongs to: the communications specialists of that
-                    organization will be able to edit it. The <Ui>Entire cabinet (all organizations)</Ui> option is available only to an
-                    administrator of all organizations. Published news is read by employees of all organizations, and the post's card shows
-                    its organization.
+                    In the “Publishing” card, choose the <Ui>Organization</Ui> the post belongs to (for a new post, the organization you are
+                    working in now is already chosen): the communications specialists of that organization will be able to edit it. The{" "}
+                    <Ui>Entire cabinet (all organizations)</Ui> option is available only to an administrator of all organizations. News of
+                    an organization is read only by its employees, news of the entire cabinet by the employees of every organization.
                 </li>
                 <li>
-                    Choose a <Ui>Category</Ui>. The <Ui>Published</Ui> checkbox makes the post visible to everyone (it is checked for a new
-                    post; uncheck it to save a draft). <Ui>Pin to top</Ui> — the post will always be first. <Ui>Allow comments</Ui> (on) —
-                    readers can comment; reactions are always available.
+                    Choose a <Ui>Category</Ui>. <Ui>Pin to top</Ui> — the post will always be first. <Ui>Allow comments</Ui> (on) — readers
+                    can comment; reactions are always available.
                 </li>
                 <li>
                     Optionally add a cover image: <Ui>Choose an image</Ui> — JPEG, PNG, WebP, AVIF or GIF up to 15 MB, preferably with a
@@ -37,7 +37,8 @@ export function Content() {
                     <Ui>Remove cover image</Ui>.
                 </li>
                 <li>
-                    Click <Ui>Save</Ui> — “Post saved”. For a published post, the <Ui>View</Ui> button opens it the way readers see it.
+                    Click <Ui>Publish</Ui> to show the post to its readers or <Ui>Save draft</Ui> to come back to it later. A published post
+                    has <Ui>Save changes</Ui> and <Ui>Unpublish</Ui> instead, and <Ui>View</Ui> opens it the way readers see it.
                 </li>
             </Steps>
             <Figure
@@ -51,9 +52,10 @@ export function Content() {
                     after editing.
                 </li>
                 <li>If you unpublish a post and publish it again, the original publication date is kept.</li>
+                <li>If you leave the editor without saving the changes, the cabinet asks “Leave without saving?”.</li>
                 <li>
-                    <Ui>Delete</Ui> (for an existing post) — after the “Delete the post permanently?” confirmation, the post is deleted
-                    forever together with its photos, comments and reactions. To just hide a post, uncheck “Published”.
+                    <Ui>Delete</Ui> (for an existing post) — after the “Delete the post?” confirmation, the post is deleted forever together
+                    with its photos, comments and reactions. To just hide a post, click <Ui>Unpublish</Ui>: it becomes a draft.
                 </li>
             </ul>
             <p>

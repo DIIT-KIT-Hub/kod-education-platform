@@ -23,10 +23,10 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
-                        <td>The key certificate could not be found. Select the provider manually or add certificate files.</td>
+                        <td>Could not find the key certificate. Choose the provider manually or add certificate files.</td>
                         <td>
-                            Select your provider in the list instead of “Detect automatically”, or add certificates via “Add certificates
-                            manually”.
+                            <Ui>Provider and certificates</Ui> unfolds under the password: select your provider there instead of “Detect
+                            automatically” or add the certificate files, then enter the password and read the key again.
                         </td>
                     </tr>
                     <tr>
@@ -39,13 +39,14 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>
-                            Could not obtain a timestamp. Choose a basic signature format (CAdES-BES, XAdES-B-B or PAdES-B-B) or try again
-                            later.
+                            Could not obtain a timestamp. Try again later. For your own files you can also choose a format without one:
+                            CAdES-BES, XAdES-B-B or PAdES-B-B.
                         </td>
                         <td>
-                            The provider's timestamp server is temporarily unavailable. Try again in a few minutes; if the signature is
-                            urgent, choose a basic signature format (“CAdES-BES – basic verification…”, “XAdES-B-B – basic verification…” or
-                            “PAdES-B-B – basic verification…”).
+                            The provider's timestamp server is temporarily unavailable. Try again in a few minutes. If you urgently sign
+                            your own files, choose a <Ui>Signature format</Ui> without a timestamp (“CAdES-BES — basic verification…”,
+                            “XAdES-B-B — basic verification…” or “PAdES-B-B — basic verification…”); for a document its author sets the
+                            format on the route.
                         </td>
                     </tr>
                     <tr>
@@ -53,12 +54,15 @@ export function Content() {
                         <td>The provider's server is temporarily unavailable. Try again later.</td>
                     </tr>
                     <tr>
-                        <td>No connection to the provider's server (CA). Check your connection and try again.</td>
+                        <td>Can't reach the provider's (CA) server. Check your connection and try again.</td>
                         <td>Check your internet connection and try again.</td>
                     </tr>
                     <tr>
-                        <td>Files larger than 25 MB are not supported.</td>
-                        <td>Reduce the file size (for example, compress the PDF) or split it into parts.</td>
+                        <td>Files over 25 MB were not added: …</td>
+                        <td>
+                            Make the named files smaller (for example, compress the PDF) or split them into parts and add them again. The
+                            other files you chose have been added.
+                        </td>
                     </tr>
                     <tr>
                         <td>
@@ -66,8 +70,9 @@ export function Content() {
                             … / Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.
                         </td>
                         <td>
-                            Under the <Ui>Signature type</Ui> field: the enveloped type of XAdES suits a single XML file only. Choose{" "}
-                            <Ui>Signature and data in separate files (detached)</Ui> or another format (for example the recommended ASiC-E).
+                            Under the <Ui>Signature type</Ui> field (in <Ui>More settings</Ui>): the enveloped type of XAdES suits a single
+                            XML file only. Choose <Ui>Signature and data in separate files (detached)</Ui> or another format (for example
+                            the recommended ASiC-E).
                         </td>
                     </tr>
                     <tr>
@@ -80,7 +85,9 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>This is a detached signature: also add the file that was signed.</td>
-                        <td>When verifying, add the original document together with the signature file.</td>
+                        <td>
+                            Add the original document in the <Ui>Add the signed file</Ui> area that appeared during the check.
+                        </td>
                     </tr>
                     <tr>
                         <td>No signatures found in the file.</td>
@@ -91,12 +98,12 @@ export function Content() {
                         <td>
                             The server ties a signature to you only by the taxpayer ID, so without one on your employee card you cannot sign
                             (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your
-                            taxpayer ID. A system administrator who manages every organization enters their own taxpayer ID themself, in the{" "}
+                            taxpayer ID. A system administrator who manages every organization enters their own taxpayer ID in the{" "}
                             <Ui>Taxpayer ID</Ui> card of the profile.
                         </td>
                     </tr>
                     <tr>
-                        <td>Confirm your taxpayer ID with a signature before you sign for the first time: …</td>
+                        <td>Confirm your taxpayer ID before you sign for the first time: …</td>
                         <td>
                             Your taxpayer ID is not tied to your account yet (or it was changed). Click <Ui>Sign</Ui> again: the signing
                             window first confirms the number with your key (see “
@@ -112,12 +119,12 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
-                        <td>First confirm your e-mail address in the profile: …</td>
+                        <td>First confirm your email address in your profile. …</td>
                         <td>
-                            The taxpayer ID statement names your account by its e-mail address, so its owner must have confirmed the address
+                            The taxpayer ID statement names your account by its email address, so its owner must have confirmed the address
                             first. The signing window shows a warning with a link to the profile: there, in the <Ui>Confirm the address</Ui>{" "}
-                            card, ask for a code and enter it from the e-mail (see “<Ref to="profile-overview">My profile</Ref>”), then
-                            click <Ui>Sign</Ui> again.
+                            card, ask for a code and enter it from the email (see “<Ref to="profile-overview">My profile</Ref>”), then click{" "}
+                            <Ui>Sign</Ui> again.
                         </td>
                     </tr>
                     <tr>
@@ -136,7 +143,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>The key certificate carries no taxpayer ID, so the signature cannot be tied to your account. …</td>
-                        <td>Sign with a key whose certificate carries your taxpayer ID (qualified keys of persons are issued that way).</td>
+                        <td>Sign with a key whose certificate carries your taxpayer ID (certificates issued to individuals carry it).</td>
                     </tr>
                     <tr>
                         <td>
@@ -150,7 +157,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>The certificate's issuer is not on the trust list. Sign with a key from a qualified trust service provider.</td>
-                        <td>Sign with a qualified key (QES) of a listed provider.</td>
+                        <td>Get a key from a qualified provider on the trust list and sign with it.</td>
                     </tr>
                     <tr>
                         <td>The certificate is not meant for signing: choose the signing key, not the encryption key.</td>
@@ -161,7 +168,7 @@ export function Content() {
                         <td>The document changed while you were signing. Close the window, open the document again and sign once more.</td>
                     </tr>
                     <tr>
-                        <td>The server cannot verify this signature (…)</td>
+                        <td>The server cannot verify this signature now: …</td>
                         <td>
                             Try again later or contact the administrator: the library that verifies the national algorithms is not working
                             or busy on the server.
@@ -184,7 +191,7 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
-                        <td>The structure of the latest signed version of the PDF could not be read (…)</td>
+                        <td>The structure of the latest signed version of the PDF could not be read, …</td>
                         <td>
                             When signing a PDF: the browser could not read the previous signed version, so it does not add your signature to
                             it. Contact the document's author or an administrator.

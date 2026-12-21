@@ -12,15 +12,15 @@ export function Content() {
             </p>
             <ul>
                 <li>
-                    <Ui>Chat name</Ui> — any member can change or remove the title (<Ui>Save</Ui>).
+                    The list of members. Only the <Ui>Owner</Ui> — the person who created the chat — removes people (the button next to a
+                    name, with a confirmation). When the owner leaves, the longest-standing member becomes the owner.
                 </li>
                 <li>
                     <Ui>Add people</Ui> — any member finds colleagues and clicks <Ui>Add</Ui>. New members see the whole history of the
                     chat. A group can have up to 250 members.
                 </li>
                 <li>
-                    Only the <Ui>Owner</Ui> — the person who created the chat — removes people (the button next to a name). When the owner
-                    leaves, the longest-standing member becomes the owner.
+                    <Ui>Chat name</Ui> — any member can change or remove the name (<Ui>Save</Ui>).
                 </li>
                 <li>
                     <Ui>Leave the chat</Ui> — the chat disappears from your list; you can come back only if someone adds you again. When the

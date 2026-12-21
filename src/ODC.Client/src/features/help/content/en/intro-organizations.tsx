@@ -17,7 +17,7 @@ export function Content() {
             <p>
                 At the top of every page the <Ui>Organization</Ui> bar shows which organization you are working in: its name and code and,
                 where you hold no position, that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure,
-                the document register, the organization's news and the administration are about this one.
+                the document registry, the organization's news and the administration are about this one.
             </p>
             <Figure
                 src={organizationBarImage}
@@ -78,18 +78,18 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                An item of another organization carries its short name. It opens in the context of its organization: the cabinet goes there
-                by itself.
+                An item of another organization carries its short name. It opens in its own organization: the cabinet switches to it for
+                you.
             </p>
             <Note title="Colleagues from other organizations">
                 You can choose a person of another organization as a signer or a chat member. The search finds such a person only by their
-                whole e-mail address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
+                whole email address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
                 and shows their organization instead of the position. They work with the document or the chat as a guest (see “
-                <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">Chat list and a new chat</Ref>”). A guest sees only
-                what they were brought into and the news of the whole cabinet; a guest cannot bring anyone else in. A reaction or a comment
-                under another organization's news does not make anyone a guest. A person who loses their last position in an organization
-                leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can be sent,
-                until an employee starts the conversation again.
+                <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">The chat list and a new chat</Ref>”). A guest sees
+                only what they were brought into and the news of the whole cabinet; a guest cannot bring anyone else in. A reaction or a
+                comment under another organization's news does not make anyone a guest. A person who loses their last position in an
+                organization leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can
+                be sent, until an employee starts the conversation again.
             </Note>
         </>
     );
