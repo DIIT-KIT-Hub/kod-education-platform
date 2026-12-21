@@ -12,9 +12,9 @@ public sealed class NewsArticleDomainTests
     [Fact]
     public void An_article_keeps_its_title_when_the_new_text_is_refused()
     {
-        var article = new NewsArticle("first", "Перша", "Анонс", "<p>Текст</p>", NewsBodyFormat.Html, NewsCategory.News, Guid.CreateVersion7());
+        var article = new NewsArticle("first", "Перша", "Анонс", "<p>Текст</p>", NewsBodyFormat.Html, NewsCategory.Feature, Guid.CreateVersion7());
 
-        Assert.Throws<DomainException>(() => article.Update("Друга", "Інший анонс", " ", NewsCategory.News, isPinned: true, allowComments: false));
+        Assert.Throws<DomainException>(() => article.Update("Друга", "Інший анонс", " ", NewsCategory.Feature, isPinned: true, allowComments: false));
 
         Assert.Equal(("Перша", "Анонс", false), (article.Title, article.Summary, article.IsPinned));
     }

@@ -175,7 +175,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         var first = (await services.SendAsync(new UploadNewsImageCommand(Upload()))).Ok();
         var second = (await services.SendAsync(new UploadNewsImageCommand(Upload()))).Ok();
         var gallery = $"<div data-type=\"gallery\"><img src=\"{second.ThumbnailUrl}\" data-full=\"{second.Url}\"></div>";
-        var command = new SaveNewsCommand("Фото", "Анонс", $"<p>Текст</p><img src=\"{first.Url}\">{gallery}", NewsCategory.News, false, true, null, false);
+        var command = new SaveNewsCommand("Фото", "Анонс", $"<p>Текст</p><img src=\"{first.Url}\">{gallery}", NewsCategory.Feature, false, true, null, false);
 
         var id = (await services.SendAsync(new CreateNewsArticleCommand(command))).Ok();
         Assert.All(_world.Master.MediaFiles, m => Assert.Equal(id, m.NewsArticleId));

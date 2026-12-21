@@ -22,8 +22,11 @@ export function Content() {
                     see “<Ref to="news-formatting">Text formatting, photos and galleries</Ref>”.
                 </li>
                 <li>
-                    In the “Publishing” card, choose a <Ui>Category</Ui>. <Ui>Pin to top</Ui> — the post will always be first.{" "}
-                    <Ui>Allow comments</Ui> (on) — readers can comment; reactions are always available.
+                    In the “Publishing” card, choose a <Ui>Category</Ui>: “New features” for what changed in the cabinet, “Maintenance” for
+                    when it will be unavailable, “Guides” for how to do something, “Security” for keys, passwords and sign-in, “Legislation”
+                    for changes in the rules on electronic documents and signatures, “Announcements” for everything else.{" "}
+                    <Ui>Pin to top</Ui> — the post will always be first. <Ui>Allow comments</Ui> (on) — readers can comment; reactions are
+                    always available.
                 </li>
                 <li>
                     Optionally add a cover image: <Ui>Choose an image</Ui> — JPEG, PNG, WebP, AVIF or GIF up to 15 MB, preferably with a

@@ -99,11 +99,12 @@ export const documentStatusNames: Record<DocumentStatus, MessageDescriptor> = {
  * The names of news categories.
  */
 export const newsCategoryNames: Record<NewsCategory, MessageDescriptor> = {
-    News: msg`Новини`,
+    Feature: msg`Нові можливості`,
+    Maintenance: msg`Технічні роботи`,
+    Guide: msg`Інструкції`,
+    Security: msg`Безпека`,
+    Legislation: msg`Законодавство`,
     Announcement: msg`Оголошення`,
-    Event: msg`Події`,
-    Training: msg`Навчання та розвиток`,
-    Projects: msg`Проєкти та досягнення`,
 };
 
 /**

@@ -78,7 +78,7 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     [Fact]
     public async Task An_image_of_a_draft_is_its_editors_and_of_a_published_article_everyones()
     {
-        var command = new SaveNewsCommand("Фото", "Анонс", "<p>Текст</p>", NewsCategory.News, IsPinned: false, Publish: false, null, RemoveCover: false);
+        var command = new SaveNewsCommand("Фото", "Анонс", "<p>Текст</p>", NewsCategory.Feature, IsPinned: false, Publish: false, null, RemoveCover: false);
         var steward = As(_world.StewardA);
         var id = (await steward.SendAsync(new CreateNewsArticleCommand(command))).Ok();
         var token = TestContext.Current.CancellationToken;

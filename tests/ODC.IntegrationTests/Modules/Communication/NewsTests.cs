@@ -82,7 +82,7 @@ public sealed class NewsTests(OdcApplication app)
     /// </summary>
     /// <param name="title">The title.</param>
     /// <returns>The request.</returns>
-    private static NewsRequestDto Article(string title) => new(title, title, $"<p>{title}</p>", NewsCategory.News, false, true, false);
+    private static NewsRequestDto Article(string title) => new(title, title, $"<p>{title}</p>", NewsCategory.Feature, false, true, false);
 
     /// <summary>
     /// Publishes an article.

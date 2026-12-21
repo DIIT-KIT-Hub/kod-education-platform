@@ -1,22 +1,25 @@
 namespace ODC.Modules.Communication.Contracts.Dtos;
 
 /// <summary>
-/// Category of a news article.
+/// What a news article of the cabinet is about. Stored by its name.
 /// </summary>
 public enum NewsCategory
 {
-    /// <summary>General news.</summary>
-    News = 0,
+    /// <summary>A new or changed feature of the cabinet.</summary>
+    Feature = 0,
 
-    /// <summary>Official announcement.</summary>
-    Announcement = 1,
+    /// <summary>Planned maintenance and outages.</summary>
+    Maintenance = 1,
 
-    /// <summary>Upcoming event.</summary>
-    Event = 2,
+    /// <summary>How to do something in the cabinet.</summary>
+    Guide = 2,
 
-    /// <summary>Training and professional development.</summary>
-    Training = 3,
+    /// <summary>Safe use of keys, passwords and accounts.</summary>
+    Security = 3,
 
-    /// <summary>Projects and achievements.</summary>
-    Projects = 4,
+    /// <summary>Changes in the law on electronic documents and signatures.</summary>
+    Legislation = 4,
+
+    /// <summary>Anything else every user should know.</summary>
+    Announcement = 5,
 }

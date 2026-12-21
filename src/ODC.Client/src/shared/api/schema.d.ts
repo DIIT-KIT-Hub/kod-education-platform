@@ -6714,10 +6714,10 @@ export interface components {
          */
         NewsBodyFormat: "Markdown" | "Html";
         /**
-         * @description Category of a news article.
+         * @description What a news article of the cabinet is about. Stored by its name.
          * @enum {unknown}
          */
-        NewsCategory: "News" | "Announcement" | "Event" | "Training" | "Projects";
+        NewsCategory: "Feature" | "Maintenance" | "Guide" | "Security" | "Legislation" | "Announcement";
         /** @description A comment with the branch of replies under it. */
         NewsCommentDto: {
             /**

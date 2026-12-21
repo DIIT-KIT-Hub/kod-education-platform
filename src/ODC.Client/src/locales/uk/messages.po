@@ -645,6 +645,7 @@ msgstr "Без фото"
 #: src/features/profile/pages/SecurityPage.tsx
 #: src/features/signing/components/SigningSecurity.tsx
 #: src/features/signing/pages/SigningPages.tsx
+#: src/shared/i18n/display.ts
 msgid "Безпека"
 msgstr "Безпека"
 
@@ -2481,6 +2482,10 @@ msgstr "Заголовок не може бути довшим за 200 симв
 msgid "закінчується на {lastDigits}"
 msgstr "закінчується на {lastDigits}"
 
+#: src/shared/i18n/display.ts
+msgid "Законодавство"
+msgstr "Законодавство"
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Закреслений"
@@ -3106,6 +3111,10 @@ msgstr "Індивідуальні дозволи"
 msgctxt "help"
 msgid "Індивідуальні дозволи"
 msgstr "Індивідуальні дозволи"
+
+#: src/shared/i18n/display.ts
+msgid "Інструкції"
+msgstr "Інструкції"
 
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "Інструкція користувача"
@@ -4155,10 +4164,6 @@ msgstr "Набори дозволів, які дають посади."
 #: src/shared/ui/PageHeader.tsx
 msgid "Навігаційний ланцюжок"
 msgstr "Навігаційний ланцюжок"
-
-#: src/shared/i18n/display.ts
-msgid "Навчання та розвиток"
-msgstr "Навчання та розвиток"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Надавач"
@@ -5215,6 +5220,10 @@ msgstr "Нові"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Нові коди"
 msgstr "Нові коди"
+
+#: src/shared/i18n/display.ts
+msgid "Нові можливості"
+msgstr "Нові можливості"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Нові паролі бази"
@@ -6869,10 +6878,6 @@ msgstr "Повторіть новий пароль"
 msgid "Повторіть пароль"
 msgstr "Повторіть пароль"
 
-#: src/shared/i18n/display.ts
-msgid "Події"
-msgstr "Події"
-
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "Подій не знайдено"
@@ -7433,10 +7438,6 @@ msgstr "Продовжити"
 #: src/features/news/components/Discussion.tsx
 msgid "Продовжити гілку ({replyCount}) →"
 msgstr "Продовжити гілку ({replyCount}) →"
-
-#: src/shared/i18n/display.ts
-msgid "Проєкти та досягнення"
-msgstr "Проєкти та досягнення"
 
 #: src/shared/i18n/display.ts
 msgid "Пропозиція"
@@ -8571,6 +8572,10 @@ msgstr "Темна"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Технічні відомості"
 msgstr "Технічні відомості"
+
+#: src/shared/i18n/display.ts
+msgid "Технічні роботи"
+msgstr "Технічні роботи"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Тимчасово заблоковано"

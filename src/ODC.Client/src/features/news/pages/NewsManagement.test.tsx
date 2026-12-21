@@ -37,7 +37,7 @@ describe("NewsManagePage", () => {
                 makeNewsItem({
                     id: "n-2",
                     title: "Чернетка новини",
-                    category: "Event",
+                    category: "Maintenance",
                     publishedAt: null,
                 }),
             ]),
@@ -47,10 +47,10 @@ describe("NewsManagePage", () => {
         const published = (await screen.findByRole("link", { name: /^Опублікована/ })).closest("tr") as HTMLElement;
         expect(within(published).getByText("Опубліковано")).toBeInTheDocument();
         expect(within(published).getByText("Закріплено")).toBeInTheDocument();
-        expect(within(published).getByText("Новини")).toBeInTheDocument();
+        expect(within(published).getByText("Нові можливості")).toBeInTheDocument();
         const draft = screen.getByRole("link", { name: /^Чернетка новини/ }).closest("tr") as HTMLElement;
         expect(within(draft).getByText("Чернетка")).toBeInTheDocument();
-        expect(within(draft).getByText("Події")).toBeInTheDocument();
+        expect(within(draft).getByText("Технічні роботи")).toBeInTheDocument();
         // The title is the one link of the row.
         expect(within(draft).getAllByRole("link")).toEqual([screen.getByRole("link", { name: /^Чернетка новини/ })]);
         expect(screen.getByRole("link", { name: /^Чернетка новини/ })).toHaveAttribute("href", "/news/manage/n-2");
@@ -121,7 +121,7 @@ describe("NewsEditorPage", () => {
         renderNew();
 
         expect(await screen.findByRole("heading", { name: "Створити новину" })).toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Категорія" })).toHaveTextContent("Новини");
+        expect(screen.getByRole("combobox", { name: "Категорія" })).toHaveTextContent("Нові можливості");
         expect(screen.queryByRole("combobox", { name: "Організація" })).not.toBeInTheDocument();
         const publish = screen.getByRole("button", { name: "Опублікувати" });
         expect(publish).toHaveAttribute("type", "submit");
@@ -161,7 +161,7 @@ describe("NewsEditorPage", () => {
         expect(created[0]?.body).toMatchObject({
             title: "Новий корпус",
             summary: "Відкриття у п'ятницю",
-            category: "News",
+            category: "Feature",
             isPinned: true,
             publish: false,
             removeCover: false,

@@ -645,6 +645,7 @@ msgstr "No photo"
 #: src/features/profile/pages/SecurityPage.tsx
 #: src/features/signing/components/SigningSecurity.tsx
 #: src/features/signing/pages/SigningPages.tsx
+#: src/shared/i18n/display.ts
 msgid "Безпека"
 msgstr "Security"
 
@@ -2481,6 +2482,10 @@ msgstr "The title cannot be longer than 200 characters."
 msgid "закінчується на {lastDigits}"
 msgstr "ends in {lastDigits}"
 
+#: src/shared/i18n/display.ts
+msgid "Законодавство"
+msgstr "Legislation"
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Закреслений"
@@ -3106,6 +3111,10 @@ msgstr "Individual permissions"
 msgctxt "help"
 msgid "Індивідуальні дозволи"
 msgstr "Individual permissions"
+
+#: src/shared/i18n/display.ts
+msgid "Інструкції"
+msgstr "Guides"
 
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "Інструкція користувача"
@@ -4155,10 +4164,6 @@ msgstr "The permission sets that positions give."
 #: src/shared/ui/PageHeader.tsx
 msgid "Навігаційний ланцюжок"
 msgstr "Breadcrumbs"
-
-#: src/shared/i18n/display.ts
-msgid "Навчання та розвиток"
-msgstr "Training and development"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Надавач"
@@ -5216,6 +5221,10 @@ msgstr "Newest"
 msgid "Нові коди"
 msgstr "New codes"
 
+#: src/shared/i18n/display.ts
+msgid "Нові можливості"
+msgstr "New features"
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Нові паролі бази"
 msgstr "New database passwords"
@@ -5463,7 +5472,7 @@ msgstr "Help overview"
 
 #: src/shared/i18n/display.ts
 msgid "Оголошення"
-msgstr "Announcement"
+msgstr "Announcements"
 
 #: src/shared/session/adminSections.ts
 msgid "Оголошення кабінету, які бачать усі користувачі в кожній організації."
@@ -6869,10 +6878,6 @@ msgstr "Confirm new password"
 msgid "Повторіть пароль"
 msgstr "Confirm password"
 
-#: src/shared/i18n/display.ts
-msgid "Події"
-msgstr "Events"
-
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "No events found"
@@ -7433,10 +7438,6 @@ msgstr "Continue"
 #: src/features/news/components/Discussion.tsx
 msgid "Продовжити гілку ({replyCount}) →"
 msgstr "Continue this thread ({replyCount}) →"
-
-#: src/shared/i18n/display.ts
-msgid "Проєкти та досягнення"
-msgstr "Projects and achievements"
 
 #: src/shared/i18n/display.ts
 msgid "Пропозиція"
@@ -8571,6 +8572,10 @@ msgstr "Dark"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Технічні відомості"
 msgstr "Technical details"
+
+#: src/shared/i18n/display.ts
+msgid "Технічні роботи"
+msgstr "Maintenance"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Тимчасово заблоковано"

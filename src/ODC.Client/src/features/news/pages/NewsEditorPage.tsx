@@ -152,7 +152,7 @@ function ArticleEditor({ existing }: ArticleEditorProps) {
             title: existing?.title ?? "",
             summary: existing?.summary ?? "",
             body: existing?.bodyHtml ?? "",
-            category: existing?.category ?? "News",
+            category: existing?.category ?? "Feature",
             isPinned: existing?.isPinned ?? false,
             allowComments: existing?.allowComments ?? true,
             removeCover: false,

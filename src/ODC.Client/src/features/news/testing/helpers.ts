@@ -15,7 +15,7 @@ export function makeNewsItem(overrides: Partial<Schemas["NewsListItemDto"]> = {}
         slug: "new-building",
         title: "Відкриття нового корпусу",
         summary: "Урочисте відкриття відбудеться у п'ятницю.",
-        category: "News",
+        category: "Feature",
         coverImageUrl: null,
         coverThumbnailUrl: null,
         isPinned: false,

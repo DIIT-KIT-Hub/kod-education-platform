@@ -17,7 +17,7 @@ export function Content() {
             <Figure src={newsArticleImage} alt="The page of a post" caption="The page of a post with reactions and the discussion." />
             <ul>
                 <li>
-                    Category tabs: <Ui>All</Ui>, “News”, “Announcement”, “Events”, “Training and development”, “Projects and achievements”.
+                    Category tabs: <Ui>All</Ui>, “New features”, “Maintenance”, “Guides”, “Security”, “Legislation” and “Announcements”.
                 </li>
                 <li>
                     The <Ui>Search news</Ui> field searches titles and summaries.

@@ -31,7 +31,7 @@ describe("NewsPage", () => {
                         id: "10000000-0000-7000-8000-000000000002",
                         slug: "training",
                         title: "Курси підвищення кваліфікації",
-                        category: "Training",
+                        category: "Guide",
                         coverImageUrl: "/media/c2",
                         coverThumbnailUrl: null,
                     }),
@@ -53,7 +53,7 @@ describe("NewsPage", () => {
         expect(within(first).getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
 
         const second = screen.getByRole("link", { name: /Курси підвищення кваліфікації/ });
-        expect(within(second).getByText("Навчання та розвиток")).toBeInTheDocument();
+        expect(within(second).getByText("Інструкції")).toBeInTheDocument();
         expect(within(second).queryByText("Закріплено")).not.toBeInTheDocument();
 
         // The thumbnail of the cover when there is one, the cover itself otherwise.
@@ -103,7 +103,7 @@ describe("NewsPage", () => {
 
     it("says when nothing was found and clears the category and the search together", async () => {
         const calls = mockApi("get", "/api/v1/news", makePage([]));
-        const { user } = renderNews({ state: { view: "category=Event&search=корпус" } });
+        const { user } = renderNews({ state: { view: "category=Maintenance&search=корпус" } });
 
         expect(await screen.findByText("Новин не знайдено")).toBeInTheDocument();
         expect(screen.getByText("Спробуйте іншу категорію або пошуковий запит.")).toBeInTheDocument();
@@ -139,12 +139,12 @@ describe("NewsPage", () => {
             within(tabs)
                 .getAllByRole("link")
                 .map((link) => link.textContent),
-        ).toEqual(["Усі", "Новини", "Оголошення", "Події", "Навчання та розвиток", "Проєкти та досягнення"]);
+        ).toEqual(["Усі", "Нові можливості", "Технічні роботи", "Інструкції", "Безпека", "Законодавство", "Оголошення"]);
 
-        await user.click(within(tabs).getByRole("link", { name: "Події" }));
+        await user.click(within(tabs).getByRole("link", { name: "Технічні роботи" }));
 
-        await waitFor(() => expect(calls.at(-1)?.query.get("Category")).toBe("Event"));
-        expect(within(tabs).getByRole("link", { name: "Події" })).toHaveAttribute("aria-current", "page");
+        await waitFor(() => expect(calls.at(-1)?.query.get("Category")).toBe("Maintenance"));
+        expect(within(tabs).getByRole("link", { name: "Технічні роботи" })).toHaveAttribute("aria-current", "page");
         expect(within(tabs).getByRole("link", { name: "Усі" })).not.toHaveAttribute("aria-current");
     });
 

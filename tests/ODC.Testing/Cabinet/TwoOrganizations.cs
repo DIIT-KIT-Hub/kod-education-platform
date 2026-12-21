@@ -358,7 +358,7 @@ internal sealed class TwoOrganizations : IDisposable
     /// <returns>The article.</returns>
     public NewsArticle News(string title)
     {
-        var article = new NewsArticle(Guid.NewGuid().ToString("N"), title, "Анонс", "<p>Текст</p>", NewsBodyFormat.Html, NewsCategory.News, Admin.Id);
+        var article = new NewsArticle(Guid.NewGuid().ToString("N"), title, "Анонс", "<p>Текст</p>", NewsBodyFormat.Html, NewsCategory.Feature, Admin.Id);
         article.Publish(DateTimeOffset.UtcNow);
         Master.NewsArticles.Add(article);
         Master.SaveChanges();
