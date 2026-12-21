@@ -10,10 +10,9 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 /// the guests it admitted (a signer, a chat member of another organization: an admitted participation). A person who
 /// left is neither (review R2-Q05): their documents stay in the organization and the other person of a one-to-one chat
 /// keeps it as history, but they no longer read or hear of any of it — only of what a member admits them to again after
-/// they left (a route, a chat), as a guest. A reply under the
-/// news also reaches its visitors (any participation: a reader who commented on its news of the whole cabinet), and the
-/// requests to the platform support are no organization's work: the organization only keeps the notification for a
-/// person who works there (<see cref="INotifier.NotifyWhereTheyWorkAsync"/>).
+/// they left (a route, a chat), as a guest. The requests to
+/// the platform support and the cabinet's news are no organization's work: the organization only keeps the notification
+/// for a person who works there (<see cref="INotifier.NotifyWhereTheyWorkAsync"/>).
 /// </summary>
 /// <param name="db">The organization's database (the positions).</param>
 /// <param name="master">The master database (the participations).</param>
@@ -21,19 +20,13 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 internal sealed class NotificationRecipients(OrganizationDbContext db, MasterDbContext master, OrganizationContext organization)
 {
     /// <summary>
-    /// Whether a kind of notification is about the platform rather than the organization (a request to the support).
+    /// Whether a kind of notification is about the platform rather than the organization (a request to the
+    /// support, a reply under the news).
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <returns>True for the requests to the support.</returns>
+    /// <returns>True for the requests to the support and the replies under the news.</returns>
     public static bool IsAboutThePlatform(NotificationKind kind) => kind is NotificationKind.TicketCreated
-        or NotificationKind.TicketReply or NotificationKind.TicketStatusChanged or NotificationKind.TicketAssigned;
-
-    /// <summary>
-    /// Whether a kind of notification also reaches the organization's visitors (not only its admitted guests).
-    /// </summary>
-    /// <param name="kind">The kind.</param>
-    /// <returns>True for the replies under news.</returns>
-    public static bool ReachesVisitors(NotificationKind kind) => kind is NotificationKind.NewsReply;
+        or NotificationKind.TicketReply or NotificationKind.TicketStatusChanged or NotificationKind.TicketAssigned or NotificationKind.NewsReply;
 
     /// <summary>
     /// The people among some who may be told about a kind of thing here (two reads at most).
@@ -58,9 +51,8 @@ internal sealed class NotificationRecipients(OrganizationDbContext db, MasterDbC
         }
 
         var here = organization.Require().Id;
-        var visitors = ReachesVisitors(kind);
         var guests = await master.Participations.AsNoTracking()
-            .Where(p => p.OrganizationId == here && others.Contains(p.UserId) && (visitors || p.Admitted))
+            .Where(p => p.OrganizationId == here && others.Contains(p.UserId) && p.Admitted)
             .Select(static p => p.UserId)
             .ToListAsync(cancellationToken);
         return [.. members, .. guests];

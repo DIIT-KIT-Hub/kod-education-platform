@@ -62,7 +62,8 @@ async function editAndSave(page: Page, button: string, change?: () => Promise<vo
 }
 
 /**
- * The life of a news article: written in the editor, read, discussed, changed and taken down.
+ * The life of a news article: written in the editor by an administrator of the cabinet, read in every organization,
+ * discussed, changed and taken down.
  */
 test.describe("news", () => {
     test("an article is written, discussed in a nested thread, edited and removed", async ({ page, pageAs, problems }) => {
@@ -70,7 +71,7 @@ test.describe("news", () => {
         const suffix = randomBytes(3).toString("hex");
         const title = `Новина е2е ${suffix}`;
         const renamed = `${title} (оновлено)`;
-        await signInPage(page, accounts.press);
+        await signInPage(page, accounts.admin);
 
         await test.step("write and publish with the editor", async () => {
             await page.goto("/news/manage/new");
@@ -114,6 +115,12 @@ test.describe("news", () => {
             await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
         });
         const address = await placeOf(page);
+
+        await test.step("a person of another organization reads it in their own", async () => {
+            const other = await pageAs(accounts.fund);
+            await openFromList(other, title);
+            await expectPlace(other, /\/news\/[^/]+$/);
+        });
 
         const reader = await pageAs(accounts.headDev);
         const first = `Перший коментар ${suffix}`;

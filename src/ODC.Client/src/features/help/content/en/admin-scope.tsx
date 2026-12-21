@@ -8,9 +8,9 @@ export function Content() {
     return (
         <>
             <p>
-                Several organizations can work in one cabinet, and each administers its own people, structure and news. That is why the
-                permissions “View users”, “Manage users”, “Import users”, “Export users”, “Account security”, “Manage structure” and “Manage
-                news” apply <strong>only in the organizations of your positions</strong> — including all their units and nested (subsidiary)
+                Several organizations can work in one cabinet, and each administers its own people and structure. That is why the
+                permissions “View users”, “Manage users”, “Import users”, “Export users”, “Account security” and “Manage structure” apply{" "}
+                <strong>only in the organizations of your positions</strong> — including all their units and nested (subsidiary)
                 organizations.
             </p>
             <ul>
@@ -69,11 +69,6 @@ export function Content() {
                             type catalog.
                         </td>
                     </tr>
-                    <tr>
-                        <td>News</td>
-                        <td>Publishes and edits news of their own organizations.</td>
-                        <td>Also news of the whole cabinet and of any organization.</td>
-                    </tr>
                 </tbody>
             </Table>
             <h2>Account in several organizations</h2>
@@ -94,7 +89,10 @@ export function Content() {
                 Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
                 organization; the logs of other organizations and of the platform are read only by the administrator of all organizations.
             </p>
-            <p>Cabinet-wide permissions (such as “Handling requests”) are granted only by those who manage roles.</p>
+            <p>
+                The “Manage news” and “Handling requests” permissions apply to the whole cabinet: every user reads the news, and requests
+                come from every organization. Only those who manage roles grant such permissions.
+            </p>
         </>
     );
 }

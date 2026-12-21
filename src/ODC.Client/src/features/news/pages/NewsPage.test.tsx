@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { makePage, makeUser } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { Permissions } from "@/shared/session/session";
 import { makeNewsItem } from "@/features/news/testing/helpers";
 import { NewsPage } from "./NewsPage";
 
@@ -25,7 +24,6 @@ describe("NewsPage", () => {
                 [
                     makeNewsItem({
                         isPinned: true,
-                        organization: { id: "o1", name: "Головне управління" },
                         coverImageUrl: "/media/c1",
                         coverThumbnailUrl: "/media/c1/thumb",
                     }),
@@ -48,7 +46,6 @@ describe("NewsPage", () => {
         expect(first).toHaveAttribute("href", "/news/new-building");
         expect(within(first).getByText("Закріплено")).toBeInTheDocument();
         expect(within(first).getByText("Урочисте відкриття відбудеться у п'ятницю.")).toBeInTheDocument();
-        expect(within(first).getByText(/Головне управління/)).toBeInTheDocument();
         expect(within(first).getByText(/5 листопада 2026/)).toBeInTheDocument();
         expect(within(first).getByTitle("Переглядів")).toHaveTextContent("42");
         expect(within(first).getByTitle("Реакцій")).toHaveTextContent("7");
@@ -87,7 +84,7 @@ describe("NewsPage", () => {
 
     it("hides the management from readers", async () => {
         mockApi("get", "/api/v1/news", makePage([]));
-        renderNews({ user: makeUser({ permissions: [Permissions.newsView] }) });
+        renderNews({ user: makeUser({ permissions: [] }) });
 
         expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Керування" })).not.toBeInTheDocument();
@@ -99,7 +96,7 @@ describe("NewsPage", () => {
         renderNews();
 
         expect(await screen.findByText("Новин ще немає")).toBeInTheDocument();
-        expect(screen.getByText("Тут з'являться новини, оголошення та події.")).toBeInTheDocument();
+        expect(screen.getByText("Тут з'являться оголошення про нові можливості, оновлення й планові роботи.")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
         expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
     });

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
@@ -163,6 +164,12 @@ internal sealed partial class Notifier(
     /// <inheritdoc />
     public async Task ForgetAsync(Guid entityId, CancellationToken cancellationToken)
     {
+        if (organization.Current is null)
+        {
+            await ForgetEverywhereAsync(entityId, cancellationToken);
+            return;
+        }
+
         var gone = await Db.Notifications.Where(n => n.EntityId == entityId).ToListAsync(cancellationToken);
         Db.Notifications.RemoveRange(gone);
         await SaveForOwnersAsync(gone, cancellationToken);
@@ -206,6 +213,36 @@ internal sealed partial class Notifier(
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Deletes the notifications about something of the master database in every active organization and tells the pages
+    /// of their owners. An organization that did not answer fails the call, so the outbox tries the message again (the
+    /// others have nothing left to delete then).
+    /// </summary>
+    /// <param name="entityId">What they concern.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when every organization is done.</returns>
+    private async Task ForgetEverywhereAsync(Guid entityId, CancellationToken cancellationToken)
+    {
+        var owners = new ConcurrentBag<Guid>();
+        try
+        {
+            await across.ReadEveryCompleteAsync(
+                async other =>
+                {
+                    var gone = await other.Notifications.Where(n => n.EntityId == entityId).ToListAsync(cancellationToken);
+                    other.Notifications.RemoveRange(gone);
+                    await other.SaveChangesAsync(cancellationToken);
+                    gone.ForEach(n => owners.Add(n.UserId));
+                    return gone.Count;
+                },
+                cancellationToken);
+        }
+        finally
+        {
+            await PublishUnreadAsync([.. owners.Distinct()], cancellationToken);
+        }
     }
 
     /// <summary>
@@ -308,6 +345,22 @@ internal sealed partial class Notifier(
         {
             Forget(changed);
             throw;
+        }
+
+        await PublishUnreadAsync(owners, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tells the pages of people their unread counts after some of their notifications were read or deleted.
+    /// </summary>
+    /// <param name="owners">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when handed over.</returns>
+    private async Task PublishUnreadAsync(List<Guid> owners, CancellationToken cancellationToken)
+    {
+        if (owners.Count == 0)
+        {
+            return;
         }
 
         var counts = await CountUnreadAsync(owners, cancellationToken);

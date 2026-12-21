@@ -35,7 +35,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
   of the documents they see);
 - saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
-  `documents.manage` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
+  `documents.routes` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
   people who left, were blocked or are unknown shown as unable to sign, a person of another organization described
   while nobody is copied or admitted — `DocumentWorld.PermissionsElsewhere` gives the permissions of someone the tests'
   database has no copy of —, the list read with the same number of statements whatever its size;

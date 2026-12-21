@@ -2,9 +2,10 @@ namespace ODC.Platform.Shared.Domain.Tenancy;
 
 /// <summary>
 /// An account takes part in an organization it does not work in: it signs a document or talks in a chat there as a
-/// guest (<see cref="Admitted"/>), or it only reads and discusses the organization's news of the whole cabinet. Kept in the master database next to the memberships, so the lists that gather a person's work from all their
-/// organizations (documents waiting for their signature, chats, notifications) know which databases to read, and the
-/// person's profile is copied there too. Written after the organization's change that admits the person was saved
+/// guest (<see cref="Admitted"/>), or it is only known there (a platform administrator who worked there, a person whose
+/// notifications are left). Kept in the master database next to the memberships, so the lists that gather a person's work
+/// from all their organizations (documents waiting for their signature, chats, notifications) know which databases to
+/// read, and the person's profile is copied there too. Written after the organization's change that admits the person was saved
 /// (<see cref="GuestsAdmitted"/>), so a refused change grants nothing; it may still name an organization where nothing is
 /// left for the person (a document deleted later) until the next start removes it (review M18): a list finds nothing
 /// there meanwhile.
@@ -17,7 +18,7 @@ public sealed class Participation
     /// <param name="userId">The account.</param>
     /// <param name="organizationId">The organization.</param>
     /// <param name="createdAt">When the person was first admitted.</param>
-    /// <param name="admitted">Whether a member of the organization let the person in (else they only read its news).</param>
+    /// <param name="admitted">Whether a member of the organization let the person in (else they are only known there).</param>
     public Participation(Guid userId, Guid organizationId, DateTimeOffset createdAt, bool admitted)
     {
         UserId = userId;
@@ -50,8 +51,8 @@ public sealed class Participation
 
     /// <summary>
     /// Gets a value indicating whether a member of the organization let the person in (a signer of its document, a
-    /// member of its chat): only then do they get a guest's powers there. A reader who reacted to or commented on a news
-    /// of the whole cabinet is known there (their profile copy is kept and their notifications are read) but gets none.
+    /// member of its chat): only then do they get a guest's powers there. A person only known there keeps a
+    /// profile copy and their notifications are read, but they get none.
     /// </summary>
     public bool Admitted { get; private set; }
 
@@ -61,7 +62,7 @@ public sealed class Participation
     public void Admit() => Admitted = true;
 
     /// <summary>
-    /// Takes the admission away: nothing a member let the person in to is left (they still read the news there).
+    /// Takes the admission away: nothing a member let the person in to is left.
     /// </summary>
     public void Withdraw() => Admitted = false;
 }

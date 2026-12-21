@@ -168,12 +168,6 @@
           "ODC.SharedKernel": "[1.0.0, )"
         }
       },
-      "odc.modules.people.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "ODC.SharedKernel": "[1.0.0, )"
-        }
-      },
       "odc.platform": {
         "type": "Project",
         "dependencies": {

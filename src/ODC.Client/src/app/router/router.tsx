@@ -172,8 +172,8 @@ const routes: RouteObject[] = [
                                         ],
                                     },
                                     {
+                                        // The cabinet's own news: everyone reads them, news.manage writes them.
                                         path: "news",
-                                        loader: requirePermission(Permissions.newsView),
                                         children: [
                                             {
                                                 index: true,

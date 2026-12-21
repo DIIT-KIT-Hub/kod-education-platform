@@ -262,7 +262,7 @@ describe("guards in the table", () => {
     it("keeps the home and the personal pages open for a user without permissions", async () => {
         signedIn(makeUser({ permissions: [] }));
 
-        for (const url of ["/", "/notifications", "/profile", "/requests", "/requests/new", "/help"]) {
+        for (const url of ["/", "/news", "/news/some-article", "/notifications", "/profile", "/requests", "/requests/new", "/help"]) {
             const router = await open(url);
             expect(at(router)).toBe(url);
             expect(router.state.errors).toBeNull();
@@ -276,7 +276,6 @@ describe("guards in the table", () => {
         "/documents/routes/new",
         "/documents/5/edit",
         "/chats",
-        "/news",
         "/news/manage",
         "/signing",
         "/structure",
@@ -320,7 +319,7 @@ describe("guards in the table", () => {
     });
 
     it("answers 403 for a news editor page without the manage permission", async () => {
-        signedIn(makeUser({ permissions: [Permissions.newsView] }));
+        signedIn(makeUser({ permissions: [] }));
 
         expect(refusal(await open("/news"))).toBeNull();
         expect(refusal(await open("/news/manage/new"))).toBe(403);
@@ -331,7 +330,6 @@ describe("guards in the table", () => {
     it.each([
         ["documents", ["/documents"]],
         ["signing", ["/signing"]],
-        ["news", ["/news"]],
         ["chats", ["/chats"]],
         ["structure", ["/structure", "/admin/units"]],
         ["admin", ["/admin"]],

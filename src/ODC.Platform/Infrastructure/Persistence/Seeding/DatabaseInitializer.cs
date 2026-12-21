@@ -44,7 +44,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="configuration">The configuration (whether the log has a database of its own).</param>
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
-/// <param name="seeds">What the modules do at the start.</param>
+/// <param name="seeds">The demo data of the modules.</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
@@ -126,7 +126,7 @@ public sealed partial class DatabaseInitializer(
         ("engineer@odc.local", "Коваленко", "Марія", "Андріївна", "DEV-WEB", SystemRoles.Employee, "Провідний інженер-програміст", "3000055555"),
         ("clerk@odc.local", "Шевчук", "Тетяна", "Іванівна", "OFFICE", SystemRoles.RecordsClerk, "Діловод", "3000066660"),
         ("hr@odc.local", "Поліщук", "Оксана", "Василівна", "HR", SystemRoles.HrSpecialist, "Інспектор з кадрів", "3000077776"),
-        ("press@odc.local", "Лисенко", "Юлія", "Олександрівна", "COMM", SystemRoles.Communications, "Менеджер з комунікацій", "3000088881"),
+        ("press@odc.local", "Лисенко", "Юлія", "Олександрівна", "COMM", SystemRoles.Employee, "Менеджер з комунікацій", "3000088881"),
         ("lviv@odc.local", "Гнатюк", "Роман", "Степанович", "LVIV", SystemRoles.HeadOfUnit, "Директор філії", "3000099997"),
         ("external@odc.local", "Гончаренко", "Максим", "Ігорович", null, SystemRoles.External, "Представник контрагента", "3000111100"),
         ("fund@odc.local", "Олійник", "Світлана", "Миколаївна", "FUND", SystemRoles.Head, "Голова правління", "3000122216"),
@@ -219,16 +219,11 @@ public sealed partial class DatabaseInitializer(
                 var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
                 var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
                 await SeedDemoStaffAsync(root, units, roles, cancellationToken);
-                foreach (var seed in seeds)
-                {
-                    await seed.SeedDemoAsync(root, fund, cancellationToken);
-                }
             });
-        }
-
-        foreach (var seed in seeds)
-        {
-            await TryInitializeAsync(seed.GetType().Name, () => seed.StartAsync(cancellationToken));
+            foreach (var seed in seeds)
+            {
+                await TryInitializeAsync(seed.GetType().Name, () => seed.SeedDemoAsync(cancellationToken));
+            }
         }
     }
 

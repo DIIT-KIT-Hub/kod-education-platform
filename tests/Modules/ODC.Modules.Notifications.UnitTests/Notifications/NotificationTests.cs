@@ -6,6 +6,8 @@ using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
+using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
 using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
@@ -57,7 +59,7 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task A_reply_reaches_the_author_of_the_comment_but_not_its_own_writer()
     {
-        var article = _world.News("Загальна новина", null);
+        var article = _world.News("Загальна новина");
         var root = (await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
 
         await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(article.Id, root, "Доповнення"));
@@ -74,10 +76,24 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task Opening_the_discussion_reads_the_notifications_about_its_article()
+    {
+        var article = _world.News("Новина");
+        var author = _world.As(_world.EmployeeA);
+        var root = (await author.SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
+        (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, root, "Відповідь"))).Ok();
+        Assert.Equal(1, await author.SendAsync(new CountUnreadNotificationsQuery()));
+
+        (await author.SendAsync(new GetNewsDiscussionQuery(article.Id, 1, 10, CommentSort.Oldest))).Ok();
+
+        Assert.Equal(0, await author.SendAsync(new CountUnreadNotificationsQuery()));
+    }
+
+    [Fact]
     public async Task A_deleted_article_takes_the_notifications_about_it_with_it()
     {
-        var article = _world.News("Новина", _world.A);
-        var kept = _world.News("Інша новина", _world.A);
+        var article = _world.News("Новина");
+        var kept = _world.News("Інша новина");
         foreach (var id in new[] { article.Id, kept.Id })
         {
             var root = (await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(id, null, "Питання"))).Ok();
@@ -160,16 +176,16 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
-    public async Task Only_members_and_admitted_guests_hear_of_the_organization_and_its_visitors_only_of_replies_under_news()
+    public async Task Only_members_and_admitted_guests_hear_of_the_organization_and_anybody_of_the_platform_and_its_news()
     {
         var former = _world.AddPerson("former@odc.local");
         var guest = _world.AddPerson("guest@odc.local");
-        var visitor = _world.AddPerson("visitor@odc.local");
+        var known = _world.AddPerson("known@odc.local");
         _world.Master.Participations.Add(new Participation(guest.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: true));
-        _world.Master.Participations.Add(new Participation(visitor.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: false));
+        _world.Master.Participations.Add(new Participation(known.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: false));
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         var context = _world.As(_world.EmployeeA);
-        Guid[] everyone = [_world.EmployeeS.Id, former.Id, guest.Id, visitor.Id];
+        Guid[] everyone = [_world.EmployeeS.Id, former.Id, guest.Id, known.Id];
 
         async Task<Guid[]> ToldOfAsync(NotificationKind kind)
         {
@@ -181,7 +197,7 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
 
         Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.DocumentToSign));
         Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.ChatMessage));
-        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id, visitor.Id }.Order(), await ToldOfAsync(NotificationKind.NewsReply));
+        Assert.Equal(everyone.Order(), await ToldOfAsync(NotificationKind.NewsReply));
         Assert.Equal(everyone.Order(), await ToldOfAsync(NotificationKind.TicketReply));
     }
 

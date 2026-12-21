@@ -12,5 +12,6 @@ dotnet test tests/Modules/ODC.Modules.Notifications.UnitTests -c Lead --no-build
 
 - notifications: replies, chat messages collected, read and deleted by their recipient, a second delivery of one outbox
   message notifying nobody twice (two deliveries at the same moment too: the unique index);
-- only members and admitted guests told of an organization (visitors only of replies under news);
+- only members and admitted guests told of an organization, anybody of the platform's requests and news; the discussion opened reads the notifications
+  about its article;
 - the retention of read and unread notifications and its settings, its first round at the start (review R4-Q07).

@@ -130,8 +130,8 @@ public sealed class RequestContractsTests
     {
         static string? Refusal(object contract) => RequestContracts.Check(contract)?.Message;
 
-        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null, false, true, false, null)));
-        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", NewsCategory.News, false, true, false, null)));
+        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null, false, true, false)));
+        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", NewsCategory.News, false, true, false)));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));
         Assert.Equal("Поле «Порядок підписання» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), Kind = DocumentKind.Order }));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), SigningMode = SigningMode.Parallel }));

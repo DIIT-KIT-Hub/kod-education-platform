@@ -2,12 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Route, Save, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, type NavigateOptions, type To } from "react-router";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { SavedRouteDto, SigningMode, UserLookupItemDto } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { useViewParams, viewTarget } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
 import { asLevel, effectivePackaging, routeFormats, signatureName } from "@/shared/signing/formats";
@@ -25,8 +25,28 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { RouteScope } from "@/features/documents/components/RouteScope";
 import { SignersField } from "@/features/documents/components/SignersField";
 import { maxRouteNameLength, missingOf, routeNamed, signersOf } from "@/features/documents/lib/savedRoutes";
+
+/**
+ * The tab of the list a route stands on.
+ * @param shared Whether it is a base route of the organization.
+ * @returns The address.
+ */
+function listOf(shared: boolean): string {
+    return `/documents/routes?scope=${shared ? "base" : "own"}`;
+}
+
+/**
+ * Where a saved route leads: its tab of the list, in place of the form.
+ * @param shared Whether it is a base route of the organization.
+ * @returns The arguments of the navigation.
+ */
+function arrivalAt(shared: boolean): [To, NavigateOptions] {
+    const { to, state } = viewTarget(listOf(shared));
+    return [to, { state, replace: true }];
+}
 
 /**
  * Creates a saved route (from nothing or as a copy of another one) or changes one.
@@ -60,7 +80,7 @@ export function SavedRouteEditorPage() {
                         <EmptyState
                             icon={Route}
                             title={t`Маршрут не можна змінити`}
-                            text={t`Його видалено, або змінювати його може лише той, хто керує документами організації.`}
+                            text={t`Його видалено, або це базовий маршрут організації, який змінюють лише ті, хто має на це дозвіл. Ви можете створити його копію для себе.`}
                         >
                             <ButtonLink to="/documents/routes" variant="secondary" icon={ArrowLeft}>
                                 {t`До маршрутів`}
@@ -72,7 +92,15 @@ export function SavedRouteEditorPage() {
         );
     }
 
-    return <RouteForm key={id ?? copyOf ?? "new"} source={source} copy={id === undefined} routes={routes.data ?? []} />;
+    return (
+        <RouteForm
+            key={id ?? copyOf ?? "new"}
+            source={source}
+            copy={id === undefined}
+            base={params.get("scope") === "base"}
+            routes={routes.data ?? []}
+        />
+    );
 }
 
 /**
@@ -83,6 +111,8 @@ interface RouteFormProps {
     readonly source: SavedRouteDto | null;
     /** Whether a new route is made of it; false changes it. */
     readonly copy: boolean;
+    /** Whether a new route starts as a base one of the organization. */
+    readonly base: boolean;
     /** The saved routes: names are unique among them. */
     readonly routes: readonly SavedRouteDto[];
 }
@@ -92,11 +122,11 @@ interface RouteFormProps {
  * @param props The props.
  * @returns The form.
  */
-function RouteForm({ source, copy, routes }: RouteFormProps) {
+function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const canShare = hasPermission(useCurrentUser(), Permissions.documentsManage);
+    const canShare = hasPermission(useCurrentUser(), Permissions.documentsRoutes);
     const existing = copy ? null : source;
     const saved = useRef(false);
     const nameInput = useRef<HTMLInputElement>(null);
@@ -104,7 +134,7 @@ function RouteForm({ source, copy, routes }: RouteFormProps) {
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState(() => (existing ? existing.name : source ? copyName(source.name, t`копія`, routes) : ""));
     const [nameError, setNameError] = useState<string | null>(null);
-    const [shared, setShared] = useState(existing?.isShared ?? false);
+    const [shared, setShared] = useState(existing?.isShared ?? (base && canShare));
     const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(() => (source ? signersOf(source) : []));
     const [mode, setMode] = useState<SigningMode>(source?.signingMode ?? "Sequential");
     // Nothing chosen: a PDF is signed as a PDF, anything else gets CAdES, as in a document without a saved route.
@@ -161,7 +191,8 @@ function RouteForm({ source, copy, routes }: RouteFormProps) {
             saved.current = true;
             await refreshSavedRoutes(queryClient);
             toast(existing ? t`Маршрут оновлено` : t`Маршрут збережено`);
-            await navigate("/documents/routes", { replace: true });
+            // The tab the route stands on now.
+            await navigate(...arrivalAt(shared));
         } catch (failure) {
             const message = describeError(failure, t`Не вдалося зберегти маршрут. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "saved_route_name_taken") {
@@ -174,22 +205,26 @@ function RouteForm({ source, copy, routes }: RouteFormProps) {
         }
     }
 
+    // Back to the tab this form was opened from.
+    const list = listOf(source?.isShared ?? (base && canShare));
     const nobodyKnown = t`обліковий запис недоступний`;
     const missingNames = missing.map((signer) => signer.fullName ?? nobodyKnown).join(", ");
 
     return (
         <>
             <PageHeader
-                title={existing ? t`Редагування маршруту` : t`Новий маршрут`}
+                title={existing ? t`Редагування маршруту` : shared ? t`Новий базовий маршрут` : t`Новий маршрут`}
                 subtitle={
                     existing
                         ? t`Зміни стосуватимуться лише нових документів: у вже створених маршрут лишиться таким, як є.`
-                        : t`Додайте підписантів один раз, а потім обирайте їх усіх одним натисканням.`
+                        : shared
+                          ? t`Його побачать у новому документі всі, хто створює документи в організації.`
+                          : t`Додайте підписантів один раз, а потім обирайте їх усіх одним натисканням.`
                 }
                 breadcrumbs={[
                     { text: t`Документи`, to: "/documents" },
-                    { text: t`Збережені маршрути`, to: "/documents/routes" },
-                    { text: existing ? t`«${insideQuotes(existing.name)}»` : t`Новий маршрут` },
+                    { text: t`Збережені маршрути`, to: list },
+                    { text: existing ? t`«${insideQuotes(existing.name)}»` : shared ? t`Новий базовий маршрут` : t`Новий маршрут` },
                 ]}
             />
             <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
@@ -256,17 +291,12 @@ function RouteForm({ source, copy, routes }: RouteFormProps) {
                             )}
                         </Field>
                         {canShare && (
-                            <Segmented
-                                label={t`Хто бачить маршрут`}
-                                value={shared ? "shared" : "own"}
-                                onChange={(value) => {
-                                    marking(setShared)(value === "shared");
+                            <RouteScope
+                                shared={shared}
+                                onChange={(next) => {
+                                    marking(setShared)(next);
                                     setNameError(null);
                                 }}
-                                options={[
-                                    { value: "own", label: t`Лише я`, hint: t`інші його не бачать` },
-                                    { value: "shared", label: t`Уся організація`, hint: t`усі, хто створює документи` },
-                                ]}
                             />
                         )}
                         <Button block icon={Save} busy={busy} disabled={signers.length === 0} onClick={() => void save()}>
@@ -275,7 +305,7 @@ function RouteForm({ source, copy, routes }: RouteFormProps) {
                         {signers.length === 0 && (
                             <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додайте хоча б одного підписанта.`}</p>
                         )}
-                        <ButtonLink to="/documents/routes" variant="ghost" block icon={ArrowLeft}>
+                        <ButtonLink to={list} variant="ghost" block icon={ArrowLeft}>
                             {t`Скасувати`}
                         </ButtonLink>
                     </Card>

@@ -55,7 +55,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
 
 Holds what other modules may use, and nothing else:
 
-- interfaces of facts (`IDocumentFacts`, `ICommunicationFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
+- interfaces of facts (`IDocumentFacts`, `ICommunicationFacts`, `INewsFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
   the modules whose content an organization's card counts), implemented inside a module and registered by its `IModule`;
 - the records they answer (`DocumentSigningFactsDto`, `ChatMessageFactsDto`, `NewsReplyFactsDto`, `TicketFactsDto`,
   `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`, `NewsCategory`,

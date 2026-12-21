@@ -20,8 +20,8 @@ public interface IAccessScope
     Task<IReadOnlySet<Guid>> GetOrganizationScopeAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns where an administrative permission of the current user applies (<c>users.*</c>, <c>structure.manage</c>,
-    /// <c>news.manage</c>): every organization with <c>administration.all</c>; otherwise the organizations, with all their units,
+    /// Returns where an administrative permission of the current user applies (<c>users.*</c>,
+    /// <c>structure.manage</c>): every organization with <c>administration.all</c>; otherwise the organizations, with all their units,
     /// of the positions whose role grants the permission (of every position when the permission is granted individually).
     /// Nothing when the user does not have the permission.
     /// </summary>

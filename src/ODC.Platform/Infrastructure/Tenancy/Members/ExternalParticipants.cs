@@ -100,7 +100,7 @@ public sealed class ExternalParticipants(
 
     /// <summary>
     /// The people of other organizations a member let in here (signers, chat members): of the profile copies without a
-    /// position, only they may be offered in the organization's pickers. Readers of its news and people who left are not.
+    /// position, only they may be offered in the organization's pickers. People who left are not.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Their identifiers.</returns>
@@ -184,10 +184,9 @@ public sealed class ExternalParticipants(
     }
 
     /// <summary>
-    /// Makes sure a person who acts in the organization without working there (a platform administrator, a reader of
-    /// its news of the whole cabinet who reacts or comments) has a profile copy, so what they create there can point at
-    /// them, and a participation that is no admission: their copy is kept up to date and their notifications there are
-    /// read, but they get no guest's powers. Checked once a minute per person.
+    /// Makes sure a platform administrator at work in an organization they are no member of has a profile copy there, so
+    /// what they create can point at them, and a participation that is no admission: their copy is kept up to date and
+    /// their notifications there are read, but they get no guest's powers. Checked once a minute per person.
     /// </summary>
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

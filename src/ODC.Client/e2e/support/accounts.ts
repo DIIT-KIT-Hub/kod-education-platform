@@ -28,7 +28,7 @@ export const accounts = {
     clerk: "clerk@odc.local",
     /** The HR specialist. */
     hr: "hr@odc.local",
-    /** The communications manager (news). */
+    /** The communications manager (an employee without special permissions). */
     press: "press@odc.local",
     /** The head of the Lviv branch. */
     lviv: "lviv@odc.local",

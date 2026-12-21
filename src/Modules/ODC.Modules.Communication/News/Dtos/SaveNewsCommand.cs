@@ -14,7 +14,6 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="Publish">Whether the article is published.</param>
 /// <param name="CoverImage">A new cover image, if any.</param>
 /// <param name="RemoveCover">Whether to remove the existing cover.</param>
-/// <param name="OrganizationId">The organization of the article; <see langword="null"/> for news of the whole cabinet.</param>
 /// <param name="AllowComments">Whether readers may comment.</param>
 public sealed record SaveNewsCommand(
     string Title,
@@ -25,5 +24,4 @@ public sealed record SaveNewsCommand(
     bool Publish,
     FileUpload? CoverImage,
     bool RemoveCover,
-    Guid? OrganizationId,
     bool AllowComments = true);

@@ -8,7 +8,6 @@ import { msg } from "@lingui/core/macro";
 export const auditEntityNames: Readonly<Record<string, MessageDescriptor>> = {
     IdentityUserClaim: msg({ message: "Ознака облікового запису", context: "audit-entity" }),
     IdentityUserToken: msg({ message: "Дані автентифікатора", context: "audit-entity" }),
-    GeneralArticle: msg({ message: "Новина всього кабінету", context: "audit-entity" }),
     Ticket: msg({ message: "Звернення", context: "audit-entity" }),
     TicketAttachment: msg({ message: "Вкладення звернення", context: "audit-entity" }),
     TicketMessage: msg({ message: "Повідомлення у зверненні", context: "audit-entity" }),
@@ -123,7 +122,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     IsOrganization: msg({ message: "Є організацією", context: "audit-field" }),
     IsPinned: msg({ message: "Закріплено", context: "audit-field" }),
     IsPrimary: msg({ message: "Основна посада", context: "audit-field" }),
-    IsShared: msg({ message: "Доступний усій організації", context: "audit-field" }),
+    IsShared: msg({ message: "Базовий маршрут організації", context: "audit-field" }),
     IsSystem: msg({ message: "Системна роль", context: "audit-field" }),
     IssuerName: msg({ message: "Видавець", context: "audit-field" }),
     JoinedAt: msg({ message: "Час приєднання", context: "audit-field" }),

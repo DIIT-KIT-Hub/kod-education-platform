@@ -94,7 +94,7 @@ internal sealed class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(signerIds);
 
-        // A profile copy without a position here (a reader of the news, a person who left) is no member: such a person
+        // A profile copy without a position here (a person who left, a platform administrator) is no member: such a person
         // signs only as anyone of another organization would.
         var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();

@@ -142,7 +142,7 @@ internal sealed partial class GetOrganizationHandler(
             .ToListAsync(cancellationToken);
         var held = await positions.GetPrimaryAsync(rows.Select(static r => r.Id).Concat(administrators.Select(static a => a.Id)).Distinct(), cancellationToken);
 
-        // The modules count what they keep here (documents, news, chats, signed files).
+        // The modules count what they keep here (documents, chats, signed files).
         var counts = new Dictionary<string, ContentCountDto>(StringComparer.Ordinal);
         foreach (var source in services.GetServices<IOrganizationContent>())
         {
@@ -157,7 +157,6 @@ internal sealed partial class GetOrganizationHandler(
             await organization.OrganizationUnits.CountAsync(cancellationToken),
             documents?.Count ?? 0,
             documents?.ByState?.ToDictionary(StringComparer.Ordinal) ?? [],
-            counts.GetValueOrDefault(ContentKinds.News)?.Count ?? 0,
             counts.GetValueOrDefault(ContentKinds.Chats)?.Count ?? 0,
             counts.GetValueOrDefault(ContentKinds.SignedFiles)?.Count ?? 0,
             await staff.CountAsync(m => m.LastSignInAt >= since, cancellationToken),

@@ -1,6 +1,11 @@
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
+using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
+using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.UnitTests.News;
@@ -68,6 +73,22 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     public async Task Only_news_editors_upload_images()
     {
         Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UploadNewsImageCommand(Image()))).Failure());
+    }
+
+    [Fact]
+    public async Task An_image_of_a_draft_is_its_editors_and_of_a_published_article_everyones()
+    {
+        var command = new SaveNewsCommand("Фото", "Анонс", "<p>Текст</p>", NewsCategory.News, IsPinned: false, Publish: false, null, RemoveCover: false);
+        var steward = As(_world.StewardA);
+        var id = (await steward.SendAsync(new CreateNewsArticleCommand(command))).Ok();
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.True(await steward.Get<INewsImageAccess>().CanSeeAsync(id, token));
+        Assert.False(await As(_world.EmployeeB).Get<INewsImageAccess>().CanSeeAsync(id, token));
+
+        Assert.True((await steward.SendAsync(new UpdateNewsArticleCommand(id, command with { Publish = true }))).IsSuccess);
+        Assert.True(await As(_world.EmployeeB).Get<INewsImageAccess>().CanSeeAsync(id, token));
+        Assert.False(await steward.Get<INewsImageAccess>().CanSeeAsync(Guid.NewGuid(), token));
     }
 
     /// <summary>

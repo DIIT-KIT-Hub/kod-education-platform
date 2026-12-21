@@ -1006,7 +1006,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         user.SetLanguage("en");
         user.SetPhoto(photo);
         await Users.UpdateAsync(user);
-        await Users.AddClaimAsync(user, new System.Security.Claims.Claim(PermissionClaimTypes.DeniedPermission, "news.view"));
+        await Users.AddClaimAsync(user, new System.Security.Claims.Claim(PermissionClaimTypes.DeniedPermission, "users.view"));
         await Users.AddClaimAsync(user, new System.Security.Claims.Claim(PermissionClaimTypes.Permission, "audit.view"));
         var factory = new AppUserClaimsPrincipalFactory(
             Users,

@@ -19,7 +19,7 @@ namespace ODC.Modules.Communication.Media.Controllers;
 
 /// <summary>
 /// Images: the upload of a news image, and every uploaded image for signed-in users — a profile photo for everyone, a news
-/// image for those who may read its article (in the organization that holds it), an image not yet in an article for the one
+/// image for those who may read its article, an image not yet in an article for the one
 /// who uploaded it. An image never changes under its identifier, so browsers keep it for a year without asking again, and a
 /// repeated request is answered with 304 by its entity tag.
 /// </summary>
@@ -89,10 +89,8 @@ internal sealed class MediaController : ApiControllerBase
             return true;
         }
 
-        // An image not yet in an article is its uploader's; one attached before its organization was recorded is served
-        // as before (to signed-in users).
-        return image.NewsArticleId is { } articleId
-            && (image.OrganizationId is not { } organizationId || await news.CanSeeAsync(articleId, organizationId, cancellationToken));
+        // An image not yet in an article is its uploader's.
+        return image.NewsArticleId is { } articleId && await news.CanSeeAsync(articleId, cancellationToken);
     }
 
     /// <summary>

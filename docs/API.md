@@ -88,7 +88,6 @@
 | Адреса | Методи |
 | --- | --- |
 | `/news` | `GET`, `POST` |
-| `/news/organizations` | `GET` |
 | `/news/{id}` | `GET`, `PUT`, `DELETE` |
 | `/news/{id}/cover` | `PUT` |
 | `/news/{id}/views` | `POST` |

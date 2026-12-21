@@ -28,7 +28,7 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
             return [];
         }
 
-        // The people of the organization and the guests its members let in; a reader of its news or a person who left is
+        // The people of the organization and the guests its members let in; a person who left is
         // found only as anyone of another organization is (by the whole address).
         var lowered = term.Trim();
         var address = EmailAddress.SearchTerm(lowered);

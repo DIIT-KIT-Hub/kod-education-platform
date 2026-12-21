@@ -3,6 +3,7 @@ using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -14,12 +15,13 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 
 /// <summary>
-/// Reads the page of threads.
+/// Reads the page of threads; whoever reads the discussion has seen the replies they were told about.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
-internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access) : IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>>
+/// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
+internal sealed class GetNewsDiscussionHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, DomainEvents domainEvents) : IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>>
 {
     /// <inheritdoc />
     public async Task<Result<NewsDiscussionDto>> HandleAsync(GetNewsDiscussionQuery request, CancellationToken cancellationToken)
@@ -108,6 +110,11 @@ internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurren
 
         var comments = roots.Select(Build).OfType<NewsCommentDto>().ToList();
         var commentCount = await db.NewsComments.CountAsync(c => c.ArticleId == articleId && !c.IsDeleted, cancellationToken);
+        if (me is { } reader)
+        {
+            domainEvents.Raise(new ItemSeen(reader, articleId));
+        }
+
         return new NewsDiscussionDto(SummaryOf(null), comments, commentCount, threadCount, page, pageSize, request.Sort, rights.CanReact, rights.CanComment);
     }
 

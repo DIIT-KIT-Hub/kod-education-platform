@@ -2,26 +2,22 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
-using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Media;
-using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 
 /// <summary>
-/// Deletes the article when it is in the scope; the image files go after the save.
+/// Deletes the article with its images; the image files go after the save.
 /// </summary>
-/// <param name="db">The database context.</param>
-/// <param name="desk">The shared news rules.</param>
+/// <param name="db">The master database.</param>
 /// <param name="media">The image library.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="domainEvents">Tells that the article is gone.</param>
-internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsService desk, MediaLibrary media, IAuditLogger audit, DomainEvents domainEvents) : IRequestHandler<DeleteNewsArticleCommand, Result>
+internal sealed class DeleteNewsArticleHandler(MasterDbContext db, MediaLibrary media, IAuditLogger audit) : IRequestHandler<DeleteNewsArticleCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(DeleteNewsArticleCommand request, CancellationToken cancellationToken)
@@ -33,22 +29,15 @@ internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsSer
             return NewsService.NotFound();
         }
 
-        if (!NewsService.CanManage(article, await desk.GetManageScopeAsync(cancellationToken)))
-        {
-            return Error.Forbidden(Texts.T(NewsService.OutsideScopeMessage));
-        }
-
         foreach (var image in await media.Files.Where(m => m.NewsArticleId == request.Id).ToListAsync(cancellationToken))
         {
             media.Remove(image);
         }
 
+        article.AnnounceDeletion();
         db.NewsArticles.Remove(article);
-        domainEvents.Raise(new ItemDeleted(article.Id));
         audit.Add(AuditActions.NewsDeleted, nameof(NewsArticle), article.Id.ToString(), $"Видалено «{article.Title}»");
-        await db.SaveChangesAsync(cancellationToken);
         await media.SaveChangesAsync(cancellationToken);
-        await desk.UpdateIndexAsync(article, deleted: true, cancellationToken);
         return Result.Success();
     }
 }

@@ -72,7 +72,7 @@ const sections: readonly AdminSection[] = [
     {
         to: "/news/manage",
         title: msg`Новини`,
-        description: msg`Публікації та оголошення.`,
+        description: msg`Оголошення кабінету, які бачать усі користувачі в кожній організації.`,
         icon: Newspaper,
         permissions: [Permissions.newsManage],
     },

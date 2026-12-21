@@ -5,8 +5,8 @@ using ODC.Platform.Messaging;
 namespace ODC.Modules.Notifications.Notifications.EventHandlers;
 
 /// <summary>
-/// Marks the unread notifications about something read when the user has seen it (opened the document or the request,
-/// read the chat to the end) or it is gone for them.
+/// Marks the unread notifications about something read when the user has seen it (opened the document, the request or
+/// the discussion of an article, read the chat to the end) or it is gone for them.
 /// </summary>
 /// <param name="notifier">Marks the notifications.</param>
 internal sealed class SeenItems(INotifier notifier) : IDomainEventHandler<ItemSeen>

@@ -14,7 +14,6 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="IsPinned">Whether the article is pinned.</param>
 /// <param name="Publish">Whether the article is published.</param>
 /// <param name="RemoveCover">Whether to remove the cover image.</param>
-/// <param name="OrganizationId">The organization of the article; omitted for news of the whole cabinet.</param>
 /// <param name="AllowComments">Whether readers may comment (default: yes).</param>
 public sealed record NewsRequestDto(
     [Display(Name = "Заголовок")][Required][MaxLength(NewsArticle.TitleMaxLength)] string Title,
@@ -24,12 +23,11 @@ public sealed record NewsRequestDto(
     bool IsPinned,
     bool Publish,
     bool RemoveCover,
-    Guid? OrganizationId,
     bool AllowComments = true)
 {
     /// <summary>
     /// Converts the request to an application command.
     /// </summary>
     /// <returns>The command.</returns>
-    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category!.Value, IsPinned, Publish, null, RemoveCover, OrganizationId, AllowComments);
+    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category!.Value, IsPinned, Publish, null, RemoveCover, AllowComments);
 }

@@ -41,10 +41,10 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | Модуль | Що входить | База | Контракти для інших |
 | --- | --- | --- | --- |
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
-| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptions` (дерево підрозділів для фільтрів); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
+| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptions` (дерево підрозділів для фільтрів; поки що ним користуються лише контролери People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, профіль, фото, коди відновлення | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
 | **Documents** | документи й маршрути підпису, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довірених, головна сторінка | org | `IDocumentFacts`, подія `documents.signing-progressed` |
-| **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, індекс новин усього кабінету, `NewsSeed`, `NewsRemoval`), звернення (+ `TicketMail`), зображення новин | org + master | `ICommunicationFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
+| **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
 | **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційна `ItemDeleted` (річ видалено) |
 
 ```mermaid
@@ -56,11 +56,10 @@ flowchart TB
     Communication["Communication<br/>чати, новини, звернення"]
     Notifications["Notifications<br/>сповіщення"]
 
-    Communication -->|ListUnitOptions| People
     Communication -->|ItemSeen, ItemDeleted| Notifications
     Documents -->|ListNews| Communication
     Documents -->|ItemSeen, ItemDeleted| Notifications
-    Notifications -->|ICommunicationFacts, ITicketFacts| Communication
+    Notifications -->|ICommunicationFacts, INewsFacts, ITicketFacts| Communication
     Notifications -->|IDocumentFacts| Documents
     Documents -.->|IOrganizationContent| Organizations
     Communication -.->|IOrganizationContent| Organizations
@@ -137,8 +136,8 @@ flowchart LR
   невдала спроба цього повідомлення, а збій раунду master не зупиняє раунди організацій. Збереження реакції
   аудитуються як система з назвою події (`PendingAudit.BeginReaction`).
 - **Отримувачі сповіщень** (`NotificationRecipients`): про організацію чують лише її члени й допущені гості (одне
-  читання позицій і участей на організацію); відповіді під новинами — і відвідувачі; звернення до платформи — усі
-  адресати. Сповіщення зберігаються `Notifications:Retention` (прочитані 180 днів, непрочитані 365), далі їх видаляє
+  читання позицій і участей на організацію); відповіді під новинами кабінету й звернення до платформи — усі
+  адресати, кожен у своїй організації. Видалену новину забувають сповіщення всіх активних організацій. Сповіщення зберігаються `Notifications:Retention` (прочитані 180 днів, непрочитані 365), далі їх видаляє
   `NotificationRetentionService` у кожній готовій організації — одразу після старту й далі кожні 6 годин (R4-Q07).
 - **Пошта** (`IEmailOutbox`): лист потрапляє в `email_outbox` (зашифрований) у збереженні master разом зі зміною
   (`Enqueue`: код активації, повідомлення про зміну адреси чи скидання пароля, блокування другого фактора; `Discard`
@@ -188,14 +187,13 @@ flowchart LR
   `ModuleCatalog.Assemblies`. Модулі читають і пишуть свої сутності через `Set<T>()` (розширювальну властивість не можна
   вжити в дереві виразів запиту).
 - **Міграції** — у хості (`ModelRules.MigrationsAssembly = "ODC.Web"`), `InitialCreate` на кожен контекст і
-  додані після неї (2026-12-20: попередні зведено в одну, бази, створені раніше, не мігруються — їх видаляють і запуск створює нові);
+  додані після неї (2026-12-21: попередні зведено в одну, бази, створені раніше, не мігруються — їх видаляють і запуск створює нові);
   `has-pending-model-changes` для обох контекстів порожній (CI).
 - **Сутності платформи** лежать у `ODC.Platform/Shared/Domain`: облікові записи (`User`), копії профілів у базі
   організації (`Member`, посади, індивідуальні дозволи), ролі, підрозділи й типи, реєстр організацій, членства й участі,
   аудит, зображення, outbox. Від них залежать автентифікація, дозволи на організацію, `MemberSync`, засів і міграції.
   Сутності модуля чужий модуль навіть не може назвати.
-- **Порти платформи, які реалізують модулі:** засів (`IModuleSeed`: демо-новини й індекс новин — Communication),
-  видалення організації (`IOrganizationRemoval`: індекс і зображення новин — Communication).
+- **Порти платформи, які реалізують модулі:** засів демоданих (`IModuleSeed`: новини — Communication).
 - **Старт.** `DatabaseInitializer` платформи мігрує master і кожну організацію, створює дані платформи (ролі, типи
   підрозділів, перша організація й адміністратор, демо-люди) і запускає засів модулів у порядку `ApplicationModules.All`.
 

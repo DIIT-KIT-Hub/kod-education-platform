@@ -13,7 +13,7 @@ public sealed class AccessTests
     {
         var role = new Role(SystemRoles.Administrator, "Адміністратор", null, isSystem: true);
 
-        role.SetPermissions([Permissions.News.View]);
+        role.SetPermissions([Permissions.Chats.Use]);
 
         Assert.Equal(Permissions.Codes.Count, role.Permissions.Count);
     }
@@ -23,12 +23,12 @@ public sealed class AccessTests
     {
         var role = new Role("custom", "  Власна роль ", null, isSystem: false);
 
-        role.SetPermissions([Permissions.News.View, Permissions.Documents.View]);
-        role.SetPermissions([Permissions.News.View]);
+        role.SetPermissions([Permissions.Chats.Use, Permissions.Documents.View]);
+        role.SetPermissions([Permissions.Chats.Use]);
 
         var claim = Assert.Single(role.Permissions);
         Assert.Equal(PermissionClaimTypes.Permission, claim.ClaimType);
-        Assert.Equal(Permissions.News.View, claim.ClaimValue);
+        Assert.Equal(Permissions.Chats.Use, claim.ClaimValue);
         Assert.Equal("Власна роль", role.Name);
         Assert.Equal("ВЛАСНА РОЛЬ", role.NormalizedName);
     }

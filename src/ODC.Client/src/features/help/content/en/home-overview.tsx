@@ -27,8 +27,8 @@ export function Content() {
                     “No documents to sign” — “When your turn comes, the document appears here.”
                 </li>
                 <li>
-                    <strong>News</strong> — the three latest posts (pinned ones first), with category and date. <Ui>All</Ui> opens the news
-                    feed. If there are no posts yet — “No news yet”.
+                    <strong>News</strong> — the three latest announcements of the cabinet (pinned ones first), with category and date.{" "}
+                    <Ui>All</Ui> opens the news feed. If there are no posts yet — “No news yet”. Everyone sees this block.
                 </li>
             </ul>
             <p>Blocks you don't have permissions for are not shown.</p>

@@ -1,12 +1,12 @@
 using ODC.Modules.Communication.Contracts.Dtos;
-using ODC.Platform.Shared.Domain.Organization;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Communication.News.Domain;
 
 /// <summary>
-/// A news article or announcement.
+/// A news article or announcement of the cabinet itself (master database): the same for everyone in every organization.
 /// </summary>
 public sealed class NewsArticle : AuditableEntity
 {
@@ -125,17 +125,7 @@ public sealed class NewsArticle : AuditableEntity
     /// <summary>
     /// Gets the author.
     /// </summary>
-    public Member? Author { get; private set; }
-
-    /// <summary>
-    /// Gets the organization the article belongs to; <see langword="null"/> for news of the whole cabinet.
-    /// </summary>
-    public Guid? OrganizationId { get; private set; }
-
-    /// <summary>
-    /// Gets the organization the article belongs to.
-    /// </summary>
-    public OrganizationUnit? Organization { get; private set; }
+    public User? Author { get; private set; }
 
     /// <summary>
     /// Updates the content.
@@ -166,12 +156,6 @@ public sealed class NewsArticle : AuditableEntity
     public void Pin(bool isPinned) => IsPinned = isPinned;
 
     /// <summary>
-    /// Assigns the article to an organization.
-    /// </summary>
-    /// <param name="organizationId">The organization, or <see langword="null"/> for news of the whole cabinet.</param>
-    public void AssignTo(Guid? organizationId) => OrganizationId = organizationId;
-
-    /// <summary>
     /// Sets or removes the cover image.
     /// </summary>
     /// <param name="url">The public URL of the image.</param>
@@ -187,4 +171,10 @@ public sealed class NewsArticle : AuditableEntity
     /// Returns the article to drafts.
     /// </summary>
     public void Unpublish() => PublishedAt = null;
+
+    /// <summary>
+    /// Tells that the article goes away, right before the save that deletes it: the event is written into the master's
+    /// outbox with that save, and every notification about the article goes after it.
+    /// </summary>
+    public void AnnounceDeletion() => Raise(new ItemDeleted(Id));
 }

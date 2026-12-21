@@ -14,10 +14,10 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 /// <summary>
 /// Saves the comment, tells the article's open pages and the author answered.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
-internal sealed class CommentOnNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access)
+internal sealed class CommentOnNewsHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access)
     : IRequestHandler<CommentOnNewsCommand, Result<Guid>>
 {
     /// <inheritdoc />
@@ -46,7 +46,6 @@ internal sealed class CommentOnNewsHandler(OrganizationDbContext db, ICurrentUse
             }
         }
 
-        await access.EnsurePresentAsync(cancellationToken);
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var comment = new NewsComment(articleId, me, parent, request.Body);

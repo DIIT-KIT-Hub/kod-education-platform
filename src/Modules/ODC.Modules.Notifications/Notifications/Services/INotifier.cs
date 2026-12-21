@@ -19,8 +19,8 @@ internal interface INotifier
     Task NotifyAsync(NotificationDraft draft, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Notifies people wherever they work: each in their home organization (about something of the master database,
-    /// such as a request to the platform support).
+    /// Notifies people wherever they work: each in their home organization (about something of the master database: a
+    /// request to the platform support, a reply under the news).
     /// </summary>
     /// <param name="draft">What to tell.</param>
     /// <param name="recipients">The people.</param>
@@ -30,8 +30,8 @@ internal interface INotifier
 
     /// <summary>
     /// Marks the unread notifications of a user about something read (they opened the chat or the request): where it
-    /// lives (the organization of the request), else in the user's home organization (requests to the support are told
-    /// there); never by walking every organization of the user.
+    /// lives (the organization of the request), else in the user's home organization (requests to the support and
+    /// replies under the news are told there); never by walking every organization of the user.
     /// </summary>
     /// <param name="userId">The user.</param>
     /// <param name="entityId">The document, article, chat or request.</param>
@@ -51,7 +51,8 @@ internal interface INotifier
     Task SettleAsync(Guid entityId, NotificationKind kind, IReadOnlyCollection<Guid> concerned, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Deletes every notification about something that was deleted, in the organization of the scope.
+    /// Deletes every notification about something that was deleted: in the organization of the scope, or, in a scope of the
+    /// master database (an article of the news), in every active organization, since anybody may have been told of it.
     /// </summary>
     /// <param name="entityId">What they concern.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

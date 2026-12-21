@@ -363,6 +363,7 @@ async function prepare(page) {
             ["Кадрові накази", false, "Sequential", signers.slice(0, 3)],
             ["Рахунки та акти", false, "Parallel", signers.slice(1, 3)],
             ["Договори", true, "Sequential", signers],
+            ["Відрядження", true, "Sequential", signers.slice(0, 2)],
         ]) {
             await page.api("POST", "/api/v1/saved-routes", { name, isShared, signingMode, signerIds });
         }

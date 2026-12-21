@@ -1,10 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Persistence;
-using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Tenancy.Members;
-using ODC.Platform.Infrastructure.Tenancy.Routing;
-using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
@@ -13,15 +9,12 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Communication.News.Discussion.Services;
 
 /// <summary>
-/// Who may read an article's discussion and what they may do in it: readers of news see the discussions of published
-/// articles, the article's news managers also of drafts and may delete any comment.
+/// Who may read an article's discussion and what they may do in it: every signed-in person sees the discussions of
+/// published articles, whoever manages the news (<c>news.manage</c>) also of drafts and may delete any comment.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="accessScope">The administration scopes.</param>
-/// <param name="organization">The organization of the request (a guest reads only its news of the whole cabinet).</param>
-/// <param name="participants">Copies the profile of a reader from another organization.</param>
-internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser currentUser, IAccessScope accessScope, OrganizationContext organization, ExternalParticipants participants)
+internal sealed class DiscussionAccess(MasterDbContext db, ICurrentUser currentUser)
 {
     /// <summary>
     /// The default number of threads per page.
@@ -53,20 +46,12 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
     /// <returns>The permissions, or <see langword="null"/> when the article is not readable.</returns>
     public async Task<Rights?> GetRightsAsync(Guid articleId, CancellationToken cancellationToken)
     {
-        if (!currentUser.Has(Permissions.News.View))
-        {
-            return null;
-        }
-
-        var article = await db.NewsArticles.AsNoTracking().FirstOrDefaultAsync(a => a.Id == articleId, cancellationToken);
-        if (article is null || (organization.Access == OrganizationAccess.Guest && article.OrganizationId is not null))
-        {
-            return null;
-        }
-
-        var canManage = currentUser.Has(Permissions.News.Manage)
-            && NewsService.CanManage(article, await accessScope.GetAdministrationScopeAsync(Permissions.News.Manage, cancellationToken));
-        if (!article.IsPublished && !canManage)
+        var article = await db.NewsArticles.AsNoTracking()
+            .Where(a => a.Id == articleId)
+            .Select(static a => new { IsPublished = a.PublishedAt != null, a.AllowComments })
+            .FirstOrDefaultAsync(cancellationToken);
+        var canManage = currentUser.Has(Permissions.News.Manage);
+        if (article is null || (!article.IsPublished && !canManage))
         {
             return null;
         }
@@ -75,24 +60,10 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
     }
 
     /// <summary>
-    /// Makes sure a reader from another organization (a guest of a news of the whole cabinet) has a profile copy here
-    /// before their comment or reaction points at it.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public async Task EnsurePresentAsync(CancellationToken cancellationToken)
-    {
-        if (organization.Access is OrganizationAccess.Guest or OrganizationAccess.Platform && currentUser.Id is { } me)
-        {
-            await participants.EnsurePresentAsync(me, cancellationToken);
-        }
-    }
-
-    /// <summary>
     /// What the current user may do with a discussion.
     /// </summary>
     /// <param name="CanReact">Whether reactions are possible (the article is published).</param>
     /// <param name="CanComment">Whether comments are open.</param>
-    /// <param name="CanModerate">Whether the user manages the article's news and may delete any comment.</param>
+    /// <param name="CanModerate">Whether the user manages the news and may delete any comment.</param>
     public sealed record Rights(bool CanReact, bool CanComment, bool CanModerate);
 }

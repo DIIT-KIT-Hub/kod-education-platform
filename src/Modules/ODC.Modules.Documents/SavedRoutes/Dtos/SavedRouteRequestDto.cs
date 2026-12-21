@@ -8,7 +8,7 @@ namespace ODC.Modules.Documents.SavedRoutes.Dtos;
 /// Body of <c>POST /api/v1/saved-routes</c> and <c>PUT /api/v1/saved-routes/{id}</c>.
 /// </summary>
 /// <param name="Name">The name.</param>
-/// <param name="IsShared">Whether every author of the organization uses it (needs <c>documents.manage</c>).</param>
+/// <param name="IsShared">Whether it is a base route of the organization, offered to every author (needs <c>documents.routes</c>).</param>
 /// <param name="SigningMode">The signing order.</param>
 /// <param name="SignatureFormat">The signature format (none: each document takes the one of its file).</param>
 /// <param name="SignaturePackaging">The packaging, CAdES only (none: enveloped).</param>

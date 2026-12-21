@@ -24,8 +24,8 @@
 - **Наслідки.**
   - Межі видно в коді: чужий тип, сутність чи набір просто не компілюється, порушення посилання валить архітектурний
     тест.
-  - Читання між модулями йдуть через контракти (`IDocumentFacts`, `ICommunicationFacts`, `ITicketFacts`,
-    `IOrganizationContent`, `ListNews`, `ListUnitOptions`, `GetChatMemberIds`).
+  - Читання між модулями йдуть через контракти (`IDocumentFacts`, `ICommunicationFacts`, `INewsFacts`,
+    `ITicketFacts`, `IOrganizationContent`, `ListNews`, `ListUnitOptions`, `GetChatMemberIds`).
   - Типи платформи, які беруть модулі чи хост, публічні; внутрішнє збірок бачать лише тести.
   - Таблиці, REST API, SignalR і клієнт не змінилися.
 - **Не робимо:** брокер повідомлень, окрема база на модуль ([архітектура](../ARCHITECTURE.md), розділ 9).

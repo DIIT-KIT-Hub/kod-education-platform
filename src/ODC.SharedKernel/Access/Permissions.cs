@@ -18,10 +18,10 @@ public static class Permissions
         new(Documents.ViewAll, AppModule.Documents, "Усі документи", "Перегляд усіх документів організації, у якій діє посада."),
         new(Documents.Create, AppModule.Documents, "Створення документів", "Завантаження документів і формування маршруту підписання."),
         new(Documents.Sign, AppModule.Documents, "Підписання документів", "Підписання документів електронним підписом у браузері."),
-        new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів, ведення спільних маршрутів підписання."),
+        new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів."),
+        new(Documents.ManageRoutes, AppModule.Documents, "Базові маршрути організації", "Створення, зміна та видалення маршрутів підписання, які кабінет пропонує всім, хто створює документи в організації."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
-        new(News.View, AppModule.News, "Перегляд новин", "Перегляд новин та оголошень."),
-        new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин."),
+        new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
         new(Tickets.Manage, AppModule.Tickets, "Опрацювання звернень", "Перегляд усіх звернень користувачів (помилки, пропозиції, запитання), відповіді, призначення виконавців і зміна статусу; сповіщення про нові звернення."),
         new(Chats.Use, AppModule.Chats, "Чати", "Особисті та групові чати з колегами в реальному часі: повідомлення, файли й фото."),
         new(Structure.View, AppModule.Structure, "Перегляд структури", "Перегляд організацій, їхніх підрозділів і працівників."),
@@ -32,7 +32,7 @@ public static class Permissions
         new(Users.Export, AppModule.Users, "Експорт користувачів", "Експорт облікових записів у файли XLSX/CSV."),
         new(Users.Security, AppModule.Users, "Безпека облікових записів", "Скидання паролів, автентифікаторів і завершення сесій користувачів."),
         new(Roles.Manage, AppModule.Administration, "Керування ролями", "Створення ролей та налаштування їхніх дозволів."),
-        new(Administration.AllOrganizations, AppModule.Administration, "Адміністрування всіх організацій", "Дозволи керування користувачами, структурою та новинами діють в усіх організаціях кабінету, а не лише в організаціях власних посад; створення організацій верхнього рівня та керування каталогом типів підрозділів."),
+        new(Administration.AllOrganizations, AppModule.Administration, "Адміністрування всіх організацій", "Дозволи керування користувачами та структурою діють в усіх організаціях кабінету, а не лише в організаціях власних посад; створення організацій верхнього рівня та керування каталогом типів підрозділів."),
         new(Audit.View, AppModule.Audit, "Журнал аудиту", "Перегляд журналу дій користувачів і подій безпеки."),
     ];
 
@@ -66,6 +66,9 @@ public static class Permissions
 
         /// <summary>Archive and delete any accessible document.</summary>
         public const string Manage = "documents.manage";
+
+        /// <summary>Keep the base signing routes the cabinet offers to every author of the organization.</summary>
+        public const string ManageRoutes = "documents.routes";
     }
 
     /// <summary>
@@ -78,14 +81,11 @@ public static class Permissions
     }
 
     /// <summary>
-    /// News permissions.
+    /// News permissions. Every signed-in user reads the news: they are the cabinet's own, the same in every organization.
     /// </summary>
     public static class News
     {
-        /// <summary>Read news.</summary>
-        public const string View = "news.view";
-
-        /// <summary>Create, edit and publish news.</summary>
+        /// <summary>Create, edit and publish news (cabinet-wide).</summary>
         public const string Manage = "news.manage";
     }
 
@@ -155,7 +155,7 @@ public static class Permissions
     public static class Administration
     {
         /// <summary>
-        /// Apply the administrative permissions (<see cref="Users"/>, <see cref="Structure.Manage"/>, <see cref="News.Manage"/>) in every organization
+        /// Apply the administrative permissions (<see cref="Users"/>, <see cref="Structure.Manage"/>) in every organization
         /// instead of only the organizations of own positions; create top-level organizations and edit the unit type catalog.
         /// </summary>
         public const string AllOrganizations = "administration.all";

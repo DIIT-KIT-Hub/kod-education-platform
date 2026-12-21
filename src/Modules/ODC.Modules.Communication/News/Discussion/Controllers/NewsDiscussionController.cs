@@ -10,17 +10,14 @@ using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
-using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Communication.News.Discussion.Controllers;
 
 /// <summary>
-/// The discussion under an article: comments and reactions.
+/// The discussion under an article: comments and reactions, open to every signed-in person.
 /// </summary>
 [Route("api/v1/news/{articleId:guid}")]
-[RequirePermission(Permissions.News.View)]
 internal sealed class NewsDiscussionController : ApiControllerBase
 {
     /// <summary>
@@ -79,7 +76,7 @@ internal sealed class NewsDiscussionController : ApiControllerBase
         => (await handler.HandleAsync(new EditNewsCommentCommand(articleId, commentId, comment.Body), cancellationToken)).ToNoContent();
 
     /// <summary>
-    /// Deletes a comment (the author's own, or anyone's for a news manager of the article).
+    /// Deletes a comment (the author's own, or anyone's for whoever manages the news).
     /// </summary>
     /// <param name="articleId">The article.</param>
     /// <param name="commentId">The comment.</param>

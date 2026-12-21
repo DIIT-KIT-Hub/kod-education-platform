@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, ImageUp, Lock, Save, Send, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -13,7 +13,6 @@ import { newsCategoryNames } from "@/shared/i18n/display";
 import { imageAccept } from "@/shared/lib/image";
 import { revealTop } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
-import { useOrganization } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -28,7 +27,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { articleForEditQuery, newsApi, newsKeys, newsOrganizationsQuery } from "@/features/news/api/newsApi";
+import { articleForEditQuery, newsApi, newsKeys } from "@/features/news/api/newsApi";
 import { RichTextEditor } from "@/features/news/components/RichTextEditor";
 import styles from "./news.module.css";
 
@@ -55,11 +54,10 @@ interface ChosenCover {
 export function NewsEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
-    const organizations = useQuery(newsOrganizationsQuery);
-    // An article that cannot be changed (missing, another organization's) is the page's own state; other failures are a toast.
+    // An article that cannot be changed (missing or deleted) is the page's own state; other failures are a toast.
     const existing = useQuery({ ...articleForEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
-    if (organizations.isPending || (id !== undefined && existing.isPending)) {
+    if (id !== undefined && existing.isPending) {
         return <SkeletonPage variant="form" />;
     }
 
@@ -88,23 +86,15 @@ export function NewsEditorPage() {
         );
     }
 
-    return (
-        <ArticleEditor
-            key={id ?? "new"}
-            existing={existing.data ?? null}
-            organizations={organizations.data?.organizations ?? []}
-            cabinetWide={organizations.data?.cabinetWide ?? false}
-        />
-    );
+    return <ArticleEditor key={id ?? "new"} existing={existing.data ?? null} />;
 }
 
 /**
  * Props of {@link ArticleEditor}.
  */
 interface ArticleEditorProps {
+    /** The article to change, or null for a new one. */
     readonly existing: NewsArticleDto | null;
-    readonly organizations: readonly { readonly id: string; readonly name: string }[];
-    readonly cabinetWide: boolean;
 }
 
 /**
@@ -112,11 +102,11 @@ interface ArticleEditorProps {
  * @param props The props.
  * @returns The form.
  */
-function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorProps) {
+function ArticleEditor({ existing }: ArticleEditorProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const currentOrganization = useOrganization();
+    const readersId = useId();
     const [cover, setCover] = useState<ChosenCover | null>(null);
     const text = useRef<HTMLDivElement>(null);
     const [uploading, setUploading] = useState(0);
@@ -151,14 +141,11 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
             .max(500, t`Анонс не може бути довшим за 500 символів.`),
         body: z.string().min(1, t`Напишіть текст новини.`),
         category: z.string(),
-        organizationId: z.string(),
         isPinned: z.boolean(),
         allowComments: z.boolean(),
         removeCover: z.boolean(),
     });
 
-    // A new article begins in the organization of the page; the whole cabinet is a deliberate choice.
-    const ownOrganization = organizations.find((organization) => organization.id === currentOrganization?.id) ?? organizations[0];
     const { register, control, handleSubmit, formState, setValue, reset } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
@@ -166,14 +153,12 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
             summary: existing?.summary ?? "",
             body: existing?.bodyHtml ?? "",
             category: existing?.category ?? "News",
-            organizationId: (existing ? existing.organization?.id : ownOrganization?.id) ?? "",
             isPinned: existing?.isPinned ?? false,
             allowComments: existing?.allowComments ?? true,
             removeCover: false,
         },
     });
     const removeCover = useWatch({ control, name: "removeCover" });
-    const everyone = useWatch({ control, name: "organizationId" }) === "";
     const { isDirty } = formState;
     useUnsavedChanges(() => !leaving.current && (isDirty || cover !== null || uploading > 0));
 
@@ -218,7 +203,6 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
             isPinned: values.isPinned,
             publish,
             removeCover: values.removeCover,
-            organizationId: values.organizationId || null,
             allowComments: values.allowComments,
         };
         try {
@@ -378,37 +362,6 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
                 <div className={styles.editorSide}>
                     <Card title={t`Публікація`}>
                         <div className={layout.stack}>
-                            <Field
-                                label={t`Організація`}
-                                hint={
-                                    everyone
-                                        ? t`Новину побачать працівники всіх організацій.`
-                                        : t`Новину побачать працівники цієї організації, а редагувати її зможуть фахівці з комунікацій цієї організації.`
-                                }
-                            >
-                                {(ids) => (
-                                    <Controller
-                                        control={control}
-                                        name="organizationId"
-                                        render={({ field }) => (
-                                            <Select
-                                                {...ids}
-                                                ref={field.ref}
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                                onBlur={field.onBlur}
-                                                options={[
-                                                    ...(cabinetWide ? [{ value: "", label: t`Увесь кабінет (усі організації)` }] : []),
-                                                    ...organizations.map((organization) => ({
-                                                        value: organization.id,
-                                                        label: organization.name,
-                                                    })),
-                                                ]}
-                                            />
-                                        )}
-                                    />
-                                )}
-                            </Field>
                             <Field label={t`Категорія`}>
                                 {(ids) => (
                                     <Controller
@@ -467,7 +420,19 @@ function ArticleEditor({ existing, organizations, cabinetWide }: ArticleEditorPr
 
                     <Card className={styles.editorActions}>
                         <div className={layout.stack}>
-                            <Button type="submit" block icon={published ? Save : Send} busy={saving === "public"} disabled={busy}>
+                            <p id={readersId} className={[layout.textSm, layout.muted].join(" ")}>
+                                {published
+                                    ? t`Новину бачать усі користувачі кабінету в кожній організації.`
+                                    : t`Після публікації новину побачать усі користувачі кабінету в кожній організації.`}
+                            </p>
+                            <Button
+                                type="submit"
+                                block
+                                icon={published ? Save : Send}
+                                busy={saving === "public"}
+                                disabled={busy}
+                                aria-describedby={readersId}
+                            >
                                 {published ? t`Зберегти зміни` : t`Опублікувати`}
                             </Button>
                             <Button

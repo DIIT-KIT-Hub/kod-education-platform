@@ -11,7 +11,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Contexts;
 
 /// <summary>
 /// The database of an organization (PostgreSQL): its structure, its members (copies of the accounts' profiles) with
-/// their positions and individual permissions, documents and signatures, news with discussions, chats, notifications
+/// their positions and individual permissions, documents and signatures, chats, notifications
 /// and the organization's audit trail. Accounts and the shared catalogs live in the master database
 /// (<see cref="MasterDbContext"/>; see <see cref="DataPlacement"/>), so this context never joins them.
 /// </summary>

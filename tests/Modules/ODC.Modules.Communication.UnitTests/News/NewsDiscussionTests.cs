@@ -41,7 +41,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task A_reader_has_one_reaction_that_changes_and_is_removed_by_choosing_it_again()
     {
-        var article = _world.News("Свято", _world.A);
+        var article = _world.News("Свято");
         var reader = _world.As(_world.EmployeeB);
 
         Assert.Equal(ReactionKind.Like, (await reader.SendAsync(new ReactToNewsCommand(article.Id, null, ReactionKind.Like))).Ok().Mine);
@@ -58,7 +58,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task A_reply_goes_under_the_very_comment_it_answers_and_names_its_author()
     {
-        var article = _world.News("Новина", _world.A);
+        var article = _world.News("Новина");
         var author = _world.As(_world.EmployeeA);
         var other = _world.As(_world.EmployeeB);
 
@@ -81,7 +81,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task Threads_of_equal_weight_read_in_the_order_they_were_written()
     {
-        var article = _world.News("Новина", _world.A);
+        var article = _world.News("Новина");
         var reader = _world.As(_world.EmployeeB);
         for (var i = 1; i <= 3; i++)
         {
@@ -98,7 +98,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task A_deleted_comment_keeps_its_branch_and_goes_away_with_the_last_reply()
     {
-        var article = _world.News("Новина", _world.A);
+        var article = _world.News("Новина");
         var author = _world.As(_world.EmployeeA);
         var other = _world.As(_world.EmployeeB);
 
@@ -115,14 +115,14 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         // Nobody can answer a deleted comment; when its last reply goes, the placeholder goes too.
         Assert.Equal(ErrorType.Validation, (await other.SendAsync(new CommentOnNewsCommand(article.Id, root, "Ще"))).Failure());
         Assert.True((await other.SendAsync(new DeleteNewsCommentCommand(article.Id, reply))).IsSuccess);
-        Assert.Empty(_world.Db.NewsComments);
+        Assert.Empty(_world.Master.NewsComments);
         Assert.Empty((await other.SendAsync(new GetNewsDiscussionQuery(article.Id, 1, 10, CommentSort.Best))).Ok().Comments);
     }
 
     [Fact]
     public async Task Threads_are_paged_with_their_whole_branches()
     {
-        var article = _world.News("Новина", _world.A);
+        var article = _world.News("Новина");
         var reader = _world.As(_world.EmployeeB);
         for (var i = 1; i <= 3; i++)
         {
@@ -139,16 +139,16 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     }
 
     [Fact]
-    public async Task Only_the_author_edits_and_only_news_managers_of_the_organization_delete_other_comments()
+    public async Task Only_the_author_edits_and_only_news_managers_delete_other_comments()
     {
-        var article = _world.News("Новина", _world.A);
+        var article = _world.News("Новина");
         var comment = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, null, "Текст"))).Ok();
 
         Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new EditNewsCommentCommand(article.Id, comment, "Чуже"))).Failure());
         Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new DeleteNewsCommentCommand(article.Id, comment))).Failure());
 
         // The comment is addressed through its own article only.
-        var otherArticle = _world.News("Інша новина", _world.A);
+        var otherArticle = _world.News("Інша новина");
         Assert.Equal(ErrorType.NotFound, (await _world.As(_world.StewardA).SendAsync(new DeleteNewsCommentCommand(otherArticle.Id, comment))).Failure());
         Assert.True((await _world.As(_world.StewardA).SendAsync(new DeleteNewsCommentCommand(article.Id, comment))).IsSuccess);
     }
@@ -156,11 +156,11 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task Comments_can_be_switched_off_and_drafts_have_no_discussion()
     {
-        var closed = _world.News("Без коментарів", _world.A);
+        var closed = _world.News("Без коментарів");
         closed.Update(closed.Title, closed.Summary, closed.Body, closed.Category, isPinned: false, allowComments: false);
-        var draft = _world.News("Чернетка", _world.A);
+        var draft = _world.News("Чернетка");
         draft.Unpublish();
-        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         var reader = _world.As(_world.EmployeeB);
 
         Assert.Equal(ErrorType.Validation, (await reader.SendAsync(new CommentOnNewsCommand(closed.Id, null, "Текст"))).Failure());
@@ -175,7 +175,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         var first = (await services.SendAsync(new UploadNewsImageCommand(Upload()))).Ok();
         var second = (await services.SendAsync(new UploadNewsImageCommand(Upload()))).Ok();
         var gallery = $"<div data-type=\"gallery\"><img src=\"{second.ThumbnailUrl}\" data-full=\"{second.Url}\"></div>";
-        var command = new SaveNewsCommand("Фото", "Анонс", $"<p>Текст</p><img src=\"{first.Url}\">{gallery}", NewsCategory.News, false, true, null, false, _world.A.Id);
+        var command = new SaveNewsCommand("Фото", "Анонс", $"<p>Текст</p><img src=\"{first.Url}\">{gallery}", NewsCategory.News, false, true, null, false);
 
         var id = (await services.SendAsync(new CreateNewsArticleCommand(command))).Ok();
         Assert.All(_world.Master.MediaFiles, m => Assert.Equal(id, m.NewsArticleId));

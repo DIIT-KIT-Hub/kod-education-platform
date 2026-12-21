@@ -106,7 +106,7 @@ public sealed class RealtimeTests
     [Fact]
     public async Task Typing_without_the_chat_permission_or_a_user_id_signals_nothing()
     {
-        await Hub(Caller(Permissions.News.View), members: [Me, Guid.NewGuid()]).Typing(Guid.NewGuid());
+        await Hub(Caller(Permissions.Documents.View), members: [Me, Guid.NewGuid()]).Typing(Guid.NewGuid());
         var anonymous = Caller(Permissions.Chats.Use);
         anonymous.CurrentUser = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AppClaimTypes.Permission, Permissions.Chats.Use)], "test"));
         await Hub(anonymous, members: [Guid.NewGuid()]).Typing(Guid.NewGuid());

@@ -8,11 +8,12 @@ using ODC.Platform.Messaging;
 namespace ODC.Modules.Notifications.Notifications.EventHandlers;
 
 /// <summary>
-/// Tells the author of a comment about a reply to it (never about their own reply).
+/// Tells the author of a comment about a reply to it (never about their own reply), in the organization they work in: the
+/// news are the cabinet's own, like the requests to the support.
 /// </summary>
 /// <param name="facts">Reads the article and the reply (the Communication module).</param>
 /// <param name="notifier">Creates the notifications.</param>
-internal sealed class NewsNotifications(ICommunicationFacts facts, INotifier notifier) : IDomainEventHandler<NewsCommentPosted>
+internal sealed class NewsNotifications(INewsFacts facts, INotifier notifier) : IDomainEventHandler<NewsCommentPosted>
 {
     /// <inheritdoc />
     public async Task HandleAsync(NewsCommentPosted domainEvent, CancellationToken cancellationToken)
@@ -23,13 +24,13 @@ internal sealed class NewsNotifications(ICommunicationFacts facts, INotifier not
             return;
         }
 
-        if (await facts.GetNewsReplyAsync(domainEvent.ArticleId, domainEvent.CommentId, cancellationToken) is not { } reply)
+        if (await facts.GetReplyAsync(domainEvent.ArticleId, domainEvent.CommentId, cancellationToken) is not { } reply)
         {
             return;
         }
 
         var link = $"/news/{reply.ArticleSlug}#comment-{domainEvent.CommentId}";
         var draft = new NotificationDraft(NotificationKind.NewsReply, domainEvent.AuthorId, domainEvent.ArticleId, reply.ArticleTitle, reply.Body, link);
-        await notifier.NotifyAsync(draft, [parentAuthor], cancellationToken);
+        await notifier.NotifyWhereTheyWorkAsync(draft, [parentAuthor], cancellationToken);
     }
 }

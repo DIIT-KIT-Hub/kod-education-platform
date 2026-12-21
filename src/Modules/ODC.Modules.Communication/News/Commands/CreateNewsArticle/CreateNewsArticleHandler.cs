@@ -15,9 +15,9 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 
 /// <summary>
-/// Validates the organization and the text and saves the article with its images.
+/// Validates the text and saves the article with its images.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared news rules.</param>
 /// <param name="sanitizer">The rich text sanitizer.</param>
@@ -25,7 +25,7 @@ namespace ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class CreateNewsArticleHandler(
-    OrganizationDbContext db,
+    MasterDbContext db,
     ICurrentUser currentUser,
     NewsService desk,
     IRichTextSanitizer sanitizer,
@@ -43,11 +43,6 @@ internal sealed class CreateNewsArticleHandler(
             return Error.Forbidden();
         }
 
-        if (await desk.ValidateOrganizationAsync(command.OrganizationId, await desk.GetManageScopeAsync(cancellationToken), cancellationToken) is { } organizationError)
-        {
-            return organizationError;
-        }
-
         var html = sanitizer.Sanitize(command.Body);
         if (sanitizer.IsEmpty(html))
         {
@@ -59,7 +54,6 @@ internal sealed class CreateNewsArticleHandler(
             var slug = await desk.CreateUniqueSlugAsync(command.Title, cancellationToken);
             var article = new NewsArticle(slug, command.Title, command.Summary, html, NewsBodyFormat.Html, command.Category, me);
             article.Update(command.Title, command.Summary, html, command.Category, command.IsPinned, command.AllowComments);
-            article.AssignTo(command.OrganizationId);
 
             if (await desk.SetCoverAsync(article, command, me, cancellationToken) is { } coverError)
             {
@@ -74,9 +68,7 @@ internal sealed class CreateNewsArticleHandler(
             db.NewsArticles.Add(article);
             await desk.SyncImagesAsync(article, me, cancellationToken);
             audit.Add(AuditActions.NewsChanged, nameof(NewsArticle), article.Id.ToString(), $"Створено «{article.Title}»");
-            await db.SaveChangesAsync(cancellationToken);
             await media.SaveChangesAsync(cancellationToken);
-            await desk.UpdateIndexAsync(article, deleted: false, cancellationToken);
             return article.Id;
         });
     }

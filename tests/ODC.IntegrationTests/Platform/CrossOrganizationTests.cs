@@ -4,10 +4,6 @@ using ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 using ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Queries.ListChats;
-using ODC.Modules.Communication.Contracts.Dtos;
-using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
-using ODC.Modules.Communication.News.Discussion.Dtos;
-using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
@@ -20,8 +16,7 @@ namespace ODC.IntegrationTests.Platform;
 
 /// <summary>
 /// A person's work gathered from every organization they work in or take part in (the home page, notifications, chats),
-/// people of other organizations in the pickers, the news of the whole cabinet in every organization and the double
-/// audit of a platform administrator's work in another organization.
+/// people of other organizations in the pickers and the double audit of a platform administrator's work in another organization.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -124,32 +119,11 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task A_guest_without_a_part_in_an_organization_reads_only_its_news_of_the_whole_cabinet()
+    public async Task A_person_without_a_part_in_an_organization_reaches_nothing_of_it()
     {
         // The fund's HR manager signs nothing and chats with nobody of the first organization.
         using var fundHr = await app.Accounts.SignInAsync(Demo.FundHr);
 
-        using var news = await fundHr.GetAsync("/o/ORG/api/v1/news?PageSize=5");
-        Assert.Equal(HttpStatusCode.OK, news.StatusCode);
-        foreach (var path in new[] { "/o/ORG/api/v1/documents", "/o/ORG/api/v1/chats", "/o/ORG/api/v1/chats/people?term=engineer%40odc.local" })
-        {
-            using var response = await fundHr.GetAsync(path);
-            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        }
-    }
-
-    [Fact]
-    public async Task A_reaction_or_a_comment_under_a_news_of_the_whole_cabinet_gives_no_part_in_the_organization()
-    {
-        // The fund's HR manager reads the first organization's news of the whole cabinet, likes it and comments on it.
-        using var fundHr = await app.Accounts.SignInAsync(Demo.FundHr);
-        var article = await fundHr.GetAsync<NewsArticleDto>("/o/ORG/api/v1/news/zapusk-kabinetu-orhanizatsiinykh-dokumentiv");
-        using var liked = await fundHr.PostAsync($"/o/ORG/api/v1/news/{article.Id}/reactions/Like", null);
-        await ApiClient.ExpectAsync(liked, HttpStatusCode.OK, HttpStatusCode.NoContent);
-        using var commented = await fundHr.PostAsync($"/o/ORG/api/v1/news/{article.Id}/comments", new CommentRequestDto("Чудова новина"));
-        await ApiClient.ExpectAsync(commented, HttpStatusCode.OK, HttpStatusCode.Created);
-
-        // They are known there as a reader, never as a participant: no documents, chats or people of the organization.
         foreach (var path in new[] { "/o/ORG/api/v1/documents", "/o/ORG/api/v1/chats", "/o/ORG/api/v1/chats/people?term=engineer%40odc.local" })
         {
             using var response = await fundHr.GetAsync(path);
@@ -195,38 +169,6 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         var whole = await fundEmployee.GetAsync<List<UserLookupItemDto>>($"/o/ORG/api/v1/chats/people?term={Uri.EscapeDataString(Demo.HeadOfFinance)}");
         Assert.Equal([headOfFinance], whole.Select(static p => p.Id));
-    }
-
-    [Fact]
-    public async Task A_news_image_is_seen_only_by_its_uploader_until_an_article_shows_it()
-    {
-        using var press = await app.Accounts.SignInAsync(Demo.Press);
-        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        using var uploaded = await press.SendFormAsync(HttpMethod.Post, "/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
-        var image = await ApiClient.ReadAsync<MediaDto>(uploaded);
-
-        using var own = await press.GetAsync(image.Url);
-        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
-        using var other = await engineer.GetAsync(image.Url);
-        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
-        using var thumbnail = await engineer.GetAsync(image.ThumbnailUrl);
-        Assert.Equal(HttpStatusCode.NotFound, thumbnail.StatusCode);
-    }
-
-    [Fact]
-    public async Task The_news_of_the_whole_cabinet_reach_every_organization_and_the_news_of_one_stay_there()
-    {
-        using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
-
-        var news = await fundHead.GetAsync<PagedResult<NewsListItemDto>>("/api/v1/news?PageSize=50");
-        var general = Assert.Single(news.Items, a => a.Slug == "zapusk-kabinetu-orhanizatsiinykh-dokumentiv");
-        Assert.Equal("ORG", general.OrganizationCode);
-        Assert.DoesNotContain(news.Items, a => a.Slug == "novyi-poriadok-pohodzhennia-dohovoriv");
-
-        using var article = await fundHead.GetAsync($"/o/ORG/api/v1/news/{general.Slug}");
-        Assert.Equal(HttpStatusCode.OK, article.StatusCode);
-        using var own = await fundHead.GetAsync("/o/ORG/api/v1/news/novyi-poriadok-pohodzhennia-dohovoriv");
-        Assert.Equal(HttpStatusCode.NotFound, own.StatusCode);
     }
 
     [Fact]

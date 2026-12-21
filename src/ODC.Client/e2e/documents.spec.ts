@@ -410,9 +410,10 @@ test.describe.serial("documents", () => {
         await expect(page.getByText("Маршрут збережено")).toBeVisible();
         await expect(page.getByRole("group", { name: "Обраний маршрут" })).toContainText(route);
 
-        // The page of the routes starts a document with it.
+        // The page of the routes starts a document with it; the clerk keeps the base ones too, so their own have a tab.
         page.once("dialog", (leaving) => void leaving.accept());
         await page.goto("/documents/routes");
+        await page.getByRole("link", { name: /^Мої \(/ }).click();
         await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
         const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: route }) });
         await expect(card).toContainText("2 підписанти · Послідовно");
@@ -444,6 +445,7 @@ test.describe.serial("documents", () => {
 
         page.once("dialog", (leaving) => void leaving.accept());
         await page.goto("/documents/routes");
+        await page.getByRole("link", { name: /^Мої \(/ }).click();
         await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
         await card.getByRole("button", { name: "Видалити" }).click();
         await page.getByRole("dialog", { name: "Видалити маршрут?" }).getByRole("button", { name: "Видалити маршрут" }).click();

@@ -104,7 +104,7 @@ const groups: readonly NavigationGroup[] = [
         icon: MessageCircle,
         items: [
             { to: "/chats", text: msg`Чати`, icon: MessagesSquare, permissions: [Permissions.chatsUse], tabBar: true },
-            { to: "/news", text: msg`Новини`, icon: Newspaper, permissions: [Permissions.newsView], tabBar: true },
+            { to: "/news", text: msg`Новини`, icon: Newspaper, permissions: [], tabBar: true },
             { to: "/requests", text: msg`Звернення`, icon: LifeBuoy, permissions: [], tabBar: false },
         ],
     },

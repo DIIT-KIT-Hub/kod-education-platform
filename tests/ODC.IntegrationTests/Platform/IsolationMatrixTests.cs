@@ -55,8 +55,8 @@ namespace ODC.IntegrationTests.Platform;
 /// <summary>
 /// The isolation matrix: people of the first organization (an employee, an HR specialist, the director) send every
 /// request the application has for an object of the fund — its document, a chat of two fund employees with a message, a
-/// unit, a person, a notification, a news article of the fund only with a comment and an image, a request to the support
-/// of a fund employee, the fund itself — at their own addresses and at the fund's (<c>/o/FUND/…</c>, where they would be
+/// unit, a person, a notification, an image its uploader put in no article yet, a request to the support of a fund
+/// employee, the fund itself — at their own addresses and at the fund's (<c>/o/FUND/…</c>, where they would be
 /// guests). The matrix is built from the application's endpoints: every route with a parameter is tried with every method
 /// it answers, a new route without a value for its parameters (or a body, when it takes one) fails the test, and so
 /// does an exemption that names no route any more. Each request must get exactly the answer its person is due there
@@ -64,7 +64,7 @@ namespace ODC.IntegrationTests.Platform;
 /// read) when the person lacks a permission it names in the organization the request lands in — read from that
 /// address's own context —, and 404 otherwise, so the check of the object itself is what refuses. Nothing leaks
 /// and nothing changes; a typing signal into the fund's chat reaches nobody. Identifiers in bodies are tried where they
-/// exist (the first organization's own chats and comments the director has no part in, the fund's objects at the fund's
+/// exist (the first organization's own chats the director has no part in, the fund's objects at the fund's
 /// address for a guest), a guest of the fund reaches only what admitted them, and a former member let in again through a
 /// chat reaches none of the documents they wrote or signed as a member and is told of nothing they took part in then. A
 /// filter by the fund's root lists nothing, a person of both organizations holds the permissions of each only there, and
@@ -84,11 +84,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// The text of the fund's chat.
     /// </summary>
     private const string SecretMessage = "Пароль від складу фонду — у сейфі";
-
-    /// <summary>
-    /// The title of the fund's own news article.
-    /// </summary>
-    private const string SecretArticle = "Премії фонду за підсумками року";
 
     /// <summary>
     /// A text of the first organization that only its own people who take part in it may see.
@@ -111,12 +106,26 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     private const string NotToBeWritten = "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено.";
 
     /// <summary>
+    /// Why the news are left out of the matrix.
+    /// </summary>
+    private const string CabinetNews = "the news are the cabinet's own, the same for everyone in every organization (NewsTests)";
+
+    /// <summary>
     /// The routes with parameters the matrix leaves out, with the reason: what they address is no organization's data.
     /// </summary>
     private static readonly Dictionary<string, string> NotOrganizationData = new(StringComparer.Ordinal)
     {
         ["/api/v1/roles/{id}"] = "the role catalog is shared by every organization (roles.manage, cabinet-wide)",
         ["/api/v1/unit-types/{id}"] = "the catalog of unit types is shared by every organization",
+        ["/api/v1/news/{slug}"] = CabinetNews,
+        ["/api/v1/news/{id}"] = CabinetNews,
+        ["/api/v1/news/{id}/cover"] = CabinetNews,
+        ["/api/v1/news/{id}/views"] = CabinetNews,
+        ["/api/v1/news/{articleId}/discussion"] = CabinetNews,
+        ["/api/v1/news/{articleId}/comments"] = CabinetNews,
+        ["/api/v1/news/{articleId}/comments/{commentId}"] = CabinetNews,
+        ["/api/v1/news/{articleId}/reactions/{kind}"] = CabinetNews,
+        ["/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
     };
 
@@ -155,7 +164,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                     using var response = await client.SendAsync(attempt.Method, prefix + attempt.Path, attempt.Body?.Invoke());
                     var text = await response.Content.ReadAsStringAsync(Token);
                     var expected = Mismatch(attempt, held, response.StatusCode, text);
-                    if (expected is not null || Leaks(text, fund))
+                    if (expected is not null || Leaks(text))
                     {
                         failures.Add($"{who} {attempt.Method} {prefix}{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)} (expected {expected ?? "no leak"})");
                     }
@@ -166,15 +175,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             Assert.DoesNotContain(fund.DocumentId.ToString(), await TextAsync(client, "/api/v1/documents?PageSize=100"), StringComparison.Ordinal);
             Assert.DoesNotContain(fund.ChatId.ToString(), await TextAsync(client, "/api/v1/chats"), StringComparison.Ordinal);
             Assert.DoesNotContain(fund.NotificationId.ToString(), await TextAsync(client, "/api/v1/notifications?PageSize=100"), StringComparison.Ordinal);
-            Assert.DoesNotContain(SecretArticle, await TextAsync(client, "/api/v1/news?PageSize=100"), StringComparison.Ordinal);
-            Assert.DoesNotContain(SecretArticle, await TextAsync(client, "/o/FUND/api/v1/news?PageSize=100"), StringComparison.Ordinal);
 
             // An auditor of the first organization reads its own trail, never the fund's.
             foreach (var path in new[] { "/api/v1/audit-entries?trail=FUND&PageSize=100", "/o/FUND/api/v1/audit-entries?PageSize=100", "/o/FUND/api/v1/audit-entries?trail=FUND&PageSize=100" })
             {
                 using var response = await client.GetAsync(path);
                 var text = await response.Content.ReadAsStringAsync(Token);
-                if (Leaks(text, fund) || text.Contains(fund.DocumentId.ToString(), StringComparison.Ordinal))
+                if (Leaks(text) || text.Contains(fund.DocumentId.ToString(), StringComparison.Ordinal))
                 {
                     failures.Add($"{who} GET {path} → {(int)response.StatusCode} shows the fund's trail");
                 }
@@ -189,8 +196,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Assert.Contains(SecretDocument, await TextAsync(head, $"/api/v1/documents/{fund.DocumentId}"), StringComparison.Ordinal);
         Assert.Contains(SecretMessage, await TextAsync(head, $"/api/v1/chats/{fund.ChatId}/messages"), StringComparison.Ordinal);
         Assert.Contains("Відділ проєктів", await TextAsync(head, $"/api/v1/organization-units/{fund.UnitId}"), StringComparison.Ordinal);
-        Assert.Contains(SecretArticle, await TextAsync(head, $"/api/v1/news/{fund.Slug}"), StringComparison.Ordinal);
-        Assert.Contains(fund.CommentId.ToString(), await TextAsync(head, $"/api/v1/news/{fund.ArticleId}/discussion"), StringComparison.Ordinal);
         var unread = await employee.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?UnreadOnly=true&PageSize=100");
         Assert.Contains(unread.Items, n => n.Id == fund.NotificationId);
         Assert.Contains(SecretDocument, await TextAsync(employee, $"/api/v1/tickets/{fund.TicketId}"), StringComparison.Ordinal);
@@ -215,7 +220,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             var due = await DueAsync(director, string.Empty, method, route, handler);
             using var response = await send();
             var text = await response.Content.ReadAsStringAsync(Token);
-            if (!due.Matches(response.StatusCode, text) || Leaks(text, fund))
+            if (!due.Matches(response.StatusCode, text) || Leaks(text))
             {
                 refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)} «{DetailOf(text)}» (expected {due})");
             }
@@ -223,11 +228,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         // The fund's message forwarded into an own chat.
         await RefusedAsync("forward", "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
-
-        // An answer to the fund's comment under an own article that takes comments.
-        var orgRoot = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("ORG", Token))!.Id;
-        var article = await admin.PostAsync<CreatedIdDto>("/o/ORG/api/v1/news", new NewsRequestDto("Новина для відповіді", "Відповідь", "<p>Відповідь</p>", NewsCategory.News, false, true, false, orgRoot));
-        await RefusedAsync("reply", "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => director.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Відповідь", fund.CommentId)));
 
         // A document of a unit of the fund.
         await RefusedAsync("document", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => director.SendFormAsync(
@@ -244,11 +244,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         // A filter by a unit of the fund lists nobody of the fund.
         Assert.DoesNotContain(fund.EmployeeId.ToString(), await TextAsync(director, $"/api/v1/users?UnitId={fund.UnitId}&PageSize=100"), StringComparison.Ordinal);
 
-        // The fund's chat and discussion are as they were; the own chat holds nothing of the fund.
+        // The own chat holds nothing of the fund.
         Assert.DoesNotContain(SecretMessage, await TextAsync(director, $"/api/v1/chats/{own.Id}/messages"), StringComparison.Ordinal);
-        using var head = await app.Accounts.SignInAsync(Demo.FundHead);
-        var discussion = await TextAsync(head, $"/api/v1/news/{fund.ArticleId}/discussion");
-        Assert.DoesNotContain("Відповідь", discussion, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -273,19 +270,18 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             var due = await DueAsync(client, prefix, method, route, handler);
             using var response = await send();
             var text = await response.Content.ReadAsStringAsync(Token);
-            if (!due.Matches(response.StatusCode, text) || Leaks(text, fund) || text.Contains(SecretOfTheFirst, StringComparison.Ordinal))
+            if (!due.Matches(response.StatusCode, text) || Leaks(text) || text.Contains(SecretOfTheFirst, StringComparison.Ordinal))
             {
                 refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)} «{DetailOf(text)}» (expected {due})");
             }
         }
 
-        // The first organization: a chat of the engineer and the clerk, and a comment under another of its articles.
+        // The first organization: a chat of the engineer and the clerk. The cabinet's news: a comment under another article.
         var theirs = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context!.User!.Id));
         using var posted = await engineer.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{theirs.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretOfTheFirst}</p>")]);
         var theirMessage = await ApiClient.ReadAsync<ChatMessageDto>(posted);
-        var orgRoot = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("ORG", Token))!.Id;
-        var first = await admin.PostAsync<CreatedIdDto>("/o/ORG/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", NewsCategory.News, false, true, false, orgRoot));
-        var second = await admin.PostAsync<CreatedIdDto>("/o/ORG/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", NewsCategory.News, false, true, false, orgRoot));
+        var first = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", NewsCategory.News, false, true, false));
+        var second = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", NewsCategory.News, false, true, false));
         var engineersComment = await engineer.PostAsync<CreatedIdDto>($"/api/v1/news/{second.Id}/comments", new CommentRequestDto("Коментар інженера"));
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
 
@@ -304,10 +300,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             TimeSpan.FromSeconds(30),
             "the clerk is let into the fund through the chat");
         await clerk.RefreshContextAsync();
-        var general = await admin.PostAsync<CreatedIdDto>("/o/FUND/api/v1/news", new NewsRequestDto("Новина фонду для всіх", "Для всіх", "<p>Для всіх</p>", NewsCategory.News, false, true, false, null));
 
         await RefusedAsync("guest: forward from the fund's chat of others", clerk, "/o/FUND", "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => clerk.PostAsync($"/o/FUND/api/v1/chats/{guestChat.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
-        await RefusedAsync("guest: reply to a comment of the fund's own article", clerk, "/o/FUND", "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => clerk.PostAsync($"/o/FUND/api/v1/news/{general.Id}/comments", new CommentRequestDto("Відповідь гостя", fund.CommentId)));
 
         // A guest admits nobody: a third person, even a colleague of their own organization, stays out of the fund.
         await RefusedAsync("guest: a chat in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats/direct", Refusal.Invalid(NotToBeWritten), () => clerk.PostAsync("/o/FUND/api/v1/chats/direct", new OpenDirectChatRequestDto(engineer.Context!.User!.Id)));
@@ -327,8 +321,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Assert.DoesNotContain(SecretMessage, await TextAsync(clerk, $"/o/FUND/api/v1/chats/{guestChat.Id}/messages"), StringComparison.Ordinal);
         Assert.DoesNotContain("Відповідь не туди", await TextAsync(director, $"/api/v1/news/{first.Id}/discussion"), StringComparison.Ordinal);
         Assert.DoesNotContain("Відповідь не туди", await TextAsync(engineer, $"/api/v1/news/{second.Id}/discussion"), StringComparison.Ordinal);
-        Assert.DoesNotContain("Відповідь гостя", await TextAsync(head, $"/api/v1/news/{general.Id}/discussion"), StringComparison.Ordinal);
-        Assert.DoesNotContain("Відповідь гостя", await TextAsync(head, $"/api/v1/news/{fund.ArticleId}/discussion"), StringComparison.Ordinal);
         Assert.DoesNotContain(fund.ChatId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/chats"), StringComparison.Ordinal);
     }
 
@@ -598,7 +590,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     public async Task A_guest_of_the_fund_reaches_only_what_admitted_them()
     {
         // Review R7-N02: a person of the first organization let into the fund as a signer works there as a guest
-        // (documents.view, documents.sign, chats.use, news.view): the fund's other work stays out of reach.
+        // (documents.view, documents.sign, chats.use): the fund's other work stays out of reach.
         var fund = await FundWorkAsync();
         var attempts = Attempts(app.Services.GetRequiredService<EndpointDataSource>().Endpoints, fund, out _);
         using var clerk = await app.Accounts.SignInAsync(Demo.Clerk);
@@ -616,7 +608,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             using var response = await clerk.SendAsync(attempt.Method, "/o/FUND" + attempt.Path, attempt.Body?.Invoke());
             var text = await response.Content.ReadAsStringAsync(Token);
             var expected = Mismatch(attempt, held, response.StatusCode, text);
-            if (expected is not null || Leaks(text, fund))
+            if (expected is not null || Leaks(text))
             {
                 failures.Add($"guest {attempt.Method} /o/FUND{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)} (expected {expected ?? "no leak"})");
             }
@@ -839,13 +831,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// Whether a body shows something of the fund's work.
     /// </summary>
     /// <param name="text">The body.</param>
-    /// <param name="fund">The fund's work.</param>
     /// <returns>Whether it leaks.</returns>
-    private static bool Leaks(string text, FundWork fund)
+    private static bool Leaks(string text)
         => text.Contains(SecretDocument, StringComparison.Ordinal)
-            || text.Contains(SecretMessage, StringComparison.Ordinal)
-            || text.Contains(SecretArticle, StringComparison.Ordinal)
-            || text.Contains(fund.Slug, StringComparison.Ordinal);
+            || text.Contains(SecretMessage, StringComparison.Ordinal);
 
     /// <summary>
     /// Builds the requests of the matrix from the application's endpoints: every route of the API (and of the images)
@@ -930,10 +919,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("chats", "messageId") => fund.MessageId.ToString(),
             ("chats", "userId") => fund.EmployeeId.ToString(),
             ("chats", "attachmentId") => Guid.NewGuid().ToString(),
-            ("chats" or "news", "kind") => nameof(ReactionKind.Like),
-            ("news", "id" or "articleId") => fund.ArticleId.ToString(),
-            ("news", "slug") => fund.Slug,
-            ("news", "commentId") => fund.CommentId.ToString(),
+            ("chats", "kind") => nameof(ReactionKind.Like),
             ("organization-units", "id") => fund.UnitId.ToString(),
             ("users", "id") => fund.EmployeeId.ToString(),
             ("notifications", "id") => fund.NotificationId.ToString(),
@@ -976,10 +962,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/chats/{id}/forward") => Json(new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])),
             ("PUT", "/api/v1/chats/{id}/read") => Json(new ChatReadRequestDto(1)),
             ("PUT", "/api/v1/chats/{id}/title") => Json(new ChatTitleRequestDto(Taken)),
-            ("PUT", "/api/v1/news/{id}") => Json(new NewsRequestDto(Taken, Taken, $"<p>{Taken}</p>", NewsCategory.News, false, true, false, fund.RootId)),
-            ("PUT", "/api/v1/news/{id}/cover") => Form([], new UploadedFile("file", "cover.png", TestFiles.Png(), "image/png")),
-            ("POST", "/api/v1/news/{articleId}/comments") => Json(new CommentRequestDto(Taken)),
-            ("PUT", "/api/v1/news/{articleId}/comments/{commentId}") => Json(new CommentRequestDto(Taken)),
             ("PUT", "/api/v1/organization-units/{id}") => Json(new UnitFormDto("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true)),
             ("PUT", "/api/v1/users/{id}") => Json(new UserFormDto("taken@odc.local", Taken, Taken, null, null, [new PositionInputDto(fund.UnitId, fund.RoleId, null, true)], [], [])),
             ("PUT", "/api/v1/users/{id}/status") => Json(new UserStatusRequestDto(false)),
@@ -1091,8 +1073,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a shared signing route, a chat of the two with a message, a news article of the fund only with an image and a comment, a
-    /// request of the employee to the support, and finds a unit and the employee.
+    /// notification), a shared signing route, a chat of the two with a message, an
+    /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
     private async Task<FundWork> FundWorkAsync()
@@ -1116,11 +1098,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         using var uploaded = await admin.SendFormAsync(HttpMethod.Post, "/o/FUND/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
         var image = await ApiClient.ReadAsync<MediaDto>(uploaded);
-        var article = await admin.PostAsync<CreatedIdDto>(
-            "/o/FUND/api/v1/news",
-            new NewsRequestDto(SecretArticle, SecretArticle, $"<p>{SecretArticle}</p><p><img src=\"{image.Url}\"></p>", NewsCategory.News, false, true, false, root));
-        var slug = (await admin.GetAsync<NewsArticleDto>($"/o/FUND/api/v1/news/{article.Id}")).Slug;
-        var comment = await head.PostAsync<CreatedIdDto>($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Дякуємо!"));
 
         using var submitted = await employee.SendFormAsync(
             HttpMethod.Post,
@@ -1153,9 +1130,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             unit.GetProperty("type").GetProperty("id").GetGuid(),
             role,
             employeeId,
-            article.Id,
-            slug,
-            comment.Id,
             image.Id,
             ticket,
             signedFile,
@@ -1229,10 +1203,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="UnitTypeId">Its type.</param>
     /// <param name="RoleId">A role of the catalog.</param>
     /// <param name="EmployeeId">The fund's employee.</param>
-    /// <param name="ArticleId">A news article of the fund only.</param>
-    /// <param name="Slug">Its address.</param>
-    /// <param name="CommentId">The head's comment on it.</param>
-    /// <param name="ImageId">Its image.</param>
+    /// <param name="ImageId">An image its uploader put in no article yet.</param>
     /// <param name="TicketId">The employee's request to the support.</param>
     /// <param name="SignedFileId">A file the employee signed with the signing tool.</param>
     /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
@@ -1247,9 +1218,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid UnitTypeId,
         Guid RoleId,
         Guid EmployeeId,
-        Guid ArticleId,
-        string Slug,
-        Guid CommentId,
         Guid ImageId,
         Guid TicketId,
         Guid SignedFileId,

@@ -8,14 +8,10 @@ using ODC.Modules.Communication.News.Commands.RecordNewsView;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
-using ODC.Modules.Communication.News.Queries.ListNewsOrganizations;
-using ODC.Modules.People.Contracts.Queries;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
@@ -23,10 +19,9 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Communication.News.Controllers;
 
 /// <summary>
-/// The news: reading them, and writing them for the people who manage them.
+/// The cabinet's news: every signed-in person reads them, whoever holds <c>news.manage</c> writes them.
 /// </summary>
 [Route("api/v1/news")]
-[RequirePermission(Permissions.News.View)]
 internal sealed class NewsController : ApiControllerBase
 {
     /// <summary>
@@ -42,23 +37,6 @@ internal sealed class NewsController : ApiControllerBase
         IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
-
-    /// <summary>
-    /// Gets the organizations the user publishes news for; <c>cabinetWide</c> tells whether news for the whole cabinet
-    /// (no organization) are allowed too.
-    /// </summary>
-    /// <param name="unitOptions">Lists the units of a permission scope.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The organizations.</returns>
-    [HttpGet("organizations")]
-    [RequirePermission(Permissions.News.Manage)]
-    public async Task<Ok<NewsOrganizationsResponseDto>> ListNewsOrganizationsAsync(
-        IRequestHandler<ListUnitOptionsQuery, IReadOnlyList<UnitOptionDto>> unitOptions,
-        CancellationToken cancellationToken)
-    {
-        var options = await unitOptions.HandleAsync(new ListUnitOptionsQuery(Permissions.News.Manage), cancellationToken);
-        return TypedResults.Ok(new NewsOrganizationsResponseDto([.. options.Where(static unit => unit.IsOrganization)], User.HasPermission(Permissions.Administration.AllOrganizations)));
-    }
 
     /// <summary>
     /// Gets an article by its slug.
@@ -157,7 +135,6 @@ internal sealed class NewsController : ApiControllerBase
             article.PublishedAt is not null,
             new FileUpload(content, file.FileName, file.ContentType, file.Length),
             RemoveCover: false,
-            article.Organization?.Id,
             article.AllowComments);
         return (await handler.HandleAsync(new UpdateNewsArticleCommand(id, command), cancellationToken)).ToNoContent();
     }

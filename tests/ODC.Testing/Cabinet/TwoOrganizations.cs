@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Dtos;
@@ -39,6 +40,8 @@ using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
 
@@ -52,6 +55,11 @@ namespace ODC.Testing.Cabinet;
 internal sealed class TwoOrganizations : IDisposable
 {
     /// <summary>
+    /// The events of the entities <see cref="Master"/> deleted.
+    /// </summary>
+    private readonly DeletedEntityEvents _deleted = new();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="TwoOrganizations"/> class on the PostgreSQL test databases of a
     /// test class (<see cref="PostgresDatabase"/>, emptied first).
     /// </summary>
@@ -64,7 +72,7 @@ internal sealed class TwoOrganizations : IDisposable
         // The organization's copies of the accounts follow the accounts, as MemberSync does in production (a change of
         // only the last sign-in, written later there, is not copied here).
         Master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(master)
-            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken), static _ => { }))
+            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken), static _ => { }), _deleted)
             .Options);
 
         OrganizationType = new UnitType("ORGANIZATION", "Організація", isOrganization: true);
@@ -89,8 +97,8 @@ internal sealed class TwoOrganizations : IDisposable
         Master.Organizations.AddRange(registered);
 
         Hr = Role(SystemRoles.HrSpecialist, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Users.Export, Permissions.Users.Security, Permissions.Documents.View);
-        Employee = Role(SystemRoles.Employee, Permissions.Documents.View, Permissions.News.View, Permissions.Chats.Use);
-        Steward = Role("steward", Permissions.Structure.View, Permissions.Structure.Manage, Permissions.News.View, Permissions.News.Manage, Permissions.Documents.View);
+        Employee = Role(SystemRoles.Employee, Permissions.Documents.View, Permissions.Chats.Use);
+        Steward = Role("steward", Permissions.Structure.View, Permissions.Structure.Manage, Permissions.News.Manage, Permissions.Documents.View);
         Administrator = Role(SystemRoles.Administrator);
         HelpDesk = Role("help-desk", Permissions.Tickets.Manage, Permissions.Documents.View);
 
@@ -145,7 +153,7 @@ internal sealed class TwoOrganizations : IDisposable
     /// <summary>Gets the employee role.</summary>
     public Role Employee { get; }
 
-    /// <summary>Gets a role that manages the structure and news.</summary>
+    /// <summary>Gets a role that manages the structure and the cabinet's news.</summary>
     public Role Steward { get; }
 
     /// <summary>Gets the system administrator role.</summary>
@@ -169,7 +177,7 @@ internal sealed class TwoOrganizations : IDisposable
     /// <summary>Gets an employee of both A and B (main position in B).</summary>
     public User Shared { get; }
 
-    /// <summary>Gets the structure and news manager of A.</summary>
+    /// <summary>Gets the structure manager of A, who also writes the cabinet's news.</summary>
     public User StewardA { get; }
 
     /// <summary>Gets the system administrator.</summary>
@@ -269,6 +277,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<DeliveredMessage>();
         services.AddSingleton<IDomainEventSource>(Master);
         services.AddSingleton<IDomainEventSource>(Db);
+        services.AddSingleton<IDomainEventSource>(_deleted);
         services.AddSingleton<ICurrentUser>(new FakeCurrentUser(user.Id, permissions));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IImageProcessor, FakeImageProcessor>();
@@ -343,18 +352,16 @@ internal sealed class TwoOrganizations : IDisposable
     }
 
     /// <summary>
-    /// Adds a news article.
+    /// Adds a published article of the cabinet's news.
     /// </summary>
     /// <param name="title">The title.</param>
-    /// <param name="organization">The organization, or <see langword="null"/> for the whole cabinet.</param>
     /// <returns>The article.</returns>
-    public NewsArticle News(string title, OrganizationUnit? organization)
+    public NewsArticle News(string title)
     {
         var article = new NewsArticle(Guid.NewGuid().ToString("N"), title, "Анонс", "<p>Текст</p>", NewsBodyFormat.Html, NewsCategory.News, Admin.Id);
-        article.AssignTo(organization?.Id);
         article.Publish(DateTimeOffset.UtcNow);
-        Db.NewsArticles.Add(article);
-        Db.SaveChanges();
+        Master.NewsArticles.Add(article);
+        Master.SaveChanges();
         return article;
     }
 
@@ -615,6 +622,38 @@ internal sealed class TwoOrganizations : IDisposable
 
         /// <inheritdoc />
         void INotificationEvents.Changed(Guid userId, int unreadCount) => Changed.Add((userId, unreadCount));
+    }
+
+    /// <summary>
+    /// Keeps the events of the entities a save deletes, which the context no longer tracks afterwards (production's outbox
+    /// interceptor writes them in that very save).
+    /// </summary>
+    private sealed class DeletedEntityEvents : SaveChangesInterceptor, IDomainEventSource
+    {
+        /// <summary>
+        /// The events not delivered yet.
+        /// </summary>
+        private readonly List<IDomainEvent> _events = [];
+
+        /// <inheritdoc />
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(eventData);
+            foreach (var entry in eventData.Context!.ChangeTracker.Entries<Entity>().Where(static e => e.State == EntityState.Deleted))
+            {
+                _events.AddRange(entry.Entity.TakeDomainEvents());
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+        {
+            var events = _events.ToArray();
+            _events.Clear();
+            return events;
+        }
     }
 
     /// <summary>

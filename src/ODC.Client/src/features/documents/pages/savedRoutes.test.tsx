@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
 import { makeUser, type Schemas } from "@/test/factories";
@@ -20,17 +20,18 @@ const shared = makeRoute({
     signers: [makeRouteSigner("u-4", "Мельник Анна"), makeRouteSigner("u-5", "Савченко Іван", false)],
 });
 
-/** An author who does not manage the documents of the organization. */
+/** An author who does not keep the base routes of the organization. */
 const author = makeUser({ permissions: ["documents.view", "documents.create"] });
 
 /**
  * Renders the list.
  * @param routes The saved routes.
+ * @param user Who opened it (everything allowed by default).
  * @returns The page.
  */
-function renderList(routes: Schemas["SavedRouteDto"][]) {
+function renderList(routes: Schemas["SavedRouteDto"][], user = makeUser()) {
     mockApi("get", "/api/v1/saved-routes", routes);
-    return renderPage(<SavedRoutesPage />, { path: "/documents/routes", url: "/documents/routes" });
+    return renderPage(<SavedRoutesPage />, { path: "/documents/routes", url: "/documents/routes", user });
 }
 
 /**
@@ -59,26 +60,31 @@ async function cardOf(name: string): Promise<HTMLElement> {
 
 describe("SavedRoutesPage", () => {
     it("draws every route with its people and offers what the person may do", async () => {
-        renderList([own, shared]);
+        const page = renderList([own, shared]);
+        await page.user.click(await screen.findByRole("link", { name: "Мої (1)" }));
         const mine = await cardOf("Накази");
         expect(mine).toHaveTextContent("2 підписанти · Послідовно");
         expect(within(mine).getByText("Коваль І.")).toBeInTheDocument();
         expect(within(mine).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/documents/routes/r-1/edit");
         expect(within(mine).getByRole("link", { name: "Створити документ" })).toHaveAttribute("href", "/documents/new");
 
+        await page.user.click(screen.getByRole("link", { name: "Базові (1)" }));
         const theirs = await cardOf("Комісія");
-        expect(within(theirs).getByText("Спільний")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Накази" })).not.toBeInTheDocument();
         expect(within(theirs).getByText("не може підписувати")).toBeInTheDocument();
         expect(within(theirs).queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
         expect(within(theirs).queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
         expect(within(theirs).getByRole("link", { name: "Створити копію" })).toBeInTheDocument();
     });
 
-    it("searches by a person and offers to clear a search that found nothing", async () => {
+    it("searches both tabs by a person and offers to clear a search that found nothing", async () => {
         const page = renderList([own, shared]);
-        await page.user.type(await screen.findByRole("searchbox"), "Мельник");
-        await waitFor(() => expect(screen.queryByRole("heading", { name: "Накази" })).not.toBeInTheDocument());
-        expect(screen.getByRole("heading", { name: "Комісія" })).toBeInTheDocument();
+        await page.user.type(await screen.findByRole("searchbox"), "Коваль");
+        expect(await screen.findByRole("link", { name: "Базові (0)" })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Мої (1)" })).toBeInTheDocument();
+        expect(screen.getByText("Змініть пошук або перегляньте іншу вкладку: там є збіги.")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("link", { name: "Мої (1)" }));
+        expect(await screen.findByRole("heading", { name: "Накази" })).toBeInTheDocument();
 
         await page.user.type(screen.getByRole("searchbox"), "ЯЯ");
         expect(await screen.findByText("Маршрутів не знайдено")).toBeInTheDocument();
@@ -86,9 +92,29 @@ describe("SavedRoutesPage", () => {
         expect(await screen.findByRole("heading", { name: "Накази" })).toBeInTheDocument();
     });
 
+    it("offers a base route only to those who keep them", async () => {
+        const page = renderList([own]);
+        expect(await screen.findByText("Базових маршрутів ще немає")).toBeInTheDocument();
+        expect(screen.getAllByRole("link", { name: "Новий базовий маршрут" })).toHaveLength(1);
+        await page.user.click(screen.getByRole("link", { name: "Мої (1)" }));
+        expect(await screen.findByRole("link", { name: "Новий маршрут" })).toBeInTheDocument();
+        page.unmount();
+
+        renderList([own, shared], author);
+        expect(await screen.findByText(/Ці маршрути пропонує організація/)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Новий базовий маршрут" })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Новий маршрут" })).toBeInTheDocument();
+    });
+
+    it("shows an author without base routes only their own, without tabs", async () => {
+        renderList([own], author);
+        await cardOf("Накази");
+        expect(screen.queryByRole("navigation", { name: "Чиї маршрути" })).not.toBeInTheDocument();
+    });
+
     it("deletes a route after a question", async () => {
         const deleted = mockApi("delete", "/api/v1/saved-routes/{id}", 204);
-        const page = renderList([own]);
+        const page = renderList([own], author);
         await page.user.click(within(await cardOf("Накази")).getByRole("button", { name: "Видалити" }));
         const question = (await screen.findByRole("heading", { name: "Видалити маршрут?" })).closest("dialog") as HTMLElement;
         expect(question).toHaveTextContent("Уже створені документи не зміняться.");
@@ -110,8 +136,8 @@ describe("SavedRouteEditorPage", () => {
         ]);
         const page = renderEditor("/documents/routes/new", author);
         expect(await screen.findByRole("button", { name: "Зберегти маршрут" })).toBeDisabled();
-        // Sharing is for those who manage the documents of the organization.
-        expect(screen.queryByRole("radiogroup", { name: "Хто бачить маршрут" })).not.toBeInTheDocument();
+        // Base routes are for those who have the permission.
+        expect(screen.queryByRole("radiogroup", { name: "Для кого маршрут" })).not.toBeInTheDocument();
         await page.user.type(screen.getByRole("searchbox"), "Бо");
         await page.user.click(await screen.findByRole("button", { name: /Бондар Олег/ }));
 
@@ -134,7 +160,7 @@ describe("SavedRouteEditorPage", () => {
         const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
         const page = renderEditor("/documents/routes/r-1/edit");
         expect(await screen.findByRole("textbox", { name: /Назва маршруту/ })).toHaveValue("Накази");
-        await page.user.click(screen.getByText("Уся організація"));
+        await page.user.click(screen.getByText("Базовий"));
         await page.user.click(screen.getByText("Формат підпису для всіх підписантів"));
         await page.user.click(screen.getByText("Обрати формат"));
         await page.user.click(screen.getByRole("button", { name: "Зберегти маршрут" }));
@@ -146,6 +172,16 @@ describe("SavedRouteEditorPage", () => {
             signaturePackaging: "Enveloped",
             signatureLevel: "B-LT",
         });
+    });
+
+    it("starts a base route from its section, but only for those who keep them", async () => {
+        const page = renderEditor("/documents/routes/new?scope=base");
+        expect(await screen.findByRole("heading", { name: "Новий базовий маршрут" })).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: /Базовий/ })).toBeChecked();
+        page.unmount();
+
+        renderEditor("/documents/routes/new?scope=base", author);
+        expect(await screen.findByRole("heading", { name: "Новий маршрут" })).toBeInTheDocument();
     });
 
     it("starts a copy with a free name and without those who may not sign", async () => {

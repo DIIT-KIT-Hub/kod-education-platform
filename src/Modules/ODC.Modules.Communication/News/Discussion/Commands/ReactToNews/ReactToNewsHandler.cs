@@ -15,11 +15,11 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
 /// <summary>
 /// Adds, changes or removes the reaction and tells the article's open pages.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, TimeProvider timeProvider)
+internal sealed class ReactToNewsHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, TimeProvider timeProvider)
     : IRequestHandler<ReactToNewsCommand, Result<ReactionSummaryDto>>
 {
     /// <inheritdoc />
@@ -43,7 +43,6 @@ internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser 
             return DiscussionAccess.CommentNotFound();
         }
 
-        await access.EnsurePresentAsync(cancellationToken);
         var existing = await db.NewsReactions.FirstOrDefaultAsync(r => r.ArticleId == articleId && r.CommentId == commentId && r.UserId == me, cancellationToken);
         if (existing is null)
         {

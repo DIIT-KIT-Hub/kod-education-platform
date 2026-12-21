@@ -40,18 +40,22 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
     const title = notificationTitle(notification, i18n);
     const organization = useOrganization();
     const nameOf = useOrganizationNames();
-    const elsewhere = isElsewhere(notification.organizationCode, organization?.code);
+    /** The other organization whose database keeps the notification, if it is not the page's own. */
+    const keptIn = isElsewhere(notification.organizationCode, organization?.code) ? notification.organizationCode : undefined;
+    // The news are the cabinet's own: a reply under one opens in the organization of the page, wherever its notification is.
+    const elsewhere = keptIn !== undefined && notification.kind !== "NewsReply";
 
     /**
-     * Marks the notification read and opens its page (a notification of another organization opens that organization).
+     * Marks the notification read and opens its page (an item of another organization opens that organization).
      */
     async function open(): Promise<void> {
         if (unread) {
-            const marking = notificationApi
-                .markRead(notification.id, elsewhere ? notification.organizationCode : undefined)
-                .catch(() => undefined);
+            const marking = notificationApi.markRead(notification.id, keptIn).catch(() => undefined);
             if (elsewhere) {
                 await marking;
+            } else if (keptIn) {
+                // The live count is that of the other organization: the badge and the lists are read again.
+                void marking.then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }));
             }
         }
 
@@ -116,11 +120,7 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
                             size="sm"
                             iconOnly
                             icon={Check}
-                            onClick={() =>
-                                void run(() =>
-                                    notificationApi.markRead(notification.id, elsewhere ? notification.organizationCode : undefined),
-                                )
-                            }
+                            onClick={() => void run(() => notificationApi.markRead(notification.id, keptIn))}
                         >
                             {t`Позначити прочитаним`}
                         </Button>
@@ -130,9 +130,7 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
                         size="sm"
                         iconOnly
                         icon={Trash2}
-                        onClick={() =>
-                            void run(() => notificationApi.remove(notification.id, elsewhere ? notification.organizationCode : undefined))
-                        }
+                        onClick={() => void run(() => notificationApi.remove(notification.id, keptIn))}
                     >
                         {t`Видалити сповіщення`}
                     </Button>

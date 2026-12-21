@@ -195,7 +195,7 @@ public sealed class SecurityTests
         Assert.Contains(policy.Requirements, static r => r is Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement);
 
         Assert.True(await Allowed(requirement, User(photo: null, "users.view")));
-        Assert.False(await Allowed(requirement, User(photo: null, "news.view")));
+        Assert.False(await Allowed(requirement, User(photo: null, "chats.use")));
         Assert.False(await Allowed(requirement, new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
@@ -215,7 +215,7 @@ public sealed class SecurityTests
     {
         var id = Guid.NewGuid();
         var photo = Guid.NewGuid();
-        var principal = User(photo, "documents.view", "news.view");
+        var principal = User(photo, "documents.view", "chats.use");
         ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(AppClaimTypes.Subject, id.ToString()));
         var context = Context("/api/v1/profile", user: principal);
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.1.2.3");
@@ -225,10 +225,10 @@ public sealed class SecurityTests
         Assert.Equal(id, user.Id);
         Assert.Equal("Шевченко Тарас", user.DisplayName);
         Assert.Equal("10.1.2.3", user.IpAddress);
-        Assert.True(user.Has("news.view"));
+        Assert.True(user.Has("chats.use"));
         Assert.False(user.Has("users.manage"));
         Assert.Equal(photo, principal.PhotoId);
-        Assert.True(principal.HasAnyPermission("users.manage", "news.view"));
+        Assert.True(principal.HasAnyPermission("users.manage", "chats.use"));
         Assert.False(principal.HasAnyPermission("users.manage"));
         Assert.Equal("Тарас", principal.ShortName);
     }

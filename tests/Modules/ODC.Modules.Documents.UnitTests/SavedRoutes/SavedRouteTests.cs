@@ -91,12 +91,12 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     }
 
     /// <summary>
-    /// A shared route is used by every author and made, changed and deleted only by whoever manages documents; without
+    /// A shared route is used by every author and made, changed and deleted only by whoever keeps the base routes; without
     /// <c>documents.create</c> there are no routes at all.
     /// </summary>
     /// <returns>A task.</returns>
     [Fact]
-    public async Task ASharedRouteIsKeptByThoseWhoManageDocuments()
+    public async Task ASharedRouteIsKeptByThoseWithThePermission()
     {
         var author = World.As(World.AuthorA);
         Assert.Equal(ErrorType.Forbidden, (await author.SendAsync(Create("Спільний", World.SignerA) with { IsShared = true })).Failure());
@@ -111,6 +111,10 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         var own = (await author.SendAsync(Create("Моє", World.SignerA))).Ok();
         Assert.Equal(ErrorType.Forbidden, (await author.SendAsync(Update(own, "Моє", World.SignerA) with { IsShared = true })).Failure());
 
+        // Managing documents alone does not reach the base routes.
+        var manager = World.As(World.AuthorA, permissions: new HashSet<string>([Permissions.Documents.Create, Permissions.Documents.Manage]));
+        Assert.Equal(ErrorType.Forbidden, (await manager.SendAsync(Create("Керівник", World.SignerA) with { IsShared = true })).Failure());
+
         var reader = World.As(World.ReaderA);
         Assert.Equal(ErrorType.Forbidden, (await reader.SendAsync(Create("Читач", World.SignerA))).Failure());
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => reader.SendAsync(new ListSavedRoutesQuery()));
@@ -118,7 +122,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     }
 
     /// <summary>
-    /// The owner who manages documents shares a route; another manager who takes it back becomes its owner.
+    /// The owner who keeps the base routes shares a route; another one with the permission who takes it back becomes its owner.
     /// </summary>
     /// <returns>A task.</returns>
     [Fact]
@@ -137,7 +141,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     }
 
     /// <summary>
-    /// The personal routes come first, then the shared ones, each by name in the order of the Ukrainian alphabet.
+    /// The shared routes come first, then the personal ones, each by name in the order of the Ukrainian alphabet.
     /// </summary>
     /// <returns>A task.</returns>
     [Fact]
@@ -150,7 +154,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         }
 
         Assert.Equal(
-            [("Акти", false), ("Ґрунти", false), ("Їдальня", false), ("Акти", true), ("Ґрунти", true), ("Їдальня", true)],
+            [("Акти", true), ("Ґрунти", true), ("Їдальня", true), ("Акти", false), ("Ґрунти", false), ("Їдальня", false)],
             (await ListAsync(World.RegistrarA)).Select(static r => (r.Name, r.IsShared)));
     }
 

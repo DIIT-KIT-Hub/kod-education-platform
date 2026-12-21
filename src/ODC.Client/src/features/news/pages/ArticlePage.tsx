@@ -94,7 +94,6 @@ export function ArticlePage() {
                 <div className={styles.meta}>
                     {!data.publishedAt && <Badge tone="dashed">{t`Чернетка`}</Badge>}
                     <span>{formatDate(data.publishedAt ?? data.updatedAt)}</span>
-                    {data.organization && <span>· {data.organization.name}</span>}
                     <span title={t`Переглядів`}>
                         · <Icon icon={Eye} size="sm" />
                         {data.viewCount}

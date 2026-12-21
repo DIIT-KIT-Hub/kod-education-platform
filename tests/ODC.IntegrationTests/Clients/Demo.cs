@@ -42,7 +42,7 @@ public static class Demo
     public const string HeadOfFinance = "head.fin@odc.local";
 
     /// <summary>
-    /// The press manager of the first organization (publishes its news).
+    /// The press secretary of the first organization (an ordinary employee).
     /// </summary>
     public const string Press = "press@odc.local";
 

@@ -11,11 +11,6 @@ public static class ContentKinds
     public const string Documents = "documents";
 
     /// <summary>
-    /// News articles.
-    /// </summary>
-    public const string News = "news";
-
-    /// <summary>
     /// Chats.
     /// </summary>
     public const string Chats = "chats";

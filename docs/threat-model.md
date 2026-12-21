@@ -10,8 +10,8 @@ the code and the tests that keep them.
 One ASP.NET Core application — a modular monolith ([architecture](ARCHITECTURE.md)): the host `src/ODC.Web` composes
 the platform `src/ODC.Platform` and six modules `src/Modules/ODC.Modules.*` in one process — serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
 (`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
-the registry of organizations, shared catalogs, the platform's audit trail, the e-mail queue) and one database per
-organization (structure, members, documents, news, chats, notifications, its audit trail). Private files are encrypted
+the registry of organizations, shared catalogs, the cabinet's news, the platform's audit trail, the e-mail queue) and one database per
+organization (structure, members, documents, chats, notifications, its audit trail). Private files are encrypted
 on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
 
@@ -38,10 +38,11 @@ Worker; the server verifies every signature it stores.
 - **Anonymous visitor** — reaches only the sign-in, the activation, the client's page and the health words.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
 - **Guest** — a person of another organization a member admitted as a signer or a chat member; at most
-  `documents.view`, `documents.sign`, `chats.use`, `news.view` there, and data rules narrow what they see. A guest
-  admits nobody and finds only the people of their chats (or one person by the whole e-mail address). A reader who
-  reacts to or comments on the news of the whole cabinet, and a person who left (out of the organization's group and
-  one-to-one chats, their admissions there ended), keep only `news.view`.
+  `documents.view`, `documents.sign`, `chats.use` there, and data rules narrow what they see. A guest
+  admits nobody and finds only the people of their chats (or one person by the whole e-mail address). A
+  person who left (out of the organization's group and one-to-one chats, their admissions there ended) keeps no
+  permission there. The cabinet's news belong to no organization: every signed-in person reads and discusses them, and
+  only holders of the platform-wide `news.manage` write them.
 - **Former member** — a person who left an organization and was let in again as a guest: only what a member admitted
   them to after they left (`Member.LeftAt`, `DocumentSigner.AdmittedAt`); nothing they wrote or signed as a member.
 - **Organization administrator** — administration permissions scoped to the organizations of their positions.
@@ -81,7 +82,7 @@ Worker; the server verifies every signature it stores.
 | Permissions of one organization used in another | the token carries the union, `OrganizationMiddleware` replaces the permission claims with those of the chosen organization; guests get a fixed narrow set | `UserSecurityTests`, `CrossOrganizationTests` |
 | A hub call or background work runs in the wrong organization | `OrganizationHubFilter` enters the organization of the connection, server work uses `OrganizationScopes.RunAsync` | `TenancyArchitectureTests`, isolation matrix (hub) |
 | One organization's database down or behind stops everyone | walks across organizations skip and log a failing one; decisions that need every organization answer 503 | `ResilienceTests` |
-| A guest uses an admission to reach other work of the organization (its directory, chats of others, comments of its own news, objects named in a body) | data rules per guest: the documents a member put them on, the chats they are in, the people of those chats; every identifier in a body is checked against what the person takes part in where it exists | `IsolationMatrixTests` (a guest of the fund; identifiers in bodies where they exist), `CrossOrganizationTests` (the people picker of a guest over HTTP), `ChatTests` |
+| A guest uses an admission to reach other work of the organization (its directory, chats of others, objects named in a body) | data rules per guest: the documents a member put them on, the chats they are in, the people of those chats; every identifier in a body is checked against what the person takes part in where it exists | `IsolationMatrixTests` (a guest of the fund; identifiers in bodies where they exist), `CrossOrganizationTests` (the people picker of a guest over HTTP), `ChatTests` |
 | A person who left keeps reaching their former work through a new admission | the departure is recorded with its event in one save and ends the admissions of that organization; a former member sees, signs and changes only what they were admitted to after leaving; only putting them on a route (again) admits them — saving a draft that still names them does not (review R2-Q02) | `FormerMemberAccessTests`, `IsolationMatrixTests` (the former member: their documents, and no notification of them or of their former chats) |
 | A dropped browser connection leaves an organization half created, or two servers create it at once | the request only registers it; a background service finishes it step by step under an advisory lock per organization, a start finishes an interrupted one with the stored choice of the root, a failure removes everything and is audited | `OrganizationLifecycleTests`, `OrganizationDomainTests` |
 | Deleting an organization destroys the evidence of what was done in it | its audit trail is exported (encrypted with the platform's key) and the export audited before the database is dropped; the operator's earlier archives of its trail are encrypted again with the platform's key (read back first) before the organization's key goes; a deletion cut off by its client or a proxy is finished by the background work under a lock per organization | `OrganizationLifecycleTests`, `AuditArchiveTests` |
@@ -190,9 +191,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 - The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.
 - SignalR with several servers needs a backplane; without it a user connected to another server misses live events
   (data stays correct through REST).
-- The participations of guests are written through the outbox (`organizations.guests-admitted`); the news index of the
-  master has none: a crash between two saves hides a news item until the next start rebuilds the index, never shows
-  what should not be seen.
+- The participations of guests are written through the outbox (`organizations.guests-admitted`): a crash
+  between two saves delays an admission, never shows what should not be seen.
 - A reaction runs at least once per handler: a handler that fails after its own save runs again on the retry.
 - The IIT libraries are vendor binaries trusted as delivered: the manifest proves that the files are the release the
   repository reviewed, not that the release is sound. A browser fetches the scripts and runs them a moment later, so a

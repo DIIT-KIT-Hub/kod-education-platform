@@ -79,10 +79,12 @@ registry) and on to one organization (`OrganizationPage` at `/admin/organization
 registry, the database and files, its people with a search, its latest events), whose header alone has the actions
 (`useOrganizationActions` in `features/admin/components/OrganizationActions`: suspend, resume, passwords, delete). The manual's screenshots
 `organization-bar`, `admin-organizations` and `admin-organization` show them. Lists gathered from several organizations
-(notifications, the home page, chats, news of the whole cabinet) carry `organizationCode`: `linkTo` /
+(notifications, the home page's documents, chats) carry `organizationCode`: `linkTo` /
 `OrganizationLink` open an item of another organization with a full load there, and calls about such an item pass
 `baseUrl: organizationApi(code)` (notifications). The unread count of a live notification is that of its organization
-only, so `NotificationSync` reads the badge again.
+only, so `NotificationSync` reads the badge again. The news belong to no organization: they are the cabinet's own
+announcements, the same everywhere, carry no code and open in the organization of the page — a reply under one too, although its
+notification may be kept in another organization (`NotificationItem`: marked and deleted there, opened here).
 
 ## Account activation (`/account/activate`)
 
@@ -187,13 +189,16 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **Saved routes** (`/documents/routes`; `features/documents/lib/savedRoutes.ts`): signers, their order and optionally a
   signature format, kept to be chosen again; a document copies them and never follows the route later. `SignersField` is
   the one editor of signers (the document's form and the route's page), `RouteLine` / `RouteStops` the one drawing of a
-  route: photos joined by a line sign in turn, photos laid over each other in any order. In the document's form the first
-  three routes stand in the empty card, the rest open in a dialog; choosing one replaces the signers at once, without a
-  question, and «Скасувати вибір» brings the former ones back until the form is changed by hand. People who may not sign
-  are left out and named. The format is kept with a route only when it differs from the usual one of the file's type
+  route: photos joined by a line sign in turn, photos laid over each other in any order. In the document's form four
+  routes stand in the empty card (`quickOf`: the base ones of the organization first, then the person's own), the rest open
+  in a dialog; choosing one replaces the signers at once, without a question, and «Скасувати вибір» brings the former
+  ones back until the form is changed by hand. People who may not sign are left out and named. The format is kept with a route only when it differs from the usual one of the file's type
   (`signatureToSave`), and a route never changes the format of a document that has signatures (it would annul them). A
   document starts from a route with the view parameter `route` of `/documents/new`; a copy with `copy` of
-  `/documents/routes/new`. Shared ones are the matter of `documents.manage` (`canEdit` of each route).
+  `/documents/routes/new`. Shared ones are called base routes of the organization («Базові маршрути»): only holders of
+  `documents.routes` make and change them (`canEdit` of each route; `RouteScope` is the choice they get, nobody else is
+  asked). `/documents/routes` has a tab for them and one for the person's own (`scope`: `base`, `own`), and its one button
+  creates a route of the tab in sight (`scope=base` of the form); an author of an organization without base routes sees no tabs.
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
   one under another) → `PdfPage` (drawn only near the window). The caller's `load` gives checked bytes: the card's
   `readCheckedPdf` (download + SHA-256, `PdfError("changed")`), the signing window's own checked buffer. `pdfDocument.ts` is
@@ -223,7 +228,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   and in an empty list. The import offers «Імпортувати» only after a check without errors. The requests of all users
   start with the open ones (tabs «Відкриті», «Призначені мені», «Усі»).
 - **The news editor** has two verbs, «Опублікувати» and «Зберегти чернетку» («Зняти з публікації» for a published one), no
-  check box; the audience starts with the organization of the page.
+  check box; a line above them says that every user of the cabinet reads what is published. Everyone reads the news (no
+  permission, the manual's chapter too); `news.manage`, a cabinet-wide permission, writes them.
 - Admin users: accounts are created without a password (the user gets an invitation); "Скинути пароль" sends the user
   back through the activation; "Надіслати запрошення ще раз" for active accounts awaiting activation; status filter
   `AwaitingActivation`. No password is ever shown in the UI.

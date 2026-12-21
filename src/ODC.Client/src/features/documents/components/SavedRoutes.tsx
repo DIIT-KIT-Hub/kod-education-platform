@@ -1,28 +1,32 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, RefreshCw, Route, SlidersHorizontal, TriangleAlert, Undo2, Users } from "lucide-react";
+import { BookmarkCheck, RefreshCw, Route, SlidersHorizontal, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import type { SavedRouteDto } from "@/shared/api/schema";
 import { describeError } from "@/shared/api/problem";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { SearchInput } from "@/shared/ui/SearchInput";
-import { Segmented } from "@/shared/ui/Segmented";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi } from "@/features/documents/api/documentsApi";
-import { findRoutes, maxRouteNameLength, missingOf, routeNamed, type RouteDraft } from "@/features/documents/lib/savedRoutes";
+import {
+    findRoutes,
+    maxRouteNameLength,
+    missingOf,
+    quickOf,
+    quickRoutes,
+    routeNamed,
+    type RouteDraft,
+} from "@/features/documents/lib/savedRoutes";
 import { RouteLine, RouteSummary } from "./RouteLine";
+import { RouteScope } from "./RouteScope";
 import styles from "./SavedRoutes.module.css";
-
-/** How many routes stand in the form itself; the others are in the dialog. */
-const quickRoutes = 3;
 
 /** From how many routes the dialog has a search. */
 const searchFrom = 6;
@@ -47,10 +51,7 @@ function RouteOption({ route, onChoose }: RouteOptionProps) {
     const missing = missingOf(route).length;
     return (
         <button type="button" className={styles.option} onClick={() => onChoose(route)}>
-            <span className={styles.optionHead}>
-                <span className={styles.optionName}>{route.name}</span>
-                {route.isShared && <Badge icon={Users}>{t`Спільний`}</Badge>}
-            </span>
+            <span className={styles.optionName}>{route.name}</span>
             <span className={styles.optionBody}>
                 <RouteLine signers={route.signers} mode={route.signingMode} />
                 <span className={[layout.textSm, layout.muted].join(" ")}>
@@ -68,10 +69,50 @@ function RouteOption({ route, onChoose }: RouteOptionProps) {
 }
 
 /**
+ * Props of {@link RouteGroups}.
+ */
+interface RouteGroupsProps {
+    /** The base routes of the organization. */
+    readonly base: readonly SavedRouteDto[];
+    /** The person's own routes. */
+    readonly own: readonly SavedRouteDto[];
+    /** Whether the routes stand in columns: the dialog has the room. */
+    readonly wide?: boolean;
+    /** Called with the chosen route. */
+    readonly onChoose: (route: SavedRouteDto) => void;
+}
+
+/**
+ * The routes to choose from: what the organization offers to everyone, then what the person keeps for themselves.
+ * @param props The props.
+ * @returns The groups; one's own routes alone need no name.
+ */
+function RouteGroups({ base, own, wide = false, onChoose }: RouteGroupsProps) {
+    const { t } = useLingui();
+    return [
+        { title: t`Базові маршрути організації`, items: base },
+        { title: t`Мої маршрути`, items: own },
+    ]
+        .filter(({ items }) => items.length > 0)
+        .map(({ title, items }) => (
+            <section key={title} className={layout.stackSm} aria-label={title}>
+                {base.length > 0 && <h4 className={styles.groupTitle}>{title}</h4>}
+                <ul className={[styles.options, wide && styles.columns].filter(Boolean).join(" ")}>
+                    {items.map((route) => (
+                        <li key={route.id}>
+                            <RouteOption route={route} onChoose={onChoose} />
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        ));
+}
+
+/**
  * Props of {@link SavedRouteChoice}.
  */
 export interface SavedRouteChoiceProps {
-    /** The routes the person may use, their own first. */
+    /** The routes the person may use: the base ones of the organization first, then their own. */
     readonly routes: readonly SavedRouteDto[];
     /** Whether the form already has signers: the first routes are then behind one button. */
     readonly compact: boolean;
@@ -80,8 +121,8 @@ export interface SavedRouteChoiceProps {
 }
 
 /**
- * The saved routes in the form of a document. While the route is empty the first ones stand there, one press away; the
- * rest, or all of them once the form has signers, open in a dialog with a search.
+ * The saved routes in the form of a document. While the route is empty the first ones stand there, one press away: the base
+ * routes the organization offers to everyone, then the person's own; the rest, or all of them once the form has signers, open in a dialog with a search.
  * @param props The props.
  * @returns The choice, or nothing without routes.
  */
@@ -95,8 +136,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
     }
 
     const found = findRoutes(routes, term);
-    const own = found.filter((route) => !route.isShared);
-    const shared = found.filter((route) => route.isShared);
+    const quick = quickOf(routes);
 
     /**
      * Applies a route and closes the dialog.
@@ -124,13 +164,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                             </Button>
                         )}
                     </div>
-                    <ul className={styles.options}>
-                        {routes.slice(0, quickRoutes).map((route) => (
-                            <li key={route.id}>
-                                <RouteOption route={route} onChoose={choose} />
-                            </li>
-                        ))}
-                    </ul>
+                    <RouteGroups base={quick.base} own={quick.own} onChoose={choose} />
                 </section>
             )}
             <Dialog
@@ -159,24 +193,12 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                                 {t`Маршрутів не знайдено`}
                             </p>
                         )}
-                        {[
-                            { title: t`Мої маршрути`, items: own },
-                            { title: t`Спільні для організації`, items: shared },
-                        ]
-                            .filter(({ items }) => items.length > 0)
-                            .map(({ title, items }) => (
-                                <section key={title} className={layout.stackSm} aria-label={title}>
-                                    {/* One group needs no name of its own. */}
-                                    {own.length > 0 && shared.length > 0 && <h3 className={styles.quickTitle}>{title}</h3>}
-                                    <ul className={[styles.options, styles.columns].join(" ")}>
-                                        {items.map((route) => (
-                                            <li key={route.id}>
-                                                <RouteOption route={route} onChoose={choose} />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            ))}
+                        <RouteGroups
+                            base={found.filter((route) => route.isShared)}
+                            own={found.filter((route) => !route.isShared)}
+                            wide
+                            onChoose={choose}
+                        />
                         <DialogActions>
                             <ButtonLink to="/documents/routes" variant="ghost" icon={SlidersHorizontal}>
                                 {t`Керувати маршрутами`}
@@ -236,7 +258,7 @@ export function AppliedRoute({ route, changed, focus, onUndo, onUpdate }: Applie
                 <span className={styles.appliedText}>
                     <span className={layout.strong}>{route.name}</span>
                     <span className={[layout.textSm, layout.muted].join(" ")}>
-                        {changed ? t`Змінено в цьому документі` : t`Збережений маршрут`}
+                        {changed ? t`Змінено в цьому документі` : route.isShared ? t`Базовий маршрут організації` : t`Збережений маршрут`}
                     </span>
                 </span>
                 <span className={styles.appliedActions}>
@@ -288,8 +310,8 @@ export interface SaveRouteDialogProps {
 }
 
 /**
- * Asks the name of a route that is about to be saved and, of those who manage the organization's documents, who will see
- * it. The people and their order are already chosen in the form.
+ * Asks the name of a route that is about to be saved and, of those who keep the base routes of the organization, whom
+ * it is for. The people and their order are already chosen in the form.
  * @param props The props.
  * @returns The dialog.
  */
@@ -324,7 +346,7 @@ function SaveRouteForm({
 }: Omit<SaveRouteDialogProps, "open"> & { readonly busy: boolean; readonly onBusy: (busy: boolean) => void }) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const canShare = hasPermission(useCurrentUser(), Permissions.documentsManage);
+    const canShare = hasPermission(useCurrentUser(), Permissions.documentsRoutes);
     const [name, setName] = useState("");
     const [shared, setShared] = useState(false);
     const [refused, setRefused] = useState<string | null>(null);
@@ -381,17 +403,7 @@ function SaveRouteForm({
                     />
                 )}
             </Field>
-            {canShare && (
-                <Segmented
-                    label={t`Хто бачить маршрут`}
-                    value={shared ? "shared" : "own"}
-                    onChange={(value) => setShared(value === "shared")}
-                    options={[
-                        { value: "own", label: t`Лише я`, hint: t`інші його не бачать` },
-                        { value: "shared", label: t`Уся організація`, hint: t`усі, хто створює документи` },
-                    ]}
-                />
-            )}
+            {canShare && <RouteScope shared={shared} onChange={setShared} />}
             <DialogActions>
                 <Button variant="secondary" disabled={busy} onClick={onClose}>
                     {t`Скасувати`}

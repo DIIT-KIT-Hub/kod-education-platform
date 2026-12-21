@@ -45,8 +45,8 @@ export function Content() {
             </p>
             <ul>
                 <li>
-                    <strong>Four figures</strong>: employees, those who have not activated the account yet, units and news. A card with an
-                    arrow opens that section in the organization itself.
+                    <strong>Four figures</strong>: employees, those who have not activated the account yet, units and documents. A card with
+                    an arrow opens that section in the organization itself.
                 </li>
                 <li>
                     <Ui>Administrators</Ui>: the people who manage the organization's users (the administrator role or the “Manage users”
@@ -54,8 +54,8 @@ export function Content() {
                 </li>
                 <li>
                     <Ui>Details</Ui>: the address of the organization, how many people signed in within the last 30 days, how many guests
-                    from other organizations, documents, chats and signed files it has, when it was created and changed, when the latest
-                    event happened.
+                    from other organizations, chats and signed files it has, when it was created and changed, when the latest event
+                    happened.
                 </li>
                 <li>
                     <Ui>Database and files</Ui>: the name and size of the database, the size and number of encrypted files, the PostgreSQL

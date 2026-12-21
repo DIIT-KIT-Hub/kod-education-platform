@@ -23,12 +23,12 @@ function menuOf(...permissions: string[]): string[] {
 }
 
 describe("navigationFor", () => {
-    it("gives everyone the home page, requests, profile and the manual", () => {
-        expect(menuOf()).toEqual(["/", "/requests", "/help", "/profile"]);
+    it("gives everyone the home page, the news, requests, profile and the manual", () => {
+        expect(menuOf()).toEqual(["/", "/news", "/requests", "/help", "/profile"]);
     });
 
     it("adds the sections the user's permissions open", () => {
-        expect(menuOf(Permissions.documentsView, Permissions.chatsUse, Permissions.newsView, Permissions.structureView)).toEqual([
+        expect(menuOf(Permissions.documentsView, Permissions.chatsUse, Permissions.structureView)).toEqual([
             "/",
             "/documents",
             "/chats",
@@ -105,7 +105,7 @@ describe("AppShell", () => {
     }
 
     it("shows only the menu items the user may open", async () => {
-        renderShell("/", [Permissions.newsView]);
+        renderShell("/", []);
 
         const menu = await screen.findByRole("complementary", { name: "Головне меню" });
         expect(within(menu).getByRole("link", { name: /Новини/ })).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe("AppShell", () => {
     });
 
     it("takes the focus to the content of a new page, not of a new view of the same page", async () => {
-        const { user, router } = renderShell("/", [Permissions.newsView]);
+        const { user, router } = renderShell("/", []);
         const main = document.getElementById("main");
 
         const menu = await screen.findByRole("complementary", { name: "Головне меню" });
@@ -156,7 +156,7 @@ describe("AppShell", () => {
         root.setAttribute("data-sidebar", "expanded");
         vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: true, media: query }) as MediaQueryList);
         try {
-            const { user } = renderShell("/", [Permissions.newsView]);
+            const { user } = renderShell("/", []);
             const menu = screen.getByRole("complementary", { name: "Головне меню" });
             const home = within(menu).getByRole("link", { name: "Головна" });
             const section = within(menu).getByRole("button", { name: "Комунікації" });

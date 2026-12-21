@@ -63,7 +63,6 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
             units: 15,
             documents: 7,
             documentsByStatus: { InSigning: 2, Signed: 5 },
-            news: 4,
             chats: 2,
             signedFiles: 6,
             activeLast30Days: 2,
@@ -134,9 +133,9 @@ describe("OrganizationPage", () => {
         expect(figure("Працівники")).toHaveAttribute("href", "/o/ORG/admin/users");
         expect(within(figure("Не активували обліковий запис")).getByText("1")).toBeInTheDocument();
         expect(within(figure("Підрозділи")).getByText("15")).toBeInTheDocument();
-        expect(figure("Новини")).toHaveAttribute("href", "/o/ORG/news");
+        expect(within(figure("Документи")).getByText("7")).toBeInTheDocument();
+        expect(figure("Документи")).toHaveAttribute("href", "/o/ORG/documents");
         const facts = within(await cardOf("Відомості"));
-        expect(facts.getByText("Документи").nextElementSibling).toHaveTextContent("7");
         expect(facts.getByText("Гості з інших організацій").nextElementSibling).toHaveTextContent("1");
         expect(facts.getByText("Входили за останні 30 днів").nextElementSibling).toHaveTextContent("2");
         expect(facts.queryByText("Повна назва")).not.toBeInTheDocument();

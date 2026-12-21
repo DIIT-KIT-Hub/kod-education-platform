@@ -20,7 +20,6 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="PublishedAt">The publication moment.</param>
 /// <param name="Author">The author.</param>
 /// <param name="UpdatedAt">The last change.</param>
-/// <param name="Organization">The organization the article belongs to; <see langword="null"/> for news of the whole cabinet.</param>
 /// <param name="AllowComments">Whether readers may comment.</param>
 /// <param name="ViewCount">How many readers opened the article.</param>
 /// <param name="CanManage">Whether the current user may edit the article and moderate its comments.</param>
@@ -38,7 +37,6 @@ public sealed record NewsArticleDto(
     DateTimeOffset? PublishedAt,
     UserRefDto Author,
     DateTimeOffset? UpdatedAt,
-    UnitRefDto? Organization,
     bool AllowComments,
     int ViewCount,
     bool CanManage);

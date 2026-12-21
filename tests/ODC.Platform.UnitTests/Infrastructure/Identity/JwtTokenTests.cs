@@ -84,7 +84,7 @@ public sealed class JwtTokenTests : IDisposable
         Assert.Equal(JwtDefaults.AccessTokenType, token.Typ);
         Assert.False(string.IsNullOrEmpty(token.Kid));
         Assert.Equal(_userId.ToString(), token.Subject);
-        Assert.Equal(["documents.view", "news.view"], token.Claims.Where(static c => c.Type == AppClaimTypes.Permission).Select(static c => c.Value).Order());
+        Assert.Equal(["chats.use", "documents.view"], token.Claims.Where(static c => c.Type == AppClaimTypes.Permission).Select(static c => c.Value).Order());
         Assert.DoesNotContain(Stamp, Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(issued.Token.Split('.')[1])), StringComparison.Ordinal);
 
         var result = await _tokens.ValidateAccessTokenAsync(issued.Token);
@@ -121,7 +121,7 @@ public sealed class JwtTokenTests : IDisposable
         var parts = Issue(_clock.GetUtcNow()).Token.Split('.');
 
         // A payload with an extra permission keeps the old signature.
-        var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(parts[1])).Replace("news.view", "roles.manage", StringComparison.Ordinal);
+        var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(parts[1])).Replace("chats.use", "roles.manage", StringComparison.Ordinal);
         Assert.False((await _tokens.ValidateAccessTokenAsync($"{parts[0]}.{Base64UrlEncoder.Encode(payload)}.{parts[2]}")).IsValid);
 
         // "alg": "none" (RFC 8725 §2.1).
@@ -255,7 +255,7 @@ public sealed class JwtTokenTests : IDisposable
         new(new IdentityOptions().ClaimsIdentity.SecurityStampClaimType, Stamp),
         new(AppClaimTypes.FullName, "Шевченко Тарас Григорович"),
         new(AppClaimTypes.Permission, "documents.view"),
-        new(AppClaimTypes.Permission, "news.view"),
+        new(AppClaimTypes.Permission, "chats.use"),
     ];
 
     /// <summary>

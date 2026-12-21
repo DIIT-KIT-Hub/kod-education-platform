@@ -96,7 +96,7 @@ internal sealed class ChatsController : ApiControllerBase
   are nullable (one that was not sent can be told from a zero) — `PageRequest` normalizes them in
   `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier
   (`.ThenById()` on an EF query, `ThenBy(x => x.Id)` in memory), so equal keys never repeat or skip a row between
-  pages. A list merged from several databases (audit, news, notifications) reads every row up to the end of the page in
+  pages. A list merged from several databases (audit, notifications) reads every row up to the end of the page in
   each, so a page past `PageRequest.MaxMergedRows` in one database or, after the first page, `MaxMergedRowsInAll` in all of them is refused (`TooFarForMerge`, 400 `page_too_far`). Every public
   property of a `[FromQuery]`/`[FromForm]` type shows up in the OpenAPI document, so computed values are methods
   (`PhotoCropFormDto.ToCrop()`) or carry `[BindNever]`. Files are separate

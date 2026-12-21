@@ -8,12 +8,12 @@ namespace ODC.Web.Migrations.Master;
 
 /// <summary>
 /// The master database: accounts and their sign-in state, the registry of organizations with memberships and
-/// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox, the operator's
+/// participations, the shared catalogs, images, the news with their discussions, requests to the support, the e-mail queue, the outbox, the operator's
 /// approvals of the trust list and the platform's audit trail, append-only by a trigger (<c>audit_entries_append_only</c>):
 /// a deletion only by a member of the table owner's role and only of the rows an archiving entry of the same transaction
 /// covers. The application role (<c>&lt;master&gt;_app</c>) gets its privileges at every start, not here.
 /// </summary>
-public partial class _20261220194932_InitialCreate : Migration
+public partial class _20261221203855_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -96,7 +96,6 @@ public partial class _20261220194932_InitialCreate : Migration
                 width = table.Column<int>(type: "integer", nullable: false),
                 height = table.Column<int>(type: "integer", nullable: false),
                 news_article_id = table.Column<Guid>(type: "uuid", nullable: true),
-                organization_id = table.Column<Guid>(type: "uuid", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
@@ -319,25 +318,6 @@ public partial class _20261220194932_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "general_articles",
-            columns: table => new
-            {
-                article_id = table.Column<Guid>(type: "uuid", nullable: false),
-                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
-                published_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_general_articles", x => x.article_id);
-                table.ForeignKey(
-                    name: "fk_general_articles_organizations_organization_id",
-                    column: x => x.organization_id,
-                    principalTable: "organizations",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
             name: "role_claims",
             columns: table => new
             {
@@ -410,6 +390,37 @@ public partial class _20261220194932_InitialCreate : Migration
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "news_articles",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                slug = table.Column<string>(type: "character varying(160)", maxLength: 160, nullable: false),
+                title = table.Column<string>(type: "citext", maxLength: 200, nullable: false),
+                summary = table.Column<string>(type: "citext", maxLength: 500, nullable: false),
+                body = table.Column<string>(type: "character varying(200000)", maxLength: 200000, nullable: false),
+                body_format = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                allow_comments = table.Column<bool>(type: "boolean", nullable: false),
+                category = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                cover_image_url = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                is_pinned = table.Column<bool>(type: "boolean", nullable: false),
+                published_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                author_id = table.Column<Guid>(type: "uuid", nullable: false),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_news_articles", x => x.id);
+                table.ForeignKey(
+                    name: "fk_news_articles_users_author_id",
+                    column: x => x.author_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -614,6 +625,70 @@ public partial class _20261220194932_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "news_comments",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                article_id = table.Column<Guid>(type: "uuid", nullable: false),
+                author_id = table.Column<Guid>(type: "uuid", nullable: false),
+                parent_id = table.Column<Guid>(type: "uuid", nullable: true),
+                root_id = table.Column<Guid>(type: "uuid", nullable: false),
+                depth = table.Column<int>(type: "integer", nullable: false),
+                body = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false),
+                edited_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_news_comments", x => x.id);
+                table.ForeignKey(
+                    name: "fk_news_comments_news_articles_article_id",
+                    column: x => x.article_id,
+                    principalTable: "news_articles",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_news_comments_news_comments_parent_id",
+                    column: x => x.parent_id,
+                    principalTable: "news_comments",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_news_comments_users_author_id",
+                    column: x => x.author_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "news_views",
+            columns: table => new
+            {
+                article_id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                viewed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_news_views", x => new { x.article_id, x.user_id });
+                table.ForeignKey(
+                    name: "fk_news_views_news_articles_article_id",
+                    column: x => x.article_id,
+                    principalTable: "news_articles",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_news_views_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "ticket_messages",
             columns: table => new
             {
@@ -640,6 +715,40 @@ public partial class _20261220194932_InitialCreate : Migration
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "news_reactions",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                article_id = table.Column<Guid>(type: "uuid", nullable: false),
+                comment_id = table.Column<Guid>(type: "uuid", nullable: true),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                reacted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_news_reactions", x => x.id);
+                table.ForeignKey(
+                    name: "fk_news_reactions_news_articles_article_id",
+                    column: x => x.article_id,
+                    principalTable: "news_articles",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_news_reactions_news_comments_comment_id",
+                    column: x => x.comment_id,
+                    principalTable: "news_comments",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_news_reactions_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -705,11 +814,6 @@ public partial class _20261220194932_InitialCreate : Migration
             columns: new[] { "failed_at", "next_attempt_at" });
 
         migrationBuilder.CreateIndex(
-            name: "ix_general_articles_organization_id",
-            table: "general_articles",
-            column: "organization_id");
-
-        migrationBuilder.CreateIndex(
             name: "ix_inbox_messages_processed_at",
             table: "inbox_messages",
             column: "processed_at");
@@ -728,6 +832,71 @@ public partial class _20261220194932_InitialCreate : Migration
             name: "ix_memberships_organization_id",
             table: "memberships",
             column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_articles_author_id",
+            table: "news_articles",
+            column: "author_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_articles_is_pinned_published_at",
+            table: "news_articles",
+            columns: new[] { "is_pinned", "published_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_articles_slug",
+            table: "news_articles",
+            column: "slug",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_comments_article_id_parent_id_created_at",
+            table: "news_comments",
+            columns: new[] { "article_id", "parent_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_comments_article_id_root_id",
+            table: "news_comments",
+            columns: new[] { "article_id", "root_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_comments_author_id",
+            table: "news_comments",
+            column: "author_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_comments_parent_id",
+            table: "news_comments",
+            column: "parent_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_reactions_article_id",
+            table: "news_reactions",
+            column: "article_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_reactions_article_reader",
+            table: "news_reactions",
+            columns: new[] { "article_id", "user_id" },
+            unique: true,
+            filter: "comment_id IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_reactions_comment_reader",
+            table: "news_reactions",
+            columns: new[] { "comment_id", "user_id" },
+            unique: true,
+            filter: "comment_id IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_reactions_user_id",
+            table: "news_reactions",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_news_views_user_id",
+            table: "news_views",
+            column: "user_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_organizations_code",
@@ -985,13 +1154,16 @@ public partial class _20261220194932_InitialCreate : Migration
             name: "email_outbox");
 
         migrationBuilder.DropTable(
-            name: "general_articles");
-
-        migrationBuilder.DropTable(
             name: "inbox_messages");
 
         migrationBuilder.DropTable(
             name: "memberships");
+
+        migrationBuilder.DropTable(
+            name: "news_reactions");
+
+        migrationBuilder.DropTable(
+            name: "news_views");
 
         migrationBuilder.DropTable(
             name: "outbox_messages");
@@ -1042,6 +1214,9 @@ public partial class _20261220194932_InitialCreate : Migration
             name: "user_tokens");
 
         migrationBuilder.DropTable(
+            name: "news_comments");
+
+        migrationBuilder.DropTable(
             name: "organizations");
 
         migrationBuilder.DropTable(
@@ -1049,6 +1224,9 @@ public partial class _20261220194932_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "ticket_messages");
+
+        migrationBuilder.DropTable(
+            name: "news_articles");
 
         migrationBuilder.DropTable(
             name: "tickets");

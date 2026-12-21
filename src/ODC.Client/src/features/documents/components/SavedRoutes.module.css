@@ -1,13 +1,21 @@
 /* The first saved routes, right in the form of a document. */
 .quick {
     display: grid;
-    gap: var(--ds-space-2);
+    gap: var(--ds-space-3);
 }
 
 .quickTitle {
     margin: 0;
     font-size: var(--ds-fs-sm);
     font-weight: 700;
+}
+
+/* Whose routes stand under it: quieter than the title of the whole block. */
+.groupTitle {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
 }
 
 .options {
@@ -49,13 +57,6 @@
     .option:hover {
         border-color: var(--ds-color-text);
     }
-}
-
-.optionHead {
-    display: flex;
-    gap: var(--ds-space-2);
-    align-items: start;
-    justify-content: space-between;
 }
 
 .optionName {

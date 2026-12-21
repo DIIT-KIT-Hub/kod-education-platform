@@ -21,13 +21,13 @@ export function Content() {
                     the device;
                 </li>
                 <li>sign and verify any files;</li>
-                <li>read news and announcements;</li>
+                <li>read the news of the cabinet: new features, updates, planned maintenance;</li>
                 <li>browse the organizational structure: organizations, their departments, divisions, branches and employees;</li>
                 <li>manage their own profile, password, two-factor authentication and sign-ins on other devices.</li>
             </ul>
             <p>
                 Administrators and responsible employees also manage users (including import and export), roles and permissions,
-                organizations and their structure, unit types and news, and review the audit log.
+                organizations and their structure, unit types and the news of the cabinet, and review the audit log.
             </p>
             <p>
                 The cabinet works in any modern browser (Chrome, Edge, Firefox, Safari) on a computer, tablet or phone. Nothing needs to be

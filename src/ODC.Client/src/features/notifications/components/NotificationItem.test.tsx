@@ -43,7 +43,13 @@ function renderItem(notification: Schemas["NotificationDto"], props: { actions?:
         <ul>
             <NotificationItem notification={notification} {...props} />
         </ul>,
-        { path: "/notifications", routes: [{ path: "/documents/:id", element: <p>document</p> }] },
+        {
+            path: "/notifications",
+            routes: [
+                { path: "/documents/:id", element: <p>document</p> },
+                { path: "/news/:slug", element: <p>article</p> },
+            ],
+        },
     );
     page.queryClient.setQueryData(authContextQuery.queryKey, {
         ...makeAuthContext(),
@@ -135,6 +141,24 @@ describe("NotificationItem", () => {
 
         await waitFor(() => expect(assign).toHaveBeenCalledWith("/o/FUND/documents/doc-1"));
         expect(read[0]?.path).toBe("/o/FUND/api/v1/notifications/n-1/read");
+    });
+
+    it("opens a reply under a news in the organization of the page, though its notification is kept in another one", async () => {
+        const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+        const read = mockApi("put", "/o/FUND/api/v1/notifications/{id}/read" as never);
+        const { user, queryClient } = renderItem(
+            makeNotification({ kind: "NewsReply", organizationCode: "FUND", subject: "Планові роботи", link: "/news/roboty#comment-1" }),
+        );
+        const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+        // The news belong to no organization, so none is named.
+        expect(screen.getByText("Планові роботи")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /Відповідь на Ваш коментар/ }));
+
+        expect(await screen.findByText("article")).toBeInTheDocument();
+        expect(assign).not.toHaveBeenCalled();
+        expect(read[0]?.path).toBe("/o/FUND/api/v1/notifications/n-1/read");
+        await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notifications"] }));
     });
 
     it("opens an item of another organization that was read already without marking it", async () => {

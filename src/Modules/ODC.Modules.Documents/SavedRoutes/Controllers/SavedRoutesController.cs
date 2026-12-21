@@ -34,7 +34,7 @@ internal sealed class SavedRoutesController : ApiControllerBase
         => TypedResults.Ok(await handler.HandleAsync(new ListSavedRoutesQuery(), cancellationToken));
 
     /// <summary>
-    /// Keeps a signing route under a name (a shared one needs <c>documents.manage</c>).
+    /// Keeps a signing route under a name (a shared one needs <c>documents.routes</c>).
     /// </summary>
     /// <param name="body">The route.</param>
     /// <param name="handler">The handler.</param>
@@ -50,7 +50,7 @@ internal sealed class SavedRoutesController : ApiControllerBase
             cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/saved-routes/{id}");
 
     /// <summary>
-    /// Changes a saved route (one's own; a shared one needs <c>documents.manage</c>). Documents stay as they are.
+    /// Changes a saved route (one's own; a shared one needs <c>documents.routes</c>). Documents stay as they are.
     /// </summary>
     /// <param name="id">The saved route.</param>
     /// <param name="body">The route.</param>
@@ -68,7 +68,7 @@ internal sealed class SavedRoutesController : ApiControllerBase
             cancellationToken)).ToNoContent();
 
     /// <summary>
-    /// Deletes a saved route (one's own; a shared one needs <c>documents.manage</c>).
+    /// Deletes a saved route (one's own; a shared one needs <c>documents.routes</c>).
     /// </summary>
     /// <param name="id">The saved route.</param>
     /// <param name="handler">The handler.</param>

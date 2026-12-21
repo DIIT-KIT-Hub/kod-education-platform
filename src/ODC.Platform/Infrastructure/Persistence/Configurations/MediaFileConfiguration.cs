@@ -16,7 +16,7 @@ internal sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFil
         builder.HasIndex(static m => m.NewsArticleId);
         builder.HasIndex(static m => new { m.Purpose, m.CreatedAt });
 
-        // NewsArticleId refers to an article of an organization's database: no foreign key across databases. Deleting
-        // an article detaches its images (NewsDesk), and MediaCleanupService removes unattached images a day later.
+        // NewsArticleId refers to an article of the Communication module, whose entities the platform does not know: no
+        // foreign key. Deleting an article removes its images, and MediaCleanupService removes the ones never attached.
     }
 }

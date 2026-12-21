@@ -6,7 +6,7 @@ using ODC.Platform.Shared.Domain.Users;
 namespace ODC.Modules.Communication.News.Persistence;
 
 /// <summary>
-/// Maps news articles with their comments, reactions and views.
+/// Maps news articles with their comments, reactions and views (master database).
 /// </summary>
 internal sealed class NewsConfiguration :
     IEntityTypeConfiguration<NewsArticle>,
@@ -33,11 +33,6 @@ internal sealed class NewsConfiguration :
         builder.HasOne(static a => a.Author)
             .WithMany()
             .HasForeignKey(static a => a.AuthorId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(static a => a.Organization)
-            .WithMany()
-            .HasForeignKey(static a => a.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 
@@ -92,7 +87,7 @@ internal sealed class NewsConfiguration :
             .HasForeignKey(static r => r.CommentId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<Member>()
+        builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(static r => r.UserId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -109,7 +104,7 @@ internal sealed class NewsConfiguration :
             .HasForeignKey(static v => v.ArticleId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<Member>()
+        builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(static v => v.UserId)
             .OnDelete(DeleteBehavior.Cascade);

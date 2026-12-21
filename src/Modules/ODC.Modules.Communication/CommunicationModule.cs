@@ -11,7 +11,6 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
-using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Media;
@@ -19,7 +18,8 @@ using ODC.Platform.Shared.Media;
 namespace ODC.Modules.Communication;
 
 /// <summary>
-/// How people talk in the cabinet: chats, news with their discussion and images, requests to the platform support.
+/// How people talk in the cabinet: the chats of an organization, the cabinet's own news with their discussion and
+/// images, requests to the platform support.
 /// </summary>
 public sealed class CommunicationModule : IModule
 {
@@ -28,8 +28,8 @@ public sealed class CommunicationModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(Ticket), typeof(TicketMessage), typeof(TicketAttachment), typeof(GeneralArticle)],
-        [typeof(NewsArticle), typeof(NewsComment), typeof(NewsReaction), typeof(NewsView), typeof(Chat), typeof(ChatMember), typeof(ChatMessage), typeof(ChatAttachment), typeof(ChatReaction), typeof(HiddenChatMessage)],
+        [typeof(Ticket), typeof(TicketMessage), typeof(TicketAttachment), typeof(NewsArticle), typeof(NewsComment), typeof(NewsReaction), typeof(NewsView)],
+        [typeof(Chat), typeof(ChatMember), typeof(ChatMessage), typeof(ChatAttachment), typeof(ChatReaction), typeof(HiddenChatMessage)],
         static builder =>
         {
             builder.Properties<NewsCategory>().HaveConversion<string>().HaveMaxLength(32);
@@ -46,8 +46,6 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<NewsService>();
         services.AddScoped<INewsImageAccess, NewsImageAccess>();
         services.AddScoped<DiscussionAccess>();
-        services.AddScoped<GeneralNews>();
-        services.AddScoped<IOrganizationRemoval, NewsRemoval>();
         services.AddScoped<IPlatformFileReferences, TicketFileReferences>();
         services.AddScoped<IParticipationEvidence, ChatParticipation>();
         services.AddScoped<IModuleSeed, NewsSeed>();
@@ -58,5 +56,6 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<ICommunicationFacts>(static provider => provider.GetRequiredService<CommunicationFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<CommunicationFacts>());
         services.AddScoped<ITicketFacts, TicketFactsReader>();
+        services.AddScoped<INewsFacts, NewsFactsReader>();
     }
 }

@@ -536,6 +536,12 @@ describe("saved routes in the editor", () => {
         const page = renderNew([unit], [orders, committee]);
         const quick = await screen.findByRole("region", { name: "Збережені маршрути" });
         expect(within(quick).getAllByRole("listitem")).toHaveLength(2);
+        // What the organization offers to everyone stands first.
+        expect(
+            within(quick)
+                .getAllByRole("heading", { level: 4 })
+                .map((title) => title.textContent),
+        ).toEqual(["Базові маршрути організації", "Мої маршрути"]);
 
         await page.user.click(within(quick).getByRole("button", { name: /Кадрові накази/ }));
         expect(onRoute()).toEqual(["Коваль Ірина", "Шевчук Петро", "Бондар Олег"]);
@@ -568,7 +574,7 @@ describe("saved routes in the editor", () => {
         expect(onRoute()).toEqual(["Мельник Анна", "Савченко Іван"]);
         expect(screen.getByText(/Зараз не можуть підписувати документи: Лисенко Марія/)).toBeInTheDocument();
         expect(screen.getByRole("radio", { name: /Паралельно/ })).toBeChecked();
-        // Somebody else's shared route is not theirs to update.
+        // A base route of the organization is not theirs to update.
         expect(screen.getByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Змінено в цьому документі");
         expect(screen.queryByRole("button", { name: "Оновити маршрут" })).not.toBeInTheDocument();
     });
@@ -610,7 +616,7 @@ describe("saved routes in the editor", () => {
         await page.user.click(within(dialog).getByRole("button", { name: "Зберегти маршрут" }));
         expect(within(dialog).getByRole("alert")).toHaveTextContent("Вкажіть назву маршруту.");
         await page.user.type(within(dialog).getByRole("textbox", { name: /Назва маршруту/ }), "Накази");
-        await page.user.click(within(dialog).getByText("Уся організація"));
+        await page.user.click(within(dialog).getByText("Базовий"));
         mockApi("get", "/api/v1/saved-routes", [
             makeRoute({ id: "r-9", name: "Накази", isShared: true, signers: [makeRouteSigner("u-1", "Ірина Коваль")] }),
         ]);
@@ -638,8 +644,8 @@ describe("saved routes in the editor", () => {
         await addSigner(page, "Ірина Нова");
         await page.user.click(screen.getByRole("button", { name: "Зберегти як маршрут" }));
         const dialog = screen.getByRole("heading", { name: "Зберегти маршрут?" }).closest("dialog") as HTMLElement;
-        // Only those who manage the organization's documents share a route.
-        expect(within(dialog).queryByText("Уся організація")).not.toBeInTheDocument();
+        // Whoever may not keep base routes saves for themselves and is not asked.
+        expect(within(dialog).queryByText("Базовий")).not.toBeInTheDocument();
         await page.user.type(within(dialog).getByRole("textbox", { name: /Назва маршруту/ }), "кадрові накази");
         expect(within(dialog).getByText("Маршрут із такою назвою вже є: його буде замінено.")).toBeInTheDocument();
         await page.user.click(within(dialog).getByRole("button", { name: "Замінити маршрут" }));
@@ -648,7 +654,7 @@ describe("saved routes in the editor", () => {
         expect(updated[0]?.path).toBe("/api/v1/saved-routes/r-1");
     });
 
-    it("writes the changed route back into the saved one, a shared one after a question", async () => {
+    it("writes the changed route back into the saved one, a base one after a question", async () => {
         const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
         const shared = { ...orders, isShared: true };
         const page = renderNew([unit], [shared], { url: "/documents/new?route=r-1" });
@@ -660,7 +666,7 @@ describe("saved routes in the editor", () => {
         expect(onRoute()).toEqual(["Коваль Ірина", "Бондар Олег", "Шевчук Петро"]);
         expect(screen.getByText("Бондар Олег: 2 з 3")).toBeInTheDocument();
         await page.user.click(within(line).getByRole("button", { name: "Оновити маршрут" }));
-        const question = (await screen.findByRole("heading", { name: "Оновити спільний маршрут?" })).closest("dialog") as HTMLElement;
+        const question = (await screen.findByRole("heading", { name: "Оновити базовий маршрут?" })).closest("dialog") as HTMLElement;
         await page.user.click(within(question).getByRole("button", { name: "Оновити маршрут" }));
 
         expect(await screen.findByText("Маршрут оновлено")).toBeInTheDocument();

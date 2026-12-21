@@ -48,7 +48,6 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="schema">Which organizations failed their preparation (a resumption clears the mark).</param>
 /// <param name="identity">Ends sessions.</param>
 /// <param name="storage">The storage settings.</param>
-/// <param name="removals">What the modules keep of an organization outside its database.</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="currentUser">Who asks for a new organization.</param>
 /// <param name="queue">Wakes the background work of creations.</param>
@@ -70,7 +69,6 @@ public sealed partial class OrganizationProvisioning(
     OrganizationSchema schema,
     IIdentityService identity,
     IOptions<StorageOptions> storage,
-    IEnumerable<IOrganizationRemoval> removals,
     IHostEnvironment environment,
     ICurrentUser currentUser,
     OrganizationCreationQueue queue,
@@ -367,8 +365,8 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Deletes a suspended organization for good (or only decides it, while the operator archives its trail longer than a
-    /// request waits: the background work finishes it then, review R4-W05): its database, roles, files and key, its memberships, participations,
-    /// news in the index and news images. Its audit trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>);
+    /// request waits: the background work finishes it then, review R4-W05): its database, roles, files and key, its memberships and
+    /// participations. Its audit trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>);
     /// backups made before stay with the operator.
     /// </summary>
     /// <param name="id">The organization.</param>
@@ -517,11 +515,6 @@ public sealed partial class OrganizationProvisioning(
         if (Path.GetDirectoryName(folder) is { } organizations && Directory.Exists(organizations))
         {
             DurableMoves.Sync(organizations);
-        }
-
-        foreach (var removal in removals)
-        {
-            await removal.RemoveAsync(organization.Id, cancellationToken);
         }
 
         master.Organizations.Remove(organization);

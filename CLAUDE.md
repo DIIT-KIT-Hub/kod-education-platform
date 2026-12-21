@@ -79,11 +79,11 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-20, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-21, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before the squash of 2026-12-20 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-21 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -270,13 +270,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
   chosen organization (`OrganizationPermissions.Effective`, cached for a minute in `AccessCache`, `Changed()` drops
   it): a member gets their positions' permissions there; a platform administrator (`administration.all`) gets every
-  permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`) follow the person;
+  permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
-  `documents.view`, `documents.sign`, `chats.use`, `news.view` (data rules decide what they see: the documents they
+  `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents they
   sign, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail
-  address: `SearchChatPeople`), otherwise — a reader who reacted to or commented on its news, someone who lost their
-  positions there — only `news.view` (`OrganizationPermissions.Visitor`: the news of the whole
-  cabinet) plus the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
+  address: `SearchChatPeople`) plus the platform-wide ones, otherwise — someone who lost their positions there — only
+  the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
   Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away ends the
   holders' sessions.
@@ -316,11 +315,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person.
   `EnsurePresentAsync` copies the profile and records a participation that is no admission
   (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for
-  a platform administrator at work there (middleware) and a reader who reacts to or comments on a news of the whole
-  cabinet; an admission turns it into one. `Memberships.ParticipateAsync` writes a
+  a platform administrator at work there (middleware); an admission turns it into one. `Memberships.ParticipateAsync` writes a
   participation once (a duplicate of a concurrent request is no failure); every start removes the participations
   nothing is left of and takes an admission without grounds away (`Memberships.SettleParticipationsAsync` with the
-  modules' `IParticipationEvidence`: routes and chats let in, news comments, reactions and notifications only known). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
+  modules' `IParticipationEvidence`: routes and chats let in, notifications only known). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
   `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
@@ -342,22 +340,21 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   leaves out one that fails (`OrganizationScopes.TryRunAsync` logs it), at most `AcrossOrganizations.Parallelism` (4)
   at once, so one database that is down never fails a list, a sign-in or a token refresh. Unit tests replace it with
   `SingleOrganization`.
-- **News of the whole cabinet** stay in the organization they were written in; `GeneralArticle` (master, written after
-  the save by `NewsService.UpdateIndexAsync`, rebuilt at every start) lets every other organization list them (`ListNews` merges
-  them, `OrganizationCode` names where they open). A guest sees only the news of the whole cabinet of an organization.
-  The index only names the organizations that hold some (`GeneralNews.OthersAsync`: one row per organization, whatever the
-  number of articles); each organization's own database decides which of its articles are news of the whole cabinet
-  (published, written for no organization) and gives at most the end of the page, so no identifier list travels.
+- **The news belong to no organization**: they are the cabinet's own announcements (a new feature, planned maintenance)
+  and live in the master like the requests to the support — articles, comments, reactions and views point at `User`. Every
+  signed-in person reads, reacts to and comments on them without a permission (`[NoPermission]`), the same at every
+  organization's address and without any organization; `news.manage` (platform-wide: it follows the person and is
+  handed out only by holders of `roles.manage`) writes them, sees the drafts and deletes other people's comments. Their
+  slices take `MasterDbContext` only.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
   platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`, `AuditEntry.CopyFor`; no other
   entry's details begin with `[`: the constructor turns a leading one into `［`). The trail of one organization and its
   card show those copies only while its own trail cannot be read (else they would show twice).
-- The master's pointers (participations, written by `GuestsAdmitted` through the outbox; the news index) are written so that a lost write only
+- The master's pointers (participations, written by `GuestsAdmitted` through the outbox) are written so that a lost write only
   hides something until the start (or the next change) repairs it, never shows what should not be seen. A start whose
-  first organization's database is down still starts: the administrator, demo data and the news index are seeded by
-  the next start (`DatabaseInitializer.TryInitializeAsync`); the news index keeps the entries of an organization it could
-  not read.
+  first organization's database is down still starts: the administrator and the demo data are seeded by
+  the next start (`DatabaseInitializer.TryInitializeAsync`).
 - **Creating an organization** = creating a top-level unit (`CreateUnit` → `IOrganizationProvisioning`,
   `OrganizationProvisioning`): the request only registers it — the registry row (`Creating`, `CreationStep` `Queued`,
   new secrets, the root's type and sort order the administrator chose, who asked) — and answers 202 with
@@ -573,11 +570,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `DataPlacementTests` fail for an unplaced entity, a model that holds a foreign entity or a shared table name.
   - **Master** (`MasterDbContext : IdentityUserContext`): accounts (`users`, `user_logins`, `user_tokens`, an unused
     `user_claims`), refresh token families, activation challenges, Data Protection keys, the registry of organizations
-    with memberships and participations, the index of the news of the whole cabinet, the catalogs every organization shares (roles with their permissions, unit types), images
-    (`media_files`), requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`),
+    with memberships and participations, the catalogs every organization shares (roles with their permissions, unit types), images
+    (`media_files`), the cabinet's news with their discussions, requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`),
     the operator's approvals of trust lists (`trust_list_approvals`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
-    permissions, documents, news with discussions, chats, notifications, the organization's audit trail, the document
+    permissions, documents, chats, notifications, the organization's audit trail, the document
     number sequence.
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
@@ -645,7 +642,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   per person and theme; no row means the cabinet's own. `PUT /api/v1/profile/colors` replaces both themes, the auth context
   carries them (`CurrentUserResponseDto.Colors`). The server checks only the format; the contrast and every derived shade
   are the client's (`src/ODC.Client/CLAUDE.md`, "Design system").
-- No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
+- No foreign key crosses the databases, nor does the platform's `media_files.news_article_id` have one (the platform knows
+  no module's table): the code keeps those references.
 
 ### Hosting
 
@@ -982,11 +980,10 @@ when it was never activated, else the notice of the reset with its button; its w
   a partitioned concurrency limiter —, so a burst waits behind itself and what overflows it is refused at once) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
   `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
-  article (`MediaFile.OrganizationId` names the organization, `INewsImageAccess` checks it there; older images without
-  one stay open). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
+  article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
   removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
-  (both storages write through a temporary name); deleting an organization deletes its news images.
+  (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
   (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before ClosedXML opens it
   (`WorkbookGuard`: parts, unpacked size, compression ratio, at most 10 001 × 100 cells); CSV export neutralizes formulas
@@ -1005,8 +1002,7 @@ when it was never activated, else the notice of the reset with its button; its w
   the dropped ones. Galleries are `<div data-type="gallery">` of thumbnails with `data-full`; `ArticleBody` opens them
   in a full-screen viewer.
 - **The view counter**: the article page calls `POST /api/v1/news/{id}/views` once it shows a published article;
-  `RecordNewsViewHandler` counts each reader once with one `INSERT … ON CONFLICT DO NOTHING` (no audit entry), only people
-  the organization has a copy of.
+  `RecordNewsViewHandler` counts each reader once with one `INSERT … ON CONFLICT DO NOTHING` (no audit entry).
 - **Discussion** (Reddit-like): a comment answers the article or any comment; `NewsComment` keeps `ParentId`, `RootId`
   (the top-level comment of its thread) and `Depth` (max 50), so `GET /api/v1/news/{id}/discussion?page&pageSize&sort`
   loads one page of threads with their whole branches in two queries and builds the tree in memory (`ReplyTo` names the
@@ -1131,17 +1127,18 @@ when it was never activated, else the notice of the reset with its button; its w
   them. They raise events and `ODC.Modules.Notifications/Notifications/EventHandlers` turns them into notifications through the
   internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor, inactive accounts,
   whoever the same outbox message already notified and whoever does not belong where the notification lives
-  (`NotificationRecipients`: members and admitted guests; visitors only for replies under news; everyone for requests
+  (`NotificationRecipients`: members and admitted guests; everyone for replies under the cabinet's news and requests
   to the platform; one read per organization), and throws on a failure so the outbox tries again; the
   organization's database is resolved only when written, so a reaction in the master's scope notifies people in
-  their organizations) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
+  their organizations) after the request succeeded; `ItemSeen` (document/ticket opened, a news' discussion read, chat read to the end
   or gone) marks the user's notifications about it read. `NotificationRetentionService` deletes read notifications
   after `Notifications:Retention:ReadDays` (180) and unread ones after `UnreadDays` (365) in every ready organization,
   at the start and every 6 hours (review R4-Q07). `Collect` folds chat
   messages into one unread notification per chat (`Count`); `INotifier.SettleAsync` marks the requests to sign read for
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
-  article or a chat) deletes every notification about it (`DeletedItems`); `OnceSince` tells a signer once per submission. Titles are
+  article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -1554,8 +1551,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `documents.create`): signers in order, the mode and optionally the signature (format, packaging and level together, or
   none: the file's type decides) under a name, in the organization's database. Applying one is the client's work: a
   document keeps a route of its own and nothing links the two. A personal route is its owner's alone (404 to anyone
-  else, `documents.manage` too); a shared one is seen by every author and kept by `documents.manage`, and whoever takes
-  it back to a personal one becomes its owner. Names are unique per owner and among the shared ones (two partial
+  else, whatever their permissions); a shared one — a base route of the organization in the interface (`IsShared`) — is
+  offered to every author before their own and kept by `documents.routes` (head of the organization, records clerk,
+  administrator), and whoever takes it back to a personal one becomes its owner. Names are unique per owner and among the shared ones (two partial
   indexes; 409 `saved_route_name_taken`), at most 50 personal and 100 shared (400 `saved_route_limit`).
   `SavedRouteSigner.UserId` is deliberately no foreign key: a person of another organization may have no copy here yet,
   and saving or listing a route copies and admits nobody (`ExternalParticipants.DescribeEligibleAsync`); only a

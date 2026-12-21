@@ -80,11 +80,11 @@ internal sealed class DocumentWorld : IDisposable
         _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
-        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage);
+        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes);
         UnitViewer = Role("unit-viewer", Permissions.Documents.View, Permissions.Documents.ViewUnit);
         Auditor = Role("auditor", Permissions.Documents.View, Permissions.Documents.ViewAll);
         Reader = Role("reader", Permissions.Documents.View);
-        Outsider = Role("outsider", Permissions.News.View);
+        Outsider = Role("outsider", Permissions.Structure.View);
         Tool = Role("tool", Permissions.Signing.Use);
 
         AuthorA = Person("author.a@example.com", "Автор", "Анна", World.AHr, Clerk, save: false);

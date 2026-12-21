@@ -23,7 +23,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// </summary>
 /// <param name="across">Reads the user's organizations.</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="news">Lists news.</param>
+/// <param name="news">Lists the cabinet's news.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class GetDashboardHandler(
     IAcrossOrganizations across,
@@ -74,9 +74,7 @@ internal sealed class GetDashboardHandler(
                 p.Value.FilesSignedThisMonth)));
         }
 
-        var latestNews = currentUser.Has(Permissions.News.View)
-            ? await news.HandleAsync(new ListNewsQuery { PageSize = 3 }, cancellationToken)
-            : null;
+        var latestNews = await news.HandleAsync(new ListNewsQuery { PageSize = 3 }, cancellationToken);
 
         return new DashboardSummaryDto(
             organizations.Sum(static o => o.AwaitingMyDecision),
@@ -85,7 +83,7 @@ internal sealed class GetDashboardHandler(
             organizations.Sum(static o => o.SignedThisMonth),
             organizations.Sum(static o => o.FilesSignedThisMonth),
             awaiting,
-            latestNews is { IsSuccess: true } ? latestNews.Value.Items : [],
+            latestNews.IsSuccess ? latestNews.Value.Items : [],
             organizations);
     }
 }

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { makeOrganization, makePage } from "@/test/factories";
+import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { makeArticle, makeNewsItem } from "@/features/news/testing/helpers";
@@ -18,20 +18,6 @@ vi.mock("@/shared/lib/image", () => ({
     shrinkImage: (file: File) => Promise.resolve(file),
 }));
 
-/** The organizations whose news the user manages. */
-const organizations = [
-    { id: "org-1", name: "Університет" },
-    { id: "org-2", name: "Лабораторія" },
-];
-
-/**
- * Mocks the organizations of the editor (registered last: it must win over `/api/v1/news/{id}`).
- * @param cabinetWide Whether the user manages cabinet-wide news.
- */
-function mockOrganizations(cabinetWide = false) {
-    mockApi("get", "/api/v1/news/organizations", { organizations, cabinetWide });
-}
-
 /**
  * The query of the last list request.
  * @param calls The recorded calls.
@@ -42,7 +28,7 @@ function lastQuery(calls: RecordedRequest[]): Record<string, string> {
 }
 
 describe("NewsManagePage", () => {
-    it("lists drafts and published articles with their state, organization and edit links", async () => {
+    it("lists drafts and published articles with their state, category and edit links", async () => {
         const calls = mockApi(
             "get",
             "/api/v1/news",
@@ -51,8 +37,8 @@ describe("NewsManagePage", () => {
                 makeNewsItem({
                     id: "n-2",
                     title: "Чернетка новини",
+                    category: "Event",
                     publishedAt: null,
-                    organization: { id: "org-1", name: "Університет" },
                 }),
             ]),
         );
@@ -61,10 +47,10 @@ describe("NewsManagePage", () => {
         const published = (await screen.findByRole("link", { name: /^Опублікована/ })).closest("tr") as HTMLElement;
         expect(within(published).getByText("Опубліковано")).toBeInTheDocument();
         expect(within(published).getByText("Закріплено")).toBeInTheDocument();
-        expect(within(published).getByText(/Увесь кабінет$/)).toBeInTheDocument();
+        expect(within(published).getByText("Новини")).toBeInTheDocument();
         const draft = screen.getByRole("link", { name: /^Чернетка новини/ }).closest("tr") as HTMLElement;
         expect(within(draft).getByText("Чернетка")).toBeInTheDocument();
-        expect(within(draft).getByText(/Університет$/)).toBeInTheDocument();
+        expect(within(draft).getByText("Події")).toBeInTheDocument();
         // The title is the one link of the row.
         expect(within(draft).getAllByRole("link")).toEqual([screen.getByRole("link", { name: /^Чернетка новини/ })]);
         expect(screen.getByRole("link", { name: /^Чернетка новини/ })).toHaveAttribute("href", "/news/manage/n-2");
@@ -115,11 +101,9 @@ describe("NewsManagePage", () => {
 describe("NewsEditorPage", () => {
     /**
      * Renders the editor of a new article.
-     * @param cabinetWide Whether the user manages cabinet-wide news.
      * @returns The rendered page.
      */
-    function renderNew(cabinetWide = false) {
-        mockOrganizations(cabinetWide);
+    function renderNew() {
         return renderPage(<NewsEditorPage />, { path: "/news/manage/new" });
     }
 
@@ -130,42 +114,22 @@ describe("NewsEditorPage", () => {
      */
     function renderExisting(article = makeArticle({ canManage: true })) {
         mockApi("get", "/api/v1/news/{id}", article);
-        mockOrganizations();
         return renderPage(<NewsEditorPage />, { path: "/news/manage/:id", url: `/news/manage/${article.id}` });
     }
 
-    it("starts a new article in the user's first organization, with one button to publish and one to keep a draft", async () => {
+    it("offers a new article one button to publish, which says who will read it, and one to keep a draft", async () => {
         renderNew();
 
         expect(await screen.findByRole("heading", { name: "Створити новину" })).toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Організація" })).toHaveTextContent("Університет");
-        expect(screen.getByRole("button", { name: "Опублікувати" })).toHaveAttribute("type", "submit");
+        expect(screen.getByRole("combobox", { name: "Категорія" })).toHaveTextContent("Новини");
+        expect(screen.queryByRole("combobox", { name: "Організація" })).not.toBeInTheDocument();
+        const publish = screen.getByRole("button", { name: "Опублікувати" });
+        expect(publish).toHaveAttribute("type", "submit");
+        expect(publish).toHaveAccessibleDescription("Після публікації новину побачать усі користувачі кабінету в кожній організації.");
         expect(screen.getByRole("button", { name: "Зберегти чернетку" })).toBeInTheDocument();
         expect(screen.getByRole("checkbox", { name: /Дозволити коментарі/ })).toBeChecked();
         expect(screen.getByRole("checkbox", { name: /Закріпити зверху/ })).not.toBeChecked();
         expect(screen.queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
-    });
-
-    it("starts a new article in the organization of the page", async () => {
-        const { id, name } = makeOrganization({ name: "Організація сторінки" });
-        mockApi("get", "/api/v1/news/organizations", { organizations: [...organizations, { id, name }], cabinetWide: true });
-        renderPage(<NewsEditorPage />, { path: "/news/manage/new" });
-
-        expect(await screen.findByRole("combobox", { name: "Організація" })).toHaveTextContent("Організація сторінки");
-    });
-
-    it("offers the whole cabinet only to cabinet-wide editors, and never chooses it for them", async () => {
-        const page = renderNew(true);
-
-        const organization = await screen.findByRole("combobox", { name: "Організація" });
-        expect(organization).toHaveTextContent("Університет");
-        await page.user.click(organization);
-        const listbox = document.getElementById(organization.getAttribute("aria-controls") ?? "") as HTMLElement;
-        expect(
-            within(listbox)
-                .getAllByRole("option")
-                .map((option) => option.textContent),
-        ).toEqual(["Увесь кабінет (усі організації)", "Університет", "Лабораторія"]);
     });
 
     it("asks for a title, a summary and a text", async () => {
@@ -201,7 +165,6 @@ describe("NewsEditorPage", () => {
             isPinned: true,
             publish: false,
             removeCover: false,
-            organizationId: "org-1",
             allowComments: true,
         });
         expect((created[0]?.body as { body: string }).body).toContain("Запрошуємо всіх");
@@ -214,14 +177,13 @@ describe("NewsEditorPage", () => {
             canManage: true,
             isPinned: true,
             allowComments: false,
-            organization: { id: "org-2", name: "Лабораторія" },
         });
         const page = renderExisting(article);
 
         const title = await screen.findByRole("textbox", { name: /Заголовок/ });
         expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
         expect(title).toHaveValue(article.title);
-        expect(screen.getByRole("combobox", { name: "Організація" })).toHaveTextContent("Лабораторія");
+        expect(screen.getByText("Новину бачать усі користувачі кабінету в кожній організації.")).toBeInTheDocument();
         expect(screen.getByRole("checkbox", { name: /Дозволити коментарі/ })).not.toBeChecked();
         await page.user.clear(title);
         await page.user.type(title, "Оновлений заголовок");
@@ -232,7 +194,6 @@ describe("NewsEditorPage", () => {
         expect(updated[0]?.path).toBe(`/api/v1/news/${article.id}`);
         expect(updated[0]?.body).toMatchObject({
             title: "Оновлений заголовок",
-            organizationId: "org-2",
             isPinned: true,
             allowComments: false,
             publish: true,
@@ -300,12 +261,12 @@ describe("NewsEditorPage", () => {
     });
 
     it("reports a refused save and stays on the form", async () => {
-        mockApi("put", "/api/v1/news/{id}", () => problem(403, "forbidden", "Ви не керуєте новинами цієї організації."));
+        mockApi("put", "/api/v1/news/{id}", () => problem(403, "forbidden", "Керувати новинами Вам не дозволено."));
         const page = renderExisting();
 
         await page.user.click(await screen.findByRole("button", { name: "Зберегти зміни" }));
 
-        expect(await screen.findByText("Ви не керуєте новинами цієї організації.")).toBeInTheDocument();
+        expect(await screen.findByText("Керувати новинами Вам не дозволено.")).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Редагування новини" })).toBeInTheDocument();
     });
 

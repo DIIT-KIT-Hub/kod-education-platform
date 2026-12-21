@@ -10,14 +10,14 @@ export function Content() {
         <>
             <p>
                 Every organization of the cabinet has <strong>its own database and its own file storage</strong>: its documents, chats,
-                news, structure and notifications are kept apart from other organizations. You have one account — you sign in once and work
-                in every organization where you hold a position or where you were invited.
+                structure and notifications are kept apart from other organizations. You have one account — you sign in once and work in
+                every organization where you hold a position or where you were invited.
             </p>
             <h2>The current organization and the switcher</h2>
             <p>
                 At the top of every page the <Ui>Organization</Ui> bar shows which organization you are working in: its name and code and,
                 where you hold no position, that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure,
-                the document registry, the organization's news and the administration are about this one.
+                the document registry and the administration are about this one.
             </p>
             <Figure
                 src={organizationBarImage}
@@ -50,7 +50,7 @@ export function Content() {
                         <td>Guest</td>
                         <td>
                             You were added to the signing route of a document or to a chat of this organization. You see only these
-                            documents and chats and the news of the whole cabinet, nothing else of the organization.
+                            documents and chats, nothing else of the organization.
                         </td>
                     </tr>
                     <tr>
@@ -73,23 +73,23 @@ export function Content() {
                 <li>
                     <strong>Chats</strong>: the list shows all your chats, including those with people of other organizations.
                 </li>
-                <li>
-                    <strong>News of the whole cabinet</strong>: visible in every organization.
-                </li>
             </ul>
             <p>
                 An item of another organization carries its short name. It opens in its own organization: the cabinet switches to it for
                 you.
+            </p>
+            <p>
+                <strong>News</strong> belongs to no organization: these are the announcements of the cabinet itself, the same in every
+                organization.
             </p>
             <Note title="Colleagues from other organizations">
                 You can choose a person of another organization as a signer or a chat member. The search finds such a person only by their
                 whole email address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
                 and shows their organization instead of the position. They work with the document or the chat as a guest (see “
                 <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">The chat list and a new chat</Ref>”). A guest sees
-                only what they were brought into and the news of the whole cabinet; a guest cannot bring anyone else in. A reaction or a
-                comment under another organization's news does not make anyone a guest. A person who loses their last position in an
-                organization leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can
-                be sent, until an employee starts the conversation again.
+                only what they were brought into and cannot bring anyone else in. A person who loses their last position in an organization
+                leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can be sent,
+                until an employee starts the conversation again.
             </Note>
         </>
     );

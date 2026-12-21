@@ -393,8 +393,8 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         const agreed =
             !route.isShared ||
             (await confirm({
-                title: t`Оновити спільний маршрут?`,
-                text: t`Маршрут «${insideQuotes(route.name)}» зміниться для всієї організації. Уже створені документи не зміняться.`,
+                title: t`Оновити базовий маршрут?`,
+                text: t`Маршрут «${insideQuotes(route.name)}» зміниться для всіх в організації. Уже створені документи не зміняться.`,
                 confirmText: t`Оновити маршрут`,
             }));
         if (!agreed) {

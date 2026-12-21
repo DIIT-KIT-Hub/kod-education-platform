@@ -10,7 +10,8 @@ export function Content() {
     return (
         <>
             <p>
-                Open <Ui>News</Ui> in the menu.
+                The news section holds the cabinet's own announcements: new features, updates and planned maintenance. The administrators of
+                the cabinet write them, and every user reads the same news in every organization. Open <Ui>News</Ui> in the menu.
             </p>
             <Figure src={newsListImage} alt="The news feed" caption="The news feed with categories; pinned news come first." />
             <Figure src={newsArticleImage} alt="The page of a post" caption="The page of a post with reactions and the discussion." />

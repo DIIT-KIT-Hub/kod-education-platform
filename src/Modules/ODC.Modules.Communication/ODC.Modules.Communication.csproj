@@ -9,7 +9,6 @@
     <ProjectReference Include="..\ODC.Modules.Communication.Contracts\ODC.Modules.Communication.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Notifications.Contracts\ODC.Modules.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Organizations.Contracts\ODC.Modules.Organizations.Contracts.csproj" />
-    <ProjectReference Include="..\ODC.Modules.People.Contracts\ODC.Modules.People.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

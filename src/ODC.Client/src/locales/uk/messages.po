@@ -571,6 +571,10 @@ msgstr "База організації не оновлена до поточн�
 msgid "Бази організацій: статус, призупинення, видалення, паролі."
 msgstr "Бази організацій: статус, призупинення, видалення, паролі."
 
+#: src/features/documents/components/RouteScope.tsx
+msgid "Базовий"
+msgstr "Базовий"
+
 #: src/shared/signing/signatureRows.ts
 msgid "Базовий ({name})"
 msgstr "Базовий ({name})"
@@ -579,6 +583,28 @@ msgstr "Базовий ({name})"
 msgid "Базовий (CAdES-BES)"
 msgstr "Базовий (CAdES-BES)"
 
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Базовий маршрут організації"
+msgstr "Базовий маршрут організації"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Базовий маршрут організації"
+msgstr "Базовий маршрут організації"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Базових маршрутів ще немає"
+msgstr "Базових маршрутів ще немає"
+
+#. placeholder {0}: found.filter((route) => route.isShared).length
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Базові ({0})"
+msgstr "Базові ({0})"
+
+#: src/features/documents/components/SavedRoutes.tsx
+msgid "Базові маршрути організації"
+msgstr "Базові маршрути організації"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Базу оновлено"
 msgstr "Базу оновлено"
@@ -586,6 +612,10 @@ msgstr "Базу оновлено"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Батьківський підрозділ"
 msgstr "Батьківський підрозділ"
+
+#: src/features/documents/components/RouteScope.tsx
+msgid "бачите лише Ви"
+msgstr "бачите лише Ви"
 
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Без 2FA"
@@ -871,6 +901,10 @@ msgstr "Видалено"
 msgid "Видалити"
 msgstr "Видалити"
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Видалити базовий маршрут?"
+msgstr "Видалити базовий маршрут?"
+
 #: src/features/chats/components/MessageList.tsx
 msgid "Видалити для всіх учасників"
 msgstr "Видалити для всіх учасників"
@@ -943,10 +977,6 @@ msgstr "Видалити роль"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Видалити роль?"
 msgstr "Видалити роль?"
-
-#: src/features/documents/pages/SavedRoutesPage.tsx
-msgid "Видалити спільний маршрут?"
-msgstr "Видалити спільний маршрут?"
 
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Видалити сповіщення"
@@ -1628,6 +1658,10 @@ msgstr "Дії з повідомленням"
 msgid "Дійсний до"
 msgstr "Дійсний до"
 
+#: src/features/documents/components/RouteScope.tsx
+msgid "для всіх в організації"
+msgstr "для всіх в організації"
+
 #: src/features/help/components/Manual.tsx
 msgid "Для всіх користувачів"
 msgstr "Для всіх користувачів"
@@ -1636,6 +1670,10 @@ msgstr "Для всіх користувачів"
 msgid "Для входу без телефону. Кожен код діє один раз."
 msgstr "Для входу без телефону. Кожен код діє один раз."
 
+#: src/features/documents/components/RouteScope.tsx
+msgid "Для кого маршрут"
+msgstr "Для кого маршрут"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Для кожної посади оберіть підрозділ і роль."
 msgstr "Для кожної посади оберіть підрозділ і роль."
@@ -1643,6 +1681,10 @@ msgstr "Для кожної посади оберіть підрозділ і р
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Для світлої теми"
 msgstr "Для світлої теми"
+
+#: src/features/documents/components/RouteScope.tsx
+msgid "Для себе"
+msgstr "Для себе"
 
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Для темної теми"
@@ -1793,6 +1835,10 @@ msgstr "Додайте працівників на сторінці корист
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку."
 msgstr "Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Додайте ті, за якими в організації підписують найчастіше: працівникам не доведеться щоразу шукати підписантів."
+msgstr "Додайте ті, за якими в організації підписують найчастіше: працівникам не доведеться щоразу шукати підписантів."
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
@@ -2062,11 +2108,6 @@ msgstr "Доступ і права"
 #: src/app/pages/RouteError.tsx
 msgid "Доступ обмежено"
 msgstr "Доступ обмежено"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Доступний усій організації"
-msgstr "Доступний усій організації"
 
 #: src/features/help/components/Manual.tsx
 msgid "Доступно Вам"
@@ -2910,6 +2951,10 @@ msgstr "Змінити фото"
 msgid "Змініть запит або статус."
 msgstr "Змініть запит або статус."
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Змініть пошук або перегляньте іншу вкладку: там є збіги."
+msgstr "Змініть пошук або перегляньте іншу вкладку: там є збіги."
+
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Змініть пошук або фільтри."
 msgstr "Змініть пошук або фільтри."
@@ -3093,11 +3138,6 @@ msgstr "Інший ключ"
 msgid "Інші зміни даних"
 msgstr "Інші зміни даних"
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "інші його не бачать"
-msgstr "інші його не бачать"
-
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Інші облікові записи з цим РНОКПП"
 msgstr "Інші облікові записи з цим РНОКПП"
@@ -3120,12 +3160,16 @@ msgid "Історія зникне у Вас, а чат повернеться �
 msgstr "Історія зникне у Вас, а чат повернеться до списку з новим повідомленням."
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "Його видалено, або змінювати його може лише той, хто керує документами організації."
-msgstr "Його видалено, або змінювати його може лише той, хто керує документами організації."
+msgid "Його видалено, або це базовий маршрут організації, який змінюють лише ті, хто має на це дозвіл. Ви можете створити його копію для себе."
+msgstr "Його видалено, або це базовий маршрут організації, який змінюють лише ті, хто має на це дозвіл. Ви можете створити його копію для себе."
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Його могли видалити або він належить іншій організації."
 msgstr "Його могли видалити або він належить іншій організації."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Його побачать у новому документі всі, хто створює документи в організації."
+msgstr "Його побачать у новому документі всі, хто створює документи в організації."
 
 #: src/shared/ui/Brand.tsx
 msgid "К"
@@ -3142,6 +3186,10 @@ msgstr "Кабінет одразу почне користуватися нов
 #: src/shared/ui/Brand.tsx
 msgid "Кабінет організаційних<0/>документів"
 msgstr "Кабінет організаційних<0/>документів"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Кабінет пропонує ці маршрути в новому документі всім, хто створює документи в організації."
+msgstr "Кабінет пропонує ці маршрути в новому документі всім, хто створює документи в організації."
 
 #: src/features/auth/components/AuthLayout.tsx
 msgid "Кабінет<0/>організаційних документів"
@@ -3826,11 +3874,6 @@ msgstr "Лише під час підпису"
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Лише підрозділи організацій, структурою яких Ви керуєте."
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "Лише я"
-msgstr "Лише я"
-
 #: src/features/profile/lib/palettes.ts
 msgid "Ліс"
 msgstr "Ліс"
@@ -3874,16 +3917,16 @@ msgstr "Маркований список"
 
 #. placeholder {0}: insideQuotes(route.name)
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Маршрут «{0}» зміниться для всієї організації. Уже створені документи не зміняться."
-msgstr "Маршрут «{0}» зміниться для всієї організації. Уже створені документи не зміняться."
+msgid "Маршрут «{0}» зміниться для всіх в організації. Уже створені документи не зміняться."
+msgstr "Маршрут «{0}» зміниться для всіх в організації. Уже створені документи не зміняться."
 
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Маршрут «{name}» буде видалено. Уже створені документи не зміняться."
 msgstr "Маршрут «{name}» буде видалено. Уже створені документи не зміняться."
 
 #: src/features/documents/pages/SavedRoutesPage.tsx
-msgid "Маршрут «{name}» зникне для всієї організації. Уже створені документи не зміняться."
-msgstr "Маршрут «{name}» зникне для всієї організації. Уже створені документи не зміняться."
+msgid "Маршрут «{name}» зникне для всіх в організації. Уже створені документи не зміняться."
+msgstr "Маршрут «{name}» зникне для всіх в організації. Уже створені документи не зміняться."
 
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Маршрут видалено"
@@ -4049,6 +4092,11 @@ msgstr "Можна додати не більше {maxFiles} файлів."
 msgctxt "audit-field"
 msgid "Можна синхронізувати"
 msgstr "Можна синхронізувати"
+
+#. placeholder {0}: found.filter((route) => !route.isShared).length
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Мої ({0})"
+msgstr "Мої ({0})"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мої дозволи"
@@ -4978,6 +5026,11 @@ msgstr "Нове повідомлення"
 msgid "Нове фото замінить поточне всюди в кабінеті."
 msgstr "Нове фото замінить поточне всюди в кабінеті."
 
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Новий базовий маршрут"
+msgstr "Новий базовий маршрут"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/home/pages/HomePage.tsx
@@ -5074,11 +5127,6 @@ msgid "Новина"
 msgstr "Новина"
 
 #: src/shared/i18n/auditNames.ts
-msgctxt "audit-entity"
-msgid "Новина всього кабінету"
-msgstr "Новина всього кабінету"
-
-#: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Новина із зображенням"
 msgstr "Новина із зображенням"
@@ -5088,7 +5136,6 @@ msgid "Новина не існує або у Вас немає до неї до
 msgstr "Новина не існує або у Вас немає до неї доступу."
 
 #: src/app/layout/navigation.ts
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
@@ -5108,9 +5155,9 @@ msgctxt "help"
 msgid "Новини та оголошення: читання, реакції й коментарі, створення, публікація."
 msgstr "Новини та оголошення: читання, реакції й коментарі, створення, публікація."
 
-#: src/features/news/pages/NewsPage.tsx
-msgid "Новини, оголошення та події організації."
-msgstr "Новини, оголошення та події організації."
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Новину бачать усі користувачі кабінету в кожній організації."
+msgstr "Новину бачать усі користувачі кабінету в кожній організації."
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Новину видалено"
@@ -5149,14 +5196,6 @@ msgstr "Новину не можна змінити"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Новину опубліковано"
 msgstr "Новину опубліковано"
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Новину побачать працівники всіх організацій."
-msgstr "Новину побачать працівники всіх організацій."
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Новину побачать працівники цієї організації, а редагувати її зможуть фахівці з комунікацій цієї організації."
-msgstr "Новину побачать працівники цієї організації, а редагувати її зможуть фахівці з комунікацій цієї організації."
 
 #. placeholder {0}: report.usersToCreate
 #. placeholder {1}: report.invitationsSent
@@ -5426,6 +5465,14 @@ msgstr "Огляд довідки"
 msgid "Оголошення"
 msgstr "Оголошення"
 
+#: src/shared/session/adminSections.ts
+msgid "Оголошення кабінету, які бачать усі користувачі в кожній організації."
+msgstr "Оголошення кабінету, які бачать усі користувачі в кожній організації."
+
+#: src/features/news/pages/NewsPage.tsx
+msgid "Оголошення кабінету: нові можливості, оновлення й планові роботи."
+msgstr "Оголошення кабінету: нові можливості, оновлення й планові роботи."
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Один або кілька файлів. Підпис записано мовою XML, яку читають інформаційні системи."
 msgstr "Один або кілька файлів. Підпис записано мовою XML, яку читають інформаційні системи."
@@ -5472,14 +5519,14 @@ msgstr "окремо від даних (зовнішній)"
 msgid "Оновити"
 msgstr "Оновити"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Оновити базовий маршрут?"
+msgstr "Оновити базовий маршрут?"
+
 #: src/features/documents/components/SavedRoutes.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Оновити маршрут"
 msgstr "Оновити маршрут"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Оновити спільний маршрут?"
-msgstr "Оновити спільний маршрут?"
 
 #: src/app/pages/RouteError.tsx
 msgid "Оновіть її або спробуйте пізніше."
@@ -5635,7 +5682,6 @@ msgstr "організація"
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
-#: src/features/news/pages/NewsEditorPage.tsx
 #: src/shared/signing/KeyPanel.tsx
 msgid "Організація"
 msgstr "Організація"
@@ -6677,6 +6723,10 @@ msgstr "Після закриття в ньому не можна буде пи�
 msgid "Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях."
 msgstr "Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях."
 
+#: src/features/news/pages/NewsEditorPage.tsx
+msgid "Після публікації новину побачать усі користувачі кабінету в кожній організації."
+msgstr "Після публікації новину побачать усі користувачі кабінету в кожній організації."
+
 #: src/features/profile/lib/palettes.ts
 msgid "Пісок"
 msgstr "Пісок"
@@ -7424,10 +7474,6 @@ msgctxt "help"
 msgid "Профіль"
 msgstr "Профіль"
 
-#: src/shared/session/adminSections.ts
-msgid "Публікації та оголошення."
-msgstr "Публікації та оголошення."
-
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Публікація"
 msgstr "Публікація"
@@ -8057,15 +8103,6 @@ msgstr "Список чатів і новий чат"
 msgid "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
 msgstr "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRoutesPage.tsx
-msgid "Спільний"
-msgstr "Спільний"
-
-#: src/features/documents/components/SavedRoutes.tsx
-msgid "Спільні для організації"
-msgstr "Спільні для організації"
-
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
 msgid "Сповіщення"
@@ -8678,8 +8715,8 @@ msgid "Тут з'являться відповіді, документи на п
 msgstr "Тут з'являться відповіді, документи на підпис, повідомлення й звернення."
 
 #: src/features/news/pages/NewsPage.tsx
-msgid "Тут з'являться новини, оголошення та події."
-msgstr "Тут з'являться новини, оголошення та події."
+msgid "Тут з'являться оголошення про нові можливості, оновлення й планові роботи."
+msgstr "Тут з'являться оголошення про нові можливості, оновлення й планові роботи."
 
 #: src/features/documents/components/SignersField.tsx
 msgid "у будь-якому порядку"
@@ -8757,15 +8794,6 @@ msgstr "Увага: час підпису не підтверджено квал
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Увесь журнал"
 msgstr "Увесь журнал"
-
-#: src/features/news/pages/NewsManagePage.tsx
-#: src/features/news/pages/NewsPage.tsx
-msgid "Увесь кабінет"
-msgstr "Увесь кабінет"
-
-#: src/features/news/pages/NewsEditorPage.tsx
-msgid "Увесь кабінет (усі організації)"
-msgstr "Увесь кабінет (усі організації)"
 
 #: src/features/auth/pages/RecoveryPage.tsx
 #: src/features/auth/pages/TwoFactorPage.tsx
@@ -8883,11 +8911,6 @@ msgstr "Усі типи"
 msgid "Усі, хто обіймає посаду в організації."
 msgstr "Усі, хто обіймає посаду в організації."
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "усі, хто створює документи"
-msgstr "усі, хто створює документи"
-
 #: src/features/documents/components/SignersField.tsx
 msgid "Усіх знайдених уже додано до маршруту"
 msgstr "Усіх знайдених уже додано до маршруту"
@@ -8899,11 +8922,6 @@ msgstr "Усіх кваліфікованих надавачів із Довір
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Усього працівників"
 msgstr "Усього працівників"
-
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "Уся організація"
-msgstr "Уся організація"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -9178,11 +9196,6 @@ msgstr "Фото профілю змінено"
 msgid "Хмарні ключі й токени"
 msgstr "Хмарні ключі й токени"
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "Хто бачить маршрут"
-msgstr "Хто бачить маршрут"
-
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Хто бачить чати і файли"
@@ -9251,6 +9264,14 @@ msgstr "Цитата"
 #: src/shared/signing/certificates.ts
 msgid "Цифровий підпис"
 msgstr "Цифровий підпис"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Ці маршрути бачите лише Ви."
+msgstr "Ці маршрути бачите лише Ви."
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Ці маршрути пропонує організація. Щоб змінити маршрут під себе, створіть його копію."
+msgstr "Ці маршрути пропонує організація. Щоб змінити маршрут під себе, створіть його копію."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Цілісність підтверджено"
@@ -9479,8 +9500,8 @@ msgid "Чернетка"
 msgstr "Чернетка"
 
 #: src/features/news/pages/NewsManagePage.tsx
-msgid "Чернетки та опубліковані матеріали організацій, новинами яких Ви керуєте."
-msgstr "Чернетки та опубліковані матеріали організацій, новинами яких Ви керуєте."
+msgid "Чернетки й опубліковані новини. Опубліковані бачать усі користувачі кабінету."
+msgstr "Чернетки й опубліковані новини. Опубліковані бачать усі користувачі кабінету."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
@@ -9495,6 +9516,10 @@ msgstr "Чиї документи Ви бачите"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Чиї ключі приймає кабінет"
 msgstr "Чиї ключі приймає кабінет"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Чиї маршрути"
+msgstr "Чиї маршрути"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

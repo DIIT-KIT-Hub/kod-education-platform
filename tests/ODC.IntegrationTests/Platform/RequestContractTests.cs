@@ -48,7 +48,6 @@ public sealed class RequestContractTests(OdcApplication app)
     public async Task A_choice_left_out_of_a_request_is_refused_never_taken_for_the_first_one()
     {
         using var director = await app.Accounts.SignInAsync(Demo.Director);
-        using var press = await app.Accounts.SignInAsync(Demo.Press);
         using var hr = await app.Accounts.SignInAsync(Demo.Hr);
         using var admin = await app.Accounts.AdminAsync();
         var nowhere = Guid.NewGuid();
@@ -61,7 +60,7 @@ public sealed class RequestContractTests(OdcApplication app)
             await director.SendFormAsync(HttpMethod.Put, $"/api/v1/documents/{nowhere}", [.. document, ("Kind", "Order")], UploadedFile.Text("file", "a.txt", "a")),
             "Поле «Порядок підписання» є обов'язковим.");
         await RefusedAsync(await director.PutAsync($"/api/v1/documents/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
-        await RefusedAsync(await press.PostAsync("/api/v1/news", new { title = "а", summary = "б", body = "<p>в</p>", publish = false }), "Поле «Категорія» є обов'язковим.");
+        await RefusedAsync(await admin.PostAsync("/api/v1/news", new { title = "а", summary = "б", body = "<p>в</p>", publish = false }), "Поле «Категорія» є обов'язковим.");
         await RefusedAsync(await hr.PutAsync($"/api/v1/users/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(
             await admin.PutAsync($"/api/v1/organization-units/{nowhere}", new { code = "A", name = "а", typeId = nowhere, sortOrder = 0 }),

@@ -64,7 +64,8 @@ export function Content() {
                     <tr>
                         <td>News</td>
                         <td>
-                            Posts and announcements (see “<Ref to="news-list">Managing posts</Ref>”).
+                            Announcements of the cabinet that every user sees in every organization (see “
+                            <Ref to="news-list">Managing posts</Ref>”).
                         </td>
                         <td>Manage news</td>
                     </tr>
@@ -80,8 +81,8 @@ export function Content() {
                 </tbody>
             </Table>
             <p>
-                You manage users, structure and news only in the organizations of your positions — see “
-                <Ref to="admin-scope">Administration within organizations</Ref>”.
+                You manage users and structure only in the organizations of your positions — see “
+                <Ref to="admin-scope">Administration within organizations</Ref>”. The news is shared by the whole cabinet.
             </p>
             <p>
                 If you have changed something on the page of a user, a role, a unit, a unit type or a post and leave it without saving, the

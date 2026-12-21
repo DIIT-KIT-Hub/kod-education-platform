@@ -51,7 +51,7 @@ internal sealed class ListSavedRoutesHandler(
         return
         [
             .. saved
-                .OrderBy(static r => r.IsShared)
+                .OrderByDescending(static r => r.IsShared)
                 .ThenBy(static r => r.Name, StringComparer.CurrentCulture)
                 .ThenBy(static r => r.Id)
                 .Select(r => new SavedRouteDto(

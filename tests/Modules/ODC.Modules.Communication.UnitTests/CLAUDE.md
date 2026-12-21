@@ -15,7 +15,6 @@ dotnet test tests/Modules/ODC.Modules.Communication.UnitTests -c Lead --no-build
   messages cannot take one number — `ChatService.IsNumberTaken` —, a resend lands once);
 - tickets (refusals leave no files behind; the list of the handlers: filters, search by number, subject or author, every
   order);
-- the index of the news of the whole cabinet read as one row per organization (`GeneralNewsTests`);
-- editing and deleting news (`NewsArticleTests`: publishing, the index of the news of the whole cabinet, what goes with
-  a deleted article);
-- the news discussion, news images (an image the server cannot process in time: `image_busy`, `image_too_complex`).
+- the cabinet's news (`NewsArticleTests`: who writes them, a reader without any permission or organization, the list,
+  publishing, what goes with a deleted article);
+- the news discussion, news images (whoever may read the article sees them; an image the server cannot process in time: `image_busy`, `image_too_complex`).

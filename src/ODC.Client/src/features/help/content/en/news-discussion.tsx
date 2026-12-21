@@ -37,8 +37,8 @@ export function Content() {
                     together; nobody can reply to it any more, and it goes away with its last reply.
                 </li>
                 <li>
-                    <strong>Moderation.</strong> News editors of the organization the post belongs to can delete any comment under it; such
-                    deletions are recorded in the audit log (“Comment deleted”).
+                    <strong>Moderation.</strong> People with the “Manage news” permission can delete any comment; such deletions are
+                    recorded in the audit log (“Comment deleted”).
                 </li>
             </ul>
             <p>

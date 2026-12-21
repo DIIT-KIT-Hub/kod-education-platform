@@ -21,10 +21,10 @@ namespace ODC.Modules.Documents.SavedRoutes.Services;
 internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit)
 {
     /// <summary>
-    /// Gets a value indicating whether the current user keeps the shared routes: whoever manages the documents of the
-    /// organization.
+    /// Gets a value indicating whether the current user keeps the shared routes: the base ones the organization offers to
+    /// everyone who creates documents (<see cref="Permissions.Documents.ManageRoutes"/>).
     /// </summary>
-    public bool MayShare => currentUser.Has(Permissions.Documents.Manage);
+    public bool MayShare => currentUser.Has(Permissions.Documents.ManageRoutes);
 
     /// <summary>
     /// The error of a route that does not exist for the user: another person's personal one too.
@@ -36,10 +36,10 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
     /// The error of a user who may not keep shared routes.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error CannotShare() => Error.Forbidden(Texts.T("Спільні маршрути створюють і змінюють лише ті, хто керує документами організації."));
+    public static Error CannotShare() => Error.Forbidden(Texts.T("Базові маршрути організації створюють і змінюють лише ті, хто має на це дозвіл."));
 
     /// <summary>
-    /// Loads a route the current user may change: their own, or a shared one for whoever manages documents.
+    /// Loads a route the current user may change: their own, or a shared one for whoever keeps the shared routes.
     /// </summary>
     /// <param name="id">The route.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -72,7 +72,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
         {
             return Error.Validation(
                 route.IsShared
-                    ? Texts.T("В організації вже {0} спільних маршрутів. Видаліть непотрібні, щоб додати новий.", limit)
+                    ? Texts.T("В організації вже {0} базових маршрутів. Видаліть непотрібні, щоб додати новий.", limit)
                     : Texts.T("У Вас уже {0} збережених маршрутів. Видаліть непотрібні, щоб додати новий.", limit),
                 "saved_route_limit");
         }

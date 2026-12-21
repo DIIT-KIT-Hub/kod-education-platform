@@ -1,5 +1,5 @@
 import savedRoutesImage from "@/features/help/images/en/documents-saved-routes.webp";
-import { Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-saved-routes" (English).
@@ -12,11 +12,32 @@ export function Content() {
                 If the same people often sign your documents, save them as a route. It remembers the signers, their order and the signature
                 format, and you choose all of it with one click.
             </p>
+            <Table>
+                <thead>
+                    <tr>
+                        <th>Route</th>
+                        <th>Who uses it</th>
+                        <th>Who creates and changes it</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Base</td>
+                        <td>Everyone who creates documents in the organization</td>
+                        <td>Users with the “Base routes of the organization” permission</td>
+                    </tr>
+                    <tr>
+                        <td>Your own</td>
+                        <td>Only you</td>
+                        <td>Only you</td>
+                    </tr>
+                </tbody>
+            </Table>
             <h2>Choose a route in a document</h2>
             <Steps>
                 <li>
-                    In a new document the saved routes are at the top of the <Ui>Signing route</Ui> card: yours first, then the shared ones.
-                    With more than three, the <Ui>All</Ui> button with their number opens the rest.
+                    In a new document the saved routes are at the top of the <Ui>Signing route</Ui> card: the base routes of the
+                    organization first, then yours. With more than four, the <Ui>All</Ui> button with their number opens the rest.
                 </li>
                 <li>Click a route — its signers appear in the document. Change them as usual if you need to.</li>
                 <li>
@@ -40,12 +61,26 @@ export function Content() {
                 <li>
                     Enter the <Ui>Route name</Ui>, for example “HR orders”.
                 </li>
+            </Steps>
+            <h2>Base routes of the organization</h2>
+            <p>
+                These are ready-made options for typical documents: nobody has to remember who signs and in which order. They are added by
+                users with the “Base routes of the organization” permission, usually the head of the organization, the records clerk and the
+                system administrator.
+            </p>
+            <Steps>
                 <li>
-                    If you manage the organization's documents (the “Manage documents” permission), choose <Ui>Who sees the route</Ui>:{" "}
-                    <Ui>Only me</Ui> or <Ui>The whole organization</Ui>. Everyone who creates documents sees a shared route; only those who
-                    manage the organization's documents change and delete it.
+                    On the <Ui>Saved routes</Ui> page open the <Ui>Base</Ui> tab, click <Ui>New base route</Ui>, add the signers and a name,
+                    and save.
+                </li>
+                <li>
+                    A route of your own can become a base one too: edit it and choose <Ui>Base</Ui> under <Ui>Whom the route is for</Ui>.
                 </li>
             </Steps>
+            <p>
+                Without this permission you can choose a base route in a document, or click <Ui>Make a copy</Ui> and change the copy to suit
+                you.
+            </p>
             <h2>Change or delete</h2>
             <p>
                 The <Ui>Saved routes</Ui> page draws every route as a line: photos joined by a line sign one after another, separate ones in
@@ -55,12 +90,12 @@ export function Content() {
             <Figure
                 src={savedRoutesImage}
                 alt="The page of the saved routes"
-                caption="Saved routes: a sequential one, a parallel one and one shared in the organization."
+                caption="The base routes of the organization; your own are on the “Mine” tab."
             />
             <p>
                 Documents already created do not change: each has a <Ref to="documents-route">signing route</Ref> of its own.
             </p>
-            <p>Everyone can have up to 50 routes of their own, an organization up to 100 shared ones.</p>
+            <p>Everyone can have up to 50 routes of their own, an organization up to 100 base ones.</p>
         </>
     );
 }

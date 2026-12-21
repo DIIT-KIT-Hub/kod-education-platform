@@ -15,11 +15,11 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
 /// <summary>
 /// Deletes the comment and the placeholders it kept.
 /// </summary>
-/// <param name="db">The database context.</param>
+/// <param name="db">The master database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
 /// <param name="audit">The audit logger (moderation).</param>
-internal sealed class DeleteNewsCommentHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, IAuditLogger audit)
+internal sealed class DeleteNewsCommentHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, IAuditLogger audit)
     : IRequestHandler<DeleteNewsCommentCommand, Result>
 {
     /// <inheritdoc />

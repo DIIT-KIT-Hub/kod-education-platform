@@ -146,9 +146,8 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
                 async () => (IReadOnlySet<string>)(await services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken)).ToHashSet(StringComparer.Ordinal))
             : new HashSet<string>();
 
-        // A guest takes part only where a member let them in (a signer, a chat member); a reader of its news of the whole
-        // cabinet (a reaction, a comment) and someone who merely lost their positions there keep none of a participant's
-        // powers.
+        // A guest takes part only where a member let them in (a signer, a chat member); someone who merely lost their
+        // positions there keeps none of a participant's powers.
         var participant = access != OrganizationAccess.Guest || (await memberships.GetAdmissionsAsync(userId, cancellationToken)).Contains(chosen.Id);
         return OrganizationPermissions.Effective(platform ? OrganizationAccess.Platform : access, token, here, participant);
     }

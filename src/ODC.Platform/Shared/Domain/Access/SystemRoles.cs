@@ -30,9 +30,6 @@ public static class SystemRoles
     /// <summary>Human resources specialist.</summary>
     public const string HrSpecialist = "hr-specialist";
 
-    /// <summary>Communications / press office specialist.</summary>
-    public const string Communications = "communications";
-
     /// <summary>Employee without special powers.</summary>
     public const string Employee = "employee";
 
@@ -43,7 +40,7 @@ public static class SystemRoles
     /// Permissions every staff member gets.
     /// </summary>
     private static readonly string[] BasePermissions =
-        [P.Documents.View, P.Documents.Create, P.Documents.Sign, P.Signing.Use, P.News.View, P.Chats.Use, P.Structure.View];
+        [P.Documents.View, P.Documents.Create, P.Documents.Sign, P.Signing.Use, P.Chats.Use, P.Structure.View];
 
     /// <summary>
     /// Gets the definitions of all predefined roles.
@@ -51,14 +48,13 @@ public static class SystemRoles
     public static IReadOnlyList<SystemRoleDefinition> All { get; } =
     [
         new(Administrator, "Системний адміністратор", "Повний доступ до всіх модулів і налаштувань кабінету.", [.. P.Codes], IsLeadership: false),
-        new(Head, "Керівник організації", "Директор, голова, ректор чи інший перший керівник: усі документи організації, підписання, працівники та журнал аудиту.", [.. BasePermissions, P.Documents.ViewOrganization, P.Documents.Manage, P.Users.View, P.Audit.View], IsLeadership: true),
+        new(Head, "Керівник організації", "Директор, голова, ректор чи інший перший керівник: усі документи й базові маршрути організації, підписання, працівники та журнал аудиту.", [.. BasePermissions, P.Documents.ViewOrganization, P.Documents.Manage, P.Documents.ManageRoutes, P.Users.View, P.Audit.View], IsLeadership: true),
         new(DeputyHead, "Заступник керівника", "Заступник першого керівника організації за напрямом діяльності.", [.. BasePermissions, P.Documents.ViewOrganization, P.Users.View], IsLeadership: true),
         new(HeadOfUnit, "Керівник підрозділу", "Керівник департаменту, управління, відділу, сектору чи філії: документи свого підрозділу та вкладених.", [.. BasePermissions, P.Documents.ViewUnit, P.Users.View], IsLeadership: true),
         new(DeputyHeadOfUnit, "Заступник керівника підрозділу", "Заступник керівника підрозділу.", [.. BasePermissions, P.Documents.ViewUnit], IsLeadership: true),
-        new(RecordsClerk, "Діловод", "Працівник канцелярії (загального відділу): реєстрація та архівування документів організації.", [.. BasePermissions, P.Documents.ViewOrganization, P.Documents.Manage], IsLeadership: false),
+        new(RecordsClerk, "Діловод", "Працівник канцелярії (загального відділу): реєстрація та архівування документів, базові маршрути організації.", [.. BasePermissions, P.Documents.ViewOrganization, P.Documents.Manage, P.Documents.ManageRoutes], IsLeadership: false),
         new(HrSpecialist, "Фахівець з персоналу", "Ведення облікових записів працівників, імпорт та експорт.", [.. BasePermissions, P.Users.View, P.Users.Manage, P.Users.Import, P.Users.Export], IsLeadership: false),
-        new(Communications, "Фахівець з комунікацій", "Публікація новин та оголошень.", [.. BasePermissions, P.News.Manage], IsLeadership: false),
         new(Employee, "Працівник", "Працівник без особливих повноважень.", BasePermissions, IsLeadership: false),
-        new(External, "Зовнішній користувач", "Особа поза штатом (контрагент, клієнт, слухач, здобувач освіти): власні документи та новини, без доступу до структури.", [P.Documents.View, P.Documents.Create, P.Documents.Sign, P.Signing.Use, P.News.View], IsLeadership: false),
+        new(External, "Зовнішній користувач", "Особа поза штатом (контрагент, клієнт, слухач, здобувач освіти): власні документи, без доступу до структури.", [P.Documents.View, P.Documents.Create, P.Documents.Sign, P.Signing.Use], IsLeadership: false),
     ];
 }

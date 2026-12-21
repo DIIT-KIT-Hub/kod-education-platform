@@ -19,7 +19,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Contexts;
 /// <summary>
 /// Which database every entity lives in: the master database (<see cref="MasterDbContext"/>: accounts, sign-in, the
 /// catalogs every organization shares, requests to the platform support) or the database of an organization
-/// (<see cref="OrganizationDbContext"/>: its structure, people, documents, news, chats, notifications). The platform lists
+/// (<see cref="OrganizationDbContext"/>: its structure, people, documents, chats, notifications). The platform lists
 /// its own entities, every module its own (<see cref="IModule.Data"/>). Each context applies only the configurations of
 /// its own entities; the architecture tests check that every entity is placed.
 /// </summary>

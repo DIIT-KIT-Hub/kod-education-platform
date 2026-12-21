@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, Users, X } from "lucide-react";
+import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, X } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
 import type { SavedRouteDto } from "@/shared/api/schema";
 import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
-import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -16,6 +16,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { Pagination } from "@/shared/ui/Pagination";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonList } from "@/shared/ui/Skeleton";
+import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
 import { RouteStops, RouteSummary } from "@/features/documents/components/RouteLine";
@@ -23,7 +24,9 @@ import { findRoutes } from "@/features/documents/lib/savedRoutes";
 import styles from "./savedRoutes.module.css";
 
 /**
- * The saved routes: every one drawn as a line with its people, from which a document starts with one press.
+ * The saved routes: the base ones the organization offers to everyone and the person's own, a tab each; every one drawn
+ * as a line with its people, from which a document starts with one press. The page's one button creates a route of the
+ * tab in sight. Where there are only one's own routes and nothing else to keep, there are no tabs.
  * @returns The page.
  */
 export function SavedRoutesPage() {
@@ -31,8 +34,20 @@ export function SavedRoutesPage() {
     const [params, setParams] = useViewParams();
     const routes = useQuery(savedRoutesQuery);
     const search = params.get("search") ?? "";
-    const found = pageOf(findRoutes(routes.data ?? [], search), Number(params.get("page")), pageSizeOf(params));
-    const none = routes.data?.length === 0;
+    const canManage = hasPermission(useCurrentUser(), Permissions.documentsRoutes);
+    const all = routes.data ?? [];
+    const found = findRoutes(all, search);
+    // Whoever keeps the base routes sees their place even while it is empty.
+    const tabbed = canManage || all.some((route) => route.isShared);
+    const base = tabbed && params.get("scope") !== "own";
+    const kind = all.filter((route) => route.isShared === base);
+    const shown = pageOf(
+        found.filter((route) => route.isShared === base),
+        Number(params.get("page")),
+        pageSizeOf(params),
+    );
+    const others = found.length - shown.totalCount;
+    const none = routes.data !== undefined && kind.length === 0;
 
     /**
      * Searches from the first page.
@@ -50,11 +65,25 @@ export function SavedRoutesPage() {
         setParams(next, { replace: true });
     }
 
-    const create = (
-        <ButtonLink to="/documents/routes/new" icon={Plus}>
-            {t`Новий маршрут`}
-        </ButtonLink>
-    );
+    /**
+     * The address of a tab, with the same search.
+     * @param scope The tab.
+     * @returns The address.
+     */
+    function tabOf(scope: "base" | "own"): string {
+        return `/documents/routes?${new URLSearchParams(search ? { scope, search } : { scope })}`;
+    }
+
+    const create =
+        base && canManage ? (
+            <ButtonLink to="/documents/routes/new?scope=base" icon={Plus}>
+                {t`Новий базовий маршрут`}
+            </ButtonLink>
+        ) : (
+            <ButtonLink to="/documents/routes/new" icon={Plus}>
+                {t`Новий маршрут`}
+            </ButtonLink>
+        );
 
     return (
         <>
@@ -67,41 +96,70 @@ export function SavedRoutesPage() {
 
             {routes.isPending && <SkeletonList rows={3} framed />}
 
-            {none && (
-                <Card>
-                    <EmptyState
-                        icon={Route}
-                        title={t`Збережених маршрутів ще немає`}
-                        text={t`Створіть маршрут тут або збережіть його просто з документа, коли додасте підписантів.`}
-                    >
-                        {create}
-                    </EmptyState>
-                </Card>
+            {routes.data && tabbed && (
+                <Tabs label={t`Чиї маршрути`}>
+                    <Tab to={tabOf("base")} active={base} icon={Building2}>
+                        {t`Базові (${found.filter((route) => route.isShared).length})`}
+                    </Tab>
+                    <Tab to={tabOf("own")} active={!base} icon={UserRound}>
+                        {t`Мої (${found.filter((route) => !route.isShared).length})`}
+                    </Tab>
+                </Tabs>
             )}
 
-            {routes.data && !none && (
+            {routes.data && (
                 <div className={layout.stack}>
-                    <div className={layout.row}>
-                        <SearchInput value={search} placeholder={t`Назва маршруту або прізвище підписанта`} onSearch={find} />
-                    </div>
-                    {found.totalCount === 0 ? (
+                    {tabbed && !none && (
+                        <p className={layout.muted}>
+                            {!base
+                                ? t`Ці маршрути бачите лише Ви.`
+                                : canManage
+                                  ? t`Кабінет пропонує ці маршрути в новому документі всім, хто створює документи в організації.`
+                                  : t`Ці маршрути пропонує організація. Щоб змінити маршрут під себе, створіть його копію.`}
+                        </p>
+                    )}
+                    {none ? (
                         <Card>
-                            <EmptyState icon={Search} title={t`Маршрутів не знайдено`} text={t`Змініть пошук.`}>
+                            <EmptyState
+                                icon={Route}
+                                title={base ? t`Базових маршрутів ще немає` : t`Збережених маршрутів ще немає`}
+                                text={
+                                    base
+                                        ? t`Додайте ті, за якими в організації підписують найчастіше: працівникам не доведеться щоразу шукати підписантів.`
+                                        : t`Створіть маршрут тут або збережіть його просто з документа, коли додасте підписантів.`
+                                }
+                            >
+                                {create}
+                            </EmptyState>
+                        </Card>
+                    ) : (
+                        <div className={layout.row}>
+                            <SearchInput value={search} placeholder={t`Назва маршруту або прізвище підписанта`} onSearch={find} />
+                        </div>
+                    )}
+                    {!none && shown.totalCount === 0 && (
+                        <Card>
+                            <EmptyState
+                                icon={Search}
+                                title={t`Маршрутів не знайдено`}
+                                text={others > 0 ? t`Змініть пошук або перегляньте іншу вкладку: там є збіги.` : t`Змініть пошук.`}
+                            >
                                 <Button variant="secondary" icon={X} onClick={() => find("")}>
                                     {t`Очистити пошук`}
                                 </Button>
                             </EmptyState>
                         </Card>
-                    ) : (
+                    )}
+                    {shown.totalCount > 0 && (
                         <ul className={styles.routes}>
-                            {found.items.map((route) => (
+                            {shown.items.map((route) => (
                                 <li key={route.id}>
                                     <RouteCard route={route} />
                                 </li>
                             ))}
                         </ul>
                     )}
-                    <Pagination page={found.page} pageSize={found.pageSize} totalCount={found.totalCount} />
+                    <Pagination page={shown.page} pageSize={shown.pageSize} totalCount={shown.totalCount} />
                 </div>
             )}
         </>
@@ -134,9 +192,9 @@ function RouteCard({ route }: { readonly route: SavedRouteDto }) {
     async function askToRemove(): Promise<void> {
         const name = insideQuotes(route.name);
         const confirmed = await confirm({
-            title: route.isShared ? t`Видалити спільний маршрут?` : t`Видалити маршрут?`,
+            title: route.isShared ? t`Видалити базовий маршрут?` : t`Видалити маршрут?`,
             text: route.isShared
-                ? t`Маршрут «${name}» зникне для всієї організації. Уже створені документи не зміняться.`
+                ? t`Маршрут «${name}» зникне для всіх в організації. Уже створені документи не зміняться.`
                 : t`Маршрут «${name}» буде видалено. Уже створені документи не зміняться.`,
             confirmText: t`Видалити маршрут`,
             danger: true,
@@ -152,10 +210,7 @@ function RouteCard({ route }: { readonly route: SavedRouteDto }) {
                 <div className={styles.head}>
                     <h2 className={styles.name}>{route.name}</h2>
                     <p className={styles.about}>
-                        <span>
-                            <RouteSummary route={route} />
-                        </span>
-                        {route.isShared && <Badge icon={Users}>{t`Спільний`}</Badge>}
+                        <RouteSummary route={route} />
                     </p>
                 </div>
                 <div className={styles.line}>

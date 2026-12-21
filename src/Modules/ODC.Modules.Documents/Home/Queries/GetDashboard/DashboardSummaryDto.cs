@@ -4,7 +4,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 
 /// <summary>
 /// Data of the home page. The documents and their counts come from every organization the user works in or takes part
-/// in; the news from the organization of the request.
+/// in; the news are the cabinet's own, the same for everyone.
 /// </summary>
 /// <param name="AwaitingMyDecision">The number of documents waiting for the user's signature.</param>
 /// <param name="MyDrafts">The number of the user's drafts.</param>

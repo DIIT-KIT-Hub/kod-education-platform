@@ -27,7 +27,7 @@ function Day({ moment }: { readonly moment: string | null }) {
 }
 
 /**
- * Drafts and published articles of the organizations whose news the user manages.
+ * The drafts and the published articles of the cabinet.
  * @returns The page.
  */
 export function NewsManagePage() {
@@ -52,10 +52,7 @@ export function NewsManagePage() {
             sortKey: "title",
             primary: true,
             render: (item) => (
-                <GridPrimary
-                    to={`/news/manage/${item.id}`}
-                    secondary={`${t(newsCategoryNames[item.category])} · ${item.organization?.name ?? t`Увесь кабінет`}`}
-                >
+                <GridPrimary to={`/news/manage/${item.id}`} secondary={t(newsCategoryNames[item.category])}>
                     {item.title}
                 </GridPrimary>
             ),
@@ -101,7 +98,7 @@ export function NewsManagePage() {
         <>
             <PageHeader
                 title={t`Керування новинами`}
-                subtitle={t`Чернетки та опубліковані матеріали організацій, новинами яких Ви керуєте.`}
+                subtitle={t`Чернетки й опубліковані новини. Опубліковані бачать усі користувачі кабінету.`}
                 breadcrumbs={[{ text: t`Новини`, to: "/news" }, { text: t`Керування` }]}
                 actions={
                     <ButtonLink to="/news/manage/new" icon={Plus}>

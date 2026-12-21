@@ -1,6 +1,6 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Building2, History, Network, Newspaper, UserRoundX, Users } from "lucide-react";
+import { ArrowUpRight, Building2, FileText, History, Network, UserRoundX, Users } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { openInOrganization } from "@/shared/api/organization";
@@ -33,7 +33,7 @@ import styles from "./OrganizationPage.module.css";
 const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected", "Archived"];
 
 /**
- * One organization for a platform administrator: its state and actions, key figures (people, structure, news), its people with their positions, its administrators, the registry, the database and the files, and its
+ * One organization for a platform administrator: its state and actions, key figures (people, structure, documents), its people with their positions, its administrators, the registry, the database and the files, and its
  * latest events. Links lead into the organization itself (a full load at its address).
  * @returns The page.
  */
@@ -210,7 +210,7 @@ function StateNotice({ organization }: PartProps) {
 }
 
 /**
- * The key figures: the people, those still to activate their accounts, the structure and the news, linked into the
+ * The key figures: the people, those still to activate their accounts, the structure and the documents, linked into the
  * organization. The other counts are rows of {@link FactsCard}.
  * @param props The props.
  * @returns The cards.
@@ -229,7 +229,12 @@ function KeyFigures({ organization }: PartProps) {
                 value={content ? formatNumber(content.awaitingActivation) : "—"}
             />
             <StatCard icon={Network} label={t`Підрозділи`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
-            <StatCard icon={Newspaper} label={t`Новини`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
+            <StatCard
+                icon={FileText}
+                label={t`Документи`}
+                value={content ? formatNumber(content.documents) : "—"}
+                href={at("/documents")}
+            />
         </div>
     );
 }
@@ -250,7 +255,6 @@ function FactsCard({ organization }: PartProps) {
                     [t`Адреса`, `/o/${organization.code}`],
                     [t`Входили за останні 30 днів`, content ? formatNumber(content.activeLast30Days) : "—"],
                     [t`Гості з інших організацій`, formatNumber(organization.guestCount)],
-                    [t`Документи`, content ? formatNumber(content.documents) : "—"],
                     [t`Чати`, content ? formatNumber(content.chats) : "—"],
                     [t`Підписані файли`, content ? formatNumber(content.signedFiles) : "—"],
                     [t`Створено`, formatDateTime(organization.createdAt)],

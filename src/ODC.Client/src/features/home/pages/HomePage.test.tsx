@@ -1,6 +1,5 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Permissions } from "@/shared/session/session";
 import { makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -52,7 +51,6 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 authorName: "Прес-служба",
                 authorPhotoId: null,
                 updatedAt: null,
-                organization: null,
                 commentCount: 0,
                 reactionCount: 0,
                 viewCount: 0,
@@ -146,7 +144,7 @@ describe("HomePage", () => {
 
     it("shows only what the user may use", async () => {
         mockApi("get", "/api/v1/dashboard", makeSummary());
-        renderPage(<HomePage />, { path: "/", user: makeUser({ permissions: [Permissions.newsView] }) });
+        renderPage(<HomePage />, { path: "/", user: makeUser({ permissions: [] }) });
 
         expect(await screen.findByRole("link", { name: /Новий графік роботи/ })).toBeInTheDocument();
         expect(screen.queryByRole("region", { name: "Показники" })).not.toBeInTheDocument();

@@ -113,6 +113,13 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         var result = await _world.As(manager).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInputDto(_world.AHr.Id, _world.HelpDesk.Id, null, true))));
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
+
+        // Neither the news of the cabinet, which every organization reads.
+        var editors = _world.AddRole("editors", Permissions.News.Manage);
+        var editor = _world.AddPerson("editor@example.com", (_world.AHr, _world.AddRole("hr-editor", Permissions.Users.View, Permissions.Users.Manage, Permissions.News.Manage, Permissions.Documents.View, Permissions.Chats.Use), true));
+        var news = await _world.As(editor).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInputDto(_world.AHr.Id, editors.Id, null, true))));
+
+        Assert.Equal(ErrorType.Forbidden, news.Failure());
     }
 
     [Fact]

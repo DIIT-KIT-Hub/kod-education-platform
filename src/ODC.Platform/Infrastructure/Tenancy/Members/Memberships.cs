@@ -34,8 +34,7 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             .ToListAsync(cancellationToken));
 
     /// <summary>
-    /// The organizations a person takes part in as a guest (their participations: a document to sign, a chat, a comment
-    /// under a news of the whole cabinet).
+    /// The organizations a person takes part in as a guest (their participations: a document to sign, a chat).
     /// </summary>
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -177,9 +176,9 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     }
 
     /// <summary>
-    /// Records that people take part in an organization as guests let in by its members, or as readers of its news
-    /// (once; another request recording the same is no failure). An admission makes a reader a guest; a reader's record
-    /// never takes an admission away.
+    /// Records that people take part in an organization as guests let in by its members, or are only known there (a
+    /// platform administrator at work, a recipient of its notifications); once, and another request recording the same is
+    /// no failure. An admission makes a person known there a guest; the other record never takes an admission away.
     /// </summary>
     /// <param name="organizationId">The organization.</param>
     /// <param name="userIds">The people.</param>
@@ -198,8 +197,8 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
         for (var attempt = 1; ; attempt++)
         {
             var known = await master.Participations.Where(p => p.OrganizationId == organizationId && ids.Contains(p.UserId)).ToListAsync(cancellationToken);
-            var readers = admitted ? known.Where(static p => !p.Admitted).ToList() : [];
-            if (known.Count == ids.Count && readers.Count == 0)
+            var unadmitted = admitted ? known.Where(static p => !p.Admitted).ToList() : [];
+            if (known.Count == ids.Count && unadmitted.Count == 0)
             {
                 return;
             }
@@ -210,9 +209,9 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
                 master.Participations.Add(new Participation(id, organizationId, now, admitted));
             }
 
-            foreach (var reader in readers)
+            foreach (var participation in unadmitted)
             {
-                reader.Admit();
+                participation.Admit();
             }
 
             try
@@ -231,8 +230,8 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <summary>
     /// Brings the participations of an organization in line with what its database still holds of the people (at every
     /// start): a participation nothing is left of goes (a guest taken off every route and out of every chat, whose
-    /// notifications are gone), and an admission whose grounds are gone becomes a reader's record when the person still
-    /// reads or discusses its news. A person admitted again while this ran (another server serving requests) is
+    /// notifications are gone), and an admission whose grounds are gone is withdrawn while something of the person is still
+    /// kept there. A person admitted again while this ran (another server serving requests) is
     /// admitted again at once: the evidence of the removed people is read once more after the save.
     /// </summary>
     /// <param name="organizationId">The organization.</param>
@@ -271,9 +270,9 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
 
         var again = await evidence([.. removed.Concat(demoted).Select(static p => p.UserId)]);
         var admittedAgain = again.Where(static e => e.Value).Select(static e => e.Key).ToList();
-        var readersAgain = again.Where(e => !e.Value && removed.Any(p => p.UserId == e.Key)).Select(static e => e.Key).ToList();
+        var knownAgain = again.Where(e => !e.Value && removed.Any(p => p.UserId == e.Key)).Select(static e => e.Key).ToList();
         await ParticipateAsync(organizationId, admittedAgain, admitted: true, cancellationToken);
-        await ParticipateAsync(organizationId, readersAgain, admitted: false, cancellationToken);
+        await ParticipateAsync(organizationId, knownAgain, admitted: false, cancellationToken);
         return (removed.Count, demoted.Count);
     }
 

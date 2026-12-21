@@ -82,15 +82,6 @@ export function articleForEditQuery(id: string) {
 }
 
 /**
- * The organizations the user publishes news for.
- */
-export const newsOrganizationsQuery = queryOptions({
-    queryKey: ["news", "organizations"],
-    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/news/organizations", { signal })),
-    staleTime: 5 * 60_000,
-});
-
-/**
  * The reactions and one page of comment threads of an article.
  * @param articleId The article.
  * @param page The page of threads.
@@ -125,7 +116,6 @@ export interface ArticleForm {
     readonly isPinned: boolean;
     readonly publish: boolean;
     readonly removeCover: boolean;
-    readonly organizationId: string | null;
     readonly allowComments: boolean;
 }
 

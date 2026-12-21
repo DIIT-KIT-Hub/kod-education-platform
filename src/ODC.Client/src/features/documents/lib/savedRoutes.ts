@@ -116,12 +116,29 @@ export function findRoutes(routes: readonly SavedRouteDto[], term: string): read
         : routes;
 }
 
+/** How many routes stand in the form of a document itself; the others are in the dialog. */
+export const quickRoutes = 4;
+
+/**
+ * The routes that stand in the form of a document: the base ones of the organization and the person's own, two of each
+ * at least where there are that many, so neither hides the other.
+ * @param routes The routes.
+ * @returns The first routes of both kinds.
+ */
+export function quickOf(routes: readonly SavedRouteDto[]): { readonly base: SavedRouteDto[]; readonly own: SavedRouteDto[] } {
+    const base = routes.filter((route) => route.isShared);
+    const own = routes.filter((route) => !route.isShared);
+    const half = quickRoutes / 2;
+    const taken = base.slice(0, Math.max(half, quickRoutes - own.length));
+    return { base: taken, own: own.slice(0, quickRoutes - taken.length) };
+}
+
 /**
  * The route a name already belongs to where it would be saved: names are unique among one's own routes and among the
- * shared ones, whatever their case.
+ * base ones of the organization, whatever their case.
  * @param routes The routes.
  * @param name The typed name.
- * @param shared Whether the route is saved for the whole organization.
+ * @param shared Whether the route is saved as a base one of the organization.
  * @returns The route, or undefined.
  */
 export function routeNamed(routes: readonly SavedRouteDto[], name: string, shared: boolean): SavedRouteDto | undefined {

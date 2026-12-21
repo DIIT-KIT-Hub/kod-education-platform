@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { SignatureProfileDto } from "@/shared/api/schema";
 import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
-import { findRoutes, followsRoute, missingOf, routeNamed, shortName, signatureFor, signatureToSave, signersOf } from "./savedRoutes";
+import {
+    findRoutes,
+    followsRoute,
+    missingOf,
+    quickOf,
+    routeNamed,
+    shortName,
+    signatureFor,
+    signatureToSave,
+    signersOf,
+} from "./savedRoutes";
 
 const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT" };
 const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT" };
@@ -50,6 +60,20 @@ describe("saved routes", () => {
         expect(findRoutes([own, shared], "бондар").map((route) => route.id)).toEqual(["2"]);
         expect(routeNamed([own, shared], " НАКАЗИ ", true)?.id).toBe("2");
         expect(routeNamed([own], "Накази", true)).toBeUndefined();
+    });
+
+    it("shows both the base routes and the person's own in the form", () => {
+        const routes = (count: number, isShared: boolean) =>
+            Array.from({ length: count }, (_, index) => makeRoute({ id: `${isShared}-${index}`, isShared }));
+        const counts = (base: number, own: number) => {
+            const quick = quickOf([...routes(base, true), ...routes(own, false)]);
+            return [quick.base.length, quick.own.length];
+        };
+
+        expect(counts(5, 5)).toEqual([2, 2]);
+        expect(counts(1, 5)).toEqual([1, 3]);
+        expect(counts(5, 1)).toEqual([3, 1]);
+        expect(counts(0, 5)).toEqual([0, 4]);
     });
 
     it("shortens a name to the last name and an initial", () => {

@@ -25,9 +25,8 @@ Rules of this project:
   (`ControllerConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
   `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
-  (Communication: the demo news and the index of the news of the whole cabinet), `IOrganizationRemoval`
-  (Communication: deleting an organization removes its news index and images), `ICertificateTrust` (Documents: the
-  trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
+  (Communication: the demo news), `INewsImageAccess` (Communication: who sees the images of an article),
+  `ICertificateTrust` (Documents: the trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it).
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 16 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
@@ -35,7 +34,7 @@ Rules of this project:
   else opens `MasterDbContext`, which connects as that role (`MasterDatabase`), and migrates every organization
   (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), writes the addresses accounts kept before the cabinet's rule of addresses in its form (`StoredAddresses`, review R1-Z04), creates the platform's
   own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs
-  every `IModuleSeed` in the modules' order (`SeedDemoAsync`, then `StartAsync`), each step on its own: a failure is
+  every `IModuleSeed` in the modules' order (`SeedDemoAsync`, with the demo data only), each step on its own: a failure is
   logged and the next start tries again.
 - The migrations live in the host (`ModelRules.MigrationsAssembly = "ODC.Web"`): every place that builds context
   options passes `MigrationsAssembly(ModelRules.MigrationsAssembly)` (the contexts, `OrganizationDatabaseAdmin`).

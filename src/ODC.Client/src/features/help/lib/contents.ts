@@ -167,10 +167,10 @@ export const helpChapters: readonly HelpChapter[] = [
         title: msg({ message: "Новини", context: "help" }),
         icon: Newspaper,
         summary: msg({ message: "Новини та оголошення: читання, реакції й коментарі, створення, публікація.", context: "help" }),
-        permissions: ["news.view"],
+        permissions: [],
         topics: [
-            { id: "news-read", title: msg({ message: "Читання новин", context: "help" }), permissions: ["news.view"] },
-            { id: "news-discussion", title: msg({ message: "Реакції та коментарі", context: "help" }), permissions: ["news.view"] },
+            { id: "news-read", title: msg({ message: "Читання новин", context: "help" }), permissions: [] },
+            { id: "news-discussion", title: msg({ message: "Реакції та коментарі", context: "help" }), permissions: [] },
             { id: "news-list", title: msg({ message: "Керування новинами", context: "help" }), permissions: ["news.manage"] },
             {
                 id: "news-editor",
@@ -312,7 +312,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "admin-scope",
                 title: msg({ message: "Адміністрування в межах організацій", context: "help" }),
-                permissions: ["users.view", "structure.manage", "news.manage"],
+                permissions: ["users.view", "structure.manage"],
             },
             { id: "admin-users-list", title: msg({ message: "Список користувачів", context: "help" }), permissions: ["users.view"] },
             {

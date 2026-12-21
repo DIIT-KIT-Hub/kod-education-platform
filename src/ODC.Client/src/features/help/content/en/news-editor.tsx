@@ -22,14 +22,8 @@ export function Content() {
                     see “<Ref to="news-formatting">Text formatting, photos and galleries</Ref>”.
                 </li>
                 <li>
-                    In the “Publishing” card, choose the <Ui>Organization</Ui> the post belongs to (for a new post, the organization you are
-                    working in now is already chosen): the communications specialists of that organization will be able to edit it. The{" "}
-                    <Ui>Entire cabinet (all organizations)</Ui> option is available only to an administrator of all organizations. News of
-                    an organization is read only by its employees, news of the entire cabinet by the employees of every organization.
-                </li>
-                <li>
-                    Choose a <Ui>Category</Ui>. <Ui>Pin to top</Ui> — the post will always be first. <Ui>Allow comments</Ui> (on) — readers
-                    can comment; reactions are always available.
+                    In the “Publishing” card, choose a <Ui>Category</Ui>. <Ui>Pin to top</Ui> — the post will always be first.{" "}
+                    <Ui>Allow comments</Ui> (on) — readers can comment; reactions are always available.
                 </li>
                 <li>
                     Optionally add a cover image: <Ui>Choose an image</Ui> — JPEG, PNG, WebP, AVIF or GIF up to 15 MB, preferably with a
@@ -37,8 +31,9 @@ export function Content() {
                     <Ui>Remove cover image</Ui>.
                 </li>
                 <li>
-                    Click <Ui>Publish</Ui> to show the post to its readers or <Ui>Save draft</Ui> to come back to it later. A published post
-                    has <Ui>Save changes</Ui> and <Ui>Unpublish</Ui> instead, and <Ui>View</Ui> opens it the way readers see it.
+                    Click <Ui>Publish</Ui> to show the post to every user of the cabinet in every organization, or <Ui>Save draft</Ui> to
+                    come back to it later. A published post has <Ui>Save changes</Ui> and <Ui>Unpublish</Ui> instead, and <Ui>View</Ui>{" "}
+                    opens it the way readers see it.
                 </li>
             </Steps>
             <Figure

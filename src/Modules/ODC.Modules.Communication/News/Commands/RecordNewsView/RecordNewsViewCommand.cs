@@ -1,4 +1,3 @@
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
@@ -9,5 +8,5 @@ namespace ODC.Modules.Communication.News.Commands.RecordNewsView;
 /// The current user opened a published article.
 /// </summary>
 /// <param name="Id">The article.</param>
-[RequirePermission(Permissions.News.View)]
+[NoPermission("The news are the cabinet's own: every signed-in person reads the published ones.")]
 public sealed record RecordNewsViewCommand(Guid Id) : ICommand<Result<NewsViewCountDto>>;

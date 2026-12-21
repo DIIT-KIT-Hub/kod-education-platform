@@ -32,7 +32,8 @@ import { StatCard } from "@/shared/ui/StatCard";
 import styles from "./HomePage.module.css";
 
 /**
- * The home page: greeting, key figures, documents awaiting the user's signature and the latest news.
+ * The home page: greeting, key figures, documents awaiting the user's signature and the latest news
+ * of the cabinet (everyone reads them; a person without documents sees them alone, over the whole width).
  * @returns The page.
  */
 export function HomePage() {
@@ -42,7 +43,6 @@ export function HomePage() {
     const nameOf = useOrganizationNames();
     const summary = useQuery(dashboardQuery);
     const canDocuments = hasPermission(user, Permissions.documentsView);
-    const canNews = hasPermission(user, Permissions.newsView);
     const canSign = hasPermission(user, Permissions.signingUse);
     const parts = user.fullName.split(" ").filter(Boolean);
     const firstName = parts.length > 1 ? parts[1] : user.fullName;
@@ -133,7 +133,7 @@ export function HomePage() {
                         </section>
                     )}
 
-                    <div className={layout.split}>
+                    <div className={canDocuments ? layout.split : undefined}>
                         {canDocuments && (
                             <Card
                                 title={t`Очікують мого підпису`}
@@ -174,32 +174,30 @@ export function HomePage() {
                             </Card>
                         )}
 
-                        {canNews && (
-                            <Card
-                                title={t`Останні новини`}
-                                actions={
-                                    <ButtonLink to="/news" variant="ghost" size="sm" iconEnd={ArrowRight}>
-                                        {t`Усі`}
-                                    </ButtonLink>
-                                }
-                            >
-                                {summary.data.latestNews.length === 0 ? (
-                                    <EmptyState icon={Newspaper} title={t`Новин поки немає`} />
-                                ) : (
-                                    <List>
-                                        {summary.data.latestNews.map((article) => (
-                                            <ListItem
-                                                key={article.id}
-                                                {...linkTo(article.organizationCode, organization?.code, `/news/${article.slug}`)}
-                                                title={article.title}
-                                                meta={`${t(newsCategoryNames[article.category])} · ${formatDate(article.publishedAt)}`}
-                                                end={article.isPinned ? <Icon icon={Pin} size="sm" /> : undefined}
-                                            />
-                                        ))}
-                                    </List>
-                                )}
-                            </Card>
-                        )}
+                        <Card
+                            title={t`Останні новини`}
+                            actions={
+                                <ButtonLink to="/news" variant="ghost" size="sm" iconEnd={ArrowRight}>
+                                    {t`Усі`}
+                                </ButtonLink>
+                            }
+                        >
+                            {summary.data.latestNews.length === 0 ? (
+                                <EmptyState icon={Newspaper} title={t`Новин поки немає`} />
+                            ) : (
+                                <List>
+                                    {summary.data.latestNews.map((article) => (
+                                        <ListItem
+                                            key={article.id}
+                                            to={`/news/${article.slug}`}
+                                            title={article.title}
+                                            meta={`${t(newsCategoryNames[article.category])} · ${formatDate(article.publishedAt)}`}
+                                            end={article.isPinned ? <Icon icon={Pin} size="sm" /> : undefined}
+                                        />
+                                    ))}
+                                </List>
+                            )}
+                        </Card>
                     </div>
                 </>
             )}

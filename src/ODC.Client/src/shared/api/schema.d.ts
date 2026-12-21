@@ -3205,7 +3205,7 @@ export interface paths {
                 query?: {
                     /** @description Gets the category filter. */
                     Category?: components["schemas"]["NewsCategory"];
-                    /** @description Gets a value indicating whether drafts are included (news managers: the articles they manage). */
+                    /** @description Gets a value indicating whether drafts are included (for `news.manage` only). */
                     IncludeDrafts?: boolean;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
@@ -3260,41 +3260,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NewsOrganizationsResponseDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6296,7 +6261,7 @@ export interface components {
         };
         /**
          * @description Data of the home page. The documents and their counts come from every organization the user works in or takes part
-         *     in; the news from the organization of the request.
+         *     in; the news are the cabinet's own, the same for everyone.
          */
         DashboardSummaryDto: {
             /**
@@ -6733,7 +6698,6 @@ export interface components {
              * @description The last change.
              */
             updatedAt: null | string;
-            organization: null | components["schemas"]["UnitRefDto"];
             /** @description Whether readers may comment. */
             allowComments: boolean;
             /**
@@ -6871,7 +6835,6 @@ export interface components {
              * @description The last modification moment.
              */
             updatedAt: null | string;
-            organization: null | components["schemas"]["UnitRefDto"];
             /**
              * Format: int32
              * @description The number of comments (deleted ones excluded).
@@ -6887,20 +6850,8 @@ export interface components {
              * @description The number of readers who opened the article.
              */
             viewCount: number;
-            /**
-             * @description The organization whose database holds a news of the whole cabinet written elsewhere
-             *                 (the article opens at `/o/{code}/news/{slug}`), or `null` for an article of this organization.
-             */
-            organizationCode?: null | string;
             /** @description Gets the URL of a small cover for cards (the thumbnail of the cover image). */
             coverThumbnailUrl?: null | string;
-        };
-        /** @description Where the user may publish news. */
-        NewsOrganizationsResponseDto: {
-            /** @description The organizations whose news the user manages. */
-            organizations: components["schemas"]["UnitOptionDto"][];
-            /** @description Whether the user may also publish for the whole cabinet (no organization). */
-            cabinetWide: boolean;
         };
         /** @description Body of `POST /api/v1/news` and `PUT /api/v1/news/{id}`. */
         NewsRequestDto: {
@@ -6917,11 +6868,6 @@ export interface components {
             publish: boolean;
             /** @description Whether to remove the cover image. */
             removeCover: boolean;
-            /**
-             * Format: uuid
-             * @description The organization of the article; omitted for news of the whole cabinet.
-             */
-            organizationId: null | string;
             /**
              * @description Whether readers may comment (default: yes).
              * @default true
@@ -7017,11 +6963,6 @@ export interface components {
             documentsByStatus: {
                 [key: string]: number;
             };
-            /**
-             * Format: int32
-             * @description Its news.
-             */
-            news: number;
             /**
              * Format: int32
              * @description Its chats.
@@ -8002,7 +7943,7 @@ export interface components {
         SavedRouteRequestDto: {
             /** @description The name. */
             name: string;
-            /** @description Whether every author of the organization uses it (needs `documents.manage`). */
+            /** @description Whether it is a base route of the organization, offered to every author (needs `documents.routes`). */
             isShared: boolean;
             signingMode: null | components["schemas"]["SigningMode"];
             signatureFormat: null | components["schemas"]["SignatureFormat"];
@@ -9198,7 +9139,6 @@ export type NewsCategory = components['schemas']['NewsCategory'];
 export type NewsCommentDto = components['schemas']['NewsCommentDto'];
 export type NewsDiscussionDto = components['schemas']['NewsDiscussionDto'];
 export type NewsListItemDto = components['schemas']['NewsListItemDto'];
-export type NewsOrganizationsResponseDto = components['schemas']['NewsOrganizationsResponseDto'];
 export type NewsRequestDto = components['schemas']['NewsRequestDto'];
 export type NewsViewCountDto = components['schemas']['NewsViewCountDto'];
 export type NotificationDto = components['schemas']['NotificationDto'];

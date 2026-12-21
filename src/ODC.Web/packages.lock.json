@@ -477,7 +477,6 @@
           "ODC.Modules.Communication.Contracts": "[1.0.0, )",
           "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
           "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
-          "ODC.Modules.People.Contracts": "[1.0.0, )",
           "ODC.Platform": "[1.0.0, )"
         }
       },

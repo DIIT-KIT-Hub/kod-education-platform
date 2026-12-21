@@ -9,7 +9,7 @@ namespace ODC.Modules.Communication.News.Persistence;
 /// </summary>
 internal static class NewsData
 {
-    extension(OrganizationDbContext db)
+    extension(MasterDbContext db)
     {
         /// <summary>
         /// Gets the news articles.
@@ -30,13 +30,5 @@ internal static class NewsData
         /// Gets who read which article.
         /// </summary>
         public DbSet<NewsView> NewsViews => db.Set<NewsView>();
-    }
-
-    extension(MasterDbContext db)
-    {
-        /// <summary>
-        /// Gets the index of the news of the whole cabinet.
-        /// </summary>
-        public DbSet<GeneralArticle> GeneralArticles => db.Set<GeneralArticle>();
     }
 }

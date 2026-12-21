@@ -1,5 +1,4 @@
 using ODC.Modules.Communication.Contracts.Dtos;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -10,7 +9,7 @@ namespace ODC.Modules.Communication.Contracts.Queries;
 /// <summary>
 /// Paging and filter parameters of the news list.
 /// </summary>
-[RequirePermission(Permissions.News.View)]
+[NoPermission("The news are the cabinet's own: every signed-in person reads them; the handler shows drafts only to news.manage.")]
 public sealed record ListNewsQuery : PageRequest, IQuery<Result<PagedResult<NewsListItemDto>>>
 {
     /// <summary>
@@ -19,7 +18,7 @@ public sealed record ListNewsQuery : PageRequest, IQuery<Result<PagedResult<News
     public NewsCategory? Category { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether drafts are included (news managers: the articles they manage).
+    /// Gets a value indicating whether drafts are included (for <c>news.manage</c> only).
     /// </summary>
     public bool? IncludeDrafts { get; init; }
 }

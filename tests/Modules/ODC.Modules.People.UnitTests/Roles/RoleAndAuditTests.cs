@@ -164,13 +164,13 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var help = _world.HelpDesk;
 
         // Changing the name or adding permissions keeps everyone signed in.
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.Chats.Use], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
 
         // Taking an organization's permission away is applied at the next request; a platform-wide one ends the sessions.
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Chats.Use], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Chats.Use], IsLeadership: false)))).IsSuccess);
         Assert.Equal([$"InvalidateSessions {_world.HelpDeskB.Email}"], identity.Calls);
     }
 
@@ -204,7 +204,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(_world.Administrator.Id, Save("system-admin", "Адміністратор", Permissions.News.View)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(_world.Administrator.Id, Save("system-admin", "Адміністратор", Permissions.Chats.Use)))).IsSuccess);
 
         var role = (await admin.SendAsync(new GetRoleQuery(_world.Administrator.Id))).Ok();
         Assert.True(role.IsAdministrator);

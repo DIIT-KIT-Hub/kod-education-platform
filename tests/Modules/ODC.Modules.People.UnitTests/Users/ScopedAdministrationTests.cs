@@ -1,12 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Modules.Communication.Contracts.Dtos;
-using ODC.Modules.Communication.Contracts.Queries;
-using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
-using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
-using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
-using ODC.Modules.Communication.News.Dtos;
-using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
@@ -37,7 +30,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.UnitTests.Users;
 
 /// <summary>
-/// Administration scoped to the organizations of the administrator's positions (editing, export, import, news) on PostgreSQL:
+/// Administration scoped to the organizations of the administrator's positions (editing, export, import) on PostgreSQL:
 /// the unique indexes, transactions and translated queries of the real provider.
 /// </summary>
 public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>, IDisposable
@@ -554,7 +547,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         // handles requests in another organization.
         _world.WorksElsewhere(_world.EmployeeA, _world.B.Id);
         _world.SheetRows = [Row(2, _world.EmployeeA.Email!, "S-DEV")];
-        string[] powers = [Permissions.Administration.AllOrganizations, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Documents.View, Permissions.News.View, Permissions.Chats.Use];
+        string[] powers = [Permissions.Administration.AllOrganizations, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Documents.View, Permissions.Chats.Use];
 
         var plain = (await _world.As(_world.Admin, powers).SendAsync(new ImportUsersCommand(File(), true))).Ok();
         var wider = (await _world.As(_world.Admin, powers, services => services.AddSingleton<IAccountPermissions>(p => new HoldingElsewhere(p.GetRequiredService<IPermissionResolver>(), _world.EmployeeA.Id, Permissions.Tickets.Manage, Unavailable: false))).SendAsync(new ImportUsersCommand(File(), true))).Ok();
@@ -620,32 +613,6 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
-    public async Task News_managers_publish_only_for_their_organizations()
-    {
-        var foreign = _world.News("Новина B", _world.B);
-        var cabinet = _world.News("Новина кабінету", null);
-        var own = _world.News("Новина A", _world.A);
-        var news = _world.As(_world.StewardA);
-
-        var created = await news.SendAsync(new CreateNewsArticleCommand(Article(_world.S.Id)));
-        var forCabinet = await news.SendAsync(new CreateNewsArticleCommand(Article(null)));
-        var forB = await news.SendAsync(new CreateNewsArticleCommand(Article(_world.B.Id)));
-        var editForeign = await news.SendAsync(new UpdateNewsArticleCommand(foreign.Id, Article(_world.A.Id)));
-        var deleteCabinet = await news.SendAsync(new DeleteNewsArticleCommand(cabinet.Id));
-        var managed = await news.SendAsync(new ListNewsQuery { IncludeDrafts = true, PageSize = 100 });
-        var read = await news.SendAsync(new GetNewsArticleBySlugQuery(foreign.Slug));
-
-        Assert.True(created.IsSuccess);
-        Assert.Equal(ErrorType.Forbidden, forCabinet.Failure());
-        Assert.Equal(ErrorType.Forbidden, forB.Failure());
-        Assert.Equal(ErrorType.Forbidden, editForeign.Failure());
-        Assert.Equal(ErrorType.Forbidden, deleteCabinet.Failure());
-        Assert.Equal([own.Id, created.Ok()], managed.Ok().Items.Select(static a => a.Id).Order());
-        Assert.False(read.Ok().CanManage);
-        Assert.Equal(_world.B.Id, read.Ok().Organization?.Id);
-    }
-
-    [Fact]
     public void Only_the_system_administrator_role_administers_every_organization()
     {
         Assert.All(
@@ -680,14 +647,6 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     /// <returns>The command.</returns>
     private static UnitFormDto Unit(string code, Guid typeId, Guid? parentId)
         => new(code, $"Підрозділ {code}", null, typeId, parentId, 0, IsActive: true);
-
-    /// <summary>
-    /// Builds a news command.
-    /// </summary>
-    /// <param name="organizationId">The organization.</param>
-    /// <returns>The command.</returns>
-    private static SaveNewsCommand Article(Guid? organizationId)
-        => new("Заголовок", "Анонс", "Текст", NewsCategory.News, IsPinned: false, Publish: false, null, RemoveCover: false, organizationId);
 
     /// <summary>
     /// Builds an import file; its content is supplied by the fake spreadsheet.

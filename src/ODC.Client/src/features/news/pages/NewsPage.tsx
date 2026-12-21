@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, MessageCircle, Newspaper, Pin, Plus, Settings, SmilePlus } from "lucide-react";
+import { Link } from "react-router";
 import type { NewsCategory, NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDate } from "@/shared/i18n/format";
@@ -17,7 +18,6 @@ import { Pagination } from "@/shared/ui/Pagination";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonCards } from "@/shared/ui/Skeleton";
-import { OrganizationLink } from "@/shared/ui/OrganizationLink";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { newsListQuery } from "@/features/news/api/newsApi";
 import styles from "./news.module.css";
@@ -26,7 +26,7 @@ import styles from "./news.module.css";
 const categories = Object.keys(newsCategoryNames) as NewsCategory[];
 
 /**
- * The news of the organization: categories, search and pages of cards.
+ * The news of the cabinet, the same in every organization: categories, search and pages of cards.
  * @returns The page.
  */
 export function NewsPage() {
@@ -46,7 +46,7 @@ export function NewsPage() {
         <>
             <PageHeader
                 title={t`Новини`}
-                subtitle={t`Новини, оголошення та події організації.`}
+                subtitle={t`Оголошення кабінету: нові можливості, оновлення й планові роботи.`}
                 actions={
                     canManage && (
                         <>
@@ -105,7 +105,11 @@ export function NewsPage() {
                                 </ButtonLink>
                             </EmptyState>
                         ) : (
-                            <EmptyState icon={Newspaper} title={t`Новин ще немає`} text={t`Тут з'являться новини, оголошення та події.`} />
+                            <EmptyState
+                                icon={Newspaper}
+                                title={t`Новин ще немає`}
+                                text={t`Тут з'являться оголошення про нові можливості, оновлення й планові роботи.`}
+                            />
                         )}
                     </Card>
                 ) : (
@@ -135,7 +139,7 @@ export function NewsPage() {
 function NewsCard({ article }: { readonly article: NewsListItemDto }) {
     const { t } = useLingui();
     return (
-        <OrganizationLink className={styles.card} organizationCode={article.organizationCode} to={`/news/${article.slug}`}>
+        <Link className={styles.card} to={`/news/${article.slug}`}>
             <div className={styles.media}>
                 {article.coverImageUrl ? (
                     <img
@@ -162,11 +166,7 @@ function NewsCard({ article }: { readonly article: NewsListItemDto }) {
                 </div>
                 <span className={styles.cardTitle}>{article.title}</span>
                 <span className={styles.summary}>{article.summary}</span>
-                <span className={[layout.textSm, layout.muted].join(" ")}>
-                    {formatDate(article.publishedAt)}
-                    {" · "}
-                    {article.organization?.name ?? t`Увесь кабінет`}
-                </span>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{formatDate(article.publishedAt)}</span>
                 <span className={styles.footer}>
                     <PersonName name={article.authorName} photoId={article.authorPhotoId} />
                     <span className={styles.stats}>
@@ -185,6 +185,6 @@ function NewsCard({ article }: { readonly article: NewsListItemDto }) {
                     </span>
                 </span>
             </div>
-        </OrganizationLink>
+        </Link>
     );
 }

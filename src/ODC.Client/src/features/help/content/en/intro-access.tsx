@@ -20,8 +20,8 @@ export function Content() {
                     An administrator can also <strong>grant</strong> or <strong>deny</strong> a specific permission to a specific person.
                 </li>
                 <li>
-                    Administrative permissions (users, structure, news) apply only within the organizations of the positions whose roles
-                    grant them (see “<Ref to="admin-scope">Administration within organizations</Ref>”).
+                    Permissions to manage users and structure apply only within the organizations of the positions whose roles grant them
+                    (see “<Ref to="admin-scope">Administration within organizations</Ref>”).
                 </li>
                 <li>
                     You can see your positions, roles and permissions in <Ui>Profile</Ui> (see “<Ref to="profile-overview">My profile</Ref>

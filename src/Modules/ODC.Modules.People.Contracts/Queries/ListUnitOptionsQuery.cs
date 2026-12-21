@@ -9,5 +9,5 @@ namespace ODC.Modules.People.Contracts.Queries;
 /// The request.
 /// </summary>
 /// <param name="Permission">The administrative permission, e.g. <c>users.manage</c>.</param>
-[RequirePermission(Permissions.Structure.Manage, Permissions.Users.View, Permissions.Users.Manage, Permissions.News.Manage)]
+[RequirePermission(Permissions.Structure.Manage, Permissions.Users.View, Permissions.Users.Manage)]
 public sealed record ListUnitOptionsQuery(string Permission) : IQuery<IReadOnlyList<UnitOptionDto>>;
