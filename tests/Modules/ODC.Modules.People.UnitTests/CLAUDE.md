@@ -32,7 +32,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   platform's and an organization's trails read whole from the trail of each entry — the SQL on a `SqlRecorder`: the
   candidates only identifiers and moments, the whole rows only by the page's identifiers —, a trail counted only when it
   goes on past the page and the client holds no total of the filters, a total never below the entries read and exact on
-  a last page: review R5-12);
+  a last page: review R5-12; a read of the log audited in the platform's trail and a read of one organization's trail in
+  that trail too, never naming the searched text, and only in the platform's while the organization is suspended);
 - organization boundaries of shared accounts, the unit tree, the unit list and moves (`UnitAdministrationTests`) and
   unit types, spreadsheets (`UserSpreadsheetTests`: the РНОКПП column under its usual names too);
 - workbooks checked before they are opened (`UserSpreadsheetTests`: an archive that unpacks to far more than it weighs,

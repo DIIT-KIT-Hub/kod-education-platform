@@ -104,6 +104,29 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task An_organizations_auditor_sees_in_its_trail_who_read_it()
+    {
+        var auditor = _world.AddPerson("auditor@example.com", (_world.AHr, _world.AddRole("auditor", Permissions.Audit.View), true));
+        var services = _world.As(auditor);
+
+        (await services.SendAsync(new ListAuditEntriesQuery())).Ok();
+        (await services.SendAsync(new ListAuditEntriesQuery { Search = "Шевченко" })).Ok();
+
+        // The reads stay out of the rest of the trail, in its own category, and never name the searched text.
+        Assert.Empty((await services.SendAsync(new ListAuditEntriesQuery())).Ok().Items);
+        var reads = (await services.SendAsync(new ListAuditEntriesQuery { Action = AuditActions.AuditViewed })).Ok();
+        Assert.Equal(3, reads.TotalCount);
+        Assert.All(reads.Items, e =>
+        {
+            Assert.Equal(auditor.Id, e.UserId);
+            Assert.Equal(_world.A.Code, e.OrganizationCode, ignoreCase: true);
+            Assert.StartsWith($"Журнал: {_world.A.Code};", e.Details, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.DoesNotContain(reads.Items, static e => e.Details!.Contains("Шевченко", StringComparison.Ordinal));
+        Assert.Single(reads.Items, static e => e.Details!.Contains("пошук: так", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_platform_wide_permission_is_handed_out_only_by_a_holder_of_roles_manage()
     {
         // This administrator of users also handles the support requests, yet may not make others handle them.

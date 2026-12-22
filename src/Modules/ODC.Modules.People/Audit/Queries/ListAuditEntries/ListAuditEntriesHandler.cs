@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Audit.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -24,7 +25,8 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 /// trail and the platform's own: <c>audit.view</c> is an organization's permission, so anyone else reads the trail of
 /// the organization of the request (where they hold it) with the platform's entries about it. A search of 32 hexadecimal
 /// digits also finds the entries of that trace (the <c>traceId</c> a person reports from an error). Every read is itself
-/// audited in the platform's trail (<see cref="AuditActions.AuditViewed"/>, PCI DSS 10.2.1.3).
+/// audited (<see cref="AuditActions.AuditViewed"/>, PCI DSS 10.2.1.3): in the platform's trail, and a read of one
+/// organization's trail in that organization's trail too, so the organization sees who reads its trail.
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="across">Reads every organization.</param>
@@ -32,7 +34,8 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 /// <param name="organization">The organization of the request.</param>
 /// <param name="people">Describes the people of the page.</param>
 /// <param name="audit">Records the read.</param>
-internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, OrganizationContext organization, AuditPeople people, IAuditLogger audit)
+/// <param name="timeProvider">The clock of the organization's entry of the read.</param>
+internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, OrganizationContext organization, AuditPeople people, IAuditLogger audit, TimeProvider timeProvider)
     : IRequestHandler<ListAuditEntriesQuery, Result<PagedResult<AuditEntryDto>>>
 {
     /// <summary>
@@ -141,7 +144,7 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         var described = await people.DescribeAsync(named, cancellationToken);
         AuditPersonDto? Person(Guid? user, Organization? source) => user is { } id ? described.GetValueOrDefault((id, source?.Id)) : null;
 
-        await audit.WriteAsync(AuditActions.AuditViewed, currentUser.Id, currentUser.DisplayName, DescribeRead(request, trail), cancellationToken);
+        await RecordReadAsync(request, trail, chosen, cancellationToken);
 
         return new PagedResult<AuditEntryDto>(
             page.ConvertAll(p => new AuditEntryDto(
@@ -343,5 +346,46 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         }
 
         return whole;
+    }
+
+    /// <summary>
+    /// Audits a read of the log (PCI DSS 10.2.1.3). A read of one organization's trail goes into that organization's trail
+    /// first, written in its database at once (a query saves nothing else, and its chain links the entry like any other),
+    /// so the organization's own auditors see who read it — its administrators and a platform administrator alike. Every
+    /// read then goes into the platform's trail, which keeps the reads of the whole cabinet in one place. The platform's
+    /// entry names the trail in its details and is no copy (its details never begin with the organization's code in
+    /// brackets), so the organization's view, which shows the platform's entries about it, never shows the read twice. An
+    /// organization whose database cannot be read now (suspended, being deleted) has only the platform's entry.
+    /// </summary>
+    /// <param name="request">The filters.</param>
+    /// <param name="trail">The trail read (null: every trail).</param>
+    /// <param name="chosen">The organization whose trail was read, if one was.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task RecordReadAsync(ListAuditEntriesQuery request, string? trail, Organization? chosen, CancellationToken cancellationToken)
+    {
+        var details = DescribeRead(request, trail);
+        if (chosen is { IsActive: true })
+        {
+            var entry = new AuditEntry(
+                timeProvider.GetUtcNow(),
+                AuditActions.AuditViewed,
+                currentUser.Id,
+                currentUser.DisplayName,
+                null,
+                currentUser.Id?.ToString(),
+                details,
+                currentUser.IpAddress,
+                OdcTelemetry.CurrentTraceId(),
+                currentUser.UserAgent);
+            await across.RunInAsync(chosen, async services =>
+            {
+                var trailOfIt = services.GetRequiredService<OrganizationDbContext>();
+                trailOfIt.AuditEntries.Add(entry);
+                await trailOfIt.SaveChangesAsync(cancellationToken);
+            });
+        }
+
+        await audit.WriteAsync(AuditActions.AuditViewed, currentUser.Id, currentUser.DisplayName, details, cancellationToken);
     }
 }

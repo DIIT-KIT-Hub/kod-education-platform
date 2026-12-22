@@ -1676,7 +1676,8 @@ by it and a button under the address shows every entry of that request) and in e
 запиту для підтримки»). The request line is a canonical line (`UseRequestLogging`): the command or query that handled it,
 its error code, the number and time of its database commands (`RequestStatistics`, an `AsyncLocal` fed by
 `LoggingDecorator`, `DatabaseCommandCounter` — an interceptor of both contexts — and the problem answers), the route,
-the organization and the user agent. Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: the filters,
+the organization and the user agent. Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in the platform's trail, and a read of one
+organization's trail in that trail too, so its auditors see who read it — `ListAuditEntriesHandler.RecordReadAsync`; the filters,
 never the searched text; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
 `ODC.Platform/Infrastructure/Telemetry`): the activity source and meter `ODC` (`OdcTelemetry`, `OdcMetrics`: `odc.request.duration`,
 `odc.outbox.deliveries`, `odc.email.sent`/`dead`, `odc.audit.entries`, `odc.log.failures`; bounded tags only, never a

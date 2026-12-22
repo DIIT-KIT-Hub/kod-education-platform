@@ -310,6 +310,36 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_read_of_one_organizations_trail_is_audited_in_it_too_unless_its_database_is_not_read()
+    {
+        var audit = new RecordingAudit();
+        var administrator = _world.As(_world.Admin, audit.Register);
+
+        // Every trail and the platform's own: only the platform's trail records the reads.
+        (await administrator.SendAsync(new ListAuditEntriesQuery())).Ok();
+        (await administrator.SendAsync(new ListAuditEntriesQuery { Trail = ListAuditEntriesHandler.PlatformTrail })).Ok();
+        Assert.Empty(ReadsInOrganizations());
+
+        // One organization's trail: that trail records the read too, naming the reader, the trail and no searched text.
+        (await administrator.SendAsync(new ListAuditEntriesQuery { Trail = _world.A.Code, Search = "Коваленко" })).Ok();
+        var read = Assert.Single(ReadsInOrganizations());
+        Assert.Equal((_world.Admin.Id, _world.Admin.Id.ToString()), (read.UserId, read.EntityId));
+        Assert.StartsWith($"Журнал: {_world.A.Code};", read.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("Коваленко", read.Details, StringComparison.Ordinal);
+
+        // A suspended organization's database is not read: the platform's trail alone records the read of its entries.
+        _world.Master.Organizations.Single(o => o.Id == _world.B.Id).Suspend();
+        _world.Master.SaveChanges();
+        (await administrator.SendAsync(new ListAuditEntriesQuery { Trail = _world.B.Code })).Ok();
+        Assert.Single(ReadsInOrganizations());
+
+        // The platform's trail has every read.
+        Assert.Equal(Enumerable.Repeat(AuditActions.AuditViewed, 4), audit.Actions());
+
+        List<AuditEntry> ReadsInOrganizations() => [.. _world.Db.AuditEntries.AsNoTracking().Where(static e => e.Action == AuditActions.AuditViewed)];
+    }
+
+    [Fact]
     public async Task Entries_of_the_same_moment_show_once_each_across_pages_and_a_far_page_is_refused()
     {
         var moment = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
