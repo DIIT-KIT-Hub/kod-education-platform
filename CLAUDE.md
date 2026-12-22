@@ -1687,8 +1687,9 @@ HttpClient and Npgsql under them; a root client span (background polling, the lo
 (`ScopedSampler`); a statement with a password loses its text (`SecretStatementRedactor`); incoming `traceparent` is
 ignored unless `Telemetry:TrustIncomingTraceContext` and nothing propagates out (`ClosedPropagator`). The traces exist
 without a collector; `OTEL_EXPORTER_OTLP_ENDPOINT` sends traces, metrics and (Serilog's OTLP sink) logs. A sink that
-fails reports through `SelfLog` (`LogSinkHealth`: the error stream, `odc.log.failures`, `/health/ready` degraded for
-15 minutes). New spans: `OdcTelemetry.Source.StartActivity`, attributes by the semantic conventions or `odc.*`.
+fails reports through `SelfLog` (`LogSinkReports`, `LogSinkHealth`: the error stream, `odc.log.failures`, `/health/ready`
+degraded for 15 minutes); only the PostgreSQL sink's account of its retention ("Deleted N log entries older than …", in
+the very form the package writes it) is no failure — it came after every batch and kept the readiness degraded for good. New spans: `OdcTelemetry.Source.StartActivity`, attributes by the semantic conventions or `odc.*`.
 
 ## Gotchas learned the hard way
 

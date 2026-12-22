@@ -53,12 +53,13 @@ internal static partial class LoggingExtensions
             var telemetry = builder.Configuration.GetSection(TelemetryOptions.SectionName).Get<TelemetryOptions>() ?? new TelemetryOptions();
             var collector = OtlpSettings.Read(builder.Configuration);
             var environment = builder.Environment.EnvironmentName;
+            builder.Services.AddSingleton(LogSinkReports.Shared);
             builder.Services.AddHealthChecks().AddCheck<LogSinkHealth>("log", tags: [DatabaseHealthCheck.ReadyTag]);
 
             builder.Services.AddSerilog((services, logger) =>
             {
                 // A sink that cannot write says so on the error stream, in a metric and in the readiness.
-                LogSinkHealth.Listen(services.GetService<OdcMetrics>());
+                LogSinkReports.Shared.Listen(services.GetService<OdcMetrics>());
 
                 logger
                     .ReadFrom.Configuration(builder.Configuration)

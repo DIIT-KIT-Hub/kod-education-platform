@@ -37,4 +37,7 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   none — reviews R1-Y04, R1-Z02, R2-Z02 —, added, changed and removed entities before and after, masked secrets and
   content, complex properties under their path, brief records, the shape of a type read once, a later save naming its
   own entity, the saves of both databases on one entry);
-- how exceptions of the API become problem details (`ApiExceptionHandlerTests`).
+- how exceptions of the API become problem details (`ApiExceptionHandlerTests`);
+- the health of the log's sinks (`LogSinkHealthTests`: the PostgreSQL sink's account of its retention, in any culture,
+  keeps the readiness healthy and counts nothing; a failure degrades it for 15 minutes, counts in `odc.log.failures` and
+  goes to the error stream; anything but that very account — another sentence, several lines — is a failure).
