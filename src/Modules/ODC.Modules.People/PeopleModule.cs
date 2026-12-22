@@ -22,6 +22,7 @@ public sealed class PeopleModule : IModule
         services.AddScoped<AuditPeople>();
         services.AddScoped<UserDirectory>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
+        services.AddSingleton<SpreadsheetLane>();
 
         // The import and its trial run: per person (else per client), so the accounts are not walked file by file.
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>

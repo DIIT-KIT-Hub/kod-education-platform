@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Services;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -45,6 +47,34 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         Assert.Equal("Підтримуються файли .xlsx та .csv.", text.Error?.Message);
         Assert.Equal("Файл не містить жодного рядка з даними.", empty.Error?.Message);
         Assert.Equal("Файл пошкоджено.", damaged.Error?.Message);
+    }
+
+    [Fact]
+    public async Task An_import_that_gets_no_turn_to_be_read_is_put_off()
+    {
+        // A lane whose only place is taken for good.
+        using var lane = new SpreadsheetLane(1, TimeSpan.Zero);
+        using var release = new ManualResetEventSlim();
+        using var taken = new ManualResetEventSlim();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var holding = Task.Run(
+            () => lane.RunAsync(
+                () =>
+                {
+                    taken.Set();
+                    release.Wait(cancellationToken);
+                    return "held";
+                },
+                cancellationToken),
+            cancellationToken);
+        taken.Wait(cancellationToken);
+        _world.SheetRows = [Row(2, "new@example.com", "A-HR")];
+
+        var result = await _world.As(_world.HrA, services => services.AddSingleton(lane)).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: true));
+        release.Set();
+        await holding;
+
+        Assert.Equal(("import_busy", ErrorType.Unavailable), (result.Error?.Code, result.Error?.Type));
     }
 
     [Fact]

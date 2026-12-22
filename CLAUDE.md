@@ -1048,9 +1048,13 @@ when it was never activated, else the notice of the reset with its button; its w
   removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
-  (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before ClosedXML opens it
-  (`WorkbookGuard`: parts, unpacked size, compression ratio, at most 10 001 × 100 cells); CSV export neutralizes formulas
-  except plain phone numbers; Markdown renders without raw HTML or generic attributes and through the sanitizer.
+  (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before anything opens it
+  (`WorkbookGuard`: parts, unpacked size, compression ratio) and read as a stream by `WorkbookReader`, never by ClosedXML,
+  which evaluates formulas and walks the whole range of a link or an array formula (audit WEB-01): a cell with a formula is
+  refused by its address, at most 10 001 × 100 cells, a deadline, and `SpreadsheetLane` reads a few files of the server at
+  once (503 `import_busy` after 10 s). CSV export quotes every field and neutralizes formulas after any separator
+  except plain phone numbers (WEB-05); Markdown renders without raw HTML or generic attributes and through the sanitizer,
+  which tells a link of the cabinet from another site's by the address resolved as a browser does it (`//host`, `/\host`: WEB-06).
   `MapApiControllers` holds every bound request to the annotations of its contract (`RequestContracts`, 400
   `validation` naming the field by its `[Display]`; not `AddValidation`, whose generator sees only one assembly) and
   refuses U+0000 in every value an action binds (`NulCharacters`, 400 `invalid_characters`;

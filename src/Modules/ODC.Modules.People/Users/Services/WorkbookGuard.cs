@@ -1,13 +1,11 @@
 using System.IO.Compression;
-using ClosedXML.Excel;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.People.Users.Services;
 
 /// <summary>
-/// Opens an uploaded XLSX only after its package is checked (a workbook is a ZIP: a few kilobytes can unpack into
-/// gigabytes), and bounds what an import then walks: a single cell far away (XFD1048576) would make the used range of a
-/// sheet billions of cells.
+/// Checks the package of an uploaded XLSX before anything reads it: a workbook is a ZIP, and a few kilobytes can unpack
+/// into gigabytes. What its sheet may hold is bounded by <see cref="WorkbookReader"/>.
 /// </summary>
 internal static class WorkbookGuard
 {
@@ -32,21 +30,8 @@ internal static class WorkbookGuard
     private const long RatioFloor = 1024 * 1024;
 
     /// <summary>
-    /// Opens an uploaded workbook after checking its package.
-    /// </summary>
-    /// <param name="content">The workbook (seekable).</param>
-    /// <returns>The workbook.</returns>
-    /// <exception cref="InvalidDataException">The package unpacks into too much or is not a ZIP.</exception>
-    public static XLWorkbook Open(Stream content)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        CheckPackage(content);
-        return new XLWorkbook(content);
-    }
-
-    /// <summary>
     /// Checks the package of a workbook: the number of parts, their unpacked size and their compression ratio, as the
-    /// central directory declares them (ClosedXML reads a part no further than its declared size); the stream is left
+    /// central directory declares them (a part is read no further than its declared size); the stream is left
     /// at its start.
     /// </summary>
     /// <param name="content">The workbook (seekable).</param>
@@ -87,28 +72,8 @@ internal static class WorkbookGuard
     }
 
     /// <summary>
-    /// The used range of a sheet when it fits an import.
-    /// </summary>
-    /// <param name="sheet">The sheet.</param>
-    /// <param name="maxRows">The most rows (the header included).</param>
-    /// <param name="maxColumns">The most columns.</param>
-    /// <returns>The used range, or null for an empty sheet.</returns>
-    /// <exception cref="InvalidDataException">The used range is larger.</exception>
-    public static IXLRange? UsedRange(IXLWorksheet sheet, int maxRows, int maxColumns)
-    {
-        ArgumentNullException.ThrowIfNull(sheet);
-        var used = sheet.RangeUsed();
-        if (used is not null && (used.LastRow().RowNumber() > maxRows || used.LastColumn().ColumnNumber() > maxColumns))
-        {
-            throw new InvalidDataException(Texts.T("Аркуш завеликий: дозволено до {0} рядків і {1} стовпців (перевірте, чи немає даних у далеких клітинках).", maxRows, maxColumns));
-        }
-
-        return used;
-    }
-
-    /// <summary>
-    /// The refusal of a package that unpacks into too much.
+    /// The refusal of a workbook that holds or unpacks into too much.
     /// </summary>
     /// <returns>The exception.</returns>
-    private static InvalidDataException TooLarge() => new(Texts.T("У файлі Excel забагато даних. Розділіть його на кілька файлів."));
+    public static InvalidDataException TooLarge() => new(Texts.T("У файлі Excel забагато даних. Розділіть його на кілька файлів."));
 }

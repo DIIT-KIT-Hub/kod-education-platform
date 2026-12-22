@@ -27,6 +27,7 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="spreadsheet">Reads the file.</param>
+/// <param name="lane">Bounds how many files the server reads at once (audit WEB-01).</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class ImportUsersHandler(
@@ -36,6 +37,7 @@ internal sealed class ImportUsersHandler(
     IIdentityService identity,
     IAccessScope accessScope,
     IUserSpreadsheet spreadsheet,
+    SpreadsheetLane lane,
     UserDirectory directory,
     IAuditLogger audit) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
@@ -63,7 +65,13 @@ internal sealed class ImportUsersHandler(
         IReadOnlyList<UserSheetRow> rows;
         try
         {
-            rows = spreadsheet.Read(file.Content, format.Value);
+            var (entered, read) = await lane.RunAsync(() => spreadsheet.Read(file.Content, format.Value), cancellationToken);
+            if (!entered)
+            {
+                return new Error("import_busy", Texts.T("Сервер зараз читає інші файли імпорту. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
+            }
+
+            rows = read ?? [];
         }
         catch (InvalidDataException exception)
         {

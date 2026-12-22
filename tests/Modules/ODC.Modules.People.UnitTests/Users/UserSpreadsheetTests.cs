@@ -43,8 +43,8 @@ public sealed class UserSpreadsheetTests
 
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
         var lines = Encoding.UTF8.GetString(bytes[3..]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal("Email;Прізвище;Ім'я;По батькові;Телефон;Код підрозділу;Код ролі;Посада;Статус;РНОКПП", lines[0]);
-        Assert.Equal("a@example.com;Бондар;Олег;;;;;;;", lines[1]);
+        Assert.Equal("\"Email\";\"Прізвище\";\"Ім'я\";\"По батькові\";\"Телефон\";\"Код підрозділу\";\"Код ролі\";\"Посада\";\"Статус\";\"РНОКПП\"", lines[0]);
+        Assert.Equal("\"a@example.com\";\"Бондар\";\"Олег\";\"\";\"\";\"\";\"\";\"\";\"\";\"\"", lines[1]);
     }
 
     [Theory]
@@ -55,6 +55,12 @@ public sealed class UserSpreadsheetTests
     [InlineData("+380501234567", "+380501234567")]
     [InlineData("+380 (50) 123-45-67", "+380 (50) 123-45-67")]
     [InlineData("+380+HYPERLINK(\"http://evil\")", "'+380+HYPERLINK(\"http://evil\")")]
+    [InlineData("＝1+1", "'＝1+1")]
+    [InlineData("Іван,=1+1", "Іван,'=1+1")]
+    [InlineData("a; =1", "a; '=1")]
+    [InlineData("a,\"=1\"", "a,\"'=1\"")]
+    [InlineData("a\t＠b|-1", "a\t'＠b|'-1")]
+    [InlineData("Коваль-Петренко", "Коваль-Петренко")]
     [InlineData("Звичайний текст", "Звичайний текст")]
     public void A_CSV_export_neutralizes_cells_that_spreadsheets_would_evaluate(string value, string expected)
     {
@@ -62,6 +68,23 @@ public sealed class UserSpreadsheetTests
 
         var read = Assert.Single(_spreadsheet.Read(new MemoryStream(bytes), SpreadsheetFormat.Csv));
         Assert.Equal(expected, read.LastName);
+    }
+
+    [Theory]
+    [InlineData(',')]
+    [InlineData(';')]
+    [InlineData('\t')]
+    [InlineData('|')]
+    public void No_field_of_a_CSV_export_begins_a_formula_whatever_separates_the_fields(char separator)
+    {
+        string[] values = ["Іван,=1+1", "＝1+1", "a;=1", "a,\"=1\"", "\"=1", "x\t=1", "y| @SUM(A1)", ",\"\"+1", "\n=1"];
+        var rows = values.Select(static value => new UserSheetRow(0, "a@example.com", value, "Олег", null, null, null, null, value, null));
+        var text = Encoding.UTF8.GetString(_spreadsheet.Write(rows, SpreadsheetFormat.Csv)[3..]);
+
+        // The crudest reading: every separator splits, whatever the quotes say.
+        var fields = text.Split([separator, '\r', '\n']).Select(static field => field.Trim(' ', '"', '\t'));
+
+        Assert.DoesNotContain(fields, static field => field.Length > 0 && "=+-@＝＋－＠".Contains(field[0], StringComparison.Ordinal));
     }
 
     [Theory]
