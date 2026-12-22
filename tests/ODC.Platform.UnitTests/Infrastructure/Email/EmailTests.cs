@@ -94,6 +94,30 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_message_saved_in_a_transaction_of_the_caller_wakes_the_sender_only_after_the_commit()
+    {
+        // The audit chain made the commit after a save slower: a sender woken at the save looked before the commit, found
+        // nothing and slept until its next round.
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var outbox = Outbox(scope, Pickup());
+
+        await using (var transaction = await master.Database.BeginTransactionAsync(Token))
+        {
+            outbox.Enqueue(Message("a@example.com"));
+            master.UnitTypes.Add(new UnitType("dept", "Відділ", isOrganization: false));
+            await master.SaveChangesAsync(Token);
+            Assert.False(await Woken(services));
+            await transaction.CommitAsync(Token);
+        }
+
+        Assert.True(await Woken(services));
+        Assert.Single(await StoredAsync(services));
+    }
+
+    [Fact]
     public async Task A_discarded_message_is_not_written_by_the_next_save()
     {
         // Review R4-Q03: a notice queued with a change that was then refused must not go out with a later save.
@@ -1168,6 +1192,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     private static EmailOutbox Outbox(AsyncServiceScope scope, EmailOptions options, Guid? origin = null, TimeProvider? clock = null) => new(
         Options.Create(options),
         scope.ServiceProvider.GetRequiredService<EmailQueue>(),
+        scope.ServiceProvider.GetRequiredService<EmailWakeInterceptor>(),
         scope.ServiceProvider.GetRequiredService<MasterDbContext>(),
         scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
         new DeliveredMessage { Id = origin },
@@ -1261,9 +1286,10 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// <param name="settings">Settings of PostgreSQL for the connections (<c>-c name=value</c>), if any.</param>
     /// <returns>The services.</returns>
     private ServiceProvider Services(string? settings = null) => new ServiceCollection()
-        .AddDbContext<MasterDbContext>(o =>
+        .AddDbContext<MasterDbContext>((provider, o) =>
         {
             database.UseMaster(o);
+            o.AddInterceptors(provider.GetRequiredService<EmailWakeInterceptor>());
             if (settings is not null)
             {
                 var connection = new NpgsqlConnectionStringBuilder(RelationalOptionsExtension.Extract(o.Options).ConnectionString);
@@ -1272,6 +1298,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
             }
         })
         .AddSingleton(new EmailQueue(new EphemeralDataProtectionProvider()))
+        .AddScoped<EmailWakeInterceptor>()
         .BuildServiceProvider();
 
     /// <summary>

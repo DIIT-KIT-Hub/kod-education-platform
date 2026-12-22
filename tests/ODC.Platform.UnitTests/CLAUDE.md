@@ -44,7 +44,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   the overflow is refused at once, another person is served meanwhile, a photo counts apart, the server's own work is
   not limited, a place is given back when the work fails);
 - the e-mail outbox and the sender (stored with the change or before the request answers, nothing in memory, a discarded
-  message not written by the next save; the notices of an e-mail change and a password reset written by the save of the
+  message not written by the next save, the sender woken only after the commit of a transaction the caller opened; the notices of an e-mail change and a password reset written by the save of the
   change — `RealEmailOutbox` records what each save of the master writes —; the pickup folder; a plain SMTP server on
   this machine: sent, refused for now and kept, refused for good and kept dead, a full mailbox kept, a refusal of the
   cabinet's own sender, a failed sign-in or a server that cannot be reached counting an attempt only for the message it
@@ -98,6 +98,11 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   (R4-X07), the lock of a trail's archives waited for only as long as the caller says (R4-W05), a damaged own export of
   a deleted organization replaced and reported — R4-W03 —, a lock lost before the archive is put in place stopping it
   and a lock surviving an idle session timeout — R5-W02);
+- the chain of a trail on **PostgreSQL** (`AuditChainTests`: entries linked in the save that writes them, eight writers
+  at once taking their numbers one after another — the cost printed —, an entry changed, removed, removed with its link,
+  moved, written past the chain, a link forged, a chain of another key, a tail cut off, the checkpoints removed — found by
+  their copies outside —, a forged checkpoint; the archive keeping its boundary while links and checkpoints refuse every
+  other change; the readiness counting the trails whose newest outcome is a break);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`SecurityTests`: headers and CSP, the photo requirement, permission policies, the current user);

@@ -2266,6 +2266,11 @@ msgctxt "audit"
 msgid "Журнал аудиту переглянуто"
 msgstr "Журнал аудиту переглянуто"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Журнал аудиту прийнято після порушення"
+msgstr "Журнал аудиту прийнято після порушення"
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "з {count}"
 msgstr "з {count}"
@@ -3370,6 +3375,11 @@ msgstr "Ключ і пароль ніколи не надсилаються на
 msgid "Ключ і підпис"
 msgstr "Ключ і підпис"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ ланцюжків журналу аудиту створено"
+msgstr "Ключ ланцюжків журналу аудиту створено"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ключ не призначений для підпису"
 msgstr "ключ не призначений для підпису"
@@ -3826,6 +3836,16 @@ msgstr "Курсив (Ctrl+I)"
 #: src/features/profile/lib/palettes.ts
 msgid "Лаванда"
 msgstr "Лаванда"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ланцюжок журналу аудиту перевірено: цілий"
+msgstr "Ланцюжок журналу аудиту перевірено: цілий"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ланцюжок журналу аудиту порушено"
+msgstr "Ланцюжок журналу аудиту порушено"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ланцюжок сертифікатів не підтверджено"

@@ -101,7 +101,7 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
-`audit-archive show CODE|platform FILE` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
+`audit-archive show CODE|platform FILE` | `audit-verify CODE|platform|--all` | `audit-verify accept CODE|platform --yes` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
 `outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]`
 (`Hosting/OperatorCommands`).
 
@@ -485,7 +485,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   only by a member of the table owner's role — an organization's `_owner`, in the master its owner's account, never
   the application roles; review R5-Q05: an archiving entry is a row any writer of the trail may insert — of entries
   older than the moment of an `audit.archived` entry of the same transaction — the operator's `audit-archive`, which
-  first writes an encrypted, read-back export to `BackupRoot/audit`). The size of an organization's database on its
+  first writes an encrypted, read-back export to `BackupRoot/audit`), and its chain's tables likewise (`audit_links`:
+  a deletion only by a member of the owner's role up to an `Archive` checkpoint of the same transaction;
+  `audit_checkpoints`: nothing; below, "The chain of every trail"). The size of an organization's database on its
   card is read there as its owner (`DatabaseSizes`: the master's application role may connect to the master alone). Migrations write their SQL out and never read the application's code
   (review R4-Q07, `MigrationSourceTests`): a change of `AppendOnlySql` is a migration of both databases with its text. Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
@@ -638,6 +640,47 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   way (a refusal after `Add`, the body of a transaction the execution strategy repeats) calls `IAuditLogger.Discard`
   first, like `IEmailOutbox.Discard`. Add the entry of a change before its save, never with `WriteAsync` after it
   (review R4-W05: a process that died in between left a password reset nobody made).
+- **The chain of every trail** (tamper evidence, NIST SP 800-53 AU-9(3) and AU-10, like the digests of AWS CloudTrail;
+  `Infrastructure/Auditing`: `AuditChain`, `AuditChainInterceptor`, `AuditTrails`, `AuditAnchors`): the trigger stops the
+  application, not the owner of a database or a superuser; the chain makes what they change visible. Every entry of the
+  master's and of each organization's trail gets a link in `audit_links` of its database (`sequence`, `entry_id`,
+  `hash` = HMAC-SHA256 over `ODC-AUDIT-LINK-1`, the number, the hash of the link before and the entry's whole row as the
+  database holds it: `AuditChain.LinkHash`), written by **the transaction that writes the entry**: `AuditChainInterceptor`
+  (after `PendingAuditInterceptor` in both contexts) makes a save that adds entries run in a transaction and, as it
+  commits, reads them back, takes the trail's lock (`pg_advisory_xact_lock` until the commit: the writers of one trail take
+  their numbers one after another and the chain never forks; some 2 ms a save with eight writers at once,
+  `AuditChainTests`) and links them after the head; a statement outside EF (the archive's entry) calls
+  `AuditChain.AppendAsync` in its own. The key is the platform's secret `audit-chain` (`platform_secrets`, encrypted with
+  Data Protection; `AuditChainKeys`, created by the start and audited as `audit.chain-key-created`), one per trail by HKDF,
+  so the database alone — its owner, a superuser, a dump — cannot write a link that verifies. Sealed checkpoints
+  (`audit_checkpoints`: `Genesis`, `Periodic`, `Archive`, `Accepted`; HMAC with another derived key, `AuditChain.Seal`)
+  name a link and its hash, and each is copied outside the database once committed: the **anchors**, a JSON line each in
+  `Organizations:BackupRoot/audit/chain/<trail>-<key id>.jsonl` (the trail is the organization's identifier or
+  `platform`). `AuditCheckpointService` verifies every trail (the platform's and every ready organization's) a minute
+  after the start and every `Audit:CheckpointInterval` (15 min) from the newest checkpoint, whole every
+  `Audit:VerificationInterval` (a day), and seals the head of a whole one. `AuditChain.VerifyAsync`, in one read-only
+  snapshot, checks the seal of every checkpoint since the operator's last acceptance, that every anchor is still in the
+  database unchanged, every link from the start (the beginning, the newest `Archive` or `Accepted` checkpoint): no number
+  missing, its entry there with the same content; that every later checkpoint still names its link (a chain rewritten or
+  cut off at its end); and, whole, that no entry stands outside the chain. Every start begins the chain of each trail that has
+  none (`AuditTrails.BeginAllAsync`; else its first verification): `Genesis` at 0, the entries written before taken in
+  by their moments, and nothing is linked before the beginning (`AuditChain.AppendAsync`), so an earlier version's
+  entries come first and the archive can take them. The archive takes the chain's prefix of entries older than its
+  cut, so an entry taken in late (accepted with an old moment) waits for the entries linked before it. A break is logged as critical every round, audited as
+  `audit.chain-broken` when it is new (an organization's in its trail and the platform's; the entity is the trail,
+  `AuditTrails.EntityType`) and keeps `/health/ready` degraded (`AuditTrails.CountBrokenAsync`: trails whose newest
+  outcome is a break) until a verification finds it whole again (`audit.chain-verified`) or the operator, having
+  explained the breaks, accepts the trail as it is (`audit-verify accept CODE|platform --yes`: the entries outside the
+  chain taken in, an `Accepted` checkpoint where verification starts, `audit.chain-accepted`; what came before stays
+  as it is). `audit-verify CODE|platform|--all` verifies whole at once and prints every break (exit 1). The archive
+  (`audit-archive`) verifies the trail whole first and refuses a broken one, exports the entries of the links up to its
+  cut with their `chain_sequence` and `chain_hash`, writes an `Archive` checkpoint at the cut and only then deletes those
+  links with their entries, so verification starts at the archived boundary. A lost key is never replaced silently: a
+  new one is logged as critical and every trail fails (its anchors are under another key's fingerprint) until accepted.
+  **Residual**: entries cut off the end after the newest checkpoint go unseen (at most `Audit:CheckpointInterval`); an
+  owner who deletes the newest entries and checkpoints both is found only by the anchors, so `BackupRoot/audit/chain`
+  must be out of reach of the database's accounts; whoever holds the master and the Data Protection keys holds the
+  chain's key too, and only the anchors show what such a person rewrote.
 - **Colours of the interface** (`UserPalette`, master table `user_palettes`, module Identity `Profile`): four `#rrggbb` colours
   per person and theme; no row means the cabinet's own. `PUT /api/v1/profile/colors` replaces both themes, the auth context
   carries them (`CurrentUserResponseDto.Colors`). The server checks only the format; the contrast and every derived shade
@@ -1074,7 +1117,7 @@ when it was never activated, else the notice of the reset with its button; its w
 - **E-mail** (`IEmailOutbox`, scoped: `Enqueue` adds the message to the master's unit of work, saved with the change
   that caused it; `SendAsync` saves it at once, before the request answers → the master table `email_outbox`
   (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
-  `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
+  `EmailQueue` after a save — inside a transaction its caller opened, only after the commit (`EmailWakeInterceptor`) — and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
   `FOR UPDATE SKIP LOCKED` (chosen in a `MATERIALIZED` query: under `IN (SELECT … LIMIT … SKIP LOCKED)` a plan may read the
   subquery again and claim the whole queue, review R4-A03), a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is

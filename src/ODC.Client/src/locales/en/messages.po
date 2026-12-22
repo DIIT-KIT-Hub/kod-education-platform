@@ -2266,6 +2266,11 @@ msgctxt "audit"
 msgid "Журнал аудиту переглянуто"
 msgstr "Audit log viewed"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Журнал аудиту прийнято після порушення"
+msgstr "Audit log accepted after a break"
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "з {count}"
 msgstr "of {count}"
@@ -3370,6 +3375,11 @@ msgstr "The key and its password are never sent to the server. Here is the path 
 msgid "Ключ і підпис"
 msgstr "Key and signature"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ ланцюжків журналу аудиту створено"
+msgstr "Audit chain key created"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ключ не призначений для підпису"
 msgstr "the key is not meant for signing"
@@ -3826,6 +3836,16 @@ msgstr "Italic (Ctrl+I)"
 #: src/features/profile/lib/palettes.ts
 msgid "Лаванда"
 msgstr "Lavender"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ланцюжок журналу аудиту перевірено: цілий"
+msgstr "Audit log chain verified: intact"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ланцюжок журналу аудиту порушено"
+msgstr "Audit log chain broken"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ланцюжок сертифікатів не підтверджено"

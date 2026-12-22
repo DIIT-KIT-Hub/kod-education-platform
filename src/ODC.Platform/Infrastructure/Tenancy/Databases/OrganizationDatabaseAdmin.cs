@@ -86,13 +86,19 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private const string MigrationsHistory = "__EFMigrationsHistory";
 
     /// <summary>
-    /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
-    /// the platform's audit trail (review R5-Q05), the Data Protection key ring and the platform's secrets (review R2-X02:
-    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once), the signed
-    /// statements that bound a taxpayer number to its account and the operator's approvals of trust lists (review R2-Y05:
-    /// evidence and decisions are only ever added).
+    /// The tables of an organization's database its application role only reads and adds: the audit trail and its chain
+    /// (the links and the sealed checkpoints, <c>AuditChain</c>).
     /// </summary>
-    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
+    private static readonly string[] AppendOnlyTables = ["audit_entries", "audit_links", "audit_checkpoints"];
+
+    /// <summary>
+    /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
+    /// the platform's audit trail (review R5-Q05) with its chain, the Data Protection key ring and the platform's secrets (review R2-X02:
+    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once, <c>AuditChainKeys</c> the
+    /// chain's key once), the signed statements that bound a taxpayer number to its account and the operator's approvals of trust
+    /// lists (review R2-Y05: evidence and decisions are only ever added).
+    /// </summary>
+    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "audit_checkpoints", "audit_links", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
 
     /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
@@ -1144,9 +1150,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         await RefuseCreateOnDatabaseAsync(connection, role, owner, cancellationToken);
-        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('audit_entries') IS NOT NULL", cancellationToken))
+
+        // The trail and its chain (the links and the sealed checkpoints): read and added to only.
+        foreach (var table in AppendOnlyTables)
         {
-            await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {app}", cancellationToken);
+            if (await ExecuteScalarAsync<bool>(connection, $"SELECT to_regclass('{table}') IS NOT NULL", cancellationToken))
+            {
+                await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE {table} FROM {app}", cancellationToken);
+            }
         }
 
         if (await ExecuteScalarAsync<bool>(connection, $"SELECT to_regclass('\"{MigrationsHistory}\"') IS NOT NULL", cancellationToken))
@@ -1155,9 +1166,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         const string Held = """
-            SELECT coalesce(has_table_privilege(@app::name, to_regclass('audit_entries'), 'UPDATE')
-                            OR has_table_privilege(@app::name, to_regclass('audit_entries'), 'DELETE')
-                            OR has_table_privilege(@app::name, to_regclass('audit_entries'), 'TRUNCATE'), false)
+            SELECT EXISTS (
+                    SELECT 1 FROM unnest(ARRAY['audit_entries', 'audit_links', 'audit_checkpoints']) AS t(name)
+                    WHERE coalesce(has_table_privilege(@app::name, to_regclass(t.name), 'UPDATE')
+                                   OR has_table_privilege(@app::name, to_regclass(t.name), 'DELETE')
+                                   OR has_table_privilege(@app::name, to_regclass(t.name), 'TRUNCATE'), false))
                 OR coalesce(has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'INSERT')
                             OR has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'UPDATE')
                             OR has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'DELETE')
@@ -1166,7 +1179,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         if (await ExecuteScalarAsync<bool>(connection, Held, cancellationToken, ("app", role)))
         {
             throw new InvalidOperationException(
-                $"The application role {role} may still update, delete or truncate audit_entries or write the migrations' history of its database after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+                $"The application role {role} may still update, delete or truncate audit_entries, audit_links or audit_checkpoints or write the migrations' history of its database after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
         }
     }
 

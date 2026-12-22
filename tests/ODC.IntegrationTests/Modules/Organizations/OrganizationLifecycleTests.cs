@@ -10,6 +10,7 @@ using ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
@@ -113,9 +114,11 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         Assert.True(await master.AuditEntries.AnyAsync(static e => e.Details == "Незмінний запис", TestContext.Current.CancellationToken));
 
-        // Only the operator's archive removes old entries of an organization's trail: as its owner, into a file of the
-        // organization's key, leaving an entry of its own; the newer entries stay.
+        // Not even the owner removes an entry of an organization's trail, and what the owner writes past the application
+        // shows in the chain (the export of an archive itself: AuditArchiveTests, AuditChainTests).
         var cut = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-30), TimeSpan.Zero);
+        var trails = app.Services.GetRequiredService<AuditTrails>();
+        Assert.True((await trails.VerifyAsync(fund, full: true, byOperator: false, TestContext.Current.CancellationToken)).IsWhole);
         await using (var owner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(fund)) { Pooling = false }.ConnectionString))
         {
             await owner.OpenAsync(TestContext.Current.CancellationToken);
@@ -125,19 +128,35 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => remove.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
         }
 
-        var before = await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries");
-        var archives = app.Services.GetRequiredService<AuditArchives>();
-        var archive = await archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken);
-        Assert.Equal(1, archive.Count);
-        var lines = new List<string>();
-        await foreach (var line in archives.ReadAsync(fund, archive.File!, TestContext.Current.CancellationToken))
+        // The owner's entry is outside the chain: the verification names it, and the archive takes nothing of a broken
+        // trail until the operator accepts the trail as it is (the entries outside the chain go into it).
+        var key = await app.Services.GetRequiredService<AuditChainKeys>().GetAsync(TestContext.Current.CancellationToken);
+        var trail = AuditChain.TrailOf(fund.Id);
+        await using (var reader = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(fund)) { Pooling = false }.ConnectionString))
         {
-            lines.Add(line);
+            await reader.OpenAsync(TestContext.Current.CancellationToken);
+            var broken = await AuditChain.VerifyAsync(reader, key, trail, app.Services.GetRequiredService<AuditAnchors>().Read(trail, key.Id), full: true, TestContext.Current.CancellationToken);
+            Assert.Contains("outside the chain", Assert.Single(broken.Breaks), StringComparison.Ordinal);
         }
 
-        Assert.Contains("Давній запис", Assert.Single(lines), StringComparison.Ordinal);
+        var archives = app.Services.GetRequiredService<AuditArchives>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken));
+        var (accepted, adopted) = await trails.AcceptAsync(fund, TestContext.Current.CancellationToken);
+        Assert.False(accepted.IsWhole);
+        Assert.Equal(1, adopted);
+
+        // The accepted entry stands at the end of the chain, after today's entries: the archive takes the chain's prefix of
+        // old entries only, so it keeps that entry until the entries linked before it may go too (nothing is lost, nothing
+        // archived out of order), and the chain stays whole.
+        var before = await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries");
+        var archive = await archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken);
+        Assert.Equal(0, archive.Count);
+        Assert.Null(archive.File);
         Assert.Equal(before, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries"));
-        Assert.Equal(1, await ScalarAsync<long>(own, $"SELECT count(*) FROM audit_entries WHERE action = '{AuditActions.AuditArchived}'"));
+        Assert.Equal(1, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries WHERE details = 'Давній запис'"));
+
+        var after = await trails.VerifyAsync(fund, full: true, byOperator: false, TestContext.Current.CancellationToken);
+        Assert.True(after.IsWhole, after.Describe());
     }
 
     [Fact]

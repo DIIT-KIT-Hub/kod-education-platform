@@ -50,6 +50,7 @@ internal sealed class RealEmailOutbox : IDisposable
     {
         services.AddSingleton(Queue);
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/", PickupDirectory = "not-used-by-these-tests" }));
+        services.AddScoped<EmailWakeInterceptor>();
         services.AddScoped<IEmailOutbox, EmailOutbox>();
     }
 

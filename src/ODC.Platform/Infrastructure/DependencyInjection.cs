@@ -106,6 +106,17 @@ public static class DependencyInjection
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
             services.AddScoped<PendingAuditInterceptor>();
+
+            // The chains of the audit trails (tamper evidence): the key, the copies of their checkpoints outside the
+            // databases, the links written by every commit that writes entries, and their verification.
+            services.AddSingleton(static provider => new AuditAnchors(AuditAnchors.FolderUnder(AuditArchives.FolderOf(
+                provider.GetRequiredService<IOptions<OrganizationOptions>>().Value,
+                provider.GetRequiredService<IHostEnvironment>()))));
+            services.AddSingleton<AuditChainKeys>();
+            services.AddScoped<AuditChainInterceptor>();
+            services.Configure<AuditChainOptions>(configuration.GetSection(AuditChainOptions.SectionName));
+            services.AddSingleton<AuditTrails>();
+            services.AddHostedService<AuditCheckpointService>();
             services.AddScoped<OutboxLedger>();
             services.AddScoped<OutboxInterceptor>();
             services.AddScoped<OutboxDelivery>();
@@ -128,8 +139,10 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
+                    provider.GetRequiredService<AuditChainInterceptor>(),
                     provider.GetRequiredService<OutboxInterceptor>(),
                     provider.GetRequiredService<MemberSync>(),
+                    provider.GetRequiredService<EmailWakeInterceptor>(),
                     provider.GetRequiredService<DatabaseCommandCounter>()));
 
             // The database of the request's organization: none chosen, none opened (NoOrganizationException → 409). The EF
@@ -142,6 +155,7 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
+                    provider.GetRequiredService<AuditChainInterceptor>(),
                     provider.GetRequiredService<OutboxInterceptor>(),
                     provider.GetRequiredService<DatabaseCommandCounter>()));
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>());
@@ -182,6 +196,7 @@ public static class DependencyInjection
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
             services.AddHostedService<MediaCleanupService>();
             services.AddSingleton<EmailQueue>();
+            services.AddScoped<EmailWakeInterceptor>();
             services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddSingleton<EmailAdministration>();
             services.AddHostedService<SmtpEmailSender>();

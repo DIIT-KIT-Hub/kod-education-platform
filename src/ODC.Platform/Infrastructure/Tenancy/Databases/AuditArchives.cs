@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
@@ -29,7 +30,13 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// (<see cref="AdoptArchivesOfAsync"/>, review R5-Q01), so they stay readable too; one its key does not read whole is
 /// moved aside unchanged instead of failing every attempt of the deletion (reviews R4-V05, R5-V05), and its entries that
 /// still read are kept in a partial archive of the platform's (review R4-X07). The deletion of the archived rows
-/// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02).
+/// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02). A trail's chain
+/// (<see cref="AuditChain"/>) survives the archive: the trail is verified whole first (a broken one is not archived), the
+/// entries go by their links — every link up to the last one whose entry and all before it are older than the moment, so
+/// a long transaction's late entry waits for the next archive —, each line of the archive carries its link's number and
+/// hash, and an <see cref="AuditCheckpointKind.Archive"/> checkpoint sealing the last archived link, written by the same
+/// transaction, is where the verification starts afterwards (the trigger of <c>audit_links</c> lets only that
+/// transaction's links up to it go).
 /// </summary>
 /// <param name="databases">Where the organizations' databases are.</param>
 /// <param name="master">The master database's accounts: the platform's trail is archived as its owner (the application
@@ -39,6 +46,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="options">The settings (the backup folder).</param>
 /// <param name="environment">The host environment (the content root).</param>
 /// <param name="time">The clock.</param>
+/// <param name="trails">The chains of the trails (none: the trail is archived by the moment alone, a test).</param>
 public sealed class AuditArchives(
     OrganizationDatabases databases,
     MasterDatabase master,
@@ -46,7 +54,8 @@ public sealed class AuditArchives(
     IServiceScopeFactory scopes,
     IOptions<OrganizationOptions> options,
     IHostEnvironment environment,
-    TimeProvider time)
+    TimeProvider time,
+    AuditTrails? trails = null)
 {
     /// <summary>
     /// What an archive is bound to (its key opens nothing else).
@@ -70,8 +79,10 @@ public sealed class AuditArchives(
     /// older than the moment of an <see cref="AuditActions.AuditArchived"/> entry written by the same transaction. An
     /// archiving entry is an ordinary row anyone who may add to the trail may write, so the entry alone proves nothing
     /// (review R5-Q05): the account that serves an organization's requests may insert one but never deletes a row. The
-    /// migrations write the SQL out as it was when each was made (review R4-Q07); a change here needs a migration of both
-    /// databases with the new text (<c>MigrationSourceTests</c> compares the newest one with this constant).
+    /// chain's tables are append-only the same way (<see cref="AuditChain"/>): <c>audit_checkpoints</c> without exception,
+    /// <c>audit_links</c> but for the owner's deletion of the links up to an <c>Archive</c> checkpoint written by the same
+    /// transaction. The migrations write the SQL out as it was when each was made (review R4-Q07); a change here needs a
+    /// migration of both databases with the new text (<c>MigrationSourceTests</c> compares the newest one with this constant).
     /// </summary>
     public const string AppendOnlySql =
         """
@@ -97,6 +108,37 @@ public sealed class AuditArchives(
             FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
         CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
             FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
+        CREATE OR REPLACE FUNCTION audit_links_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF TG_OP = 'DELETE'
+               AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+               AND EXISTS (
+                SELECT 1 FROM audit_checkpoints archived
+                WHERE archived.kind = 'Archive'
+                  AND archived.xmin = pg_current_xact_id()::xid
+                  AND OLD.sequence <= archived.sequence) THEN
+                RETURN OLD;
+            END IF;
+            RAISE EXCEPTION 'audit_links is append-only' USING ERRCODE = 'insufficient_privilege';
+        END
+        $$;
+        CREATE OR REPLACE FUNCTION audit_checkpoints_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'audit_checkpoints is append-only' USING ERRCODE = 'insufficient_privilege';
+        END
+        $$;
+        DROP TRIGGER IF EXISTS audit_links_append_only ON audit_links;
+        DROP TRIGGER IF EXISTS audit_links_no_truncate ON audit_links;
+        DROP TRIGGER IF EXISTS audit_checkpoints_append_only ON audit_checkpoints;
+        DROP TRIGGER IF EXISTS audit_checkpoints_no_truncate ON audit_checkpoints;
+        CREATE TRIGGER audit_links_append_only BEFORE UPDATE OR DELETE ON audit_links
+            FOR EACH ROW EXECUTE FUNCTION audit_links_append_only();
+        CREATE TRIGGER audit_links_no_truncate BEFORE TRUNCATE ON audit_links
+            FOR EACH STATEMENT EXECUTE FUNCTION audit_links_append_only();
+        CREATE TRIGGER audit_checkpoints_append_only BEFORE UPDATE OR DELETE ON audit_checkpoints
+            FOR EACH ROW EXECUTE FUNCTION audit_checkpoints_append_only();
+        CREATE TRIGGER audit_checkpoints_no_truncate BEFORE TRUNCATE ON audit_checkpoints
+            FOR EACH STATEMENT EXECUTE FUNCTION audit_checkpoints_append_only();
         """;
 
     /// <summary>
@@ -294,7 +336,7 @@ public sealed class AuditArchives(
                 File.Delete(temporary);
             }
 
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, cancellationToken);
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, null, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -551,6 +593,9 @@ public sealed class AuditArchives(
             throw new ArgumentOutOfRangeException(nameof(before), before, "Only entries older than today are archived: today's trail is still being written.");
         }
 
+        // The chain is verified whole (and begun) before anything is exported: a broken trail is not archived.
+        var chainTrail = AuditChain.TrailOf(owner);
+        var chainKey = trails is null ? null : await trails.PrepareArchiveAsync(connectionString, chainTrail, cancellationToken);
         DurableMoves.CreatePrivateFolder(folder);
         var file = Path.Combine(folder, owner is { } id
             ? string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}-{id:N}.jsonl.odc")
@@ -561,9 +606,16 @@ public sealed class AuditArchives(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var moving = false;
         var committing = false;
+        AuditCheckpoint? checkpoint = null;
         try
         {
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cancellationToken);
+            (long Sequence, byte[] Hash)? cut = chainKey is null ? null : await CutAsync(connection, transaction, before, cancellationToken);
+            if (chainKey is not null && cut is null)
+            {
+                return new AuditArchive(null, 0, null);
+            }
+
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -585,12 +637,13 @@ public sealed class AuditArchives(
             moving = true;
             DurableMoves.MoveFile(temporary, file);
             var digest = Convert.ToHexStringLower(hash);
+            var recordId = Guid.CreateVersion7();
             await using (var record = new NpgsqlCommand(
                 "INSERT INTO audit_entries (id, occurred_at, action, user_id, user_name, entity_type, entity_id, details, ip_address, changes) VALUES (@id, @now, @action, NULL, @name, 'AuditEntry', @before, @details, NULL, NULL)",
                 connection,
                 transaction))
             {
-                record.Parameters.AddWithValue("id", Guid.CreateVersion7());
+                record.Parameters.AddWithValue("id", recordId);
                 record.Parameters.AddWithValue("now", now);
                 record.Parameters.AddWithValue("action", AuditActions.AuditArchived);
                 record.Parameters.AddWithValue("name", "audit-archive");
@@ -601,7 +654,19 @@ public sealed class AuditArchives(
 
             // In batches, each with the long limit (review R4-Q02): one statement over a large trail ran past the usual 30 s.
             // Every batch is of this transaction, so the trigger lets each through by the archiving entry written above.
-            var deleted = await DeleteArchivedAsync(connection, transaction, before, cancellationToken);
+            long deleted;
+            if (chainKey is not null && cut is { } last)
+            {
+                // The checkpoint first: the trigger of audit_links lets this transaction's links up to it go.
+                checkpoint = await AuditChain.WriteCheckpointAsync(connection, transaction, chainKey, chainTrail, AuditCheckpointKind.Archive, last.Sequence, last.Hash, now, cancellationToken);
+                deleted = await DeleteChainedAsync(connection, transaction, last.Sequence, cancellationToken);
+                await AuditChain.AppendAsync(connection, transaction, chainKey, chainTrail, [recordId], cancellationToken);
+            }
+            else
+            {
+                deleted = await DeleteArchivedAsync(connection, transaction, before, cancellationToken);
+            }
+
             if (deleted != count)
             {
                 throw new InvalidOperationException($"{deleted} entries would be deleted, {count} were archived; nothing was deleted.");
@@ -615,6 +680,11 @@ public sealed class AuditArchives(
 
             committing = true;
             await transaction.CommitAsync(cancellationToken);
+            if (checkpoint is not null)
+            {
+                trails!.Anchor(chainTrail, checkpoint);
+            }
+
             return new AuditArchive(file, count, digest);
         }
         catch
@@ -632,6 +702,70 @@ public sealed class AuditArchives(
             }
 
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The last link an archive by a moment takes: the one before the first link whose entry is not older than the moment
+    /// (else the last link), with its hash; none when no such link is left.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction of the archiving.</param>
+    /// <param name="before">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The link's number and hash, or <see langword="null"/>.</returns>
+    private static async Task<(long Sequence, byte[] Hash)?> CutAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT l.sequence, l.hash FROM audit_links l
+            WHERE l.sequence = coalesce(
+                (SELECT min(k.sequence) FROM audit_links k JOIN audit_entries a ON a.id = k.entry_id WHERE a.occurred_at >= @before) - 1,
+                (SELECT max(k.sequence) FROM audit_links k))
+            """,
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        command.Parameters.AddWithValue("before", before);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? (reader.GetInt64(0), reader.GetFieldValue<byte[]>(1)) : null;
+    }
+
+    /// <summary>
+    /// Deletes the archived links and their entries in batches of <see cref="DeleteBatchSize"/>, inside the archiving's
+    /// transaction (the triggers admit them by its checkpoint and its archiving entry), each statement with the long limit.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction of the archiving.</param>
+    /// <param name="cut">The last archived link.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries deleted.</returns>
+    private static async Task<long> DeleteChainedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long cut, CancellationToken cancellationToken)
+    {
+        long deleted = 0;
+        await using var remove = new NpgsqlCommand(
+            """
+            WITH batch AS (SELECT sequence FROM audit_links WHERE sequence <= @cut ORDER BY sequence LIMIT @batch),
+                 gone AS (DELETE FROM audit_links l USING batch b WHERE l.sequence = b.sequence RETURNING l.entry_id)
+            DELETE FROM audit_entries a USING gone g WHERE a.id = g.entry_id
+            """,
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        remove.Parameters.AddWithValue("cut", cut);
+        remove.Parameters.AddWithValue("batch", DeleteBatchSize);
+        while (true)
+        {
+            var batch = await remove.ExecuteNonQueryAsync(cancellationToken);
+            deleted += batch;
+            if (batch < DeleteBatchSize)
+            {
+                return deleted;
+            }
         }
     }
 
@@ -678,15 +812,32 @@ public sealed class AuditArchives(
     /// <param name="file">The file.</param>
     /// <param name="key">The key.</param>
     /// <param name="before">The moment, or <see langword="null"/> for the whole trail.</param>
+    /// <param name="cut">The last link of the archive when the trail is chained (its entries go by their links, in their
+    /// order), else <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number of entries and the SHA-256 of the content.</returns>
-    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, CancellationToken cancellationToken)
+    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, long? cut, CancellationToken cancellationToken)
     {
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
         using var writer = EncryptedFile.Write(target, key, Binding);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await using var command = new NpgsqlCommand("SELECT row_to_json(a)::text FROM audit_entries a WHERE @before IS NULL OR a.occurred_at < @before ORDER BY a.occurred_at, a.id", connection, transaction) { CommandTimeout = CommandTimeoutSeconds };
+
+        // Every line of a chained entry carries its link (number and hash), so the chain can be followed in the archive too.
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT CASE WHEN l.sequence IS NULL THEN row_to_json(a)::text
+                        ELSE left(row_to_json(a)::text, -1) || ',"chain_sequence":' || l.sequence || ',"chain_hash":"' || encode(l.hash, 'hex') || '"}' END
+            FROM audit_entries a LEFT JOIN audit_links l ON l.entry_id = a.id
+            WHERE CASE WHEN @cut IS NULL THEN @before IS NULL OR a.occurred_at < @before ELSE l.sequence <= @cut END
+            ORDER BY CASE WHEN @cut IS NULL THEN 0 ELSE l.sequence END, a.occurred_at, a.id
+            """,
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
         command.Parameters.Add(new NpgsqlParameter<DateTimeOffset?>("before", NpgsqlTypes.NpgsqlDbType.TimestampTz) { TypedValue = before });
+        command.Parameters.Add(new NpgsqlParameter<long?>("cut", NpgsqlTypes.NpgsqlDbType.Bigint) { TypedValue = cut });
         long count = 0;
         await using (var rows = await command.ExecuteReaderAsync(cancellationToken))
         {

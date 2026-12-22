@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Guards;
@@ -43,6 +44,8 @@ public static class DataPlacement
         typeof(UnitType),
         typeof(MediaFile),
         typeof(AuditEntry),
+        typeof(AuditLink),
+        typeof(AuditCheckpoint),
         typeof(RefreshTokenFamily),
         typeof(TwoFactorRedemption),
         typeof(SignInGuard),
@@ -64,6 +67,8 @@ public static class DataPlacement
         typeof(UserPermissionOverride),
         typeof(OrganizationUnit),
         typeof(AuditEntry),
+        typeof(AuditLink),
+        typeof(AuditCheckpoint),
         typeof(OutboxMessage),
         typeof(InboxMessage));
 

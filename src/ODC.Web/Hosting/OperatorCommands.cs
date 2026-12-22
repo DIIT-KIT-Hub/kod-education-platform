@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
@@ -30,6 +31,10 @@ namespace ODC.Web.Hosting;
 /// <c>audit-archive show CODE|platform FILE</c> prints the entries of an archive (a path, or a name in its folder; the
 /// trail a deleted organization left and its earlier archives are the platform's, read with the platform's key also
 /// under its former code: reviews I8.4 and R5-Q01).</item>
+/// <item><c>audit-verify CODE|platform|--all</c>: verifies the chain of a trail whole (<see cref="AuditTrails"/>: every
+/// entry against its link, the checkpoints against their copies outside the database) and prints what it found; a break
+/// is audited and logged as critical, exit 1. <c>audit-verify accept CODE|platform --yes</c> accepts a trail as it is
+/// after a break: the entries outside the chain are taken in and the verification starts at a new checkpoint (audited).</item>
 /// <item><c>outbox dead CODE|platform|--all</c>: the dead outbox messages of a database (event, moments, attempts, last
 /// error; never the payload); <c>outbox retry CODE|platform ID|--all</c> brings one or every dead message back (no attempt
 /// counted, due at once: a running dispatcher delivers it at its next sweep); <c>outbox discard CODE|platform ID --yes</c>
@@ -57,12 +62,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox", "email", "platform-key" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -484,6 +489,10 @@ internal static partial class OperatorCommands
                     return 0;
                 }
 
+            case "audit-verify" when command.Length == 2 && !string.Equals(command[1], "accept", StringComparison.OrdinalIgnoreCase):
+            case "audit-verify" when command.Length == 4 && string.Equals(command[1], "accept", StringComparison.OrdinalIgnoreCase) && command[3] == "--yes" && command[2] != "--all":
+                return await RunAuditVerifyAsync(services, command, output, error, cancellationToken);
+
             case "outbox" when command.Length == 3 && string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase):
             case "outbox" when command.Length == 4 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[3] == "--all" || Guid.TryParse(command[3], out _)):
             case "outbox" when command.Length is 4 or 5 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[3], out _) && (command.Length == 4 || command[4] == "--yes"):
@@ -497,6 +506,94 @@ internal static partial class OperatorCommands
 
         await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
         return 2;
+    }
+
+    /// <summary>
+    /// Runs an <c>audit-verify</c> command: verifies the chains of trails whole, or accepts one as it is after a break.
+    /// A suspended organization's trail is not verified (its database takes no sign-in until it is resumed).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="command">The command: <c>audit-verify TRAIL</c> or <c>audit-verify accept TRAIL --yes</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code: 0 when every trail is whole (or was accepted), else 1.</returns>
+    private static async Task<int> RunAuditVerifyAsync(IServiceProvider services, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var trails = services.GetRequiredService<AuditTrails>();
+        var accept = command.Length == 4;
+        var choice = accept ? command[2] : command[1];
+        var platform = string.Equals(choice, AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase) || choice == "--all";
+        List<Organization> organizations = [];
+        if (!string.Equals(choice, AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
+        {
+            if (await ChooseOrganizationsAsync(services, choice, cancellationToken) is not { } chosen)
+            {
+                return await ReportUnknownAsync(error, choice);
+            }
+
+            organizations = chosen;
+        }
+
+        var failed = 0;
+        if (platform)
+        {
+            failed += await ReportChainAsync(AuditArchives.PlatformTrail, null, trails, accept, output, error, cancellationToken);
+        }
+
+        foreach (var organization in organizations)
+        {
+            if (!organization.IsActive)
+            {
+                await error.WriteLineAsync($"{organization.Code}: suspended, not verified (resume it first).".AsMemory(), cancellationToken);
+                failed += choice == "--all" ? 0 : 1;
+                continue;
+            }
+
+            failed += await ReportChainAsync(organization.Code, organization, trails, accept, output, error, cancellationToken);
+        }
+
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Verifies or accepts one trail and prints the outcome.
+    /// </summary>
+    /// <param name="name">The trail's name for the operator.</param>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="trails">The chains of the trails.</param>
+    /// <param name="accept">Whether to accept it as it is.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>1 when the trail is broken or could not be verified, else 0.</returns>
+    private static async Task<int> ReportChainAsync(string name, Organization? organization, AuditTrails trails, bool accept, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (accept)
+            {
+                var (before, adopted) = await trails.AcceptAsync(organization, cancellationToken);
+                var found = before.IsWhole ? "the chain was whole" : $"{before.BreakCount} breaks accepted: {before.Describe()}";
+                await output.WriteLineAsync($"{name}: accepted ({found}; {adopted} entries taken into the chain). The verification starts at its head now.".AsMemory(), cancellationToken);
+                return 0;
+            }
+
+            var report = await trails.VerifyAsync(organization, full: true, byOperator: true, cancellationToken);
+            if (report.IsWhole)
+            {
+                await output.WriteLineAsync($"{name}: whole ({report.Checked} links checked, from link {report.Start} to {report.HeadSequence}; {report.Checkpoints} checkpoints).".AsMemory(), cancellationToken);
+                return 0;
+            }
+
+            await error.WriteLineAsync($"{name}: BROKEN ({report.BreakCount} breaks): {report.Describe()}".AsMemory(), cancellationToken);
+            return 1;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await error.WriteLineAsync($"{name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            return 1;
+        }
     }
 
     /// <summary>

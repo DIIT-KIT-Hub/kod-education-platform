@@ -131,6 +131,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         });
         services.AddSingleton<EmailQueue>();
         services.AddScoped<DeliveredMessage>();
+        services.AddScoped<EmailWakeInterceptor>();
         services.AddScoped<IEmailOutbox, EmailOutbox>();
         _services = services.BuildServiceProvider();
         _scope = _services.CreateAsyncScope();

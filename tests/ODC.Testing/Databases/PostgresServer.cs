@@ -244,6 +244,8 @@ public sealed class PostgresServer : IAsyncDisposable
         /// <returns>The statement.</returns>
         private static string DeleteAll(List<string> tables) =>
             "DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;"
+            + "DROP TRIGGER IF EXISTS audit_links_append_only ON audit_links;DROP TRIGGER IF EXISTS audit_links_no_truncate ON audit_links;"
+            + "DROP TRIGGER IF EXISTS audit_checkpoints_append_only ON audit_checkpoints;DROP TRIGGER IF EXISTS audit_checkpoints_no_truncate ON audit_checkpoints;"
             + string.Concat(tables.Select(static t => $"DELETE FROM \"{t}\";"));
 
         /// <summary>

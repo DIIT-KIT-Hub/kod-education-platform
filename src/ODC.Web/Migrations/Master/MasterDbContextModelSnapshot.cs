@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222092221_InitialCreate";
+    public override string LastMigrationId => "20261222105534_AuditChain";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -914,6 +914,88 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_user_palettes_text_color", "text_color ~ '^#[0-9a-f]{6}$'");
 
                         t.HasCheckConstraint("ck_user_palettes_theme", "\"theme\" IN ('Light', 'Dark')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.AuditCheckpoint", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<byte[]>("Hash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("hash");
+
+                b.Property<string>("KeyId")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("key_id")
+                    .UseCollation("C");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<byte[]>("Seal")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("seal");
+
+                b.Property<long>("Sequence")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_checkpoints");
+
+                b.HasIndex("Sequence")
+                    .HasDatabaseName("ix_audit_checkpoints_sequence");
+
+                b.ToTable("audit_checkpoints", t =>
+                    {
+                        t.HasCheckConstraint("ck_audit_checkpoints_hash", "octet_length(hash) = 32");
+
+                        t.HasCheckConstraint("ck_audit_checkpoints_kind", "\"kind\" IN ('Genesis', 'Periodic', 'Archive', 'Accepted')");
+
+                        t.HasCheckConstraint("ck_audit_checkpoints_seal", "octet_length(seal) = 32");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.AuditLink", b =>
+            {
+                b.Property<long>("Sequence")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id")
+                    .HasComment("The entry (audit_entries.id); no foreign key: a link outlives an entry removed past the trigger, and the verification names the removal.");
+
+                b.Property<byte[]>("Hash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("hash");
+
+                b.HasKey("Sequence")
+                    .HasName("pk_audit_links");
+
+                b.HasIndex("EntryId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_audit_links_entry_id");
+
+                b.ToTable("audit_links", t =>
+                    {
+                        t.HasCheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32");
                     });
             });
 

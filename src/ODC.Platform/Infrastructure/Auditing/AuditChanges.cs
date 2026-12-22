@@ -48,6 +48,8 @@ internal static class AuditChanges
     /// </summary>
     private static readonly FrozenSet<Type> IgnoredTypes = FrozenSet.Create(
         typeof(AuditEntry),
+        typeof(AuditLink),
+        typeof(AuditCheckpoint),
         typeof(OutboxMessage),
         typeof(InboxMessage),
         typeof(IdentityUserLogin<Guid>),

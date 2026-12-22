@@ -130,6 +130,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddScoped<EnrollAuthenticatorHandler>();
         services.AddSingleton<EmailQueue>();
         services.AddScoped<DeliveredMessage>();
+        services.AddScoped<EmailWakeInterceptor>();
         services.AddScoped<IEmailOutbox, EmailOutbox>();
         _audit.Register(services);
         _services = services.BuildServiceProvider();

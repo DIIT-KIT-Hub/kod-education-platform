@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -190,6 +191,10 @@ public sealed partial class DatabaseInitializer(
         await using (var keys = scopeFactory.CreateAsyncScope())
         {
             await keys.ServiceProvider.GetRequiredService<FileKeys>().GetPlatformKeyAsync(cancellationToken);
+
+            // The key of the audit chains too, before anything writes an entry the chain takes in (created and audited the
+            // first time; a lost one is replaced and logged as critical: AuditChainKeys).
+            await keys.ServiceProvider.GetRequiredService<AuditChainKeys>().GetAsync(cancellationToken);
         }
 
         var roles = await SeedRolesAsync(cancellationToken);
@@ -201,6 +206,14 @@ public sealed partial class DatabaseInitializer(
         await startLock.EnsureHeldAsync(cancellationToken);
         await PrepareOrganizationsAsync(types, cancellationToken);
         await startLock.EnsureHeldAsync(cancellationToken);
+
+        // The chain of every trail begins before the requests: the entries written before it (by an earlier version, by
+        // this start) are taken in by their moments, so the oldest come first and the archive can take them.
+        await TryInitializeAsync("audit chains", async () =>
+        {
+            await using var chains = scopeFactory.CreateAsyncScope();
+            await chains.ServiceProvider.GetRequiredService<AuditTrails>().BeginAllAsync(cancellationToken);
+        });
 
         // The addresses of accounts made before the cabinet's rule of addresses (review R1-Z04): after the organizations,
         // whose copies of the accounts follow.

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
@@ -17,7 +18,7 @@ public sealed class DataPlacementTests
     /// <summary>
     /// The entities placed in both databases.
     /// </summary>
-    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(OutboxMessage), typeof(InboxMessage)];
+    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(OutboxMessage), typeof(InboxMessage)];
 
     [Fact]
     public void Every_entity_configuration_is_placed_in_a_database()

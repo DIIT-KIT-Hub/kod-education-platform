@@ -213,6 +213,31 @@ public static class AuditActions
     public const string AuditArchived = "audit.archived";
 
     /// <summary>
+    /// The key of the audit chains was created (the platform's trail; the details say whether chains of an earlier key
+    /// remain, which then fail their verification until the operator accepts them).
+    /// </summary>
+    public const string AuditChainKeyCreated = "audit.chain-key-created";
+
+    /// <summary>
+    /// A verification found a trail's chain broken — an entry changed, removed, inserted past the chain or moved, a
+    /// checkpoint forged or gone, the chain shortened (the entity is the trail, <c>AuditTrail</c>; the details describe
+    /// the breaks). Written in the organization's trail and the platform's, logged as critical; <c>/health/ready</c> is
+    /// degraded until a verification finds the trail whole again or the operator accepts it.
+    /// </summary>
+    public const string AuditChainBroken = "audit.chain-broken";
+
+    /// <summary>
+    /// A verification found a trail's chain whole: the operator's (<c>audit-verify</c>) or the server's after a break.
+    /// </summary>
+    public const string AuditChainVerified = "audit.chain-verified";
+
+    /// <summary>
+    /// The operator accepted a trail as it is after a break (<c>audit-verify accept</c>): its entries outside the chain
+    /// were taken in and the verification starts at a new checkpoint.
+    /// </summary>
+    public const string AuditChainAccepted = "audit.chain-accepted";
+
+    /// <summary>
     /// Somebody read the audit log (PCI DSS 10.2.1.3: every access to the audit trail is itself audited): written to the
     /// platform's trail at every read of a page, the details naming the trail, the filters (never the searched text) and
     /// the page.

@@ -1,0 +1,514 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Domain.Audit;
+
+namespace ODC.Platform.UnitTests.Infrastructure.Auditing;
+
+/// <summary>
+/// The keyed chain of an audit trail on PostgreSQL: every entry is linked in the save that writes it, writers of one
+/// trail take their numbers one after another, and the verification finds an entry changed, removed, moved or written
+/// past the chain, a link forged, a tail cut off, a checkpoint forged or removed — what the owner of the database or a
+/// superuser could do past the trigger (the tests change the rows as such an account, with no trigger in place) — while
+/// the operator's archive keeps the chain verifiable.
+/// </summary>
+/// <param name="database">The test databases of the class (the master's trail is the one chained).</param>
+public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The moment of the tests.
+    /// </summary>
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// The moment before which the archive takes the entries.
+    /// </summary>
+    private static readonly DateTimeOffset Cut = new(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// The folder of the anchors and archives.
+    /// </summary>
+    private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
+    /// The chain's key.
+    /// </summary>
+    private readonly AuditChainKey _key = new(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    private readonly FakeTimeProvider _time = new(Now);
+
+    /// <summary>
+    /// Gets the cancellation token of the test.
+    /// </summary>
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// Gets the trail of the tests.
+    /// </summary>
+    private static string Trail => AuditChain.PlatformTrail;
+
+    /// <summary>
+    /// Gets the checkpoints kept outside the database.
+    /// </summary>
+    private AuditAnchors Anchors => new(Path.Combine(_folder.Path, "chain"));
+
+    /// <inheritdoc />
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public async Task Entries_are_linked_in_the_save_that_writes_them_and_the_chain_verifies_whole()
+    {
+        await PrepareAsync();
+        var first = await WriteAsync(3);
+        var second = await WriteAsync(2);
+
+        Assert.Equal([.. first, .. second], await LinkedEntriesAsync());
+        var report = await VerifyAsync();
+        Assert.True(report.IsWhole, report.Describe());
+        Assert.Equal(5, report.HeadSequence);
+        Assert.Equal(5, report.Checked);
+    }
+
+    [Fact]
+    public async Task Entries_written_before_the_chain_began_are_taken_in_by_their_moments()
+    {
+        // Nothing is linked before the beginning, so the entries of an earlier version come first and the archive can take
+        // them: an entry written later with an older moment goes before the newer ones.
+        await PrepareAsync(begin: false);
+        var newer = await WriteAsync(2);
+        var older = await WriteAsync(1, at: Now.AddYears(-1));
+        Assert.Empty(await LinkedEntriesAsync());
+
+        await BeginAsync();
+
+        Assert.Equal([.. older, .. newer], await LinkedEntriesAsync());
+        var after = await WriteAsync(1);
+        Assert.Equal([.. older, .. newer, .. after], await LinkedEntriesAsync());
+        Assert.True((await VerifyAsync()).IsWhole);
+    }
+
+    [Fact]
+    public async Task A_changed_entry_breaks_its_link_only()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(4);
+
+        await ExecuteAsync($"UPDATE audit_entries SET details = 'Підмінено' WHERE id = '{ids[2]}'");
+
+        var report = await VerifyAsync();
+        Assert.Equal(1, report.BreakCount);
+        Assert.Contains("does not match link 3", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_removed_entry_is_found_by_its_link()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(4);
+
+        await ExecuteAsync($"DELETE FROM audit_entries WHERE id = '{ids[1]}'");
+
+        var report = await VerifyAsync();
+        Assert.Contains("of link 2 is missing", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_entry_removed_with_its_link_leaves_a_gap()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(4);
+
+        await ExecuteAsync($"DELETE FROM audit_links WHERE sequence = 2; DELETE FROM audit_entries WHERE id = '{ids[1]}'");
+
+        var report = await VerifyAsync();
+        Assert.False(report.IsWhole);
+        Assert.Contains(report.Breaks, b => b.Contains("links 2–2 are missing", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Entries_moved_in_the_chain_are_found()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(4);
+
+        await ExecuteAsync(
+            $"""
+            UPDATE audit_links SET entry_id = gen_random_uuid() WHERE sequence IN (2, 3);
+            UPDATE audit_links SET entry_id = '{ids[2]}' WHERE sequence = 2;
+            UPDATE audit_links SET entry_id = '{ids[1]}' WHERE sequence = 3;
+            """);
+
+        var report = await VerifyAsync();
+        Assert.Equal(2, report.BreakCount);
+        Assert.Contains(report.Breaks, b => b.Contains("does not match link 2", StringComparison.Ordinal));
+        Assert.Contains(report.Breaks, b => b.Contains("does not match link 3", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_link_forged_without_the_key_is_found()
+    {
+        await PrepareAsync();
+        await WriteAsync(3);
+        var forged = Entry(Now.AddMinutes(-1));
+        await using (var plain = new MasterDbContext(database.MasterOptions))
+        {
+            plain.AuditEntries.Add(forged);
+            await plain.SaveChangesAsync(Token);
+        }
+
+        await ExecuteAsync($"INSERT INTO audit_links (sequence, entry_id, hash) VALUES (4, '{forged.Id}', '\\x{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))}')");
+
+        var report = await VerifyAsync();
+        Assert.Contains("does not match link 4", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_chain_written_with_another_key_does_not_verify()
+    {
+        await PrepareAsync();
+        await WriteAsync(3, new AuditChainKey(RandomNumberGenerator.GetBytes(32)));
+
+        var report = await VerifyAsync();
+
+        Assert.Equal(3, report.BreakCount);
+    }
+
+    [Fact]
+    public async Task An_entry_written_past_the_chain_is_found_once_the_chain_began()
+    {
+        await PrepareAsync();
+        await WriteAsync(2);
+        await using (var plain = new MasterDbContext(database.MasterOptions))
+        {
+            plain.AuditEntries.Add(Entry(Now.AddDays(-30)));
+            await plain.SaveChangesAsync(Token);
+        }
+
+        Assert.True((await VerifyAsync(full: false)).IsWhole);
+        var report = await VerifyAsync();
+        Assert.Equal(1, report.Unchained);
+        Assert.Contains("outside the chain", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Entries_cut_off_the_end_are_found_by_the_checkpoint_and_its_copy_outside()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(5);
+        await SealAsync();
+
+        await ExecuteAsync($"DELETE FROM audit_links WHERE sequence > 3; DELETE FROM audit_entries WHERE id IN ('{ids[3]}', '{ids[4]}')");
+
+        var report = await VerifyAsync();
+        Assert.Contains("entries were removed from its end", Assert.Single(report.Breaks), StringComparison.Ordinal);
+
+        // The checkpoints go too: the copies kept outside the database still name them.
+        await ExecuteAsync("DELETE FROM audit_checkpoints");
+        report = await VerifyAsync();
+        Assert.Equal(2, report.Breaks.Count(static b => b.Contains("kept outside the database is gone from it or changed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_forged_checkpoint_is_found()
+    {
+        await PrepareAsync();
+        await WriteAsync(2);
+
+        await ExecuteAsync(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"INSERT INTO audit_checkpoints (id, kind, sequence, hash, created_at, key_id, seal) VALUES (gen_random_uuid(), 'Archive', 2, '\\x{Convert.ToHexStringLower(new byte[32])}', now(), '{_key.Id}', '\\x{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))}')"));
+
+        var report = await VerifyAsync();
+        Assert.Contains("does not carry the seal of the chain's key", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_archive_keeps_its_boundary_and_the_verification_starts_there()
+    {
+        var connectionString = await PrepareAsync(triggers: true);
+        var old = await WriteAsync(3, at: Cut.AddDays(-10));
+        var kept = await WriteAsync(2, at: Cut.AddDays(10));
+        var archives = new AuditArchives(null!, null!, null!, null!, null!, null!, _time, Trails());
+        var fileKey = EncryptedFile.NewKey();
+
+        var archive = await archives.ArchiveAsync(connectionString, fileKey, "platform", Path.Combine(_folder.Path, "archives"), Cut, Token);
+
+        Assert.Equal(3, archive.Count);
+        var lines = new List<string>();
+        await foreach (var line in AuditArchives.ReadAsync(archive.File!, fileKey, Token))
+        {
+            lines.Add(line);
+        }
+
+        Assert.All(lines, static line => Assert.Contains("\"chain_sequence\":", line, StringComparison.Ordinal));
+        Assert.Contains("\"chain_sequence\":3", lines[^1], StringComparison.Ordinal);
+        var linked = await LinkedEntriesAsync();
+        Assert.Equal(3, linked.Count);
+        Assert.Equal(kept, linked[..2]);
+        Assert.Empty(linked.Intersect(old));
+
+        var report = await VerifyAsync();
+        Assert.True(report.IsWhole, report.Describe());
+        Assert.Equal(3, report.Start);
+        Assert.Equal(6, report.HeadSequence);
+        Assert.Contains(Anchors.Read(Trail, _key.Id).Checkpoints, static c => c is { Kind: AuditCheckpointKind.Archive, Sequence: 3 });
+
+        // Outside an archiving the links and checkpoints stay as they are.
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("DELETE FROM audit_links WHERE sequence = 4"));
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("UPDATE audit_links SET hash = hash WHERE sequence = 4"));
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("DELETE FROM audit_checkpoints"));
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("TRUNCATE audit_links"));
+    }
+
+    [Fact]
+    public async Task Writers_of_one_trail_at_once_take_their_numbers_one_after_another()
+    {
+        await PrepareAsync();
+        const int Writers = 8;
+        const int Saves = 15;
+
+        // The connections of the pool and the chain's statements are prepared first, so neither measurement pays for them.
+        await Task.WhenAll(Enumerable.Range(0, Writers).Select(_ => Task.Run(() => WriteAsync(1))));
+        await PrepareAsync();
+        var plain = await TimeAsync(() => Task.WhenAll(Enumerable.Range(0, Writers).Select(_ => Task.Run(async () =>
+        {
+            for (var save = 0; save < Saves; save++)
+            {
+                await using var context = new MasterDbContext(database.MasterOptions);
+                context.AuditEntries.Add(Entry(Now));
+                await context.SaveChangesAsync(Token);
+            }
+        }))));
+        await PrepareAsync();
+        var chained = await TimeAsync(() => Task.WhenAll(Enumerable.Range(0, Writers).Select(_ => Task.Run(async () =>
+        {
+            for (var save = 0; save < Saves; save++)
+            {
+                await WriteAsync(1);
+            }
+        }))));
+
+        var linked = await LinkedEntriesAsync();
+        Assert.Equal(Writers * Saves, linked.Count);
+        Assert.Equal(linked.Count, linked.Distinct().Count());
+        var report = await VerifyAsync();
+        Assert.True(report.IsWhole, report.Describe());
+        Assert.Equal(Writers * Saves, report.HeadSequence);
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{Writers} writers × {Saves} saves of one entry: {plain.TotalMilliseconds:F0} ms without the chain, {chained.TotalMilliseconds:F0} ms with it"));
+    }
+
+    [Fact]
+    public async Task The_readiness_counts_the_trails_whose_newest_outcome_is_a_break()
+    {
+        await PrepareAsync();
+        await using (var master = new MasterDbContext(database.MasterOptions))
+        {
+            master.AuditEntries.AddRange(
+                Outcome(AuditActions.AuditChainBroken, "platform", Now.AddHours(-2)),
+                Outcome(AuditActions.AuditChainVerified, "platform", Now.AddHours(-1)),
+                Outcome(AuditActions.AuditChainVerified, "a", Now.AddHours(-2)),
+                Outcome(AuditActions.AuditChainBroken, "a", Now.AddHours(-1)),
+                Outcome(AuditActions.AuditChainBroken, "b", Now.AddHours(-2)),
+                Outcome(AuditActions.AuditChainAccepted, "b", Now.AddHours(-1)),
+                Outcome(AuditActions.AuditChainKeyCreated, "c", Now));
+            await master.SaveChangesAsync(Token);
+        }
+
+        await using var context = new MasterDbContext(database.MasterOptions);
+        Assert.Equal(1, await AuditTrails.CountBrokenAsync(context, Token));
+    }
+
+    /// <summary>
+    /// An entry of the trail.
+    /// </summary>
+    /// <param name="occurredAt">When it happened.</param>
+    /// <returns>The entry.</returns>
+    private static AuditEntry Entry(DateTimeOffset occurredAt) =>
+        new(occurredAt, "users.updated", Guid.NewGuid(), "admin@odc.local", "User", Guid.NewGuid().ToString(), "Змінено", "127.0.0.1");
+
+    /// <summary>
+    /// An entry about a trail's chain.
+    /// </summary>
+    /// <param name="action">The outcome.</param>
+    /// <param name="trail">The trail.</param>
+    /// <param name="occurredAt">When.</param>
+    /// <returns>The entry.</returns>
+    private static AuditEntry Outcome(string action, string trail, DateTimeOffset occurredAt) =>
+        new(occurredAt, action, null, "audit-verify", AuditTrails.EntityType, trail, "Перевірка", null);
+
+    /// <summary>
+    /// Measures a piece of work.
+    /// </summary>
+    /// <param name="work">The work.</param>
+    /// <returns>How long it took.</returns>
+    private static async Task<TimeSpan> TimeAsync(Func<Task> work)
+    {
+        var started = Stopwatch.GetTimestamp();
+        await work();
+        return Stopwatch.GetElapsedTime(started);
+    }
+
+    /// <summary>
+    /// Empties the databases, with or without the trail's triggers (without them the test changes the rows as the
+    /// database's owner or a superuser would, past the trigger), forgets the copies kept outside it and begins the trail's
+    /// chain.
+    /// </summary>
+    /// <param name="triggers">Whether to put the triggers in place.</param>
+    /// <param name="begin">Whether to begin the chain (nothing is linked before).</param>
+    /// <returns>The master's connection.</returns>
+    private async Task<string> PrepareAsync(bool triggers = false, bool begin = true)
+    {
+        database.Reset();
+        if (Directory.Exists(Anchors.Folder))
+        {
+            Directory.Delete(Anchors.Folder, recursive: true);
+        }
+
+        string connectionString;
+        await using (var master = new MasterDbContext(database.MasterOptions))
+        {
+            if (triggers)
+            {
+                await master.Database.ExecuteSqlRawAsync(AuditArchives.AppendOnlySql, Token);
+            }
+
+            connectionString = master.Database.GetConnectionString()!;
+        }
+
+        if (begin)
+        {
+            await BeginAsync();
+        }
+
+        return connectionString;
+    }
+
+    /// <summary>
+    /// The keys of the chains, holding the test's key.
+    /// </summary>
+    /// <param name="key">Another key than the test's, if any.</param>
+    /// <returns>The keys.</returns>
+    private AuditChainKeys Keys(AuditChainKey? key = null)
+    {
+        var keys = new AuditChainKeys(null!, null!, Anchors, _time, NullLogger<AuditChainKeys>.Instance);
+        keys.Use(key ?? _key);
+        return keys;
+    }
+
+    /// <summary>
+    /// The trails, as far as the archive and the beginning of a chain need them.
+    /// </summary>
+    /// <returns>The trails.</returns>
+    private AuditTrails Trails() => new(null!, null!, null!, null!, null!, Keys(), Anchors, _time, NullLogger<AuditTrails>.Instance);
+
+    /// <summary>
+    /// Writes entries in one save of a context that chains them.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    /// <param name="key">Another key than the test's, if any.</param>
+    /// <param name="at">When they happened (else now).</param>
+    /// <returns>Their identifiers, in the order written.</returns>
+    private async Task<List<Guid>> WriteAsync(int count, AuditChainKey? key = null, DateTimeOffset? at = null)
+    {
+        using var keys = Keys(key);
+        var options = new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
+            .AddInterceptors(new AuditChainInterceptor(keys, new OrganizationContext()))
+            .Options;
+        await using var context = new MasterDbContext(options);
+        var entries = Enumerable.Range(0, count).Select(i => Entry((at ?? Now).AddSeconds(i))).ToList();
+        context.AuditEntries.AddRange(entries);
+        await context.SaveChangesAsync(Token);
+        return [.. entries.Select(static e => e.Id)];
+    }
+
+    /// <summary>
+    /// Begins the trail's chain (the beginning and the head sealed, their copies kept outside the database).
+    /// </summary>
+    /// <returns>A task.</returns>
+    private async Task BeginAsync()
+    {
+        await using var master = new MasterDbContext(database.MasterOptions);
+        await Trails().PrepareArchiveAsync(master.Database.GetConnectionString()!, Trail, Token);
+    }
+
+    /// <summary>
+    /// Seals the chain's head with a checkpoint and copies it outside the database (what a verification of a whole chain
+    /// does).
+    /// </summary>
+    /// <returns>A task.</returns>
+    private async Task SealAsync()
+    {
+        await using var connection = Connection();
+        await connection.OpenAsync(Token);
+        var (sequence, hash) = await AuditChain.HeadAsync(connection, null, Token);
+        var checkpoint = await AuditChain.WriteCheckpointAsync(connection, null, _key, Trail, AuditCheckpointKind.Periodic, sequence, hash, Now, Token);
+        Anchors.Append(Trail, [checkpoint]);
+    }
+
+    /// <summary>
+    /// Verifies the trail.
+    /// </summary>
+    /// <param name="full">Whether to verify whole.</param>
+    /// <returns>The report.</returns>
+    private async Task<AuditChainReport> VerifyAsync(bool full = true)
+    {
+        await using var connection = Connection();
+        await connection.OpenAsync(Token);
+        return await AuditChain.VerifyAsync(connection, _key, Trail, Anchors.Read(Trail, _key.Id), full, Token);
+    }
+
+    /// <summary>
+    /// The entries of the links, in the chain's order.
+    /// </summary>
+    /// <returns>The entries.</returns>
+    private async Task<List<Guid>> LinkedEntriesAsync()
+    {
+        await using var connection = Connection();
+        await connection.OpenAsync(Token);
+        await using var command = new NpgsqlCommand("SELECT entry_id FROM audit_links ORDER BY sequence", connection);
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        List<Guid> entries = [];
+        while (await reader.ReadAsync(Token))
+        {
+            entries.Add(reader.GetGuid(0));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Runs statements on the master as its owner.
+    /// </summary>
+    /// <param name="sql">The statements.</param>
+    /// <returns>A task.</returns>
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = Connection();
+        await connection.OpenAsync(Token);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    /// <summary>
+    /// A connection to the master.
+    /// </summary>
+    /// <returns>The connection (not open).</returns>
+    private NpgsqlConnection Connection()
+    {
+        using var master = new MasterDbContext(database.MasterOptions);
+        return new NpgsqlConnection(master.Database.GetConnectionString());
+    }
+}

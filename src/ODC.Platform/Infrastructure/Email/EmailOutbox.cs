@@ -20,6 +20,7 @@ namespace ODC.Platform.Infrastructure.Email;
 /// </summary>
 /// <param name="options">The e-mail settings.</param>
 /// <param name="queue">The encryption and the sender's wake signal.</param>
+/// <param name="wake">Wakes the sender after the commit of a transaction its caller opened.</param>
 /// <param name="master">The master database of the scope (<see cref="Enqueue"/>).</param>
 /// <param name="scopes">Creates the scope of a save of its own (<see cref="SendAsync"/>).</param>
 /// <param name="delivered">The outbox message whose reaction runs in this scope, if any.</param>
@@ -28,6 +29,7 @@ namespace ODC.Platform.Infrastructure.Email;
 internal sealed partial class EmailOutbox(
     IOptions<EmailOptions> options,
     EmailQueue queue,
+    EmailWakeInterceptor wake,
     MasterDbContext master,
     IServiceScopeFactory scopes,
     DeliveredMessage delivered,
@@ -63,7 +65,18 @@ internal sealed partial class EmailOutbox(
         if (!_wakesAfterSave)
         {
             _wakesAfterSave = true;
-            master.SavedChanges += (_, _) => queue.Wake();
+            master.SavedChanges += (_, _) =>
+            {
+                // Inside a transaction of the caller the rows are visible only once it commits.
+                if (master.Database.CurrentTransaction is null)
+                {
+                    queue.Wake();
+                }
+                else
+                {
+                    wake.Pending = true;
+                }
+            };
         }
     }
 
