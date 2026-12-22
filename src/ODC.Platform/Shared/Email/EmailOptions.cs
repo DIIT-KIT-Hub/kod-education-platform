@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Platform.Shared.Email;
 
 /// <summary>
@@ -64,6 +66,13 @@ public sealed class EmailOptions
     /// sent: for development and tests, so activation codes can be read without a mail server. Takes precedence over SMTP.
     /// </summary>
     public string? PickupDirectory { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many days an e-mail nobody could be sent (dead) is kept for the operator with its recipient and
+    /// text, encrypted (audit finding DB-13).
+    /// </summary>
+    [Range(1, 365)]
+    public int DeadRetentionDays { get; set; } = 30;
 
     /// <summary>
     /// Gets a value indicating whether e-mails go to <see cref="PickupDirectory"/>.

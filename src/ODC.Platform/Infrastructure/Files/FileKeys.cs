@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -13,7 +14,10 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <summary>
 /// The keys of the files: one per organization (in its registry row) and one of the platform (requests to the support,
 /// images, the trails of deleted organizations; <see cref="PlatformSecret"/>), each encrypted with Data Protection and kept
-/// decrypted in memory once used. The platform's key is created the first time it is needed — the start asks for it —
+/// decrypted in memory once used. While a key is being changed (<see cref="FileKeyRotation"/>, audit finding DB-12) its owner
+/// has two, the current one and the previous one (<see cref="FileKeyRing"/>). A server learns of a change as it reads the
+/// registry again, the platform's keys at the latest after <see cref="PlatformLifetime"/>; a file that names a key it does
+/// not know makes it read them at once. The platform's key is created the first time it is needed — the start asks for it —
 /// and only when nothing shows it existed before (review R5-V07): a master database restored from a copy older than the
 /// key, or another master database configured, would otherwise get a new key in silence, and every file and archive of
 /// the platform would become unreadable. The creation is audited in the platform's trail.
@@ -33,22 +37,27 @@ public sealed class FileKeys(
     TimeProvider timeProvider) : IDisposable
 {
     /// <summary>
+    /// How long the platform's keys are used before they are read again (as long as the registry of organizations is).
+    /// </summary>
+    internal static readonly TimeSpan PlatformLifetime = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// The decrypted keys of organizations by their encrypted form (a new key is a new entry).
     /// </summary>
     private readonly ConcurrentDictionary<string, byte[]> _organizations = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Serializes the creation of the platform's key.
+    /// Serializes the reading and the creation of the platform's key.
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>
-    /// The decrypted key of the platform.
+    /// The decrypted keys of the platform as last read.
     /// </summary>
-    private byte[]? _platform;
+    private volatile PlatformKeys? _platform;
 
     /// <summary>
-    /// Gets the key of an organization's files.
+    /// Gets the key of an organization's files (the one new files are written with).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <returns>The key.</returns>
@@ -57,73 +66,19 @@ public sealed class FileKeys(
     public byte[] Of(Organization organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var stored = organization.FileKey ?? throw new OrganizationKeyMissingException(organization.Code, organization.Id);
-        return _organizations.GetOrAdd(stored, static (value, state) => state.Secrets.UnprotectFileKey(OrganizationSecrets.OwnerOf(state.Id), value), (Secrets: secrets, organization.Id));
+        return Unprotect(organization.Id, organization.FileKey ?? throw new OrganizationKeyMissingException(organization.Code, organization.Id));
     }
 
     /// <summary>
-    /// Gets the key of the platform's files, creating it the first time — unless something shows it existed (review
-    /// R5-V07).
+    /// Gets the key of the platform's files (the one new files are written with), creating it the first time — unless
+    /// something shows it existed (review R5-V07).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The key.</returns>
     /// <exception cref="PlatformKeyMissingException">When the master database holds no key but files, archives or rows
     /// of the platform encrypted with one exist.</exception>
     public async Task<byte[]> GetPlatformKeyAsync(CancellationToken cancellationToken)
-    {
-        if (_platform is { } known)
-        {
-            return known;
-        }
-
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (_platform is { } again)
-            {
-                return again;
-            }
-
-            await using var scope = scopes.CreateAsyncScope();
-            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-            var stored = await master.PlatformSecrets.AsNoTracking().FirstOrDefaultAsync(static s => s.Name == PlatformSecret.FileKeysName, cancellationToken);
-            if (stored is null)
-            {
-                if (await FindTracesAsync(scope.ServiceProvider, master, cancellationToken) is { Count: > 0 } traces)
-                {
-                    throw new PlatformKeyMissingException(traces);
-                }
-
-                var key = EncryptedFile.NewKey();
-                master.PlatformSecrets.Add(new PlatformSecret(PlatformSecret.FileKeysName, secrets.ProtectFileKey(OrganizationSecrets.Platform, key), timeProvider.GetUtcNow()));
-
-                // Written with the key, in its save.
-                scope.ServiceProvider.GetRequiredService<IAuditLogger>().Add(
-                    AuditActions.PlatformKeyCreated,
-                    nameof(PlatformSecret),
-                    PlatformSecret.FileKeysName,
-                    "Створено ключ файлів платформи (звернення до підтримки, зображення, журнали аудиту видалених організацій): у майстер-базі його не було, і жодного файла чи архіву, зашифрованого попереднім, не знайдено",
-                    AuditTrail.Platform);
-                try
-                {
-                    await master.SaveChangesAsync(cancellationToken);
-                    return _platform = key;
-                }
-                catch (DbUpdateException)
-                {
-                    // Another server created it first: use theirs.
-                    master.ChangeTracker.Clear();
-                    stored = await master.PlatformSecrets.AsNoTracking().FirstAsync(static s => s.Name == PlatformSecret.FileKeysName, cancellationToken);
-                }
-            }
-
-            return _platform = secrets.UnprotectFileKey(OrganizationSecrets.Platform, stored.Value);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
+        => (await GetPlatformRingAsync(cancellationToken)).Current;
 
     /// <summary>
     /// Creates the encrypted key of a new organization.
@@ -137,8 +92,8 @@ public sealed class FileKeys(
 
     /// <summary>
     /// The archives of the audit trail written with the platform's key: the platform's own (<c>platform-before-…</c>), the
-    /// trails deleted organizations left (<c>…-deleted-…</c>), what was rescued of a damaged archive of one
-    /// (<c>….partial.jsonl.odc</c>) and the operator's archives of an organization the registry
+    /// trails deleted organizations left (<c>…-deleted-…</c>) and restores replaced (<c>…-replaced-…</c>), what was rescued
+    /// of a damaged archive of one (<c>….partial.jsonl.odc</c>) and the operator's archives of an organization the registry
     /// no longer holds (given to the platform when it was deleted).
     /// </summary>
     /// <param name="master">The master database (the registry).</param>
@@ -159,10 +114,149 @@ public sealed class FileKeys(
             .Where(file => Path.GetFileName(file) is var name
                 && (name.StartsWith(AuditArchives.PlatformTrail + "-before-", StringComparison.Ordinal)
                     || name.Contains("-deleted-", StringComparison.Ordinal)
+                    || name.Contains(AuditArchives.ReplacedMark, StringComparison.Ordinal)
                     || name.EndsWith(AuditArchives.PartialExtension, StringComparison.Ordinal)
                     || (name.Contains("-before-", StringComparison.Ordinal) && AuditArchives.OwnerOf(name) is { } owner && !known.Contains(owner))))
             .Order(StringComparer.Ordinal);
         return [.. archives];
+    }
+
+    /// <summary>
+    /// Gets every key that opens an organization's files.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The keys, the current one first.</returns>
+    /// <exception cref="OrganizationKeyMissingException">When the registry holds no key of the organization.</exception>
+    internal FileKeyRing RingOf(Organization organization)
+    {
+        var current = Of(organization);
+        return organization.PreviousFileKey is { } previous ? new FileKeyRing(current, Unprotect(organization.Id, previous)) : new FileKeyRing(current);
+    }
+
+    /// <summary>
+    /// Gets the key a new file of an organization is written with: the registry's (at most a minute old), not the one the
+    /// unit of work was entered with — a request may have begun long before its file is written (a slow upload), and a file
+    /// written with a key that was changed meanwhile would keep the previous key from being removed.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The key.</returns>
+    internal async Task<byte[]> CurrentOfAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var stored = scope.ServiceProvider.GetService<OrganizationRegistry>() is { } registry ? await registry.FindAsync(organization.Id, cancellationToken) : null;
+
+        // One the registry does not hold yet (a creation under way) is the unit of work's.
+        return Of(stored?.FileKey is null ? organization : stored);
+    }
+
+    /// <summary>
+    /// Gets the keys that open one file of an organization: those the unit of work knows, or — when the file names another
+    /// one, changed since this server read the registry — those the registry holds now.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="file">The file (seekable).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The keys.</returns>
+    internal async Task<FileKeyRing> RingForAsync(Organization organization, Stream file, CancellationToken cancellationToken)
+    {
+        var known = RingOf(organization);
+        if (EncryptedFile.KeyIdOf(file) is not { } id || known.Holds(id))
+        {
+            return known;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        return await master.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == organization.Id, cancellationToken) is { } stored ? RingOf(stored) : known;
+    }
+
+    /// <summary>
+    /// Gets the keys that open one file of the platform, read again when the file names one this server does not know.
+    /// </summary>
+    /// <param name="file">The file (seekable).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The keys.</returns>
+    internal async Task<FileKeyRing> PlatformRingForAsync(Stream file, CancellationToken cancellationToken)
+    {
+        var known = await GetPlatformRingAsync(cancellationToken);
+        if (EncryptedFile.KeyIdOf(file) is not { } id || known.Holds(id))
+        {
+            return known;
+        }
+
+        ForgetPlatformKeys();
+        return await GetPlatformRingAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Forgets the platform's keys in memory: the next use reads them again (they were changed).
+    /// </summary>
+    internal void ForgetPlatformKeys() => _platform = null;
+
+    /// <summary>
+    /// Gets every key that opens the platform's files, creating the first one (<see cref="GetPlatformKeyAsync"/>).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The keys, the current one first.</returns>
+    internal async Task<FileKeyRing> GetPlatformRingAsync(CancellationToken cancellationToken)
+    {
+        if (_platform is { } known && timeProvider.GetUtcNow() < known.Expires)
+        {
+            return known.Ring;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_platform is { } again && timeProvider.GetUtcNow() < again.Expires)
+            {
+                return again.Ring;
+            }
+
+            await using var scope = scopes.CreateAsyncScope();
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var rows = await master.PlatformSecrets.AsNoTracking()
+                .Where(static s => s.Name == PlatformSecret.FileKeysName || s.Name == PlatformSecret.PreviousFileKeysName)
+                .ToListAsync(cancellationToken);
+            var stored = rows.Find(static s => s.Name == PlatformSecret.FileKeysName);
+            if (stored is null)
+            {
+                if (await FindTracesAsync(scope.ServiceProvider, master, cancellationToken) is { Count: > 0 } traces)
+                {
+                    throw new PlatformKeyMissingException(traces);
+                }
+
+                var key = EncryptedFile.NewKey();
+                master.PlatformSecrets.Add(new PlatformSecret(PlatformSecret.FileKeysName, secrets.ProtectFileKey(OrganizationSecrets.Platform, key), timeProvider.GetUtcNow()));
+
+                // Written with the key, in its save.
+                scope.ServiceProvider.GetRequiredService<IAuditLogger>().Add(
+                    AuditActions.PlatformKeyCreated,
+                    nameof(PlatformSecret),
+                    PlatformSecret.FileKeysName,
+                    "Створено ключ файлів платформи (звернення до підтримки, зображення, журнали аудиту видалених організацій): у майстер-базі його не було, і жодного файла чи архіву, зашифрованого попереднім, не знайдено",
+                    AuditTrail.Platform);
+                try
+                {
+                    await master.SaveChangesAsync(cancellationToken);
+                    return Keep(new FileKeyRing(key));
+                }
+                catch (DbUpdateException)
+                {
+                    // Another server created it first: use theirs.
+                    master.ChangeTracker.Clear();
+                    stored = await master.PlatformSecrets.AsNoTracking().FirstAsync(static s => s.Name == PlatformSecret.FileKeysName, cancellationToken);
+                }
+            }
+
+            var current = secrets.UnprotectFileKey(OrganizationSecrets.Platform, stored.Value);
+            return Keep(TryUnprotectPlatform(rows.Find(static s => s.Name == PlatformSecret.PreviousFileKeysName)) is { } previous ? new FileKeyRing(current, previous) : new FileKeyRing(current));
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>
@@ -206,4 +300,49 @@ public sealed class FileKeys(
 
         return traces;
     }
+
+    /// <summary>
+    /// Keeps the platform's keys in memory for a while.
+    /// </summary>
+    /// <param name="ring">The keys.</param>
+    /// <returns>The keys.</returns>
+    private FileKeyRing Keep(FileKeyRing ring)
+    {
+        _platform = new PlatformKeys(ring, timeProvider.GetUtcNow() + PlatformLifetime);
+        return ring;
+    }
+
+    /// <summary>
+    /// Decrypts the platform's previous key. One that does not decrypt opens nothing and is left out: the application role
+    /// may add rows of secrets, and such a row must not take the current key's files away.
+    /// </summary>
+    /// <param name="secret">The row, if there is one.</param>
+    /// <returns>The key, or <see langword="null"/>.</returns>
+    private byte[]? TryUnprotectPlatform(PlatformSecret? secret)
+    {
+        try
+        {
+            return secret is null ? null : secrets.UnprotectFileKey(OrganizationSecrets.Platform, secret.Value);
+        }
+        catch (Exception exception) when (exception is CryptographicException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Decrypts a key of an organization once.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="stored">The key as the registry keeps it.</param>
+    /// <returns>The key.</returns>
+    private byte[] Unprotect(Guid organization, string stored)
+        => _organizations.GetOrAdd(stored, static (value, state) => state.Secrets.UnprotectFileKey(OrganizationSecrets.OwnerOf(state.Id), value), (Secrets: secrets, Id: organization));
+
+    /// <summary>
+    /// The platform's keys as read from the master database.
+    /// </summary>
+    /// <param name="Ring">The keys.</param>
+    /// <param name="Expires">When they are read again.</param>
+    private sealed record PlatformKeys(FileKeyRing Ring, DateTimeOffset Expires);
 }

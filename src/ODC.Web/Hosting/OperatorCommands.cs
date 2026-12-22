@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Signatures;
@@ -21,9 +22,15 @@ namespace ODC.Web.Hosting;
 /// <list type="bullet">
 /// <item><c>migrate</c>: migrates the master and every organization's database and seeds (what every start does).</item>
 /// <item><c>backup CODE|--all</c>: an encrypted backup of an organization (its database and files) into
-/// <c>Organizations:BackupRoot</c>.</item>
-/// <item><c>restore CODE FOLDER</c>: replaces an organization's database and files with its backup.</item>
+/// <c>Organizations:BackupRoot</c>; <c>backup platform</c> of the master database and the platform's files, encrypted for
+/// the certificate of Data Protection (audit finding DB-06, <see cref="PlatformBackups"/>).</item>
+/// <item><c>restore CODE FOLDER [--without-trail]</c>: replaces an organization's database and files with its backup; the
+/// audit trail that goes is kept in an archive first, and only <c>--without-trail</c> lets the restore go on when it cannot
+/// be (audit finding DB-04). <c>restore platform FOLDER</c> restores the master on a server that lost it.</item>
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
+/// <item><c>rotate-file-key CODE|platform|--all</c>: a new key of the files of an organization or of the platform; every
+/// file and audit archive is encrypted again while the cabinet works, and the previous key is removed once all of them read
+/// with the new one (audit finding DB-12, <see cref="FileKeyRotation"/>). Run again, it goes on with a change cut off.</item>
 /// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates and
 /// servers of providers it brings; <c>trust-list approve TAG</c> records the approval in the master database for every
 /// server and makes it current here (reviews R3-N01, R3-T06).</item>
@@ -54,6 +61,8 @@ namespace ODC.Web.Hosting;
 /// <item><c>grant-administrator EMAIL [--yes]</c>: when nobody can administer the platform any more, says what would make
 /// an existing account its administrator; with <c>--yes</c> gives it the administrator's role in an active organization and
 /// unblocks it, audited (audit findings TEN-03, TEN-04; <see cref="AdministratorGrants"/>).</item>
+/// <item><c>anonymize-account EMAIL [--yes]</c>: says what the erasure of a blocked account's personal data changes and
+/// what stays; with <c>--yes</c> does it, audited (audit finding DB-13; <see cref="AccountAnonymization"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -64,14 +73,19 @@ internal static partial class OperatorCommands
     internal const string CancelledMessage = "Stopped. What was finished before stays; the step under way was rolled back where it could be (the log names the steps; a restore cut off during its replacement is finished by the next start, backup, restore or resumption).";
 
     /// <summary>
+    /// Lets a restore go on when the audit trail it replaces cannot be kept (audit finding DB-04).
+    /// </summary>
+    private const string WithoutTrail = "--without-trail";
+
+    /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -86,7 +100,7 @@ internal static partial class OperatorCommands
             return (null, args);
         }
 
-        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes").ToArray();
+        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or WithoutTrail).ToArray();
         return (command, args[command.Length..]);
     }
 
@@ -305,8 +319,10 @@ internal static partial class OperatorCommands
         // A command runs without the start: the master's application role, its password (derived from the owner's, which
         // may have been rotated since the last start) and its privileges are repaired first, so the command connects
         // (review R5-Q05) — under the start's lock, so a server starting meanwhile never changes the same role at the same
-        // moment (review R4-X03). "migrate" runs the start's steps, which do it after the master's migration.
-        if (name is not ("migrate" or "") && services.GetService<DatabaseInitializer>() is { } initializer)
+        // moment (review R4-X03). "migrate" runs the start's steps, which do it after the master's migration, and
+        // "restore platform" does it once there is a master.
+        var platform = command.Length > 1 && string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase);
+        if (name is not ("migrate" or "") && !(name == "restore" && platform) && services.GetService<DatabaseInitializer>() is { } initializer)
         {
             await initializer.RepairMasterRoleAsync(cancellationToken);
         }
@@ -339,6 +355,16 @@ internal static partial class OperatorCommands
             case "grant-administrator" when command is [_, not ("--yes" or "--all")] or [_, not ("--yes" or "--all"), "--yes"]:
                 return await RunGrantAdministratorAsync(services, command[1], command.Length == 3, output, error, cancellationToken);
 
+            case "anonymize-account" when command is [_, not ("--yes" or "--all")] or [_, not ("--yes" or "--all"), "--yes"]:
+                return await RunAnonymizeAccountAsync(services, command[1], command.Length == 3, output, error, cancellationToken);
+
+            case "backup" when command.Length == 2 && platform:
+                {
+                    var folder = await services.GetRequiredService<PlatformBackups>().BackupAsync(cancellationToken);
+                    await output.WriteLineAsync($"platform: {folder} (it opens with the certificate of DataProtection:CertificatePath: keep that certificate and its password apart from the backups)".AsMemory(), cancellationToken);
+                    return 0;
+                }
+
             case "backup" when command.Length == 2:
                 {
                     if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not { } organizations)
@@ -356,23 +382,48 @@ internal static partial class OperatorCommands
                     });
                 }
 
-            case "restore" when command.Length == 3 && command[1] != "--all":
+            case "restore" when command.Length == 3 && platform:
+                {
+                    var (backup, aside) = await services.GetRequiredService<PlatformBackups>().RestoreAsync(command[2], cancellationToken);
+                    await output.WriteLineAsync($"platform: restored the backup of {backup.CreatedAt:u}; every sign-in was ended.".AsMemory(), cancellationToken);
+                    if (aside is not null)
+                    {
+                        await output.WriteLineAsync($"The platform's files that were here are in {aside}.".AsMemory(), cancellationToken);
+                    }
+
+                    // The copies of the checkpoints outside the database may know a longer trail than the backup's: the
+                    // operator sees it now, and accepts it as explained by this restore.
+                    if (await ReportChainAsync(AuditArchives.PlatformTrail, null, services.GetRequiredService<AuditTrails>(), accept: false, output, error, cancellationToken) != 0)
+                    {
+                        await error.WriteLineAsync("The platform's trail lost the entries written since the backup. Compare the breaks above with its date, then run: audit-verify accept platform --yes".AsMemory(), cancellationToken);
+                    }
+
+                    await output.WriteLineAsync("Now restore every organization whose database is gone: restore CODE FOLDER --without-trail; then start the servers.".AsMemory(), cancellationToken);
+                    return 0;
+                }
+
+            case "restore" when command[1..] is [not "--all", not WithoutTrail] or [not "--all", not WithoutTrail, WithoutTrail] && !platform:
                 {
                     if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not [var organization])
                     {
                         return await ReportUnknownAsync(error, command[1]);
                     }
 
-                    if (organization.State != OrganizationState.Suspended)
+                    // With --without-trail an active one whose database is gone may be restored too (a lost server):
+                    // OrganizationBackups decides it under the lock.
+                    var withoutTrail = command.Length == 4;
+                    if (organization.State != OrganizationState.Suspended && !withoutTrail)
                     {
-                        await error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one.".AsMemory(), cancellationToken);
+                        await error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one, or with --without-trail into one whose database is gone.".AsMemory(), cancellationToken);
                         return 1;
                     }
 
                     // Under the organization's lifecycle lock (review R5-08), where the state is checked again: a
                     // resumption or a deletion that began meanwhile is never raced.
-                    var manifest = await services.GetRequiredService<OrganizationProvisioning>().RestoreAsync(organization.Id, command[2], cancellationToken);
-                    await output.WriteLineAsync($"{organization.Code}: restored the backup of {manifest.CreatedAt:u} (an older one was migrated to the current schema). Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers).".AsMemory(), cancellationToken);
+                    var outcome = await services.GetRequiredService<OrganizationProvisioning>().RestoreAsync(organization.Id, command[2], withoutTrail, cancellationToken);
+                    var next = organization.State == OrganizationState.Suspended ? "Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers)." : "Start (or restart) the servers of the cabinet.";
+                    await output.WriteLineAsync($"{organization.Code}: restored the backup of {outcome.Backup.CreatedAt:u} (an older one was migrated to the current schema). {next}".AsMemory(), cancellationToken);
+                    await ReportRestoreAsync(organization.Code, outcome, output, error, cancellationToken);
                     return 0;
                 }
 
@@ -397,6 +448,9 @@ internal static partial class OperatorCommands
                         await output.WriteLineAsync($"{organization.Code}: new passwords".AsMemory(), cancellationToken);
                     });
                 }
+
+            case "rotate-file-key" when command.Length == 2:
+                return await RunRotateFileKeyAsync(services, command[1], output, error, cancellationToken);
 
             case "trust-list" when command.Length == 1:
                 {
@@ -442,9 +496,8 @@ internal static partial class OperatorCommands
 
                     var before = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
                     var archives = services.GetRequiredService<AuditArchives>();
-                    var platform = string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase) || command[1] == "--all";
                     List<Organization> organizations = [];
-                    if (!string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
+                    if (!platform)
                     {
                         if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not { } chosen)
                         {
@@ -455,7 +508,7 @@ internal static partial class OperatorCommands
                     }
 
                     var failed = 0;
-                    if (platform)
+                    if (platform || command[1] == "--all")
                     {
                         failed = await ReportArchiveAsync(AuditArchives.PlatformTrail, () => archives.ArchiveAsync(null, before, cancellationToken), output, error);
                     }
@@ -513,6 +566,124 @@ internal static partial class OperatorCommands
 
         await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
         return 2;
+    }
+
+    /// <summary>
+    /// Says what a restore left for the operator: where the replaced audit trail is, whether its chain goes on, files no key
+    /// opens and a backup made with an earlier key.
+    /// </summary>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="outcome">What the restore did.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the warnings go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task ReportRestoreAsync(string code, RestoreOutcome outcome, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        if (outcome.Replaced.Archive is { File: { } file } archive)
+        {
+            await output.WriteLineAsync($"{code}: the audit trail it replaced is kept in {file} (SHA-256 {archive.Sha256}); read it with: audit-archive show platform {Path.GetFileName(file)}".AsMemory(), cancellationToken);
+        }
+        else
+        {
+            await error.WriteLineAsync($"{code}: the audit trail before the restore was NOT kept ({outcome.Replaced.Lost ?? "it was empty"}).".AsMemory(), cancellationToken);
+        }
+
+        if (outcome.TrailProblems is { } problems)
+        {
+            await error.WriteLineAsync($"{code}: the chain of its audit trail was not accepted: {problems}. Once it is explained and the organization works again, run: audit-verify accept {code} --yes".AsMemory(), cancellationToken);
+        }
+
+        if (outcome.EarlierKey)
+        {
+            await output.WriteLineAsync($"{code}: the backup was made with an earlier key of the files; its files have the current one now. If that key was changed because somebody else had it, make sure of where this backup comes from.".AsMemory(), cancellationToken);
+        }
+
+        foreach (var unreadable in outcome.UnreadableFiles)
+        {
+            await error.WriteLineAsync($"{code}: no key of the organization opens the file {unreadable} of the backup; it was restored as it was.".AsMemory(), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Runs <c>rotate-file-key</c> (audit finding DB-12): every owner's files are encrypted again first, then — after one
+    /// pause for the running servers to take the new keys — every previous key nothing needs any more is removed.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="choice">The organization's code, <c>platform</c> or <c>--all</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code: 0 when every previous key is removed, else 1.</returns>
+    private static async Task<int> RunRotateFileKeyAsync(IServiceProvider services, string choice, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        List<(string Name, Guid? Id)> owners = [];
+        var platform = string.Equals(choice, AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase);
+        if (platform || choice == "--all")
+        {
+            owners.Add((AuditArchives.PlatformTrail, null));
+        }
+
+        if (!platform)
+        {
+            if (await ChooseOrganizationsAsync(services, choice, cancellationToken) is not { } organizations)
+            {
+                return await ReportUnknownAsync(error, choice);
+            }
+
+            owners.AddRange(organizations.Select(static o => (o.Code, (Guid?)o.Id)));
+        }
+
+        var rotation = services.GetRequiredService<FileKeyRotation>();
+        List<(string Name, Guid? Id)> begun = [];
+        var failed = 0;
+        foreach (var owner in owners)
+        {
+            try
+            {
+                var report = await rotation.BeginAsync(owner.Id, cancellationToken);
+                await output.WriteLineAsync($"{owner.Name}: new key, {report.Rewritten} files encrypted again".AsMemory(), cancellationToken);
+                begun.Add(owner);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await error.WriteLineAsync($"{owner.Name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            }
+        }
+
+        if (begun.Count > 0)
+        {
+            await output.WriteLineAsync("Waiting up to three minutes for the running servers to take the new keys…".AsMemory(), cancellationToken);
+        }
+
+        foreach (var (name, id) in begun)
+        {
+            try
+            {
+                var report = await rotation.FinishAsync(id, cancellationToken);
+                foreach (var failure in report.Failures)
+                {
+                    await error.WriteLineAsync($"{name}: {failure}".AsMemory(), cancellationToken);
+                }
+
+                if (report.Completed)
+                {
+                    await output.WriteLineAsync($"{name}: every file reads with the new key; the previous one is removed".AsMemory(), cancellationToken);
+                    continue;
+                }
+
+                failed++;
+                await error.WriteLineAsync($"{name}: the previous key stays for the files above. Restore or move away those that do not read, then run the command again.".AsMemory(), cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await error.WriteLineAsync($"{name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            }
+        }
+
+        return failed == 0 ? 0 : 1;
     }
 
     /// <summary>
@@ -942,6 +1113,41 @@ internal static partial class OperatorCommands
         await using var held = await services.GetRequiredService<DatabaseInitializer>().HoldStartLockAsync(cancellationToken);
         var report = await loss.DeclareLostAsync(held, cancellationToken);
         await output.WriteLineAsync($"The key of the platform's files was declared lost and a new one created (audited). Files moved to: {report.FilesAside ?? "(none)"}; {report.Archives} audit archives moved to: {report.ArchivesAside ?? "(none)"}; forgotten: {report.Photos} profile photos, {report.Images} images, {report.References} rows of modules (attachments of requests).".AsMemory(), cancellationToken);
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>anonymize-account EMAIL [--yes]</c> (audit finding DB-13; <see cref="AccountAnonymization"/>). Without
+    /// <c>--yes</c> it says what would change and changes nothing (exit 1).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="email">The address of the account.</param>
+    /// <param name="confirmed">Whether <c>--yes</c> was given.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunAnonymizeAccountAsync(IServiceProvider services, string email, bool confirmed, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var outcome = await services.GetRequiredService<AccountAnonymization>().AnonymizeAsync(email, confirmed, cancellationToken);
+        if (outcome.Refusal is { } refusal)
+        {
+            await error.WriteLineAsync(refusal.AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        foreach (var step in outcome.Steps)
+        {
+            await output.WriteLineAsync($"  {step}".AsMemory(), cancellationToken);
+        }
+
+        if (!confirmed)
+        {
+            await error.WriteLineAsync("Nothing was changed. This cannot be undone except from a backup: make sure the retention period of this person's data is over, then run the command again with --yes.".AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        await output.WriteLineAsync("Done (audited). The data remains in the backups made before until they are deleted.".AsMemory(), cancellationToken);
         return 0;
     }
 

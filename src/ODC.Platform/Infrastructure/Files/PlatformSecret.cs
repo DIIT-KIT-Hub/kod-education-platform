@@ -2,7 +2,7 @@ namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>
 /// A secret of the platform in the master database, encrypted with Data Protection (table <c>platform_secrets</c>): the
-/// key of the platform's files (<see cref="FileKeysName"/>).
+/// key of the platform's files (<see cref="FileKeysName"/>) and of the audit chains.
 /// </summary>
 public sealed class PlatformSecret
 {
@@ -10,6 +10,12 @@ public sealed class PlatformSecret
     /// The name of the key of the platform's files.
     /// </summary>
     public const string FileKeysName = "files";
+
+    /// <summary>
+    /// The name of the previous key of the platform's files, while its files are written again with the current one
+    /// (<see cref="FileKeyRotation"/>).
+    /// </summary>
+    public const string PreviousFileKeysName = "files-previous";
 
     /// <summary>
     /// Maximum length of <see cref="Name"/>.
@@ -43,4 +49,16 @@ public sealed class PlatformSecret
     /// Gets when it was created.
     /// </summary>
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>
+    /// Gives the secret a new value.
+    /// </summary>
+    /// <param name="value">The encrypted value.</param>
+    /// <param name="now">The moment.</param>
+    internal void Replace(string value, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(value);
+        Value = value;
+        CreatedAt = now;
+    }
 }

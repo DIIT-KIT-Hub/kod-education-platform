@@ -706,18 +706,26 @@ public sealed partial class OrganizationProvisioning(
     /// <summary>
     /// Restores a backup into an organization (the operator's <c>restore</c>) under its lifecycle lock (review R5-08): the
     /// command waits for another operation on it, then reads it again, so a deletion or a resumption that began meanwhile
-    /// is never raced — it must still be suspended (<see cref="OrganizationBackups.RestoreAsync"/>).
+    /// is never raced — it must still be suspended (<see cref="OrganizationBackups.RestoreAsync"/>). The lock of its
+    /// trail's archives is held too: the trail that goes is kept in one (audit finding DB-04).
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="folder">The backup folder.</param>
+    /// <param name="withoutTrail">Whether to go on when its current audit trail cannot be kept.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The backup's manifest.</returns>
+    /// <returns>What was done.</returns>
     /// <exception cref="InvalidOperationException">When the organization is gone.</exception>
-    public async Task<BackupManifest> RestoreAsync(Guid id, string folder, CancellationToken cancellationToken)
+    public async Task<RestoreOutcome> RestoreAsync(Guid id, string folder, bool withoutTrail, CancellationToken cancellationToken)
     {
         await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), Timeout.InfiniteTimeSpan, cancellationToken);
         var organization = await ReadAsync(id, cancellationToken) ?? throw new InvalidOperationException("The organization is gone (deleted meanwhile).");
-        return await backups.RestoreAsync(organization, folder, lifecycle, cancellationToken);
+        if (!withoutTrail)
+        {
+            organization.EnsureRestorable();
+        }
+
+        await using var trail = await archives.LockTrailAsync(id, Timeout.InfiniteTimeSpan, cancellationToken);
+        return await backups.RestoreAsync(organization, folder, withoutTrail, lifecycle, cancellationToken);
     }
 
     /// <summary>

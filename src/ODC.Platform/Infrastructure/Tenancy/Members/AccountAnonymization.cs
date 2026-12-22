@@ -1,0 +1,204 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Media;
+using ODC.Platform.Shared.Text;
+
+namespace ODC.Platform.Infrastructure.Tenancy.Members;
+
+/// <summary>
+/// The operator's erasure of the personal data of somebody who left for good (<c>anonymize-account EMAIL --yes</c>, audit
+/// finding DB-13): the account and its copies in every organization lose the name, the address, the phone, the photo and
+/// the taxpayer number, and everything that signs in with it. The account itself stays, since documents, routes and
+/// messages point at it.
+/// </summary>
+/// <remarks>
+/// What proves something stays as it is: the signed documents with their signatures and certificates, the evidence of the
+/// taxpayer numbers and the audit trails, which are only added to (docs/ORGANIZATION-DATABASES.md says why). The entries
+/// of the erasure name the account by its identifier alone. The organizations are written first and the account last, so a
+/// command cut off in between still finds the account by its address and is run again; what a person becomes depends on
+/// the account's identifier only, so running it again changes nothing more.
+/// </remarks>
+/// <param name="scopes">Creates the scope of the master database.</param>
+/// <param name="organizations">Runs work in an organization.</param>
+/// <param name="registry">The registry of organizations.</param>
+/// <param name="admin">Opens a suspended organization's database as its owner.</param>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
+/// <param name="images">The files of the photos.</param>
+/// <param name="cache">The access cache.</param>
+/// <param name="time">The clock.</param>
+public sealed class AccountAnonymization(
+    IServiceScopeFactory scopes,
+    OrganizationScopes organizations,
+    OrganizationRegistry registry,
+    OrganizationDatabaseAdmin admin,
+    PlatformAdministrators administrators,
+    IMediaStorage images,
+    AccessCache cache,
+    TimeProvider time)
+{
+    /// <summary>
+    /// The name of the audit entries' author: the operator at the server's console.
+    /// </summary>
+    internal const string Operator = "anonymize-account";
+
+    /// <summary>
+    /// How long the command waits for a change of the administrators under way.
+    /// </summary>
+    private static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Erases the personal data of an account, or tells what that would change.
+    /// </summary>
+    /// <param name="email">The address of the account as typed.</param>
+    /// <param name="confirmed">Whether to do it (else nothing changes).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What was or would be done.</returns>
+    /// <exception cref="OrganizationUnavailableException">An organization did not answer: whether the person works there is
+    /// not known, and their copy there would keep the data.</exception>
+    public async Task<AccountAnonymized> AnonymizeAsync(string email, bool confirmed, CancellationToken cancellationToken)
+    {
+        await using var hold = await administrators.HoldAsync(Wait, cancellationToken);
+        if (hold is null)
+        {
+            return Refuse("Another change of the administrators' rights is being saved: run the command again.");
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var normalized = EmailAddress.Normalize(email)?.ToUpperInvariant();
+        if (normalized is null || await master.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalized, cancellationToken) is not { } user)
+        {
+            return Refuse("No account has this address.");
+        }
+
+        if (user.IsActive)
+        {
+            return Refuse("The account is active: block it first (its card in the administration), so nobody loses an account in use by a mistyped address.");
+        }
+
+        if ((await hold.CheckAsync(new AdministratorsChange { Barred = new HashSet<Guid> { user.Id } }, cancellationToken)).Error is not null)
+        {
+            return Refuse("This is the last account that can administer the platform.");
+        }
+
+        var across = scope.ServiceProvider.GetRequiredService<IAcrossOrganizations>();
+        var found = await across.ReadEveryEvenSuspendedAsync(
+            async db => (Positions: await db.StaffPositions.AnyAsync(p => p.UserId == user.Id, cancellationToken), Copy: await db.Members.AnyAsync(m => m.Id == user.Id, cancellationToken)),
+            cancellationToken);
+        var workplaces = found.Where(static o => o.Value.Positions).Select(static o => o.Organization.Code).ToList();
+        if (workplaces.Count > 0)
+        {
+            return Refuse($"The person still holds a position in {string.Join(", ", workplaces)}: take the positions away first.");
+        }
+
+        // One of these is read by nobody, and the copy in it would come back with a cancelled deletion.
+        var unsettled = (await registry.GetAllAsync(cancellationToken)).Where(static o => o.State is OrganizationState.Creating or OrganizationState.Deleting).Select(static o => o.Code).ToList();
+        if (unsettled.Count > 0)
+        {
+            return Refuse($"{string.Join(", ", unsettled)} is being created or deleted, and a copy of the profile may be there: wait until that is finished, or cancel the deletion.");
+        }
+
+        var copies = found.Where(static o => o.Value.Copy).Select(static o => o.Organization).ToList();
+        var steps = new List<string>
+        {
+            "The name, the address, the phone, the photo and the taxpayer number of the account are replaced or removed; the password, the authenticator, the passkeys and the sessions are deleted.",
+            copies.Count > 0 ? $"The copies of the profile follow in {string.Join(", ", copies.Select(static o => o.Code))}." : "No organization has a copy of the profile.",
+            "Signed documents, signatures with their certificates, the evidence of taxpayer numbers and the audit trails stay as they are.",
+        };
+        if (confirmed)
+        {
+            await SaveAsync(master, user, copies, cancellationToken);
+        }
+
+        return new AccountAnonymized(null, steps);
+    }
+
+    /// <summary>
+    /// A refusal.
+    /// </summary>
+    /// <param name="reason">The reason.</param>
+    /// <returns>The outcome.</returns>
+    private static AccountAnonymized Refuse(string reason) => new(reason, []);
+
+    /// <summary>
+    /// Writes the empty profile over the copy in an organization's database.
+    /// </summary>
+    /// <param name="db">The organization's database.</param>
+    /// <param name="profile">The empty profile.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task (nothing is saved yet).</returns>
+    private static async Task CopyAsync(OrganizationDbContext db, MemberProfile profile, CancellationToken cancellationToken)
+        => (await db.Members.FirstAsync(m => m.Id == profile.Id, cancellationToken)).Copy(profile);
+
+    /// <summary>
+    /// Saves the erasure: the copies first, then the account with everything that signs in with it, and last the file of
+    /// the photo.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="user">The account (tracked).</param>
+    /// <param name="copies">The organizations that have a copy.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task SaveAsync(MasterDbContext master, User user, List<Organization> copies, CancellationToken cancellationToken)
+    {
+        var photo = user.PhotoId;
+        user.Anonymize();
+        var profile = MemberProfile.Of(user);
+        foreach (var organization in copies)
+        {
+            if (organization.IsActive)
+            {
+                await organizations.RunAsync(organization, async services =>
+                {
+                    var db = services.GetRequiredService<OrganizationDbContext>();
+                    await CopyAsync(db, profile, cancellationToken);
+                    db.AuditEntries.Add(EntryOf(user));
+                    await db.SaveChangesAsync(cancellationToken);
+                });
+            }
+            else
+            {
+                // Its application role may not sign in. Nor is an entry written there: this context links none into the
+                // chain of the trail. The platform's entry is the record.
+                await using var db = admin.OwnerContext(organization);
+                await CopyAsync(db, profile, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        master.UserTokens.RemoveRange(await master.UserTokens.Where(t => t.UserId == user.Id).ToListAsync(cancellationToken));
+        master.UserLogins.RemoveRange(await master.UserLogins.Where(l => l.UserId == user.Id).ToListAsync(cancellationToken));
+        master.Passkeys.RemoveRange(await master.Passkeys.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
+        if (photo is { } id && await master.MediaFiles.FirstOrDefaultAsync(f => f.Id == id, cancellationToken) is { } file)
+        {
+            master.MediaFiles.Remove(file);
+        }
+
+        master.AuditEntries.Add(EntryOf(user));
+        await master.SaveChangesAsync(cancellationToken);
+
+        // The new security stamp has ended them already; the rows name the browsers of the person.
+        await master.RefreshTokenFamilies.Where(f => f.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+        if (photo is { } removed)
+        {
+            images.Delete(removed);
+        }
+
+        cache.Changed();
+    }
+
+    /// <summary>
+    /// The audit entry of the erasure: it repeats nothing of what was erased.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The entry.</returns>
+    private AuditEntry EntryOf(User user)
+        => new(time.GetUtcNow(), AuditActions.AccountAnonymized, null, Operator, nameof(User), user.Id.ToString(), $"Оператор сервера знеособив обліковий запис {user.Id}", null);
+}

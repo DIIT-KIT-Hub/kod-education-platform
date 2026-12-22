@@ -85,6 +85,12 @@ public static class AuditActions
     /// </summary>
     public const string AdministratorGranted = "users.administrator-granted";
 
+    /// <summary>
+    /// The operator erased the personal data of an account nobody uses any more (<c>anonymize-account EMAIL --yes</c>,
+    /// audit finding DB-13). The platform's trail and those of the active organizations that had a copy of the profile.
+    /// </summary>
+    public const string AccountAnonymized = "users.anonymized";
+
     /// <summary>User blocked or unblocked.</summary>
     public const string UserStatusChanged = "users.status-changed";
 
@@ -123,6 +129,12 @@ public static class AuditActions
 
     /// <summary>The creation of an organization failed in the background; what it had created was removed.</summary>
     public const string OrganizationCreationFailed = "organizations.creation-failed";
+
+    /// <summary>The database and files of an organization replaced with a backup (in its trail and in the platform's).</summary>
+    public const string OrganizationRestored = "organizations.restored";
+
+    /// <summary>The master database and the platform's files restored from a backup on a server that lost them.</summary>
+    public const string PlatformRestored = "platform.restored";
 
     /// <summary>The audit trail of an organization exported before its database was deleted.</summary>
     public const string OrganizationTrailExported = "organizations.trail-exported";
@@ -312,4 +324,17 @@ public static class AuditActions
     /// <see cref="PlatformKeyCreated"/>.
     /// </summary>
     public const string PlatformKeyLost = "storage.platform-key-lost";
+
+    /// <summary>
+    /// The files of an organization or of the platform got a new key (operator command <c>rotate-file-key</c>, audit
+    /// finding DB-12); the previous one stays until every file is encrypted again. The platform's trail, written with the
+    /// key in one save.
+    /// </summary>
+    public const string FileKeyAdded = "storage.file-key-added";
+
+    /// <summary>
+    /// The previous key of an organization's or the platform's files was removed: every file reads with the current one.
+    /// The platform's trail, written with the removal in one save.
+    /// </summary>
+    public const string FileKeyRetired = "storage.file-key-retired";
 }

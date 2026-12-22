@@ -3472,6 +3472,11 @@ msgstr "ключ не призначений для підпису"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Ключ файлів додано"
+msgstr "Ключ файлів додано"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Ключ файлів платформи визнано втраченим"
 msgstr "Ключ файлів платформи визнано втраченим"
 
@@ -5517,6 +5522,11 @@ msgstr "Обліковий запис головної бази"
 msgid "Обліковий запис заблоковано"
 msgstr "Обліковий запис заблоковано"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обліковий запис знеособлено"
+msgstr "Обліковий запис знеособлено"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис кількох організацій"
 msgstr "Обліковий запис кількох організацій"
@@ -5777,6 +5787,11 @@ msgstr "Організацію «{0}» призупинено"
 msgctxt "audit"
 msgid "Організацію видалено"
 msgstr "Організацію видалено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Організацію відновлено з резервної копії"
+msgstr "Організацію відновлено з резервної копії"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Організацію зареєстровано. Сервер створює її базу даних — це може тривати кілька хвилин."
@@ -6873,8 +6888,14 @@ msgid "Пісок"
 msgstr "Пісок"
 
 #: src/features/admin/pages/AuditPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Платформа"
 msgstr "Платформа"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Платформу відновлено з резервної копії"
+msgstr "Платформу відновлено з резервної копії"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
@@ -7148,6 +7169,16 @@ msgstr "Попереднє фото"
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Попередні відмови"
 msgstr "Попередні відмови"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Попередній ключ файлів вилучено"
+msgstr "Попередній ключ файлів вилучено"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Попередній ключ шифрування файлів"
+msgstr "Попередній ключ шифрування файлів"
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній місяць"
@@ -9514,6 +9545,11 @@ msgstr "Час завершення"
 msgctxt "audit-field"
 msgid "Час закриття"
 msgstr "Час закриття"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час зміни ключа файлів"
+msgstr "Час зміни ключа файлів"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

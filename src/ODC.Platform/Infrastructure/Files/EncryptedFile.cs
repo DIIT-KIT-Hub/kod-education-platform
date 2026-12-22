@@ -10,12 +10,15 @@ namespace ODC.Platform.Infrastructure.Files;
 /// without the rest.
 /// </summary>
 /// <remarks>
-/// <para>Layout: <c>"ODC2"</c>, a random 16-byte salt, then the chunks, each the ciphertext of up to 64 KiB of content
-/// followed by its 16-byte tag. Every file has a key of its own, derived from the key of its owner (an organization or
-/// the platform), the salt and the file's binding (its storage key) with HKDF-SHA256, so nonces never repeat under a key
-/// and a file copied or moved under another storage key of the same owner does not open: the nonce is the chunk's
-/// number (11 bytes, big-endian) and a last-chunk flag. The header is the associated data of every chunk, so the version
-/// cannot be changed either.</para>
+/// <para>Layout: <c>"ODC3"</c>, the 8-byte identifier of the owner's key (<see cref="FileKeyRing.IdOf"/>), a random 16-byte
+/// salt, then the chunks, each the ciphertext of up to 64 KiB of content followed by its 16-byte tag. Every file has a key
+/// of its own, derived from the key of its owner (an organization or the platform), the salt and the file's binding (its
+/// storage key) with HKDF-SHA256, so nonces never repeat under a key and a file copied or moved under another storage key
+/// of the same owner does not open: the nonce is the chunk's number (11 bytes, big-endian) and a last-chunk flag. The
+/// header is the associated data of every chunk, so neither the version nor the key's identifier can be changed.</para>
+/// <para>The identifier tells which of an owner's keys opens the file while they are being changed (audit finding DB-12,
+/// <see cref="FileKeyRotation"/>). Files of the second version (<c>"ODC2"</c>: no identifier) are still read — every key of
+/// the owner is tried — and are written again as the third by the first change of the key.</para>
 /// <para>Files of the first version (<c>"ODC1"</c>, never written by a release) derived their key without the binding, so
 /// two of one owner could take each other's place; they are no longer read (audit finding DB-14).</para>
 /// <para>A changed, reordered, removed or appended chunk fails the authentication: the last chunk is sealed as the last,
@@ -34,9 +37,9 @@ internal static class EncryptedFile
     public const int TagSize = 16;
 
     /// <summary>
-    /// The size of the header (magic and salt).
+    /// The size of the header (magic, the key's identifier and salt).
     /// </summary>
-    public const int HeaderSize = 4 + SaltSize;
+    public const int HeaderSize = MagicSize + FileKeyRing.IdSize + SaltSize;
 
     /// <summary>
     /// The size of a key.
@@ -44,9 +47,19 @@ internal static class EncryptedFile
     public const int KeySize = 32;
 
     /// <summary>
+    /// The size of the format's first bytes.
+    /// </summary>
+    private const int MagicSize = 4;
+
+    /// <summary>
     /// The size of the salt.
     /// </summary>
     private const int SaltSize = 16;
+
+    /// <summary>
+    /// The size of the second version's header (magic and salt).
+    /// </summary>
+    private const int UnnamedHeaderSize = MagicSize + SaltSize;
 
     /// <summary>
     /// The size of a nonce.
@@ -54,14 +67,24 @@ internal static class EncryptedFile
     private const int NonceSize = 12;
 
     /// <summary>
-    /// The first bytes of the format (the second version: keys bound to the storage key).
+    /// The first bytes of the format (the third version: the header names the key).
     /// </summary>
-    private static readonly byte[] Magic = "ODC2"u8.ToArray();
+    private static readonly byte[] Magic = "ODC3"u8.ToArray();
+
+    /// <summary>
+    /// The first bytes of the second version (no name of the key).
+    /// </summary>
+    private static readonly byte[] UnnamedMagic = "ODC2"u8.ToArray();
+
+    /// <summary>
+    /// The start of the HKDF info of the third version (the binding follows).
+    /// </summary>
+    private static readonly byte[] InfoPrefix = Encoding.ASCII.GetBytes("odc-file-v3:");
 
     /// <summary>
     /// The start of the HKDF info of the second version (the binding follows).
     /// </summary>
-    private static readonly byte[] InfoPrefix = Encoding.ASCII.GetBytes("odc-file-v2:");
+    private static readonly byte[] UnnamedInfoPrefix = Encoding.ASCII.GetBytes("odc-file-v2:");
 
     /// <summary>
     /// Creates a random key.
@@ -109,13 +132,64 @@ internal static class EncryptedFile
     /// <param name="key">The key of the owner.</param>
     /// <param name="binding">What the file is stored as (its storage key); a file written under another one does not open.</param>
     /// <returns>The content.</returns>
-    public static Stream Read(Stream source, ReadOnlySpan<byte> key, string binding) => new Reader(source, key, binding);
+    public static Stream Read(Stream source, FileKeyRing keys, string binding)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        return Open(source, [.. keys.Keys.Select(static key => key.ToArray())], binding);
+    }
+
+    /// <summary>
+    /// Reads which key a file says it was written with, without opening it.
+    /// </summary>
+    /// <param name="source">The file (seekable; its position is put back to the start).</param>
+    /// <returns>The key's identifier — empty for a file of the second version, which names none —, or
+    /// <see langword="null"/> when it is no encrypted file the cabinet reads.</returns>
+    public static byte[]? KeyIdOf(Stream source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Span<byte> start = stackalloc byte[MagicSize + FileKeyRing.IdSize];
+        source.Position = 0;
+        var read = source.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+        source.Position = 0;
+        if (read < start.Length)
+        {
+            return null;
+        }
+
+        if (start[..MagicSize].SequenceEqual(UnnamedMagic))
+        {
+            return [];
+        }
+
+        return start[..MagicSize].SequenceEqual(Magic) ? start[MagicSize..].ToArray() : null;
+    }
+
+    /// <summary>
+    /// Opens a file with copies of keys; one that does not open is closed.
+    /// </summary>
+    /// <param name="source">The file.</param>
+    /// <param name="keys">The keys (the reader clears them).</param>
+    /// <param name="binding">What the file is stored as.</param>
+    /// <returns>The content.</returns>
+    private static Reader Open(Stream source, byte[][] keys, string binding)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        try
+        {
+            return new Reader(source, keys, binding);
+        }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>
     /// Derives the key of one file.
     /// </summary>
     /// <param name="key">The key of the owner.</param>
-    /// <param name="header">The file's header (its version and salt).</param>
+    /// <param name="header">The file's header (its version, the key's identifier and the salt).</param>
     /// <param name="binding">What the file is stored as.</param>
     /// <returns>The file's key.</returns>
     private static byte[] FileKey(ReadOnlySpan<byte> key, ReadOnlySpan<byte> header, string binding)
@@ -125,15 +199,27 @@ internal static class EncryptedFile
             throw new ArgumentException("A file key has 32 bytes.", nameof(key));
         }
 
-        if (!header[..4].SequenceEqual(Magic))
+        var prefix = header[..MagicSize].SequenceEqual(Magic) ? InfoPrefix : UnnamedInfoPrefix;
+        byte[] info = [.. prefix, .. Encoding.UTF8.GetBytes(binding)];
+        var derived = new byte[KeySize];
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, key, derived, header[^SaltSize..], info);
+        return derived;
+    }
+
+    /// <summary>
+    /// The size of the header a file begins with.
+    /// </summary>
+    /// <param name="magic">The file's first bytes.</param>
+    /// <returns>The size.</returns>
+    /// <exception cref="CryptographicException">When it is no encrypted file the cabinet reads.</exception>
+    private static int HeaderSizeOf(ReadOnlySpan<byte> magic)
+    {
+        if (magic.SequenceEqual(Magic))
         {
-            throw new CryptographicException("The file is not an encrypted file of the cabinet.");
+            return HeaderSize;
         }
 
-        byte[] info = [.. InfoPrefix, .. Encoding.UTF8.GetBytes(binding)];
-        var derived = new byte[KeySize];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, key, derived, header[4..], info);
-        return derived;
+        return magic.SequenceEqual(UnnamedMagic) ? UnnamedHeaderSize : throw new CryptographicException("The file is not an encrypted file of the cabinet.");
     }
 
     /// <summary>
@@ -207,7 +293,8 @@ internal static class EncryptedFile
             _target = target;
             _header = new byte[HeaderSize];
             Magic.CopyTo(_header, 0);
-            RandomNumberGenerator.Fill(_header.AsSpan(4));
+            FileKeyRing.IdOf(key).CopyTo(_header, MagicSize);
+            RandomNumberGenerator.Fill(_header.AsSpan(MagicSize + FileKeyRing.IdSize));
             _aes = new AesGcm(FileKey(key, _header, binding), TagSize);
         }
 
@@ -298,9 +385,9 @@ internal static class EncryptedFile
         private readonly Stream _source;
 
         /// <summary>
-        /// The key of the owner (the file's key is derived with the header's salt).
+        /// The keys of the owner (the file's key is derived from one of them with the header's salt).
         /// </summary>
-        private readonly byte[] _key;
+        private readonly byte[][] _keys;
 
         /// <summary>
         /// What the file is stored as.
@@ -331,6 +418,11 @@ internal static class EncryptedFile
         /// The header.
         /// </summary>
         private byte[]? _header;
+
+        /// <summary>
+        /// The number of the key the cipher uses.
+        /// </summary>
+        private int _keyIndex;
 
         /// <summary>
         /// The cipher.
@@ -371,18 +463,24 @@ internal static class EncryptedFile
         /// Initializes a new instance of the <see cref="Reader"/> class.
         /// </summary>
         /// <param name="source">The encrypted file.</param>
-        /// <param name="key">The key of the owner.</param>
+        /// <param name="keys">The keys of the owner (cleared with the reader).</param>
         /// <param name="binding">What the file is stored as.</param>
-        public Reader(Stream source, ReadOnlySpan<byte> key, string binding)
+        public Reader(Stream source, byte[][] keys, string binding)
         {
-            ArgumentNullException.ThrowIfNull(source);
             ArgumentException.ThrowIfNullOrEmpty(binding);
             _source = source;
-            _key = key.ToArray();
+            _keys = keys;
             _binding = binding;
             if (source.CanSeek)
             {
-                var body = source.Length - HeaderSize;
+                if (source.Length < HeaderSize)
+                {
+                    throw new CryptographicException("The file is not an encrypted file of the cabinet.");
+                }
+
+                // The version decides the size of the header, and so of the content.
+                EnsureHeader();
+                var body = source.Length - _header!.Length;
                 var chunks = (body + ChunkSize + TagSize - 1) / (ChunkSize + TagSize);
                 if (body < TagSize || body - (chunks * TagSize) < 0)
                 {
@@ -475,7 +573,10 @@ internal static class EncryptedFile
             {
                 _aes?.Dispose();
                 _source.Dispose();
-                CryptographicOperations.ZeroMemory(_key);
+                foreach (var key in _keys)
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                }
             }
 
             base.Dispose(disposing);
@@ -501,7 +602,7 @@ internal static class EncryptedFile
                     return false;
                 }
 
-                _source.Position = HeaderSize + (index * (ChunkSize + TagSize));
+                _source.Position = _header!.Length + (index * (ChunkSize + TagSize));
                 var size = (int)Math.Min(ChunkSize + TagSize, _source.Length - _source.Position);
                 _source.ReadExactly(_sealed, 0, size);
                 Open(index, size, last: index == _lastIndex);
@@ -551,7 +652,22 @@ internal static class EncryptedFile
             Span<byte> nonce = stackalloc byte[NonceSize];
             Nonce(nonce, index, last);
             var content = size - TagSize;
-            _aes!.Decrypt(nonce, _sealed.AsSpan(0, content), _sealed.AsSpan(content, TagSize), _chunk.AsSpan(0, content), _header);
+            var tried = 1;
+            while (true)
+            {
+                try
+                {
+                    _aes!.Decrypt(nonce, _sealed.AsSpan(0, content), _sealed.AsSpan(content, TagSize), _chunk.AsSpan(0, content), _header);
+                    break;
+                }
+                catch (AuthenticationTagMismatchException) when (_current < 0 && _header!.Length == UnnamedHeaderSize && tried < _keys.Length)
+                {
+                    // A file of the second version names no key: its owner's others are tried until one opened a chunk.
+                    tried++;
+                    UseKey((_keyIndex + 1) % _keys.Length);
+                }
+            }
+
             _current = index;
             _currentSize = content;
         }
@@ -566,15 +682,40 @@ internal static class EncryptedFile
                 return;
             }
 
-            var header = new byte[HeaderSize];
             if (_source.CanSeek)
             {
                 _source.Position = 0;
             }
 
-            _source.ReadExactly(header);
-            _aes = new AesGcm(FileKey(_key, header, _binding), TagSize);
+            var magic = new byte[MagicSize];
+            _source.ReadExactly(magic);
+            var header = new byte[HeaderSizeOf(magic)];
+            magic.CopyTo(header, 0);
+            _source.ReadExactly(header.AsSpan(MagicSize));
+            var index = 0;
+            if (header.Length == HeaderSize)
+            {
+                var id = header[MagicSize..(MagicSize + FileKeyRing.IdSize)];
+                index = Array.FindIndex(_keys, key => FileKeyRing.IdOf(key).AsSpan().SequenceEqual(id));
+                if (index < 0)
+                {
+                    throw new CryptographicException($"The file is encrypted with the key {Convert.ToHexStringLower(id)}, which its owner does not have.");
+                }
+            }
+
             _header = header;
+            UseKey(index);
+        }
+
+        /// <summary>
+        /// Derives the file's key from one of the owner's.
+        /// </summary>
+        /// <param name="index">The key's number.</param>
+        private void UseKey(int index)
+        {
+            _aes?.Dispose();
+            _keyIndex = index;
+            _aes = new AesGcm(FileKey(_keys[index], _header, _binding), TagSize);
         }
     }
 }

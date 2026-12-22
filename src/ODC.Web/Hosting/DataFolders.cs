@@ -13,9 +13,10 @@ namespace ODC.Web.Hosting;
 /// R5-T04): what the process would write there — keys, files, backups, archives, logs — would belong to the wrong
 /// account and stay unreadable for the service, or the service, started as the wrong account, would fail on the first
 /// file it cannot read. A deployment that shares the folders through a group on purpose says so with
-/// <c>ODC_ALLOW_OTHER_ACCOUNT=true</c>. Windows has no owner in this sense (access lists decide) and is not checked.
+/// <c>ODC_ALLOW_OTHER_ACCOUNT=true</c>. The start warns of a folder every account of the machine reads or writes (audit
+/// finding OPS-04). Windows has no owner in this sense (access lists decide) and is not checked.
 /// </summary>
-internal static class DataFolders
+internal static partial class DataFolders
 {
     /// <summary>
     /// The variable that lets the process run as another account than the owner of the data folders.
@@ -86,6 +87,55 @@ internal static class DataFolders
     }
 
     /// <summary>
+    /// Warns of the data folders any account of the machine reads or writes (Unix): the files with secrets are encrypted,
+    /// but the log, the names of the files and the backups are nobody else's business, and who may write there replaces
+    /// what the cabinet reads.
+    /// </summary>
+    /// <param name="services">The application's services (built).</param>
+    public static void WarnOpen(IServiceProvider services)
+    {
+        var open = Of(services).Where(IsOpenToOthers).ToList();
+        if (open.Count > 0)
+        {
+            LogOpen(services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DataFolders)), string.Join(", ", open));
+        }
+    }
+
+    /// <summary>
+    /// Tells whether accounts other than the owner and the group read or write a folder on Unix: its own mode lets them, and
+    /// no folder above it keeps them out.
+    /// </summary>
+    /// <param name="path">The folder.</param>
+    /// <returns><see langword="true"/> when they do; <see langword="false"/> also when it does not exist, cannot be told or
+    /// on Windows.</returns>
+    public static bool IsOpenToOthers(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (OperatingSystem.IsWindows() || !Directory.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            var folder = new DirectoryInfo(Directory.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path);
+            for (var above = folder.Parent; above is not null; above = above.Parent)
+            {
+                if ((File.GetUnixFileMode(above.FullName) & UnixFileMode.OtherExecute) == 0)
+                {
+                    return false;
+                }
+            }
+
+            return (File.GetUnixFileMode(folder.FullName) & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite)) != 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Gives the owner of a folder on Unix.
     /// </summary>
     /// <param name="path">The folder.</param>
@@ -129,6 +179,14 @@ internal static class DataFolders
             return null;
         }
     }
+
+    /// <summary>
+    /// Logs the data folders open to every account.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="folders">The folders.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Every account of this machine may read or write these data folders: {Folders}. Give them to the service's account alone (chmod 700; docs/DEPLOYMENT.md)")]
+    private static partial void LogOpen(ILogger logger, string folders);
 
     /// <summary>
     /// The beginning of the runtime's <c>FileStatus</c> (flags, mode, owner, group), in a block larger than the whole

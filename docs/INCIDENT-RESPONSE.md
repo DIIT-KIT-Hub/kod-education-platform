@@ -41,6 +41,7 @@
 | Дія адміністратора платформи в чужій організації | журнал платформи, `details` починається з `[КОД]` | поза робочим часом або без звернення | захоплений адміністратор | Г |
 | `organizations.suspended`, `organizations.deleted`, `audit.archived`, `audit.chain-accepted` | журнал платформи, журнал організації | будь-яка, якої ніхто не планував | знищення даних чи слідів | А, Г |
 | `signing.tax-number-taken` | журнал платформи | будь-яка | чужий РНОКПП в обліковому записі | звірити обидва записи |
+| `organizations.restored`, `platform.restored`, `users.anonymized`, `storage.file-key-added` | журнал платформи | будь-яка, якої ніхто не планував | хтось виконує команди оператора | А |
 | `storage.platform-key-created` після першого запуску, `storage.platform-key-lost`, `audit.chain-key-created` після першого запуску | журнал платформи | будь-яка | втрачено або підмінено майстер-базу | А, Є |
 | `signing.trust-list-approved` | журнал платформи | будь-яка, якої ніхто не планував | чужий CA-сертифікат у списку довіри | А |
 | Відповіді 403 і 429 | `http.server.request.duration` за кодом, журнал nginx | уп'ятеро більше за звичайне за 10 хв | перебір адрес, підбір, перевантаження | лог за IP |
@@ -63,7 +64,7 @@ SELECT action, count(*), min(occurred_at), max(occurred_at)
    самому сервері — від'єднайте його від мережі, але не вимикайте (пам'ять теж доказ). `systemctl stop odc` на **всіх**
    серверах, якщо служба сама шкодить.
 3. **Збережіть докази до будь-якого виправлення**, на інший носій, із SHA-256 кожного файла: логи (`/var/log/odc`,
-   `journalctl -u odc`, nginx, PostgreSQL), `pg_dump` майстер-бази й баз організацій, `Organizations:BackupRoot/audit`
+   `journalctl -u odc`, nginx, PostgreSQL), `sudo odc-command backup --all` і `sudo odc-command backup platform` (зашифровані копії баз і файлів), `Organizations:BackupRoot/audit`
    (разом із `chain`), теку поточної версії `/opt/odc/current/`, `/etc/systemd/system/odc.service`, знімок диска, якщо є.
    Копії містять персональні дані й секрети: зашифруйте їх.
 4. **Перевірте журнали**: `sudo odc-command audit-verify --all`. Порушення **не приймайте** (`accept`), доки його не

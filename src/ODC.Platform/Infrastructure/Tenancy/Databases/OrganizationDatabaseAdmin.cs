@@ -274,6 +274,20 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         => PrepareAsync(organization, createDatabase: false, cancellationToken);
 
     /// <summary>
+    /// Creates or repairs the roles alone, before a restore of an organization whose database is gone: a server restored
+    /// from the backups has neither (audit finding DB-06).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task RepairRolesAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        await using var connection = await OpenAsync(null, cancellationToken);
+        await EnsureRolesAsync(connection, organization, cancellationToken);
+    }
+
+    /// <summary>
     /// Brings the organization's database to the latest migration as its owner and keeps its audit trail append-only for
     /// the application role.
     /// </summary>
@@ -1460,6 +1474,29 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     }
 
     /// <summary>
+    /// Creates or repairs the two roles of an organization (none when the cabinet creates no roles).
+    /// </summary>
+    /// <param name="connection">The administration connection.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task EnsureRolesAsync(NpgsqlConnection connection, Organization organization, CancellationToken cancellationToken)
+    {
+        if (!databases.HasRoles(organization))
+        {
+            return;
+        }
+
+        var database = organization.DatabaseName;
+        await EnsureRoleAsync(connection, OrganizationDatabases.OwnerRole(database), secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), true, OwnerConnectionLimit, database, cancellationToken);
+        await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken, serves: true);
+        await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
+        await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
+        await RefuseMembershipsAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
+        await RefuseMembershipsAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
+    }
+
+    /// <summary>
     /// Creates the roles, the database (only when <paramref name="createDatabase"/>) and the privileges, whatever of it is
     /// missing.
     /// </summary>
@@ -1475,15 +1512,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
 
         await using (var connection = await OpenAsync(null, cancellationToken))
         {
-            if (separate)
-            {
-                await EnsureRoleAsync(connection, OrganizationDatabases.OwnerRole(database), secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), true, OwnerConnectionLimit, database, cancellationToken);
-                await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken, serves: true);
-                await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
-                await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
-                await RefuseMembershipsAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
-                await RefuseMembershipsAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
-            }
+            await EnsureRolesAsync(connection, organization, cancellationToken);
 
             if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
             {

@@ -8,7 +8,7 @@ namespace ODC.Platform.Infrastructure.Email;
 /// An e-mail waiting to be sent (master table <c>email_outbox</c>): the message encrypted with Data Protection (it may
 /// hold an activation code), the attempts and the next one. A sent message is deleted at once. One that failed every
 /// attempt, one the mail server refused for good and one that cannot be read or written is dead (<see cref="FailedAt"/>):
-/// kept <see cref="KeptDead"/> for the operator, who lists it, brings it back (<see cref="Revive"/>) or discards it
+/// kept <see cref="Shared.Email.EmailOptions.DeadRetentionDays"/> for the operator, who lists it, brings it back (<see cref="Revive"/>) or discards it
 /// (operator command <c>email</c>, review R4-W02), then it goes.
 /// </summary>
 public sealed class OutboxEmail : Entity
@@ -22,11 +22,6 @@ public sealed class OutboxEmail : Entity
     /// The longest error kept.
     /// </summary>
     public const int MaxErrorLength = 200;
-
-    /// <summary>
-    /// How long a dead message is kept for the operator (like a dead outbox message).
-    /// </summary>
-    public static readonly TimeSpan KeptDead = TimeSpan.FromDays(30);
 
     /// <summary>
     /// The next attempt of a message the operator made due (review R4-A02): a moment past on every clock. The operator's

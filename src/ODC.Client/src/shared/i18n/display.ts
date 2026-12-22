@@ -179,6 +179,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "outbox.", platform: true, name: msg`Черга подій` },
     { prefix: "email.", platform: true, name: msg`Черга листів` },
     { prefix: "storage.", platform: true, name: msg`Сховище файлів` },
+    { prefix: "platform.", platform: true, name: msg`Платформа` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -232,6 +233,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "users.imported": msg({ message: "Користувачів імпортовано", context: "audit" }),
     "users.addresses-refused": msg({ message: "Адреси чужих облікових записів відхилено", context: "audit" }),
     "users.administrator-granted": msg({ message: "Оператор призначив адміністратора платформи", context: "audit" }),
+    "users.anonymized": msg({ message: "Обліковий запис знеособлено", context: "audit" }),
     "users.exported": msg({ message: "Користувачів експортовано", context: "audit" }),
     "users.photo-changed": msg({ message: "Фото профілю змінено", context: "audit" }),
     "roles.changed": msg({ message: "Роль змінено", context: "audit" }),
@@ -245,6 +247,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "organizations.creation-failed": msg({ message: "Невдале створення організації", context: "audit" }),
     "organizations.trail-exported": msg({ message: "Журнал аудиту збережено перед видаленням бази", context: "audit" }),
     "organizations.archive-damaged": msg({ message: "Пошкоджений архів журналу відкладено при видаленні", context: "audit" }),
+    "organizations.restored": msg({ message: "Організацію відновлено з резервної копії", context: "audit" }),
+    "platform.restored": msg({ message: "Платформу відновлено з резервної копії", context: "audit" }),
     "structure.changed": msg({ message: "Структуру змінено", context: "audit" }),
     "structure.type-changed": msg({ message: "Тип підрозділу змінено", context: "audit" }),
     "structure.type-deleted": msg({ message: "Тип підрозділу видалено", context: "audit" }),
@@ -283,5 +287,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "email.discarded": msg({ message: "Лист вилучено з черги", context: "audit" }),
     "storage.platform-key-created": msg({ message: "Ключ файлів платформи створено", context: "audit" }),
     "storage.platform-key-lost": msg({ message: "Ключ файлів платформи визнано втраченим", context: "audit" }),
+    "storage.file-key-added": msg({ message: "Ключ файлів додано", context: "audit" }),
+    "storage.file-key-retired": msg({ message: "Попередній ключ файлів вилучено", context: "audit" }),
     "data.changed": msg({ message: "Дані змінено", context: "audit" }),
 };

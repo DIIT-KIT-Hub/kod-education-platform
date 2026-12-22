@@ -52,15 +52,24 @@ internal sealed class LocalMediaStorage : IMediaStorage
     /// <inheritdoc />
     public async Task<Stream?> OpenReadAsync(Guid id, bool thumbnail, CancellationToken cancellationToken)
     {
-        var key = await _keys.GetPlatformKeyAsync(cancellationToken);
+        FileStream file;
         try
         {
-            var file = new FileStream(PathOf(id, thumbnail), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16384, FileOptions.Asynchronous | FileOptions.RandomAccess);
-            return EncryptedFile.Read(file, key, BindingOf(id, thumbnail));
+            file = new FileStream(PathOf(id, thumbnail), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16384, FileOptions.Asynchronous | FileOptions.RandomAccess);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
+        }
+
+        try
+        {
+            return EncryptedFile.Read(file, await _keys.PlatformRingForAsync(file, cancellationToken), BindingOf(id, thumbnail));
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
         }
     }
 
@@ -71,8 +80,8 @@ internal sealed class LocalMediaStorage : IMediaStorage
         var main = PathOf(id, thumbnail: false);
         if (Directory.Exists(Path.GetDirectoryName(main)))
         {
-            File.Delete(main);
-            File.Delete(PathOf(id, thumbnail: true));
+            FileKeyRotation.DeleteFile(main);
+            FileKeyRotation.DeleteFile(PathOf(id, thumbnail: true));
         }
     }
 

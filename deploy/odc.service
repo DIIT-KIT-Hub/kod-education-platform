@@ -18,8 +18,13 @@ Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=LD_LIBRARY_PATH=/opt/odc/current/iit
 # No debugger or profiler attaches to the process that holds the keys.
 Environment=DOTNET_EnableDiagnostics=0
-# root:root 0600: systemd reads it before it drops to the account.
-EnvironmentFile=/etc/odc/secrets.env
+# The secrets, encrypted with this machine's key (systemd-creds encrypt; docs/DEPLOYMENT.md, «Секрети»): systemd decrypts
+# them into memory only this service reads, and the application takes each file there as the setting of that name. A line
+# per secret, and a file for every line: a missing one stops the start. The operator's odc-command takes the whole folder.
+LoadCredentialEncrypted=ConnectionStrings__Database:/etc/odc/credentials/ConnectionStrings__Database
+LoadCredentialEncrypted=ConnectionStrings__Administration:/etc/odc/credentials/ConnectionStrings__Administration
+LoadCredentialEncrypted=DataProtection__CertificatePassword:/etc/odc/credentials/DataProtection__CertificatePassword
+LoadCredentialEncrypted=Email__Password:/etc/odc/credentials/Email__Password
 
 # Exit 2: the start refused the settings, the runtime or the owner of a folder. Repeating it changes nothing.
 Restart=always

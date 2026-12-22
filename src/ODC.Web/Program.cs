@@ -14,7 +14,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 // Until the host builds its logger, startup failures go to the console.
 Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureInfo.InvariantCulture).CreateBootstrapLogger();
 
-// "migrate", "backup", "restore", "rotate-passwords", "trust-list": the operator's work, then stop (OperatorCommands).
+// "migrate", "backup", "restore", "rotate-passwords", "trust-list"…: the operator's work, then stop (OperatorCommands).
 var (command, hostArguments) = OperatorCommands.Parse(args);
 
 try
@@ -26,6 +26,9 @@ try
     }
 
     var builder = WebApplication.CreateBuilder(hostArguments);
+
+    // Before anything reads a setting: the secrets of the service, when systemd hands them over.
+    ServiceCredentials.Add(builder.Configuration, Environment.GetEnvironmentVariable(ServiceCredentials.Variable));
     builder.AddApplicationLogging();
     builder.AddApplicationTelemetry();
 
@@ -83,6 +86,7 @@ try
         return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, stop.Token);
     }
 
+    DataFolders.WarnOpen(app.Services);
     await app.InitializeDatabaseAsync();
     app.UseWebPipeline();
     await app.RunAsync();

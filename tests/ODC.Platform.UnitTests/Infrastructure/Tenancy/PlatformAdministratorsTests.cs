@@ -11,9 +11,11 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
@@ -22,7 +24,7 @@ namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 /// The rule that somebody can always administer the platform (audit findings TEN-03, TEN-04): who counts as an
 /// administrator, what a change takes away, what happens when an organization is silent, and that two changes at once
 /// never both succeed; the operator's way back into a cabinet without an administrator; and the read of every
-/// organization with the suspended ones (TEN-06).
+/// organization with the suspended ones (TEN-06), on which the erasure of an account nobody uses rests (DB-13).
 /// </summary>
 /// <param name="database">The test databases of the class: the master on PostgreSQL (the locks are taken there); the
 /// organizations' databases stay in memory, one per organization, as in <see cref="ResilienceTests"/>.</param>
@@ -260,12 +262,106 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     }
 
     [Fact]
+    public async Task The_operator_erases_the_personal_data_of_an_account_nobody_uses()
+    {
+        // Audit DB-13: the number, the phone, the photo and the address of somebody who left stayed for ever, in the master
+        // and in every organization's copy, a suspended one's too.
+        var (a, asleep) = (Ready("A"), Asleep());
+        await using var world = await WorldAsync(a, asleep);
+        var photo = Guid.CreateVersion7();
+        var id = await AddPersonAsync(world, a, "gone@odc.test", [], change: user =>
+        {
+            user.UpdatePersonalData("Петренко", "Олена", "Іванівна", "+380501112233");
+            user.SetTaxNumber(TestTaxNumbers.Next());
+            user.SetActive(false);
+        });
+        await using (var scope = world.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var user = await master.Users.SingleAsync(u => u.Id == id, Token);
+            master.MediaFiles.Add(new MediaFile(photo, MediaPurpose.Avatar, id, 10, 320, 320));
+            master.UserTokens.Add(new() { UserId = id, LoginProvider = "test", Name = "AuthenticatorKey", Value = "secret" });
+            await master.SaveChangesAsync(Token);
+            user.SetPhoto(photo);
+            await master.SaveChangesAsync(Token);
+            await using var own = new OrganizationDbContext(database.OrganizationOptions);
+            own.Members.Add(new Member(MemberProfile.Of(user)));
+            await own.SaveChangesAsync(Token);
+        }
+
+        var erasure = world.GetRequiredService<AccountAnonymization>();
+        var asked = await erasure.AnonymizeAsync("gone@odc.test", confirmed: false, Token);
+        Assert.Null(asked.Refusal);
+        Assert.Contains(asked.Steps, static s => s.Contains("A, ASLEEP", StringComparison.Ordinal));
+        await using (var scope = world.CreateAsyncScope())
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AnyAsync(static u => u.Email == "gone@odc.test", Token));
+        }
+
+        Assert.Null((await erasure.AnonymizeAsync(" Gone@odc.test ", confirmed: true, Token)).Refusal);
+
+        await using var after = world.CreateAsyncScope();
+        var saved = after.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var account = await saved.Users.SingleAsync(u => u.Id == id, Token);
+        Assert.Equal(($"{id:N}@anonymized.invalid", "Знеособлений користувач"), (account.Email, account.FullName));
+        Assert.Equal(account.Email!.ToUpperInvariant(), account.NormalizedEmail);
+        Assert.Null(account.PhoneNumber);
+        Assert.Null(account.TaxNumber);
+        Assert.Null(account.PhotoId);
+        Assert.Null(account.PasswordHash);
+        Assert.False(account.IsActive);
+        Assert.False(await saved.MediaFiles.AnyAsync(Token));
+        Assert.False(await saved.UserTokens.AnyAsync(Token));
+        Assert.Equal([photo], world.GetRequiredService<Images>().Deleted);
+
+        // Every copy follows; the entries say who was erased by the identifier alone.
+        await using var suspended = new OrganizationDbContext(database.OrganizationOptions);
+        var copies = (await world.GetRequiredService<OrganizationScopes>().RunAsync(a, static services => services.GetRequiredService<OrganizationDbContext>().Members.ToListAsync(Token)))
+            .Concat(await suspended.Members.ToListAsync(Token));
+        Assert.All(copies, copy =>
+        {
+            Assert.Equal((account.Email!, account.FullName), (copy.Email, copy.FullName));
+            Assert.Null(copy.PhoneNumber);
+            Assert.Null(copy.PhotoId);
+        });
+        var entry = await saved.AuditEntries.SingleAsync(static e => e.Action == AuditActions.AccountAnonymized, Token);
+        Assert.Equal(id.ToString(), entry.EntityId);
+        Assert.DoesNotContain("gone@", entry.Details + entry.Changes, StringComparison.Ordinal);
+        Assert.StartsWith("No account has this address", (await erasure.AnonymizeAsync("gone@odc.test", confirmed: true, Token)).Refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_account_in_use_is_never_erased()
+    {
+        var (a, asleep) = (Ready("A"), Asleep());
+        await using var world = await WorldAsync(a, asleep);
+        var employee = await AddRoleAsync(world, "employee");
+        await AddPersonAsync(world, a, "active@odc.test", []);
+        await AddPersonAsync(world, a, "placed@odc.test", [employee], change: static u => u.SetActive(false));
+        var there = await AddPersonAsync(world, a, "asleep@odc.test", [], change: static u => u.SetActive(false));
+        await using (var own = new OrganizationDbContext(database.OrganizationOptions))
+        {
+            var unit = new OrganizationUnit("ASLEEP", "Сплячий", Guid.NewGuid(), null);
+            var member = new Member(new MemberProfile(there, "asleep@odc.test", "Тест", "Тест", null, null, null, false, false, null));
+            member.SetPositions([(unit.Id, employee, null, true)]);
+            own.OrganizationUnits.Add(unit);
+            own.Members.Add(member);
+            await own.SaveChangesAsync(Token);
+        }
+
+        var erasure = world.GetRequiredService<AccountAnonymization>();
+        Assert.Contains("is active", (await erasure.AnonymizeAsync("active@odc.test", confirmed: true, Token)).Refusal, StringComparison.Ordinal);
+        Assert.Contains("a position in A:", (await erasure.AnonymizeAsync("placed@odc.test", confirmed: true, Token)).Refusal, StringComparison.Ordinal);
+        Assert.Contains("a position in ASLEEP:", (await erasure.AnonymizeAsync("asleep@odc.test", confirmed: true, Token)).Refusal, StringComparison.Ordinal);
+        await using var scope = world.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AnyAsync(static u => u.LastName == "Знеособлений", Token));
+    }
+
+    [Fact]
     public async Task A_decision_on_what_all_organizations_share_reads_a_suspended_one_too_or_fails()
     {
         // The suspended organization's database is the one of the tests' server, read as its owner.
-        var asleep = new Organization(Guid.NewGuid(), "ASLEEP", "ASLEEP", new Npgsql.NpgsqlConnectionStringBuilder(OrganizationConnection()).Database!);
-        asleep.Migrated(OrganizationDatabaseAdmin.LatestMigration(), Now);
-        asleep.Suspend();
+        var asleep = Asleep();
         await using (var world = await WorldAsync(Ready("A"), asleep))
         {
             await using (var db = new OrganizationDbContext(database.OrganizationOptions))
@@ -427,6 +523,18 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     }
 
     /// <summary>
+    /// A suspended organization whose database is the one of the tests' server.
+    /// </summary>
+    /// <returns>The organization.</returns>
+    private Organization Asleep()
+    {
+        var organization = new Organization(Guid.NewGuid(), "ASLEEP", "ASLEEP", new Npgsql.NpgsqlConnectionStringBuilder(OrganizationConnection()).Database!);
+        organization.Migrated(OrganizationDatabaseAdmin.LatestMigration(), Now);
+        organization.Suspend();
+        return organization;
+    }
+
+    /// <summary>
     /// The connection of the organizations' test database.
     /// </summary>
     /// <returns>The connection string.</returns>
@@ -472,6 +580,9 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .AddScoped<IAcrossOrganizations, AcrossOrganizations>()
             .AddSingleton<PlatformAdministrators>()
             .AddSingleton<AdministratorGrants>()
+            .AddSingleton<Images>()
+            .AddSingleton<IMediaStorage>(static provider => provider.GetRequiredService<Images>())
+            .AddSingleton<AccountAnonymization>()
             .BuildServiceProvider();
         await using (var scope = services.CreateAsyncScope())
         {
@@ -481,5 +592,28 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// Image files that only remember what was deleted.
+    /// </summary>
+    private sealed class Images : IMediaStorage
+    {
+        /// <summary>
+        /// Gets the images deleted.
+        /// </summary>
+        public List<Guid> Deleted { get; } = [];
+
+        /// <inheritdoc />
+        public Task SaveAsync(Guid id, ProcessedImage image, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        /// <inheritdoc />
+        public Task<Stream?> OpenReadAsync(Guid id, bool thumbnail, CancellationToken cancellationToken) => Task.FromResult<Stream?>(null);
+
+        /// <inheritdoc />
+        public void Delete(Guid id) => Deleted.Add(id);
+
+        /// <inheritdoc />
+        public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before) => [];
     }
 }

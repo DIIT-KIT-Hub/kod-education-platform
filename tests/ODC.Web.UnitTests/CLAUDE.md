@@ -28,6 +28,7 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every action with a file names its own),
   a person's live connections and typing (`LiveLimitsTests`), the CSP reports (`CspReportsTests`), the text log
   (`TextLogTests`: an event stays on its line, a full file is followed by another one);
+- the secrets systemd hands over and the data folders open to every account (`ServiceCredentialsTests`, audit OPS-04);
 - the operator commands (`OperatorCommandTests`: the command and the host's settings apart, wrong arguments exit 2 with
   the usage — `audit-archive` too —, `trust-list` shows the held list and approves only by its tag, `outbox`, `email`
   and `platform-key` refuse wrong arguments and keep `--yes`, a cancelled command says that what was finished stays —

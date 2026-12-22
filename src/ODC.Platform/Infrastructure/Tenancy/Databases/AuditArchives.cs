@@ -74,6 +74,11 @@ public sealed class AuditArchives(
     public const string PartialExtension = ".partial" + Extension;
 
     /// <summary>
+    /// The mark in the name of the archive of a trail a restore replaced (audit finding DB-04).
+    /// </summary>
+    public const string ReplacedMark = "-replaced-";
+
+    /// <summary>
     /// The trigger of every audit trail: no update and no truncation, and a deletion only by the table's owner (a member
     /// of the role that owns <c>audit_entries</c>: an organization's <c>_owner</c> role, the master's own account) of rows
     /// older than the moment of an <see cref="AuditActions.AuditArchived"/> entry written by the same transaction. An
@@ -307,6 +312,25 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
+    /// Keeps the whole audit trail of an organization whose database a restore is about to replace (audit finding DB-04):
+    /// every entry with its link and then every checkpoint, into an archive of its own encrypted with the platform's key
+    /// (the organization's administrators and its key have no part in it), read back and compared.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="connectionString">The connection to its database (the owner's).</param>
+    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive (no file when the trail was empty; its count includes the checkpoints).</returns>
+    internal async Task<AuditArchive> KeepReplacedTrailAsync(Organization organization, string connectionString, MasterLock? held, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        var key = await keys.GetPlatformKeyAsync(cancellationToken);
+        DurableMoves.CreatePrivateFolder(Folder);
+        var name = string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}{ReplacedMark}{time.GetUtcNow():yyyyMMdd-HHmmss}-{organization.Id:N}{Extension}");
+        return await KeepTrailAsync(connectionString, key, Path.Combine(Folder, name), held, cancellationToken, checkpoints: true);
+    }
+
+    /// <summary>
     /// Gives the operator's archives of an organization's trail to the platform before the organization is deleted
     /// (review R5-Q01): every <c>…-before-…</c> archive the organization's key opens — named by its identifier, or written
     /// before archives were (review R5-V04: under any code the organization ever had, <see cref="ArchivesPossiblyOf"/>) —
@@ -337,7 +361,7 @@ public sealed class AuditArchives(
             return 0;
         }
 
-        return await AdoptArchivesAsync(Folder, organization.Id, keys.Of(organization), await keys.GetPlatformKeyAsync(cancellationToken), damaged, cancellationToken);
+        return await AdoptArchivesAsync(Folder, organization.Id, keys.RingOf(organization), await keys.GetPlatformRingAsync(cancellationToken), damaged, cancellationToken);
     }
 
     /// <summary>
@@ -367,8 +391,9 @@ public sealed class AuditArchives(
     /// <param name="file">The archive.</param>
     /// <param name="held">The lock confirmed before the archive is put in place (null: none).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="checkpoints">Whether the checkpoints of the chain follow the entries.</param>
     /// <returns>The archive (no file when the trail was empty).</returns>
-    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, MasterLock? held, CancellationToken cancellationToken)
+    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, MasterLock? held, CancellationToken cancellationToken, bool checkpoints = false)
     {
         var temporary = file + ".tmp";
         await using var connection = new NpgsqlConnection(connectionString);
@@ -382,7 +407,7 @@ public sealed class AuditArchives(
                 File.Delete(temporary);
             }
 
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, null, cancellationToken);
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, null, checkpoints, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -443,31 +468,31 @@ public sealed class AuditArchives(
     /// </summary>
     /// <param name="folder">The folder of the archives.</param>
     /// <param name="organization">The organization.</param>
-    /// <param name="own">Its key.</param>
-    /// <param name="platform">The platform's key.</param>
+    /// <param name="own">Its keys.</param>
+    /// <param name="platform">The platform's keys (the current one encrypts).</param>
     /// <param name="damaged">Records a damaged archive before it is moved aside.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many archives were encrypted again.</returns>
-    internal static async Task<int> AdoptArchivesAsync(string folder, Guid organization, byte[] own, byte[] platform, Func<DamagedArchive, Task> damaged, CancellationToken cancellationToken)
+    internal static async Task<int> AdoptArchivesAsync(string folder, Guid organization, FileKeyRing own, FileKeyRing platform, Func<DamagedArchive, Task> damaged, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(damaged);
         var id = organization.ToString("N", CultureInfo.InvariantCulture);
         var adopted = 0;
         foreach (var file in ArchivesPossiblyOf(folder, organization))
         {
-            switch (await ReEncryptAsync(file, own, platform, cancellationToken))
+            switch (await ReEncryptAsync(file, own, platform.Current, cancellationToken))
             {
                 case ArchiveAdoption.Adopted:
                     adopted++;
                     break;
 
                 case ArchiveAdoption.Damaged:
-                    await SetAsideAsync(file, "its key opens it but does not read it to the end (truncated or damaged)", await RescueAsync(file, own, platform, cancellationToken), damaged);
+                    await SetAsideAsync(file, "its key opens it but does not read it to the end (truncated or damaged)", await RescueAsync(file, own, platform.Current, cancellationToken), damaged);
                     break;
 
                 // Named as this organization's, yet neither its key nor the platform's opens even its beginning.
                 case ArchiveAdoption.NotOpened when OwnerOf(Path.GetFileName(file)) == id && !await OpensWithAsync(file, platform, cancellationToken):
-                    await SetAsideAsync(file, "neither the organization's key nor the platform's opens it (damaged at its beginning)", await RescueAsync(file, own, platform, cancellationToken), damaged);
+                    await SetAsideAsync(file, "neither the organization's key nor the platform's opens it (damaged at its beginning)", await RescueAsync(file, own, platform.Current, cancellationToken), damaged);
                     break;
             }
         }
@@ -502,10 +527,10 @@ public sealed class AuditArchives(
     /// Reads the entries of an archive with its key.
     /// </summary>
     /// <param name="file">The archive.</param>
-    /// <param name="key">The trail's key.</param>
+    /// <param name="key">The trail's keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries.</returns>
-    internal static async IAsyncEnumerable<string> ReadAsync(string file, byte[] key, [EnumeratorCancellation] CancellationToken cancellationToken)
+    internal static async IAsyncEnumerable<string> ReadAsync(string file, FileKeyRing key, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // Opened apart, so the file is closed even when the decryptor fails on its header (a damaged archive is moved aside next).
         await using var opened = File.OpenRead(file);
@@ -522,12 +547,12 @@ public sealed class AuditArchives(
     /// original's entries, then replaces it.
     /// </summary>
     /// <param name="file">The archive.</param>
-    /// <param name="from">The key it should open with.</param>
+    /// <param name="from">The keys it should open with.</param>
     /// <param name="to">The new key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether it was encrypted again, or is left as it is because <paramref name="from"/> does not open it or
     /// does not read it to the end (damaged: the copy is never written).</returns>
-    internal static async Task<ArchiveAdoption> ReEncryptAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
+    internal static async Task<ArchiveAdoption> ReEncryptAsync(string file, FileKeyRing from, byte[] to, CancellationToken cancellationToken)
     {
         if (!await OpensWithAsync(file, from, cancellationToken))
         {
@@ -573,7 +598,7 @@ public sealed class AuditArchives(
             var (copied, copyHash) = await DigestAsync(temporary, to, cancellationToken);
             if (copied != count || !copyHash.SequenceEqual(hash))
             {
-                throw new InvalidOperationException($"The audit archive {Path.GetFileName(file)} does not read back as written with the platform's key; the original is kept.");
+                throw new InvalidOperationException($"The audit archive {Path.GetFileName(file)} does not read back as written with its new key; the original is kept.");
             }
 
             // The folder's new entry is on the disk before the deletion goes on (review R5-V06).
@@ -661,7 +686,7 @@ public sealed class AuditArchives(
                 return new AuditArchive(null, 0, null);
             }
 
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, cancellationToken);
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, checkpoints: false, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -860,9 +885,10 @@ public sealed class AuditArchives(
     /// <param name="before">The moment, or <see langword="null"/> for the whole trail.</param>
     /// <param name="cut">The last link of the archive when the trail is chained (its entries go by their links, in their
     /// order), else <see langword="null"/>.</param>
+    /// <param name="checkpoints">Whether the checkpoints of the chain follow, a line each.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number of entries and the SHA-256 of the content.</returns>
-    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, long? cut, CancellationToken cancellationToken)
+    /// <returns>The number of lines and the SHA-256 of the content.</returns>
+    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, long? cut, bool checkpoints, CancellationToken cancellationToken)
     {
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
         using var writer = EncryptedFile.Write(target, key, Binding);
@@ -896,6 +922,17 @@ public sealed class AuditArchives(
             }
         }
 
+        if (checkpoints)
+        {
+            foreach (var checkpoint in await AuditChain.ReadCheckpointsAsync(connection, transaction, null, cancellationToken))
+            {
+                var line = Encoding.UTF8.GetBytes($"{{\"audit_checkpoint\":{AuditAnchors.Format(checkpoint)}}}\n");
+                hash.AppendData(line);
+                await writer.WriteAsync(line, cancellationToken);
+                count++;
+            }
+        }
+
         await writer.CompleteAsync(cancellationToken);
         await target.FlushAsync(cancellationToken);
 
@@ -912,7 +949,7 @@ public sealed class AuditArchives(
     /// <param name="key">The key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number of entries and the SHA-256 of the content.</returns>
-    private static async Task<(long Count, byte[] Hash)> DigestAsync(string file, byte[] key, CancellationToken cancellationToken)
+    private static async Task<(long Count, byte[] Hash)> DigestAsync(string file, FileKeyRing key, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long count = 0;
@@ -929,10 +966,10 @@ public sealed class AuditArchives(
     /// Whether a key opens an archive (its first chunk decrypts and authenticates).
     /// </summary>
     /// <param name="file">The archive.</param>
-    /// <param name="key">The key.</param>
+    /// <param name="key">The keys to try.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see langword="true"/> when it opens.</returns>
-    private static async Task<bool> OpensWithAsync(string file, byte[] key, CancellationToken cancellationToken)
+    private static async Task<bool> OpensWithAsync(string file, FileKeyRing key, CancellationToken cancellationToken)
     {
         try
         {
@@ -955,11 +992,11 @@ public sealed class AuditArchives(
     /// taken), read back and put in place before the damaged one is moved aside.
     /// </summary>
     /// <param name="file">The damaged archive.</param>
-    /// <param name="from">The organization's key.</param>
+    /// <param name="from">The organization's keys.</param>
     /// <param name="to">The platform's key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The partial archive and its entries, or <see langword="null"/> when no entry reads.</returns>
-    private static async Task<(string Name, long Count)?> RescueAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
+    private static async Task<(string Name, long Count)?> RescueAsync(string file, FileKeyRing from, byte[] to, CancellationToken cancellationToken)
     {
         var target = file[..^Extension.Length] + PartialExtension;
         var temporary = target + ".tmp";
@@ -1010,7 +1047,7 @@ public sealed class AuditArchives(
     /// <param name="key">Its key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The lines in UTF-8.</returns>
-    private static async IAsyncEnumerable<byte[]> ReadWholeLinesAsync(string file, byte[] key, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private static async IAsyncEnumerable<byte[]> ReadWholeLinesAsync(string file, FileKeyRing key, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var opened = File.OpenRead(file);
         if (opened.Length <= EncryptedFile.HeaderSize + EncryptedFile.TagSize)
@@ -1088,8 +1125,8 @@ public sealed class AuditArchives(
     /// <returns>The entries.</returns>
     private async IAsyncEnumerable<string> ReadArchiveAsync(Organization? organization, string file, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
-        var key = organization is not null && await OpensWithAsync(file, keys.Of(organization), cancellationToken) ? keys.Of(organization) : platform;
+        var platform = await keys.GetPlatformRingAsync(cancellationToken);
+        var key = organization is not null && await OpensWithAsync(file, keys.RingOf(organization), cancellationToken) ? keys.RingOf(organization) : platform;
         await foreach (var line in ReadAsync(file, key, cancellationToken))
         {
             yield return line;
