@@ -45,7 +45,7 @@ internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEven
             db.ChatMessages.Add(created);
             chat.MemberOf(me)!.MarkRead(created.Sequence);
             await db.SaveChangesAsync(cancellationToken);
-            events.ChatChanged([.. chat.Members.Select(static m => m.UserId)], chat.Id);
+            events.ChatChanged(await room.GetAudienceAsync(chat.Id, cancellationToken, memberIds), chat.Id);
             return chat.Id;
         }
         catch (DomainException exception)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Services;
 using ODC.Modules.Organizations.Contracts.Dtos;
@@ -13,7 +14,8 @@ namespace ODC.Modules.Communication.PublicApi;
 /// notification tells of a chat message, and how many chats there are (the card of the organization).
 /// </summary>
 /// <param name="db">The organization's database.</param>
-internal sealed class CommunicationFacts(OrganizationDbContext db) : ICommunicationFacts, IOrganizationContent
+/// <param name="audience">Who hears of a chat's changes.</param>
+internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience audience) : ICommunicationFacts, IOrganizationContent
 {
     /// <inheritdoc />
     public async Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken)
@@ -36,8 +38,7 @@ internal sealed class CommunicationFacts(OrganizationDbContext db) : ICommunicat
             title = author.MiddleName is null ? $"{author.LastName} {author.FirstName}" : $"{author.LastName} {author.FirstName} {author.MiddleName}";
         }
 
-        var members = await db.ChatMembers.Where(m => m.ChatId == chatId).Select(static m => m.UserId).ToListAsync(cancellationToken);
-        return new ChatMessageFactsDto(title, text, members);
+        return new ChatMessageFactsDto(title, text, await audience.GetAsync(chatId, cancellationToken));
     }
 
     /// <inheritdoc />

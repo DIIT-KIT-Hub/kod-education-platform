@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Files;
@@ -25,6 +26,7 @@ public static class DependencyInjection
             services.AddScoped<Catalog>();
             services.AddScoped<PositionDirectory>();
             services.AddScoped<AttachmentStore>();
+            services.AddScoped<StorageQuota>();
             services.AddScoped<MediaLibrary>();
 
             foreach (var module in ModuleCatalog.All)

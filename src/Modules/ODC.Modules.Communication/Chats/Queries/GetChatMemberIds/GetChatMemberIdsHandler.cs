@@ -19,7 +19,8 @@ internal sealed class GetChatMemberIdsHandler(ChatService room) : IRequestHandle
             return null;
         }
 
-        var members = await room.GetMemberIdsAsync(request.ChatId, cancellationToken);
-        return members.Contains(me) ? members : null;
+        return (await room.GetMemberIdsAsync(request.ChatId, cancellationToken)).Contains(me)
+            ? await room.GetAudienceAsync(request.ChatId, cancellationToken)
+            : null;
     }
 }

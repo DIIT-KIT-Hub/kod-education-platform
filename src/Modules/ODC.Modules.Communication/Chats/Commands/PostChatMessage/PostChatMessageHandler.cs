@@ -58,6 +58,14 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
             return sent;
         }
 
+        // The space of the files is held until the message that names them is saved (audit RATE-01).
+        var reserved = await room.ReserveAsync(me, message.Files, cancellationToken);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        await using var space = reserved.Value;
         var body = sanitizer.SanitizeMessage(message.Body ?? string.Empty);
         var text = sanitizer.ToText(body);
         var stored = new List<string>();
@@ -114,7 +122,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 }
 
                 var dto = (await room.GetMessagesAsync(db.ChatMessages.Where(m => m.Id == added.Id), null, cancellationToken))[0];
-                var recipients = await room.GetMemberIdsAsync(chatId, cancellationToken);
+                var recipients = await room.GetAudienceAsync(chatId, cancellationToken);
                 events.MessageAdded(recipients, dto);
 
                 return dto;

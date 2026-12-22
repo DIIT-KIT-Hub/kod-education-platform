@@ -15,6 +15,25 @@ public interface IAccountPermissions
     Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The unions (<see cref="GetUnionAsync"/>) of several accounts at once: each organization of any of them is asked once
+    /// for all of its accounts, and one that does not answer is left out.
+    /// </summary>
+    /// <param name="userIds">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions of each account (an account without organizations holds none).</returns>
+    async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var unions = new Dictionary<Guid, IReadOnlySet<string>>();
+        foreach (var id in userIds.Distinct())
+        {
+            unions[id] = await GetUnionAsync(id, cancellationToken);
+        }
+
+        return unions;
+    }
+
+    /// <summary>
     /// The union of the permissions of every active organization of an account, for a decision that must not miss any
     /// (may this person manage that account): an organization that does not answer fails it instead of being left out
     /// (review R5-N04).

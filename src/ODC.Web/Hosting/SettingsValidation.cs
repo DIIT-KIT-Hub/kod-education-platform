@@ -49,6 +49,7 @@ public static class SettingsValidation
         services.AddOptions<AuditChainOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<StorageQuotaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         return services;
     }

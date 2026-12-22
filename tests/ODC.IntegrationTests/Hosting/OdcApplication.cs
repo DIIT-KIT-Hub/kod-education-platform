@@ -423,6 +423,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Authentication:Activation:MinimumRequestDuration"] = "00:00:00",
         ["DataProtection:CertificatePath"] = string.Empty,
         ["Storage:PrivateRoot"] = Path.Combine(_folder, "storage"),
+
+        // How full the disk of the machine that runs the tests is does not matter to them (StorageSpaceTests).
+        ["Storage:AttachmentReserveMegabytes"] = "0",
         ["Signing:TrustList:RefreshInterval"] = "00:00:00",
         ["Signing:TrustList:CacheFolder"] = Path.Combine(_folder, "eusign"),
         ["Signing:AdditionalTrustAnchors:0"] = Path.Combine(_folder, "test-ca.pem"),

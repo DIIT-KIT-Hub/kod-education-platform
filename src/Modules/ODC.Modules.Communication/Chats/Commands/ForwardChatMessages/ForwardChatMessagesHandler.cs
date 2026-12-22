@@ -6,6 +6,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -13,7 +14,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Communication.Chats.Commands.ForwardChatMessages;
 
 /// <summary>
-/// Handles the request.
+/// Forwards messages: the new ones name the stored files of the originals (nothing is copied, so forwarding takes no disk
+/// space: audit RATE-01), and a file goes with the last message that names it.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="events">Delivers changes to the members' pages.</param>
@@ -56,14 +58,76 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
             return closed;
         }
 
+        for (var attempt = 1; ; attempt++)
+        {
+            var again = attempt > 1;
+            Result<List<Guid>> forwarded;
+            try
+            {
+                forwarded = await ModelRules.InTransactionAsync(
+                    db,
+                    async ct =>
+                    {
+                        // Another message took a number, or the connection failed: nothing of the attempt before counts.
+                        if (again)
+                        {
+                            db.DiscardChanges();
+                        }
+
+                        again = true;
+                        return await CopyAsync(request, ids, me, cleared.Value, ct);
+                    },
+                    cancellationToken);
+            }
+            catch (DbUpdateException exception) when (attempt < ChatService.SendAttempts && ChatService.IsNumberTaken(exception))
+            {
+                continue;
+            }
+            catch (DomainException exception)
+            {
+                return Error.Validation(exception.Message);
+            }
+
+            if (!forwarded.IsSuccess)
+            {
+                return forwarded.Error;
+            }
+
+            var added = forwarded.Value;
+            var dtos = await room.GetMessagesAsync(db.ChatMessages.Where(m => added.Contains(m.Id)).OrderBy(static m => m.Sequence), null, cancellationToken);
+            var recipients = await room.GetAudienceAsync(chatId, cancellationToken);
+            foreach (var dto in dtos)
+            {
+                events.MessageAdded(recipients, dto);
+            }
+
+            return dtos;
+        }
+    }
+
+    /// <summary>
+    /// Writes the new messages over the files of the original ones (inside the transaction). The attachments of the
+    /// originals are locked against their deletion until the commit, so a stored file a new message names is there: a
+    /// deletion under way at the same moment waits and then finds the file still named
+    /// (<see cref="ChatService.DeleteUnusedFilesAsync"/>), and one that came first leaves nothing to forward.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="ids">The messages to forward.</param>
+    /// <param name="me">The current user.</param>
+    /// <param name="cleared">The number up to which the user cleared the history of the source chat.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The identifiers of the new messages, or the refusal.</returns>
+    private async Task<Result<List<Guid>>> CopyAsync(ForwardChatMessagesCommand request, List<Guid> ids, Guid me, long cleared, CancellationToken cancellationToken)
+    {
+        await room.LockAttachmentsAsync(request.SourceChatId, ids, cancellationToken);
         var originals = await db.ChatMessages
             .AsNoTracking()
             .Include(static m => m.Attachments)
-            .Where(m => m.ChatId == sourceChatId
+            .Where(m => m.ChatId == request.SourceChatId
                 && ids.Contains(m.Id)
                 && m.Kind == ChatMessageKind.Text
                 && !m.IsDeleted
-                && m.Sequence > cleared.Value
+                && m.Sequence > cleared
                 && !db.Set<HiddenChatMessage>().Any(h => h.MessageId == m.Id && h.UserId == me))
             .OrderBy(static m => m.Sequence)
             .ToListAsync(cancellationToken);
@@ -72,83 +136,39 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
             return Error.Validation(Texts.T("Деякі з цих повідомлень не можна переслати."));
         }
 
-        var stored = new List<string>();
-        List<Guid> saving = [];
-        var committed = false;
-        try
+        var files = originals.SelectMany(static m => m.Attachments).ToList();
+        if (files.Sum(static a => a.Size) > FileRules.MaxChatMessageSize)
         {
-            var copies = new List<List<ChatService.ChatAttachmentCopy>>();
-            foreach (var original in originals)
-            {
-                var copied = new List<ChatService.ChatAttachmentCopy>();
-                foreach (var attachment in original.Attachments.OrderBy(static a => a.Position))
-                {
-                    var key = await room.CopyFileAsync(attachment.StorageKey, stored, cancellationToken);
-                    var thumbnail = attachment.ThumbnailKey is { } small ? await room.CopyFileAsync(small, stored, cancellationToken) : null;
-                    copied.Add(new ChatService.ChatAttachmentCopy(attachment, key, thumbnail));
-                }
-
-                copies.Add(copied);
-            }
-
-            for (var attempt = 1; ; attempt++)
-            {
-                var chat = await db.Chats.FirstAsync(c => c.Id == chatId, cancellationToken);
-                var member = await db.ChatMembers.FirstOrDefaultAsync(m => m.ChatId == chatId && m.UserId == me, cancellationToken);
-                if (member is null)
-                {
-                    await room.DeleteFilesAsync(stored, cancellationToken);
-                    return ChatService.NotFound();
-                }
-
-                var added = new List<ChatMessage>();
-                for (var i = 0; i < originals.Count; i++)
-                {
-                    var original = originals[i];
-                    var attachments = copies[i].ConvertAll(static c => c.ToAttachment());
-                    var message = new ChatMessage(chatId, chat.NextSequence(timeProvider.GetUtcNow()), me, Guid.NewGuid(), original.Body, original.Text, attachments);
-                    message.MarkForwarded(original.ForwardedFromId ?? original.AuthorId);
-                    db.ChatMessages.Add(message);
-                    added.Add(message);
-                }
-
-                member.MarkRead(added[^1].Sequence);
-                saving = added.ConvertAll(static m => m.Id);
-                try
-                {
-                    // Written into the outbox by this very save (review R4-N04).
-                    domainEvents.Raise(new ChatMessagesPosted(chatId, me, added[^1].Id));
-                    await db.SaveChangesAsync(cancellationToken);
-                    committed = true;
-                }
-                catch (DbUpdateException exception) when (attempt < ChatService.SendAttempts && ChatService.IsNumberTaken(exception))
-                {
-                    // Another message took a number: number these again.
-                    db.DiscardChanges();
-                    continue;
-                }
-
-                var addedIds = added.ConvertAll(static m => m.Id);
-                var dtos = await room.GetMessagesAsync(db.ChatMessages.Where(m => addedIds.Contains(m.Id)).OrderBy(static m => m.Sequence), null, cancellationToken);
-                var recipients = await room.GetMemberIdsAsync(chatId, cancellationToken);
-                foreach (var dto in dtos)
-                {
-                    events.MessageAdded(recipients, dto);
-                }
-
-                return dtos;
-            }
+            return Error.Validation(Texts.T("Разом файли пересланих повідомлень перевищують {0} МБ. Перешліть їх частинами.", FileRules.MaxChatMessageSize / 1024 / 1024));
         }
-        catch (DomainException exception) when (!committed)
+
+        if (await room.CheckSharedFilesAsync(me, files, cancellationToken) is { } full)
         {
-            await room.DeleteMessageFilesAsync(saving, stored);
-            return Error.Validation(exception.Message);
+            return full;
         }
-        catch when (!committed)
+
+        var chat = await db.Chats.FirstAsync(c => c.Id == request.ChatId, cancellationToken);
+        var member = await db.ChatMembers.FirstOrDefaultAsync(m => m.ChatId == request.ChatId && m.UserId == me, cancellationToken);
+        if (member is null)
         {
-            // Only files of messages that were not saved go; after the commit the messages keep them.
-            await room.DeleteMessageFilesAsync(saving, stored);
-            throw;
+            return ChatService.NotFound();
         }
+
+        var added = new List<ChatMessage>();
+        foreach (var original in originals)
+        {
+            var attachments = original.Attachments.OrderBy(static a => a.Position).Select(static a => a.Share()).ToList();
+            var message = new ChatMessage(request.ChatId, chat.NextSequence(timeProvider.GetUtcNow()), me, Guid.NewGuid(), original.Body, original.Text, attachments);
+            message.MarkForwarded(original.ForwardedFromId ?? original.AuthorId);
+            db.ChatMessages.Add(message);
+            added.Add(message);
+        }
+
+        member.MarkRead(added[^1].Sequence);
+
+        // Written into the outbox by this very save (review R4-N04).
+        domainEvents.Raise(new ChatMessagesPosted(request.ChatId, me, added[^1].Id));
+        await db.SaveChangesAsync(cancellationToken);
+        return added.ConvertAll(static m => m.Id);
     }
 }

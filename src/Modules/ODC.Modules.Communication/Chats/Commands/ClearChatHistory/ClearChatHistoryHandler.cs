@@ -45,7 +45,7 @@ internal sealed class ClearChatHistoryHandler(OrganizationDbContext db, IChatEve
         events.HistoryCleared([me], chatId);
         if (member.LastReadSequence > read)
         {
-            events.Read(await room.GetMemberIdsAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
+            events.Read(await room.GetAudienceAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
         }
 
         domainEvents.Raise(new ItemSeen(me, chatId));

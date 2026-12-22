@@ -92,7 +92,7 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        events.ChatChanged(await room.GetMemberIdsAsync(chatId, cancellationToken), chatId);
+        events.ChatChanged(await room.GetAudienceAsync(chatId, cancellationToken, people), chatId);
         return chatId;
     }
 }

@@ -22,7 +22,19 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
     public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: true, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetCompleteUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => ReadManyAsync(userIds, complete: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetCompleteUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => ReadManyAsync(userIds, complete: true, cancellationToken);
+
+    /// <summary>
+    /// Reads the unions of the permissions of several accounts.
+    /// </summary>
+    /// <param name="userIds">The accounts.</param>
+    /// <param name="complete">Whether an active organization that does not answer fails the read.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions of each account.</returns>
+    private async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ReadManyAsync(IReadOnlyCollection<Guid> userIds, bool complete, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);
         var unions = userIds.Distinct().ToDictionary(static id => id, static _ => new HashSet<string>(StringComparer.Ordinal));
@@ -55,7 +67,7 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
                     unions[id].UnionWith(permissions);
                 }
             }
-            else if (organization.IsActive)
+            else if (complete && organization.IsActive)
             {
                 throw new OrganizationUnavailableException();
             }

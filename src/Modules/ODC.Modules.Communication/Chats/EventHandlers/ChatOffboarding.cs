@@ -103,7 +103,7 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
         foreach (var member in direct)
         {
             events.ChatRemoved([person], member.ChatId);
-            events.ChatChanged(await room.GetMemberIdsAsync(member.ChatId, cancellationToken), member.ChatId);
+            events.ChatChanged(await room.GetAudienceAsync(member.ChatId, cancellationToken), member.ChatId);
         }
     }
 }

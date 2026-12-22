@@ -366,7 +366,7 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
-    public async Task Forwarded_messages_name_the_original_author_and_own_copies_of_their_files()
+    public async Task Forwarded_messages_name_the_original_author_and_keep_their_files()
     {
         var a = _world.As(_world.EmployeeA).Chats;
         var b = _world.As(_world.EmployeeB).Chats;
@@ -382,7 +382,8 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         var copy = Assert.Single(forwarded.Attachments);
         Assert.NotNull(copy.ThumbnailUrl);
 
-        // The group gets its own copy: it stays when the original is deleted.
+        // The group shares the stored file and its thumbnail (audit RATE-01): they stay when the original is deleted.
+        Assert.Equal(2, _world.Files.Stored.Count);
         Assert.True((await a.DeleteAsync(direct, original.Id, CancellationToken.None)).IsSuccess);
         Assert.True((await s.OpenAttachmentAsync(group, copy.Id, thumbnail: true, CancellationToken.None)).IsSuccess);
         Assert.Equal(2, _world.Files.Stored.Count);

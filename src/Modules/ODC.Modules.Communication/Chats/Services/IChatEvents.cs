@@ -4,7 +4,7 @@ namespace ODC.Modules.Communication.Chats.Services;
 
 /// <summary>
 /// Delivers chat changes to the open pages of the members at once. The recipients always come from the database
-/// (the members at the moment of the change), so a removed member stops receiving messages immediately. The web layer
+/// (<see cref="ChatAudience"/>: the members who may use chats at the moment of the change), so a removed member stops receiving messages immediately. The web layer
 /// pushes them over SignalR (with several servers, a SignalR backplane carries them to all of them). A method never
 /// waits for the pages and never fails the change that caused it.
 /// </summary>
