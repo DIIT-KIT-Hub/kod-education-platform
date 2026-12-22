@@ -151,6 +151,42 @@ public sealed class MasterDatabase
     }
 
     /// <summary>
+    /// Saves a context of the master as its owner instead of the application role (audit DB-01): the changes of the
+    /// registry the application role may not make — an organization's passwords, its key, the decision to delete it, the
+    /// removal of its row (<see cref="MasterTableAccess.Registry"/>). The same context saves, so its audit entries, the
+    /// chain and the row versions work as in any other save; the connection has no pool and is closed with the save. A
+    /// master without a role of its own just saves.
+    /// </summary>
+    /// <param name="context">The context (no transaction or connection of it is open).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    internal async Task SaveAsOwnerAsync(MasterDbContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (!SeparateRole)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        if (context.Database.CurrentTransaction is not null)
+        {
+            throw new InvalidOperationException("A save as the master's owner needs a connection of its own: it cannot join an open transaction.");
+        }
+
+        var application = context.Database.GetConnectionString();
+        context.Database.SetConnectionString(new NpgsqlConnectionStringBuilder(OwnerConnectionString) { Pooling = false }.ConnectionString);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            context.Database.SetConnectionString(application);
+        }
+    }
+
+    /// <summary>
     /// A context of the master opened as its owner, for the start's migration (the options of the registered context
     /// without its interceptors: a migration saves no entities; no pool: it is used once).
     /// </summary>

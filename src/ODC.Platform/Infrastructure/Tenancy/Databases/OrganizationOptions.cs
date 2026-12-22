@@ -24,6 +24,22 @@ public sealed class OrganizationOptions
     public bool SeparateRoles { get; set; } = true;
 
     /// <summary>
+    /// Gets the names of the databases whose organization has no roles of its own although
+    /// <see cref="SeparateRoles"/> is on: those created while it was off, which run as the master's owner. Only a database
+    /// named here does (audit DB-01): for any other one, passwords missing from the registry are an error — a row somebody
+    /// emptied —, never a reason to serve its requests as the owner.
+    /// </summary>
+    public IList<string> DatabasesWithoutRoles { get; } = [];
+
+    /// <summary>
+    /// Gets or sets how many days pass between the decision to delete an organization and the deletion (0–90; 0: at
+    /// once). Until then its database, roles, files and key stay whole and a platform administrator can cancel the
+    /// deletion or carry it out at once.
+    /// </summary>
+    [Range(0, 90)]
+    public int DeletionGraceDays { get; set; } = 7;
+
+    /// <summary>
     /// Gets or sets how many organizations' databases are migrated at once at the start.
     /// </summary>
     [Range(1, 64)]

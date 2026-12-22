@@ -30,6 +30,11 @@ public sealed class Organization : IAuditable
     public const int DeletionErrorMaxLength = 500;
 
     /// <summary>
+    /// Maximum length of <see cref="DeletionTicket"/>.
+    /// </summary>
+    public const int DeletionTicketMaxLength = 1024;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Organization"/> class (an active organization).
     /// </summary>
     /// <param name="id">The identifier (the root unit's).</param>
@@ -167,6 +172,20 @@ public sealed class Organization : IAuditable
     /// </summary>
     public DateTimeOffset? DeletionFailedAt { get; private set; }
 
+    /// <summary>
+    /// Gets the sealed decision of a platform administrator to delete the organization (audit DB-01): Data Protection's
+    /// token over the organization, the name of its database and the moment it is due. The background work and the start
+    /// drop nothing without a valid one, so a changed <see cref="State"/> alone deletes no database.
+    /// </summary>
+    [AuditMask]
+    public string? DeletionTicket { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the decided deletion is carried out (null: no deletion is decided): until then the database and
+    /// the files stay whole and the deletion can be cancelled.
+    /// </summary>
+    public DateTimeOffset? DeleteAfter { get; private set; }
+
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -222,16 +241,6 @@ public sealed class Organization : IAuditable
         }
 
         CreationStep = step;
-    }
-
-    /// <summary>
-    /// Gives an organization created before it had a key of its files one.
-    /// </summary>
-    /// <param name="fileKey">The encrypted key.</param>
-    public void KeepFilesWith(string fileKey)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(fileKey);
-        FileKey ??= fileKey;
     }
 
     /// <summary>
@@ -332,7 +341,9 @@ public sealed class Organization : IAuditable
     /// deleted already is not deleted twice; one that is being created is not deleted under the creation's feet: a failed
     /// creation removes itself, and an interrupted one is finished by the next start, review M17).
     /// </summary>
-    public void BeginDeletion()
+    /// <param name="ticket">The sealed decision (<see cref="DeletionTicket"/>).</param>
+    /// <param name="due">When it is carried out.</param>
+    public void BeginDeletion(string ticket, DateTimeOffset due)
     {
         if (State != OrganizationState.Suspended)
         {
@@ -340,5 +351,43 @@ public sealed class Organization : IAuditable
         }
 
         State = OrganizationState.Deleting;
+        DecideDeletion(ticket, due);
+    }
+
+    /// <summary>
+    /// Replaces the decision of an organization being deleted already: at once instead of later, or confirmed again when
+    /// the stored decision is missing or not valid.
+    /// </summary>
+    /// <param name="ticket">The sealed decision.</param>
+    /// <param name="due">When it is carried out.</param>
+    public void DecideDeletion(string ticket, DateTimeOffset due)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(ticket);
+        if (State != OrganizationState.Deleting)
+        {
+            throw new InvalidOperationException("Only an organization being deleted gets another decision of its deletion.");
+        }
+
+        DeletionTicket = ticket;
+        DeleteAfter = due;
+        DeletionError = null;
+        DeletionFailedAt = null;
+    }
+
+    /// <summary>
+    /// Takes the deletion back while nothing is deleted yet: the organization is suspended again.
+    /// </summary>
+    public void CancelDeletion()
+    {
+        if (State != OrganizationState.Deleting)
+        {
+            throw new DomainException(Texts.T("Цю організацію не видаляють: скасовувати нічого."));
+        }
+
+        State = OrganizationState.Suspended;
+        DeletionTicket = null;
+        DeleteAfter = null;
+        DeletionError = null;
+        DeletionFailedAt = null;
     }
 }

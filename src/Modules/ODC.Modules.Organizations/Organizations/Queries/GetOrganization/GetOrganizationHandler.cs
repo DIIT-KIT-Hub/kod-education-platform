@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 /// <param name="scopes">Runs work inside an organization.</param>
 /// <param name="usage">How much the files of an organization take.</param>
 /// <param name="sizes">How much the database of an organization takes.</param>
+/// <param name="options">The settings of the organizations.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class GetOrganizationHandler(
@@ -34,6 +36,7 @@ internal sealed partial class GetOrganizationHandler(
     OrganizationScopes scopes,
     StorageUsage usage,
     DatabaseSizes sizes,
+    IOptions<OrganizationOptions> options,
     TimeProvider timeProvider,
     ILogger<GetOrganizationHandler> logger) : IRequestHandler<GetOrganizationQuery, Result<OrganizationDetailsDto>>
 {
@@ -80,7 +83,7 @@ internal sealed partial class GetOrganizationHandler(
                 var since = timeProvider.GetUtcNow().AddDays(-30);
                 inside = await scopes.RunAsync(organization, services => ReadAsync(services, since, cancellationToken));
             }
-            catch (DbException exception)
+            catch (Exception exception) when (exception is DbException or OrganizationUnavailableException)
             {
                 LogUnreadable(logger, organization.Code, exception);
             }
@@ -99,6 +102,8 @@ internal sealed partial class GetOrganizationHandler(
             organization.ShortName,
             organization.State,
             organization.CreationStep,
+            organization.DeleteAfter,
+            options.Value.DeletionGraceDays,
             organization.DeletionError,
             organization.DeletionFailedAt,
             organization.CreatedAt,

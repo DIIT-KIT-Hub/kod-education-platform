@@ -390,12 +390,23 @@ function createdId(result: unknown): string {
 export const organizationProgressInterval = 2000;
 
 /**
- * Whether the background work is still changing an organization (its creation, or a deletion a request did not finish).
- * @param state The organization's state.
+ * Whether the deletion of an organization is decided but not carried out yet: everything of it is still there.
+ * @param organization The organization's state and the moment of its deletion.
+ * @param organization.state The state.
+ * @param organization.deleteAfter When the deletion is carried out, if one is decided.
+ * @returns True while the deletion waits for its day.
+ */
+export function deletionWaits(organization: { readonly state: string; readonly deleteAfter: string | null }): boolean {
+    return organization.state === "Deleting" && organization.deleteAfter !== null && Date.parse(organization.deleteAfter) > Date.now();
+}
+
+/**
+ * Whether the background work is changing an organization right now (its creation, or a deletion that is due).
+ * @param organization The organization.
  * @returns True while it is being created or deleted.
  */
-function inProgress(state: string | undefined) {
-    return state === "Creating" || state === "Deleting";
+function inProgress(organization: { readonly state: string; readonly deleteAfter: string | null } | undefined): boolean {
+    return organization?.state === "Creating" || (organization?.state === "Deleting" && !deletionWaits(organization));
 }
 
 /**
@@ -405,8 +416,7 @@ function inProgress(state: string | undefined) {
 export const organizationsQuery = queryOptions({
     queryKey: adminKeys.organizations,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations", { signal })),
-    refetchInterval: (query) =>
-        query.state.data?.some((organization) => inProgress(organization.state)) ? organizationProgressInterval : false,
+    refetchInterval: (query) => (query.state.data?.some(inProgress) ? organizationProgressInterval : false),
 });
 
 /**
@@ -422,7 +432,7 @@ export function organizationQuery(code: string) {
         meta: { loadErrors: "refusal-is-content" },
         refetchInterval: (query) =>
             // A failed creation removes the organization: the 404 ends the asking (the page keeps the last answer).
-            query.state.status === "success" && inProgress(query.state.data?.state) ? organizationProgressInterval : false,
+            query.state.status === "success" && inProgress(query.state.data) ? organizationProgressInterval : false,
     });
 }
 
@@ -453,8 +463,10 @@ export const adminApi = {
     resumeOrganization: (id: string) => unwrap(api.POST("/api/v1/organizations/{id}/resume", { params: { path: { id } } })),
     rotateOrganizationPasswords: (id: string) =>
         unwrap(api.POST("/api/v1/organizations/{id}/rotate-passwords", { params: { path: { id } } })),
-    deleteOrganization: (id: string, confirmation: string) =>
-        unwrap(api.DELETE("/api/v1/organizations/{id}", { params: { path: { id }, query: { confirmation } } })),
+    cancelOrganizationDeletion: (id: string) =>
+        unwrap(api.POST("/api/v1/organizations/{id}/cancel-deletion", { params: { path: { id } } })),
+    deleteOrganization: (id: string, confirmation: string, atOnce: boolean) =>
+        unwrap(api.DELETE("/api/v1/organizations/{id}", { params: { path: { id }, query: { confirmation, atOnce } } })),
     importUsers: (file: File, dryRun: boolean) =>
         unwrap(api.POST("/api/v1/user-imports", { params: { query: { dryRun } }, body: { file }, bodySerializer: toFormData })),
 };

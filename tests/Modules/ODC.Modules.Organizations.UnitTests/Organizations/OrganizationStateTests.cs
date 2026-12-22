@@ -144,7 +144,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
 
         // The cleanup cleared the change tracker of the context it shares with the world: read the organization again.
         b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
-        b.BeginDeletion();
+        b.BeginDeletion("ticket", DateTimeOffset.UtcNow);
         _world.Master.SaveChanges();
         Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));
         Assert.Equal(OrganizationState.Deleting, State(_world.B.Id));
@@ -158,10 +158,10 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         // Review R4-V04: every attempt exports the whole trail; here every attempt fails (no database server answers).
         var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
         b.Suspend();
-        b.BeginDeletion();
-        _world.Master.SaveChanges();
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var services = As(_world.Admin);
+        Decide(services, b);
+        _world.Master.SaveChanges();
         var background = new OrganizationCreationService(services.Get<IServiceScopeFactory>(), new OrganizationCreationQueue(), time, NullLogger<OrganizationCreationService>.Instance);
         var token = TestContext.Current.CancellationToken;
 
@@ -203,7 +203,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         Assert.NotNull(archiving);
 
         // The administrator's request decides the deletion and leaves the rest to the background work.
-        Assert.True((await provisioning.DeleteAsync(b.Id, token)).IsSuccess);
+        Assert.True((await provisioning.DeleteAsync(b.Id, atOnce: true, token)).IsSuccess);
         Assert.Equal(OrganizationState.Deleting, State(b.Id));
 
         Assert.Equal(0, await background.FinishDeletionsAsync(token).WaitAsync(TimeSpan.FromSeconds(30), token));
@@ -219,7 +219,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         // wrote its entry again. Here every attempt fails right before the database is dropped: its lock was lost.
         var token = TestContext.Current.CancellationToken;
         using var folder = new TemporaryFolder();
-        var name = $"odc_t_trail_{Guid.NewGuid():N}"[..24];
+        var name = $"{new NpgsqlConnectionStringBuilder(MasterConnection).Database}_org_trail_{Guid.NewGuid().ToString("N")[..8]}";
         var connectionString = new NpgsqlConnectionStringBuilder(MasterConnection) { Database = name, Pooling = false, CommandTimeout = 300 }.ConnectionString;
         await using var server = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres" }.ConnectionString);
         await server.OpenAsync(token);
@@ -237,9 +237,10 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
                 added.AddSingleton<IAuditLogger>(new MasterAudit(_world.Master));
             });
             var organization = new Organization(Guid.NewGuid(), "TRAIL", "Порожній журнал", name);
-            organization.KeepFilesWith(services.Get<OrganizationSecrets>().ProtectFileKey(OrganizationSecrets.OwnerOf(organization.Id), EncryptedFile.NewKey()));
+            organization.BeginCreation(null, null, services.Get<OrganizationSecrets>().ProtectFileKey(OrganizationSecrets.OwnerOf(organization.Id), EncryptedFile.NewKey()));
+            organization.Activate();
             organization.Suspend();
-            organization.BeginDeletion();
+            Decide(services, organization);
             _world.Master.Organizations.Add(organization);
             _world.Master.SaveChanges();
 
@@ -267,6 +268,98 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     }
 
     [Fact]
+    public async Task A_deletion_waits_for_its_day_and_is_cancelled_until_then()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
+        b.Suspend();
+        _world.Master.SaveChanges();
+        var admin = As(_world.Admin);
+        var background = new OrganizationCreationService(admin.Get<IServiceScopeFactory>(), new OrganizationCreationQueue(), TimeProvider.System, NullLogger<OrganizationCreationService>.Instance);
+
+        Assert.True((await admin.SendAsync(new DeleteOrganizationCommand(b.Id, b.Code))).IsSuccess);
+        var decided = _world.Master.Organizations.AsNoTracking().Single(o => o.Id == b.Id);
+        Assert.Equal(OrganizationState.Deleting, decided.State);
+        Assert.InRange(decided.DeleteAfter!.Value - DateTimeOffset.UtcNow, TimeSpan.FromDays(6.9), TimeSpan.FromDays(7));
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new DeleteOrganizationCommand(b.Id, b.Code))).Failure());
+
+        // The background work leaves it alone: no attempt, no failure (every attempt fails here: no server answers).
+        Assert.Equal(0, await background.FinishDeletionsAsync(token));
+        Assert.Null(background.DeletionPauseOf(b.Id));
+
+        // Nor does a changed date alone hurry it: the sealed decision says when.
+        await _world.Master.Organizations.Where(o => o.Id == b.Id).ExecuteUpdateAsync(static set => set.SetProperty(static o => o.DeleteAfter, DateTimeOffset.UnixEpoch), token);
+        await background.FinishDeletionsAsync(token);
+        Assert.Contains("is due only at", _world.Master.Organizations.AsNoTracking().Single(o => o.Id == b.Id).DeletionError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Only_the_sealed_decision_of_an_administrator_removes_an_organization()
+    {
+        // Audit DB-01: a statement run as the master's application role could set the state, and the background work then
+        // dropped the database, the files and the key within half a minute.
+        var token = TestContext.Current.CancellationToken;
+        var name = $"{new NpgsqlConnectionStringBuilder(MasterConnection).Database}_org_kept_{Guid.NewGuid().ToString("N")[..8]}";
+        var connectionString = new NpgsqlConnectionStringBuilder(MasterConnection) { Database = name, Pooling = false, CommandTimeout = 300 }.ConnectionString;
+        await using var server = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres" }.ConnectionString);
+        await server.OpenAsync(token);
+        try
+        {
+            await using (var created = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().Options))
+            {
+                await created.Database.EnsureCreatedAsync(token);
+                created.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, "users.created", null, null, null, null, "Чиясь робота", null));
+                await created.SaveChangesAsync(token);
+            }
+
+            var services = As(_world.Admin, configure: UseTheMaster);
+            var provisioning = services.Get<OrganizationProvisioning>();
+            var secrets = services.Get<OrganizationSecrets>();
+            var organization = new Organization(Guid.NewGuid(), "KEPT", "Лишається", name);
+            organization.BeginCreation(null, null, secrets.ProtectFileKey(OrganizationSecrets.OwnerOf(organization.Id), EncryptedFile.NewKey()));
+            organization.Activate();
+            _world.Master.Organizations.Add(organization);
+            _world.Master.SaveChanges();
+            var id = organization.Id;
+            async Task SetAsync(OrganizationState state, string? ticket)
+            {
+                await _world.Master.Organizations.Where(o => o.Id == id).ExecuteUpdateAsync(set => set.SetProperty(static o => o.State, state).SetProperty(static o => o.DeletionTicket, ticket), token);
+                _world.Master.ChangeTracker.Clear();
+            }
+
+            // "Being deleted" without a decision, with another organization's, with one for another database.
+            var now = DateTimeOffset.UtcNow;
+            string?[] forged = [null, "forged", secrets.SealDeletion(_world.B, now, now), secrets.SealDeletion(new Organization(id, "KEPT", "Лишається", name + "x"), now, now)];
+            foreach (var ticket in forged)
+            {
+                await SetAsync(OrganizationState.Deleting, ticket);
+                var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.FinishDeletionAsync(id, wait: false, token));
+                Assert.Contains("no valid decision", refused.Message, StringComparison.Ordinal);
+            }
+
+            // "Being created" of one people worked in: no failed creation.
+            await SetAsync(OrganizationState.Creating, null);
+            var worked = await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.RemoveFailedCreationAsync(id));
+            Assert.Contains("people already worked", worked.Message, StringComparison.Ordinal);
+
+            await using (var exists = new NpgsqlCommand("SELECT count(*) FROM pg_database WHERE datname = @name", server))
+            {
+                exists.Parameters.AddWithValue("name", name);
+                Assert.Equal(1L, await exists.ExecuteScalarAsync(token));
+            }
+
+            // An administrator takes the forged deletion back.
+            await SetAsync(OrganizationState.Deleting, "forged");
+            Assert.True((await provisioning.CancelDeletionAsync(id, token)).IsSuccess);
+            Assert.Equal(OrganizationState.Suspended, State(id));
+        }
+        finally
+        {
+            await TestDatabases.DropAsync(server, name, CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task Every_change_of_an_organizations_life_answers_busy_while_another_operation_holds_its_lock()
     {
         // Review R5-08: a backup, a restore or a rotation of the operator (here the test) holds the lifecycle lock of B;
@@ -283,7 +376,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
             Assert.Equal("organization_busy", (await provisioning.SuspendAsync(_world.B.Id, token)).Error?.Code);
             Assert.Equal("organization_busy", (await provisioning.ResumeAsync(_world.B.Id, token)).Error?.Code);
             Assert.Equal("organization_busy", (await provisioning.RotatePasswordsAsync(_world.B.Id, token)).Error?.Code);
-            Assert.Equal("organization_busy", (await provisioning.DeleteAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal("organization_busy", (await provisioning.DeleteAsync(_world.B.Id, atOnce: true, token)).Error?.Code);
             Assert.Equal(ErrorType.Conflict, (await provisioning.SuspendAsync(_world.B.Id, token)).Failure());
             Assert.Equal(OrganizationState.Active, State(_world.B.Id));
             Assert.Empty(identity.Calls);
@@ -347,7 +440,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
             // What the holder did: the organization is being deleted.
             var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
             b.Suspend();
-            b.BeginDeletion();
+            b.BeginDeletion("ticket", DateTimeOffset.UtcNow);
             _world.Master.SaveChanges();
         }
 
@@ -379,8 +472,8 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         services.AddSingleton(static provider => new OrganizationDatabases(
             "Host=organizations.invalid;Database=odc;Username=odc;Password=none",
             provider.GetRequiredService<OrganizationSecrets>(),
-            Options.Create(new OrganizationOptions())));
-        services.AddSingleton(new MasterDatabase("Host=organizations.invalid;Database=odc;Username=odc;Password=none", new DatabaseOptions()));
+            Options.Create(new OrganizationOptions { SeparateRoles = false })));
+        services.AddSingleton(new MasterDatabase("Host=organizations.invalid;Database=odc;Username=odc;Password=none", new DatabaseOptions { SeparateRole = false }));
         services.AddSingleton<OrganizationDatabaseAdmin>();
         services.AddSingleton<FileKeys>();
         services.AddSingleton(Options.Create(new StorageOptions()));
@@ -389,6 +482,18 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         services.AddSingleton<OrganizationCreationQueue>();
         services.AddSingleton<AuditArchives>();
         services.AddSingleton<OrganizationBackups>();
+    }
+
+    /// <summary>
+    /// Decides the deletion of a suspended organization as the provisioning does: sealed with its secrets.
+    /// </summary>
+    /// <param name="services">The services with the secrets.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="grace">How long it waits (nothing: due at once).</param>
+    private static void Decide(TwoOrganizations.Services services, Organization organization, TimeSpan grace = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        organization.BeginDeletion(services.Get<OrganizationSecrets>().SealDeletion(organization, now, now + grace), now + grace);
     }
 
     /// <summary>
@@ -414,8 +519,8 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     private void UseTheMaster(IServiceCollection services)
     {
         var connection = MasterConnection;
-        services.AddSingleton(new MasterDatabase(connection, new DatabaseOptions()));
-        services.AddSingleton(provider => new OrganizationDatabases(connection, provider.GetRequiredService<OrganizationSecrets>(), Options.Create(new OrganizationOptions())));
+        services.AddSingleton(new MasterDatabase(connection, new DatabaseOptions { SeparateRole = false }));
+        services.AddSingleton(provider => new OrganizationDatabases(connection, provider.GetRequiredService<OrganizationSecrets>(), Options.Create(new OrganizationOptions { SeparateRoles = false })));
     }
 
     /// <summary>

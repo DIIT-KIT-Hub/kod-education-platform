@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -54,6 +57,53 @@ public sealed class OrganizationSecrets(IDataProtectionProvider protection)
     /// <param name="protectedKey">The encrypted key.</param>
     /// <returns>The key.</returns>
     public byte[] UnprotectFileKey(string owner, string protectedKey) => FileKeys(owner).Unprotect(Convert.FromBase64String(protectedKey));
+
+    /// <summary>
+    /// Seals the decision to delete an organization (audit DB-01) for <see cref="Organization.DeletionTicket"/>.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="decidedAt">When it is decided.</param>
+    /// <param name="due">When it is carried out.</param>
+    /// <returns>The sealed decision.</returns>
+    public string SealDeletion(Organization organization, DateTimeOffset decidedAt, DateTimeOffset due)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        return Deletions(organization.Id).Protect(JsonSerializer.Serialize(new DeletionDecision(organization.Id, organization.DatabaseName, decidedAt, due)));
+    }
+
+    /// <summary>
+    /// Reads the sealed decision to delete an organization.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The decision, or <see langword="null"/> when there is none for this organization and this very
+    /// database: missing, changed, made for another one or sealed with keys this cabinet does not have.</returns>
+    public DeletionDecision? ReadDeletion(Organization organization)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        if (string.IsNullOrEmpty(organization.DeletionTicket))
+        {
+            return null;
+        }
+
+        try
+        {
+            var decision = JsonSerializer.Deserialize<DeletionDecision>(Deletions(organization.Id).Unprotect(organization.DeletionTicket));
+            return decision is not null && decision.Organization == organization.Id && string.Equals(decision.Database, organization.DatabaseName, StringComparison.Ordinal)
+                ? decision
+                : null;
+        }
+        catch (Exception exception) when (exception is CryptographicException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The protector of the decisions to delete an organization.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <returns>The protector.</returns>
+    private IDataProtector Deletions(Guid organizationId) => protection.CreateProtector("ODC.Organizations.Deletion", OwnerOf(organizationId));
 
     /// <summary>
     /// The protector of an organization's passwords.

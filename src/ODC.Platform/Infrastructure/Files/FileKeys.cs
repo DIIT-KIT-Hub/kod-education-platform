@@ -52,11 +52,12 @@ public sealed class FileKeys(
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <returns>The key.</returns>
-    /// <exception cref="InvalidOperationException">When the organization has no key.</exception>
+    /// <exception cref="OrganizationKeyMissingException">When the registry holds no key of the organization: every
+    /// organization gets one as it is registered, so a missing one was lost, and none is made in its place.</exception>
     public byte[] Of(Organization organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var stored = organization.FileKey ?? throw new InvalidOperationException($"The organization {organization.Code} has no key of its files.");
+        var stored = organization.FileKey ?? throw new OrganizationKeyMissingException(organization.Code, organization.Id);
         return _organizations.GetOrAdd(stored, static (value, state) => state.Secrets.UnprotectFileKey(OrganizationSecrets.OwnerOf(state.Id), value), (Secrets: secrets, organization.Id));
     }
 

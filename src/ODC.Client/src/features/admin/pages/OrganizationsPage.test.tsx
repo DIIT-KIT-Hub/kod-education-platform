@@ -19,6 +19,7 @@ function makeOrganization(overrides: Partial<Schemas["OrganizationListItemDto"]>
         shortName: "ПО",
         state: "Active",
         creationStep: null,
+        deleteAfter: null,
         databaseName: "odc_org_org",
         schemaVersion: "20261111213522_InitialCreate",
         isCurrent: true,

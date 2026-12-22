@@ -105,22 +105,25 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
     }
 
     /// <summary>
-    /// Finishes the deletions no request finished (a client or a proxy that gave up cancelled it, the server stopped, a
+    /// Finishes the deletions that are due — decided days ago (<see cref="Organization.DeleteAfter"/>, audit DB-01) or
+    /// not finished by their request (a client or a proxy that gave up cancelled it, the server stopped, a
     /// step failed; review R5-Q03): each under the lock of its organization, so the request still at work on one, or
     /// another server, is left to it; one whose trail the operator is archiving is left for the next round without a wait
     /// (review R4-W05: the archiving of a large trail would hold up the creations and every other deletion). A failure is
     /// kept for the organization's card (<see cref="Organization.DeletionError"/>), logged and tried again after a pause that grows with every failure
-    /// (<see cref="PauseAfter"/>, review R4-V04: every attempt reads and exports the whole trail).
+    /// (<see cref="PauseAfter"/>, review R4-V04: every attempt reads and exports the whole trail). One without the sealed
+    /// decision of an administrator is refused by <see cref="OrganizationProvisioning.RemoveAsync"/> and logged alike.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many organizations this round deleted.</returns>
     public async Task<int> FinishDeletionsAsync(CancellationToken cancellationToken)
     {
         List<(Guid Id, string Code)> deleting;
+        var round = time.GetUtcNow();
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
             deleting = (await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Organizations.AsNoTracking()
-                .Where(static o => o.State == OrganizationState.Deleting)
+                .Where(o => o.State == OrganizationState.Deleting && (o.DeleteAfter == null || o.DeleteAfter <= round))
                 .OrderBy(static o => o.CreatedAt)
                 .Select(static o => new { o.Id, o.Code })
                 .ToListAsync(cancellationToken))

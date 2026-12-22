@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Organizations.Organizations.Commands.CancelOrganizationDeletion;
 using ODC.Modules.Organizations.Organizations.Commands.DeleteOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
@@ -90,10 +91,25 @@ internal sealed class OrganizationsController : ApiControllerBase
         => (await handler.HandleAsync(new RotateOrganizationPasswordsCommand(id), cancellationToken)).ToNoContent();
 
     /// <summary>
-    /// Deletes a suspended organization.
+    /// Cancels the deletion of an organization that is not carried out yet.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 on success.</returns>
+    [HttpPost("{id:guid}/cancel-deletion")]
+    public async Task<Results<NoContent, ProblemHttpResult>> CancelOrganizationDeletionAsync(
+        Guid id,
+        IRequestHandler<CancelOrganizationDeletionCommand, Result> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new CancelOrganizationDeletionCommand(id), cancellationToken)).ToNoContent();
+
+    /// <summary>
+    /// Deletes a suspended organization after the days of grace, or at once.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="confirmation">The organization's code typed again.</param>
+    /// <param name="atOnce">Whether to delete it now.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
@@ -101,7 +117,8 @@ internal sealed class OrganizationsController : ApiControllerBase
     public async Task<Results<NoContent, ProblemHttpResult>> DeleteOrganizationAsync(
         Guid id,
         string? confirmation,
+        bool? atOnce,
         IRequestHandler<DeleteOrganizationCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new DeleteOrganizationCommand(id, confirmation), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new DeleteOrganizationCommand(id, confirmation, atOnce == true), cancellationToken)).ToNoContent();
 }
