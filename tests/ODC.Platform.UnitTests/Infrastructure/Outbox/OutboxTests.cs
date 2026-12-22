@@ -21,6 +21,7 @@ using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Outbox;
 
@@ -908,6 +909,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     /// <param name="RolledBack">Whether the save happens in a transaction that is rolled back.</param>
     /// <param name="Admit">Whether the change also admits the person somewhere (raises <see cref="GuestsAdmitted"/> after
     /// the departure: its order puts it first).</param>
+    [NoPermission("A request of the tests.")]
     internal sealed record Leave(Guid UserId, bool Fail = false, bool FailAfterSave = false, bool RaiseAfterSave = false, bool RolledBack = false, bool Admit = false) : ICommand<Result>;
 
     /// <summary>

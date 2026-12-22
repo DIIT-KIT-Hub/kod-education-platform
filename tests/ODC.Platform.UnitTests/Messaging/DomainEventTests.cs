@@ -5,6 +5,7 @@ using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Platform.UnitTests.Messaging;
 
@@ -131,18 +132,21 @@ public sealed class DomainEventTests : IDisposable
     /// <param name="Throw">Whether the handler throws.</param>
     /// <param name="ReactionFails">Whether the first reaction throws.</param>
     /// <param name="Chain">Whether a reaction raises a further event.</param>
+    [NoPermission("A request of the tests.")]
     internal sealed record Act(bool Fail, bool Throw, bool ReactionFails = false, bool Chain = false) : ICommand<Result>;
 
     /// <summary>
     /// A command whose handler sends <see cref="Act"/> on its way (a nested request).
     /// </summary>
     /// <param name="Fail">Whether the outer handler fails after the nested request succeeded.</param>
+    [NoPermission("A request of the tests.")]
     internal sealed record Outer(bool Fail) : ICommand<Result>;
 
     /// <summary>
     /// A command whose client goes away right after the change (the request's token is cancelled).
     /// </summary>
     /// <param name="Source">The source of the request's token.</param>
+    [NoPermission("A request of the tests.")]
     internal sealed record Abort(CancellationTokenSource Source) : ICommand<Result>;
 
     /// <summary>

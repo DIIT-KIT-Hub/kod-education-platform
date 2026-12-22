@@ -4,6 +4,7 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Platform.UnitTests.Messaging;
 
@@ -138,12 +139,14 @@ public sealed class RequestLoggingTests
     /// <param name="Flag">A flag.</param>
     /// <param name="Kind">An enum.</param>
     /// <param name="When">A moment.</param>
+    [NoPermission("A request of the tests.")]
     public sealed record SampleCommand(Guid Id, string Password, int Count, IReadOnlyList<Guid> Ids, bool Flag, SampleKind Kind, DateTimeOffset? When)
         : ICommand<Result>;
 
     /// <summary>
     /// A query.
     /// </summary>
+    [NoPermission("A request of the tests.")]
     public sealed record SampleQuery : IQuery<Result<int>>;
 
     /// <summary>
