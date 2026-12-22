@@ -605,6 +605,9 @@ async function main() {
 
         await page.api("PUT", "/api/v1/auth/language", { language: "uk" });
     } finally {
+        // Asked to close, the browser ends all its processes: stopping the first one alone leaves the others running, with
+        // the profile's files open and the port taken for the next run.
+        await socket?.send("Browser.close").catch(() => undefined);
         socket?.close();
         browser.kill();
         await sleep(500);
