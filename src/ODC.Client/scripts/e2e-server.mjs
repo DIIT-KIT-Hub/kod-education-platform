@@ -182,10 +182,12 @@ const environment = {
     // The breached-password check asks an online service: the tests do not depend on it.
     Authentication__Passwords__CheckBreachedPasswords: "false",
     // All specs sign in, enrol and activate from one address, one after another, and the limit of the account forms
-    // (RateLimits:Account, 20 POST requests a minute from an address) counts them together: a fast run went past it and a
-    // step met 429 that has nothing to do with it (review R7-A02). 600 is far above what the specs can send; the limit
-    // itself is the subject of RateLimitTests (tests/ODC.IntegrationTests), and no spec depends on it.
+    // (RateLimits:AnonymousAccount for each step of the sign-in from an address, RateLimits:Account for a signed-in person)
+    // counts them together: a fast run went past it and a step met 429 that has nothing to do with it (review R7-A02). 600
+    // is far above what the specs can send; the limits themselves are the subject of RateLimitTests
+    // (tests/ODC.IntegrationTests), and no spec depends on them.
     RateLimits__Account: "600",
+    RateLimits__AnonymousAccount: "600",
     // The trust list shipped with the release, never downloaded (review R7-X03): a list IIT publishes with a CA
     // certificate or a server the shipped copy lacks waits for the operator's approval, and /health/ready answers
     // "Degraded" meanwhile, so the smoke test's "200 Healthy" depended on the publisher's site. RefreshInterval 0 is the

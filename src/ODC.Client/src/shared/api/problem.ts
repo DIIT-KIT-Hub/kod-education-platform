@@ -14,6 +14,7 @@ export class ApiError extends Error {
      * @param path The API path that answered (empty when unknown).
      * @param traceId The trace identifier of the request (32 hexadecimal digits; empty when unknown): the key to its log
      * lines and audit entries on the server, which a person quotes to the support.
+     * @param retryAfter When the server wants to be asked again (`Retry-After` of a 429 or 503), in milliseconds.
      */
     constructor(
         readonly status: number,
@@ -21,6 +22,7 @@ export class ApiError extends Error {
         readonly detail: string,
         readonly path = "",
         readonly traceId = "",
+        readonly retryAfter?: number,
     ) {
         super(detail);
         this.name = "ApiError";
@@ -50,6 +52,25 @@ export function traceIdOf(value: unknown): string {
 
     const match = /^(?:00-)?([0-9a-f]{32})(?:-[0-9a-f]{16}-[0-9a-f]{2})?$/i.exec(value.trim());
     return match?.[1]?.toLowerCase() ?? "";
+}
+
+/**
+ * Reads the `Retry-After` header: seconds, or a date (a proxy may send one).
+ * @param value The header.
+ * @param now The current moment in milliseconds.
+ * @returns The time to wait in milliseconds, or undefined when the server named none.
+ */
+export function retryAfterOf(value: string | null, now = Date.now()): number | undefined {
+    if (value === null) {
+        return undefined;
+    }
+
+    if (/^\d+$/.test(value.trim())) {
+        return Number(value) * 1000;
+    }
+
+    const date = Date.parse(value);
+    return Number.isNaN(date) ? undefined : Math.max(0, date - now);
 }
 
 /**
@@ -89,6 +110,7 @@ export async function unwrap<T>(result: Promise<FetchResult<T>>): Promise<T> {
         problem?.detail ?? problem?.title ?? "",
         response.url ? new URL(response.url).pathname : "",
         traceIdOf(problem?.traceId),
+        retryAfterOf(response.headers.get("Retry-After")),
     );
 }
 
