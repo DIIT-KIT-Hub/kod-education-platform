@@ -3,8 +3,8 @@ import { House, LifeBuoy, Lock, RotateCw, TriangleAlert } from "lucide-react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { PageHeader } from "@/shared/ui/PageHeader";
 
 /**
  * Shown when a page is forbidden (403 from a permission guard) or fails to load or render (e.g. the server cannot be
@@ -18,10 +18,11 @@ export function RouteError() {
     if (isRouteErrorResponse(error) && error.status === 403) {
         return (
             <>
-                <PageHeader title={t`Доступ обмежено`} />
+                <DocumentTitle>{t`Доступ обмежено`}</DocumentTitle>
                 <Card>
                     <EmptyState
                         icon={Lock}
+                        page
                         title={t`У Вас немає доступу до цього розділу`}
                         text={t`Якщо він потрібен для роботи, створіть звернення — його розгляне служба підтримки кабінету.`}
                     >

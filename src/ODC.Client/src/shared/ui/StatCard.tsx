@@ -1,4 +1,4 @@
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { Icon } from "./Icon";
@@ -23,7 +23,8 @@ export interface StatCardProps {
 }
 
 /**
- * A key figure on a card; links to the counted items.
+ * A key figure on a card; links to the counted items. The figure is what the eye meets: the icon stands quietly beside it, and
+ * a zero steps back, since nothing waits there.
  * @param props The props.
  * @returns The card.
  */
@@ -31,13 +32,10 @@ export function StatCard({ label, value, icon, to, href, inverse }: StatCardProp
     const className = [styles.card, inverse && styles.inverse].filter(Boolean).join(" ");
     const content = (
         <>
-            <span className={styles.top}>
-                <span className={styles.icon}>
-                    <Icon icon={icon} />
-                </span>
-                {(to ?? href) && <Icon icon={ArrowRight} className={styles.arrow} />}
+            <span className={styles.value} data-zero={value === "0" || undefined}>
+                {value}
             </span>
-            <span className={styles.value}>{value}</span>
+            <Icon icon={icon} className={styles.icon} />
             <span className={styles.label}>{label}</span>
         </>
     );

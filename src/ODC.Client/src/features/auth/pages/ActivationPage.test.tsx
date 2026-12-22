@@ -91,7 +91,7 @@ describe("ActivationPage", () => {
 
         await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "111111");
 
-        expect(await screen.findByText("Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти.")).toBeInTheDocument();
+        expect(await screen.findByText("Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти.")).toBeInTheDocument();
         expect(screen.queryByRole("textbox", { name: "Код із листа" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Надіслати код ще раз" })).toBeEnabled();
     });
@@ -135,7 +135,7 @@ describe("ActivationPage", () => {
         await page.user.type(field, "abcd 2345-wxyz");
         await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
 
-        expect(await screen.findByRole("heading", { name: "Вітаємо, Іван!" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Вітаємо, Іване!" })).toBeInTheDocument();
         expect(verified[0]?.body).toEqual({ code: "ABCD2345WXYZ" });
     });
 
@@ -163,7 +163,7 @@ describe("ActivationPage", () => {
         const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "setup" });
 
         await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "482913");
-        expect(await screen.findByRole("heading", { name: "Вітаємо, Іван!" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Вітаємо, Іване!" })).toBeInTheDocument();
         expect(verified[0]?.body).toEqual({ code: "482913" });
 
         await page.user.type(screen.getByLabelText("Новий пароль"), "Short-1");

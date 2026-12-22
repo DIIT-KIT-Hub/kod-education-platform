@@ -23,12 +23,12 @@ export function Content() {
                 </li>
                 <li>
                     <strong>Awaiting my signature</strong> — up to 5 documents where it is currently your turn to sign, shown as “No. number
-                    · type · author”. Click a document to open it, or <Ui>All</Ui> to see the full list. If the queue is empty, you will see
-                    “No documents to sign” — “When your turn comes, the document appears here.”
+                    · type · author”. Click a document to open it, or <Ui>All documents</Ui> to see the full list. If the queue is empty,
+                    you will see “No documents to sign” — “When your turn comes, the document appears here.”
                 </li>
                 <li>
                     <strong>News</strong> — the three latest announcements of the cabinet (pinned ones first), with category and date.{" "}
-                    <Ui>All</Ui> opens the news feed. If there are no posts yet — “No news yet”. Everyone sees this block.
+                    <Ui>All news</Ui> opens the news feed. If there are no posts yet — “No news yet”. Everyone sees this block.
                 </li>
             </ul>
             <p>Blocks you don't have permissions for are not shown.</p>

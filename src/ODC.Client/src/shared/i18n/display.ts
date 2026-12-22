@@ -77,7 +77,7 @@ export const ticketPriorityNames: Record<TicketPriority, MessageDescriptor> = {
  */
 export const ticketStatusNames: Record<TicketStatus, MessageDescriptor> = {
     New: msg({ message: "Нове", context: "ticket-status" }),
-    InProgress: msg`В роботі`,
+    InProgress: msg`У роботі`,
     WaitingForAuthor: msg`Очікує відповіді автора`,
     Resolved: msg`Вирішено`,
     Closed: msg({ message: "Закрито", context: "ticket-status" }),

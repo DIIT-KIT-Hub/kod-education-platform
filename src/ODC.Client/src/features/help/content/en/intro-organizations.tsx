@@ -15,17 +15,17 @@ export function Content() {
             </p>
             <h2>The current organization and the switcher</h2>
             <p>
-                At the top of every page the <Ui>Organization</Ui> bar shows which organization you are working in: its name and code and,
-                where you hold no position, that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure,
-                the document registry and the administration are about this one.
+                The line at the top of every page shows which organization you are working in: its name and, where you hold no position,
+                that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure, the document registry and
+                the administration are about this one.
             </p>
             <Figure
                 src={organizationBarImage}
-                alt="The bar of the current organization"
+                alt="The current organization"
                 caption="The current organization, the switcher and (for a platform administrator) the way to all organizations."
             />
             <Steps>
-                <li>Open the list on the right of the bar (it is there when several organizations are open to you).</li>
+                <li>Open the list in that line (it is there when several organizations are open to you).</li>
                 <li>Choose another organization.</li>
                 <li>The cabinet opens again in it: the menu, the pages and the permissions are those of that organization.</li>
             </Steps>

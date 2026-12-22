@@ -86,7 +86,7 @@ describe("HomePage", () => {
         mockApi("get", "/api/v1/dashboard", makeSummary());
         renderPage(<HomePage />, { path: "/" });
 
-        expect(screen.getByRole("heading", { level: 1, name: "Тарас" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: /, Тарасе!$/ })).toBeInTheDocument();
         const stats = await screen.findByRole("region", { name: "Показники" });
         expect(within(stats).getByRole("link", { name: /2\s*Очікують мого підпису/ })).toHaveAttribute("href", "/documents");
         expect(within(stats).getByText("12")).toBeInTheDocument();
@@ -96,17 +96,24 @@ describe("HomePage", () => {
     });
 
     it.each([
-        ["2026-11-09T00:30:00Z", "Добрий вечір,"],
-        ["2026-11-09T06:00:00Z", "Доброго ранку,"],
-        ["2026-11-09T12:00:00Z", "Добрий день,"],
-        ["2026-11-09T18:00:00Z", "Добрий вечір,"],
+        ["2026-11-09T00:30:00Z", "Добрий вечір, Тарасе!"],
+        ["2026-11-09T06:00:00Z", "Доброго ранку, Тарасе!"],
+        ["2026-11-09T12:00:00Z", "Добрий день, Тарасе!"],
+        ["2026-11-09T18:00:00Z", "Добрий вечір, Тарасе!"],
     ])("greets by the hour in Kyiv at %s", async (moment, greeting) => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(moment));
         mockApi("get", "/api/v1/dashboard", makeSummary());
         renderPage(<HomePage />, { path: "/" });
 
-        expect(screen.getByText(greeting)).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: greeting })).toBeInTheDocument();
+    });
+
+    it("greets without a name whose Ukrainian form of address it does not know", () => {
+        mockApi("get", "/api/v1/dashboard", makeSummary());
+        renderPage(<HomePage />, { path: "/", user: makeUser({ fullName: "Адміністратор Системний" }) });
+
+        expect(screen.getByRole("heading", { level: 1, name: /^Доб\S+ \S+!$/ })).toBeInTheDocument();
     });
 
     it("leads from a figure to the organization that holds what it counts", async () => {
@@ -126,11 +133,11 @@ describe("HomePage", () => {
         const stats = within(await screen.findByRole("region", { name: "Показники" }));
         // Only elsewhere: the first organization that holds some, at its own address with the view in the query.
         expect(stats.getByRole("link", { name: /Очікують мого підпису/ })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
-        expect(screen.getAllByRole("link", { name: "Усі" })[0]).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
+        expect(screen.getByRole("link", { name: "Усі документи" })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
         expect(stats.getByRole("link", { name: /Збережено файлів цього місяця/ })).toHaveAttribute("href", "/o/FUND/signing");
         // Here (also when others hold some too), and nowhere at all: this organization's registry.
         expect(stats.getByRole("link", { name: /Мої чернетки/ })).toHaveAttribute("href", "/documents");
-        expect(stats.getByRole("link", { name: /Підписано документів цього місяця/ })).toHaveAttribute("href", "/documents");
+        expect(stats.getByRole("link", { name: /Підписано цього місяця/ })).toHaveAttribute("href", "/documents");
         expect(stats.getByRole("link", { name: /Мої документи на підписанні/ })).toHaveAttribute("href", "/documents");
     });
 

@@ -35,7 +35,7 @@ export function Content() {
             </p>
             <Steps>
                 <li>
-                    Click <Ui>New passkey</Ui>.
+                    Click <Ui>Add passkey</Ui>.
                 </li>
                 <li>
                     Enter a name in the <Ui>Name of the new passkey</Ui> field, to recognize it in the list later, and the current code from
@@ -59,7 +59,7 @@ export function Content() {
             <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, create a new set:</p>
             <Steps>
                 <li>
-                    Click <Ui>New codes</Ui> — a field for the code opens.
+                    Click <Ui>Create new codes</Ui> — a field for the code opens.
                 </li>
                 <li>
                     Open the authenticator app and enter the current 6-digit code in the <Ui>Code from the authenticator app</Ui> field.

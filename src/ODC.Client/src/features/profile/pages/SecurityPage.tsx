@@ -32,17 +32,14 @@ export function SecurityPage() {
 
     return (
         <>
-            <PageHeader
-                title={t`Безпека`}
-                subtitle={t`Пароль, двофакторна автентифікація, ключі доступу, резервні коди та входи на інших пристроях.`}
-            />
+            <PageHeader title={t`Безпека`} subtitle={t`Пароль, способи входу та інші пристрої.`} />
             <ProfileTabs current="security" />
             {profile.isPending && <SkeletonPage header={false} />}
             {profile.data && (
                 <div className={[styles.security, layout.stagger].join(" ")}>
                     <Card
                         title={t`Пароль`}
-                        subtitle={t`Використовуйте пароль, якого немає в інших сервісах. Змініть його, якщо підозрюєте, що він став комусь відомий.`}
+                        subtitle={t`Не використовуйте його в інших сервісах. Змініть, якщо пароль міг стати комусь відомий.`}
                     >
                         <div>
                             <ButtonLink to="/account/change-password" icon={KeyRound}>
@@ -64,7 +61,7 @@ export function SecurityPage() {
                             )}
                         </div>
                         <p className={[layout.textSm, layout.muted].join(" ")}>
-                            {t`Змінили телефон? Попросіть адміністратора скинути автентифікатор — під час наступного входу Ви прив'яжете новий.`}
+                            {t`Змінили телефон? Попросіть адміністратора скинути автентифікатор. Новий прив'яжете під час наступного входу.`}
                         </p>
                     </Card>
 
@@ -156,7 +153,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
             {profile.twoFactorEnabled && form !== "open" && (
                 <div>
                     <Button variant="secondary" icon={RefreshCw} autoFocus={form === "cancelled"} onClick={() => setForm("open")}>
-                        {t`Нові коди`}
+                        {t`Створити нові коди`}
                     </Button>
                 </div>
             )}

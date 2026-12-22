@@ -199,7 +199,7 @@ function StateNotice({ organization }: PartProps) {
     if (organization.state === "Deleting") {
         return organization.deletionFailedAt ? (
             <Alert tone="danger">
-                {t`Організація видаляється, але остання спроба (${formatDateTime(organization.deletionFailedAt)}) не вдалася: ${organization.deletionError ?? "—"}. Сервер повторює спроби сам, щоразу з довшою паузою, щонайбільше годину; подробиці — у журналі сервера.`}
+                {t`Організація видаляється, але остання спроба (${formatDateTime(organization.deletionFailedAt)}) не вдалася: ${organization.deletionError ?? "—"}. Сервер спробує ще раз сам. Паузи між спробами зростають до години. Подробиці — у журналі сервера.`}
             </Alert>
         ) : (
             <Alert tone="outline">{t`Організація видаляється: сервер завершує це у фоні. Сторінка оновиться сама.`}</Alert>
@@ -222,7 +222,7 @@ function KeyFigures({ organization }: PartProps) {
         organization.state === "Active" && organization.storage.isCurrent ? `/o/${organization.code}${path}` : undefined;
     return (
         <div className={[layout.colsStats, styles.figures].join(" ")}>
-            <StatCard icon={Users} label={t`Працівники`} value={formatNumber(organization.memberCount)} href={at("/admin/users")} inverse />
+            <StatCard icon={Users} label={t`Працівники`} value={formatNumber(organization.memberCount)} href={at("/admin/users")} />
             <StatCard
                 icon={UserRoundX}
                 label={t`Не активували обліковий запис`}

@@ -110,8 +110,9 @@ export function AuditPage() {
         {
             key: "ip",
             title: "IP",
+            nowrap: true,
             render: (entry) => (
-                <span className={layout.stackSm}>
+                <span className={styles.origin}>
                     <span title={entry.userAgent ?? undefined}>{entry.ipAddress ?? "—"}</span>
                     {entry.traceId && (
                         // The request that wrote the entry (the code a person reads in an error message): every event of it.

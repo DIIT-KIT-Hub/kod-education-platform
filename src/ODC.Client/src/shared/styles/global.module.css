@@ -83,9 +83,10 @@
     --ds-fs-sm: 0.875rem;
     --ds-fs-md: 1rem;
     --ds-fs-lg: 1.125rem;
-    --ds-fs-xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
-    --ds-fs-2xl: clamp(1.5rem, 1.25rem + 1vw, 2rem);
-    --ds-fs-3xl: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
+    --ds-fs-xl: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+    --ds-fs-2xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+    /* The title of a page: 28 px on a phone, 34 px on a desktop — it names the place and leaves the screen to the work. */
+    --ds-fs-3xl: clamp(1.75rem, 1.5rem + 0.8vw, 2.125rem);
     --ds-fs-4xl: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
     --ds-lh-tight: 1.15;
     --ds-lh-normal: 1.5;
@@ -206,6 +207,8 @@
     --ds-color-info-on-inverse: #6cb2ff;
     --ds-color-focus: var(--ds-black);
     --ds-color-overlay: rgb(0 0 0 / 0.45);
+    /* The page under the overlay, as one opaque colour. */
+    --ds-dimmed-bg: color-mix(in srgb, #000 45%, var(--ds-color-bg));
     --ds-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.03);
     --ds-shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.04);
     --ds-shadow-lg: 0 24px 64px -16px rgb(0 0 0 / 0.25);
@@ -241,6 +244,7 @@
     --ds-color-info-on-inverse: #1f6feb;
     --ds-color-focus: var(--ds-white);
     --ds-color-overlay: rgb(0 0 0 / 0.7);
+    --ds-dimmed-bg: color-mix(in srgb, #000 70%, var(--ds-color-bg));
     --ds-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.6);
     --ds-shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.8);
     --ds-shadow-lg: 0 24px 64px -16px rgb(0 0 0 / 0.9);
@@ -270,6 +274,12 @@
     interpolate-size: allow-keywords;
     /* The page keeps the room of its scrollbar, so a list that gets shorter (a filter) never shifts the layout sideways. */
     scrollbar-gutter: stable;
+}
+
+/* The backdrop of a dialog does not reach that room, and the browser paints it with a plain colour only: it takes the colour of
+   the darkened page instead of standing out as a light strip. */
+:global(html:has(dialog:modal)) {
+    background: var(--ds-dimmed-bg);
 }
 
 @media (max-width: 767.98px) {

@@ -539,7 +539,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                             </Badge>
                         )}
                         {existing.isActive ? (
-                            <Badge tone="inverse">{t`Активний`}</Badge>
+                            <Badge tone="outline">{t`Активний`}</Badge>
                         ) : (
                             <Badge tone="danger" icon={Ban}>
                                 {t`Заблоковано`}
@@ -768,39 +768,35 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                         </Card>
 
                         {catalog.length > 0 && canEditAccount && (
-                            <Card>
-                                <Disclosure
-                                    icon={ShieldCheck}
-                                    title={t`Індивідуальні дозволи`}
-                                    hint={t`Надати або заборонити окремі дозволи поверх ролей посад.`}
-                                    count={overrides.size || undefined}
-                                >
-                                    <PermissionModules permissions={catalog}>
-                                        {(permission) => (
-                                            <Field
-                                                key={permission.code}
-                                                label={permission.title || permission.code}
-                                                hint={
-                                                    existing ? (effective.has(permission.code) ? t`Зараз діє` : t`Зараз не діє`) : undefined
-                                                }
-                                            >
-                                                {(ids) => (
-                                                    <Select
-                                                        {...ids}
-                                                        value={overrides.get(permission.code) ?? "inherit"}
-                                                        onChange={(value) => setOverride(permission.code, value as Override)}
-                                                        options={[
-                                                            { value: "inherit", label: t`За ролями` },
-                                                            { value: "grant", label: t`Надати` },
-                                                            { value: "deny", label: t`Заборонити` },
-                                                        ]}
-                                                    />
-                                                )}
-                                            </Field>
-                                        )}
-                                    </PermissionModules>
-                                </Disclosure>
-                            </Card>
+                            <Disclosure
+                                icon={ShieldCheck}
+                                title={t`Індивідуальні дозволи`}
+                                hint={t`Надати або заборонити окремі дозволи поверх ролей посад.`}
+                                count={overrides.size || undefined}
+                            >
+                                <PermissionModules permissions={catalog}>
+                                    {(permission) => (
+                                        <Field
+                                            key={permission.code}
+                                            label={permission.title || permission.code}
+                                            hint={existing ? (effective.has(permission.code) ? t`Зараз діє` : t`Зараз не діє`) : undefined}
+                                        >
+                                            {(ids) => (
+                                                <Select
+                                                    {...ids}
+                                                    value={overrides.get(permission.code) ?? "inherit"}
+                                                    onChange={(value) => setOverride(permission.code, value as Override)}
+                                                    options={[
+                                                        { value: "inherit", label: t`За ролями` },
+                                                        { value: "grant", label: t`Надати` },
+                                                        { value: "deny", label: t`Заборонити` },
+                                                    ]}
+                                                />
+                                            )}
+                                        </Field>
+                                    )}
+                                </PermissionModules>
+                            </Disclosure>
                         )}
                     </div>
 

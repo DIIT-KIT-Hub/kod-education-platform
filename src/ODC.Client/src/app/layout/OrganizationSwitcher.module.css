@@ -1,57 +1,29 @@
-/* One line: the bar names the place of work and leaves the screen to the page. */
+/* One quiet line without a frame: the bar names the place of work and leaves the screen to the page. */
 .bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--ds-space-2) var(--ds-space-3);
-    margin-bottom: var(--ds-space-5);
-    padding: var(--ds-space-2);
-    padding-inline-end: var(--ds-space-3);
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-lg);
-    background: var(--ds-color-surface);
+    gap: var(--ds-space-2);
+    margin-bottom: var(--ds-space-4);
     min-width: 0;
     container: organization-bar / inline-size;
 }
 
-.tile {
-    display: grid;
+.icon {
     flex: none;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-3);
-    color: var(--ds-color-text);
-}
-
-/* The name gives way: a long one is cut (whole in its title), the short name and the code stay. */
-.text {
-    display: flex;
-    flex: 1 1 0;
-    align-items: baseline;
-    gap: var(--ds-space-3);
-    min-width: 0;
-}
-
-.name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* The short name and the code (in the text's own font: the code is a name here, not something to type). */
-.meta {
-    display: flex;
-    flex: none;
-    gap: var(--ds-space-2);
-    font-size: var(--ds-fs-sm);
     color: var(--ds-color-text-muted);
 }
 
-.code {
-    font-weight: 650;
-    letter-spacing: 0.04em;
+/* The name gives way: a long one is cut (whole in its title). */
+.name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
+    color: var(--ds-color-text-muted);
 }
 
 /* The switch shows the current organization, so it stands where the name does. */
@@ -81,12 +53,12 @@
     margin-left: auto;
 }
 
-/* Phones (the room of the bar, not the window): the switch names the organization already and needs no frame around it. */
+/* Phones (the room of the bar, not the window): the switch names the organization already and needs no icon beside it. */
 @container organization-bar (max-width: 30rem) {
-    .tile:has(+ .switch) {
+    .icon:has(+ .switch) {
         display: none;
     }
-    .tile + .switch {
+    .icon + .switch {
         flex: 1 1 100%;
     }
 }

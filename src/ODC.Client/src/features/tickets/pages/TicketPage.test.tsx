@@ -104,7 +104,7 @@ describe("TicketPage", () => {
         expect(await screen.findByRole("heading", { name: "Не відкривається документ" })).toBeInTheDocument();
         expect(screen.getByText("Після натискання нічого не відбувається.")).toBeInTheDocument();
         expect(screen.getByText("Опис звернення")).toBeInTheDocument();
-        expect(screen.getByText("Статус змінено на «В роботі»")).toBeInTheDocument();
+        expect(screen.getByText("Статус змінено на «У роботі»")).toBeInTheDocument();
         expect(screen.getByText("Виконавця знято")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "maria@example.com" })).toHaveAttribute("href", "mailto:maria@example.com");
         expect(screen.getByRole("combobox", { name: "Виконавець" })).toHaveTextContent("Не призначено");

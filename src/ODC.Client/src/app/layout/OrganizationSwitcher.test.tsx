@@ -11,13 +11,11 @@ describe("OrganizationSwitcher", () => {
         vi.restoreAllMocks();
     });
 
-    it("shows the organization the cabinet works in with its short name and code", async () => {
+    it("names the organization the cabinet works in, its short name and code in the tooltip", async () => {
         renderPage(<OrganizationSwitcher />, { user: makeUser({ permissions: [Permissions.documentsView] }) });
 
         const bar = await screen.findByRole("region", { name: "Поточна організація" });
-        expect(within(bar).getByText("Моя організація")).toBeInTheDocument();
-        expect(within(bar).getByText("МО")).toBeInTheDocument();
-        expect(within(bar).getByText("ORG")).toBeInTheDocument();
+        expect(within(bar).getByText("Моя організація")).toHaveAttribute("title", "МО — Моя організація · ORG");
         expect(within(bar).queryByRole("combobox")).not.toBeInTheDocument();
         expect(within(bar).queryByRole("link", { name: /Усі організації/ })).not.toBeInTheDocument();
     });

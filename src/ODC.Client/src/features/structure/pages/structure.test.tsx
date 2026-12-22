@@ -77,7 +77,10 @@ describe("StructurePage", () => {
         expect(await screen.findByRole("link", { name: "Університет" })).toHaveAttribute("href", "/structure/uni");
         const hr = screen.getByRole("link", { name: "Відділ кадрів" }).closest("li") as HTMLElement;
         expect(within(hr).getByText("4")).toBeInTheDocument();
-        expect(within(hr).getByText("Відділ")).toBeInTheDocument();
+        // The name says the type already; a unit named otherwise shows it.
+        expect(within(hr).queryByText("Відділ")).not.toBeInTheDocument();
+        const sector = screen.getByRole("link", { name: "Сектор ІТ" }).closest("li") as HTMLElement;
+        expect(within(sector).getByText("Відділ")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Керувати структурою" })).not.toBeInTheDocument();
     });
 

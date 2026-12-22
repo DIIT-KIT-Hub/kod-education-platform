@@ -10,9 +10,9 @@ import { Select } from "@/shared/ui/Select";
 import styles from "./OrganizationSwitcher.module.css";
 
 /**
- * The bar of the organization the cabinet works in, one line at the top of every page: its full name, short name and
- * code — or, for a person of several organizations, the switch that shows the same and opens another one (the cabinet
- * loads again at that organization's address) —, why the user is there (a guest, the platform's administrator) and, for
+ * The bar of the organization the cabinet works in, one line at the top of every page: its full name, a quiet line of text
+ * (the short name and the code are in its tooltip: there is nothing to press) — or, for a person of several organizations,
+ * the switch that opens another one (the cabinet loads again at that organization's address) —, why the user is there (a guest, the platform's administrator) and, for
  * a platform administrator, the registry of all of them.
  * @returns The bar, or nothing without an organization.
  */
@@ -36,9 +36,7 @@ export function OrganizationSwitcher() {
 
     return (
         <section className={styles.bar} aria-label={t`Поточна організація`}>
-            <span className={styles.tile} aria-hidden="true">
-                <Icon icon={Building2} />
-            </span>
+            <Icon icon={Building2} size="sm" className={styles.icon} />
             {organizations.length > 1 ? (
                 <div className={styles.switch}>
                     <Select
@@ -54,15 +52,9 @@ export function OrganizationSwitcher() {
                     />
                 </div>
             ) : (
-                <div className={styles.text}>
-                    <strong className={styles.name} title={organization.name}>
-                        {organization.name}
-                    </strong>
-                    <span className={styles.meta}>
-                        {organization.shortName && <span>{organization.shortName}</span>}
-                        <span className={styles.code}>{organization.code}</span>
-                    </span>
-                </div>
+                <span className={styles.name} title={label(organization.code, organization.name, organization.shortName, "Member")}>
+                    {organization.name}
+                </span>
             )}
             {(accessNames[organization.access] || platform) && (
                 <div className={styles.actions}>

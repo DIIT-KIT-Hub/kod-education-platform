@@ -45,9 +45,16 @@ export function initials(name: string): string {
 export function Avatar({ name, photoId, size = "md", decorative, className }: AvatarProps) {
     const classes = [styles.avatar, styles[size], className].filter(Boolean).join(" ");
     return photoId ? (
-        <img className={classes} src={mediaUrl(photoId, size !== "lg")} alt={decorative ? "" : name} loading="lazy" decoding="async" />
+        <img
+            data-avatar
+            className={classes}
+            src={mediaUrl(photoId, size !== "lg")}
+            alt={decorative ? "" : name}
+            loading="lazy"
+            decoding="async"
+        />
     ) : (
-        <span className={classes} aria-hidden="true">
+        <span data-avatar className={classes} aria-hidden="true">
             {initials(name)}
         </span>
     );

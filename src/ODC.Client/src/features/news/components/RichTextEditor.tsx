@@ -381,19 +381,19 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
                 <div className={styles.group}>
                     <Tool
                         icon={AlignLeft}
-                        name={t`По лівому краю`}
+                        name={t`За лівим краєм`}
                         pressed={state.alignLeft}
                         run={() => chain().setTextAlign("left").run()}
                     />
                     <Tool
                         icon={AlignCenter}
-                        name={t`По центру`}
+                        name={t`За центром`}
                         pressed={state.alignCenter}
                         run={() => chain().setTextAlign("center").run()}
                     />
                     <Tool
                         icon={AlignRight}
-                        name={t`По правому краю`}
+                        name={t`За правим краєм`}
                         pressed={state.alignRight}
                         run={() => chain().setTextAlign("right").run()}
                     />

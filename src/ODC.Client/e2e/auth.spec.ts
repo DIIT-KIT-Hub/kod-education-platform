@@ -52,7 +52,7 @@ test.describe("sign-in", () => {
         });
 
         await page.goto("/profile/security");
-        await page.getByRole("button", { name: "Новий ключ доступу" }).click();
+        await page.getByRole("button", { name: "Додати ключ доступу" }).click();
         const form = page.getByRole("form", { name: "Новий ключ доступу" });
         await form.getByLabel("Назва нового ключа").fill("Ключ перевірки");
         await form.getByLabel("Код із застосунку-автентифікатора").fill(await nextCode(accounts.engineer));
@@ -134,7 +134,7 @@ test.describe("sign-in", () => {
         await page.getByLabel("Код із листа").fill(await codeFromMail(email, since));
 
         const password = `Act-${randomBytes(9).toString("base64url")}-4Z`;
-        await expect(page.getByRole("heading", { name: "Вітаємо, Олена!" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Вітаємо, Олено!" })).toBeVisible();
         await page.getByLabel("Новий пароль").fill(password);
         await page.getByLabel("Повторіть пароль").fill(password);
         await page.getByRole("button", { name: "Зберегти пароль" }).click();

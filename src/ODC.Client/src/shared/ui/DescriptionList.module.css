@@ -27,6 +27,11 @@
     .row dt {
         min-width: 8rem;
     }
+
+    /* A photo beside a name sets no baseline of the text: the term stands at its middle. */
+    .row:has([data-avatar]) {
+        align-items: center;
+    }
 }
 
 .row dt {

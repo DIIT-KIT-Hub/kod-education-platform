@@ -149,7 +149,7 @@ describe("TicketsAdminPage", () => {
 
         await choose(page, "Категорія", "Пропозиція");
         await waitFor(() => expect(lastQuery(calls).Category).toBe("Suggestion"));
-        await choose(page, "Статус", "В роботі");
+        await choose(page, "Статус", "У роботі");
         await waitFor(() => expect(lastQuery(calls).Status).toBe("InProgress"));
 
         await page.user.click(screen.getByRole("link", { name: "Призначені мені" }));
@@ -168,7 +168,7 @@ describe("TicketsAdminPage", () => {
         expect(lastQuery(calls).Status).toBeUndefined();
 
         await page.user.click(screen.getByRole("combobox", { name: "Статус" }));
-        expect(screen.getByRole("option", { name: "В роботі" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "У роботі" })).toBeInTheDocument();
         expect(screen.queryByRole("option", { name: "Вирішено" })).not.toBeInTheDocument();
         expect(screen.queryByRole("option", { name: "Закрито" })).not.toBeInTheDocument();
         await page.user.keyboard("{Escape}");

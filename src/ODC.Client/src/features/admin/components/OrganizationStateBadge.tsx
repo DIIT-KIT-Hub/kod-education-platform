@@ -26,7 +26,7 @@ export function OrganizationStateBadge({ state, isCurrent, step = null }: Organi
     const { t, i18n } = useLingui();
     return (
         <span className={layout.row}>
-            <Badge tone={state === "Active" ? "inverse" : state === "Suspended" ? "outline" : "dashed"}>
+            <Badge tone={state === "Active" ? "outline" : state === "Suspended" ? "warning" : "dashed"}>
                 {i18n._(organizationStateNames[state])}
             </Badge>
             {state === "Creating" && step !== null && <Badge tone="outline">{i18n._(organizationCreationStepNames[step])}</Badge>}

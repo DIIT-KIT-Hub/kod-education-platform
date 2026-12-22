@@ -46,8 +46,7 @@ describe("RouteError", () => {
         const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
         renderFailing(new Response(null, { status: 403 }));
 
-        expect(await screen.findByRole("heading", { name: "Доступ обмежено" })).toBeInTheDocument();
-        expect(screen.getByText("У Вас немає доступу до цього розділу")).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { level: 1, name: "У Вас немає доступу до цього розділу" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "На головну" })).toHaveAttribute("href", "/");
         expect(screen.queryByText("Сторінка")).not.toBeInTheDocument();
         expect(logged).not.toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));

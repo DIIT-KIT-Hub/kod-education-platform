@@ -64,13 +64,13 @@ describe("OrganizationActionButtons", () => {
     it("offers suspension and new passwords for a working organization", () => {
         renderPage(<Harness organization={makeTarget()} />);
 
-        expect(buttons()).toEqual(["Призупинити", "Нові паролі бази"]);
+        expect(buttons()).toEqual(["Призупинити", "Змінити паролі бази"]);
     });
 
     it("offers resuming, deletion and new passwords for a suspended one", () => {
         renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
 
-        expect(buttons()).toEqual(["Відновити", "Видалити", "Нові паролі бази"]);
+        expect(buttons()).toEqual(["Відновити", "Видалити", "Змінити паролі бази"]);
     });
 
     it("leaves out the passwords of a database that uses the master account", () => {
@@ -112,7 +112,7 @@ describe("useOrganizationActions", () => {
         await findToast("Організація «Фонд» знову працює");
         expect(resumed).toHaveLength(1);
 
-        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        await page.user.click(screen.getByRole("button", { name: "Змінити паролі бази" }));
         expect(await answerConfirm(page.user, "Змінити паролі")).toBe("Змінити паролі бази «Фонд»?");
         await findToast("Паролі бази «Фонд» змінено");
         expect(rotated[0]?.path).toBe("/api/v1/organizations/o-2/rotate-passwords");
@@ -137,7 +137,7 @@ describe("useOrganizationActions", () => {
 
         await page.user.click(screen.getByRole("button", { name: "Призупинити" }));
         await answerConfirm(page.user, "Скасувати");
-        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        await page.user.click(screen.getByRole("button", { name: "Змінити паролі бази" }));
         await answerConfirm(page.user, "Скасувати");
 
         expect(suspended).toHaveLength(0);
@@ -152,10 +152,10 @@ describe("useOrganizationActions", () => {
         await page.user.click(screen.getByRole("button", { name: "Відновити" }));
         expect(await toastTone("База недоступна.")).toBe("error");
 
-        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        await page.user.click(screen.getByRole("button", { name: "Змінити паролі бази" }));
         await answerConfirm(page.user, "Змінити паролі");
         expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
-        expect(screen.getByRole("button", { name: "Нові паролі бази" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Змінити паролі бази" })).toBeEnabled();
     });
 
     it("deletes after the code is typed in any case, tells the caller and closes the dialog", async () => {

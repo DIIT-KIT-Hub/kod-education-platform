@@ -11,6 +11,7 @@ import { ApiError, describeError } from "@/shared/api/problem";
 import { isEmailAddress } from "@/shared/lib/emailAddress";
 import { useReveal } from "@/shared/lib/reveal";
 import { authContextQuery } from "@/shared/session/session";
+import { addressName } from "@/shared/i18n/vocative";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
@@ -454,7 +455,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
             />
 
             {expired ? (
-                <p className={styles.note}>{t`Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти.`}</p>
+                <p className={styles.note}>{t`Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти.`}</p>
             ) : longCode ? (
                 <LongCodeForm onCheck={check} onShortCode={() => setLongCode(false)} />
             ) : (
@@ -602,7 +603,7 @@ interface PasswordStepProps {
  * @returns The step.
  */
 function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
-    const { t } = useLingui();
+    const { t, i18n } = useLingui();
     const schema = z
         .object({
             newPassword: z
@@ -638,12 +639,12 @@ function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
         }
     }
 
-    const name = account?.firstName;
+    const addressed = addressName(account?.firstName ?? "", i18n.locale);
     return (
         <>
             <AuthHeader
                 icon={KeyRound}
-                title={name ? t`Вітаємо, ${name}!` : t`Придумайте пароль`}
+                title={addressed ? t`Вітаємо, ${addressed}!` : t`Придумайте пароль`}
                 pageTitle={t`Активація облікового запису`}
                 text={t`Пошту підтверджено. Пароль знатимете лише Ви: адміністратори його не бачать.`}
             />

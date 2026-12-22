@@ -82,7 +82,7 @@ export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: 
                 ) : (
                     <div>
                         <Button variant="secondary" icon={Plus} autoFocus={form === "closed"} onClick={() => setForm("open")}>
-                            {t`Новий ключ доступу`}
+                            {t`Додати ключ доступу`}
                         </Button>
                     </div>
                 ))}

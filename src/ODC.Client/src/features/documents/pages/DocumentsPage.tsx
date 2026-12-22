@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Route, Search, Signature, Users, X } from "lucide-react";
+import { ArrowRight, FilePlus, FileText, Route, Search, Signature, X } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
@@ -172,7 +172,7 @@ export function DocumentsPage() {
             actions: true,
             render: (item) =>
                 item.awaitingMe ? (
-                    <ButtonLink to={`/documents/${item.id}`} size="sm" iconEnd={ArrowRight}>
+                    <ButtonLink to={`/documents/${item.id}`} variant="secondary" size="sm" iconEnd={ArrowRight}>
                         {t`Підписати`}
                     </ButtonLink>
                 ) : null,
@@ -183,7 +183,7 @@ export function DocumentsPage() {
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Документи, доступні Вам, і перебіг їх підписання.`}
+                subtitle={t`Підписуйте документи й стежте, хто ще має підписати.`}
                 actions={
                     canCreate && (
                         <>
@@ -199,22 +199,22 @@ export function DocumentsPage() {
             />
 
             <Tabs label={t`Розділи документів`}>
-                <Tab to={scopeHref("AwaitingMe")} active={filters.scope === "AwaitingMe"} icon={Signature}>
+                <Tab to={scopeHref("AwaitingMe")} active={filters.scope === "AwaitingMe"}>
                     {t`Очікують мого підпису`}
                 </Tab>
-                <Tab to={scopeHref("Authored")} active={filters.scope === "Authored"} icon={PenLine}>
+                <Tab to={scopeHref("Authored")} active={filters.scope === "Authored"}>
                     {t`Створені мною`}
                 </Tab>
-                <Tab to={scopeHref("Involved")} active={filters.scope === "Involved"} icon={Users}>
+                <Tab to={scopeHref("Involved")} active={filters.scope === "Involved"}>
                     {t`Я в маршруті`}
                 </Tab>
-                <Tab to={scopeHref("SignedByMe")} active={filters.scope === "SignedByMe"} icon={BadgeCheck}>
+                <Tab to={scopeHref("SignedByMe")} active={filters.scope === "SignedByMe"}>
                     {t`Підписані мною`}
                 </Tab>
-                <Tab to={scopeHref("Accessible")} active={filters.scope === "Accessible"} icon={Layers}>
+                <Tab to={scopeHref("Accessible")} active={filters.scope === "Accessible"}>
                     {t`Усі доступні`}
                 </Tab>
-                <Tab to={scopeHref("Archive")} active={archive} icon={Archive}>
+                <Tab to={scopeHref("Archive")} active={archive}>
                     {t`Архів`}
                 </Tab>
             </Tabs>

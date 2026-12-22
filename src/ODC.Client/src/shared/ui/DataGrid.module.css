@@ -88,6 +88,7 @@
 
 .table > tbody > tr > td[data-primary] {
     min-width: 15rem;
+    width: 36%; /* What the row is about takes the room first: a title of two lines reads better than one of four. */
 }
 
 .numeric {
@@ -208,6 +209,7 @@
     .table > tbody > tr > td[data-primary] {
         display: block;
         order: -1;
+        width: 100%;
         min-width: 0;
         text-align: left;
         font-size: var(--ds-fs-md);

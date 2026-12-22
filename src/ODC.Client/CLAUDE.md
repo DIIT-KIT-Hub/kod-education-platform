@@ -72,8 +72,8 @@ is the user's default organization). `shared/api/organization.ts` reads the code
 `api.GET("/api/v1/…")` stay as they are. Links the browser fetches itself (files, exports) go through `apiUrl(path)`.
 The auth context carries `organization` (the page's) and `organizations` (where the user may go: `Member`, `Guest`,
 `Platform`); `useOrganization()` / `useOrganizationNames()` in `shared/session`. `OrganizationSwitcher` (app
-layout: a one-line bar at the top of every page of the shell) shows the current organization (name, short name, code, how
-the user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
+layout: a quiet line at the top of every page of the shell, without a frame) shows the current organization (for a person of
+one organization its name alone, the short name and the code in the tooltip; else the switch and how the user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
 another database) and leads a platform administrator to `/admin/organizations` (`OrganizationsPage`: totals and the
 registry) and on to one organization (`OrganizationPage` at `/admin/organizations/:code`: figures, administrators, the
 registry, the database and files, its people with a search, its latest events), whose header alone has the actions
@@ -411,6 +411,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
   leaves. A name that may hold its own «…» goes into a quoted text through `insideQuotes` (`shared/lib/quotes.ts`).
 - An address of something that does not exist or is out of reach shows an `EmptyState` with the way back
   (`loadErrors: "refusal-is-content"` + `isRefusal`), never an empty page with a toast.
+- **Hierarchy of a page**: the title is `--ds-fs-3xl` (28–34 px), its subtitle plain muted text, left out when it would only
+  repeat the title. The home page has the same `PageHeader` as every other (the greeting is its title, `documentTitle` its tab).
+  Figures (`StatCard`) are compact: the number first, a quiet icon in the corner, «0» muted; `inverse` marks only what waits for
+  the person. Tabs carry no icons unless they are two or three. A state that is usual (`Активний`, `Працює`) is an outline badge,
+  the filled one is for what stands out. Counters of zero are not drawn on cards.
+- A hovered choice that is not chosen (`Segmented`) only takes a tint: the ink fill there reads as «chosen».
+- **A person is addressed in the vocative** (`addressName` in `shared/i18n/vocative.ts`: «Добрий день, Олександре!»): a name whose
+  form is not in its list is left out («Добрий день!»), never guessed nor put in the nominative.
+- A link names what it opens («Усі документи», never «Усі»); a button starts with a verb («Створити нові коди»).
 - Buttons: one `primary` per screen. `danger` is filled and stands only in the dialog that asks; a destructive button on a
   page is `dangerQuiet` (its outline). `PageHeader` puts its primary button first where the buttons wrap on phones and
   makes a long title (over 48 characters) smaller.

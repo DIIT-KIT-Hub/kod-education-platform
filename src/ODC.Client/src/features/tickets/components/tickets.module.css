@@ -132,16 +132,10 @@
     }
 }
 
-/* Five kinds in two whole rows: three and two. */
+/* Tiles of one size in one grid: the wider ones of a shorter row looked like a different kind of choice. */
 @media (min-width: 480px) {
     .categories {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .categories > * {
-        grid-column: span 2;
-    }
-    .categories > :nth-child(n + 4) {
-        grid-column: span 3;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -174,6 +168,18 @@
     border-color: var(--ds-color-text);
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
+}
+
+/* The mark of the chosen one, as every choice of the cabinet carries (see Segmented). */
+.category:has(input:checked)::after {
+    content: "";
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-inline-start: auto;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E")
+        center / contain no-repeat;
 }
 
 .category:has(input:focus-visible) {

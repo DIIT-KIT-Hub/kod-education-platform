@@ -27,7 +27,7 @@ function renderCard(list: readonly Schemas["PasskeyDto"][] = passkeys) {
  * @param user The person at the page.
  */
 async function openForm(user: ReturnType<typeof renderCard>["user"]) {
-    await user.click(await screen.findByRole("button", { name: "Новий ключ доступу" }));
+    await user.click(await screen.findByRole("button", { name: "Додати ключ доступу" }));
 }
 
 afterEach(forgetPasskeys);
@@ -40,7 +40,7 @@ describe("PasskeysCard", () => {
         expect(screen.getByText(/Ще не використовувався/)).toBeInTheDocument();
         expect(screen.getByText("Синхронізується")).toBeInTheDocument();
         expect(screen.getByText(/Цей браузер не підтримує/)).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Додати ключ доступу" })).not.toBeInTheDocument();
     });
 
     it("opens the form on request and closes it without adding anything", async () => {
@@ -55,7 +55,7 @@ describe("PasskeysCard", () => {
 
         await user.click(screen.getByRole("button", { name: "Скасувати" }));
         expect(screen.queryByRole("form", { name: "Новий ключ доступу" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Новий ключ доступу" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Додати ключ доступу" })).toHaveFocus();
     });
 
     it("adds a passkey after the name and the code", async () => {

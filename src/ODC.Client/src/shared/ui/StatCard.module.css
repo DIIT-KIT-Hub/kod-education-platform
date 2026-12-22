@@ -1,8 +1,9 @@
 .card {
     display: grid;
-    gap: var(--ds-space-2);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    align-items: center;
     align-content: start;
-    min-height: 9rem;
     padding: var(--ds-space-5);
     border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface);
@@ -40,29 +41,10 @@ a.card:active {
     color: var(--ds-color-on-inverse);
     border-color: transparent;
 }
-.top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ds-space-3);
-}
-
 .icon {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: var(--ds-radius-sm);
-    background: var(--ds-color-surface-3);
-}
-
-.inverse .icon {
-    background: color-mix(in srgb, var(--ds-color-on-inverse) 12%, transparent);
-}
-.arrow {
     color: var(--ds-color-text-muted);
 }
-.inverse .arrow {
+.inverse .icon {
     color: inherit;
     opacity: 0.7;
 }
@@ -71,10 +53,21 @@ a.card:active {
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.value[data-zero] {
+    color: var(--ds-color-text-muted);
+    font-weight: 700;
+}
+.inverse .value[data-zero] {
+    color: inherit;
 }
 .label {
+    grid-column: 1 / -1;
     color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
     font-weight: 600;
+    line-height: 1.4;
 }
 .inverse .label {
     color: inherit;
@@ -84,11 +77,9 @@ a.card:active {
 /* Two cards a row on phones. */
 @media (max-width: 479.98px) {
     .card {
-        min-height: 0;
         padding: var(--ds-space-4);
     }
     .label {
-        font-size: var(--ds-fs-sm);
         overflow-wrap: break-word;
         hyphens: auto;
     }

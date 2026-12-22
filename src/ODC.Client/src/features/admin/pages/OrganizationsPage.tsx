@@ -75,7 +75,7 @@ export function OrganizationsPage() {
             <div className={layout.stackLg}>
                 {organizations.data && (
                     <div className={[layout.colsStats, styles.totals].join(" ")}>
-                        <StatCard icon={Building2} label={t`Організації`} value={formatNumber(items.length)} inverse />
+                        <StatCard icon={Building2} label={t`Організації`} value={formatNumber(items.length)} />
                         <StatCard
                             icon={CirclePlay}
                             label={t`Працюють`}

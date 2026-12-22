@@ -46,7 +46,7 @@ export function Content() {
                     positions assigned” and a hint who assigns them.
                 </li>
                 <li>
-                    <strong>My permissions</strong> — expand <Ui>All my permissions</Ui> to see each permission with its description.
+                    <strong>My permissions</strong> — expand this row to see each permission with its description.
                 </li>
             </ul>
             <p>Beside these cards you choose the interface language, the theme and the colors — see below.</p>

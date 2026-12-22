@@ -190,8 +190,8 @@ describe("RichTextEditor", () => {
     });
 
     it.each([
-        ["По центру", "text-align: center"],
-        ["По правому краю", "text-align: right"],
+        ["За центром", "text-align: center"],
+        ["За правим краєм", "text-align: right"],
     ])("aligns the paragraph: %s", async (name, style) => {
         const page = renderEditor();
 

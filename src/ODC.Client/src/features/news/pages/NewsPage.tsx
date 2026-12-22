@@ -172,18 +172,24 @@ function NewsCard({ article }: { readonly article: NewsListItemDto }) {
                 <span className={styles.footer}>
                     <PersonName name={article.authorName} photoId={article.authorPhotoId} />
                     <span className={styles.stats}>
-                        <span title={t`Переглядів`}>
-                            <Icon icon={Eye} size="sm" />
-                            {article.viewCount}
-                        </span>
-                        <span title={t`Реакцій`}>
-                            <Icon icon={SmilePlus} size="sm" />
-                            {article.reactionCount}
-                        </span>
-                        <span title={t`Коментарів`}>
-                            <Icon icon={MessageCircle} size="sm" />
-                            {article.commentCount}
-                        </span>
+                        {article.viewCount > 0 && (
+                            <span title={t`Переглядів`}>
+                                <Icon icon={Eye} size="sm" />
+                                {article.viewCount}
+                            </span>
+                        )}
+                        {article.reactionCount > 0 && (
+                            <span title={t`Реакцій`}>
+                                <Icon icon={SmilePlus} size="sm" />
+                                {article.reactionCount}
+                            </span>
+                        )}
+                        {article.commentCount > 0 && (
+                            <span title={t`Коментарів`}>
+                                <Icon icon={MessageCircle} size="sm" />
+                                {article.commentCount}
+                            </span>
+                        )}
                     </span>
                 </span>
             </div>

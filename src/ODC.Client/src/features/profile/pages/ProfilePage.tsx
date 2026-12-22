@@ -102,11 +102,13 @@ function Identity({ profile }: ProfileCardProps) {
                     <span className={layout.muted}>{profile.email}</span>
                     <div className={layout.cluster}>
                         {profile.twoFactorEnabled && (
-                            <Badge tone="inverse" icon={ShieldCheck}>
+                            <Badge tone="outline" icon={ShieldCheck}>
                                 {t`Двофакторна автентифікація`}
                             </Badge>
                         )}
-                        <Badge tone="dashed">{t`Останній вхід: ${formatDateTime(profile.lastSignInAt)}`}</Badge>
+                        <span className={[layout.textSm, layout.muted].join(" ")}>
+                            {t`Останній вхід: ${formatDateTime(profile.lastSignInAt)}`}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -160,20 +162,18 @@ function Positions({ profile }: ProfileCardProps) {
 function MyPermissions({ profile }: ProfileCardProps) {
     const { t } = useLingui();
     return (
-        <Card title={t`Мої дозволи`}>
-            <Disclosure icon={ShieldCheck} title={t`Усі мої дозволи`} count={profile.permissions.length}>
-                <List>
-                    {profile.permissions.map((permission) => (
-                        <ListItem
-                            key={permission.code}
-                            start={<Icon icon={Check} size="sm" />}
-                            title={permission.title || permission.code}
-                            meta={permission.description}
-                        />
-                    ))}
-                </List>
-            </Disclosure>
-        </Card>
+        <Disclosure icon={ShieldCheck} title={t`Мої дозволи`} count={profile.permissions.length}>
+            <List>
+                {profile.permissions.map((permission) => (
+                    <ListItem
+                        key={permission.code}
+                        start={<Icon icon={Check} size="sm" />}
+                        title={permission.title || permission.code}
+                        meta={permission.description}
+                    />
+                ))}
+            </List>
+        </Disclosure>
     );
 }
 

@@ -65,7 +65,7 @@ async function confirmDialog(page: ReturnType<typeof renderSecurity>, title: str
  * @returns The field of the authenticator code.
  */
 async function openCodesForm(page: ReturnType<typeof renderSecurity>): Promise<HTMLElement> {
-    await page.user.click(await screen.findByRole("button", { name: "Нові коди" }));
+    await page.user.click(await screen.findByRole("button", { name: "Створити нові коди" }));
     return screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
 }
 
@@ -82,13 +82,13 @@ describe("SecurityPage", () => {
         renderSecurity(makeProfile({ twoFactorEnabled: false }));
 
         expect(await screen.findByText("Не налаштовано")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Нові коди" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Створити нові коди" })).not.toBeInTheDocument();
     });
 
     it("asks for the authenticator code only once new codes are wanted, and puts the form away on request", async () => {
         const page = renderSecurity();
 
-        await screen.findByRole("button", { name: "Нові коди" });
+        await screen.findByRole("button", { name: "Створити нові коди" });
         expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
         const input = await openCodesForm(page);
         expect(input).toHaveFocus();
@@ -96,7 +96,7 @@ describe("SecurityPage", () => {
 
         await page.user.click(screen.getByRole("button", { name: "Скасувати" }));
         expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Нові коди" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Створити нові коди" })).toHaveFocus();
         expect(await openCodesForm(page)).toHaveValue("");
     });
 

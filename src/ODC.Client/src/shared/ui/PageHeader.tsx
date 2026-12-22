@@ -22,8 +22,10 @@ export interface Breadcrumb {
  * Props of {@link PageHeader}.
  */
 export interface PageHeaderProps {
-    /** The page heading, also the document title. */
+    /** The page heading, also the document title unless `documentTitle` names another. */
     readonly title: string;
+    /** The document title where it differs from the heading (the home page greets, its tab is «Головна»). */
+    readonly documentTitle?: string;
     /** A line under the heading. */
     readonly subtitle?: ReactNode;
     /** The way to this page. */
@@ -39,11 +41,11 @@ export interface PageHeaderProps {
  * @param props The props.
  * @returns The header.
  */
-export function PageHeader({ title, subtitle, breadcrumbs, actions, children }: PageHeaderProps) {
+export function PageHeader({ title, documentTitle = title, subtitle, breadcrumbs, actions, children }: PageHeaderProps) {
     const { t } = useLingui();
     return (
         <header className={styles.header}>
-            <DocumentTitle>{title}</DocumentTitle>
+            <DocumentTitle>{documentTitle}</DocumentTitle>
             <div className={styles.text}>
                 {breadcrumbs && breadcrumbs.length > 0 && (
                     <nav aria-label={t`Навігаційний ланцюжок`}>

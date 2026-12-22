@@ -80,7 +80,16 @@ function Branch({ node, open, expanded }: BranchProps) {
 }
 
 /**
- * The icon, name, type and staff count of a node.
+ * Whether the name of a unit already says its type: «Відділ кадрів» needs no «Відділ» beside it.
+ * @param node The node.
+ * @returns True when the type would only repeat the name.
+ */
+function namesType(node: UnitTreeNodeDto): boolean {
+    return node.name.toLocaleLowerCase().includes(node.type.name.toLocaleLowerCase());
+}
+
+/**
+ * The icon, name, type (unless the name says it) and staff count of a node.
  * @param props The node.
  * @returns The label.
  */
@@ -92,7 +101,7 @@ function NodeLabel({ node }: { readonly node: UnitTreeNodeDto }) {
             <Link className={styles.name} to={`/structure/${node.id}`}>
                 {node.name}
             </Link>
-            <span className={styles.type}>{node.type.name}</span>
+            {!namesType(node) && <span className={styles.type}>{node.type.name}</span>}
             {node.staffCount > 0 && (
                 <span className={styles.staff} title={t`Працівники`}>
                     <Badge icon={Users}>{node.staffCount}</Badge>

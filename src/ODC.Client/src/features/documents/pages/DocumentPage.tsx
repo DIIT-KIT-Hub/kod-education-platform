@@ -219,6 +219,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
         }
     }
 
+    const editButton = actions.canEdit && (
+        <ButtonLink to={`/documents/${document.id}/edit`} variant={rejected ? "primary" : "secondary"} icon={Pencil}>
+            {t`Редагувати`}
+        </ButtonLink>
+    );
+
     return (
         <>
             <PageHeader
@@ -236,12 +242,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 {t`Відмовити`}
                             </Button>
                         )}
-                        {/* A refused document is corrected first: sending the same file again is the second choice. */}
-                        {actions.canEdit && (
-                            <ButtonLink to={`/documents/${document.id}/edit`} variant={rejected ? "primary" : "secondary"} icon={Pencil}>
-                                {t`Редагувати`}
-                            </ButtonLink>
-                        )}
+                        {/* The next step leads: a draft is sent, a refused document is corrected first (the same file again is the second choice). */}
+                        {rejected && editButton}
                         {actions.canSubmit && (
                             <Button
                                 variant={rejected ? "secondary" : "primary"}
@@ -259,6 +261,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 {t`Надіслати на підпис`}
                             </Button>
                         )}
+                        {!rejected && editButton}
                         {actions.canWithdraw && (
                             <Button
                                 variant="secondary"

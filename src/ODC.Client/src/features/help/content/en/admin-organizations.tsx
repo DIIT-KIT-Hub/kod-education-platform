@@ -105,8 +105,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                The <Ui>New database passwords</Ui> button on the organization's page replaces the passwords of the organization's database
-                accounts with random ones; the cabinet uses them at once. Do it when a password may have reached anyone else.
+                The <Ui>Change database passwords</Ui> button on the organization's page replaces the passwords of the organization's
+                database accounts with random ones; the cabinet uses them at once. Do it when a password may have reached anyone else.
             </p>
             <h2>Deleting</h2>
             <Warning title="No way back">

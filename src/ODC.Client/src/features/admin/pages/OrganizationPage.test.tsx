@@ -291,7 +291,7 @@ describe("OrganizationPage — states and details", () => {
         expect(await screen.findByText(/Організація видаляється: сервер завершує це у фоні/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Призупинити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Відновити" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Нові паролі бази" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Змінити паролі бази" })).not.toBeInTheDocument();
     });
 
     it("shows why the last attempt to finish a deletion failed and when", async () => {
@@ -305,7 +305,7 @@ describe("OrganizationPage — states and details", () => {
 
         const notice = await screen.findByText(/остання спроба .* не вдалася: PostgresException: 42501: must be owner/);
         expect(notice).toHaveTextContent(formatDateTime("2026-11-12T10:30:00Z"));
-        expect(notice).toHaveTextContent("Сервер повторює спроби сам");
+        expect(notice).toHaveTextContent("Сервер спробує ще раз сам");
     });
 
     it("tells that an organization without an administrator of its own is run by the platform", async () => {

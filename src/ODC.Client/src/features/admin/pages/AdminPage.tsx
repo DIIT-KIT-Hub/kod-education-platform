@@ -24,7 +24,7 @@ export function AdminPage() {
 
     return (
         <>
-            <PageHeader title={t`Адміністрування`} subtitle={t`Розділи, якими Ви керуєте.`} />
+            <PageHeader title={t`Адміністрування`} />
             <div className={[styles.sections, layout.stagger].join(" ")}>
                 {sections.map((section) => (
                     <Link key={section.to} className={styles.section} to={section.to}>

@@ -26,7 +26,6 @@
 }
 .subtitle {
     color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-lg);
     max-width: 70ch;
     text-wrap: pretty;
 }

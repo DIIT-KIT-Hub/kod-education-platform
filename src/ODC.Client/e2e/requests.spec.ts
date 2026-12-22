@@ -55,7 +55,7 @@ test.describe("requests", () => {
             await admin.getByRole("button", { name: "Надіслати", exact: true }).click();
             await expect(admin.getByText(answer)).toBeVisible();
             // The first answer of a handler takes the request into work and assigns it to them.
-            await expect(admin.getByText("В роботі").first()).toBeVisible();
+            await expect(admin.getByText("У роботі").first()).toBeVisible();
 
             await choose(admin, "Пріоритет", "Високий");
             await expect(admin.getByRole("combobox", { name: "Пріоритет", exact: true })).toContainText("Високий");
@@ -82,7 +82,7 @@ test.describe("requests", () => {
             await page.getByLabel("Повідомлення", { exact: true }).fill(reply);
             await page.getByRole("button", { name: "Надіслати", exact: true }).click();
             await expect(page.getByText(reply)).toBeVisible();
-            await expect(page.getByText(/Статус змінено на «В роботі»/).first()).toBeVisible();
+            await expect(page.getByText(/Статус змінено на «У роботі»/).first()).toBeVisible();
             await admin.reload();
             await expect(admin.getByText(reply)).toBeVisible();
         });

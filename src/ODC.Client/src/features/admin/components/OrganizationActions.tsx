@@ -187,7 +187,7 @@ export function OrganizationActionButtons({ organization, actions }: Organizatio
                     disabled={actions.busy !== null}
                     onClick={() => void actions.rotate(organization)}
                 >
-                    {t`Нові паролі бази`}
+                    {t`Змінити паролі бази`}
                 </Button>
             )}
         </>

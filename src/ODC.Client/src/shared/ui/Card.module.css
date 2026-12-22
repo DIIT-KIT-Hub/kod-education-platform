@@ -57,6 +57,7 @@
 .subtitle {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
+    max-width: 75ch; /* A longer line loses the reader on the way back (45–75 characters read best). */
     margin-top: var(--ds-space-1);
     text-wrap: pretty;
 }

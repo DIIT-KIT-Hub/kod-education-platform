@@ -132,7 +132,7 @@
     cursor: pointer;
     align-items: center;
     gap: var(--ds-space-3);
-    min-height: 3rem;
+    min-height: 2.75rem; /* As tall as the header of a section: one rhythm down the menu. */
     padding: 0 var(--ds-space-4);
     border-radius: var(--ds-radius-pill);
     color: var(--ds-color-text-muted);

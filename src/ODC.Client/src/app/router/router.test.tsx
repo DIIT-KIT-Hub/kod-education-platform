@@ -376,7 +376,7 @@ describe("rendered routes", () => {
         signedIn(makeUser({ permissions: [] }));
         renderAt("/admin/audit");
 
-        expect(await screen.findByRole("heading", { name: "Доступ обмежено" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "У Вас немає доступу до цього розділу" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "На головну" })).toHaveAttribute("href", "/");
     });
 
