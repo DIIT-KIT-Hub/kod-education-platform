@@ -828,6 +828,10 @@ msgstr "Ви"
 msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 msgstr "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 
+#: src/app/layout/SessionWatch.tsx
+msgid "Ви давно нічого не робили в кабінеті, тому о {clock} вхід завершиться. Незбережені зміни буде втрачено."
+msgstr "Ви давно нічого не робили в кабінеті, тому о {clock} вхід завершиться. Незбережені зміни буде втрачено."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ви не підписали заяву про РНОКПП, тому документ не підписано."
 msgstr "Ви не підписали заяву про РНОКПП, тому документ не підписано."
@@ -843,6 +847,10 @@ msgstr "Ви обираєте ключ"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ви підтвердили цей номер підписом свого ключа."
 msgstr "Ви підтвердили цей номер підписом свого ключа."
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Ви ще тут?"
+msgstr "Ви ще тут?"
 
 #: src/features/chats/lib/display.ts
 msgid "Ви: {content}"
@@ -3042,6 +3050,10 @@ msgstr "Зображення"
 msgid "Зображення не може бути більшим за 15 МБ."
 msgstr "Зображення не може бути більшим за 15 МБ."
 
+#: src/app/layout/SessionWatch.tsx
+msgid "Зрозуміло"
+msgstr "Зрозуміло"
+
 #: src/shared/signing/KeyPanel.tsx
 msgid "Зчитати ключ"
 msgstr "Зчитати ключ"
@@ -3177,8 +3189,8 @@ msgid "Інші пристрої"
 msgstr "Інші пристрої"
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Інші пристрої втратять доступ протягом кількох хвилин."
-msgstr "Інші пристрої втратять доступ протягом кількох хвилин."
+msgid "Інші пристрої втратять доступ за кілька секунд."
+msgstr "Інші пристрої втратять доступ за кілька секунд."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5338,6 +5350,10 @@ msgstr "Носій ключа"
 msgid "Нумерований список"
 msgstr "Нумерований список"
 
+#: src/app/layout/SessionWatch.tsx
+msgid "О {clock} мине найдовший час після входу, і потрібно буде увійти знову. Збережіть свою роботу."
+msgstr "О {clock} мине найдовший час після входу, і потрібно буде увійти знову. Збережіть свою роботу."
+
 #: src/shared/ui/PhotoPicker.tsx
 msgid "Оберіть або перетягніть фото"
 msgstr "Оберіть або перетягніть фото"
@@ -6302,6 +6318,11 @@ msgstr "Підкреслений"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Підкреслений (Ctrl+U)"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підозріле використання входу"
+msgstr "Підозріле використання входу"
 
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -7488,6 +7509,10 @@ msgstr "Продовжити"
 #: src/features/news/components/Discussion.tsx
 msgid "Продовжити гілку ({replyCount}) →"
 msgstr "Продовжити гілку ({replyCount}) →"
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Продовжити роботу"
+msgstr "Продовжити роботу"
 
 #: src/shared/i18n/display.ts
 msgid "Пропозиція"
@@ -9365,6 +9390,10 @@ msgstr "Час анулювання"
 msgctxt "audit-field"
 msgid "Час виходу"
 msgstr "Час виходу"
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Час входу спливає"
+msgstr "Час входу спливає"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

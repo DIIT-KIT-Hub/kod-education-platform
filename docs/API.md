@@ -25,6 +25,8 @@
 | `/auth/login/two-factor` | `POST` (без входу) |
 | `/auth/logout` | `POST` (без входу) |
 | `/auth/password` | `POST` |
+| `/auth/session` | `GET` |
+| `/auth/session/activity` | `PUT` |
 
 ## Активація облікового запису
 

@@ -4,19 +4,22 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
 /// <summary>
 /// Refresh token rotation with replay detection (RFC 9700 §2.2.2, §4.14.2): every refresh invalidates the presented token
 /// and issues the next generation; an invalidated generation coming back revokes the whole family. Families also end on
-/// sign-out, after the idle timeout or the absolute lifetime, and when the user's security stamp changes. Each operation
-/// uses its own database context, so the context of the request stays untouched.
+/// sign-out, after the idle timeout or the absolute lifetime, and when the user's security stamp changes. The idle timeout
+/// counts from what the person did (<see cref="RecordActivityAsync"/>), never from a refresh. Each operation uses its own
+/// database context, so the context of the request stays untouched.
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="dataProtection">Protects the family keys at rest.</param>
 /// <param name="lifetime">The sign-in lifetime.</param>
 /// <param name="jwt">The token options (reuse interval).</param>
+/// <param name="standings">The sign-ins that stood a moment ago (reads).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class RefreshTokenStore(
@@ -24,6 +27,7 @@ public sealed partial class RefreshTokenStore(
     IDataProtectionProvider dataProtection,
     IOptions<SessionLifetimeOptions> lifetime,
     IOptions<JwtOptions> jwt,
+    SignInStandings standings,
     TimeProvider timeProvider,
     ILogger<RefreshTokenStore> logger)
 {
@@ -90,14 +94,17 @@ public sealed partial class RefreshTokenStore(
 
     /// <summary>
     /// Uses a refresh token. The current generation is rotated; the previous one, within the reuse interval after the
-    /// rotation, gets the current token without another rotation (requests sent in parallel); any other authentic but
-    /// invalidated generation revokes the family.
+    /// rotation, gets the current token without another rotation (requests sent in parallel) — one from another network or
+    /// browser is still served, since both change lawfully, but reported once per sign-in
+    /// (<see cref="RefreshResult.FromElsewhere"/>); any other authentic but invalidated generation revokes the family. A
+    /// refresh is no activity of the person and never moves the end of the sign-in.
     /// </summary>
     /// <param name="token">The refresh token from the cookie.</param>
     /// <param name="ipAddress">The client IP address.</param>
+    /// <param name="userAgent">The client user agent.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    public async Task<RefreshResult> RefreshAsync(string token, string? ipAddress, CancellationToken cancellationToken)
+    public async Task<RefreshResult> RefreshAsync(string token, string? ipAddress, string? userAgent, CancellationToken cancellationToken)
     {
         if (!RefreshToken.TryParse(token, out var familyId, out var generation))
         {
@@ -123,13 +130,13 @@ public sealed partial class RefreshTokenStore(
             var now = timeProvider.GetUtcNow();
             if (family.ExpiresAt <= now)
             {
-                await DeleteAsync(db, family, cancellationToken);
+                await DeleteAsync(db, family.Id);
                 return new RefreshResult(RefreshStatus.Invalid, family.UserId);
             }
 
             if (generation == family.Generation)
             {
-                family.Rotate(now, ExpiresAt(family.CreatedAt, now), ipAddress);
+                family.Rotate(now, ipAddress, userAgent);
                 try
                 {
                     // The generation is a concurrency token: of two parallel refreshes only one rotates.
@@ -149,15 +156,17 @@ public sealed partial class RefreshTokenStore(
 
             if (generation == family.Generation - 1 && family.RotatedAt + jwt.Value.RefreshTokenReuseInterval >= now)
             {
-                return Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation));
+                var reported = family.IsElsewhere(ipAddress, userAgent) && await ReportAnomalyAsync(db, family, now);
+                return Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation)) with { FromElsewhere = reported };
             }
 
             if (generation < family.Generation)
             {
+                // The token right before the current one, back in the browser it was rotated for: most likely the answer
+                // with its successor was lost. The sign-in ends all the same — nobody can tell —, but it is no alarm.
                 LogReuse(logger, family.Id, family.UserId, generation, family.Generation);
-                db.ChangeTracker.Clear();
-                await DeleteAsync(db, family, cancellationToken);
-                return new RefreshResult(RefreshStatus.Reused, family.UserId);
+                await DeleteAsync(db, family.Id);
+                return new RefreshResult(RefreshStatus.Reused, family.UserId, FromElsewhere: generation < family.Generation - 1 || family.IsElsewhere(ipAddress, userAgent));
             }
 
             return new RefreshResult(RefreshStatus.Invalid, family.UserId);
@@ -194,6 +203,9 @@ public sealed partial class RefreshTokenStore(
             .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && (f.SecurityStamp == authenticatedStamp || f.SecurityStamp == securityStamp)
                 && db.Users.Any(u => u.Id == userId && u.IsActive && u.PasswordHash != null && u.SecurityStamp == securityStamp))
             .ExecuteUpdateAsync(s => s.SetProperty(static f => f.SecurityStamp, securityStamp), cancellationToken);
+
+        // The request changed the account (a name, the stamp): the next read must not see it as it was.
+        standings.Changed();
         return rebound > 0 && await db.RefreshTokenFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken) is { } family
             ? Refreshed(family, token: null)
             : null;
@@ -228,40 +240,114 @@ public sealed partial class RefreshTokenStore(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The stamp, or <see langword="null"/> when the sign-in no longer stands.</returns>
     public async Task<string?> FindCurrentStampAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+        => (await FindStandingAsync(familyId, userId, fresh: true, cancellationToken))?.SecurityStamp;
+
+    /// <summary>
+    /// Finds a sign-in that still stands (<see cref="FindCurrentStampAsync"/>) with the names of its person. A changing
+    /// request asks the database; a read may be answered from what this server learned within
+    /// <see cref="SignInStandings.Lifetime"/>.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="fresh">Whether the database must be asked.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The sign-in, or <see langword="null"/> when it no longer stands.</returns>
+    public async Task<SignInStanding?> FindStandingAsync(Guid familyId, Guid userId, bool fresh, CancellationToken cancellationToken)
+    {
+        if (!fresh && standings.Find(familyId, userId) is { } known)
+        {
+            return known;
+        }
+
+        var generation = standings.Generation;
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        var found = await db.RefreshTokenFamilies.AsNoTracking()
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now)
+            .Join(
+                db.Users.Where(static u => u.IsActive),
+                static f => new { Id = f.UserId, Stamp = (string?)f.SecurityStamp },
+                static u => new { u.Id, Stamp = u.SecurityStamp },
+                static (f, u) => new { f.SecurityStamp, f.ExpiresAt, u.LastName, u.FirstName, u.MiddleName, u.Email })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        var standing = new SignInStanding(
+            userId,
+            found.SecurityStamp,
+            found.ExpiresAt,
+            PersonName.Full(found.LastName, found.FirstName, found.MiddleName),
+            PersonName.Short(found.LastName, found.FirstName, found.MiddleName),
+            found.Email ?? string.Empty);
+        standings.Keep(familyId, standing, generation);
+        return standing;
+    }
+
+    /// <summary>
+    /// Tells how long a sign-in still lasts, without prolonging it.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time left, or <see langword="null"/> when the sign-in is over.</returns>
+    public async Task<SignInLifetime?> GetLifetimeAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        return await ReadLifetimeAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), familyId, userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records that the person was active and moves the end of the sign-in to the idle timeout after it, never past the
+    /// absolute lifetime. A sign-in that is over by now is not brought back, and an older report than the last one (another
+    /// tab) moves nothing.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="ago">How long ago the person was active.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time left, or <see langword="null"/> when the sign-in is over.</returns>
+    public async Task<SignInLifetime?> RecordActivityAsync(Guid familyId, Guid userId, TimeSpan ago, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = timeProvider.GetUtcNow();
-        return await db.RefreshTokenFamilies.AsNoTracking()
-            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now
-                && db.Users.Any(u => u.Id == userId && u.IsActive && u.SecurityStamp == f.SecurityStamp))
-            .Select(static f => f.SecurityStamp)
-            .FirstOrDefaultAsync(cancellationToken);
+        var active = ago > TimeSpan.Zero ? now - ago : now;
+        var createdAt = await db.RefreshTokenFamilies.Where(f => f.Id == familyId && f.UserId == userId).Select(static f => (DateTimeOffset?)f.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+        if (createdAt is not { } created)
+        {
+            return null;
+        }
+
+        var expiresAt = ExpiresAt(created, active);
+        await db.RefreshTokenFamilies
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.LastActivityAt < active)
+            .ExecuteUpdateAsync(s => s.SetProperty(static f => f.LastActivityAt, active).SetProperty(static f => f.ExpiresAt, expiresAt), cancellationToken);
+        return await ReadLifetimeAsync(db, familyId, userId, cancellationToken);
     }
 
     /// <summary>
-    /// Ends a sign-in (sign-out, or a new sign-in replacing it in the same browser).
+    /// Ends a sign-in (sign-out, or a new sign-in replacing it in the same browser). It takes no cancellation token: a
+    /// closed tab must not leave the sign-in alive.
     /// </summary>
     /// <param name="familyId">The family.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the family is gone.</returns>
-    public async Task RevokeAsync(Guid familyId, CancellationToken cancellationToken)
+    public async Task RevokeAsync(Guid familyId)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        if (await db.RefreshTokenFamilies.FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken) is { } family)
-        {
-            await DeleteAsync(db, family, cancellationToken);
-        }
+        await DeleteAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), familyId);
     }
 
     /// <summary>
-    /// Ends the sign-in of a refresh token, when the token is authentic (sign-out without a valid access token).
+    /// Ends the sign-in of a refresh token, when the token is authentic (sign-out without a valid access token); like
+    /// <see cref="RevokeAsync(Guid)"/> it runs to its end.
     /// </summary>
     /// <param name="token">The refresh token.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the family is gone.</returns>
-    public async Task RevokeAsync(string token, CancellationToken cancellationToken)
+    public async Task RevokeAsync(string token)
     {
         if (!RefreshToken.TryParse(token, out var familyId, out _))
         {
@@ -270,32 +356,17 @@ public sealed partial class RefreshTokenStore(
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var family = await db.RefreshTokenFamilies.FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken);
-        if (family is not null && TryUnprotect(family.ProtectedKey) is { } key)
+        var protectedKey = await db.RefreshTokenFamilies.Where(f => f.Id == familyId).Select(static f => f.ProtectedKey).FirstOrDefaultAsync(CancellationToken.None);
+        if (protectedKey is not null && TryUnprotect(protectedKey) is { } key)
         {
             var authentic = RefreshToken.Verify(token, key);
             CryptographicOperations.ZeroMemory(key);
             if (authentic)
             {
-                await DeleteAsync(db, family, cancellationToken);
+                await DeleteAsync(db, familyId);
             }
         }
     }
-
-    /// <summary>
-    /// Builds a successful result.
-    /// </summary>
-    /// <param name="family">The family.</param>
-    /// <param name="token">The refresh token to keep, or <see langword="null"/> to keep the current cookie.</param>
-    /// <returns>The result.</returns>
-    private static RefreshResult Refreshed(RefreshTokenFamily family, string? token)
-        => new(
-            RefreshStatus.Refreshed,
-            family.UserId,
-            new SignInContext(family.Id, family.CreatedAt, family.AuthenticationMethod, family.IsPersistent),
-            family.SecurityStamp,
-            token,
-            family.ExpiresAt);
 
     /// <summary>
     /// Truncates a moment to whole seconds, the resolution of JWT times.
@@ -305,24 +376,17 @@ public sealed partial class RefreshTokenStore(
     private static DateTimeOffset Truncate(DateTimeOffset moment) => DateTimeOffset.FromUnixTimeSeconds(moment.ToUnixTimeSeconds());
 
     /// <summary>
-    /// Deletes a family; a parallel request may already have done it.
+    /// Claims the only report of a rotated token accepted from elsewhere: of parallel requests one gets it.
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="family">The family.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task that completes when the family is deleted.</returns>
-    private static async Task DeleteAsync(MasterDbContext db, RefreshTokenFamily family, CancellationToken cancellationToken)
-    {
-        db.RefreshTokenFamilies.Remove(family);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Rotated or deleted by a parallel request: it is ended either way at the next attempt.
-        }
-    }
+    /// <param name="now">The current moment.</param>
+    /// <returns>Whether this request reports it.</returns>
+    private static async Task<bool> ReportAnomalyAsync(MasterDbContext db, RefreshTokenFamily family, DateTimeOffset now)
+        => family.AnomalyReportedAt is null
+            && await db.RefreshTokenFamilies
+                .Where(f => f.Id == family.Id && f.AnomalyReportedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(static f => f.AnomalyReportedAt, now), CancellationToken.None) > 0;
 
     /// <summary>
     /// Logs the reuse of an invalidated refresh token.
@@ -336,14 +400,62 @@ public sealed partial class RefreshTokenStore(
     private static partial void LogReuse(ILogger logger, Guid familyId, Guid userId, int presented, int current);
 
     /// <summary>
-    /// Computes the idle expiration: the idle timeout from now, but never past the absolute lifetime.
+    /// Builds a successful result.
+    /// </summary>
+    /// <param name="family">The family.</param>
+    /// <param name="token">The refresh token to keep, or <see langword="null"/> to keep the current cookie.</param>
+    /// <returns>The result.</returns>
+    private RefreshResult Refreshed(RefreshTokenFamily family, string? token)
+        => new(
+            RefreshStatus.Refreshed,
+            family.UserId,
+            new SignInContext(family.Id, family.CreatedAt, family.AuthenticationMethod, family.IsPersistent),
+            family.SecurityStamp,
+            token,
+            family.ExpiresAt,
+            family.CreatedAt + lifetime.Value.AbsoluteLifetime);
+
+    /// <summary>
+    /// Deletes a family whatever its generation is by now (JWT-02: a deletion that asked for the generation it had read
+    /// deleted nothing when a parallel request rotated the token in between, and the ended sign-in went on), and whatever
+    /// becomes of the request. A rotation under way finds no row then and answers <see cref="RefreshStatus.Invalid"/>.
+    /// </summary>
+    /// <param name="db">The database context.</param>
+    /// <param name="familyId">The family.</param>
+    /// <returns>A task that completes when the family is deleted.</returns>
+    private async Task DeleteAsync(MasterDbContext db, Guid familyId)
+    {
+        await db.RefreshTokenFamilies.Where(f => f.Id == familyId).ExecuteDeleteAsync(CancellationToken.None);
+        standings.Changed();
+    }
+
+    /// <summary>
+    /// Reads how long a sign-in still lasts.
+    /// </summary>
+    /// <param name="db">The database context.</param>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time left, or <see langword="null"/> when the sign-in is over.</returns>
+    private async Task<SignInLifetime?> ReadLifetimeAsync(MasterDbContext db, Guid familyId, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var family = await db.RefreshTokenFamilies.AsNoTracking()
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now)
+            .Select(static f => new { f.CreatedAt, f.ExpiresAt })
+            .FirstOrDefaultAsync(cancellationToken);
+        return family is null ? null : new SignInLifetime(family.ExpiresAt - now, family.ExpiresAt < family.CreatedAt + lifetime.Value.AbsoluteLifetime);
+    }
+
+    /// <summary>
+    /// Computes the end of a sign-in: the idle timeout from the last activity, but never past the absolute lifetime.
     /// </summary>
     /// <param name="createdAt">The sign-in moment.</param>
-    /// <param name="now">The current moment.</param>
+    /// <param name="activeAt">The moment of the last activity.</param>
     /// <returns>The expiration.</returns>
-    private DateTimeOffset ExpiresAt(DateTimeOffset createdAt, DateTimeOffset now)
+    private DateTimeOffset ExpiresAt(DateTimeOffset createdAt, DateTimeOffset activeAt)
     {
-        var idle = now + lifetime.Value.IdleTimeout;
+        var idle = activeAt + lifetime.Value.IdleTimeout;
         var absolute = createdAt + lifetime.Value.AbsoluteLifetime;
         return idle < absolute ? idle : absolute;
     }

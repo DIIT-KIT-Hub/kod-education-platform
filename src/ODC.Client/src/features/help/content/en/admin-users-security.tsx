@@ -78,7 +78,10 @@ export function Content() {
                     </tr>
                 </tbody>
             </Table>
-            <p>“Within a few minutes” means at most 5 minutes.</p>
+            <p>
+                “Within a few minutes” means at most 5 minutes: nothing can be opened or changed within seconds, and only new messages may
+                keep arriving on a page that is already open.
+            </p>
             <p>
                 Before resetting a password or an authenticator, make sure the request really comes from the account owner (in person or via
                 a known phone number). Below the card are the “Created” and “Last sign-in” dates and, if the user added any, the number of

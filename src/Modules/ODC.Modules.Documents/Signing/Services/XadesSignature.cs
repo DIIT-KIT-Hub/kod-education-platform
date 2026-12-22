@@ -890,10 +890,11 @@ internal sealed class XadesSignature
     /// <returns>The bytes of each value that is base64.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     private List<byte[]> Decoded(List<XmlElement> properties, string property, params string[] values)
-        => [.. properties.Where(p => p.LocalName == property)
+        => properties.Where(p => p.LocalName == property)
             .SelectMany(p => values.SelectMany(v => Descendants(p, v)))
             .Select(e => Base64(e.InnerText, Budget))
-            .OfType<byte[]>()];
+            .OfType<byte[]>()
+            .ToList();
 
     /// <summary>
     /// The token of the signature time-stamp and the bytes it stamps: the canonical <c>ds:SignatureValue</c> element.

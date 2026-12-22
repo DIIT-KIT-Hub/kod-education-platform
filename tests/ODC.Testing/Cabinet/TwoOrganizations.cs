@@ -13,6 +13,7 @@ using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -290,6 +291,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<SignInGuardStore>();
         services.AddSingleton(Options.Create(new RateLimitOptions()));
+        services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));

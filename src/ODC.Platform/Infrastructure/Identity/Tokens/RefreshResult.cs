@@ -8,11 +8,18 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <param name="SignIn">The sign-in of the family (when refreshed).</param>
 /// <param name="SecurityStamp">The security stamp the family is bound to (when refreshed).</param>
 /// <param name="Token">The refresh token the browser must keep from now on (when refreshed).</param>
-/// <param name="ExpiresAt">The expiry of that token (when refreshed).</param>
+/// <param name="ExpiresAt">The end of the sign-in without further activity (when refreshed).</param>
+/// <param name="EndsAt">The end of its absolute lifetime (when refreshed): the cookie of the token is kept that long, since
+/// activity moves <paramref name="ExpiresAt"/> without a new cookie.</param>
+/// <param name="FromElsewhere">Whether an already rotated token looks like a copy in someone else's hands: it came from
+/// another network or browser than the one it was rotated for, or is older than the last rotation. Told once per sign-in
+/// while the token is still accepted (<see cref="RefreshStatus.Refreshed"/>).</param>
 public sealed record RefreshResult(
     RefreshStatus Status,
     Guid? UserId = null,
     SignInContext? SignIn = null,
     string? SecurityStamp = null,
     string? Token = null,
-    DateTimeOffset ExpiresAt = default);
+    DateTimeOffset ExpiresAt = default,
+    DateTimeOffset EndsAt = default,
+    bool FromElsewhere = false);

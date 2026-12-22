@@ -63,6 +63,9 @@ internal static class WebApplicationExtensions
             // files, served above, are not counted, so an office behind one address loads the application freely.
             app.UseMiddleware<AddressRateLimitMiddleware>();
             app.UseRouting();
+
+            // Before authentication: a page of another site must not even renew the person's tokens through the hub.
+            app.UseMiddleware<HubOriginMiddleware>();
             app.UseAuthentication();
 
             // After authentication (the language saved in the user's profile is a claim) and before the organization's

@@ -25,8 +25,9 @@ public sealed class JwtOptions
     public string Audience { get; set; } = "urn:odc:web";
 
     /// <summary>
-    /// Gets or sets the lifetime of an access token. Requests with a valid access token need no database, so this is the
-    /// longest time a blocked account, a new password or changed permissions take to reach an already issued token.
+    /// Gets or sets the lifetime of an access token (outside Development at most 15 minutes). It is how long new permissions
+    /// of an organization's position and the photo or the language take to reach an already issued token, and the longest a
+    /// SignalR connection outlives its sign-in; a request asks whether the sign-in stands (<see cref="SignInStandings"/>).
     /// Standards give no number (RFC 6819 §3.2: "minutes or hours"; RFC 9700 §4.14 and RFC 7009 §3: short-lived); 5 minutes
     /// is the shortest lifetime Okta and Amazon Cognito allow (their defaults: 1 hour), chosen because browser tokens
     /// cannot be sender-constrained (RFC 9449 DPoP needs a header that page navigations do not send).
@@ -34,11 +35,12 @@ public sealed class JwtOptions
     public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Gets or sets how long the just-rotated refresh token is still accepted: requests a browser sent in parallel carry
-    /// the same token, and the losers of the race get the current token instead of revoking the family (the "reuse
-    /// interval" / "grace period" of Auth0 and Okta; 0 makes reuse detection strict). Within it nothing is rotated.
+    /// Gets or sets how long the just-rotated refresh token is still accepted (outside Development at most a minute):
+    /// requests a browser sent in parallel carry the same token, and the losers of the race get the current token instead of
+    /// revoking the family (the "reuse interval" / "grace period" of Auth0 and Okta; 0 makes reuse detection strict). Within
+    /// it nothing is rotated, and a request from another network or browser is reported to the owner.
     /// </summary>
-    public TimeSpan RefreshTokenReuseInterval { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan RefreshTokenReuseInterval { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// Gets or sets the lifetime of the token that remembers the passed password step until the second factor.
@@ -53,8 +55,8 @@ public sealed class JwtOptions
     /// <summary>
     /// Gets or sets the PEM file with the ES256 (ECDSA P-256) private key that signs the tokens (PKCS#8, optionally
     /// encrypted, or SEC1). When empty, a key is generated on first start and kept in <c>App_Data/keys</c> encrypted with
-    /// Data Protection; set a file when several servers must share the key. Replacing the key signs nobody out: an access
-    /// token with an unknown signature is simply replaced from the refresh token, which does not depend on this key.
+    /// Data Protection; several servers must share a file (<c>Organizations:Servers</c> above 1 without one stops the
+    /// start). Replacing the key: <see cref="VerificationKeyPaths"/>.
     /// </summary>
     public string? SigningKeyPath { get; set; }
 
@@ -62,4 +64,13 @@ public sealed class JwtOptions
     /// Gets or sets the password of an encrypted PKCS#8 signing key.
     /// </summary>
     public string? SigningKeyPassword { get; set; }
+
+    /// <summary>
+    /// Gets or sets the PEM files with further ES256 public keys whose tokens are accepted, chosen by the token's
+    /// <c>kid</c>, while the signing key is being replaced: the new key's public half goes here on every server first, then
+    /// the new key becomes <see cref="SigningKeyPath"/> and the former one's public half takes its place here, and once the
+    /// tokens signed with it are over (<see cref="TwoFactorTokenLifetime"/>, the longest one) it is removed
+    /// (<c>docs/DEPLOYMENT.md</c>). A private key is read too, but needs not be there.
+    /// </summary>
+    public IList<string> VerificationKeyPaths { get; set; } = [];
 }

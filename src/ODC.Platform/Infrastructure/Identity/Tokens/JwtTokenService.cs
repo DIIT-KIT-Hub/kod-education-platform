@@ -13,8 +13,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// two kinds can never stand in for each other (RFC 8725 §3.11–3.12):
 /// <list type="bullet">
 /// <item><c>at+jwt</c> — the access token (RFC 9068 claims: <c>iss</c>, <c>aud</c>, <c>sub</c>, <c>iat</c>, <c>exp</c>,
-/// <c>jti</c>) with the sign-in (<c>sid</c>, <c>auth_time</c>, <c>amr</c>), the user's names and effective permissions;
-/// a valid one authenticates a request on its own.</item>
+/// <c>jti</c>, <c>client_id</c>) with the sign-in (<c>sid</c>, <c>auth_time</c>, <c>amr</c>), the language, the photo's
+/// identifier and the effective permissions — never a name or an address, which anyone who reads the cookie would see (NIST
+/// SP 800-63B-4 §5.1.1).</item>
 /// <item><c>2fa+jwt</c> — the sign-in between the password and the second factor.</item>
 /// </list>
 /// Validation fixes the algorithm, type, issuer, audience, key (<c>kid</c>) and lifetime on the server (RFC 8725 §3.1–3.10).
@@ -28,7 +29,24 @@ public sealed class JwtTokenService
     private const int MaximumTokenSize = 16 * 1024;
 
     /// <summary>
-    /// Claims never copied from a principal: registered claims are set here, sign-in facts come from <see cref="SignInContext"/>.
+    /// The only client of the cabinet's API (<c>client_id</c>, RFC 9068 §2.2).
+    /// </summary>
+    private const string ClientId = "odc-web";
+
+    /// <summary>
+    /// What an access token takes from the principal of the claims factory: everything else — the names, the address, the
+    /// security stamp — stays on the server.
+    /// </summary>
+    private static readonly HashSet<string> AccessClaimTypes =
+    [
+        AppClaimTypes.Subject,
+        AppClaimTypes.Language,
+        AppClaimTypes.Photo,
+        AppClaimTypes.Permission,
+    ];
+
+    /// <summary>
+    /// Claims never copied into a second-factor token: registered claims are set here, sign-in facts come from <see cref="SignInContext"/>.
     /// </summary>
     private static readonly HashSet<string> ReservedClaimTypes =
     [
@@ -179,7 +197,7 @@ public sealed class JwtTokenService
 
         List<Claim> claims =
         [
-            .. userClaims.Where(c => !ReservedClaimTypes.Contains(c.Type) && c.Type != _securityStampClaimType).Select(static c => new Claim(c.Type, c.Value)),
+            .. userClaims.Where(static c => AccessClaimTypes.Contains(c.Type)).Select(static c => new Claim(c.Type, c.Value)),
             new(AppClaimTypes.SessionId, signIn.Id.ToString()),
             new(AppClaimTypes.AuthenticationTime, signIn.AuthenticatedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
         ];
@@ -282,7 +300,7 @@ public sealed class JwtTokenService
         LifetimeValidator = LifetimeOn(timeProvider),
         ValidIssuer = _options.Issuer,
         ValidAudience = audience,
-        IssuerSigningKey = _key.SecurityKey,
+        IssuerSigningKeys = _key.VerificationKeys,
         ValidAlgorithms = [JwtSigningKey.Algorithm],
         ValidTypes = [type],
         ValidateIssuer = true,
@@ -308,7 +326,14 @@ public sealed class JwtTokenService
     /// <param name="expires">The expiry.</param>
     /// <returns>The compact token.</returns>
     private string Create(string type, string audience, IEnumerable<Claim> claims, DateTimeOffset issuedAt, DateTimeOffset expires)
-        => _handler.CreateToken(new SecurityTokenDescriptor
+    {
+        var registered = new Dictionary<string, object> { [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N") };
+        if (type == JwtDefaults.AccessTokenType)
+        {
+            registered["client_id"] = ClientId;
+        }
+
+        return _handler.CreateToken(new SecurityTokenDescriptor
         {
             TokenType = type,
             Issuer = _options.Issuer,
@@ -317,7 +342,8 @@ public sealed class JwtTokenService
             NotBefore = issuedAt.UtcDateTime,
             Expires = expires.UtcDateTime,
             Subject = new ClaimsIdentity(claims),
-            Claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N") },
+            Claims = registered,
             SigningCredentials = _key.SigningCredentials,
         });
+    }
 }

@@ -14,6 +14,7 @@ using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -327,6 +328,7 @@ internal sealed class DocumentWorld : IDisposable
             .AddApplication();
 
         services.AddSingleton(master);
+        services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();
         services.AddSingleton(db);
         services.AddSingleton<IDomainEventSource>(master);

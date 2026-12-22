@@ -34,8 +34,9 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// </para>
 /// </remarks>
 /// <param name="db">The master database context of the request (Identity's store uses the same one).</param>
+/// <param name="standings">The sign-ins this server takes for standing: forgotten when a security stamp changes.</param>
 /// <param name="logger">The logger.</param>
-public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSaves> logger)
+public sealed partial class AccountSaves(MasterDbContext db, SignInStandings standings, ILogger<AccountSaves> logger)
 {
     /// <summary>
     /// The most times a change is run before its conflict is reported.
@@ -127,6 +128,7 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
                 if (result.Succeeded && user.SecurityStamp != _startedFrom)
                 {
                     _stamps.Add((user.Id, _startedFrom, user.SecurityStamp));
+                    standings.Changed();
                 }
 
                 return result;

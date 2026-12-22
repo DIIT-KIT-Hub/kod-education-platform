@@ -285,8 +285,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   address: `SearchChatPeople`) plus the platform-wide ones, otherwise — someone who lost their positions there — only
   the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
-  Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away ends the
-  holders' sessions.
+  Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away — by the role, a
+  position, an individual permission, the import or the end of a membership (`UserDirectory.SaveMembersAsync`) — ends the
+  holders' sessions (one's own: the other ones), and `OrganizationMiddleware` never takes them from the token alone: a
+  change asks the databases, a read the cache of a minute (JWT-01).
 - **Every request names its permission**: `[RequirePermission]` or `[NoPermission("why")]` (the person's own data,
   rules in the handler) on every request type (`ModuleArchitectureTests`); the `AuthorizationDecorator` checks it in the
   organization of the request; `AddMessaging` refuses to register a request with neither (audit OPS-10), and a handler is
@@ -784,23 +786,35 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   with the role catalog.
 - **Stateless JWT access tokens + rotating refresh tokens (RFC 9700 §4.14.2).** `JwtTokenService` issues ES256 JWTs (key:
   `JwtSigningKey`, PEM from `Authentication:Jwt:SigningKeyPath` or generated into `App_Data/keys` encrypted with Data
-  Protection): access `at+jwt` (5 min; `sub`, `sid`, `auth_time`, `amr`, all user claims incl. permissions) and `2fa+jwt`
-  (between password and code). Refresh tokens are opaque (`RefreshToken`: family id ‖ generation ‖ HMAC with the family
+  Protection): access `at+jwt` (5 min; only the claims `JwtTokenService` lists: `sub`, `sid`, `auth_time`, `amr`, language, photo and
+  permissions — never a name or an address, which the handler adds to the request's identity from the database: JWT-09)
+  and `2fa+jwt` (between password and code). Keys that are only accepted, by their `kid`, are
+  `Authentication:Jwt:VerificationKeyPaths` (a rotation: docs/DEPLOYMENT.md); `Organizations:Servers` above 1 without
+  `SigningKeyPath` stops the start. Refresh tokens are opaque (`RefreshToken`: family id ‖ generation ‖ HMAC with the family
   key) and live in `refresh_token_families` (`RefreshTokenStore`, the only server-side auth state): every use rotates to
   the next generation, any older authentic generation revokes the family (except the previous one within
-  `RefreshTokenReuseInterval` = 30 s, for parallel requests: it gets the current token, no rotation). Families end on
-  sign-out, idle 1 h / absolute 12 h (NIST SP 800-63B-4 AAL2), or a security stamp mismatch.
+  `RefreshTokenReuseInterval` = 10 s, for parallel requests: it gets the current token, no rotation; one from another
+  browser or network then, and every reuse but the last token's return to its own browser, is audited —
+  `auth.session-anomaly`, `auth.session-revoked` — and told to the owner, `AccountEmails.SignInCopied`). Families end on
+  sign-out, idle 1 h / absolute 12 h (NIST SP 800-63B-4 AAL2; outside Development the start refuses longer than 1 h / 24 h),
+  or a security stamp mismatch; an end deletes the family by its identifier, whatever generation it has, and is never
+  cancelled (JWT-02). **Idle means the person** (JWT-03): a rotation moves no end, only `PUT /api/v1/auth/session/activity`
+  does (`RecordActivityAsync`, `LastActivityAt`), which the client sends for the pointer and the keyboard
+  (`shared/session/sessionWatch.ts`); whatever a page sends by itself counts for nothing.
   `JwtAuthenticationHandler` (scheme `Jwt`, `AppSignInManager.AuthenticationScheme`) reads `__Host-odc.at`, falls back to
   `__Host-odc.rt` (rotates, re-reads the user: active + stamp, rebuilds claims) only when the response can still set
-  cookies, and answers 401 / 403 (never redirects: the client handles sign-in). `TwoFactorJwtHandler` is registered
+  cookies, and answers 401 / 403 (never redirects: the client handles sign-in). The token cookies are written as the
+  response starts (`OnStarting`), so an exception's answer, which clears the headers, still carries the rotated token
+  (JWT-05), and only while the sign-in stands. `TwoFactorJwtHandler` is registered
   under `IdentityConstants.TwoFactorUserIdScheme`. Claim types are JWT names (`AppClaimTypes`); the security stamp never
   goes into a token.
 - Revocation: sign-out deletes the family; a new security stamp (`IIdentityService.InvalidateSessionsAsync`: password
   change/reset, block, 2FA reset, "end all sessions", profile "sign out on other devices") stops every family bound to the
   old stamp, while `RefreshSignInAsync` rebinds the current browser's family. A changing request (not GET/HEAD/OPTIONS)
   also checks that its family stands (`RefreshTokenStore.FindCurrentStampAsync`: exists, not expired, bound to the account's
-  current stamp, account active), so a revoked sign-in changes nothing at once; reads keep working with the issued
-  access token until it expires (≤ 5 min), and a SignalR connection closes at that expiry.
+  current stamp, account active), so a revoked sign-in changes nothing at once; a read asks the same at most every 5 s per
+  server (`SignInStandings`: forgotten at once on the server that ended it), and an open SignalR connection closes when
+  its access token expires (≤ 5 min).
   **No session outlives an administrator's change** (review R1-Z01: a request that read the account again after a reset
   took its new stamp for its own). A new sign-in: `RefreshTokenStore.CreateAsync` begins the family only while the
   account still has the stamp the sign-in was made under, is active and has a password — checked with the row locked

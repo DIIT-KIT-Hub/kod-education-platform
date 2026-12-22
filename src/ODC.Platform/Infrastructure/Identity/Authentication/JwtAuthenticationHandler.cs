@@ -12,6 +12,7 @@ using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Infrastructure.Identity.Authentication;
@@ -22,10 +23,15 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// Browser-Based Applications"), so the REST API, file downloads and the SignalR hub all carry them without any script.
 /// Unauthenticated requests get 401 and forbidden ones 403: the client application handles sign-in itself.
 /// <list type="bullet">
-/// <item>A valid access token (5 minutes) authenticates the request by its signature alone — no database.</item>
+/// <item>A valid access token (5 minutes) authenticates the request while its sign-in stands: a changing request asks the
+/// database, a read what this server learned within a few seconds (<see cref="SignInStandings"/>). The same answer names
+/// the person, whom the token does not.</item>
 /// <item>When it has expired, the refresh token is rotated (RFC 9700 §4.14.2): the user is read again, so a blocked
 /// account or a new security stamp ends the sign-in, and the permissions are fresh. A rotated token that comes back
-/// revokes the whole sign-in.</item>
+/// revokes the whole sign-in; one that comes from another browser or network is told to the owner.</item>
+/// <item>The cookies are written as the response starts, whatever answers the request — an exception's answer too, whose
+/// handler clears the headers written before it: the browser would keep a refresh token that was rotated already and the
+/// next request would end the sign-in as a reuse. A sign-in that ended while the request ran gets no cookies.</item>
 /// <item><see cref="SignInManager{TUser}"/> signs in through this handler; signing out revokes the refresh token family.</item>
 /// </list>
 /// </summary>
@@ -65,6 +71,8 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="audit">The audit logger.</param>
 /// <param name="saves">The security stamps this request's own changes set; told which sign-in the request has.</param>
 /// <param name="throttle">Keeps rejected tokens from filling the log.</param>
+/// <param name="outbox">The e-mail queue (the owner is told of a copied refresh token).</param>
+/// <param name="emailOptions">The e-mail settings.</param>
 public sealed partial class JwtAuthenticationHandler(
     IOptionsMonitor<JwtAuthenticationOptions> options,
     ILoggerFactory logger,
@@ -76,7 +84,9 @@ public sealed partial class JwtAuthenticationHandler(
     IOptions<IdentityOptions> identityOptions,
     IAuditLogger audit,
     AccountSaves saves,
-    LogThrottle throttle) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
+    LogThrottle throttle,
+    IEmailOutbox outbox,
+    IOptions<EmailOptions> emailOptions) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
 {
     /// <summary>
     /// Marks authentication properties that come from this handler: a sign-in with them continues the same sign-in
@@ -96,9 +106,16 @@ public sealed partial class JwtAuthenticationHandler(
     private string? _authenticatedStamp;
 
     /// <summary>
+    /// The cookies the response will carry, or <see langword="null"/> while it keeps those of the browser; the last
+    /// decision of the request wins.
+    /// </summary>
+    private PendingCookies? _cookies;
+
+    /// <summary>
     /// Gets a value indicating whether the response can still carry new cookies (not after the response started, and not
     /// on a WebSocket upgrade, whose 101 response browsers may not take cookies from). A refresh token is rotated only
-    /// when the browser is certain to receive its successor.
+    /// when the answer can carry its successor; an answer the network loses is what the reuse interval is for
+    /// (<see cref="JwtOptions.RefreshTokenReuseInterval"/>).
     /// </summary>
     private bool CanIssueCookies => !Response.HasStarted && !Context.WebSockets.IsWebSocketRequest;
 
@@ -124,24 +141,27 @@ public sealed partial class JwtAuthenticationHandler(
                 var expires = new DateTimeOffset(validated.SecurityToken.ValidTo, TimeSpan.Zero);
                 var renew = expires <= TimeProvider.GetUtcNow() && !string.IsNullOrEmpty(refreshToken) && CanIssueCookies;
 
-                // A changing request also needs the sign-in itself to stand: an access token lives for minutes after a
-                // sign-out elsewhere, a new password or a block, and must not change anything meanwhile. Reads keep
-                // that window (at most the token's lifetime) to spare the database a query per request.
-                if (!renew && !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method))
+                // The sign-in itself must stand: an access token lives for minutes after a sign-out elsewhere, a new
+                // password or a block. A changing request asks the database; a read may use an answer a few seconds old,
+                // so the requests of one page cost one query.
+                if (!renew)
                 {
-                    _authenticatedStamp = Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
-                        ? await refreshTokens.FindCurrentStampAsync(signIn.Id, userId, Context.RequestAborted)
+                    var changes = !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method);
+                    var standing = Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
+                        ? await refreshTokens.FindStandingAsync(signIn.Id, userId, fresh: changes, Context.RequestAborted)
                         : null;
-                    if (_authenticatedStamp is null)
+                    if (standing is null)
                     {
                         return AuthenticateResult.NoResult();
                     }
 
-                    saves.Authenticated(userId, signIn.Id);
-                }
+                    if (changes)
+                    {
+                        _authenticatedStamp = standing.SecurityStamp;
+                        saves.Authenticated(userId, signIn.Id);
+                    }
 
-                if (!renew)
-                {
+                    Name(validated.ClaimsIdentity, standing.FullName, standing.ShortName, standing.Email);
                     return Success(validated.ClaimsIdentity, signIn, expires);
                 }
             }
@@ -207,11 +227,11 @@ public sealed partial class JwtAuthenticationHandler(
                 Context.RequestAborted) ?? throw new SignInRefusedException();
             if (currentSignIn is not null)
             {
-                await refreshTokens.RevokeAsync(currentSignIn.Id, Context.RequestAborted);
+                await refreshTokens.RevokeAsync(currentSignIn.Id);
             }
         }
 
-        AppendCookies(family, tokens.IssueAccessToken(user.Claims, family.SignIn!, family.ExpiresAt, TimeProvider.GetUtcNow()));
+        SetCookies(family, tokens.IssueAccessToken(user.Claims, family.SignIn!, family.ExpiresAt, TimeProvider.GetUtcNow()));
     }
 
     /// <inheritdoc />
@@ -220,11 +240,11 @@ public sealed partial class JwtAuthenticationHandler(
         var current = await HandleAuthenticateOnceSafeAsync();
         if (current.Succeeded && JwtTokenService.ReadSignIn(current.Principal.Identity as ClaimsIdentity) is { } signIn)
         {
-            await refreshTokens.RevokeAsync(signIn.Id, Context.RequestAborted);
+            await refreshTokens.RevokeAsync(signIn.Id);
         }
         else if (Request.Cookies[JwtDefaults.RefreshTokenCookie] is { Length: > 0 } refreshToken)
         {
-            await refreshTokens.RevokeAsync(refreshToken, Context.RequestAborted);
+            await refreshTokens.RevokeAsync(refreshToken);
         }
 
         DeleteCookies();
@@ -263,6 +283,25 @@ public sealed partial class JwtAuthenticationHandler(
     };
 
     /// <summary>
+    /// Tells the request who its person is: the token names nobody (<see cref="SignInStanding"/>). The claims are the
+    /// token issuer's like all others of the identity.
+    /// </summary>
+    /// <param name="identity">The identity of the access token.</param>
+    /// <param name="fullName">The full name.</param>
+    /// <param name="shortName">The name with initials.</param>
+    /// <param name="email">The e-mail address.</param>
+    private static void Name(ClaimsIdentity identity, string fullName, string shortName, string? email)
+    {
+        var issuer = identity.FindFirst(AppClaimTypes.Subject)?.Issuer ?? ClaimsIdentity.DefaultIssuer;
+        identity.AddClaim(new Claim(AppClaimTypes.FullName, fullName, ClaimValueTypes.String, issuer, issuer));
+        identity.AddClaim(new Claim(AppClaimTypes.ShortName, shortName, ClaimValueTypes.String, issuer, issuer));
+        if (!string.IsNullOrEmpty(email))
+        {
+            identity.AddClaim(new Claim(AppClaimTypes.Email, email, ClaimValueTypes.String, issuer, issuer));
+        }
+    }
+
+    /// <summary>
     /// Logs access tokens rejected for another reason than expiry (a forged or foreign token, a replaced key): the kind of the
     /// newest failure without its stack, once a minute (anybody can send such a token: audit RATE-06).
     /// </summary>
@@ -281,16 +320,28 @@ public sealed partial class JwtAuthenticationHandler(
     private static partial void LogNotContinued(ILogger logger, Guid userId);
 
     /// <summary>
+    /// Logs that the cookies of a response were written without knowing whether the sign-in still stands.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Whether the sign-in still stands could not be checked before its cookies were written")]
+    private static partial void LogStandingUnknown(ILogger logger, Exception exception);
+
+    /// <summary>
     /// Rotates the refresh token and issues a new access token.
     /// </summary>
     /// <param name="refreshToken">The refresh token from the cookie.</param>
     /// <returns>The authentication result.</returns>
     private async Task<AuthenticateResult> RefreshAsync(string refreshToken)
     {
-        var refreshed = await refreshTokens.RefreshAsync(refreshToken, Context.Connection.RemoteIpAddress?.ToString(), Context.RequestAborted);
+        var refreshed = await refreshTokens.RefreshAsync(refreshToken, Context.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString(), Context.RequestAborted);
         if (refreshed.Status == RefreshStatus.Reused)
         {
-            await audit.WriteAsync(AuditActions.SessionRevoked, refreshed.UserId, null, "Повторно використано старий refresh-токен: вхід завершено", Context.RequestAborted);
+            await ReportAsync(refreshed, AuditActions.SessionRevoked, "Повторно використано старий refresh-токен: вхід завершено");
+        }
+        else if (refreshed.FromElsewhere)
+        {
+            await ReportAsync(refreshed, AuditActions.SessionAnomaly, "Щойно замінений refresh-токен надійшов з іншого браузера або мережі; вхід не завершено");
         }
 
         if (refreshed.Status != RefreshStatus.Refreshed)
@@ -312,7 +363,7 @@ public sealed partial class JwtAuthenticationHandler(
 
         if (user is null || !user.IsActive || stamp is null)
         {
-            await refreshTokens.RevokeAsync(refreshed.SignIn!.Id, Context.RequestAborted);
+            await refreshTokens.RevokeAsync(refreshed.SignIn!.Id);
             DeleteCookies();
             return AuthenticateResult.Fail("The sign-in is no longer valid.");
         }
@@ -321,8 +372,28 @@ public sealed partial class JwtAuthenticationHandler(
         saves.Authenticated(user.Id, refreshed.SignIn!.Id);
         var principal = await claimsFactory.CreateAsync(user);
         var issued = tokens.IssueAccessToken(principal.Claims, refreshed.SignIn, refreshed.ExpiresAt, TimeProvider.GetUtcNow());
-        AppendCookies(refreshed, issued);
+        SetCookies(refreshed, issued);
+        Name(issued.Identity, user.FullName, user.ShortName, user.Email);
         return Success(issued.Identity, refreshed.SignIn, issued.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Audits a rotated refresh token that came back and, when it looks copied (<see cref="RefreshResult.FromElsewhere"/>),
+    /// tells the owner by e-mail, in one save. It runs to its end even when whoever presented the token hangs up.
+    /// </summary>
+    /// <param name="refreshed">The result of the refresh.</param>
+    /// <param name="action">The audit action.</param>
+    /// <param name="details">The audit details.</param>
+    /// <returns>A task that completes when both are saved.</returns>
+    private async Task ReportAsync(RefreshResult refreshed, string action, string details)
+    {
+        var user = await userManager.FindByIdAsync(refreshed.UserId!.Value.ToString());
+        if (refreshed.FromElsewhere && user is { IsActive: true, Email: not null })
+        {
+            outbox.Enqueue(AccountEmails.SignInCopied(user, refreshed.Status == RefreshStatus.Reused, emailOptions.Value.SiteUrl));
+        }
+
+        await audit.WriteAsync(action, refreshed.UserId, user?.FullName, details, CancellationToken.None);
     }
 
     /// <summary>
@@ -340,19 +411,16 @@ public sealed partial class JwtAuthenticationHandler(
     }
 
     /// <summary>
-    /// Writes the token cookies. A persistent sign-in keeps them until the tokens expire; otherwise they are browser
-    /// session cookies, so closing the browser signs out.
+    /// Gives the response the token cookies. A persistent sign-in keeps them until the access token expires and the
+    /// sign-in's absolute lifetime ends; otherwise they are browser session cookies, so closing the browser signs out.
     /// </summary>
-    /// <param name="family">The refresh token family (its current token, when it changed, and its expiry).</param>
+    /// <param name="family">The refresh token family (its current token, when it changed, and its end).</param>
     /// <param name="access">The access token.</param>
-    private void AppendCookies(RefreshResult family, IssuedAccessToken access)
+    private void SetCookies(RefreshResult family, IssuedAccessToken access)
     {
-        var persistent = family.SignIn!.IsPersistent;
-        Response.Cookies.Append(JwtDefaults.AccessTokenCookie, access.Token, CookieOptions(persistent ? access.ExpiresAt : null));
-        if (family.Token is { } refreshToken)
-        {
-            Response.Cookies.Append(JwtDefaults.RefreshTokenCookie, refreshToken, CookieOptions(persistent ? family.ExpiresAt : null));
-        }
+        // A continuation changes no refresh token: one this very request rotated before still has to reach the browser.
+        var rotated = family.Token is null && _cookies?.Family is { } earlier && earlier.SignIn!.Id == family.SignIn!.Id ? earlier.Token : family.Token;
+        Decide(new PendingCookies(family with { Token = rotated }, access));
     }
 
     /// <summary>
@@ -365,7 +433,63 @@ public sealed partial class JwtAuthenticationHandler(
             return;
         }
 
-        Response.Cookies.Delete(JwtDefaults.AccessTokenCookie, CookieOptions(null));
-        Response.Cookies.Delete(JwtDefaults.RefreshTokenCookie, CookieOptions(null));
+        Decide(new PendingCookies(null, null));
     }
+
+    /// <summary>
+    /// Remembers what the cookies of the response will be; the first decision registers their writing.
+    /// </summary>
+    /// <param name="cookies">The decision.</param>
+    private void Decide(PendingCookies cookies)
+    {
+        if (_cookies is null)
+        {
+            Response.OnStarting(WriteCookiesAsync);
+        }
+
+        _cookies = cookies;
+    }
+
+    /// <summary>
+    /// Writes the decided cookies as the response starts. Tokens of a sign-in that ended while the request ran (its own
+    /// change ended it, or somebody else's) are not written: the browser keeps cookies that are good for nothing.
+    /// </summary>
+    /// <returns>A task that completes when they are written.</returns>
+    private async Task WriteCookiesAsync()
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (_cookies is not { Family: { } family, Access: { } access })
+        {
+            Response.Cookies.Delete(JwtDefaults.AccessTokenCookie, CookieOptions(null));
+            Response.Cookies.Delete(JwtDefaults.RefreshTokenCookie, CookieOptions(null));
+            return;
+        }
+
+        try
+        {
+            if (await refreshTokens.FindStandingAsync(family.SignIn!.Id, family.UserId!.Value, fresh: true, CancellationToken.None) is null)
+            {
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is System.Data.Common.DbException or InvalidOperationException or TimeoutException)
+        {
+            // The tokens of an ended sign-in open nothing, while a rotated one that is lost ends a sign-in that stands.
+            LogStandingUnknown(Logger, exception);
+        }
+
+        var persistent = family.SignIn!.IsPersistent;
+        Response.Cookies.Append(JwtDefaults.AccessTokenCookie, access.Token, CookieOptions(persistent ? access.ExpiresAt : null));
+        if (family.Token is { } refreshToken)
+        {
+            Response.Cookies.Append(JwtDefaults.RefreshTokenCookie, refreshToken, CookieOptions(persistent ? family.EndsAt : null));
+        }
+    }
+
+    /// <summary>
+    /// What the cookies of the response will be.
+    /// </summary>
+    /// <param name="Family">The sign-in whose tokens they carry, or <see langword="null"/> to remove them.</param>
+    /// <param name="Access">Its access token.</param>
+    private sealed record PendingCookies(RefreshResult? Family, IssuedAccessToken? Access);
 }

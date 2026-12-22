@@ -225,5 +225,11 @@
   "Інструкції": "Guides",
   "Законодавство": "Legislation",
   "Оголошення": "Announcements",
-  "Невідома категорія новин «{0}».": "Unknown news category “{0}”."
+  "Невідома категорія новин «{0}».": "Unknown news category “{0}”.",
+  "Час від останньої дії": "Time since the last activity",
+  "Підозріле використання Вашого входу в КОД": "Suspicious use of your ODC sign-in",
+  "Вхід використано з двох місць": "A sign-in was used from two places",
+  "Дані одного з Ваших входів у кабінет надійшли повторно з іншого браузера або мережі. Можливо, їх скопійовано, тому кабінет завершив цей вхід. Увійдіть знову.": "The data of one of your sign-ins to the cabinet was sent again from another browser or network. It may have been copied, so the cabinet ended that sign-in. Sign in again.",
+  "Дані одного з Ваших входів у кабінет майже одночасно надійшли з різних браузерів або мереж. Так буває, коли Ви переходите з однієї мережі в іншу, але можливо, що дані входу скопійовано.": "The data of one of your sign-ins to the cabinet came from different browsers or networks at almost the same time. This happens when you move from one network to another, but the sign-in data may also have been copied.",
+  "Якщо це були не Ви, завершіть усі інші входи в розділі безпеки профілю, змініть пароль і повідомте адміністратора.": "If it was not you, end all other sign-ins in the security section of your profile, change your password and tell the administrator."
 }

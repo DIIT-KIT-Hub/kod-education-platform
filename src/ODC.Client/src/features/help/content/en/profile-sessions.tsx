@@ -22,8 +22,8 @@ export function Content() {
                 <li>The message “Sign-ins on other devices have ended” appears.</li>
             </Steps>
             <p>
-                You stay signed in in this browser. Other devices lose access <strong>within a few minutes</strong> (at most 5 minutes).
-                After that, a new sign-in is needed on those devices.
+                You stay signed in in this browser. Other devices lose access <strong>within seconds</strong>. After that, a new sign-in is
+                needed on those devices.
             </p>
             <p>
                 If you suspect someone else knows your password, change it (see “

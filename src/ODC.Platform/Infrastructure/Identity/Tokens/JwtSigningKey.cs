@@ -8,7 +8,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <summary>
 /// The ES256 (ECDSA P-256, RFC 7518 §3.4) private key that signs access tokens. It comes from the PEM file in
 /// <see cref="JwtOptions.SigningKeyPath"/> or, without one, is generated once and stored encrypted with Data Protection
-/// (whose keys are themselves encrypted at rest). The key identifier (<c>kid</c>) is its RFC 7638 JWK thumbprint.
+/// (whose keys are themselves encrypted at rest). The key identifier (<c>kid</c>) is its RFC 7638 JWK thumbprint. While
+/// the key is being replaced, the tokens of further keys are accepted too (<see cref="JwtOptions.VerificationKeyPaths"/>,
+/// RFC 7517 §4.5).
 /// </summary>
 public sealed partial class JwtSigningKey : IDisposable
 {
@@ -38,6 +40,11 @@ public sealed partial class JwtSigningKey : IDisposable
     private readonly ECDsa _ecdsa;
 
     /// <summary>
+    /// The further keys that only verify.
+    /// </summary>
+    private readonly List<ECDsa> _verifying = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="JwtSigningKey"/> class.
     /// </summary>
     /// <param name="options">The token options.</param>
@@ -55,16 +62,30 @@ public sealed partial class JwtSigningKey : IDisposable
             ? LoadOrGenerate(Path.GetFullPath(GeneratedKeyFile, environment.ContentRootPath), dataProtection.CreateProtector(ProtectorPurpose), logger)
             : LoadPem(Path.GetFullPath(settings.SigningKeyPath, environment.ContentRootPath), settings.SigningKeyPassword);
 
-        var key = new ECDsaSecurityKey(_ecdsa);
-        key.KeyId = Base64UrlEncoder.Encode(key.ComputeJwkThumbprint());
+        var key = WithId(_ecdsa);
         SecurityKey = key;
         SigningCredentials = new SigningCredentials(key, Algorithm);
+
+        var accepted = new List<SecurityKey> { key };
+        foreach (var path in settings.VerificationKeyPaths.Where(static path => !string.IsNullOrWhiteSpace(path)))
+        {
+            var verifying = LoadPublicPem(Path.GetFullPath(path, environment.ContentRootPath));
+            _verifying.Add(verifying);
+            accepted.Add(WithId(verifying));
+        }
+
+        VerificationKeys = accepted;
     }
 
     /// <summary>
-    /// Gets the key (with its <c>kid</c>) that verifies access tokens.
+    /// Gets the signing key (with its <c>kid</c>).
     /// </summary>
     public SecurityKey SecurityKey { get; }
+
+    /// <summary>
+    /// Gets the keys whose tokens are accepted, each under its own <c>kid</c>: the signing key first.
+    /// </summary>
+    public IReadOnlyList<SecurityKey> VerificationKeys { get; }
 
     /// <summary>
     /// Gets the credentials that sign access tokens.
@@ -72,7 +93,45 @@ public sealed partial class JwtSigningKey : IDisposable
     public SigningCredentials SigningCredentials { get; }
 
     /// <inheritdoc />
-    public void Dispose() => _ecdsa.Dispose();
+    public void Dispose()
+    {
+        _ecdsa.Dispose();
+        foreach (var key in _verifying)
+        {
+            key.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Names a key by its thumbprint.
+    /// </summary>
+    /// <param name="ecdsa">The key.</param>
+    /// <returns>The key with its <c>kid</c>.</returns>
+    private static ECDsaSecurityKey WithId(ECDsa ecdsa)
+    {
+        var key = new ECDsaSecurityKey(ecdsa);
+        key.KeyId = Base64UrlEncoder.Encode(key.ComputeJwkThumbprint());
+        return key;
+    }
+
+    /// <summary>
+    /// Loads the public half of a P-256 key from a PEM file.
+    /// </summary>
+    /// <param name="path">The file path.</param>
+    /// <returns>The key.</returns>
+    private static ECDsa LoadPublicPem(string path)
+    {
+        using var loaded = ECDsa.Create();
+        loaded.ImportFromPem(File.ReadAllText(path));
+        var parameters = loaded.ExportParameters(includePrivateParameters: false);
+        if (!IsP256(parameters.Curve))
+        {
+            throw new InvalidOperationException($"The JWT verification key in '{path}' must be an ECDSA P-256 public key (ES256).");
+        }
+
+        // Only the public half is kept, whatever the file holds.
+        return ECDsa.Create(parameters);
+    }
 
     /// <summary>
     /// Loads a P-256 private key from a PEM file.
@@ -133,14 +192,34 @@ public sealed partial class JwtSigningKey : IDisposable
 
         var generated = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, Convert.ToBase64String(protector.Protect(generated.ExportPkcs8PrivateKey())));
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
-
+        Write(path, Convert.ToBase64String(protector.Protect(generated.ExportPkcs8PrivateKey())));
         LogKeyGenerated(logger, path);
         return generated;
+    }
+
+    /// <summary>
+    /// Writes the key file whole: a file beside it, only the service's account may read from its first byte, takes its
+    /// place.
+    /// </summary>
+    /// <param name="path">The file path.</param>
+    /// <param name="content">The content.</param>
+    private static void Write(string path, string content)
+    {
+        var temporary = path + ".tmp";
+        File.Delete(temporary);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using (var stream = new FileStream(temporary, options))
+        {
+            stream.Write(System.Text.Encoding.ASCII.GetBytes(content));
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(temporary, path, overwrite: true);
     }
 
     /// <summary>
@@ -151,15 +230,20 @@ public sealed partial class JwtSigningKey : IDisposable
     private static void EnsureP256PrivateKey(ECDsa ecdsa, string source)
     {
         var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
-        var oid = parameters.Curve.Oid;
-        var isP256 = parameters.Curve.IsNamed
-            && (oid.Value == P256Oid || oid.FriendlyName is "nistP256" or "ECDSA_P256" or "secp256r1");
         CryptographicOperations.ZeroMemory(parameters.D);
-        if (!isP256)
+        if (!IsP256(parameters.Curve))
         {
             throw new InvalidOperationException($"The JWT signing key in '{source}' must be an ECDSA P-256 private key (ES256).");
         }
     }
+
+    /// <summary>
+    /// Whether a curve is NIST P-256.
+    /// </summary>
+    /// <param name="curve">The curve.</param>
+    /// <returns>The result.</returns>
+    private static bool IsP256(ECCurve curve)
+        => curve.IsNamed && (curve.Oid.Value == P256Oid || curve.Oid.FriendlyName is "nistP256" or "ECDSA_P256" or "secp256r1");
 
     /// <summary>
     /// Logs the generation of a signing key.

@@ -110,6 +110,11 @@ there is none, `GET login/pending` (password already set → the authenticator s
   left out; the server binds the names regardless of case), never `body: {} as never`; `unwrap()` turns a failed
   call into `ApiError(status, code, detail, path)` (`detail` is already translated, empty without a problem body);
   `describeError(error, fallback)` for messages. The JWTs stay in HttpOnly cookies — scripts never see them.
+- **The time of the sign-in** (`shared/session/sessionWatch.ts`, shown by `app/layout/SessionWatch` inside
+  `SignedInOutlet`): the server's idle hour counts only what this watch reports — the pointer and the keyboard, at most
+  every two minutes, the last use always; polling, refetches and the live connection prolong nothing. It warns two minutes
+  before an idle sign-in ends (any movement prolongs it) and five before the 12 hours run out, and asks the server right
+  after the end, whose 401 leads to the sign-in page. The tabs share the end over a `BroadcastChannel`.
 - **Failed loads are toasts, never blocks on the page.** The query cache (`createQueryCache` in
   `shared/api/loadErrors.ts`, used by the app and by `createTestQueryClient`) shows every query that still fails after
   its retries as an error toast: the server's message, else "could not reach the server" (network) or "could not load

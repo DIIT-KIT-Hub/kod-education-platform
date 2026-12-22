@@ -238,7 +238,7 @@ function OtherDevices() {
             title={t`Інші пристрої`}
             subtitle={t`Не вийшли з кабінету на чужому комп'ютері або загубили телефон? Вийдіть усюди, крім цього браузера.`}
         >
-            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Інші пристрої втратять доступ протягом кількох хвилин.`}</p>
+            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Інші пристрої втратять доступ за кілька секунд.`}</p>
             <div>
                 <Button variant="secondary" icon={LogOut} busy={busy} onClick={() => void signOutEverywhere()}>
                     {t`Вийти на інших пристроях`}

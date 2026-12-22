@@ -39,9 +39,8 @@ public sealed class LiveHub(IServiceProvider services, LiveConnections connectio
     /// <returns>A task that completes when the connection is set up.</returns>
     public override Task OnConnectedAsync()
     {
-        var request = Context.GetHttpContext()?.Request;
-        var origin = request?.Headers.Origin.ToString();
-        var foreign = request is null || (!string.IsNullOrEmpty(origin) && !string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase));
+        // Refused before the hub already (HubOriginMiddleware); a hub mapped without it stays closed to other sites.
+        var foreign = Context.GetHttpContext() is not { } context || HubOriginMiddleware.IsForeign(context.Request);
         if (foreign || (Context.User?.UserId is { } person && !connections.TryAdd(person, Context.ConnectionId)))
         {
             Context.Abort();

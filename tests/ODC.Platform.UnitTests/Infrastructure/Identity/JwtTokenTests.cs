@@ -104,6 +104,76 @@ public sealed class JwtTokenTests : IDisposable
     }
 
     [Fact]
+    public void Access_token_holds_only_the_listed_claims_and_nothing_that_names_the_person()
+    {
+        // JWT-09: anyone who reads the cookie (a copied profile of the browser, a log of a proxy) saw the name and the e-mail.
+        // A claim added to the token on purpose is added here.
+        var issued = _tokens.IssueAccessToken(
+            [.. Claims(), new(AppClaimTypes.Email, "user@example.com"), new(AppClaimTypes.ShortName, "Шевченко Т. Г."), new(AppClaimTypes.Language, "uk"), new(AppClaimTypes.Photo, Guid.Empty.ToString()), new("odc:something-new", "value")],
+            SignIn(_clock.GetUtcNow()) with { IsPersistent = true },
+            _clock.GetUtcNow().AddHours(1),
+            _clock.GetUtcNow());
+
+        var token = new JsonWebToken(issued.Token);
+        Assert.Equal(
+            new[]
+            {
+                "aud", "client_id", "exp", "iat", "iss", "jti", "nbf",
+                AppClaimTypes.Subject, AppClaimTypes.Language, AppClaimTypes.Photo, AppClaimTypes.Permission,
+                AppClaimTypes.SessionId, AppClaimTypes.AuthenticationTime, AppClaimTypes.AuthenticationMethod, AppClaimTypes.Persistent,
+            }.Order(StringComparer.Ordinal),
+            token.Claims.Select(static c => c.Type).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal("odc-web", token.GetClaim("client_id").Value);
+        var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(issued.Token.Split('.')[1]));
+        Assert.DoesNotContain("user@example.com", payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_key_is_replaced_without_refusing_the_tokens_of_the_other_one()
+    {
+        // JWT-07: the servers get the new key one after another; whichever signed, the others accept it by its kid.
+        using var former = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var next = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (formerKey, formerPublic) = Write("former", former);
+        var (nextKey, nextPublic) = Write("next", next);
+
+        using var before = NewKey(_root, formerKey, verificationPaths: [nextPublic]);
+        using var after = NewKey(_root, nextKey, verificationPaths: [" ", formerPublic]);
+        using var done = NewKey(_root, nextKey);
+        var (old, current, last) = (NewService(before, _clock), NewService(after, _clock), NewService(done, _clock));
+        var ofFormer = old.IssueAccessToken(Claims(), SignIn(_clock.GetUtcNow()), _clock.GetUtcNow().AddHours(1), _clock.GetUtcNow()).Token;
+        var ofNext = current.IssueAccessToken(Claims(), SignIn(_clock.GetUtcNow()), _clock.GetUtcNow().AddHours(1), _clock.GetUtcNow()).Token;
+
+        Assert.Equal([after.SecurityKey.KeyId, before.SecurityKey.KeyId], after.VerificationKeys.Select(static k => k.KeyId));
+        foreach (var service in new[] { old, current })
+        {
+            Assert.True((await service.ValidateAccessTokenAsync(ofFormer)).IsValid);
+            Assert.True((await service.ValidateAccessTokenAsync(ofNext)).IsValid);
+        }
+
+        Assert.False((await last.ValidateAccessTokenAsync(ofFormer)).IsValid);
+        Assert.False((await _tokens.ValidateAccessTokenAsync(ofFormer)).IsValid);
+
+        (string Private, string Public) Write(string name, ECDsa key)
+        {
+            var paths = (Path.Combine(_root, name + ".pem"), Path.Combine(_root, name + ".pub.pem"));
+            File.WriteAllText(paths.Item1, key.ExportPkcs8PrivateKeyPem());
+            File.WriteAllText(paths.Item2, key.ExportSubjectPublicKeyInfoPem());
+            return paths;
+        }
+    }
+
+    [Fact]
+    public void A_verification_key_must_be_p256_too()
+    {
+        var path = Path.Combine(_root, "p384.pub.pem");
+        using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        File.WriteAllText(path, p384.ExportSubjectPublicKeyInfoPem());
+
+        Assert.Throws<InvalidOperationException>(() => NewKey(_root, verificationPaths: [path]).Dispose());
+    }
+
+    [Fact]
     public async Task Token_kinds_cannot_stand_in_for_each_other()
     {
         var access = Issue(_clock.GetUtcNow()).Token;
@@ -183,6 +253,11 @@ public sealed class JwtTokenTests : IDisposable
         var file = Path.Combine(_root, "App_Data", "keys", "jwt-signing-key.bin");
         Assert.True(File.Exists(file));
         Assert.DoesNotContain("PRIVATE KEY", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Equal([file], Directory.GetFiles(Path.GetDirectoryName(file)!));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        }
 
         // The same Data Protection keys read the same signing key: tokens survive a restart.
         using var again = NewKey(_root);
@@ -216,10 +291,11 @@ public sealed class JwtTokenTests : IDisposable
     /// <param name="root">The content root.</param>
     /// <param name="pemPath">A PEM file, or <see langword="null"/> to generate a key.</param>
     /// <param name="password">The password of an encrypted PEM file.</param>
+    /// <param name="verificationPaths">The PEM files of further keys whose tokens are accepted.</param>
     /// <returns>The key.</returns>
-    private static JwtSigningKey NewKey(string root, string? pemPath = null, string? password = null)
+    private static JwtSigningKey NewKey(string root, string? pemPath = null, string? password = null, params string[] verificationPaths)
         => new(
-            Options.Create(new JwtOptions { SigningKeyPath = pemPath, SigningKeyPassword = password }),
+            Options.Create(new JwtOptions { SigningKeyPath = pemPath, SigningKeyPassword = password, VerificationKeyPaths = [.. verificationPaths] }),
             new TestEnvironment(root),
             DataProtection,
             NullLogger<JwtSigningKey>.Instance);

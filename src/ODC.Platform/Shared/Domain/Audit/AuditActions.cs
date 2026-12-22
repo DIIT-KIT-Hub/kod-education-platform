@@ -64,6 +64,9 @@ public static class AuditActions
     /// <summary>Session revoked.</summary>
     public const string SessionRevoked = "auth.session-revoked";
 
+    /// <summary>A just-rotated refresh token accepted from another browser or network than the one it was rotated for.</summary>
+    public const string SessionAnomaly = "auth.session-anomaly";
+
     /// <summary>User created.</summary>
     public const string UserCreated = "users.created";
 

@@ -162,10 +162,12 @@ internal sealed record OcspAnswer(SignedEncoding Encoding, IReadOnlyList<OcspAns
             if (oid == NonceOid)
             {
                 // The nonce is an octet string within the extension's; older responders repeat the bare bytes.
-                return AsnDecoder.TryReadEncodedValue(value, AsnEncodingRules.BER, out var tag, out var offset, out var length, out var consumed)
-                    && tag == Asn1Tag.PrimitiveOctetString && consumed == value.Length
-                    ? value.AsSpan(offset, length).ToArray()
-                    : value;
+                if (AsnDecoder.TryReadEncodedValue(value, AsnEncodingRules.BER, out var tag, out var offset, out var length, out var consumed) && tag == Asn1Tag.PrimitiveOctetString && consumed == value.Length)
+                {
+                    return value.AsSpan(offset, length).ToArray();
+                }
+
+                return value;
             }
         }
 

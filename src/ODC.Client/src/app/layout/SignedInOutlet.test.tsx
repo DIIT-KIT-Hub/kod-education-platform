@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createTestQueryClient } from "@/test/render";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { authContextQuery, SignedInUserContext, useCurrentUser } from "@/shared/session/session";
+import { mockApi } from "@/test/server";
 import { SignedInOutlet } from "./SignedInOutlet";
 
 /**
@@ -17,6 +18,7 @@ function Page() {
 
 describe("SignedInOutlet", () => {
     it("unmounts the signed-in pages when the sign-in ends instead of letting them throw", async () => {
+        mockApi("get", "/api/v1/auth/session", { secondsLeft: 3600, canExtend: true });
         const queryClient = createTestQueryClient();
         queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(makeUser({ fullName: "Олена Коваль" })));
         const router = createMemoryRouter([{ Component: SignedInOutlet, children: [{ path: "/", Component: Page }] }]);

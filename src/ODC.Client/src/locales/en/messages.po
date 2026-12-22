@@ -828,6 +828,10 @@ msgstr "You"
 msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 msgstr "You administer every organization, so you enter your own taxpayer ID yourself."
 
+#: src/app/layout/SessionWatch.tsx
+msgid "Ви давно нічого не робили в кабінеті, тому о {clock} вхід завершиться. Незбережені зміни буде втрачено."
+msgstr "You have not done anything in the cabinet for a while, so your sign-in ends at {clock}. Unsaved changes will be lost."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ви не підписали заяву про РНОКПП, тому документ не підписано."
 msgstr "You did not sign the taxpayer ID statement, so the document was not signed."
@@ -843,6 +847,10 @@ msgstr "You choose a key"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ви підтвердили цей номер підписом свого ключа."
 msgstr "You confirmed this number by signing with your key."
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Ви ще тут?"
+msgstr "Are you still here?"
 
 #: src/features/chats/lib/display.ts
 msgid "Ви: {content}"
@@ -3042,6 +3050,10 @@ msgstr "Image"
 msgid "Зображення не може бути більшим за 15 МБ."
 msgstr "The image cannot be larger than 15 MB."
 
+#: src/app/layout/SessionWatch.tsx
+msgid "Зрозуміло"
+msgstr "Got it"
+
 #: src/shared/signing/KeyPanel.tsx
 msgid "Зчитати ключ"
 msgstr "Read key"
@@ -3177,8 +3189,8 @@ msgid "Інші пристрої"
 msgstr "Other devices"
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Інші пристрої втратять доступ протягом кількох хвилин."
-msgstr "Other devices lose access within a few minutes."
+msgid "Інші пристрої втратять доступ за кілька секунд."
+msgstr "Other devices will lose access within seconds."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5338,6 +5350,10 @@ msgstr "Key storage"
 msgid "Нумерований список"
 msgstr "Numbered list"
 
+#: src/app/layout/SessionWatch.tsx
+msgid "О {clock} мине найдовший час після входу, і потрібно буде увійти знову. Збережіть свою роботу."
+msgstr "At {clock} the longest time after a sign-in runs out and you will have to sign in again. Save your work."
+
 #: src/shared/ui/PhotoPicker.tsx
 msgid "Оберіть або перетягніть фото"
 msgstr "Choose or drop a photo"
@@ -6302,6 +6318,11 @@ msgstr "Underline"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Underline (Ctrl+U)"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підозріле використання входу"
+msgstr "Suspicious use of a sign-in"
 
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -7488,6 +7509,10 @@ msgstr "Continue"
 #: src/features/news/components/Discussion.tsx
 msgid "Продовжити гілку ({replyCount}) →"
 msgstr "Continue this thread ({replyCount}) →"
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Продовжити роботу"
+msgstr "Continue working"
 
 #: src/shared/i18n/display.ts
 msgid "Пропозиція"
@@ -9365,6 +9390,10 @@ msgstr "Annulled at"
 msgctxt "audit-field"
 msgid "Час виходу"
 msgstr "Left at"
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Час входу спливає"
+msgstr "Your sign-in is about to end"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

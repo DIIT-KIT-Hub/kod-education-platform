@@ -259,10 +259,11 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="addresses">The addresses.</param>
     /// <returns>The first few of them.</returns>
     private static List<Uri> Addresses(IEnumerable<string> addresses)
-        => [.. addresses.Select(static a => Uri.TryCreate(a, UriKind.Absolute, out var uri) ? uri : null)
+        => addresses.Select(static a => Uri.TryCreate(a, UriKind.Absolute, out var uri) ? uri : null)
             .OfType<Uri>()
             .Where(static u => (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) && u.UserInfo.Length == 0)
-            .Take(3)];
+            .Take(3)
+            .ToList();
 
     /// <summary>
     /// The certificate that may answer for an issuer and signed this answer: the issuer itself; a responder the issuer

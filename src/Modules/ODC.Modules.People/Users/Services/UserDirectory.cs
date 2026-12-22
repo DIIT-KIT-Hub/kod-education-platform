@@ -45,6 +45,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <param name="emailOptions">The e-mail settings (site address for the links).</param>
 /// <param name="domainEvents">The domain events of the request (a person who left the organization).</param>
 /// <param name="timeProvider">The clock (when a person left the organization).</param>
+/// <param name="identity">Ends the sign-ins of whoever lost a platform-wide permission.</param>
 internal sealed class UserDirectory(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -61,7 +62,8 @@ internal sealed class UserDirectory(
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
     DomainEvents domainEvents,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IIdentityService identity)
 {
     /// <summary>
     /// The error shown when a position is placed outside the organizations the current user manages.
@@ -768,13 +770,15 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Saves the changed positions and individual permissions (the organization's database) and records who works in the
     /// organization now (the memberships of the master database). A person whose last position there is gone left the
-    /// organization: what they took part in as a member lets them go (<see cref="LeftOrganization"/>).
+    /// organization: what they took part in as a member lets them go (<see cref="LeftOrganization"/>). The sign-ins of a
+    /// person who lost a platform-wide permission end, like those of the holders of a role that lost one.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     public async Task SaveMembersAsync(CancellationToken cancellationToken)
     {
         var people = organization.ChangeTracker.Entries<Member>().Select(static e => e.Entity.Id).Distinct().ToList();
+        var before = await permissions.GetEffectivePermissionsAsync(people, cancellationToken);
         await organization.SaveChangesAsync(cancellationToken);
         var placed = await organization.StaffPositions.Where(p => people.Contains(p.UserId)).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken);
         var here = context.Require().Id;
@@ -800,6 +804,7 @@ internal sealed class UserDirectory(
         }
 
         await memberships.SyncAsync(here, [.. people.Select(id => (id, placed.Contains(id)))], cancellationToken);
+        await EndSignInsWithLostPowersAsync(before, placed);
     }
 
     /// <summary>
@@ -915,4 +920,48 @@ internal sealed class UserDirectory(
             string.IsNullOrWhiteSpace(current) ? null : current.Trim(),
             string.IsNullOrWhiteSpace(requested) ? null : requested.Trim(),
             StringComparison.Ordinal);
+
+    /// <summary>
+    /// Ends the sign-ins of the people whose saved positions or individual permissions no longer give them a platform-wide
+    /// permission they had: an access token issued before still names it. Whoever holds it in another organization keeps
+    /// their sign-ins; one of those that does not answer counts as not giving it. The acting person keeps the sign-in they
+    /// act in — its requests are held to the database (<see cref="OrganizationMiddleware"/>) — and loses the others. Runs to
+    /// its end even if the request was cancelled: the positions are saved.
+    /// </summary>
+    /// <param name="before">What the people held here before the save.</param>
+    /// <param name="placed">Those with a position here now; the others are no members any more and hold nothing here.</param>
+    /// <returns>A task.</returns>
+    private async Task EndSignInsWithLostPowersAsync(IReadOnlyDictionary<Guid, IReadOnlySet<string>> before, List<Guid> placed)
+    {
+        var powerful = before.Where(static b => b.Value.Overlaps(OrganizationPermissions.PlatformWide)).Select(static b => b.Key).ToList();
+        if (powerful.Count == 0)
+        {
+            return;
+        }
+
+        var now = await permissions.GetEffectivePermissionsAsync(powerful, CancellationToken.None);
+        foreach (var id in powerful)
+        {
+            var held = placed.Contains(id) && now.TryGetValue(id, out var here) ? here : new HashSet<string>();
+            var lost = before[id].Where(p => OrganizationPermissions.PlatformWide.Contains(p) && !held.Contains(p)).ToList();
+            if (lost.Count == 0 || lost.TrueForAll((await accountPermissions.GetUnionAsync(id, CancellationToken.None)).Contains))
+            {
+                continue;
+            }
+
+            if (await db.Users.FirstOrDefaultAsync(u => u.Id == id, CancellationToken.None) is not { } user)
+            {
+                continue;
+            }
+
+            if (id == currentUser.Id)
+            {
+                await identity.EndOtherSessionsAsync(user);
+            }
+            else
+            {
+                await identity.InvalidateSessionsAsync(user);
+            }
+        }
+    }
 }

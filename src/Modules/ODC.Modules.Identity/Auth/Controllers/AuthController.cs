@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Identity.Auth.Commands.ChangePassword;
 using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
+using ODC.Modules.Identity.Auth.Commands.ReportActivity;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
@@ -16,6 +17,7 @@ using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Queries.GetPendingSignIn;
+using ODC.Modules.Identity.Auth.Queries.GetSession;
 using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Modules.Identity.Profile.Queries.GetColors;
 using ODC.Platform.Endpoints;
@@ -203,6 +205,34 @@ internal sealed class AuthController : ApiControllerBase
         => (await handler.HandleAsync(new EnrollAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToOk();
 
     /// <summary>
+    /// Tells how long the sign-in of this browser still lasts. Asking does not prolong it, and neither does any other
+    /// request: only what the person does (<see cref="ReportActivityAsync"/>).
+    /// </summary>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time left.</returns>
+    [HttpGet("session")]
+    public async Task<Results<Ok<SessionDto>, ProblemHttpResult>> GetSessionAsync(
+        IRequestHandler<GetSessionQuery, Result<SessionDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new GetSessionQuery(SignInId()), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Reports that the person used the pointer or the keyboard: the sign-in goes on for the idle timeout from then, never
+    /// past its longest time.
+    /// </summary>
+    /// <param name="activity">When it was.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time left.</returns>
+    [HttpPut("session/activity")]
+    public async Task<Results<Ok<SessionDto>, ProblemHttpResult>> ReportActivityAsync(
+        ActivityRequestDto activity,
+        IRequestHandler<ReportActivityCommand, Result<SessionDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new ReportActivityCommand(SignInId(), activity.SecondsAgo), cancellationToken)).ToOk();
+
+    /// <summary>
     /// Signs out: revokes the refresh token family, removes the token cookies and has the browser forget what it cached
     /// of the cabinet (photos and files are cached; audit WEB-08). Only the cache: the cookies left keep the language and
     /// the known device, the storage the theme — nothing of the session.
@@ -311,4 +341,10 @@ internal sealed class AuthController : ApiControllerBase
     /// <returns>The summary.</returns>
     private static OrganizationSummaryDto Summary(ODC.Platform.Shared.Domain.Tenancy.Organization organization, OrganizationAccess access)
         => new(organization.Id, organization.Code, organization.Name, organization.ShortName, access);
+
+    /// <summary>
+    /// The sign-in of the request.
+    /// </summary>
+    /// <returns>Its identifier (the refresh token family).</returns>
+    private Guid SignInId() => Guid.TryParse(User.FindFirstValue(AppClaimTypes.SessionId), out var id) ? id : Guid.Empty;
 }

@@ -113,6 +113,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddSingleton<TimeProvider>(_clock);
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<AccountLockout>();
+        services.AddSingleton<SignInStandings>();
         services.AddScoped<AccountSaves>();
         services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddSingleton<SignInGuardStore>();

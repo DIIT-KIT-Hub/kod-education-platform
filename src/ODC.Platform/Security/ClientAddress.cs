@@ -102,4 +102,23 @@ public static class ClientAddress
     /// <param name="address">The address, or <see langword="null"/>.</param>
     /// <returns>The address.</returns>
     private static IPAddress? Plain(IPAddress? address) => address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
+
+    /// <summary>
+    /// Whether two addresses certainly belong to different networks: both are known, of the same IP version and have
+    /// different keys. A client of a network with both versions uses either, so an IPv4 and an IPv6 address tell nothing.
+    /// </summary>
+    /// <param name="first">An address.</param>
+    /// <param name="second">Another address.</param>
+    /// <returns>The result.</returns>
+    public static bool AreDifferentNetworks(string? first, string? second)
+    {
+        if (!IPAddress.TryParse(first, out var one) || !IPAddress.TryParse(second, out var other))
+        {
+            return false;
+        }
+
+        one = one.IsIPv4MappedToIPv6 ? one.MapToIPv4() : one;
+        other = other.IsIPv4MappedToIPv6 ? other.MapToIPv4() : other;
+        return one.AddressFamily == other.AddressFamily && Key(one) != Key(other);
+    }
 }

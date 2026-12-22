@@ -788,13 +788,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     {
         try
         {
-            return Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
+            if (Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
                 && decoded.VerifySignatureForHash(decoded.TokenInfo.GetMessageHash().Span, decoded.TokenInfo.HashAlgorithmId, out var authority)
                 && authority is not null
                 && TimeStampTokens.IsTimeStamping(authority)
-                && TimeStampTokens.IsStrong(decoded, authority)
-                ? new TimeStamp(decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates)
-                : null;
+                && TimeStampTokens.IsStrong(decoded, authority))
+            {
+                return new TimeStamp(decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates);
+            }
+
+            return null;
         }
         catch (CryptographicException)
         {
