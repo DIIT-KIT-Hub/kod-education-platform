@@ -129,7 +129,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   password, photo or language change call `reloadAuthContext(queryClient)`**. Before signing in and after signing out
   (the menu, the photo step, a 401 that ended the sign-in in `main.tsx`, handled once for a burst of them) call
   `forgetSignedOut(queryClient)`: every query but the auth context and the remembered last page go, so the next person
-  in the tab never sees the previous one's data (chat threads never go stale on their own). The `returnUrl` of a guard
+  in the tab never sees the previous one's data (chat threads never go stale on their own). A sign-out goes through
+  `signOut` (`features/auth/lib/signOut.ts`): a server that does not answer keeps nothing of the person in the tab, and
+  `SignOutPage` (`/account/sign-out`, in the first chunk; only with the history state of a sign-out asked for here) says so
+  and repeats it — on `online`, every 15 s and on demand (audit WEB-08). The `returnUrl` of a guard
   is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/router/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).

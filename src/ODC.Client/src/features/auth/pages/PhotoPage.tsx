@@ -2,13 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Camera, LogOut } from "lucide-react";
 import { useNavigate } from "react-router";
-import { disconnectLive } from "@/shared/realtime/live";
-import { forgetSignedOut, reloadAuthContext, useCurrentUser } from "@/shared/session/session";
+import { useCurrentUser } from "@/shared/session/session";
 import { Button, ButtonLink } from "@/shared/ui/Button";
-import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { PhotoForm } from "@/features/auth/components/PhotoForm";
 import { useReturnUrl } from "@/features/auth/lib/flow";
+import { signOut } from "@/features/auth/lib/signOut";
 
 /**
  * The profile photo: required before the cabinet can be used, and replaceable later.
@@ -20,17 +19,6 @@ export function PhotoPage() {
     const queryClient = useQueryClient();
     const returnUrl = useReturnUrl();
     const required = useCurrentUser().photoId === null;
-
-    /**
-     * Signs out (a user without a photo cannot go anywhere else).
-     */
-    async function signOut(): Promise<void> {
-        await authApi.logout();
-        await disconnectLive();
-        forgetSignedOut(queryClient);
-        await reloadAuthContext(queryClient);
-        await navigate("/account/login", { replace: true });
-    }
 
     return (
         <>
@@ -50,8 +38,9 @@ export function PhotoPage() {
                 }}
             />
 
+            {/* A user without a photo cannot go anywhere else. */}
             {required ? (
-                <Button variant="ghost" icon={LogOut} block onClick={() => void signOut()}>
+                <Button variant="ghost" icon={LogOut} block onClick={() => void signOut(queryClient, navigate)}>
                     {t`Вийти`}
                 </Button>
             ) : (

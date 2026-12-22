@@ -41,6 +41,9 @@ public sealed class SessionTests(OdcApplication app)
         using var signOut = await client.PostAsync("/api/v1/auth/logout", null);
         await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
 
+        // The browser forgets what it cached of the cabinet, never the cookies: those of the known device and the language stay.
+        Assert.Equal("\"cache\"", Assert.Single(signOut.Headers.GetValues("Clear-Site-Data")));
+
         using var right = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, right.StatusCode);
 
