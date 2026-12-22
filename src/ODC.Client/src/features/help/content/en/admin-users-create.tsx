@@ -56,6 +56,11 @@ export function Content() {
                 unit and a role for each position.”, “You can assign positions only in units of the organizations you manage.”, “Assign at
                 least one position in a unit of your organization…”
             </p>
+            <p>
+                If you see “This address cannot be used…”, check that it is typed correctly. If it is, ask the platform administrator: they
+                assign the position to a person who already has an account outside your organization. The number of such refusals a day is
+                limited.
+            </p>
         </>
     );
 }

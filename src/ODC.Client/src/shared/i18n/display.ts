@@ -229,6 +229,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "users.updated": msg({ message: "Користувача змінено", context: "audit" }),
     "users.status-changed": msg({ message: "Статус користувача змінено", context: "audit" }),
     "users.imported": msg({ message: "Користувачів імпортовано", context: "audit" }),
+    "users.addresses-refused": msg({ message: "Адреси чужих облікових записів відхилено", context: "audit" }),
+    "users.administrator-granted": msg({ message: "Оператор призначив адміністратора платформи", context: "audit" }),
     "users.exported": msg({ message: "Користувачів експортовано", context: "audit" }),
     "users.photo-changed": msg({ message: "Фото профілю змінено", context: "audit" }),
     "roles.changed": msg({ message: "Роль змінено", context: "audit" }),

@@ -40,7 +40,8 @@ export function Content() {
                 </li>
                 <li>
                     <Ui>This is an organization</Ui> — units of this type can be at the top level and limit the “Organization documents”
-                    permission. The checkbox can't be cleared while there are top-level organizations of this type.
+                    permission. The checkbox can be neither cleared nor set while any unit of any organization, a suspended one too, has
+                    this type: it decides whose administrators manage the unit.
                 </li>
                 <li>
                     <Ui>Icon</Ui> — the icon that marks the type in the tree, tables and cards.

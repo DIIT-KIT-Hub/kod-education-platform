@@ -101,6 +101,10 @@ export function Content() {
                     data stays.
                 </li>
                 <li>
+                    The last active organization cannot be suspended, nor can one without which nobody could administer the platform: first
+                    make a person with a position in another active organization an administrator of all organizations.
+                </li>
+                <li>
                     To bring the organization back, click <Ui>Resume</Ui> on its page.
                 </li>
             </Steps>

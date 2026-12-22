@@ -86,6 +86,11 @@ export function Content() {
                 organization…” — to revoke access, block the account instead.
             </p>
             <p>
+                At least one person with an activated account that is not blocked must always administer the platform. So the cabinet does
+                not let anyone take permissions away, block an account, reset a password or suspend an organization if no administrator of
+                all organizations would be left: “After this change nobody could administer the platform…”
+            </p>
+            <p>
                 Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
                 organization; the logs of other organizations and of the platform are read only by the administrator of all organizations.
             </p>

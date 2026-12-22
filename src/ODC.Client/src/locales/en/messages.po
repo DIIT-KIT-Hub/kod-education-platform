@@ -409,6 +409,11 @@ msgstr "Post address"
 msgid "Адреса посилання"
 msgstr "Link address"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Адреси чужих облікових записів відхилено"
+msgstr "Addresses of accounts elsewhere refused"
+
 #. placeholder {0}: profile.email
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Адресу {0} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення не надходять зовсім."
@@ -5574,6 +5579,11 @@ msgstr "Reload it or try again later."
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Оновлено"
 msgstr "Updated"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Оператор призначив адміністратора платформи"
+msgstr "The operator appointed a platform administrator"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
