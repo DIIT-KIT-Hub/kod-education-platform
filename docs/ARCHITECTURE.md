@@ -45,7 +45,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, профіль, фото, коди відновлення | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
 | **Documents** | документи й маршрути підпису, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довірених, головна сторінка | org | `IDocumentFacts`, подія `documents.signing-progressed` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
-| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційна `ItemDeleted` (річ видалено) |
+| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
 
 ```mermaid
 flowchart TB
@@ -56,9 +56,9 @@ flowchart TB
     Communication["Communication<br/>чати, новини, звернення"]
     Notifications["Notifications<br/>сповіщення"]
 
-    Communication -->|ItemSeen, ItemDeleted| Notifications
+    Communication -->|ItemSeen, ItemDeleted, ContentDeleted, ItemWithheld| Notifications
     Documents -->|ListNews| Communication
-    Documents -->|ItemSeen, ItemDeleted| Notifications
+    Documents -->|ItemSeen, ItemDeleted, ContentDeleted, ItemWithheld| Notifications
     Notifications -->|ICommunicationFacts, INewsFacts, ITicketFacts| Communication
     Notifications -->|IDocumentFacts| Documents
     Documents -.->|IOrganizationContent| Organizations

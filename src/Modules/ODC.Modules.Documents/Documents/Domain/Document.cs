@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Contracts.Events;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Auditing;
@@ -41,6 +42,11 @@ public sealed class Document : AuditableEntity
     /// The signatures that no longer count, kept with their files.
     /// </summary>
     private readonly List<AnnulledSignature> _annulled = [];
+
+    /// <summary>
+    /// The refusals that no longer stand on the route.
+    /// </summary>
+    private readonly List<DocumentRefusal> _refusals = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Document"/> class.
@@ -189,6 +195,11 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<AnnulledSignature> AnnulledSignatures => _annulled;
 
     /// <summary>
+    /// Gets the refusals to sign that no longer stand on the route (the signer taken off it, the document sent again).
+    /// </summary>
+    public IReadOnlyCollection<DocumentRefusal> Refusals => _refusals;
+
+    /// <summary>
     /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it. A draft
     /// whose signatures were annulled keeps them as evidence, so it is archived instead (review M7).
     /// </summary>
@@ -303,6 +314,14 @@ public sealed class Document : AuditableEntity
         var unchanged = mode == SigningMode && _signers.OrderBy(static s => s.Order).Select(static s => s.UserId).SequenceEqual(distinct);
         if (!unchanged)
         {
+            // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
+            var withheld = _signers.Select(static s => s.UserId).Except(distinct).Where(id => id != AuthorId).ToList();
+            if (withheld.Count > 0)
+            {
+                Raise(new ItemWithheld(Id, withheld));
+            }
+
+            KeepRefusals();
             var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
             _signers.Clear();
             _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1, admitted.GetValueOrDefault(userId, moment))));
@@ -404,6 +423,7 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Додайте щонайменше одного підписанта."));
         }
 
+        KeepRefusals();
         foreach (var signer in _signers)
         {
             var signature = _signatures.Where(s => s.UserId == signer.UserId).MaxBy(static s => s.SignedAt);
@@ -740,6 +760,12 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Зараз документ підписує підписант. Зачекайте, поки він завершить."));
         }
     }
+
+    /// <summary>
+    /// Keeps the refusals of the route that is about to change or to begin again.
+    /// </summary>
+    private void KeepRefusals()
+        => _refusals.AddRange(_signers.Where(static s => s.Status == SignerStatus.Rejected).Select(static s => new DocumentRefusal(s)));
 
     /// <summary>
     /// Throws when the document is not in the expected state.

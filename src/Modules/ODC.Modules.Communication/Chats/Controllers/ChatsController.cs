@@ -239,6 +239,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message as the members see it.</returns>
     [HttpPost("{id:guid}/messages")]
+    [EnableRateLimiting(RateLimitPolicies.ChatMessages)]
     [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<Ok<ChatMessageDto>, ProblemHttpResult>> PostChatMessageAsync(
         Guid id,
@@ -307,6 +308,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The new messages.</returns>
     [HttpPost("{id:guid}/forward")]
+    [EnableRateLimiting(RateLimitPolicies.ChatMessages)]
     public async Task<Results<Ok<IReadOnlyList<ChatMessageDto>>, ProblemHttpResult>> ForwardChatMessagesAsync(
         Guid id,
         ForwardChatMessagesRequestDto forward,
@@ -369,7 +371,8 @@ internal sealed class ChatsController : ApiControllerBase
         => OpenAsync(new DownloadChatAttachmentQuery(id, attachmentId, true), handler, cancellationToken);
 
     /// <summary>
-    /// Opens the file and sets the cache policy of photos: an attachment never changes under its identifier.
+    /// Opens the file. The browser keeps a photo but asks for it every time by its entity tag (an attachment never changes
+    /// under its identifier), so whoever left the chat no longer sees it (audit OBJ-08).
     /// </summary>
     /// <param name="query">The file.</param>
     /// <param name="handler">The handler.</param>
@@ -381,11 +384,6 @@ internal sealed class ChatsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(query, cancellationToken);
-        if (result.IsSuccess && result.Value.ContentType == MediaTypeNames.Image.Avif)
-        {
-            Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
-        }
-
-        return result.ToFile();
+        return result.ToRevalidatedPhoto(Response, query.AttachmentId, query.Thumbnail);
     }
 }

@@ -1,15 +1,19 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Security;
 
 namespace ODC.IntegrationTests.Platform;
 
 /// <summary>
 /// The rate limits answer 429 where guessing or harvesting would start: the account forms per client address (every
-/// attempt names another account, so only that limit can stop them) and the people pickers per person; a limit of one
-/// client or person leaves the others alone.
+/// attempt names another account, so only that limit can stop them), the people pickers per person, and what one person
+/// writes to many (comments, requests: audit RATE-05); a limit of one client or person leaves the others alone.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -67,5 +71,52 @@ public sealed class RateLimitTests(OdcApplication app)
         using var colleague = await app.Accounts.SignInAsync(Demo.Director);
         using var allowed = await colleague.GetAsync("/api/v1/chats/people?term=a");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task One_person_writes_a_limited_number_of_comments_a_minute()
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        using var writer = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
+        var article = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Обговорення без повені", "Анонс", "<p>Текст</p>", "feature", false, true, false));
+
+        await LimitedAsync(Limits.NewsComments, () => writer.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Ще один")));
+
+        using var allowed = await admin.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Інша людина"));
+        Assert.True(allowed.IsSuccessStatusCode);
+        using var reading = await writer.GetAsync($"/api/v1/news/{article.Id}/discussion");
+        Assert.Equal(HttpStatusCode.OK, reading.StatusCode);
+    }
+
+    [Fact]
+    public async Task One_person_submits_a_limited_number_of_requests_an_hour()
+    {
+        using var author = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
+
+        await LimitedAsync(Limits.Tickets, () => author.SendFormAsync(HttpMethod.Post, "/api/v1/tickets", [
+            ("Category", nameof(TicketCategory.Question)),
+            ("Priority", nameof(TicketPriority.Low)),
+            ("Subject", "Питання"),
+            ("Description", "Опис"),
+        ]));
+    }
+
+    /// <summary>
+    /// Repeats a request until its limit: every one within it succeeds, the next answers 429.
+    /// </summary>
+    /// <param name="limit">The limit.</param>
+    /// <param name="send">Sends the request.</param>
+    /// <returns>A task.</returns>
+    private static async Task LimitedAsync(int limit, Func<Task<HttpResponseMessage>> send)
+    {
+        for (var attempt = 0; attempt < limit; attempt++)
+        {
+            using var response = await send();
+            Assert.True(response.IsSuccessStatusCode, $"attempt {attempt + 1}: {(int)response.StatusCode}");
+        }
+
+        using var refused = await send();
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(refused));
     }
 }

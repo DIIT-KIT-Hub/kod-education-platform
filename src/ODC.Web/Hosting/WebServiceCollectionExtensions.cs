@@ -74,7 +74,8 @@ internal static class WebServiceCollectionExtensions
             services.AddSingleton<ReadinessReport>();
             services.AddHealthChecks()
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag])
-                .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag]);
+                .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag])
+                .AddCheck<StorageHealthCheck>("storage", tags: [DatabaseHealthCheck.ReadyTag]);
 
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>

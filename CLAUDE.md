@@ -573,7 +573,16 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
   the master database, degraded while an active organization is unavailable, the outbox holds dead messages or an
   e-mail died within the last day — `EmailAdministration.CountRecentlyDeadAsync`, `AlertWindow`; reviews R4-W02,
-  R4-Y05) answer anonymously with the status word.
+  R4-Y05; `StorageHealthCheck`: degraded while the disk has less than the attachments' reserve) answer anonymously with
+  the status word.
+- **Room for files** (audit RATE-01, `Infrastructure/Files`): `StorageQuota` reserves the bytes of a chat, request or
+  document file under an advisory lock (`storage_reservations` of the database that keeps the rows; an hour at most)
+  before they are stored, within `Storage:Quotas:*` per person and per organization (409 `storage_quota`; a holder of
+  `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
+  answers 503 `storage_low`, while documents and signatures still use the reserve.
+- **Limits of what one person writes** (audit RATE-05): the rate limit policies of messages, comments, reactions and
+  requests are the Communication module's (`CommunicationModule`, `RateLimits:*`); `SubmissionLimits` counts how often one
+  document is sent for signing.
 - **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
   refused, `CheckToolAsync` — and get the connection's TLS mode, root and client certificate:
   `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
@@ -1119,7 +1128,7 @@ when it was never activated, else the notice of the reset with its button; its w
   a partitioned concurrency limiter —, so a burst waits behind itself and what overflows it is refused at once) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
   `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
-  article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
+  article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news — asked again on every showing, `no-cache`). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
   removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name).
@@ -1148,8 +1157,9 @@ when it was never activated, else the notice of the reset with its button; its w
   `RecordNewsViewHandler` counts each reader once with one `INSERT … ON CONFLICT DO NOTHING` (no audit entry).
 - **Discussion** (Reddit-like): a comment answers the article or any comment; `NewsComment` keeps `ParentId`, `RootId`
   (the top-level comment of its thread) and `Depth` (max 50), so `GET /api/v1/news/{id}/discussion?page&pageSize&sort`
-  loads one page of threads with their whole branches in two queries and builds the tree in memory (`ReplyTo` names the
-  author answered, `ReplyCount` counts the branch). A deleted comment stays a placeholder while replies remain and goes
+  loads one page of threads with their first replies (`DiscussionReader.MaxReplies`, 500 a page, shared among its
+  threads; the rest by `GET …/comments/{threadId}/replies?after=`, `MoreAfter`: audit RATE-05) and builds the tree in
+  memory (`ReplyTo` names the author answered, `ReplyCount` counts the branch). A deleted comment stays a placeholder while replies remain and goes
   away with the last one; nobody can answer it. The client draws branches with fold lines, shows 5 replies then "more",
   opens branches deeper than 6 on their own, pages threads (`?comments=`) and sorts them (Oldest — the default: the
   order they were written —, Newest, Best; equal weight in Best keeps the writing order). It is plain REST with no live
@@ -1185,7 +1195,14 @@ when it was never activated, else the notice of the reset with its button; its w
   and offers "send again" with the same id. Bodies are sanitized by `IRichTextSanitizer.SanitizeMessage` (text
   formatting and links only) and `ToText` gives previews. Attachments (`FileRules.ChatFileTypes` allow-list, 10 × 25 MB,
   50 MB per message) go to `IFileStorage` (`chats/…`); photos become AVIF (`MediaPurpose.Chat`) with a thumbnail; all
-  are served by `GET /api/v1/chats/{id}/attachments/{attachmentId}` to members only, as downloads. The client keeps
+  are served by `GET /api/v1/chats/{id}/attachments/{attachmentId}` to members only, as downloads
+  (a photo, there and in a request, `private, no-cache` with an entity tag, the access checked before every 304:
+  `ToRevalidatedPhoto`, audit OBJ-08). A forwarded file is the same stored object (`ChatAttachment.Share`), deleted with
+  its last reference (`ChatService.DeleteUnusedFilesAsync`): a forward locks the rows it takes files from
+  (`LockAttachmentsAsync`), so no reference is added to a file being deleted, and one whose files exceed
+  `FileRules.MaxChatMessageSize` together is refused first (audit RATE-01). `ChatAudience` alone decides who receives a
+  chat, live and as notifications: its active members who hold `chats.use` in that organization and its admitted
+  guests; the membership stays, so a permission given back returns the chats (audit OBJ-02). The client keeps
   each open conversation in the query cache (`threadQuery`, merged by `mergeMessages`), and `ChatSync` (mounted in the
   shell for users with `chats.use`) applies live events everywhere, including the unread badge of the menu.
 - **Requests** (`Ticket`, `ODC.Modules.Communication/Tickets` slices + `TicketService`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
@@ -1195,12 +1212,14 @@ when it was never activated, else the notice of the reset with its button; its w
   automatic changes (first handler answer → In progress + assignee; author answer on Waiting/Resolved → In progress) and
   returns the history entries to add. `Number` is an identity column. Plain-text bodies; files go through
   `AttachmentStore` (shared with chats: `FileRules.ChatFileTypes`, photos → AVIF + thumbnail) into `IFileStorage`
-  (`tickets/…`), served only to the author and handlers. Client allow-list: `shared/lib/attachments.ts`.
+  (`tickets/…`), served only to the author and handlers. The card carries the newest `TicketService.HistoryPageSize` (100)
+  entries with the description; `GET /api/v1/tickets/{id}/messages?before=` answers the earlier ones. Client allow-list: `shared/lib/attachments.ts`.
 - **E-mail** (`IEmailOutbox`, scoped: `Enqueue` adds the message to the master's unit of work, saved with the change
   that caused it; `SendAsync` saves it at once, before the request answers → the master table `email_outbox`
   (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
   `EmailQueue` after a save — inside a transaction its caller opened, only after the commit (`EmailWakeInterceptor`) — and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
-  `FOR UPDATE SKIP LOCKED` (chosen in a `MATERIALIZED` query: under `IN (SELECT … LIMIT … SKIP LOCKED)` a plan may read the
+  `FOR UPDATE SKIP LOCKED` — by `EmailPriority` (`Security` codes and notices, then `Invitation`, then `Notice`), with
+  `SmtpEmailSender.OldestInBatch` places of a batch for the longest waiting, so nothing starves (audit RATE-10) — (chosen in a `MATERIALIZED` query: under `IN (SELECT … LIMIT … SKIP LOCKED)` a plan may read the
   subquery again and claim the whole queue, review R4-A03), a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
   due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by the command it answered
@@ -1283,7 +1302,7 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`); `OnceSince` tells a signer once per submission. Titles are
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -1697,7 +1716,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
   ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
-  deleted only when nothing refers to it (`Document.Uses`). Only a document nobody ever signed is deleted
+  deleted only when nothing refers to it (`Document.Uses`). A refusal outlives the route it stopped the same way
+  (`DocumentRefusal`, kept when the author changes the route or submits again: audit OBJ-10; «Попередні відмови»). Only a document nobody ever signed is deleted
   (`Document.CanBeDeleted`): a draft with annulled signatures is archived instead (`CanBeArchived`), so their files stay.
   An archived document is only on the list's «Архів» tab (`DocumentScope.Archive`; no other scope shows it) and
   remembers the status it had (`Document.ArchivedFrom`), which `RestoreDocument` gives back to whoever may archive it.

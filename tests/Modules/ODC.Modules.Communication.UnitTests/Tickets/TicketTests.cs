@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Commands.AssignTicket;
 using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
@@ -9,10 +11,14 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
 using ODC.Modules.Communication.Tickets.Queries.GetTicket;
+using ODC.Modules.Communication.Tickets.Queries.GetTicketHistory;
 using ODC.Modules.Communication.Tickets.Queries.ListTickets;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Shared.Files;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.UnitTests.Tickets;
@@ -265,6 +271,85 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_long_request_opens_with_its_newest_messages_and_the_description_and_goes_back_in_parts()
+    {
+        // Audit RATE-05: a request returned its whole history, which its author could make endless.
+        var id = await SubmitAsync();
+        var start = DateTimeOffset.UtcNow;
+        var written = Enumerable.Range(1, (TicketService.HistoryPageSize * 2) + 5)
+            .Select(i => new TicketMessage(id, _world.EmployeeA.Id, $"Повідомлення {i}", [], start.AddSeconds(i)))
+            .ToList();
+        _world.Master.TicketMessages.AddRange(written);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var author = _world.As(_world.EmployeeA);
+
+        var ticket = (await author.SendAsync(new GetTicketQuery(id))).Ok();
+
+        Assert.True(ticket.HasEarlier);
+        Assert.Equal("Після натискання нічого не відбувається.", ticket.Description?.Body);
+        Assert.Equal(TicketService.HistoryPageSize, ticket.Messages.Count);
+        Assert.Equal(written[^1].Id, ticket.Messages[^1].Id);
+
+        var read = ticket.Messages.Select(static m => m.Id).ToList();
+        for (var more = true; more;)
+        {
+            var part = (await author.SendAsync(new GetTicketHistoryQuery(id, read[0]))).Ok();
+            Assert.InRange(part.Messages.Count, 1, TicketService.HistoryPageSize);
+            read.InsertRange(0, part.Messages.Select(static m => m.Id));
+            more = part.HasEarlier;
+        }
+
+        Assert.Equal(written.Select(static m => m.Id), read.Skip(1));
+        Assert.Equal(ticket.Description?.Id, read[0]);
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new GetTicketHistoryQuery(id, read[^1]))).Failure());
+    }
+
+    [Fact]
+    public async Task A_short_request_comes_whole()
+    {
+        var id = await SubmitAsync();
+
+        var ticket = (await _world.As(_world.EmployeeA).SendAsync(new GetTicketQuery(id))).Ok();
+
+        Assert.False(ticket.HasEarlier);
+        Assert.Null(ticket.Description);
+        Assert.Single(ticket.Messages);
+    }
+
+    [Fact]
+    public async Task A_request_takes_no_files_beyond_the_share_of_its_author_or_onto_a_full_disk()
+    {
+        // Audit RATE-01: requests had no quota at all.
+        var author = _world.As(_world.EmployeeA, static services => services.AddSingleton(Options.Create(new StorageQuotaOptions { RequestsPersonMegabytes = 1 })));
+        var id = (await author.SendAsync(Request(Large()))).Ok();
+
+        var refused = await author.SendAsync(new CommentOnTicketCommand(id, "Ще один", [Large()]));
+        Assert.Equal((ErrorType.Conflict, StorageQuota.ErrorCode), (refused.Failure(), refused.Error?.Code));
+        Assert.Equal(StorageQuota.ErrorCode, (await author.SendAsync(Request(Large()))).Error?.Code);
+        Assert.Single(_world.Files.Stored);
+        Assert.True((await author.SendAsync(new CommentOnTicketCommand(id, "Без файлу", []))).IsSuccess);
+
+        _world.Space.IsLow = true;
+        Assert.Equal("storage_low", (await _world.As(_world.EmployeeB).SendAsync(Request(File("log.txt")))).Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_person_who_handles_requests_no_more_hears_nothing_of_the_ones_they_took()
+    {
+        // Audit OBJ-05: the assignee stayed a recipient after losing the right, with the text of every answer.
+        var id = await SubmitAsync();
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicketCommand(id, "Беру в роботу", []))).IsSuccess);
+        _world.HelpDesk.SetPermissions([Permissions.Documents.View]);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _world.NotificationEvents.Received.Clear();
+
+        Assert.True((await _world.As(_world.EmployeeA).SendAsync(new CommentOnTicketCommand(id, "Особисті дані", []))).IsSuccess);
+
+        // Those who handle requests now hear instead, so the answer is not lost.
+        Assert.Equal([_world.Admin.Id], _world.NotificationEvents.Received.Select(static r => r.UserId));
+    }
+
+    [Fact]
     public async Task Only_the_author_and_the_handlers_answer_a_request()
     {
         var id = await SubmitAsync();
@@ -323,6 +408,17 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     /// <param name="name">The file name.</param>
     /// <returns>The upload.</returns>
     private static FileUpload File(string name) => new(new MemoryStream([1, 2, 3]), name, "application/octet-stream", 3);
+
+    /// <summary>
+    /// Builds an uploaded text file of 700 KB.
+    /// </summary>
+    /// <returns>The upload.</returns>
+    private static FileUpload Large()
+    {
+        var content = new byte[700_000];
+        Array.Fill(content, (byte)'a');
+        return new FileUpload(new MemoryStream(content), "log.txt", "text/plain", content.Length);
+    }
 
     /// <summary>
     /// Submits a request of EmployeeA.

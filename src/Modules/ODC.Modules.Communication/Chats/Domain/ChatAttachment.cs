@@ -5,7 +5,9 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.Communication.Chats.Domain;
 
 /// <summary>
-/// A file or a photo of a chat message, kept in the private storage and served only to the members of the chat.
+/// A file or a photo of a chat message, kept in the private storage and served only to the members of the chat. A
+/// forwarded message names the stored file of the original (<see cref="Share"/>), which goes with the last attachment that
+/// names it.
 /// </summary>
 [AuditBrief]
 public sealed class ChatAttachment : Entity
@@ -108,6 +110,12 @@ public sealed class ChatAttachment : Entity
     /// Gets the height of a photo in pixels.
     /// </summary>
     public int? Height { get; private set; }
+
+    /// <summary>
+    /// Builds the attachment of a forwarded message: another row over the same stored file.
+    /// </summary>
+    /// <returns>The attachment.</returns>
+    public ChatAttachment Share() => new(Kind, FileName, ContentType, Size, StorageKey, ThumbnailKey, Width, Height);
 
     /// <summary>
     /// Binds the attachment to its message.

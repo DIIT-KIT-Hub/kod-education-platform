@@ -45,6 +45,12 @@ const allowedExtensions = new Set([
 ]);
 
 /**
+ * The types that keep what the camera wrote into them, the place included: the server encodes the other photos again
+ * without it, but has no decoder for HEIC and does not touch videos.
+ */
+const locationExtensions = new Set(["heic", "mp4", "mov"]);
+
+/**
  * The most files of one message.
  */
 export const maxFiles = 10;
@@ -65,11 +71,28 @@ export const maxTotalSize = 50 * 1024 * 1024;
 export const fileAccept = [...allowedExtensions].map((extension) => `.${extension}`).join(",");
 
 /**
+ * The extension of a file name.
+ * @param file The file.
+ * @returns The extension in lower case, empty without one.
+ */
+function extensionOf(file: File): string {
+    return file.name.includes(".") ? (file.name.split(".").pop()?.toLowerCase() ?? "") : "";
+}
+
+/**
  * Checks whether a file type is allowed.
  * @param file The file.
  * @returns The answer.
  */
 export function isAllowedFile(file: File): boolean {
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    return file.name.includes(".") && allowedExtensions.has(extension);
+    return allowedExtensions.has(extensionOf(file));
+}
+
+/**
+ * Tells whether a file reaches its readers with the place it was taken at, if the camera wrote one.
+ * @param file The file.
+ * @returns The answer.
+ */
+export function mayTellLocation(file: File): boolean {
+    return locationExtensions.has(extensionOf(file));
 }

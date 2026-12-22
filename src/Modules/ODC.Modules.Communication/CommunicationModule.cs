@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
@@ -13,6 +15,7 @@ using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Media;
 
 namespace ODC.Modules.Communication;
@@ -50,10 +53,12 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<NewsService>();
         services.AddScoped<INewsImageAccess, NewsImageAccess>();
         services.AddScoped<DiscussionAccess>();
+        services.AddScoped<DiscussionReader>();
         services.AddScoped<IPlatformFileReferences, TicketFileReferences>();
         services.AddScoped<IParticipationEvidence, ChatParticipation>();
         services.AddScoped<IModuleSeed, NewsSeed>();
         services.AddScoped<ChatService>();
+        services.AddScoped<ChatAudience>();
         services.AddSingleton<IChatEvents, LiveChatEvents>();
         services.AddScoped<TicketService>();
         services.AddScoped<CommunicationFacts>();
@@ -61,5 +66,23 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<CommunicationFacts>());
         services.AddScoped<ITicketFacts, TicketFactsReader>();
         services.AddScoped<INewsFacts, NewsFactsReader>();
+
+        // What a person writes for others to read (and be notified or e-mailed of): limits per person (audit RATE-05).
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        {
+            var limits = settings.Value;
+            var minute = TimeSpan.FromMinutes(1);
+            var day = TimeSpan.FromDays(1);
+            options.AddPolicy(RateLimitPolicies.NewsComments, context =>
+                PersonRateLimits.Within(context, RateLimitPolicies.NewsComments, (limits.NewsComments, minute), (limits.NewsCommentsPerDay, day)));
+            options.AddPolicy(RateLimitPolicies.NewsReactions, context =>
+                PersonRateLimits.Within(context, RateLimitPolicies.NewsReactions, limits.NewsReactions, minute));
+            options.AddPolicy(RateLimitPolicies.Tickets, context =>
+                PersonRateLimits.Within(context, RateLimitPolicies.Tickets, (limits.Tickets, TimeSpan.FromHours(1)), (limits.TicketsPerDay, day)));
+            options.AddPolicy(RateLimitPolicies.TicketMessages, context =>
+                PersonRateLimits.Within(context, RateLimitPolicies.TicketMessages, limits.TicketMessages, minute));
+            options.AddPolicy(RateLimitPolicies.ChatMessages, context =>
+                PersonRateLimits.Within(context, RateLimitPolicies.ChatMessages, limits.ChatMessages, minute));
+        });
     }
 }

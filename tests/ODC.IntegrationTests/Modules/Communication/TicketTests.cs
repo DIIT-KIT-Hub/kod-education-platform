@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
@@ -51,9 +52,10 @@ public sealed class TicketTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task A_photo_of_a_request_stays_in_the_browsers_own_cache_and_in_no_shared_one()
+    public async Task A_photo_of_a_request_is_asked_for_again_each_time_and_comes_only_when_it_changed()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
         using var submitted = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/tickets",
@@ -73,7 +75,29 @@ public sealed class TicketTests(OdcApplication app)
             using var served = await engineer.GetAsync(address);
             Assert.Equal(HttpStatusCode.OK, served.StatusCode);
             Assert.Equal("image/avif", served.Content.Headers.ContentType?.MediaType);
-            Assert.True(served.Headers.CacheControl is { Private: true, Public: false, NoStore: false, MaxAge.Days: 365 }, served.Headers.CacheControl?.ToString());
+
+            // Audit OBJ-08: a photo cached for a year outlived the right to see it on a shared computer.
+            Assert.True(served.Headers.CacheControl is { Private: true, Public: false, NoCache: true, NoStore: false, MaxAge: null }, served.Headers.CacheControl?.ToString());
+            var tag = Assert.IsType<EntityTagHeaderValue>(served.Headers.ETag);
+
+            using var again = await AskAgainAsync(engineer, address, tag);
+            Assert.Equal(HttpStatusCode.NotModified, again.StatusCode);
+            using var stranger = await AskAgainAsync(fundHead, address, tag);
+            Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
         }
+    }
+
+    /// <summary>
+    /// Asks for a photo the browser already has.
+    /// </summary>
+    /// <param name="client">The person's browser.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="tag">The entity tag of the photo it has.</param>
+    /// <returns>The answer.</returns>
+    private static async Task<HttpResponseMessage> AskAgainAsync(ApiClient client, string address, EntityTagHeaderValue tag)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.IfNoneMatch.Add(tag);
+        return await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
     }
 }

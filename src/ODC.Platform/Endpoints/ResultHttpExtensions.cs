@@ -1,4 +1,6 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Net.Http.Headers;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -91,5 +93,29 @@ public static class ResultHttpExtensions
         return result.IsSuccess
             ? TypedResults.File(result.Value.Content, result.Value.ContentType, result.Value.FileName, enableRangeProcessing: true)
             : result.Error.ToProblem();
+    }
+
+    /// <summary>
+    /// A file of a conversation as a download. A photo (they are all AVIF) is kept by the browser, which asks for it again
+    /// every time: the access is checked before the entity tag is compared, and an unchanged photo is answered 304
+    /// (audit OBJ-08). Any other file is not kept at all.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <param name="response">The response whose cache policy is set.</param>
+    /// <param name="attachmentId">The file, whose content never changes.</param>
+    /// <param name="thumbnail">Whether the thumbnail is served.</param>
+    /// <returns>The answer.</returns>
+    public static Results<FileStreamHttpResult, ProblemHttpResult> ToRevalidatedPhoto(this Result<DownloadableFile> result, HttpResponse response, Guid attachmentId, bool thumbnail)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(response);
+        if (!result.IsSuccess || result.Value.ContentType != MediaTypeNames.Image.Avif)
+        {
+            return result.ToFile();
+        }
+
+        response.Headers.CacheControl = CachePolicies.PrivateRevalidated;
+        var tag = new EntityTagHeaderValue($"\"{attachmentId:N}{(thumbnail ? "t" : "m")}\"");
+        return TypedResults.File(result.Value.Content, result.Value.ContentType, result.Value.FileName, entityTag: tag, enableRangeProcessing: true);
     }
 }

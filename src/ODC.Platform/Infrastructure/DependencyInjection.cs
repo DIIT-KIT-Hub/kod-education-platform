@@ -178,6 +178,7 @@ public static class DependencyInjection
             services.Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName));
             services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
             services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+            services.Configure<StorageQuotaOptions>(configuration.GetSection(StorageQuotaOptions.SectionName));
             services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
             services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 
@@ -185,6 +186,7 @@ public static class DependencyInjection
             services.AddScoped<DatabaseInitializer>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddSingleton<StorageUsage>();
+            services.AddSingleton<IStorageSpace, StorageSpace>();
             services.AddSingleton<DatabaseSizes>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
@@ -166,13 +167,36 @@ internal sealed partial class Notifier(
     {
         if (organization.Current is null)
         {
-            await ForgetEverywhereAsync(entityId, cancellationToken);
+            await ChangeEverywhereAsync(n => n.EntityId == entityId, static (other, gone) => other.Notifications.RemoveRange(gone), cancellationToken);
             return;
         }
 
         var gone = await Db.Notifications.Where(n => n.EntityId == entityId).ToListAsync(cancellationToken);
         Db.Notifications.RemoveRange(gone);
         await SaveForOwnersAsync(gone, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken)
+    {
+        if (organization.Current is null)
+        {
+            await ChangeEverywhereAsync(n => n.SourceId == sourceId && n.Preview != null, static (_, quoting) => quoting.ForEach(static n => n.ErasePreview()), cancellationToken);
+            return;
+        }
+
+        var quoting = await Db.Notifications.Where(n => n.SourceId == sourceId && n.Preview != null).ToListAsync(cancellationToken);
+        quoting.ForEach(static n => n.ErasePreview());
+        await SaveForOwnersAsync(quoting, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task EraseForAsync(Guid entityId, IReadOnlyCollection<Guid> people, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(people);
+        var quoting = await Db.Notifications.Where(n => n.EntityId == entityId && people.Contains(n.UserId) && n.Preview != null).ToListAsync(cancellationToken);
+        quoting.ForEach(static n => n.ErasePreview());
+        await SaveForOwnersAsync(quoting, cancellationToken);
     }
 
     /// <summary>
@@ -216,14 +240,15 @@ internal sealed partial class Notifier(
     }
 
     /// <summary>
-    /// Deletes the notifications about something of the master database in every active organization and tells the pages
+    /// Changes the notifications about something of the master database in every active organization and tells the pages
     /// of their owners. An organization that did not answer fails the call, so the outbox tries the message again (the
-    /// others have nothing left to delete then).
+    /// others have nothing left to change then).
     /// </summary>
-    /// <param name="entityId">What they concern.</param>
+    /// <param name="concerned">Which notifications.</param>
+    /// <param name="change">Deletes or changes them.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when every organization is done.</returns>
-    private async Task ForgetEverywhereAsync(Guid entityId, CancellationToken cancellationToken)
+    private async Task ChangeEverywhereAsync(Expression<Func<Notification, bool>> concerned, Action<OrganizationDbContext, List<Notification>> change, CancellationToken cancellationToken)
     {
         var owners = new ConcurrentBag<Guid>();
         try
@@ -231,11 +256,11 @@ internal sealed partial class Notifier(
             await across.ReadEveryCompleteAsync(
                 async other =>
                 {
-                    var gone = await other.Notifications.Where(n => n.EntityId == entityId).ToListAsync(cancellationToken);
-                    other.Notifications.RemoveRange(gone);
+                    var found = await other.Notifications.Where(concerned).ToListAsync(cancellationToken);
+                    change(other, found);
                     await other.SaveChangesAsync(cancellationToken);
-                    gone.ForEach(n => owners.Add(n.UserId));
-                    return gone.Count;
+                    found.ForEach(n => owners.Add(n.UserId));
+                    return found.Count;
                 },
                 cancellationToken);
         }
@@ -294,13 +319,13 @@ internal sealed partial class Notifier(
         {
             if (collected.Find(n => n.UserId == user) is { } existing)
             {
-                existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin);
+                existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin, draft.SourceId);
                 touched.Add(existing);
                 changed.Add(existing.Id);
                 continue;
             }
 
-            var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin);
+            var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin, draft.SourceId);
             Db.Notifications.Add(notification);
             touched.Add(notification);
             changed.Add(notification.Id);
@@ -323,7 +348,7 @@ internal sealed partial class Notifier(
     }
 
     /// <summary>
-    /// Saves notifications of several people that were marked read or deleted and tells their pages the new unread
+    /// Saves notifications of several people that were marked read, changed or deleted and tells their pages the new unread
     /// counts. A failure drops them from the context and is thrown: the outbox tries the message again.
     /// </summary>
     /// <param name="changed">The notifications.</param>

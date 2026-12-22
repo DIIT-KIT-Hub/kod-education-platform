@@ -14,7 +14,9 @@ using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -638,6 +640,64 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         Assert.Empty(World.Files.Deleted);
         Assert.Single((await GetAsync(World.AuthorA, id)).AnnulledSignatures);
+    }
+
+    [Fact]
+    public async Task A_refusal_of_a_signer_taken_off_the_route_stays_on_the_card_and_the_document_signed_by_the_others()
+    {
+        // Audit OBJ-10: the author could take whoever refused off the route and the card showed a document all had signed.
+        var id = await CreateAsync(submit: true);
+        await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Невірні дати"));
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA2.Id], Cades, true, null))).IsSuccess);
+        (await SignAsync(World.SignerA2, id)).Ok();
+
+        var document = await GetAsync(World.SignerA2, id);
+        Assert.Equal(DocumentStatus.Signed, document.Status);
+        var refusal = Assert.Single(document.Refusals);
+        Assert.Equal((World.SignerA.Id, World.SignerA.FullName, "Невірні дати"), (refusal.UserId, refusal.FullName, refusal.Reason));
+    }
+
+    [Fact]
+    public async Task A_document_sent_again_and_again_is_stopped_before_anyone_is_told()
+    {
+        // Audit RATE-05: withdrawing and sending again told every signer each time.
+        var id = await CreateAsync(submit: false);
+        var author = World.As(World.AuthorA);
+        for (var i = 0; i < new RateLimitOptions().DocumentSubmissions; i++)
+        {
+            Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+            Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
+        }
+
+        var told = World.NotificationEvents.Received.Count;
+        var refused = await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+        Assert.Equal((ErrorType.TooManyRequests, "too_many_requests"), (refused.Failure(), refused.Error?.Code));
+        Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
+        Assert.Equal(told, World.NotificationEvents.Received.Count);
+
+        // The edit form counts alike, saving the draft and another document go on.
+        var update = new UpdateDocumentCommand(id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, true, null);
+        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(update)).Failure());
+        Assert.True((await author.SendAsync(update with { Submit = false })).IsSuccess);
+        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(await CreateAsync(submit: false), DocumentStatus.InSigning))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Documents_have_a_quota_of_their_own_but_keep_going_on_a_disk_with_only_the_reserve_left()
+    {
+        // Audit RATE-01: attachments fill the disk first; documents and signatures still have the reserve.
+        World.World.Space.IsLow = true;
+        var id = await CreateAsync(submit: true);
+        (await SignAsync(World.SignerA, id)).Ok();
+        World.StorageQuotas.DocumentsPersonMegabytes = 0;
+        var stored = World.Files.Stored.Count;
+
+        var refused = await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: false, SigningMode.Sequential));
+
+        Assert.Equal(StorageQuota.ErrorCode, refused.Error?.Code);
+        Assert.Equal(stored, World.Files.Stored.Count);
     }
 
     [Fact]

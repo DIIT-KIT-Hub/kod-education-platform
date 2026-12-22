@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -62,6 +63,7 @@ public static class ModelRules
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         configurationBuilder.Properties<ReactionKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<MediaPurpose>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<StorageArea>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<AuditCheckpointKind>().HaveConversion<string>().HaveMaxLength(16);
         foreach (var module in ModuleCatalog.All)
         {

@@ -38,7 +38,7 @@ internal sealed class MarkChatReadHandler(OrganizationDbContext db, IChatEvents 
         if (member.MarkRead(Math.Min(sequence, last)))
         {
             await db.SaveChangesAsync(cancellationToken);
-            events.Read(await room.GetMemberIdsAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
+            events.Read(await room.GetAudienceAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
         }
 
         // Read to the end: the notification about the chat is done.

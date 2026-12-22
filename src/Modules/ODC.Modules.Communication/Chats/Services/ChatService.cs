@@ -4,6 +4,7 @@ using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -22,29 +23,31 @@ namespace ODC.Modules.Communication.Chats.Services;
 
 /// <summary>
 /// The rules the chat slices share: membership, numbering, loading messages for a reader, changes of a group chat,
-/// the files of messages and their copies.
+/// the files of messages and the space they take.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (who may use chats).</param>
 /// <param name="organization">The organization of the request (attachment addresses stay inside it).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="attachmentStore">Checks and stores the files of messages.</param>
-/// <param name="files">The private file storage.</param>
+/// <param name="quota">Holds the space of uploads.</param>
 /// <param name="events">Delivers changes to the members' pages.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="participants">Admits chat members from other organizations.</param>
+/// <param name="audience">Who hears of a chat's changes.</param>
 internal sealed class ChatService(
     OrganizationDbContext db,
     Catalog catalog,
     OrganizationContext organization,
     ICurrentUser currentUser,
     AttachmentStore attachmentStore,
-    IFileStorage files,
+    StorageQuota quota,
     IChatEvents events,
     DomainEvents domainEvents,
     TimeProvider timeProvider,
-    ExternalParticipants participants)
+    ExternalParticipants participants,
+    ChatAudience audience)
 {
     /// <summary>
     /// The default number of messages per page.
@@ -90,6 +93,21 @@ internal sealed class ChatService(
     /// Gets the current user when they may use chats.
     /// </summary>
     public Guid? Me => currentUser.Has(Permissions.Chats.Use) ? currentUser.Id : null;
+
+    /// <summary>
+    /// Gets how the chat files are added up: each stored file once, whoever's messages name it.
+    /// </summary>
+    private StoredSizes Kept => new(
+        StorageArea.Chats,
+        async (person, cancellationToken) => await db.ChatAttachments
+            .Where(a => db.Set<ChatMessage>().Any(m => m.Id == a.MessageId && m.AuthorId == person))
+            .Select(static a => new { a.StorageKey, a.Size })
+            .Distinct()
+            .SumAsync(static a => (long?)a.Size, cancellationToken) ?? 0,
+        async cancellationToken => await db.ChatAttachments
+            .Select(static a => new { a.StorageKey, a.Size })
+            .Distinct()
+            .SumAsync(static a => (long?)a.Size, cancellationToken) ?? 0);
 
     /// <summary>
     /// Builds the address of an attachment.
@@ -177,13 +195,24 @@ internal sealed class ChatService(
         => participants.AdmitAsync([.. userIds.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken);
 
     /// <summary>
-    /// Lists the members of a chat.
+    /// Lists the members of a chat (whether someone is in it; who is told of its changes is the audience's:
+    /// <see cref="GetAudienceAsync"/>).
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The member identifiers (empty when the chat does not exist).</returns>
     public async Task<List<Guid>> GetMemberIdsAsync(Guid chatId, CancellationToken cancellationToken)
         => await db.ChatMembers.Where(m => m.ChatId == chatId).Select(static m => m.UserId).ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// Lists the members who are told of a chat's changes (<see cref="ChatAudience"/>).
+    /// </summary>
+    /// <param name="chatId">The chat.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="newcomers">The people the current request let in.</param>
+    /// <returns>Their identifiers.</returns>
+    public Task<List<Guid>> GetAudienceAsync(Guid chatId, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? newcomers = null)
+        => audience.GetAsync(chatId, cancellationToken, newcomers);
 
     /// <summary>
     /// Joins the full names of people for a system note.
@@ -210,16 +239,13 @@ internal sealed class ChatService(
     /// <returns>A task that completes when deleted.</returns>
     public async Task DeleteChatAsync(Chat chat, IReadOnlyCollection<Guid> members, CancellationToken cancellationToken)
     {
-        var keys = await db.ChatAttachments
-            .Where(a => a.ChatId == chat.Id)
-            .Select(static a => new { a.StorageKey, a.ThumbnailKey })
-            .ToListAsync(cancellationToken);
+        var removed = await db.ChatAttachments.AsNoTracking().Where(a => a.ChatId == chat.Id).ToListAsync(cancellationToken);
         db.Chats.Remove(chat);
 
         // The notifications about the chat lead nowhere now.
         domainEvents.Raise(new ItemDeleted(chat.Id));
         await db.SaveChangesAsync(cancellationToken);
-        await DeleteFilesAsync(keys.SelectMany(static k => new[] { k.StorageKey, k.ThumbnailKey }).OfType<string>(), cancellationToken);
+        await DeleteUnusedFilesAsync(removed, cancellationToken);
         events.ChatRemoved(members, chat.Id);
     }
 
@@ -268,6 +294,7 @@ internal sealed class ChatService(
                 return NotFound();
             }
 
+            var before = chat.Members.Select(static m => m.UserId).ToList();
             ChatChange? described;
             try
             {
@@ -296,15 +323,15 @@ internal sealed class ChatService(
                 continue;
             }
 
-            var members = chat.Members.Select(static m => m.UserId).ToList();
+            var told = await GetAudienceAsync(chat.Id, cancellationToken, [.. chat.Members.Select(static m => m.UserId).Except(before)]);
             var dto = (await GetMessagesAsync(db.ChatMessages.Where(m => m.Id == note.Id), null, cancellationToken))[0];
             if (described.Removed.Count > 0)
             {
                 events.ChatRemoved(described.Removed, chat.Id);
             }
 
-            events.ChatChanged(members, chat.Id);
-            events.MessageAdded(members, dto);
+            events.ChatChanged(told, chat.Id);
+            events.MessageAdded(told, dto);
             return dto;
         }
     }
@@ -350,7 +377,7 @@ internal sealed class ChatService(
             return Error.NotFound(Texts.T("Повідомлення не знайдено."));
         }
 
-        events.MessageChanged(await GetMemberIdsAsync(chatId, cancellationToken), loaded[0]);
+        events.MessageChanged(await GetAudienceAsync(chatId, cancellationToken), loaded[0]);
         return loaded[0];
     }
 
@@ -480,18 +507,78 @@ internal sealed class ChatService(
     }
 
     /// <summary>
-    /// Copies a stored chat file under a new key (a forwarded message owns its files).
+    /// Holds the space of the files of a message while they are stored.
     /// </summary>
-    /// <param name="storageKey">The key of the file.</param>
-    /// <param name="stored">Collects the keys of the copies (deleted again when forwarding fails).</param>
+    /// <param name="author">The author.</param>
+    /// <param name="uploads">The uploaded files.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The key of the copy.</returns>
-    public async Task<string> CopyFileAsync(string storageKey, List<string> stored, CancellationToken cancellationToken)
+    /// <returns>The space (dispose it after the save), or the refusal of a quota.</returns>
+    public Task<Result<StorageLease>> ReserveAsync(Guid author, IReadOnlyList<FileUpload> uploads, CancellationToken cancellationToken)
+        => quota.ReserveAsync(db, Kept, author, uploads.Sum(static f => f.Length), cancellationToken);
+
+    /// <summary>
+    /// Checks that a person has room for the files their forwarded messages will name (inside the transaction that saves
+    /// them). The disk does not grow, but the files live on when the first author deletes theirs, so they count for whoever
+    /// forwards them too — each once, and none that is theirs already.
+    /// </summary>
+    /// <param name="author">The person who forwards.</param>
+    /// <param name="shared">The attachments of the original messages.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    public async Task<Error?> CheckSharedFilesAsync(Guid author, IReadOnlyCollection<ChatAttachment> shared, CancellationToken cancellationToken)
     {
-        await using var content = await files.OpenReadAsync(storageKey, cancellationToken);
-        var copy = await files.SaveAsync(content, StorageCategory, FileRules.MaxChatFileSize, cancellationToken);
-        stored.Add(copy.StorageKey);
-        return copy.StorageKey;
+        ArgumentNullException.ThrowIfNull(shared);
+        if (shared.Count == 0)
+        {
+            return null;
+        }
+
+        var keys = shared.Select(static a => a.StorageKey).Distinct(StringComparer.Ordinal).ToList();
+        var mine = await db.ChatAttachments
+            .Where(a => keys.Contains(a.StorageKey) && db.Set<ChatMessage>().Any(m => m.Id == a.MessageId && m.AuthorId == author))
+            .Select(static a => a.StorageKey)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var size = shared.DistinctBy(static a => a.StorageKey).Where(a => !mine.Contains(a.StorageKey)).Sum(static a => a.Size);
+        return await quota.CheckAsync(db, Kept, author, size, sizeForEveryone: 0, cancellationToken);
+    }
+
+    /// <summary>
+    /// Locks the attachments of messages against their deletion until the end of the transaction (their chat first, like
+    /// the deletion of a chat, so the two never wait for each other).
+    /// </summary>
+    /// <param name="chatId">The chat of the messages.</param>
+    /// <param name="messageIds">The messages.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task LockAttachmentsAsync(Guid chatId, List<Guid> messageIds, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT id FROM chats WHERE id = {chatId} FOR KEY SHARE", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT id FROM chat_attachments WHERE chat_id = {chatId} AND message_id = ANY({messageIds.ToArray()}) ORDER BY id FOR KEY SHARE", cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes the stored files of removed attachments no other attachment names (called after the save that removed
+    /// them). No new one can name such a file any more: a forwarded message takes its files only from an attachment it
+    /// holds locked (<see cref="LockAttachmentsAsync"/>), so it was saved before the removal, or found nothing. Two
+    /// removals of the last two attachments at once may both delete the file, which is harmless.
+    /// </summary>
+    /// <param name="removed">The removed attachments.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when deleted.</returns>
+    public async Task DeleteUnusedFilesAsync(IReadOnlyCollection<ChatAttachment> removed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(removed);
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        var keys = removed.Select(static a => a.StorageKey).Distinct(StringComparer.Ordinal).ToList();
+
+        // The rows are gone: a cancelled request must not leave their files behind.
+        var used = await db.ChatAttachments.Where(a => keys.Contains(a.StorageKey)).Select(static a => a.StorageKey).Distinct().ToListAsync(CancellationToken.None);
+        await DeleteFilesAsync(removed.Where(a => !used.Contains(a.StorageKey)).SelectMany(static a => new[] { a.StorageKey, a.ThumbnailKey }).OfType<string>(), cancellationToken);
     }
 
     /// <summary>
@@ -526,22 +613,6 @@ internal sealed class ChatService(
         }
 
         await DeleteFilesAsync(keys, CancellationToken.None);
-    }
-
-    /// <summary>
-    /// The copied files of an attachment of a forwarded message.
-    /// </summary>
-    /// <param name="Original">The attachment of the original message.</param>
-    /// <param name="StorageKey">The key of the copied file.</param>
-    /// <param name="ThumbnailKey">The key of the copied thumbnail.</param>
-    public sealed record ChatAttachmentCopy(ChatAttachment Original, string StorageKey, string? ThumbnailKey)
-    {
-        /// <summary>
-        /// Builds the attachment of the new message.
-        /// </summary>
-        /// <returns>The attachment.</returns>
-        public ChatAttachment ToAttachment()
-            => new(Original.Kind, Original.FileName, Original.ContentType, Original.Size, StorageKey, ThumbnailKey, Original.Width, Original.Height);
     }
 
     /// <summary>

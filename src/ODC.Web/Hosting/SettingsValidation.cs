@@ -55,6 +55,7 @@ public static class SettingsValidation
         services.AddOptions<AuditChainOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<StorageQuotaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();

@@ -6,7 +6,7 @@ using ODC.SharedKernel.Dtos;
 namespace ODC.Modules.Communication.Tickets.Queries.GetTicket;
 
 /// <summary>
-/// A request with its whole history and what the current user may do with it.
+/// A request with its history and what the current user may do with it.
 /// </summary>
 /// <param name="Id">The identifier.</param>
 /// <param name="Number">The number shown to people.</param>
@@ -20,7 +20,9 @@ namespace ODC.Modules.Communication.Tickets.Queries.GetTicket;
 /// <param name="Assignee">The handler who works on it.</param>
 /// <param name="CreatedAt">The moment it was submitted.</param>
 /// <param name="LastActivityAt">The moment of the last message or change.</param>
-/// <param name="Messages">The history, oldest first (the first message is the description).</param>
+/// <param name="Description">The first message when the messages no longer begin with it.</param>
+/// <param name="Messages">The newest entries of the history, oldest first; a history that fits begins with the description.</param>
+/// <param name="HasEarlier">Whether the history has entries before these (read with the history of the request).</param>
 /// <param name="IsMine">Whether the current user submitted it.</param>
 /// <param name="CanManage">Whether the current user handles requests (state, handler, category).</param>
 /// <param name="CanReply">Whether the current user may write in it now.</param>
@@ -38,7 +40,9 @@ public sealed record TicketDetailsDto(
     UserRefDto? Assignee,
     DateTimeOffset CreatedAt,
     DateTimeOffset LastActivityAt,
+    TicketMessageDto? Description,
     IReadOnlyList<TicketMessageDto> Messages,
+    bool HasEarlier,
     bool IsMine,
     bool CanManage,
     bool CanReply,

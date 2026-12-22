@@ -59,7 +59,7 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
             return TicketService.NotFound();
         }
 
-        var messages = await desk.GetMessagesAsync(row.Id, row.AuthorId, cancellationToken);
+        var history = await desk.GetHistoryAsync(row.Id, row.AuthorId, before: null, cancellationToken);
         domainEvents.Raise(new ItemSeen(me, id));
 
         var isMine = row.AuthorId == me;
@@ -77,7 +77,9 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
             row.Assignee,
             row.CreatedAt,
             row.LastActivityAt,
-            messages,
+            history.HasEarlier ? await desk.GetDescriptionAsync(row.Id, row.AuthorId, cancellationToken) : null,
+            history.Messages,
+            history.HasEarlier,
             isMine,
             handler,
             open,

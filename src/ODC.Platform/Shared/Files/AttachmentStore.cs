@@ -12,7 +12,8 @@ namespace ODC.Platform.Shared.Files;
 /// </summary>
 /// <param name="images">Optimizes photos.</param>
 /// <param name="files">The private file storage.</param>
-public sealed class AttachmentStore(IImageProcessor images, IFileStorage files)
+/// <param name="space">Whether the disk has room for attachments.</param>
+public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, IStorageSpace space)
 {
     /// <summary>
     /// Checks and stores the files of a message.
@@ -45,6 +46,12 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files)
             return Error.Validation(Texts.T("Файли одного повідомлення не можуть бути більшими за {0} МБ разом.", FileRules.MaxChatMessageSize / 1024 / 1024));
         }
 
+        // The last of the disk belongs to the documents and signatures of every organization (audit RATE-01).
+        if (uploads.Count > 0 && !space.HasRoomFor(uploads.Sum(static f => f.Length)))
+        {
+            return new Error("storage_low", Texts.T("На сервері закінчується місце, тому файли зараз не приймаються. Надішліть повідомлення без файлів або спробуйте пізніше."), ErrorType.Unavailable);
+        }
+
         var attachments = new List<StoredAttachment>();
         foreach (var upload in uploads)
         {
@@ -64,7 +71,8 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files)
                 return Error.Validation(FileSignatures.Mismatch(upload.FileName), "file_content_mismatch");
             }
 
-            if (FileRules.ChatPhotoExtensions.Contains(Path.GetExtension(upload.FileName)) && upload.Length <= FileRules.MaxImageSize)
+            // A photo of any size a message takes is encoded again, which also drops where and when it was taken (audit WEB-10).
+            if (FileRules.ChatPhotoExtensions.Contains(Path.GetExtension(upload.FileName)))
             {
                 using var buffer = new MemoryStream();
                 await upload.Content.CopyToAsync(buffer, cancellationToken);
@@ -88,7 +96,7 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files)
                     continue;
                 }
 
-                // Not a readable photo after all: it is kept as the file it is.
+                // Not a readable photo after all (or one of too many pixels): it is kept as the file it is.
                 buffer.Position = 0;
                 var original = await files.SaveAsync(buffer, category, FileRules.MaxChatFileSize, cancellationToken);
                 stored.Add(original.StorageKey);

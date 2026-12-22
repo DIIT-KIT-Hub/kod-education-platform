@@ -21,4 +21,8 @@ internal sealed class NewsImageAccess(MasterDbContext db, ICurrentUser currentUs
         var drafts = currentUser.Has(Permissions.News.Manage);
         return db.NewsArticles.AnyAsync(a => a.Id == articleId && (drafts || a.PublishedAt != null), cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<bool> IsPublishedAsync(Guid articleId, CancellationToken cancellationToken)
+        => db.NewsArticles.AnyAsync(a => a.Id == articleId && a.PublishedAt != null, cancellationToken);
 }

@@ -5,6 +5,7 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Files;
@@ -26,8 +27,14 @@ namespace ODC.Modules.Communication.Tickets.Services;
 /// <param name="across">Finds who handles requests (in every organization).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="attachmentStore">Checks and stores the files of messages.</param>
-internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, AttachmentStore attachmentStore)
+/// <param name="quota">Holds the space of uploads.</param>
+internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, AttachmentStore attachmentStore, StorageQuota quota)
 {
+    /// <summary>
+    /// The most entries of a history in one answer.
+    /// </summary>
+    public const int HistoryPageSize = 100;
+
     /// <summary>
     /// The storage folder of request files.
     /// </summary>
@@ -37,6 +44,16 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     /// Gets a value indicating whether the current user handles requests.
     /// </summary>
     public bool IsHandler => currentUser.Has(Permissions.Tickets.Manage);
+
+    /// <summary>
+    /// Gets how the files of requests are added up.
+    /// </summary>
+    private StoredSizes Kept => new(
+        StorageArea.Requests,
+        async (person, cancellationToken) => await db.TicketAttachments
+            .Where(a => db.Set<TicketMessage>().Any(m => m.Id == a.MessageId && m.AuthorId == person))
+            .SumAsync(static a => (long?)a.Size, cancellationToken) ?? 0,
+        async cancellationToken => await db.TicketAttachments.SumAsync(static a => (long?)a.Size, cancellationToken) ?? 0);
 
     /// <summary>
     /// The error of a request the current user cannot see.
@@ -168,6 +185,16 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
             .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
 
     /// <summary>
+    /// Holds the space of the files of a message while they are stored (audit RATE-01).
+    /// </summary>
+    /// <param name="author">The author.</param>
+    /// <param name="uploads">The uploaded files.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The space (dispose it after the save), or the refusal of a quota.</returns>
+    public Task<Result<StorageLease>> ReserveAsync(Guid author, IReadOnlyList<FileUpload> uploads, CancellationToken cancellationToken)
+        => quota.ReserveAsync(db, Kept, author, uploads.Sum(static f => f.Length), cancellationToken);
+
+    /// <summary>
     /// Checks and stores the files of a message.
     /// </summary>
     /// <param name="uploads">The uploaded files.</param>
@@ -201,19 +228,82 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     public Task DeleteAttachmentsAsync(List<string> stored, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(stored, cancellationToken);
 
     /// <summary>
-    /// Loads the history of a request with its files.
+    /// Loads a part of the history of a request with its files: the newest <see cref="HistoryPageSize"/> entries, or
+    /// those right before an entry the client has (audit RATE-05: a history has no upper limit).
+    /// </summary>
+    /// <param name="ticketId">The request.</param>
+    /// <param name="authorId">The author of the request.</param>
+    /// <param name="before">The entry the part ends before; <see langword="null"/> for the newest part.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries, oldest first, and whether older ones remain.</returns>
+    public async Task<TicketHistoryDto> GetHistoryAsync(Guid ticketId, Guid authorId, Guid? before, CancellationToken cancellationToken)
+    {
+        var history = db.TicketMessages.AsNoTracking().Where(m => m.TicketId == ticketId);
+        if (before is { } end)
+        {
+            var pivot = await history
+                .Where(m => m.Id == end)
+                .Select(static m => new { m.CreatedAt, Rank = m.Kind == TicketMessageKind.Comment ? 0 : 1 })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (pivot is null)
+            {
+                return new TicketHistoryDto([], false);
+            }
+
+            var (moment, rank) = (pivot.CreatedAt, pivot.Rank);
+            history = history.Where(m => EF.Functions.LessThan(
+                ValueTuple.Create(m.CreatedAt, m.Kind == TicketMessageKind.Comment ? 0 : 1, m.Id),
+                ValueTuple.Create(moment, rank, end)));
+        }
+
+        var entries = await ReadAsync(
+            ticketId,
+            authorId,
+            history
+                .OrderByDescending(static m => m.CreatedAt)
+                .ThenByDescending(static m => m.Kind == TicketMessageKind.Comment ? 0 : 1)
+                .ThenByDescending(static m => m.Id)
+                .Take(HistoryPageSize + 1),
+            cancellationToken);
+        var hasEarlier = entries.Count > HistoryPageSize;
+        if (hasEarlier)
+        {
+            entries.RemoveAt(HistoryPageSize);
+        }
+
+        entries.Reverse();
+        return new TicketHistoryDto(entries, hasEarlier);
+    }
+
+    /// <summary>
+    /// Loads the description of a request: the first message its author wrote.
     /// </summary>
     /// <param name="ticketId">The request.</param>
     /// <param name="authorId">The author of the request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The entries, oldest first.</returns>
-    public async Task<List<TicketMessageDto>> GetMessagesAsync(Guid ticketId, Guid authorId, CancellationToken cancellationToken)
+    /// <returns>The description.</returns>
+    public async Task<TicketMessageDto?> GetDescriptionAsync(Guid ticketId, Guid authorId, CancellationToken cancellationToken)
     {
-        var rows = await db.TicketMessages
+        var first = db.TicketMessages
             .AsNoTracking()
-            .Where(m => m.TicketId == ticketId)
+            .Where(m => m.TicketId == ticketId && m.Kind == TicketMessageKind.Comment)
             .OrderBy(static m => m.CreatedAt)
-            .ThenBy(static m => m.Kind == TicketMessageKind.Comment ? 0 : 1)
+            .ThenBy(static m => m.Id)
+            .Take(1);
+        return (await ReadAsync(ticketId, authorId, first, cancellationToken)).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Reads entries of a history with their files.
+    /// </summary>
+    /// <param name="ticketId">The request.</param>
+    /// <param name="authorId">The author of the request.</param>
+    /// <param name="entries">The ordered entries.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries in that order.</returns>
+    private async Task<List<TicketMessageDto>> ReadAsync(Guid ticketId, Guid authorId, IQueryable<TicketMessage> entries, CancellationToken cancellationToken)
+    {
+        var rows = await entries
             .Select(static m => new
             {
                 m.Id,
@@ -225,9 +315,10 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
                 m.CreatedAt,
             })
             .ToListAsync(cancellationToken);
+        var ids = rows.ConvertAll(static r => r.Id);
         var attachments = (await db.TicketAttachments
                 .AsNoTracking()
-                .Where(a => a.TicketId == ticketId)
+                .Where(a => a.TicketId == ticketId && ids.Contains(a.MessageId))
                 .OrderBy(static a => a.Position)
                 .ToListAsync(cancellationToken))
             .ToLookup(static a => a.MessageId);

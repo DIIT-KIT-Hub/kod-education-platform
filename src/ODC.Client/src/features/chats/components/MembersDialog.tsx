@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { ChatDetailsDto, UserLookupItemDto } from "@/shared/api/schema";
 import { revealTop } from "@/shared/lib/reveal";
+import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
@@ -255,6 +256,11 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                     <section className={styles.addPeople} aria-label={t`Додати людей`}>
                         <h3 className={styles.sectionTitle}>{t`Додати людей`}</h3>
                         <PeoplePicker selected={adding} onChange={setAdding} exclude={chat.members.map((m) => m.user.id)} />
+                        {adding.length > 0 && (
+                            <p className={[layout.textSm, layout.muted].join(" ")}>
+                                {t`Нові учасники побачать усі попередні повідомлення та файли цього чату.`}
+                            </p>
+                        )}
                         <div className={styles.dialogActions}>
                             <Button
                                 icon={UserPlus}

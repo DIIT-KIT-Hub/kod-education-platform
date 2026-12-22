@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { BadgeCheck, Download, FileX, SearchX, ShieldAlert } from "lucide-react";
 import { Link } from "react-router";
 import { apiUrl } from "@/shared/api/organization";
-import type { AnnulledSignatureItemDto, DocumentDetailsDto, DocumentSignatureItemDto } from "@/shared/api/schema";
+import type { AnnulledSignatureItemDto, DocumentDetailsDto, DocumentRefusalItemDto, DocumentSignatureItemDto } from "@/shared/api/schema";
 import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { matchesWords, pageOf } from "@/shared/lib/pagedList";
@@ -25,6 +25,9 @@ const signaturesSearch = "signer";
 
 /** The view parameter of the page of the annulled signatures. */
 const annulledPage = "annulled";
+
+/** The view parameter of the page of the earlier refusals. */
+const refusalsPage = "refusals";
 
 /**
  * A signature with its place among those of the document.
@@ -255,6 +258,41 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
                 emptyIcon={FileX}
                 emptyTitle={t`Нічого не знайдено`}
                 pageParam={annulledPage}
+            />
+        </Card>
+    );
+}
+
+/**
+ * The refusals to sign that no longer stand on the route: the author took the person off it or sent the document again.
+ * @param props The document.
+ * @returns The card.
+ */
+export function DocumentRefusals({ document }: { readonly document: DocumentDetailsDto }) {
+    const { t } = useLingui();
+    const [params] = useViewParams();
+
+    const columns: GridColumn<DocumentRefusalItemDto>[] = [
+        {
+            key: "person",
+            title: t`Підписант`,
+            primary: true,
+            render: ({ fullName }) => <span className={styles.name}>{fullName}</span>,
+        },
+        { key: "refused", title: t`Дата відмови`, nowrap: true, render: ({ refusedAt }) => formatDateTime(refusedAt) },
+        { key: "reason", title: t`Причина відмови`, render: ({ reason }) => reason },
+    ];
+
+    return (
+        <Card title={t`Попередні відмови`} subtitle={t`Хто відмовився підписати документ, перш ніж автор змінив його або надіслав знову.`}>
+            <DataGrid
+                columns={columns}
+                result={pageOf(document.refusals, Number(params.get(refusalsPage)), pageSizeOf(params))}
+                rowKey={(refusal) => refusal.id}
+                caption={t`Попередні відмови`}
+                emptyIcon={FileX}
+                emptyTitle={t`Нічого не знайдено`}
+                pageParam={refusalsPage}
             />
         </Card>
     );

@@ -111,6 +111,37 @@ public sealed class ExternalParticipants(
     }
 
     /// <summary>
+    /// Finds who among people who do not hold a permission by a position here may use it here all the same: the guests a
+    /// member let in (<see cref="GetAdmittedAsync"/>) who hold it in an organization of theirs, and platform administrators,
+    /// who hold everything everywhere — as <see cref="OrganizationPermissions.Effective"/> decides for their own requests.
+    /// What they hold elsewhere is read in one pass and again a minute later.
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <param name="permission">The permission (one of <see cref="OrganizationPermissions.Participant"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those who may.</returns>
+    public async Task<List<Guid>> FindHoldersAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var ids = userIds.Distinct().Order().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var unions = await cache.GetAsync($"unions:{string.Join(',', ids)}", () => permissions.GetUnionsAsync(ids, cancellationToken));
+        var working = await db.StaffPositions.AsNoTracking().Where(p => ids.Contains(p.UserId)).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken);
+        var here = organization.Require().Id;
+        var guests = await master.Participations.AsNoTracking()
+            .Where(p => p.OrganizationId == here && p.Admitted && ids.Contains(p.UserId))
+            .Select(static p => p.UserId)
+            .ToListAsync(cancellationToken);
+        return ids.FindAll(id => unions.TryGetValue(id, out var held)
+            && (OrganizationPermissions.IsPlatformAdministrator(held)
+                || (held.Contains(permission) && guests.Contains(id) && !working.Contains(id))));
+    }
+
+    /// <summary>
     /// Names the organizations of the guests among people found here (copies of people of other organizations have no
     /// position here): their organizations stand in place of the position, and the e-mail is left out, as
     /// <see cref="SearchAsync"/> leaves it out — the staff of another organization tell their addresses themselves (audit

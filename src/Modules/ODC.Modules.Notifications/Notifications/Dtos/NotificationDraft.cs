@@ -30,6 +30,11 @@ public sealed record NotificationDraft(NotificationKind Kind, Guid? ActorId, Gui
     public DateTimeOffset? OnceSince { get; init; }
 
     /// <summary>
+    /// Gets the chat message or the comment the preview quotes (its deletion erases the quote).
+    /// </summary>
+    public Guid? SourceId { get; init; }
+
+    /// <summary>
     /// Gets the outbox message whose delivery notifies (taken from the delivery when not given; carried into the
     /// recipients' other organizations).
     /// </summary>

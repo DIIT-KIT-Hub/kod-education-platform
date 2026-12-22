@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 using ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Queries.GetChatMessages;
@@ -55,5 +57,47 @@ public sealed class ChatTests(OdcApplication app)
         Assert.Equal(one.Id, two.Id);
         var page = await deputy.GetAsync<ChatMessagePageDto>($"/api/v1/chats/{chat.Id}/messages");
         Assert.Single(page.Messages, m => m.ClientId == Guid.Parse(clientId));
+    }
+
+    [Fact]
+    public async Task A_person_taken_out_of_a_group_loses_its_photos_though_the_browser_has_them()
+    {
+        // Audit OBJ-08: the photo stood in the browser's cache for a year, so leaving the chat took nothing away.
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        using var deputy = await app.Accounts.SignInAsync(Demo.Deputy);
+        using var clerk = await app.Accounts.SignInAsync(Demo.Clerk);
+        var group = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats", new CreateGroupChatRequestDto("Фото з наради", [deputy.Context!.User!.Id, clerk.Context!.User!.Id]));
+        using var sent = await director.SendFormAsync(
+            HttpMethod.Post,
+            $"/api/v1/chats/{group.Id}/messages",
+            [("ClientId", Guid.NewGuid().ToString())],
+            new UploadedFile("files", "photo.png", TestFiles.Png(), "image/png"));
+        var photo = Assert.Single((await ApiClient.ReadAsync<ChatMessageDto>(sent)).Attachments);
+
+        using var seen = await clerk.GetAsync(photo.Url);
+        Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+        Assert.True(seen.Headers.CacheControl is { Private: true, NoCache: true, MaxAge: null }, seen.Headers.CacheControl?.ToString());
+        Assert.Equal(HttpStatusCode.NotModified, await AskAgainAsync(clerk, photo.Url, seen.Headers.ETag));
+
+        using var removed = await director.DeleteAsync($"/api/v1/chats/{group.Id}/members/{clerk.Context.User.Id}");
+        await ApiClient.ExpectAsync(removed, HttpStatusCode.NoContent, HttpStatusCode.OK);
+
+        Assert.Equal(HttpStatusCode.NotFound, await AskAgainAsync(clerk, photo.Url, seen.Headers.ETag));
+        Assert.Equal(HttpStatusCode.NotModified, await AskAgainAsync(deputy, photo.Url, seen.Headers.ETag));
+    }
+
+    /// <summary>
+    /// Asks for a photo the browser already has.
+    /// </summary>
+    /// <param name="client">The person's browser.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="tag">The entity tag of the photo it has.</param>
+    /// <returns>The status of the answer.</returns>
+    private static async Task<HttpStatusCode> AskAgainAsync(ApiClient client, string address, EntityTagHeaderValue? tag)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.IfNoneMatch.Add(tag!);
+        using var response = await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
+        return response.StatusCode;
     }
 }

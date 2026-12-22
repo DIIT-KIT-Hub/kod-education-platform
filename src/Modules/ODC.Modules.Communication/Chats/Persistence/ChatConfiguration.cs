@@ -59,6 +59,8 @@ internal sealed class ChatConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ChatMessage> builder)
     {
+        // A change and a deletion of one message at once: the second save finds the first (audit OBJ-10).
+        builder.Property<uint>("Version").IsRowVersion();
         builder.ToTable("chat_messages");
 
         // The message with its chat: an attachment and a hidden message name both, and the database holds them to the
@@ -103,6 +105,10 @@ internal sealed class ChatConfiguration :
         builder.Property(static a => a.StorageKey).HasMaxLength(300);
         builder.Property(static a => a.ThumbnailKey).HasMaxLength(300);
         builder.HasIndex(static a => a.ChatId);
+
+        // Who else names a stored file (it is deleted with its last attachment), and the space of the organization: each
+        // file once, read from the index alone (StorageQuota).
+        builder.HasIndex(static a => a.StorageKey).IncludeProperties(static a => a.Size);
     }
 
     /// <inheritdoc />

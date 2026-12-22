@@ -1,6 +1,7 @@
 using System.Net.Mime;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ODC.Modules.Communication.Tickets.Commands.AssignTicket;
 using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
@@ -9,6 +10,7 @@ using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
 using ODC.Modules.Communication.Tickets.Queries.GetTicket;
+using ODC.Modules.Communication.Tickets.Queries.GetTicketHistory;
 using ODC.Modules.Communication.Tickets.Queries.ListTickets;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -79,6 +81,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the request.</returns>
     [HttpPost]
+    [EnableRateLimiting(RateLimitPolicies.Tickets)]
     [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<Created<TicketIdResponseDto>, ProblemHttpResult>> SubmitTicketAsync(
         [FromForm] SubmitTicketFormDto form,
@@ -109,6 +112,22 @@ internal sealed class TicketsController : ApiControllerBase
         => (await handler.HandleAsync(new GetTicketQuery(id), cancellationToken)).ToOk();
 
     /// <summary>
+    /// Gets the entries of the history before the ones the client has: a request answers with the newest hundred.
+    /// </summary>
+    /// <param name="id">The ticket.</param>
+    /// <param name="before">The oldest entry the client has.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries.</returns>
+    [HttpGet("{id:guid}/messages")]
+    public async Task<Results<Ok<TicketHistoryDto>, ProblemHttpResult>> GetTicketHistoryAsync(
+        Guid id,
+        [FromQuery] Guid before,
+        IRequestHandler<GetTicketHistoryQuery, Result<TicketHistoryDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new GetTicketHistoryQuery(id, before), cancellationToken)).ToOk();
+
+    /// <summary>
     /// Writes a message in a request (multipart: the text and up to ten files).
     /// </summary>
     /// <param name="id">The ticket.</param>
@@ -118,6 +137,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
     [HttpPost("{id:guid}/messages")]
+    [EnableRateLimiting(RateLimitPolicies.TicketMessages)]
     [RequestSizeLimit(UploadRequestLimits.Message)]
     public async Task<Results<NoContent, ProblemHttpResult>> CommentOnTicketAsync(
         Guid id,
@@ -214,7 +234,8 @@ internal sealed class TicketsController : ApiControllerBase
         => OpenAsync(new DownloadTicketAttachmentQuery(id, attachmentId, Thumbnail: true), handler, cancellationToken);
 
     /// <summary>
-    /// Opens the file and sets the cache policy of photos: an attachment never changes under its identifier.
+    /// Opens the file. The browser keeps a photo but asks for it every time by its entity tag (an attachment never changes
+    /// under its identifier), so whoever lost access to the request no longer sees it (audit OBJ-08).
     /// </summary>
     /// <param name="query">The file.</param>
     /// <param name="handler">The handler.</param>
@@ -226,11 +247,6 @@ internal sealed class TicketsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(query, cancellationToken);
-        if (result.IsSuccess && result.Value.ContentType == MediaTypeNames.Image.Avif)
-        {
-            Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
-        }
-
-        return result.ToFile();
+        return result.ToRevalidatedPhoto(Response, query.AttachmentId, query.Thumbnail);
     }
 }

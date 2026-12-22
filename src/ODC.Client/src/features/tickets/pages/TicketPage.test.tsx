@@ -30,6 +30,8 @@ function makeTicket(overrides: Partial<Schemas["TicketDetailsDto"]> = {}): Schem
         assignee: null,
         createdAt: "2026-11-02T08:00:00Z",
         lastActivityAt: "2026-11-02T09:00:00Z",
+        description: null,
+        hasEarlier: false,
         messages: [
             {
                 id: "m-1",
@@ -272,5 +274,24 @@ describe("TicketPage", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(screen.getByRole("heading", { level: 1, name: "Звернення" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Підтримка" })).toHaveAttribute("href", "/requests");
+    });
+
+    it("shows the description of a long request first and loads the earlier messages on demand", async () => {
+        const ticket = makeTicket();
+        const [description, ...newest] = ticket.messages;
+        const earlier = mockApi("get", "/api/v1/tickets/{id}/messages", {
+            messages: [description, { ...description, id: "m-old", body: "Давнє повідомлення" }],
+            hasEarlier: false,
+        } as Schemas["TicketHistoryDto"]);
+        const page = renderTicket(makeTicket({ description: description ?? null, messages: newest, hasEarlier: true }));
+
+        expect(await screen.findByText("Після натискання нічого не відбувається.")).toBeInTheDocument();
+        expect(screen.queryByText("Давнє повідомлення")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Показати раніші повідомлення" }));
+
+        expect(await screen.findByText("Давнє повідомлення")).toBeInTheDocument();
+        expect(earlier[0]?.query.get("before")).toBe("m-2");
+        expect(screen.getAllByText("Після натискання нічого не відбувається.")).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: "Показати раніші повідомлення" })).not.toBeInTheDocument();
     });
 });

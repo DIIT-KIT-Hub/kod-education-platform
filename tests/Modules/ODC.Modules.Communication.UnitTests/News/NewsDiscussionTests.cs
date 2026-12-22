@@ -7,6 +7,9 @@ using ODC.Modules.Communication.News.Discussion.Commands.EditNewsComment;
 using ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
+using ODC.Modules.Communication.News.Discussion.Queries.GetNewsReplies;
+using ODC.Modules.Communication.News.Discussion.Services;
+using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
@@ -136,6 +139,66 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         Assert.Equal("Гілка 3", last.Body);
         Assert.Equal("Відповідь 3", Assert.Single(last.Replies).Body);
     }
+
+    [Fact]
+    public async Task A_thread_of_a_thousand_replies_is_read_in_parts_and_leaves_the_others_whole()
+    {
+        // Audit RATE-05: a page returned every reply of its threads, and one thread could be made endless.
+        var article = _world.News("Новина");
+        var reader = _world.As(_world.EmployeeB);
+        var endless = (await reader.SendAsync(new CommentOnNewsCommand(article.Id, null, "Довга гілка"))).Ok();
+        var quiet = (await reader.SendAsync(new CommentOnNewsCommand(article.Id, null, "Коротка гілка"))).Ok();
+        (await reader.SendAsync(new CommentOnNewsCommand(article.Id, quiet, "Єдина відповідь"))).Ok();
+        var root = _world.Master.NewsComments.Single(c => c.Id == endless);
+        var replies = Enumerable.Range(1, 1_200).Select(i => new NewsComment(article.Id, _world.EmployeeA.Id, root, $"Відповідь {i}")).ToList();
+        _world.Master.NewsComments.AddRange(replies);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var page = (await reader.SendAsync(new GetNewsDiscussionQuery(article.Id, 1, 10, CommentSort.Oldest))).Ok();
+
+        var (thread, other) = (page.Comments[0], page.Comments[1]);
+        Assert.Equal(1_200, thread.ReplyCount);
+        Assert.Equal(DiscussionReader.MaxReplies - 1, thread.Replies.Count);
+        Assert.Equal("Єдина відповідь", Assert.Single(other.Replies).Body);
+        Assert.Null(other.MoreAfter);
+
+        // The rest comes in parts, each reply exactly once, with the comment it answers named.
+        var read = thread.Replies.Select(static r => r.Id).ToList();
+        for (var after = thread.MoreAfter; after is not null;)
+        {
+            var part = (await reader.SendAsync(new GetNewsRepliesQuery(article.Id, endless, after))).Ok();
+            Assert.InRange(part.Replies.Count, 1, DiscussionReader.MaxReplies);
+            Assert.All(part.Replies, r => Assert.Equal(_world.EmployeeB.Id, r.ReplyTo?.Id));
+            read.AddRange(part.Replies.Select(static r => r.Id));
+            after = part.MoreAfter;
+        }
+
+        Assert.Equal(1_200, read.Count);
+        Assert.Equal(replies.Select(static r => r.Id).ToHashSet(), read.ToHashSet());
+    }
+
+    [Fact]
+    public async Task Replies_go_on_only_from_a_place_the_server_gave_in_a_discussion_the_reader_sees()
+    {
+        var article = _world.News("Новина");
+        var reader = _world.As(_world.EmployeeB);
+        var thread = (await reader.SendAsync(new CommentOnNewsCommand(article.Id, null, "Гілка"))).Ok();
+        var place = $"{DateTimeOffset.UtcNow.UtcTicks}-{Guid.Empty:N}";
+
+        Assert.Empty((await reader.SendAsync(new GetNewsRepliesQuery(article.Id, thread, place))).Ok().Replies);
+        Assert.Equal(ErrorType.Validation, (await reader.SendAsync(new GetNewsRepliesQuery(article.Id, thread, "not-a-place"))).Failure());
+        article.Unpublish();
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ErrorType.NotFound, (await reader.SendAsync(new GetNewsRepliesQuery(article.Id, thread, place))).Failure());
+    }
+
+    [Theory]
+    [InlineData(new[] { 3, 5 }, 10, 10)]
+    [InlineData(new[] { 3, 50 }, 10, 7)]
+    [InlineData(new[] { 40, 1, 50 }, 11, 5)]
+    [InlineData(new[] { 100, 100, 100 }, 10, 3)]
+    public void Threads_share_an_answer_equally_and_the_short_ones_stay_whole(int[] sizes, int budget, int share)
+        => Assert.Equal(share, DiscussionReader.ShareOf(sizes, budget));
 
     [Fact]
     public async Task Only_the_author_edits_and_only_news_managers_delete_other_comments()

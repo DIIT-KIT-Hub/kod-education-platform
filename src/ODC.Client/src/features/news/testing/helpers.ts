@@ -116,6 +116,7 @@ export function makeComment(overrides: Partial<Schemas["NewsCommentDto"]> = {}):
         canDelete: false,
         replyCount: replies.length,
         replies,
+        moreAfter: null,
         ...overrides,
     };
 }

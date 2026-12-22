@@ -196,6 +196,11 @@ internal sealed class TwoOrganizations : IDisposable
     public MemoryFileStorage Files { get; } = new();
 
     /// <summary>
+    /// Gets the disk of the attachments (with room until a test fills it).
+    /// </summary>
+    public ScriptedStorageSpace Space { get; } = new();
+
+    /// <summary>
     /// Gets the chat changes sent to the members' pages.
     /// </summary>
     public RecordedChatEvents ChatEvents { get; } = new();
@@ -285,6 +290,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IImageProcessor, FakeImageProcessor>();
         services.AddSingleton<IMediaStorage>(Storage);
         services.AddSingleton<IFileStorage>(Files);
+        services.AddSingleton<IStorageSpace>(Space);
         services.AddSingleton<IChatEvents>(ChatEvents);
         services.AddSingleton<INotificationEvents>(NotificationEvents);
         services.AddSingleton<IEmailOutbox>(Emails);
@@ -508,6 +514,20 @@ internal sealed class TwoOrganizations : IDisposable
             Stored.Remove(storageKey);
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>
+    /// A disk with room for attachments until a test fills it.
+    /// </summary>
+    internal sealed class ScriptedStorageSpace : IStorageSpace
+    {
+        /// <summary>
+        /// Gets or sets a value indicating whether the disk is almost full.
+        /// </summary>
+        public bool IsLow { get; set; }
+
+        /// <inheritdoc />
+        public bool HasRoomFor(long size) => !IsLow;
     }
 
     /// <summary>

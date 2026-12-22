@@ -2,8 +2,9 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { CommentSort, MediaDto, ReactionKind } from "@/shared/api/schema";
+import type { CommentSort, MediaDto, NewsCommentDto, NewsDiscussionDto, ReactionKind } from "@/shared/api/schema";
 import { shrinkImage } from "@/shared/lib/image";
+import { addReplies, findPath } from "@/features/news/lib/discussionTree";
 
 /**
  * The filters and paging of a news list (from the address).
@@ -95,22 +96,100 @@ export function articleForEditQuery(id: string) {
 }
 
 /**
- * The reactions and one page of comment threads of an article.
+ * What of a discussion the reader sees.
+ */
+export interface DiscussionView {
+    /** The page of threads. */
+    readonly page: number;
+    /** The order of the threads. */
+    readonly sort: CommentSort;
+    /** How many further parts of a long thread the reader opened, by the thread. */
+    readonly parts: Readonly<Record<string, number>>;
+    /** The comments that must be there (the one of a link, the reader's own reply), wherever in their threads they are. */
+    readonly wanted: readonly string[];
+}
+
+/**
+ * A discussion with the further parts of its long threads.
+ */
+export interface LoadedDiscussion extends NewsDiscussionDto {
+    /** How many further parts of each thread are in the tree. */
+    readonly loadedParts: Readonly<Record<string, number>>;
+}
+
+/** The most parts loaded to find a wanted comment: it may be on another page of threads. */
+const maxSearchedParts = 10;
+
+/**
+ * Loads a page of the discussion, then the further parts of its long threads: the server answers only their first
+ * replies. Everything is read together, so a refresh shows one state of the whole tree.
  * @param articleId The article.
- * @param page The page of threads.
- * @param sort The order of the threads.
+ * @param view What of it is seen.
+ * @param signal Cancels the calls.
+ * @returns The discussion.
+ */
+async function loadDiscussion(articleId: string, view: DiscussionView, signal: AbortSignal): Promise<LoadedDiscussion> {
+    const data = await unwrap(
+        api.GET("/api/v1/news/{articleId}/discussion", {
+            signal,
+            params: { path: { articleId }, query: { page: view.page, pageSize: 10, sort: view.sort } },
+        }),
+    );
+    const loadedParts: Record<string, number> = {};
+
+    /**
+     * Loads the next part of a thread.
+     * @param thread The thread as loaded so far.
+     * @param after Where the part begins.
+     * @returns The thread with it.
+     */
+    async function extend(thread: NewsCommentDto, after: string): Promise<NewsCommentDto> {
+        const part = await unwrap(
+            api.GET("/api/v1/news/{articleId}/comments/{commentId}/replies", {
+                signal,
+                params: { path: { articleId, commentId: thread.id }, query: { after } },
+            }),
+        );
+        loadedParts[thread.id] = (loadedParts[thread.id] ?? 0) + 1;
+        return addReplies(thread, part.replies, part.moreAfter);
+    }
+
+    const comments = await Promise.all(
+        data.comments.map(async (thread) => {
+            let current = thread;
+            for (let left = view.parts[thread.id] ?? 0; left > 0 && current.moreAfter !== null; left--) {
+                current = await extend(current, current.moreAfter);
+            }
+
+            return current;
+        }),
+    );
+
+    let searched = 0;
+    for (const id of view.wanted) {
+        for (let index = 0; index < comments.length && findPath(comments, id).length === 0; index++) {
+            let thread = comments[index];
+            while (thread && thread.moreAfter !== null && searched < maxSearchedParts && findPath([thread], id).length === 0) {
+                thread = await extend(thread, thread.moreAfter);
+                comments[index] = thread;
+                searched++;
+            }
+        }
+    }
+
+    return { ...data, comments, loadedParts };
+}
+
+/**
+ * The reactions to an article and one page of its comment threads.
+ * @param articleId The article.
+ * @param view What of it is seen.
  * @returns The query.
  */
-export function discussionQuery(articleId: string, page: number, sort: CommentSort) {
+export function discussionQuery(articleId: string, view: DiscussionView) {
     return queryOptions({
-        queryKey: [...newsKeys.discussion(articleId), page, sort],
-        queryFn: ({ signal }) =>
-            unwrap(
-                api.GET("/api/v1/news/{articleId}/discussion", {
-                    signal,
-                    params: { path: { articleId }, query: { page, pageSize: 10, sort } },
-                }),
-            ),
+        queryKey: [...newsKeys.discussion(articleId), view],
+        queryFn: ({ signal }) => loadDiscussion(articleId, view, signal),
         placeholderData: (previous) => previous,
         // No live updates: a reader returning to the tab sees what others wrote meanwhile.
         staleTime: 0,

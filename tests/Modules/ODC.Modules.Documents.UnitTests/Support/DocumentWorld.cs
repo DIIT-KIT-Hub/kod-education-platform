@@ -13,6 +13,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
@@ -174,6 +175,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the signing settings the handlers read (the quotas of the signed files).</summary>
     public SigningOptions Signing { get; } = new();
+
+    /// <summary>Gets the quotas of the stored files.</summary>
+    public StorageQuotaOptions StorageQuotas { get; } = new();
 
     /// <summary>Gets the permissions of people who work only in an organization outside the tests' database.</summary>
     public Dictionary<Guid, IReadOnlySet<string>> PermissionsElsewhere { get; } = [];
@@ -338,6 +342,8 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IImageProcessor>(Images);
         services.AddSingleton<IMediaStorage>(World.Storage);
         services.AddSingleton<IFileStorage>(Files);
+        services.AddSingleton<IStorageSpace>(World.Space);
+        services.AddSingleton(Options.Create(StorageQuotas));
         services.AddSingleton<IChatEvents>(World.ChatEvents);
         services.AddSingleton<INotificationEvents>(World.NotificationEvents);
         services.AddSingleton<IEmailOutbox>(World.Emails);

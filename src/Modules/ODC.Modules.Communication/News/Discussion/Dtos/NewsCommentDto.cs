@@ -1,7 +1,6 @@
-using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.SharedKernel.Dtos;
 
-namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
+namespace ODC.Modules.Communication.News.Discussion.Dtos;
 
 /// <summary>
 /// A comment with the branch of replies under it.
@@ -20,6 +19,10 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 /// <param name="CanDelete">Whether the current user may delete the comment (its author or a moderator).</param>
 /// <param name="ReplyCount">The number of replies in the whole branch under this comment (deleted ones excluded).</param>
 /// <param name="Replies">The direct replies, oldest first, each with its own branch.</param>
+/// <param name="MoreAfter">
+/// Of a top-level comment whose thread has more replies than the answer holds: where the next part begins (the parameter
+/// <c>after</c> of the replies of the thread); <see langword="null"/> when the whole branch is here.
+/// </param>
 public sealed record NewsCommentDto(
     Guid Id,
     Guid? ParentId,
@@ -34,4 +37,5 @@ public sealed record NewsCommentDto(
     bool CanEdit,
     bool CanDelete,
     int ReplyCount,
-    IReadOnlyList<NewsCommentDto> Replies);
+    IReadOnlyList<NewsCommentDto> Replies,
+    string? MoreAfter);

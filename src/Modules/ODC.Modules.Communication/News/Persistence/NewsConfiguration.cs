@@ -67,7 +67,9 @@ internal sealed class NewsConfiguration :
             $"depth BETWEEN 0 AND {NewsComment.MaxDepth} AND (parent_id IS NULL) = (depth = 0)"));
         builder.Property(static c => c.Body).HasMaxLength(NewsComment.BodyMaxLength);
         builder.HasIndex(static c => new { c.ArticleId, c.ParentId, c.CreatedAt });
-        builder.HasIndex(static c => new { c.ArticleId, c.RootId });
+
+        // The replies of a thread in the order they were written, read in parts (audit RATE-05).
+        builder.HasIndex(static c => new { c.ArticleId, c.RootId, c.CreatedAt, c.Id });
 
         builder.HasOne<NewsArticle>()
             .WithMany()

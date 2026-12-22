@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -21,6 +20,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="numbers">The registration number generator.</param>
 /// <param name="audit">The audit logger.</param>
@@ -29,6 +29,7 @@ internal sealed class CreateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    DocumentFiles files,
     IFileStorage fileStorage,
     IDocumentNumberGenerator numbers,
     IAuditLogger audit,
@@ -72,9 +73,16 @@ internal sealed class CreateDocumentHandler(
             return invalidSigners;
         }
 
+        // The space of the file is held until the document is saved (audit RATE-01).
+        var reserved = await files.ReserveAsync(me, command.File, cancellationToken);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        await using var space = reserved.Value;
         var blob = await fileStorage.SaveAsync(command.File.Content, "documents", FileRules.MaxDocumentSize, cancellationToken);
         var saved = false;
-        Guid? documentId = null;
         try
         {
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
@@ -94,7 +102,6 @@ internal sealed class CreateDocumentHandler(
                 }
 
                 await desk.AdmitSignersAsync(document, cancellationToken);
-                documentId = document.Id;
                 db.Documents.Add(document);
                 audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{number} «{document.Title}»");
                 await db.SaveChangesAsync(cancellationToken);
@@ -108,32 +115,10 @@ internal sealed class CreateDocumentHandler(
         finally
         {
             // A failure after the commit (an interceptor of the save) leaves a document that needs its file.
-            if (!saved && !await SavedAsync(documentId))
+            if (!saved)
             {
-                await fileStorage.DeleteAsync(blob.StorageKey, CancellationToken.None);
+                await files.DeleteUnsavedAsync(blob.StorageKey);
             }
-        }
-    }
-
-    /// <summary>
-    /// Whether the document was saved after all (an unanswered check counts as saved: the file stays).
-    /// </summary>
-    /// <param name="id">The document (null: it was not being saved yet).</param>
-    /// <returns>The result.</returns>
-    private async Task<bool> SavedAsync(Guid? id)
-    {
-        if (id is null)
-        {
-            return false;
-        }
-
-        try
-        {
-            return await db.Documents.AsNoTracking().AnyAsync(d => d.Id == id, CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return true;
         }
     }
 }

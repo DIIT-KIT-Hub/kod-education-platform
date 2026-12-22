@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize } from "./attachments";
+import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize, mayTellLocation } from "./attachments";
 
 /**
  * A file with a name (the content does not matter for the allow-list).
@@ -96,5 +96,15 @@ describe("isAllowedFile", () => {
 
     it("refuses a name ending with a dot", () => {
         expect(isAllowedFile(named("file."))).toBe(false);
+    });
+
+    it.each([
+        ["IMG_1.HEIC", true],
+        ["clip.mp4", true],
+        ["clip.mov", true],
+        ["photo.jpg", false],
+        ["report.pdf", false],
+    ])("knows whether %s may tell where it was taken", (name, expected) => {
+        expect(mayTellLocation(named(name))).toBe(expected);
     });
 });

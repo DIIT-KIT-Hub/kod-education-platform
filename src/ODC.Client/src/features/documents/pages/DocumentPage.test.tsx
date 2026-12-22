@@ -168,6 +168,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         actions: noActions,
         combinedSignatureId: null,
         annulledSignatures: [],
+        refusals: [],
         ...overrides,
     };
 }
@@ -467,6 +468,28 @@ describe("DocumentPage", () => {
             "href",
             "/api/v1/documents/doc-1/annulled-signatures/ann-1/document",
         );
+    });
+
+    it("keeps the refusals of people the author took off the route", async () => {
+        mockDocument(
+            makeDocument({
+                status: "Signed",
+                refusals: [
+                    {
+                        id: "ref-1",
+                        userId: "user-9",
+                        fullName: "Бондар Олег Петрович",
+                        reason: "Невірні дати",
+                        refusedAt: "2026-11-04T10:00:00Z",
+                    },
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByRole("heading", { name: "Попередні відмови" })).toBeInTheDocument();
+        expect(signatureRows("Попередні відмови")[0]).toEqual(["Бондар Олег Петрович", "04.11.2026, 12:00", "Невірні дати"]);
     });
 
     it("offers the document with all signatures of a cumulative chain", async () => {

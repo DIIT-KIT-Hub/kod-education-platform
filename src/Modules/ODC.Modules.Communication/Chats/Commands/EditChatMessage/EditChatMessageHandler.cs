@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -25,23 +26,30 @@ internal sealed class EditChatMessageHandler(OrganizationDbContext db, IRichText
         var chatId = request.ChatId;
         var messageId = request.MessageId;
         var body = request.Body;
-        var found = await room.GetOwnMessageAsync(chatId, messageId, Texts.T("Редагувати можна лише власні повідомлення."), cancellationToken);
-        if (!found.IsSuccess)
+        var html = sanitizer.SanitizeMessage(body ?? string.Empty);
+        for (var attempt = 1; ; attempt++)
         {
-            return found.Error;
-        }
+            var found = await room.GetOwnMessageAsync(chatId, messageId, Texts.T("Редагувати можна лише власні повідомлення."), cancellationToken);
+            if (!found.IsSuccess)
+            {
+                return found.Error;
+            }
 
-        try
-        {
-            var html = sanitizer.SanitizeMessage(body ?? string.Empty);
-            found.Value.Edit(html, sanitizer.ToText(html), timeProvider.GetUtcNow());
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                found.Value.Edit(html, sanitizer.ToText(html), timeProvider.GetUtcNow());
+                await db.SaveChangesAsync(cancellationToken);
+                return await room.PublishChangedMessageAsync(chatId, messageId, cancellationToken);
+            }
+            catch (DomainException exception)
+            {
+                return Error.Validation(exception.Message);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < ChatService.SendAttempts)
+            {
+                // Changed or deleted from another page meanwhile: decided again on the message as it is.
+                db.DiscardChanges();
+            }
         }
-        catch (DomainException exception)
-        {
-            return Error.Validation(exception.Message);
-        }
-
-        return await room.PublishChangedMessageAsync(chatId, messageId, cancellationToken);
     }
 }

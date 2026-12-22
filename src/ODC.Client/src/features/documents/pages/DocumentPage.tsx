@@ -51,7 +51,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
-import { AnnulledSignatures, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
+import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import styles from "./documents.module.css";
@@ -451,10 +451,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     </Card>
                 </div>
 
-                {(document.signatures.length > 0 || document.annulledSignatures.length > 0) && (
+                {document.signatures.length + document.annulledSignatures.length + document.refusals.length > 0 && (
                     <div className={[styles.cardWide, layout.stackLg].join(" ")}>
                         {document.signatures.length > 0 && <DocumentSignatures document={document} />}
                         {document.annulledSignatures.length > 0 && <AnnulledSignatures document={document} />}
+                        {document.refusals.length > 0 && <DocumentRefusals document={document} />}
                     </div>
                 )}
             </div>

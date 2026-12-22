@@ -4,6 +4,7 @@ import { useId } from "react";
 import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize } from "@/shared/lib/attachments";
 import { formatFileSize } from "@/shared/i18n/format";
 import { Icon } from "@/shared/ui/Icon";
+import { LocationNotice } from "@/shared/ui/LocationNotice";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./tickets.module.css";
 
@@ -111,6 +112,7 @@ export function FilePicker({ files, onChange, disabled }: FilePickerProps) {
                     ))}
                 </ul>
             )}
+            <LocationNotice files={files} />
         </div>
     );
 }

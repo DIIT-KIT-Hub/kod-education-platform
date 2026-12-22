@@ -11,7 +11,8 @@ internal sealed class DocumentConfiguration :
     IEntityTypeConfiguration<Document>,
     IEntityTypeConfiguration<DocumentSigner>,
     IEntityTypeConfiguration<DocumentSignature>,
-    IEntityTypeConfiguration<AnnulledSignature>
+    IEntityTypeConfiguration<AnnulledSignature>,
+    IEntityTypeConfiguration<DocumentRefusal>
 {
     /// <summary>
     /// The name of the sequence that issues document registration numbers.
@@ -68,6 +69,24 @@ internal sealed class DocumentConfiguration :
             .WithOne()
             .HasForeignKey(static s => s.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(static d => d.Refusals)
+            .WithOne()
+            .HasForeignKey(static r => r.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<DocumentRefusal> builder)
+    {
+        builder.ToTable("document_refusals");
+        builder.Property(static r => r.Reason).HasMaxLength(DocumentSigner.CommentMaxLength);
+        builder.HasIndex(static r => r.DocumentId);
+
+        builder.HasOne(static r => r.User)
+            .WithMany()
+            .HasForeignKey(static r => r.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     /// <inheritdoc />

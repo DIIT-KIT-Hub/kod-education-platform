@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
 #pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the options class lays out the private folder (the root, an organization's folder)
@@ -20,6 +21,13 @@ public sealed class StorageOptions
     /// It must not be inside <c>wwwroot</c>.
     /// </summary>
     public string PrivateRoot { get; set; } = "App_Data/storage";
+
+    /// <summary>
+    /// Gets or sets how many free megabytes of the disk are kept for documents and signatures: with less left, chats and
+    /// requests take no new files (503 <c>storage_low</c>) and the readiness is degraded. Zero turns the reserve off.
+    /// </summary>
+    [Range(0, 104_857_600)]
+    public int AttachmentReserveMegabytes { get; set; } = 2_048;
 
     /// <summary>
     /// Gets the absolute root folder.

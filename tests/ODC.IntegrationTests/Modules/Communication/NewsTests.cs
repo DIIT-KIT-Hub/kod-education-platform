@@ -67,6 +67,7 @@ public sealed class NewsTests(OdcApplication app)
 
         using var own = await admin.GetAsync(image.Url);
         Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        Assert.True(own.Headers.CacheControl is { Private: true, NoCache: true }, own.Headers.CacheControl?.ToString());
         using var other = await fundHead.GetAsync(image.Url);
         Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
         using var thumbnail = await fundHead.GetAsync(image.ThumbnailUrl);
@@ -75,6 +76,7 @@ public sealed class NewsTests(OdcApplication app)
         await admin.PostAsync<CreatedIdDto>("/api/v1/news", Article("Новина із зображенням") with { Body = $"<p>Текст</p><p><img src=\"{image.Url}\"></p>" });
         using var shown = await fundHead.GetAsync(image.Url);
         Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+        Assert.True(shown.Headers.CacheControl is { NoCache: false, MaxAge.Days: 365 }, shown.Headers.CacheControl?.ToString());
     }
 
     /// <summary>

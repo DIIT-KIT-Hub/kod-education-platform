@@ -8,4 +8,5 @@ namespace ODC.Platform.Shared.Email;
 /// <param name="Subject">The subject.</param>
 /// <param name="Html">The HTML body.</param>
 /// <param name="Text">The plain text body (mail programs without HTML).</param>
-public sealed record EmailMessage(string To, string ToName, string Subject, string Html, string Text);
+/// <param name="Priority">Which e-mails go first when many wait.</param>
+public sealed record EmailMessage(string To, string ToName, string Subject, string Html, string Text, EmailPriority Priority = EmailPriority.Notice);

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { Send } from "lucide-react";
+import { History, Send } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { TicketMessageDto } from "@/shared/api/schema";
@@ -20,17 +20,26 @@ import styles from "./tickets.module.css";
  * Props of {@link TicketThread}.
  */
 export interface TicketThreadProps {
-    /** The history, oldest first (the first message is the description). */
+    /** The loaded entries of the history, oldest first. */
     readonly messages: readonly TicketMessageDto[];
+    /** The description while entries are missing between it and the messages; otherwise the first message is it. */
+    readonly description: TicketMessageDto | null;
+    /** Whether the history has entries before the loaded ones. */
+    readonly hasEarlier: boolean;
+    /** Whether the request is being loaded. */
+    readonly loading: boolean;
+    /** Loads the entries before the loaded ones. */
+    readonly onLoadEarlier: () => void;
 }
 
 /**
  * The history of a request: the description, the messages of the author and the handlers (the handlers' ones marked)
- * and short notes about the changes of the state and the handler.
+ * and short notes about the changes of the state and the handler. A long history begins with its newest entries; the
+ * earlier ones are loaded with the button under the description.
  * @param props The props.
  * @returns The history.
  */
-export function TicketThread({ messages }: TicketThreadProps) {
+export function TicketThread({ messages, description, hasEarlier, loading, onLoadEarlier }: TicketThreadProps) {
     const { t } = useLingui();
 
     /**
@@ -46,39 +55,50 @@ export function TicketThread({ messages }: TicketThreadProps) {
         return message.body ? t`Виконавець: ${message.body}` : t`Виконавця знято`;
     }
 
+    /**
+     * An entry of the history.
+     * @param message The entry.
+     * @param first Whether it is the description.
+     * @returns The list item.
+     */
+    function entry(message: TicketMessageDto, first: boolean) {
+        return message.kind === "Comment" ? (
+            <li key={message.id} className={styles.message} data-staff={!message.fromAuthor || undefined} data-first={first || undefined}>
+                <Avatar name={message.author.fullName} photoId={message.author.photoId} size="sm" decorative />
+                <div className={styles.messageCard}>
+                    <div className={styles.messageHeader}>
+                        <span className={styles.messageAuthor}>{message.author.fullName}</span>
+                        {!message.fromAuthor && <Badge tone="inverse">{t`Підтримка`}</Badge>}
+                        {first && <Badge tone="outline">{t`Опис звернення`}</Badge>}
+                        <time className={styles.messageTime} dateTime={message.createdAt}>
+                            {formatDateTime(message.createdAt)}
+                        </time>
+                    </div>
+                    {message.body && <p className={styles.messageBody}>{message.body}</p>}
+                    {message.attachments.length > 0 && <TicketAttachments items={message.attachments} />}
+                </div>
+            </li>
+        ) : (
+            <li key={message.id} className={styles.note}>
+                <span>{note(message)}</span>
+                <span className={styles.noteMeta}>
+                    {message.author.fullName} · {formatDateTime(message.createdAt)}
+                </span>
+            </li>
+        );
+    }
+
     return (
         <ol className={styles.thread}>
-            {messages.map((message, index) =>
-                message.kind === "Comment" ? (
-                    <li
-                        key={message.id}
-                        className={styles.message}
-                        data-staff={!message.fromAuthor || undefined}
-                        data-first={index === 0 || undefined}
-                    >
-                        <Avatar name={message.author.fullName} photoId={message.author.photoId} size="sm" decorative />
-                        <div className={styles.messageCard}>
-                            <div className={styles.messageHeader}>
-                                <span className={styles.messageAuthor}>{message.author.fullName}</span>
-                                {!message.fromAuthor && <Badge tone="inverse">{t`Підтримка`}</Badge>}
-                                {index === 0 && <Badge tone="outline">{t`Опис звернення`}</Badge>}
-                                <time className={styles.messageTime} dateTime={message.createdAt}>
-                                    {formatDateTime(message.createdAt)}
-                                </time>
-                            </div>
-                            {message.body && <p className={styles.messageBody}>{message.body}</p>}
-                            {message.attachments.length > 0 && <TicketAttachments items={message.attachments} />}
-                        </div>
-                    </li>
-                ) : (
-                    <li key={message.id} className={styles.note}>
-                        <span>{note(message)}</span>
-                        <span className={styles.noteMeta}>
-                            {message.author.fullName} · {formatDateTime(message.createdAt)}
-                        </span>
-                    </li>
-                ),
+            {description && entry(description, true)}
+            {hasEarlier && (
+                <li className={styles.note}>
+                    <Button variant="ghost" size="sm" icon={History} busy={loading} onClick={onLoadEarlier}>
+                        {t`Показати раніші повідомлення`}
+                    </Button>
+                </li>
             )}
+            {messages.map((message, index) => entry(message, index === 0 && !hasEarlier))}
         </ol>
     );
 }

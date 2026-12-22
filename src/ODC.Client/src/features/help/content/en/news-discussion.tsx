@@ -29,7 +29,8 @@ export function Content() {
                     so a thread can have several levels. Above a reply you see whom it answers (“in reply to: …”). The line to the left of a
                     thread collapses it (<Ui>Collapse the thread</Ui>). The first 5 replies are shown under a comment, <Ui>More replies</Ui>{" "}
                     opens the rest; very deep threads (on a phone, deeper than two levels) open on their own with{" "}
-                    <Ui>Continue this thread</Ui>, and <Ui>Back to all comments</Ui> returns to the discussion.
+                    <Ui>Continue this thread</Ui>, and <Ui>Back to all comments</Ui> returns to the discussion. Very long threads (over 500
+                    replies) load in parts with the button at the end of the thread.
                 </li>
                 <li>
                     <strong>Your comment</strong> can be edited with <Ui>Edit</Ui> (it gets an “(edited)” mark) or deleted with{" "}

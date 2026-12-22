@@ -45,6 +45,13 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
             return Error.Validation(Texts.T("Звернення закрито: відповісти на нього не можна."));
         }
 
+        var reserved = await desk.ReserveAsync(me, request.Files, cancellationToken);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        await using var space = reserved.Value;
         var stored = new List<string>();
         try
         {

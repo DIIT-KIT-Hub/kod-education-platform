@@ -6,14 +6,17 @@ using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
+using ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
 using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
+using ODC.Modules.Notifications.Notifications.EventHandlers;
 using ODC.Modules.Notifications.Notifications.Options;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
@@ -129,6 +132,59 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         await a.SendAsync(chat, Text("Третє"), CancellationToken.None);
         Assert.Equal(2, (await b.SendAsync(new ListNotificationsQuery())).TotalCount);
         Assert.Equal(1, await b.SendAsync(new CountUnreadNotificationsQuery()));
+    }
+
+    [Fact]
+    public async Task A_deleted_message_or_comment_takes_its_quotation_out_of_the_notifications()
+    {
+        // Audit OBJ-07: the preview kept the text of a message its author had deleted for everyone.
+        var a = _world.As(_world.EmployeeA);
+        var chat = (await a.Chats.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        (await a.Chats.SendAsync(chat, Text("Перше"), CancellationToken.None)).Ok();
+        var secret = (await a.Chats.SendAsync(chat, Text("Пароль 12345"), CancellationToken.None)).Ok();
+        var article = _world.News("Новина");
+        var root = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
+        var reply = (await a.SendAsync(new CommentOnNewsCommand(article.Id, root, "Помилкова відповідь"))).Ok();
+        var before = (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items;
+        Assert.Equal(new[] { "Пароль 12345", "Помилкова відповідь" }.Order(), before.Select(static n => n.Preview).Order());
+
+        Assert.True((await a.Chats.DeleteAsync(chat, secret.Id, CancellationToken.None)).IsSuccess);
+        Assert.True((await a.SendAsync(new DeleteNewsCommentCommand(article.Id, reply))).IsSuccess);
+
+        // The notifications stay (something did happen), without the text.
+        var after = (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items;
+        Assert.Equal(2, after.Count);
+        Assert.All(after, static n => Assert.Null(n.Preview));
+        Assert.Contains(_world.NotificationEvents.Changed, c => c.UserId == _world.EmployeeB.Id);
+    }
+
+    [Fact]
+    public async Task A_signer_taken_off_the_route_keeps_no_word_of_the_document()
+    {
+        var context = _world.As(_world.EmployeeA);
+        var document = Guid.NewGuid();
+        await context.Get<INotifier>().NotifyAsync(
+            new NotificationDraft(NotificationKind.DocumentToSign, _world.EmployeeA.Id, document, "Наказ", "Премія Іваненку", "/documents"),
+            [_world.EmployeeB.Id, _world.EmployeeS.Id],
+            TestContext.Current.CancellationToken);
+
+        await new DeletedContent(context.Get<INotifier>()).HandleAsync(new ItemWithheld(document, [_world.EmployeeB.Id]), TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items).Preview);
+        Assert.Equal("Премія Іваненку", Assert.Single((await _world.As(_world.EmployeeS).SendAsync(new ListNotificationsQuery())).Items).Preview);
+    }
+
+    [Fact]
+    public async Task An_older_message_deleted_leaves_the_quotation_of_the_newest_one()
+    {
+        var a = _world.As(_world.EmployeeA).Chats;
+        var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var first = (await a.SendAsync(chat, Text("Перше"), CancellationToken.None)).Ok();
+        (await a.SendAsync(chat, Text("Друге"), CancellationToken.None)).Ok();
+
+        Assert.True((await a.DeleteAsync(chat, first.Id, CancellationToken.None)).IsSuccess);
+
+        Assert.Equal("Друге", Assert.Single((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items).Preview);
     }
 
     [Fact]

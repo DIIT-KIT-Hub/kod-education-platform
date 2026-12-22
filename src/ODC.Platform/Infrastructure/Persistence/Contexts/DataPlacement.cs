@@ -57,7 +57,8 @@ public static class DataPlacement
         typeof(PlatformSecret),
         typeof(OutboxEmail),
         typeof(OutboxMessage),
-        typeof(InboxMessage));
+        typeof(InboxMessage),
+        typeof(StorageReservation));
 
     /// <summary>
     /// Gets the platform's entities of every organization's database.
@@ -72,7 +73,8 @@ public static class DataPlacement
         typeof(AuditCheckpoint),
         typeof(QuarantinedAuditLink),
         typeof(OutboxMessage),
-        typeof(InboxMessage));
+        typeof(InboxMessage),
+        typeof(StorageReservation));
 
     /// <summary>
     /// Gets the entities of the master database: the platform's and the modules'.
