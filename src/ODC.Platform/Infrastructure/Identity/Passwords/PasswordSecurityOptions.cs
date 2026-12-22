@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Platform.Infrastructure.Identity.Passwords;
 
 /// <summary>
@@ -11,8 +13,14 @@ public sealed class PasswordSecurityOptions
     public const string SectionName = "Authentication:Passwords";
 
     /// <summary>
+    /// The largest <see cref="MaximumLength"/>: a request with a longer password is refused before anything is done with it.
+    /// </summary>
+    public const int LongestMaximum = 1024;
+
+    /// <summary>
     /// Gets or sets the maximum password length (also bounds the hashing work per request).
     /// </summary>
+    [Range(1, LongestMaximum)]
     public int MaximumLength { get; set; } = 128;
 
     /// <summary>

@@ -102,6 +102,7 @@ public static class DependencyInjection
             // The cabinet's own metrics and the database commands of a request (its log line, OpenTelemetry).
             services.AddMetrics();
             services.TryAddSingleton<OdcMetrics>();
+            services.TryAddSingleton<LogThrottle>();
             services.AddSingleton<DatabaseCommandCounter>();
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
