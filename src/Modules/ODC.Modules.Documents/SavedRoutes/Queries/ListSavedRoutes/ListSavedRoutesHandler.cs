@@ -105,7 +105,6 @@ internal sealed class ListSavedRoutesHandler(
     private async Task<Dictionary<Guid, UserLookupItemDto>> FindPeopleAsync(List<Guid> ids, IReadOnlySet<Guid> signing, CancellationToken cancellationToken)
     {
         var known = await directory.FindAsync(db.Members.Where(m => ids.Contains(m.Id)), cancellationToken);
-        known = [.. known.Select(static p => string.IsNullOrEmpty(p.Position) ? p with { Email = string.Empty } : p)];
         var people = (await external.DescribeGuestsAsync(known, cancellationToken)).ToDictionary(static p => p.Id);
         var unknown = signing.Where(id => !people.ContainsKey(id)).ToList();
         foreach (var person in await external.DescribeEligibleAsync(unknown, Permissions.Documents.Sign, cancellationToken))

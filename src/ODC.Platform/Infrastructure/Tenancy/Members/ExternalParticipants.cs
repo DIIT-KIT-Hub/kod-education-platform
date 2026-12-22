@@ -112,7 +112,9 @@ public sealed class ExternalParticipants(
 
     /// <summary>
     /// Names the organizations of the guests among people found here (copies of people of other organizations have no
-    /// position here): their organizations stand in place of the position.
+    /// position here): their organizations stand in place of the position, and the e-mail is left out, as
+    /// <see cref="SearchAsync"/> leaves it out — the staff of another organization tell their addresses themselves (audit
+    /// finding OBJ-06). Every list of people a picker or a form shows goes through here.
     /// </summary>
     /// <param name="people">The people found.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -137,7 +139,14 @@ public sealed class ExternalParticipants(
         var result = new List<UserLookupItemDto>(people.Count);
         foreach (var person in people)
         {
-            result.Add(homes.TryGetValue(person.Id, out var organizations) ? person with { Position = await GetNamesAsync(organizations, cancellationToken) } : person);
+            if (!string.IsNullOrEmpty(person.Position))
+            {
+                result.Add(person);
+                continue;
+            }
+
+            var names = homes.TryGetValue(person.Id, out var organizations) ? await GetNamesAsync(organizations, cancellationToken) : person.Position;
+            result.Add(person with { Position = names, Email = string.Empty });
         }
 
         return result;
