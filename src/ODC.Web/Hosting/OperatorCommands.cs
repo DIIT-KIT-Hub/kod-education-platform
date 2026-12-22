@@ -60,6 +60,8 @@ namespace ODC.Web.Hosting;
 /// <item><c>grant-administrator EMAIL [--yes]</c>: when nobody can administer the platform any more, says what would make
 /// an existing account its administrator; with <c>--yes</c> gives it the administrator's role in an active organization and
 /// unblocks it, audited (audit findings TEN-03, TEN-04; <see cref="AdministratorGrants"/>).</item>
+/// <item><c>anonymize-account EMAIL [--yes]</c>: says what the erasure of a blocked account's personal data changes and
+/// what stays; with <c>--yes</c> does it, audited (audit finding DB-13; <see cref="AccountAnonymization"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -77,12 +79,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -351,6 +353,9 @@ internal static partial class OperatorCommands
 
             case "grant-administrator" when command is [_, not ("--yes" or "--all")] or [_, not ("--yes" or "--all"), "--yes"]:
                 return await RunGrantAdministratorAsync(services, command[1], command.Length == 3, output, error, cancellationToken);
+
+            case "anonymize-account" when command is [_, not ("--yes" or "--all")] or [_, not ("--yes" or "--all"), "--yes"]:
+                return await RunAnonymizeAccountAsync(services, command[1], command.Length == 3, output, error, cancellationToken);
 
             case "backup" when command.Length == 2 && platform:
                 {
@@ -1107,6 +1112,41 @@ internal static partial class OperatorCommands
         await using var held = await services.GetRequiredService<DatabaseInitializer>().HoldStartLockAsync(cancellationToken);
         var report = await loss.DeclareLostAsync(held, cancellationToken);
         await output.WriteLineAsync($"The key of the platform's files was declared lost and a new one created (audited). Files moved to: {report.FilesAside ?? "(none)"}; {report.Archives} audit archives moved to: {report.ArchivesAside ?? "(none)"}; forgotten: {report.Photos} profile photos, {report.Images} images, {report.References} rows of modules (attachments of requests).".AsMemory(), cancellationToken);
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>anonymize-account EMAIL [--yes]</c> (audit finding DB-13; <see cref="AccountAnonymization"/>). Without
+    /// <c>--yes</c> it says what would change and changes nothing (exit 1).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="email">The address of the account.</param>
+    /// <param name="confirmed">Whether <c>--yes</c> was given.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunAnonymizeAccountAsync(IServiceProvider services, string email, bool confirmed, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var outcome = await services.GetRequiredService<AccountAnonymization>().AnonymizeAsync(email, confirmed, cancellationToken);
+        if (outcome.Refusal is { } refusal)
+        {
+            await error.WriteLineAsync(refusal.AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        foreach (var step in outcome.Steps)
+        {
+            await output.WriteLineAsync($"  {step}".AsMemory(), cancellationToken);
+        }
+
+        if (!confirmed)
+        {
+            await error.WriteLineAsync("Nothing was changed. This cannot be undone except from a backup: make sure the retention period of this person's data is over, then run the command again with --yes.".AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        await output.WriteLineAsync("Done (audited). The data remains in the backups made before until they are deleted.".AsMemory(), cancellationToken);
         return 0;
     }
 

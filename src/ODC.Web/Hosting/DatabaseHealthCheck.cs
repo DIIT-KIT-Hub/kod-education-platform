@@ -18,7 +18,7 @@ namespace ODC.Web.Hosting;
 /// that never came) or while an e-mail died within the last <see cref="EmailAdministration.AlertWindow"/> (refused for
 /// good or failed every attempt: invitations, codes, notices that never went; review R4-W02 — the operator's
 /// <c>email dead</c> lists them, <c>email retry</c> or <c>email discard</c> clears them, else they go after
-/// <see cref="OutboxEmail.KeptDead"/>; review R4-Y05: a single mistyped address formerly kept the cabinet degraded for
+/// <see cref="ODC.Platform.Shared.Email.EmailOptions.DeadRetentionDays"/>; review R4-Y05: a single mistyped address formerly kept the cabinet degraded for
 /// those 30 days, which taught the operators to ignore the check), or while the newest verification of an audit trail's
 /// chain found it broken (<see cref="AuditTrails"/>: until a verification finds it whole or the operator accepts it), or while the PostgreSQL server lacks the known security
 /// fixes (<see cref="PostgresReleases"/>). The answer is the status word only; which

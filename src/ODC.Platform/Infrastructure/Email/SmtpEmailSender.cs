@@ -18,7 +18,7 @@ namespace ODC.Platform.Infrastructure.Email;
 /// few seconds)
 /// over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message is deleted. One the server
 /// refuses for good for that message or its recipient (<see cref="SmtpRefusals"/>: an unknown mailbox, a policy, a
-/// malformed address) is dead (<see cref="OutboxEmail.Refused"/>), kept <see cref="OutboxEmail.KeptDead"/> for the
+/// malformed address) is dead (<see cref="OutboxEmail.Refused"/>), kept <see cref="EmailOptions.DeadRetentionDays"/> for the
 /// operator's <c>email retry</c> (review R4-W02) — but the class of a refusal is decided per session, not per message
 /// (review R4-V03): the same refusal (<see cref="SmtpRefusals.SameRefusal"/>) for <see cref="SameRefusalSpread"/> or more
 /// different recipients of a session — different domains for a refusal about a mailbox — is the server refusing the
@@ -246,7 +246,7 @@ internal sealed partial class SmtpEmailSender(
     }
 
     /// <summary>
-    /// Deletes the messages dead for longer than <see cref="OutboxEmail.KeptDead"/> (at most once an hour).
+    /// Deletes the messages dead for longer than <see cref="EmailOptions.DeadRetentionDays"/> (at most once an hour).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
@@ -261,7 +261,7 @@ internal sealed partial class SmtpEmailSender(
         _cleared = now;
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var before = now - OutboxEmail.KeptDead;
+        var before = now.AddDays(-options.Value.DeadRetentionDays);
         await master.OutboxEmails.Where(e => e.FailedAt != null && e.FailedAt < before).ExecuteDeleteAsync(cancellationToken);
     }
 

@@ -3472,6 +3472,11 @@ msgstr "the key is not meant for signing"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Ключ файлів додано"
+msgstr "File key added"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Ключ файлів платформи визнано втраченим"
 msgstr "Platform file key declared lost"
 
@@ -5517,6 +5522,11 @@ msgstr "Master database account"
 msgid "Обліковий запис заблоковано"
 msgstr "Account blocked"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обліковий запис знеособлено"
+msgstr "Account anonymized"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис кількох організацій"
 msgstr "Account in several organizations"
@@ -5777,6 +5787,11 @@ msgstr "The organization “{0}” was suspended"
 msgctxt "audit"
 msgid "Організацію видалено"
 msgstr "Organization deleted"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Організацію відновлено з резервної копії"
+msgstr "Organization restored from a backup"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Організацію зареєстровано. Сервер створює її базу даних — це може тривати кілька хвилин."
@@ -6876,6 +6891,11 @@ msgstr "Sand"
 msgid "Платформа"
 msgstr "Platform"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Платформу відновлено з резервної копії"
+msgstr "Platform restored from a backup"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "По батькові"
@@ -7148,6 +7168,16 @@ msgstr "Previous photo"
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Попередні відмови"
 msgstr "Earlier refusals"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Попередній ключ файлів вилучено"
+msgstr "Previous file key removed"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Попередній ключ шифрування файлів"
+msgstr "Previous file encryption key"
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній місяць"
@@ -9514,6 +9544,11 @@ msgstr "Completed at"
 msgctxt "audit-field"
 msgid "Час закриття"
 msgstr "Closed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час зміни ключа файлів"
+msgstr "File key changed at"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

@@ -85,6 +85,12 @@ public static class AuditActions
     /// </summary>
     public const string AdministratorGranted = "users.administrator-granted";
 
+    /// <summary>
+    /// The operator erased the personal data of an account nobody uses any more (<c>anonymize-account EMAIL --yes</c>,
+    /// audit finding DB-13). The platform's trail and those of the active organizations that had a copy of the profile.
+    /// </summary>
+    public const string AccountAnonymized = "users.anonymized";
+
     /// <summary>User blocked or unblocked.</summary>
     public const string UserStatusChanged = "users.status-changed";
 

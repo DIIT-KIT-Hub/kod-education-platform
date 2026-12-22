@@ -93,6 +93,7 @@ public static class DependencyInjection
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
             services.AddSingleton<PlatformAdministrators>();
             services.AddSingleton<AdministratorGrants>();
+            services.AddSingleton<AccountAnonymization>();
             services.AddScoped<OrganizationContext>();
             services.AddScoped<Memberships>();
             services.AddScoped<ExternalParticipants>();

@@ -8,7 +8,7 @@ namespace ODC.Platform.Infrastructure.Email;
 /// <summary>
 /// The operator's tool for the dead e-mails (operator command <c>email</c>, review R4-W02), the counterpart of
 /// <c>outbox</c>: a message that failed <see cref="OutboxEmail.MaxAttempts"/> times, one the mail server refused for good
-/// and one that cannot be read or written stays dead for <see cref="OutboxEmail.KeptDead"/> — nothing sends it —, until
+/// and one that cannot be read or written stays dead for <see cref="Shared.Email.EmailOptions.DeadRetentionDays"/> — nothing sends it —, until
 /// the operator, once the cause is fixed (the mail server's settings, a mistyped address corrected at the source),
 /// brings it back (<see cref="RetryAsync(Guid?, CancellationToken)"/>: no attempt counted, due at once, so a running
 /// sender takes it at its next round) or discards it (<see cref="DiscardAsync(Guid, CancellationToken)"/>). The e-mails
@@ -34,7 +34,7 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
     /// <summary>
     /// Gets how long a dead e-mail keeps the readiness check degraded after it died (review R4-Y05): long enough for a
     /// monitor polling <c>/health/ready</c> and an operator looking once a day to notice it, short of the
-    /// <see cref="OutboxEmail.KeptDead"/> it is kept — one mistyped address made the cabinet degraded for a month. The
+    /// <see cref="Shared.Email.EmailOptions.DeadRetentionDays"/> it is kept — one mistyped address made the cabinet degraded for a month. The
     /// moment it died is <see cref="OutboxEmail.FailedAt"/>; a message brought back that dies again counts anew.
     /// </summary>
     public static TimeSpan AlertWindow { get; } = TimeSpan.FromDays(1);

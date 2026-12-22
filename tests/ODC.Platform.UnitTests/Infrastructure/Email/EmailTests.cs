@@ -589,7 +589,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         await KillAsync(services, clock, 0);
         using var sender = Sender(services, Pickup(), clock);
 
-        clock.Advance(OutboxEmail.KeptDead - TimeSpan.FromHours(2));
+        clock.Advance(TimeSpan.FromDays(new EmailOptions().DeadRetentionDays) - TimeSpan.FromHours(2));
         await sender.ClearDeadAsync(Token);
         Assert.Equal(2, (await StoredAsync(services)).Count);
 

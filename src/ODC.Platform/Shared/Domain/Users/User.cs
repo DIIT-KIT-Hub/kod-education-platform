@@ -273,6 +273,30 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public void RemovePhoto() => PhotoId = null;
 
     /// <summary>
+    /// Takes the person out of the account (audit finding DB-13): a name that names nobody, an address under a domain no
+    /// mail reaches (RFC 6761: <c>.invalid</c>) made of the account's identifier, no phone, photo or taxpayer number, and
+    /// nothing to sign in with.
+    /// </summary>
+    public void Anonymize()
+    {
+        LastName = "Знеособлений";
+        FirstName = "користувач";
+        MiddleName = null;
+        PhoneNumber = null;
+        PhoneNumberConfirmed = false;
+        PhotoId = null;
+        SetTaxNumber(null);
+        TaxNumberConfirmedAt = null;
+        var address = $"{Id:N}@anonymized.invalid";
+        RewriteEmail(address, address.ToUpperInvariant());
+        EmailConfirmed = false;
+        PasswordHash = null;
+        TwoFactorEnabled = false;
+        SecurityStamp = Guid.NewGuid().ToString();
+        ResetActivationFailures();
+    }
+
+    /// <summary>
     /// Counts an activation code check (reserved before the code is compared, review R1-V01: a right code takes it back
     /// with <see cref="ReleaseActivationFailure"/>). Each time the wrong codes reach the limit again the account pauses: the first
     /// pause, then twice as long each time, at most the longest one (without overflow for any setting, review R1-T05);
