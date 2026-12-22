@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Serilog.Events;
 
 namespace ODC.Web.Logging;
@@ -20,9 +21,24 @@ public sealed class LoggingOptions
     public string FilePath { get; set; } = "App_Data/logs/odc-.log";
 
     /// <summary>
-    /// Gets or sets how many daily files are kept.
+    /// Gets or sets how many days the files are kept.
     /// </summary>
-    public int RetainedFiles { get; set; } = 31;
+    [Range(1, 3650)]
+    public int RetainedDays { get; set; } = 31;
+
+    /// <summary>
+    /// Gets or sets the size of one file in megabytes: a day that writes more goes on in another file
+    /// (<c>odc-20261026_001.log</c>).
+    /// </summary>
+    [Range(1, 1024)]
+    public int MaxFileMegabytes { get; set; } = 100;
+
+    /// <summary>
+    /// Gets or sets how many files are kept whatever their age. With <see cref="MaxFileMegabytes"/> it bounds the disk the
+    /// log takes (20 GB by default).
+    /// </summary>
+    [Range(1, 100_000)]
+    public int RetainedFiles { get; set; } = 200;
 
     /// <summary>
     /// Gets or sets the database table of the log (created on first use); empty — no log in a database.
@@ -32,6 +48,7 @@ public sealed class LoggingOptions
     /// <summary>
     /// Gets or sets how many days log rows are kept in the database.
     /// </summary>
+    [Range(1, 3650)]
     public int DatabaseRetentionDays { get; set; } = 90;
 
     /// <summary>

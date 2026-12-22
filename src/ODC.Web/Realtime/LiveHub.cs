@@ -21,8 +21,10 @@ namespace ODC.Web.Realtime;
 /// </summary>
 /// <param name="services">The services of the call: the handlers are resolved inside the methods, after the call got the
 /// organization of its connection (<c>OrganizationHubFilter</c>; the hub is created before the filters run).</param>
+/// <param name="connections">The open connections of each person.</param>
+/// <param name="typing">The typing signals of each person.</param>
 [Authorize]
-public sealed class LiveHub(IServiceProvider services) : Hub
+public sealed class LiveHub(IServiceProvider services, LiveConnections connections, TypingSignals typing) : Hub
 {
     /// <summary>
     /// The address of the hub (under the API: 401 without a sign-in, 403 until the account setup is finished).
@@ -30,25 +32,17 @@ public sealed class LiveHub(IServiceProvider services) : Hub
     public const string Route = ApiRoutes.Root + "/live";
 
     /// <summary>
-    /// The connection item with the moment of the last typing signal.
-    /// </summary>
-    private const string TypingItem = "odc:typing";
-
-    /// <summary>
-    /// The shortest interval between two typing signals of one page, in milliseconds.
-    /// </summary>
-    private const long TypingInterval = 2000;
-
-    /// <summary>
     /// Accepts connections from the application's own pages only (the cookies of a signed-in user must not let another
-    /// site listen).
+    /// site listen), and of one person only as many as <see cref="LiveConnections"/> allows: the negotiation refuses the next
+    /// one already (<see cref="LiveConnectionLimitMiddleware"/>), this decides for those that came at the same time or skipped it.
     /// </summary>
     /// <returns>A task that completes when the connection is set up.</returns>
     public override Task OnConnectedAsync()
     {
         var request = Context.GetHttpContext()?.Request;
         var origin = request?.Headers.Origin.ToString();
-        if (request is null || (!string.IsNullOrEmpty(origin) && !string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase)))
+        var foreign = request is null || (!string.IsNullOrEmpty(origin) && !string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase));
+        if (foreign || (Context.User?.UserId is { } person && !connections.TryAdd(person, Context.ConnectionId)))
         {
             Context.Abort();
         }
@@ -57,7 +51,22 @@ public sealed class LiveHub(IServiceProvider services) : Hub
     }
 
     /// <summary>
-    /// Tells the other members of a chat that the user is typing (at most once in two seconds per page).
+    /// Gives the connection's place back.
+    /// </summary>
+    /// <param name="exception">Why it closed, if by a failure.</param>
+    /// <returns>A task that completes when the connection is forgotten.</returns>
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (Context.User?.UserId is { } person)
+        {
+            connections.Remove(person, Context.ConnectionId);
+        }
+
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>
+    /// Tells the other members of a chat that the user is typing (<see cref="TypingSignals"/>: at most once in two seconds).
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <returns>A task that completes when the signal is sent.</returns>
@@ -69,13 +78,11 @@ public sealed class LiveHub(IServiceProvider services) : Hub
             return;
         }
 
-        var now = Environment.TickCount64;
-        if (Context.Items.TryGetValue(TypingItem, out var last) && last is long previous && now - previous < TypingInterval)
+        if (!typing.TryPass(me, chatId))
         {
             return;
         }
 
-        Context.Items[TypingItem] = now;
         var members = await services.GetRequiredService<IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>>().HandleAsync(new GetChatMemberIdsQuery(chatId), Context.ConnectionAborted);
         if (members is null)
         {

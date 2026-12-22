@@ -43,6 +43,7 @@ internal sealed class EuSignController(
     /// </summary>
     /// <returns>The list, or 304.</returns>
     [HttpGet("providers")]
+    [LongAnswer]
     public FileContentHttpResult GetProviders()
     {
         var list = trustList.Current;
@@ -54,6 +55,7 @@ internal sealed class EuSignController(
     /// </summary>
     /// <returns>The bundle, or 304.</returns>
     [HttpGet("certificates")]
+    [LongAnswer]
     public FileContentHttpResult GetCertificates()
     {
         var list = trustList.Current;
@@ -67,6 +69,8 @@ internal sealed class EuSignController(
     [HttpGet("proxy")]
     [HttpPost("proxy")]
     [EnableRateLimiting(RateLimitPolicies.EuSignProxy)]
+    [RequestSizeLimit(EuSignRelay.MaxBodyLength)]
+    [LongAnswer]
     public Task<IResult> RelayAsync() => EuSignRelay.HandleAsync(HttpContext, clientFactory, options, trustList, antiforgery, lane, loggerFactory);
 
     /// <summary>

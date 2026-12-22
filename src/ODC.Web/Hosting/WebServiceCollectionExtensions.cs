@@ -21,6 +21,7 @@ using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Localization;
+using ODC.Web.Limits;
 using ODC.Web.Realtime;
 using ODC.Web.Spa;
 
@@ -31,6 +32,12 @@ namespace ODC.Web.Hosting;
 /// </summary>
 internal static class WebServiceCollectionExtensions
 {
+    /// <summary>
+    /// The largest body of a request whose action names no limit of its own (audit RATE-12; Kestrel's default is 30 MB, for the
+    /// anonymous sign-in too): the longest news article, 200 000 characters as JSON, fits.
+    /// </summary>
+    public const long MaxRequestSize = 1024 * 1024;
+
     /// <param name="services">The service collection.</param>
     extension(IServiceCollection services)
     {
@@ -50,9 +57,10 @@ internal static class WebServiceCollectionExtensions
 
             // Every problem answer names its request by the trace identifier (32 hexadecimal digits, as the audit entries and
             // the log lines keep it): the person reads it to the support, and it finds the request's every log line and
-            // audit entry. Its code goes to the request's log line.
+            // audit entry. Its code goes to the request's log line, and a 429 or 503 tells when to try again (Retry-After).
             services.AddProblemDetails(static options => options.CustomizeProblemDetails = static context =>
             {
+                RetryAfter.Apply(context.HttpContext.Response, context.ProblemDetails.Status, context.ProblemDetails.Extensions);
                 context.ProblemDetails.Extensions["traceId"] = OdcTelemetry.CurrentTraceId() ?? context.HttpContext.TraceIdentifier;
                 if (context.ProblemDetails.Extensions.TryGetValue("code", out var code) && code is string text)
                 {
@@ -63,6 +71,7 @@ internal static class WebServiceCollectionExtensions
             // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
             // server-side verification of signatures). The signing check keeps its answer, so it is one instance.
             services.AddSingleton<SigningHealthCheck>();
+            services.AddSingleton<ReadinessReport>();
             services.AddHealthChecks()
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag])
                 .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag]);
@@ -76,6 +85,8 @@ internal static class WebServiceCollectionExtensions
 
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions));
+            services.AddSingleton<LiveConnections>();
+            services.AddSingleton<TypingSignals>();
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
             services.AddSingleton<ILiveMessages, LiveMessages>();
 
@@ -92,8 +103,13 @@ internal static class WebServiceCollectionExtensions
                 options.Preload = configuration.GetValue("Security:Hsts:Preload", false);
             });
 
-            // No "Server: Kestrel": the answers do not name the server software.
-            services.Configure<KestrelServerOptions>(static options => options.AddServerHeader = false);
+            // No "Server: Kestrel": the answers do not name the server software. A request is small unless its action says
+            // otherwise ([RequestSizeLimit]: the uploads, the signing relay, a confirmation with a signature).
+            services.Configure<KestrelServerOptions>(static options =>
+            {
+                options.AddServerHeader = false;
+                options.Limits.MaxRequestBodySize = MaxRequestSize;
+            });
             services.AddTrustedProxies(configuration);
 
             services.AddAntiforgery(static options =>
@@ -169,69 +185,47 @@ internal static class WebServiceCollectionExtensions
         }
 
         /// <summary>
-        /// Adds rate limits: account forms (brute force), the REST API and the people search (the modules add their own
-        /// policies: activation, the signing relay); the numbers come from the section <c>RateLimits</c>
-        /// (<see cref="RateLimitOptions"/>).
+        /// Adds rate limits: the client addresses before the sign-in (<see cref="AddressRateLimiter"/>), the general limits of
+        /// the REST API after it (<see cref="GeneralRateLimits"/>) and the policies of the host — the people search and the
+        /// expensive reads; the modules add their own (activation, the signing relay). The numbers come from the section
+        /// <c>RateLimits</c> (<see cref="RateLimitOptions"/>).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         private void AddRateLimiting(IConfiguration configuration)
         {
             services.AddOptions<RateLimitOptions>().Bind(configuration.GetSection(RateLimitOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+            services.AddSingleton<AddressRateLimiter>();
             services.AddRateLimiter(static _ => { });
             services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
             {
                 var limits = settings.Value;
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                options.OnRejected = static (rejected, _) => new ValueTask(TypedResults.Problem(
-                    detail: Texts.T("Забагато запитів. Спробуйте трохи пізніше."),
-                    statusCode: StatusCodes.Status429TooManyRequests,
-                    extensions: new Dictionary<string, object?> { ["code"] = "too_many_requests" }).ExecuteAsync(rejected.HttpContext));
-                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                {
-                    var client = ClientAddress.Key(context.Connection.RemoteIpAddress);
-
-                    // Requests that verify passwords or codes: the authentication API and the profile security actions.
-                    if (HttpMethods.IsPost(context.Request.Method)
-                        && (context.Request.Path.StartsWithSegments(ApiRoutes.Root + "/auth", StringComparison.OrdinalIgnoreCase)
-                            || context.Request.Path.StartsWithSegments(ApiRoutes.Root + "/profile", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        return RateLimitPartition.GetFixedWindowLimiter($"account:{client}", _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = limits.Account,
-                            Window = TimeSpan.FromMinutes(1),
-                        });
-                    }
-
-                    if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var key = context.User.UserId?.ToString() ?? client;
-                        return RateLimitPartition.GetTokenBucketLimiter($"api:{key}", _ => new TokenBucketRateLimiterOptions
-                        {
-                            TokenLimit = limits.Api,
-                            TokensPerPeriod = limits.Api,
-                            ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-                        });
-                    }
-
-                    return RateLimitPartition.GetNoLimiter("none");
-                });
+                options.OnRejected = static (rejected, _) => new ValueTask(TooManyRequests.WriteAsync(rejected.HttpContext, rejected.Lease));
+                options.GlobalLimiter = GeneralRateLimits.Create(limits);
 
                 // The pickers that find people of other organizations: per person, so nobody walks the addresses.
                 options.AddPolicy(RateLimitPolicies.PeopleSearch, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         $"{RateLimitPolicies.PeopleSearch}:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PeopleSearch, Window = TimeSpan.FromMinutes(1) }));
+
+                // The reads that cost the most: the exports of people, the audit log, the search by a taxpayer number.
+                options.AddPolicy(RateLimitPolicies.ExpensiveReads, context =>
+                    GeneralRateLimits.Bucket(context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress), limits.ExpensiveReads));
             });
         }
     }
 
     /// <summary>
-    /// Applies the API JSON conventions: enums as their names, numbers only as JSON numbers.
+    /// Applies the API JSON conventions: enums as their names, numbers only as JSON numbers, a property at most once (audit
+    /// WEB-09: something in front of the cabinet may read the first of two, the cabinet read the last). An unknown property is
+    /// ignored: a page opened before an upgrade may still send one the new version dropped.
     /// </summary>
     /// <param name="options">The serializer options.</param>
     private static void ConfigureJson(JsonSerializerOptions options)
     {
         options.Converters.Add(new JsonStringEnumConverter());
         options.NumberHandling = JsonNumberHandling.Strict;
+        options.AllowDuplicateProperties = false;
     }
 }

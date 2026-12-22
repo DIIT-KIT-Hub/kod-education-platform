@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
@@ -15,6 +16,7 @@ using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
@@ -52,6 +54,7 @@ internal sealed class UsersController : ApiControllerBase
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
+    [EnableRateLimiting(RateLimitPolicies.ExpensiveReads)]
     [HttpPost("searches")]
     public async Task<Results<Ok<PagedResult<UserListItemDto>>, ProblemHttpResult>> SearchUsersAsync(
         UserSearchRequestDto search,

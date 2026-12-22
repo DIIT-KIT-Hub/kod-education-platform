@@ -342,6 +342,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <returns>The file stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadChatAttachmentAsync(
         Guid id,
         Guid attachmentId,
@@ -359,6 +360,7 @@ internal sealed class ChatsController : ApiControllerBase
     /// <returns>The thumbnail stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}/thumb")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Image.Avif)]
+    [LongAnswer]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadChatAttachmentThumbnailAsync(
         Guid id,
         Guid attachmentId,

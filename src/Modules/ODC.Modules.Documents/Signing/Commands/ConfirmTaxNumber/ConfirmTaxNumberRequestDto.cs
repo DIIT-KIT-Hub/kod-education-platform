@@ -20,4 +20,9 @@ public sealed record ConfirmTaxNumberRequestDto(
     /// and, at the long-term levels, the validation data).
     /// </summary>
     public const int MaxSignatureLength = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// The largest request: the signature with the token of the challenge and the JSON around them.
+    /// </summary>
+    public const long MaxRequestLength = MaxSignatureLength + (256 * 1024);
 }

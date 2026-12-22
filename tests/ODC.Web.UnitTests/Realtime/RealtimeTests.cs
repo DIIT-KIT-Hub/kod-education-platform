@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Services;
@@ -14,6 +16,7 @@ using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
@@ -43,6 +46,16 @@ public sealed class RealtimeTests
     /// The group changes of the hub.
     /// </summary>
     private readonly List<string> _groups = [];
+
+    /// <summary>
+    /// The open connections of the server.
+    /// </summary>
+    private readonly LiveConnections _connections = new(Options.Create(new RateLimitOptions()));
+
+    /// <summary>
+    /// The typing signals of the server.
+    /// </summary>
+    private readonly TypingSignals _typing = new(new FakeTimeProvider());
 
     [Theory]
     [InlineData("https://cabinet.example.com", false)]
@@ -85,14 +98,37 @@ public sealed class RealtimeTests
     }
 
     [Fact]
-    public async Task Typing_is_signalled_at_most_every_two_seconds_per_connection()
+    public async Task Typing_is_signalled_at_most_every_two_seconds_whatever_the_number_of_connections()
     {
-        var hub = Hub(Caller(Permissions.Chats.Use), members: [Me, Guid.NewGuid()]);
+        var chat = Guid.NewGuid();
 
-        await hub.Typing(Guid.NewGuid());
-        await hub.Typing(Guid.NewGuid());
+        await Hub(Caller(Permissions.Chats.Use), members: [Me, Guid.NewGuid()]).Typing(chat);
+        await Hub(Caller(Permissions.Chats.Use), members: [Me, Guid.NewGuid()]).Typing(chat);
 
         Assert.Single(_sent);
+    }
+
+    [Fact]
+    public async Task A_connection_over_the_limit_of_the_person_is_closed_and_a_closed_one_gives_its_place_back()
+    {
+        // Every connection of these tests has one identifier, so the places are taken here.
+        for (var i = 0; i < new RateLimitOptions().LiveConnections; i++)
+        {
+            Assert.True(_connections.TryAdd(Me, $"open-{i}"));
+        }
+
+        var refused = Caller(Permissions.Chats.Use);
+        await Hub(refused).OnConnectedAsync();
+        await Hub(refused).OnDisconnectedAsync(null);
+        Assert.True(refused.Aborted);
+
+        _connections.Remove(Me, "open-0");
+        var admitted = Caller(Permissions.Chats.Use);
+        await Hub(admitted).OnConnectedAsync();
+        Assert.False(admitted.Aborted);
+        Assert.True(_connections.IsFull(Me));
+        await Hub(admitted).OnDisconnectedAsync(null);
+        Assert.False(_connections.IsFull(Me));
     }
 
     [Fact]
@@ -236,7 +272,9 @@ public sealed class RealtimeTests
     private LiveHub Hub(FakeCallerContext context, IReadOnlyList<Guid>? members = null)
         => new(new ServiceCollection()
             .AddSingleton<IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>>(new Answer<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>(members))
-            .BuildServiceProvider())
+            .BuildServiceProvider(),
+            _connections,
+            _typing)
         {
             Context = context,
             Clients = new FakeClients(_sent, fail: false),

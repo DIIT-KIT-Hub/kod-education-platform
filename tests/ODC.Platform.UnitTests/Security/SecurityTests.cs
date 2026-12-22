@@ -36,7 +36,8 @@ public sealed class SecurityTests
         Assert.DoesNotContain("odc.example.com", csp, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
         Assert.Contains("object-src 'none'", csp, StringComparison.Ordinal);
-        Assert.Contains("base-uri 'self'", csp, StringComparison.Ordinal);
+        Assert.Contains("base-uri 'none'", csp, StringComparison.Ordinal);
+        Assert.EndsWith("report-uri /csp-reports", csp, StringComparison.Ordinal);
         Assert.Equal("nosniff", headers.XContentTypeOptions.ToString());
         Assert.Equal("DENY", headers.XFrameOptions.ToString());
         Assert.Equal("strict-origin-when-cross-origin", headers["Referrer-Policy"].ToString());
