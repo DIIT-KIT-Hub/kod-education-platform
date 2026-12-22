@@ -79,11 +79,11 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-21, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-22, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before the squash of 2026-12-21 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-22 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 

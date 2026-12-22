@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261221215021_InitialCreate")]
-partial class _20261221215021_InitialCreate
+[Migration("20261222092221_InitialCreate")]
+partial class _20261222092221_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1193,6 +1193,11 @@ partial class _20261221215021_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("processed_at");
 
+                b.Property<string>("TraceParent")
+                    .HasMaxLength(55)
+                    .HasColumnType("character varying(55)")
+                    .HasColumnName("trace_parent");
+
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1367,6 +1372,17 @@ partial class _20261221215021_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_at");
 
+                b.Property<string>("TraceId")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("trace_id")
+                    .UseCollation("C");
+
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("user_agent");
+
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id")
@@ -1385,6 +1401,10 @@ partial class _20261221215021_InitialCreate
 
                 b.HasIndex("OccurredAt")
                     .HasDatabaseName("ix_audit_entries_occurred_at");
+
+                b.HasIndex("TraceId")
+                    .HasDatabaseName("ix_audit_entries_trace_id")
+                    .HasFilter("trace_id IS NOT NULL");
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_audit_entries_user_id");

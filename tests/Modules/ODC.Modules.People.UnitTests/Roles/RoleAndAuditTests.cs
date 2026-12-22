@@ -285,6 +285,31 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task Reading_the_log_is_audited_apart_and_the_code_of_a_request_finds_its_entries()
+    {
+        const string Trace = "0af7651916cd43dd8448eb211c80319c";
+        _world.Db.AuditEntries.Add(new AuditEntry(new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero), AuditActions.DocumentCreated, null, "Коваленко Марія", null, null, "2026/000001 «Наказ»", "10.0.0.2", Trace, "Firefox/150.0"));
+        _world.Db.SaveChanges();
+        Audit(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero), AuditActions.SignIn, "Шевченко Тарас", "Пароль + автентифікатор", "10.0.0.1");
+        var audit = new RecordingAudit();
+        var auditor = _world.As(_world.Admin, audit.Register);
+
+        // The whole log leaves out its own reads (one per page shown), however many there were.
+        var all = (await auditor.SendAsync(new ListAuditEntriesQuery())).Ok();
+        Assert.Equal([AuditActions.DocumentCreated, AuditActions.SignIn], all.Items.Select(static e => e.Action));
+
+        // The support code of an answer, in any case or as a whole traceparent, finds the entries of that request.
+        var found = Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = Trace.ToUpperInvariant() })).Ok().Items);
+        Assert.Equal((Trace, "Firefox/150.0"), (found.TraceId, found.UserAgent));
+        Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = $"00-{Trace}-b7ad6b7169203331-01" })).Ok().Items);
+
+        // Every read is audited as one of the log's own category, naming the filters but never the searched text.
+        Assert.Equal(Enumerable.Repeat(AuditActions.AuditViewed, 3), audit.Actions());
+        Assert.DoesNotContain(audit.Entries, static e => e.Details!.Contains(Trace, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, audit.Entries.Count(static e => e.Details!.Contains("пошук: так", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task Entries_of_the_same_moment_show_once_each_across_pages_and_a_far_page_is_refused()
     {
         var moment = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);

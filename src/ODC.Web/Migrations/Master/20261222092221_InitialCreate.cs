@@ -15,7 +15,7 @@ namespace ODC.Web.Migrations.Master;
 /// a deletion only by a member of the table owner's role and only of the rows an archiving entry of the same transaction
 /// covers. The application role (<c>&lt;master&gt;_app</c>) gets its privileges at every start, not here.
 /// </summary>
-public partial class _20261221215021_InitialCreate : Migration
+public partial class _20261222092221_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -37,6 +37,8 @@ public partial class _20261221215021_InitialCreate : Migration
                 entity_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 details = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                 ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                trace_id = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true, collation: "C"),
+                user_agent = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
                 changes = table.Column<string>(type: "jsonb", nullable: true)
             },
             constraints: table =>
@@ -139,6 +141,7 @@ public partial class _20261221215021_InitialCreate : Migration
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 batch = table.Column<Guid>(type: "uuid", nullable: false),
                 goes_first = table.Column<bool>(type: "boolean", nullable: false),
+                trace_parent = table.Column<string>(type: "character varying(55)", maxLength: 55, nullable: true),
                 attempts = table.Column<int>(type: "integer", nullable: false),
                 next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 processed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -911,6 +914,12 @@ public partial class _20261221215021_InitialCreate : Migration
             name: "ix_audit_entries_occurred_at",
             table: "audit_entries",
             column: "occurred_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_trace_id",
+            table: "audit_entries",
+            column: "trace_id",
+            filter: "trace_id IS NOT NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_audit_entries_user_id",
