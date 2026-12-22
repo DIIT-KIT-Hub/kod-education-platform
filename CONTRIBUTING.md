@@ -9,7 +9,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 - .NET SDK 11.0.101+ (`global.json`: the newest installed 11.0.1xx is picked) with the runtime **11.0.1 or newer** (the security
   bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
-  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 16+ (the minimum of `docs/DEPLOYMENT.md`; CI uses 18) with
+  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 16+ with the latest fixes (16.16, 17.12, 18.7, 19.0 or newer: `docs/DEPLOYMENT.md`; CI uses 19) with
   an account that has `CREATEDB` and `CREATEROLE` (never `SUPERUSER`) for the tests.
 - Secrets in the user secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `ConnectionStrings:Administration`,
   `Seed:DemoPassword`, `Email:*`), never in files of the repository. For local runs set `Email:PickupDirectory` so
@@ -26,7 +26,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    check that the released migrations only grow and keep their files byte for byte (`.github/migrations/migration-list-gate.mjs`,
    which also refuses `#line`, interceptors and the like in the server's sources, with the self-tests of the CI gates), the runtime check, the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
-   and build, the end-to-end tests, CodeQL. A change of the IIT library's files (`src/ODC.Web/Native/iit/**`,
+   and build, the end-to-end tests, the samples of `deploy/` (nginx, systemd), CodeQL. A change of the IIT library's files (`src/ODC.Web/Native/iit/**`,
    `src/ODC.Web/wwwroot/lib/eusign/**`) or of `tools/IitProvenance` also runs `.github/workflows/iit-provenance.yml`
    (`node tools/IitProvenance/verify.mjs`: the browser files rebuilt from the ID.GOV.UA sources, the native modules
    compared with IIT's archive; reviews R7-W06, R7-Z02), and the pull request quotes its result (`.github/pull_request_template.md`). Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
@@ -86,6 +86,9 @@ are not part of any file here). Each of them closes a gap a review found (round 
      - `End-to-end (Playwright on the built client and a running server)`
      - `CodeQL (csharp)`
      - `CodeQL (javascript-typescript)`
+     - `CodeQL (actions)`
+     - `Real signing samples (runs of the protected branches)`
+     - `Deployment samples (nginx, systemd)`
    - *Do not allow bypassing the above settings* (administrators included), *Block force pushes*, *Restrict deletions*;
      no direct pushes (a ruleset: *Restrict updates* except through pull requests).
    A push to these branches still runs the whole workflow and is never cancelled by a newer one, so every transition of
@@ -109,12 +112,22 @@ are not part of any file here). Each of them closes a gap a review found (round 
 5. **Release tags** (Settings → Rules → Rulesets → New tag ruleset, target `v*`; review R7-X02): *Restrict creations*
    (only the owner, through the bypass list), *Restrict updates*, *Restrict deletions*, no bypass otherwise. A release
    tag that could be moved or deleted would let the migration gate allow a squash after the release (below).
+6. **Environment `release`** (Settings → Environments → New environment, **before the first tag**; audit OPS-01): *Required
+   reviewers* — the owner —, *Deployment branches and tags* → *Selected* → the tag pattern `v*` only. The job that signs and
+   publishes a release waits for that approval. Without this setting GitHub creates the environment itself with no
+   rule, and a tag publishes at once.
+7. **Immutable releases** (Settings → General → Releases → *Enable release immutability*): the files and the tag of a
+   published release cannot be replaced.
 
 ## Releases
 
 A **release** is a git tag `v<major>.<minor>.<patch>` (the pattern `v*`, e.g. `v1.0.0`) on a commit of `develop`,
-created and pushed by the owner (`git tag -a v1.0.0 -m "…" <commit> && git push origin v1.0.0`); what is deployed is
-that commit, published as `docs/DEPLOYMENT.md` describes. Tags `v*` mean nothing else: never tag anything but a release
+created and pushed by the owner (`git tag -a v1.0.0 -m "…" <commit> && git push origin v1.0.0`). The tag starts
+`.github/workflows/release.yml` (audit OPS-01): it refuses a commit that is not on `develop` or whose CI run on `develop`
+did not succeed (`.github/release/release-gate.mjs`), builds the archive with locked packages in a job without any right to
+write, and in another job, after the owner's approval (setting 6), attests the archive's origin and its SBOM
+(`.github/release/sbom.mjs`), checks the attestation the way an operator does and publishes the release. Nobody uploads a
+file to a release by hand, and only that archive is deployed (`docs/DEPLOYMENT.md`, «Публікація»). Tags `v*` mean nothing else: never tag anything but a release
 with them, and never move or delete one (setting 5 above).
 
 The first release ends the time when migrations may be squashed (review R7-X02): databases and backups of a release

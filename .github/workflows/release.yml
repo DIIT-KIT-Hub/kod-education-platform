@@ -1,0 +1,167 @@
+name: Release
+
+# A release (CONTRIBUTING.md, "Releases"; audit OPS-01): the owner pushes a tag v<major>.<minor>.<patch> on a commit of
+# develop whose own CI run passed. The server and the client are built here from that commit, packed into one archive with
+# a bill of materials, attested (who built which bytes from which commit) and published as a GitHub release. What a
+# server runs is that archive, verified there (docs/DEPLOYMENT.md, "Публікація") — never a build of somebody's machine.
+#
+# Three jobs, so that no third-party code of the build (MSBuild targets, analyzers, Vite plugins) ever runs beside a
+# token that can sign or publish: "gate" and "build" only read, "publish" runs nothing of the repository's packages.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# A release is never cancelled, and one tag is released once at a time.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: The tag may be released (form, branch, CI of the commit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      commit: ${{ steps.gate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: node --test .github/release/release-gate.test.mjs .github/release/sbom.test.mjs
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: node .github/release/release-gate.mjs "$TAG"
+
+  build:
+    name: Build (server, client, bill of materials)
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      COMMIT: ${{ needs.gate.outputs.commit }}
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      # No cache of packages anywhere in this job: a poisoned cache of another run must not reach a release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.gate.outputs.commit }}
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: .NET runtime with the security fixes (11.0.1 or newer)
+        run: node .github/dotnet/runtime-gate.mjs 11.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      # Locked restores (Directory.Build.props: RestoreLockedMode when CI=true) and pnpm install --frozen-lockfile, which
+      # the project runs itself. Portable, without a runtime identifier: the lock files name none, so a restore for one
+      # would fail in locked mode; the native libraries of every system come along, and iit/ gets the Linux modules.
+      - run: dotnet publish src/ODC.Web -c Release -o "$RUNNER_TEMP/odc" -p:Version="$VERSION" -p:SourceRevisionId="$COMMIT"
+      - name: The archive is whole
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/odc"
+          test -f ODC.Web.dll && test -f ODC.Web.deps.json && test -f ClientApp/index.html && test -f LICENSE
+          test -f iit/libosi.so
+          # Source maps and settings of a machine never ship.
+          test -z "$(find . -name '*.map' -path './ClientApp/*' -o -name 'appsettings.Production.json' -o -name '*.pfx' -o -name '*.pem')"
+      - name: Samples of the service and the proxy (docs/DEPLOYMENT.md)
+        run: cp -r deploy "$RUNNER_TEMP/odc/deploy"
+      - name: Bill of materials (CycloneDX)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          (cd src/ODC.Client && pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.6 --sbom-type application --prod --lockfile-only --out "$RUNNER_TEMP/npm.json")
+          node .github/release/sbom.mjs --version "$VERSION" --commit "$COMMIT" \
+            --deps "$RUNNER_TEMP/odc/ODC.Web.deps.json" --npm "$RUNNER_TEMP/npm.json" --iit src/ODC.Web/Native/iit/manifest.json \
+            --out "$RUNNER_TEMP/release/odc-v$VERSION.cdx.json"
+          cp "$RUNNER_TEMP/release/odc-v$VERSION.cdx.json" "$RUNNER_TEMP/odc/sbom.cdx.json"
+      # The same content gives the same archive: sorted names, the commit's time, no owner of the build machine, nobody
+      # but the owner may write.
+      - id: pack
+        name: Archive
+        run: |
+          set -euo pipefail
+          tar --sort=name --mtime="@$(git show -s --format=%ct "$COMMIT")" --owner=0 --group=0 --numeric-owner \
+            --mode='u+rwX,go+rX,go-w' -C "$RUNNER_TEMP/odc" -cf - . | gzip -n -9 > "$RUNNER_TEMP/release/odc-v$VERSION.tar.gz"
+          cd "$RUNNER_TEMP/release"
+          sha256sum "odc-v$VERSION.tar.gz" "odc-v$VERSION.cdx.json" | tee "odc-v$VERSION.sha256"
+          echo "sha256=$(sha256sum "odc-v$VERSION.sha256" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  publish:
+    name: Attest and publish
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The owner approves every release here (CONTRIBUTING.md, "Repository settings").
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.gate.outputs.version }}
+      WORKFLOW: ${{ github.repository }}/.github/workflows/release.yml
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+          path: release
+      - name: The files are those the build packed
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED  odc-$TAG.sha256" | sha256sum --check --strict
+          sha256sum --check --strict "odc-$TAG.sha256"
+      # Who built these bytes, from which commit, by which workflow (SLSA provenance), and what they hold.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release/odc-${{ env.TAG }}.tar.gz
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release/odc-${{ env.TAG }}.tar.gz
+          sbom-path: release/odc-${{ env.TAG }}.cdx.json
+      # The draft's archive is downloaded and verified the way a server does it (docs/DEPLOYMENT.md) before anybody sees it.
+      - name: Draft, verified as a server verifies it, then published
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes release/*
+          mkdir downloaded
+          gh release download "$TAG" --dir downloaded
+          (cd downloaded && sha256sum --check --strict "odc-$TAG.sha256")
+          cmp "release/odc-$TAG.tar.gz" "downloaded/odc-$TAG.tar.gz"
+          for predicate in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
+            gh attestation verify "downloaded/odc-$TAG.tar.gz" --repo "$GH_REPO" --signer-workflow "$WORKFLOW" \
+              --source-ref "refs/tags/$TAG" --deny-self-hosted-runners --predicate-type "$predicate"
+          done
+          gh release edit "$TAG" --draft=false
