@@ -18,7 +18,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 /// person's default one (the earliest membership; for a platform administrator without memberships, the first
 /// organization). Decides why the person may act there (<see cref="OrganizationAccess"/>) and replaces the permissions of
 /// the request with those of that organization (<see cref="OrganizationPermissions"/>), so the permission policies and
-/// <c>ICurrentUser</c> work per organization. An unknown or suspended organization answers 404.
+/// <c>ICurrentUser</c> work per organization. The platform-wide permissions of the access token are held to the database
+/// first: a changing request reads them, a read uses what was read within a minute, so a power taken away is gone before
+/// the token is. An unknown or suspended organization answers 404.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class OrganizationMiddleware(RequestDelegate next)
@@ -87,6 +89,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         }
 
         var token = user.FindAll(AppClaimTypes.Permission).Select(static c => c.Value).ToHashSet(StringComparer.Ordinal);
+        await DropLostPlatformWideAsync(context, userId, token, cache);
         var platform = OrganizationPermissions.IsPlatformAdministrator(token);
         var mine = await memberships.GetMembershipsAsync(userId, cancellationToken);
         if (chosen is null)
@@ -176,6 +179,47 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         replaced.AddClaims(permissions.Order(StringComparer.Ordinal).Select(p => new Claim(AppClaimTypes.Permission, p, ClaimValueTypes.String, issuer, issuer)));
         return new ClaimsPrincipal([replaced, .. user.Identities.Where(i => !ReferenceEquals(i, identity))]);
+    }
+
+    /// <summary>
+    /// Takes from the token's permissions the platform-wide ones the person no longer holds anywhere. Few people hold any,
+    /// so an ordinary request reads nothing.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <param name="userId">The person.</param>
+    /// <param name="token">The permissions of the access token; the lost ones are removed.</param>
+    /// <param name="cache">The access cache.</param>
+    /// <returns>A task.</returns>
+    private static async Task DropLostPlatformWideAsync(HttpContext context, Guid userId, HashSet<string> token, AccessCache cache)
+    {
+        if (!token.Overlaps(OrganizationPermissions.PlatformWide))
+        {
+            return;
+        }
+
+        var permissions = context.RequestServices.GetRequiredService<IAccountPermissions>();
+        var method = context.Request.Method;
+        var reads = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
+        IReadOnlySet<string> held;
+        try
+        {
+            held = reads
+                ? await cache.GetAsync($"platform-wide:{userId}", async () => (IReadOnlySet<string>)(await permissions.GetCompleteUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal))
+                : (await permissions.GetCompleteUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (OrganizationUnavailableException)
+        {
+            // One of their organizations does not answer. A read keeps what the token says, for the minutes it lives; a
+            // change is made only with what the others confirm, as the next token will say (the renewal reads the same).
+            if (reads)
+            {
+                return;
+            }
+
+            held = (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
+        }
+
+        token.RemoveWhere(p => OrganizationPermissions.PlatformWide.Contains(p) && !held.Contains(p));
     }
 
     /// <summary>

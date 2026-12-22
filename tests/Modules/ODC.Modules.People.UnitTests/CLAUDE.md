@@ -28,6 +28,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   file and the database and an empty cell keeping the stored one, a blocked account losing its sessions, one it unblocks
   while it awaits activation called to it (review R1-A01), the accounts it created taken back when their positions
   cannot be written; `SheetError` makes the fake spreadsheet fail like a damaged file);
+- a platform-wide permission lost by a position, an individual permission, the import or a departure ending the person's
+  sign-ins, one's own current one kept (`LostPowersTests`, JWT-01);
 - roles (taking a platform-wide permission away ends the holders' sessions) and the audit log (a page merged from the
   platform's and an organization's trails read whole from the trail of each entry — the SQL on a `SqlRecorder`: the
   candidates only identifiers and moments, the whole rows only by the page's identifiers —, a trail counted only when it
