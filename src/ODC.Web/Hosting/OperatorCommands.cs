@@ -573,9 +573,9 @@ internal static partial class OperatorCommands
         {
             if (accept)
             {
-                var (before, adopted) = await trails.AcceptAsync(organization, cancellationToken);
+                var (before, adopted, quarantined) = await trails.AcceptAsync(organization, cancellationToken);
                 var found = before.IsWhole ? "the chain was whole" : $"{before.BreakCount} breaks accepted: {before.Describe()}";
-                await output.WriteLineAsync($"{name}: accepted ({found}; {adopted} entries taken into the chain). The verification starts at its head now.".AsMemory(), cancellationToken);
+                await output.WriteLineAsync($"{name}: accepted ({found}; {adopted} entries taken into the chain, {quarantined} links of impossible numbers set aside in audit_links_quarantine). The verification starts at its head now.".AsMemory(), cancellationToken);
                 return 0;
             }
 

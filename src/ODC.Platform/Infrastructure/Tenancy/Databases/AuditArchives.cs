@@ -81,18 +81,22 @@ public sealed class AuditArchives(
     /// (review R5-Q05): the account that serves an organization's requests may insert one but never deletes a row. The
     /// chain's tables are append-only the same way (<see cref="AuditChain"/>): <c>audit_checkpoints</c> without exception,
     /// <c>audit_links</c> but for the owner's deletion of the links up to an <c>Archive</c> checkpoint written by the same
-    /// transaction. The migrations write the SQL out as it was when each was made (review R4-Q07); a change here needs a
+    /// transaction and of the links it moves into <c>audit_links_quarantine</c> (the operator's acceptance). A link is
+    /// added only with the number after the last one (with none left: 1, or the one after an <c>Archive</c> or
+    /// <c>Accepted</c> checkpoint), and those two kinds of checkpoint only by the owner's role, so a row the application
+    /// role may insert never uses the chain's numbers up (audit finding DB-08). Every function names its schemas
+    /// (<c>search_path</c>, DB-14). The migrations write the SQL out as it was when each was made (review R4-Q07); a change here needs a
     /// migration of both databases with the new text (<c>MigrationSourceTests</c> compares the newest one with this constant).
     /// </summary>
     public const string AppendOnlySql =
         """
-        CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
         BEGIN
             IF TG_OP = 'DELETE'
                -- Only the owner's role deletes: an archiving entry any writer of the trail may insert is no proof.
                AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
                AND EXISTS (
-                SELECT 1 FROM audit_entries archived
+                SELECT 1 FROM public.audit_entries archived
                 WHERE archived.action = 'audit.archived'
                   AND archived.xmin = pg_current_xact_id()::xid
                   -- CASE keeps the cast to the archiving entries whatever plan the server picks.
@@ -108,29 +112,63 @@ public sealed class AuditArchives(
             FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
         CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
             FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
-        CREATE OR REPLACE FUNCTION audit_links_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        CREATE OR REPLACE FUNCTION audit_links_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
         BEGIN
             IF TG_OP = 'DELETE'
                AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
-               AND EXISTS (
-                SELECT 1 FROM audit_checkpoints archived
-                WHERE archived.kind = 'Archive'
-                  AND archived.xmin = pg_current_xact_id()::xid
-                  AND OLD.sequence <= archived.sequence) THEN
+               AND (EXISTS (
+                    SELECT 1 FROM public.audit_checkpoints archived
+                    WHERE archived.kind = 'Archive'
+                      AND archived.xmin = pg_current_xact_id()::xid
+                      AND OLD.sequence <= archived.sequence)
+                OR EXISTS (
+                    SELECT 1 FROM public.audit_links_quarantine moved
+                    WHERE moved.sequence = OLD.sequence
+                      AND moved.entry_id = OLD.entry_id
+                      AND moved.hash = OLD.hash
+                      AND moved.xmin = pg_current_xact_id()::xid)) THEN
                 RETURN OLD;
             END IF;
             RAISE EXCEPTION 'audit_links is append-only' USING ERRCODE = 'insufficient_privilege';
         END
         $$;
-        CREATE OR REPLACE FUNCTION audit_checkpoints_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        CREATE OR REPLACE FUNCTION audit_links_next_number() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+        DECLARE
+            last_number bigint := (SELECT max(sequence) FROM public.audit_links);
         BEGIN
-            RAISE EXCEPTION 'audit_checkpoints is append-only' USING ERRCODE = 'insufficient_privilege';
+            IF NEW.sequence = last_number + 1
+               OR (last_number IS NULL
+                   AND (NEW.sequence = 1
+                        OR EXISTS (
+                            SELECT 1 FROM public.audit_checkpoints boundary
+                            WHERE boundary.kind IN ('Archive', 'Accepted')
+                              AND boundary.sequence = NEW.sequence - 1))) THEN
+                RETURN NEW;
+            END IF;
+            RAISE EXCEPTION 'audit_links takes only the number after its last one' USING ERRCODE = 'check_violation';
+        END
+        $$;
+        CREATE OR REPLACE FUNCTION audit_checkpoints_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+        BEGIN
+            RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = 'insufficient_privilege';
+        END
+        $$;
+        CREATE OR REPLACE FUNCTION audit_checkpoints_boundary() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+        BEGIN
+            IF pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN
+                RETURN NEW;
+            END IF;
+            RAISE EXCEPTION 'only the owner of audit_checkpoints writes an Archive or Accepted checkpoint' USING ERRCODE = 'insufficient_privilege';
         END
         $$;
         DROP TRIGGER IF EXISTS audit_links_append_only ON audit_links;
         DROP TRIGGER IF EXISTS audit_links_no_truncate ON audit_links;
         DROP TRIGGER IF EXISTS audit_checkpoints_append_only ON audit_checkpoints;
         DROP TRIGGER IF EXISTS audit_checkpoints_no_truncate ON audit_checkpoints;
+        DROP TRIGGER IF EXISTS audit_links_next_number ON audit_links;
+        DROP TRIGGER IF EXISTS audit_checkpoints_boundary ON audit_checkpoints;
+        DROP TRIGGER IF EXISTS audit_links_quarantine_append_only ON audit_links_quarantine;
+        DROP TRIGGER IF EXISTS audit_links_quarantine_no_truncate ON audit_links_quarantine;
         CREATE TRIGGER audit_links_append_only BEFORE UPDATE OR DELETE ON audit_links
             FOR EACH ROW EXECUTE FUNCTION audit_links_append_only();
         CREATE TRIGGER audit_links_no_truncate BEFORE TRUNCATE ON audit_links
@@ -138,6 +176,14 @@ public sealed class AuditArchives(
         CREATE TRIGGER audit_checkpoints_append_only BEFORE UPDATE OR DELETE ON audit_checkpoints
             FOR EACH ROW EXECUTE FUNCTION audit_checkpoints_append_only();
         CREATE TRIGGER audit_checkpoints_no_truncate BEFORE TRUNCATE ON audit_checkpoints
+            FOR EACH STATEMENT EXECUTE FUNCTION audit_checkpoints_append_only();
+        CREATE TRIGGER audit_links_next_number BEFORE INSERT ON audit_links
+            FOR EACH ROW EXECUTE FUNCTION audit_links_next_number();
+        CREATE TRIGGER audit_checkpoints_boundary BEFORE INSERT ON audit_checkpoints
+            FOR EACH ROW WHEN (NEW.kind IN ('Archive', 'Accepted')) EXECUTE FUNCTION audit_checkpoints_boundary();
+        CREATE TRIGGER audit_links_quarantine_append_only BEFORE UPDATE OR DELETE ON audit_links_quarantine
+            FOR EACH ROW EXECUTE FUNCTION audit_checkpoints_append_only();
+        CREATE TRIGGER audit_links_quarantine_no_truncate BEFORE TRUNCATE ON audit_links_quarantine
             FOR EACH STATEMENT EXECUTE FUNCTION audit_checkpoints_append_only();
         """;
 

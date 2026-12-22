@@ -18,7 +18,7 @@ public sealed class DataPlacementTests
     /// <summary>
     /// The entities placed in both databases.
     /// </summary>
-    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(OutboxMessage), typeof(InboxMessage)];
+    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(QuarantinedAuditLink), typeof(OutboxMessage), typeof(InboxMessage)];
 
     [Fact]
     public void Every_entity_configuration_is_placed_in_a_database()

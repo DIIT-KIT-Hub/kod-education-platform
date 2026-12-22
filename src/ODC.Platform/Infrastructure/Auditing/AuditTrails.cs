@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using NpgsqlTypes;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -16,7 +19,8 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// a <see cref="AuditCheckpointKind.Periodic"/> checkpoint at its head when it is whole, every checkpoint copied outside
 /// the database (<see cref="AuditAnchors"/>). A break is audited as <see cref="AuditActions.AuditChainBroken"/> in the
 /// trail and in the platform's trail and logged as critical; <c>/health/ready</c> is degraded while the newest outcome of
-/// a trail is a break (<see cref="CountBrokenAsync"/>). The operator verifies (<c>audit-verify</c>) and accepts a trail as
+/// a trail is a break (<see cref="CountBrokenAsync"/>: the newest by its number in the platform's chain, and only one whose
+/// link carries the chain's key — a row somebody inserted, whatever its date, decides nothing: audit finding DB-09). The operator verifies (<c>audit-verify</c>) and accepts a trail as
 /// it is after a break (<c>audit-verify accept</c>).
 /// </summary>
 /// <param name="scopes">Creates the scopes of the audit entries.</param>
@@ -50,19 +54,24 @@ public sealed partial class AuditTrails(
     private static readonly string[] Outcomes = [AuditActions.AuditChainBroken, AuditActions.AuditChainVerified, AuditActions.AuditChainAccepted];
 
     /// <summary>
+    /// The trails this server found broken, each with the number of its newest outcome in the platform's chain then (0:
+    /// none): the break counts until a later outcome says otherwise, even when its own entry is gone from the trail.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, long> _broken = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Counts the trails whose newest outcome is a break (the readiness check).
     /// </summary>
     /// <param name="context">The master context.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number of broken trails.</returns>
-    public static async Task<int> CountBrokenAsync(MasterDbContext context, CancellationToken cancellationToken)
+    public async Task<int> CountBrokenAsync(MasterDbContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return await context.AuditEntries.AsNoTracking()
-            .Where(e => e.EntityType == EntityType && Outcomes.Contains(e.Action))
-            .GroupBy(static e => e.EntityId)
-            .Select(static g => g.OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.Id).Select(static e => e.Action).First())
-            .CountAsync(static action => action == AuditActions.AuditChainBroken, cancellationToken);
+        var outcomes = await ReadOutcomesAsync(context, null, cancellationToken);
+        return outcomes.Where(static o => o.Value.Action == AuditActions.AuditChainBroken).Select(static o => o.Key)
+            .Union(_broken.Where(b => !outcomes.TryGetValue(b.Key, out var newest) || newest.Sequence <= b.Value).Select(static b => b.Key), StringComparer.Ordinal)
+            .Count();
     }
 
     /// <summary>
@@ -167,25 +176,28 @@ public sealed partial class AuditTrails(
     }
 
     /// <summary>
-    /// Accepts a trail as it is after a break (the operator's <c>audit-verify accept</c>): the entries outside the chain
-    /// are taken in, an <see cref="AuditCheckpointKind.Accepted"/> checkpoint seals its head, and the verification starts
+    /// Accepts a trail as it is after a break (the operator's <c>audit-verify accept</c>), as the database's owner: the
+    /// links of numbers no chain reaches are set aside (<see cref="AuditChain.QuarantineAsync"/>), the entries outside the
+    /// chain are taken in, an <see cref="AuditCheckpointKind.Accepted"/> checkpoint seals its head, and the verification starts
     /// there. What happened before stays as it is — the breaks found were audited, and the archives keep their copies.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The breaks found before, and how many entries were taken in.</returns>
-    public async Task<(AuditChainReport Before, long Adopted)> AcceptAsync(Organization? organization, CancellationToken cancellationToken)
+    /// <returns>The breaks found before, how many entries were taken in and how many links were set aside.</returns>
+    public async Task<(AuditChainReport Before, long Adopted, long Quarantined)> AcceptAsync(Organization? organization, CancellationToken cancellationToken)
     {
         var key = await keys.GetAsync(cancellationToken);
         var trail = AuditChain.TrailOf(organization?.Id);
         var name = NameOf(organization);
-        await using var connection = new NpgsqlConnection(ConnectionStringOf(organization));
+        await using var connection = new NpgsqlConnection(organization is null ? master.OwnerConnectionString : databases.OwnerConnectionStringOf(organization));
         await connection.OpenAsync(cancellationToken);
         var before = await AuditChain.VerifyAsync(connection, key, trail, anchors.Read(trail, key.Id), full: true, cancellationToken);
         AuditCheckpoint accepted;
         long adopted;
+        long quarantined;
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
+            quarantined = await AuditChain.QuarantineAsync(connection, transaction, key, trail, timeProvider.GetUtcNow(), cancellationToken);
             var (count, sequence, hash) = await AuditChain.AdoptAsync(connection, transaction, key, trail, cancellationToken);
             accepted = await AuditChain.WriteCheckpointAsync(connection, transaction, key, trail, AuditCheckpointKind.Accepted, sequence, hash, timeProvider.GetUtcNow(), cancellationToken);
             adopted = count;
@@ -196,9 +208,15 @@ public sealed partial class AuditTrails(
         var details = before.IsWhole
             ? string.Create(CultureInfo.InvariantCulture, $"Журнал аудиту прийнято як є: ланцюжок був цілим, узято записів поза ним: {adopted}; перевірка починається з ланки {accepted.Sequence}")
             : string.Create(CultureInfo.InvariantCulture, $"Журнал аудиту прийнято як є після порушень ({before.BreakCount}): {before.Describe()}. Узято записів поза ланцюжком: {adopted}; перевірка починається з ланки {accepted.Sequence}");
+        if (quarantined > 0)
+        {
+            details += string.Create(CultureInfo.InvariantCulture, $". Ланок із недосяжними номерами перенесено до карантину: {quarantined}");
+        }
+
         await WriteAsync(organization, AuditActions.AuditChainAccepted, trail, details, cancellationToken);
-        LogAccepted(logger, name, adopted, accepted.Sequence);
-        return (before, adopted);
+        _broken.TryRemove(trail, out _);
+        LogAccepted(logger, name, adopted, accepted.Sequence, quarantined);
+        return (before, adopted, quarantined);
     }
 
     /// <summary>
@@ -269,8 +287,9 @@ public sealed partial class AuditTrails(
     /// <param name="trail">The trail.</param>
     /// <param name="adopted">The entries taken in.</param>
     /// <param name="sequence">The link the verification starts at.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The audit trail {Trail} was accepted as it is: {Adopted} entries taken into the chain, the verification starts at link {Sequence}")]
-    private static partial void LogAccepted(ILogger logger, string trail, long adopted, long sequence);
+    /// <param name="quarantined">The links set aside.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The audit trail {Trail} was accepted as it is: {Adopted} entries taken into the chain, the verification starts at link {Sequence}; {Quarantined} links set aside")]
+    private static partial void LogAccepted(ILogger logger, string trail, long adopted, long sequence, long quarantined);
 
     /// <summary>
     /// Logs copies of checkpoints written again because the file outside the database lacked them.
@@ -408,11 +427,13 @@ public sealed partial class AuditTrails(
         string? last;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            last = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
-                .Where(e => e.EntityType == EntityType && e.EntityId == trail && Outcomes.Contains(e.Action))
-                .OrderByDescending(static e => e.OccurredAt).ThenByDescending(static e => e.Id)
-                .Select(static e => e.Action)
-                .FirstOrDefaultAsync(cancellationToken);
+            var outcomes = await ReadOutcomesAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), trail, cancellationToken);
+            var known = outcomes.TryGetValue(trail, out var newest);
+            last = known ? newest.Action : null;
+            if (!report.IsWhole)
+            {
+                _broken[trail] = known ? newest.Sequence : 0;
+            }
         }
 
         if (!report.IsWhole)
@@ -431,6 +452,65 @@ public sealed partial class AuditTrails(
             var details = string.Create(CultureInfo.InvariantCulture, $"Ланцюжок журналу аудиту цілий: перевірено ланок {report.Checked} (з ланки {report.Start} до {report.HeadSequence}){(report.Full ? ", від початку" : string.Empty)}");
             await WriteAsync(organization, AuditActions.AuditChainVerified, trail, details, cancellationToken);
         }
+
+        _broken.TryRemove(trail, out _);
+    }
+
+    /// <summary>
+    /// The newest outcome of each trail by its number in the platform's chain. The link of an outcome must be the
+    /// key's over the entry as it is now: one outside the chain is left out (the verification reports it), and one whose
+    /// link does not match counts only when it says the trail is broken (its link or itself was changed) — nothing without
+    /// the key makes a broken trail look whole.
+    /// </summary>
+    /// <param name="context">The master context.</param>
+    /// <param name="trail">The trail, or <see langword="null"/> for every trail.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcomes with their numbers, by trail.</returns>
+    private async Task<Dictionary<string, (string Action, long Sequence)>> ReadOutcomesAsync(MasterDbContext context, string? trail, CancellationToken cancellationToken)
+    {
+        var key = (await keys.GetAsync(cancellationToken)).LinksOf(AuditChain.PlatformTrail);
+        Dictionary<string, (string Action, long Sequence)> outcomes = new(StringComparer.Ordinal);
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = new NpgsqlCommand(
+                $"""
+                SELECT l.sequence, l.hash,
+                       coalesce(p.hash, (SELECT c.hash FROM audit_checkpoints c WHERE c.sequence = l.sequence - 1 AND c.kind IN ('Archive', 'Accepted') ORDER BY c.created_at DESC LIMIT 1)),
+                       {AuditChain.Columns}
+                FROM audit_entries a
+                JOIN audit_links l ON l.entry_id = a.id
+                LEFT JOIN audit_links p ON p.sequence = l.sequence - 1
+                WHERE a.entity_type = @type AND a.action = ANY(@outcomes) AND (@trail IS NULL OR a.entity_id = @trail)
+                ORDER BY l.sequence DESC
+                """,
+                (NpgsqlConnection)context.Database.GetDbConnection());
+            command.Parameters.AddWithValue("type", EntityType);
+            command.Parameters.AddWithValue("outcomes", Outcomes);
+            command.Parameters.Add(new NpgsqlParameter("trail", NpgsqlDbType.Text) { Value = (object?)trail ?? DBNull.Value });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var (sequence, row) = (reader.GetInt64(0), AuditChain.ReadRow(reader, 3));
+                if (row.EntityId is not { } about || outcomes.ContainsKey(about))
+                {
+                    continue;
+                }
+
+                var previous = await reader.IsDBNullAsync(2, cancellationToken) ? AuditChain.Beginning : reader.GetFieldValue<byte[]>(2);
+                if (row.Action == AuditActions.AuditChainBroken
+                    || CryptographicOperations.FixedTimeEquals(AuditChain.LinkHash(key, sequence, previous, row), reader.GetFieldValue<byte[]>(1)))
+                {
+                    outcomes[about] = (row.Action, sequence);
+                }
+            }
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+
+        return outcomes;
     }
 
     /// <summary>

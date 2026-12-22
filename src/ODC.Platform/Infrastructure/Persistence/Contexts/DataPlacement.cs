@@ -46,6 +46,7 @@ public static class DataPlacement
         typeof(AuditEntry),
         typeof(AuditLink),
         typeof(AuditCheckpoint),
+        typeof(QuarantinedAuditLink),
         typeof(RefreshTokenFamily),
         typeof(TwoFactorRedemption),
         typeof(SignInGuard),
@@ -69,6 +70,7 @@ public static class DataPlacement
         typeof(AuditEntry),
         typeof(AuditLink),
         typeof(AuditCheckpoint),
+        typeof(QuarantinedAuditLink),
         typeof(OutboxMessage),
         typeof(InboxMessage));
 
