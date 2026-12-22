@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Signatures;

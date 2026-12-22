@@ -287,7 +287,7 @@ public sealed class PlatformBackups(
         var manifest = JsonSerializer.Deserialize<PlatformBackupManifest>(content, BackupFolder.Json) ?? throw new InvalidOperationException("The manifest of the backup does not read.");
         using var rsa = certificate.GetRSAPrivateKey() ?? throw new InvalidOperationException("The certificate of the backup has no RSA private key here.");
         var key = rsa.Decrypt(Convert.FromBase64String(manifest.Key), RSAEncryptionPadding.OaepSHA256);
-        (await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.DumpFile, cancellationToken)).Dispose();
+        await (await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.DumpFile, cancellationToken)).DisposeAsync();
         await BackupFolder.CheckDumpAsync(folder, key, manifest.BackupId, cancellationToken);
         var files = await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.FilesFile, cancellationToken);
         try

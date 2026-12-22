@@ -16,13 +16,13 @@ public sealed class ServiceCredentialsTests
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "Email__Password"), "credential", TestContext.Current.CancellationToken);
         var settings = new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Host=settings", ["Email:Password"] = "settings", ["Email:Host"] = "settings" };
 
-        var plain = new ConfigurationManager();
+        using var plain = new ConfigurationManager();
         plain.AddCommandLine(["--Email:Host=host-settings"]);
         plain.AddInMemoryCollection(settings);
         ServiceCredentials.Add(plain, folder.Path);
         Assert.Equal(("Host=credential", "credential", "settings"), (plain["ConnectionStrings:Database"]!, plain["Email:Password"]!, plain["Email:Host"]!));
 
-        var typed = new ConfigurationManager();
+        using var typed = new ConfigurationManager();
         typed.AddInMemoryCollection(settings);
         typed.AddCommandLine(["--Email:Password=typed"]);
         ServiceCredentials.Add(typed, folder.Path);
@@ -33,7 +33,7 @@ public sealed class ServiceCredentialsTests
     public void Without_the_variable_nothing_changes_and_a_missing_folder_is_an_error()
     {
         using var folder = new TemporaryFolder();
-        var configuration = new ConfigurationManager();
+        using var configuration = new ConfigurationManager();
         var before = ((IConfigurationBuilder)configuration).Sources.Count;
 
         ServiceCredentials.Add(configuration, null);

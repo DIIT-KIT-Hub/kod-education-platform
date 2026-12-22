@@ -60,7 +60,7 @@ internal sealed record OpenBackup(BackupManifest Manifest, string Folder, FileKe
             throw new InvalidOperationException($"The manifest of the backup does not carry the seal of a key of {code}: it was changed or damaged, its {OrganizationBackups.SealFile} is missing or of another backup, or the backup is of another installation of the cabinet.");
         }
 
-        (await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.DumpFile, cancellationToken)).Dispose();
+        await (await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.DumpFile, cancellationToken)).DisposeAsync();
         await BackupFolder.CheckDumpAsync(folder, keys[own], manifest.BackupId, cancellationToken);
         var files = await BackupFolder.OpenPartAsync(folder, manifest.Parts, OrganizationBackups.FilesFile, cancellationToken);
         try
