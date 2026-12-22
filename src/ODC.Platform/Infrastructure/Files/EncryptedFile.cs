@@ -16,8 +16,8 @@ namespace ODC.Platform.Infrastructure.Files;
 /// and a file copied or moved under another storage key of the same owner does not open: the nonce is the chunk's
 /// number (11 bytes, big-endian) and a last-chunk flag. The header is the associated data of every chunk, so the version
 /// cannot be changed either.</para>
-/// <para>Files of the first version (<c>"ODC1"</c>, written before 2026-12) derive their key without the binding; they
-/// are still read, and every file written now has the second version.</para>
+/// <para>Files of the first version (<c>"ODC1"</c>, never written by a release) derived their key without the binding, so
+/// two of one owner could take each other's place; they are no longer read (audit finding DB-14).</para>
 /// <para>A changed, reordered, removed or appended chunk fails the authentication: the last chunk is sealed as the last,
 /// so a file cut at a chunk boundary does not open.</para>
 /// </remarks>
@@ -57,16 +57,6 @@ internal static class EncryptedFile
     /// The first bytes of the format (the second version: keys bound to the storage key).
     /// </summary>
     private static readonly byte[] Magic = "ODC2"u8.ToArray();
-
-    /// <summary>
-    /// The first bytes of the first version (keys not bound to the storage key; read only).
-    /// </summary>
-    private static readonly byte[] FirstMagic = "ODC1"u8.ToArray();
-
-    /// <summary>
-    /// The HKDF info of the file keys of the first version.
-    /// </summary>
-    private static readonly byte[] FirstInfo = Encoding.ASCII.GetBytes("odc-file-v1");
 
     /// <summary>
     /// The start of the HKDF info of the second version (the binding follows).
@@ -126,7 +116,7 @@ internal static class EncryptedFile
     /// </summary>
     /// <param name="key">The key of the owner.</param>
     /// <param name="header">The file's header (its version and salt).</param>
-    /// <param name="binding">What the file is stored as (ignored by the first version).</param>
+    /// <param name="binding">What the file is stored as.</param>
     /// <returns>The file's key.</returns>
     private static byte[] FileKey(ReadOnlySpan<byte> key, ReadOnlySpan<byte> header, string binding)
     {
@@ -135,20 +125,12 @@ internal static class EncryptedFile
             throw new ArgumentException("A file key has 32 bytes.", nameof(key));
         }
 
-        byte[] info;
-        if (header[..4].SequenceEqual(Magic))
-        {
-            info = [.. InfoPrefix, .. Encoding.UTF8.GetBytes(binding)];
-        }
-        else if (header[..4].SequenceEqual(FirstMagic))
-        {
-            info = FirstInfo;
-        }
-        else
+        if (!header[..4].SequenceEqual(Magic))
         {
             throw new CryptographicException("The file is not an encrypted file of the cabinet.");
         }
 
+        byte[] info = [.. InfoPrefix, .. Encoding.UTF8.GetBytes(binding)];
         var derived = new byte[KeySize];
         HKDF.DeriveKey(HashAlgorithmName.SHA256, key, derived, header[4..], info);
         return derived;
