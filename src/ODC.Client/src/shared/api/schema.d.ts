@@ -2279,6 +2279,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/session/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ActivityRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -5708,6 +5782,14 @@ export interface components {
             /** @description Whether a profile photo is set (then the photo step is skipped). */
             hasPhoto: boolean;
         };
+        /** @description The client's report that the person used the pointer or the keyboard. */
+        ActivityRequestDto: {
+            /**
+             * Format: int32
+             * @description How many seconds ago that was.
+             */
+            secondsAgo: number;
+        };
         /** @description A signature that no longer counts because the document changed after it was made. */
         AnnulledSignatureItemDto: {
             /**
@@ -8037,6 +8119,16 @@ export interface components {
              */
             previousToken: null | string;
         };
+        /** @description How long the sign-in of this browser still lasts. */
+        SessionDto: {
+            /**
+             * Format: int32
+             * @description The seconds until it ends when the person does nothing more.
+             */
+            secondsLeft: number;
+            /** @description Whether activity moves that end; not once it is the end of the longest time after a sign-in. */
+            canExtend: boolean;
+        };
         /** @enum {unknown} */
         SignatureCheck: "Server" | "Library";
         /**
@@ -9115,6 +9207,7 @@ export type ActivationStage = components['schemas']['ActivationStage'];
 export type ActivationStartRequestDto = components['schemas']['ActivationStartRequestDto'];
 export type ActivationStatusResponseDto = components['schemas']['ActivationStatusResponseDto'];
 export type ActivationVerifiedResponseDto = components['schemas']['ActivationVerifiedResponseDto'];
+export type ActivityRequestDto = components['schemas']['ActivityRequestDto'];
 export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
@@ -9234,6 +9327,7 @@ export type SavedRouteRequestDto = components['schemas']['SavedRouteRequestDto']
 export type SavedRouteSignerDto = components['schemas']['SavedRouteSignerDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
+export type SessionDto = components['schemas']['SessionDto'];
 export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];
