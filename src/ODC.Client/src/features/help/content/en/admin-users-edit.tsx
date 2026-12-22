@@ -35,7 +35,9 @@ export function Content() {
                 </li>
                 <li>
                     Click <Ui>Save changes</Ui> — “Changes saved”. The new permissions take effect for the user within 5 minutes at most,
-                    without signing in again. If you leave the page without saving the changes, the cabinet asks “Leave without saving?”.
+                    without signing in again. If you took away a permission that applies to the whole cabinet (administering all
+                    organizations, managing roles, news or requests), all of the user's sign-ins end. If you leave the page without saving
+                    the changes, the cabinet asks “Leave without saving?”.
                 </li>
             </Steps>
             <p>
