@@ -138,7 +138,8 @@ node tools/SigningSamples/archive.mjs check    # відкриває архів �
 node tools/SigningSamples/archive.mjs unpack   # навпаки: перевіряє весь архів і лише тоді пише файли
 ```
 
-- **CI**: крок «Signing samples» розпаковує архів (`unpack --require --github-env`) лише в запуску коду захищеної гілки
+- **CI**: завдання «Real signing samples» (окреме від збірки: воно нічого не збирає, а бере готові тести із завдання
+  «Server», тож код пакетів збірки не виконується поруч із ключем; аудит OPS-11) розпаковує архів (`unpack --require --github-env`) лише в запуску коду захищеної гілки
   — push у `develop` чи `KOD/full-refactoring` або запуск вручну на них; лише такий запуск входить у середовище
   `signing-samples`, єдине місце секрету `SIGNING_SAMPLES_KEY` (розділ 8) — і записує `ODC_SIGNING_SAMPLES=signed,dstu`:
   тоді `SignatureSampleTests` і `DstuSampleTests` **мусять пройти** — бракує зразків, вони падають, а не
@@ -165,7 +166,7 @@ node tools/SigningSamples/archive.mjs unpack   # навпаки: перевір�
 людина, обов'язкових схвалень 0 (`CONTRIBUTING.md`, «Repository settings», п. 1): рецензує код зовнішній раунд
 (`docs/reviews/`), а не кожен pull request. Секрет репозиторію дістається кожному запуску
 `pull_request` з гілки цього ж репозиторію, а такий запуск виконує workflow із самої гілки — будь-хто з правом push міг
-би змінити його й вивести ключ (рецензія R7-V01). Тому ключ живе лише в середовищі GitHub, яке завдання «Server»
+би змінити його й вивести ключ (рецензія R7-V01). Тому ключ живе лише в середовищі GitHub, яке завдання «Real signing samples»
 називає тільки в запусках захищених гілок (`environment:` у `.github/workflows/ci.yml`).
 
 **Рішення: pull request справжніх зразків не перевіряє** (рецензія R7-W05). Ключ не може потрапити в запуск, чий код ще

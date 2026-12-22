@@ -22,14 +22,11 @@ jobs:
     name: Server (build, migrations, unit and integration tests, vulnerable packages)
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # The key of the real signing samples (docs/signing-samples.md, sections 7 and 8) is a secret of the environment
-    # "signing-samples" only, whose deployment branches are the protected ones (review R7-V01): a run of their own code
-    # (a push, or a run by hand on them) enters it and must verify the samples (review R7-Q01); a pull request — even
-    # from a branch of this repository, whose workflow its author could change — enters no environment and gets no key.
-    environment: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'signing-samples' || '' }}
+    # No secret reaches this job: it runs the code of every package of the build (the real signing samples have a job of
+    # their own, "samples" below; audit OPS-11).
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
         env:
           POSTGRES_USER: odc
           POSTGRES_PASSWORD: odc-ci-only
@@ -43,9 +40,9 @@ jobs:
       # account in production (docs/DEPLOYMENT.md). CI=true (set by GitHub) makes a test that needs PostgreSQL or the
       # PostgreSQL tools fail instead of skipping (Required.SkipWhen in both test projects).
       ODC_TEST_DATABASE: Host=localhost;Port=5432;Database=odc;Username=odc_ci;Password=odc-ci-nosuper
-      # pg_dump / pg_restore 18 for the backup and restore test.
-      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/18/bin
-      # A run of a protected branch's own code (the same condition as the environment above).
+      # pg_dump / pg_restore 19 for the backup and restore test.
+      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin
+      # A run of a protected branch's own code (the same condition as in the job "samples").
       ODC_TRUSTED_RUN: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -59,7 +56,7 @@ jobs:
           global-json-file: global.json
       - name: .NET runtime with the security fixes (11.0.1 or newer)
         run: node .github/dotnet/runtime-gate.mjs 11.0.1
-      - name: PostgreSQL 18 client tools (PGDG)
+      - name: PostgreSQL 19 client tools (PGDG)
         run: |
           set -euo pipefail
           expected=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
@@ -81,7 +78,7 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-18
+          sudo apt-get install -y -qq postgresql-client-19
           "$ODC_TEST_PG_TOOLS/pg_dump" --version
       # The service's own account is a superuser (it is the image's bootstrap account); the tests and the application run
       # as one that is not. A check fails the job when the account has more than CREATEDB and CREATEROLE.
@@ -107,6 +104,14 @@ jobs:
       - id: build_integration
         if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
         run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+      # The built document tests for the job "samples", which builds nothing beside its secret.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' }}
+        with:
+          name: document-tests
+          path: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0
+          if-no-files-found: error
+          retention-days: 1
       # Both databases are checked whatever the first one says; ODC.Web comes with either build.
       - name: The model matches the migrations (both databases)
         if: ${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}
@@ -118,40 +123,8 @@ jobs:
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext || status=1
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1
           exit "$status"
-      # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
-      # repository keeps them only encrypted (tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc). A run of
-      # a protected branch's own code unpacks them with the key of the environment "signing-samples", and their tests must
-      # pass, not skip (the step names the kinds it unpacked in ODC_SIGNING_SAMPLES); without the key there the job fails,
-      # so the branches are never green without the real signatures verified (review R7-Q01). Every other run (pull
-      # requests, forks, other branches) skips them with a notice — and fails when the key reaches it anyway (a repository
-      # or organization secret of that name would hand it to any pull request: review R7-V01).
-      - name: Signing samples (decrypted only in runs of the protected branches)
-        id: samples
-        # Needs only the checkout: a failed model check above must not leave the tests below without their samples.
-        if: ${{ !cancelled() }}
-        env:
-          SIGNING_SAMPLES_KEY: ${{ env.ODC_TRUSTED_RUN == 'true' && secrets.SIGNING_SAMPLES_KEY || '' }}
-          KEY_REACHES_THIS_RUN: ${{ secrets.SIGNING_SAMPLES_KEY != '' }}
-        run: |
-          set -euo pipefail
-          if [ "$ODC_TRUSTED_RUN" = "true" ]; then
-            if [ -z "${SIGNING_SAMPLES_KEY:-}" ]; then
-              # The job still fails, but at its end (step "Signing samples verified"): every other test runs first, so
-              # a missing key never hides the rest of the server's tests (review R7-W02).
-              echo "::error title=Signing samples key missing::A run of a protected branch must verify the real signing samples, but SIGNING_SAMPLES_KEY is not a secret of the environment signing-samples (docs/signing-samples.md, section 8)."
-              echo "ODC_SAMPLES_MISSING=true" >> "$GITHUB_ENV"
-              exit 0
-            fi
-            node tools/SigningSamples/archive.mjs unpack --require --github-env "$GITHUB_ENV"
-          else
-            if [ "$KEY_REACHES_THIS_RUN" = "true" ]; then
-              echo "::error title=Signing samples key exposed::SIGNING_SAMPLES_KEY reaches a run of code that is not a protected branch's: it is a repository or organization secret. Delete it there and keep it only in the environment signing-samples (docs/signing-samples.md, section 8)."
-              exit 1
-            fi
-            echo "::notice title=Signing samples skipped::Only runs of the protected branches get the key of the signing samples (environment signing-samples): the tests of real qualified signatures (SignatureSampleTests, DstuSampleTests) skip in this run."
-          fi
       # The IIT library's Linux modules come with the build (iit/ next to the tests). LD_LIBRARY_PATH names that folder
-      # here as the systemd unit of docs/DEPLOYMENT.md names /opt/odc/iit in production: the library's loader (libosi.so)
+      # here as deploy/odc.service names the release's iit folder in production: the library's loader (libosi.so)
       # looks for its modules there, so the tests load the library the way the server does.
       - name: Unit tests (TRX, coverage)
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' }}
@@ -168,21 +141,6 @@ jobs:
         run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
-      # The client's reading of the real signed PDFs (src/shared/signing/pdfRealSamples.test.ts, review R6-N02) needs the
-      # samples this job unpacked, so it runs here and only when they were unpacked (a run of a protected branch with the
-      # key): the test fails when ODC_SIGNING_SAMPLES names the kind "signed" and the folder is missing.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        if: ${{ !cancelled() && steps.samples.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SAMPLES_MISSING != 'true' }}
-        with:
-          node-version: 24
-      - name: Client check of the real signed PDFs
-        if: ${{ !cancelled() && steps.samples.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SAMPLES_MISSING != 'true' }}
-        working-directory: src/ODC.Client
-        run: |
-          set -euo pipefail
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm vitest run src/shared/signing/pdfRealSamples.test.ts
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()
@@ -221,12 +179,112 @@ jobs:
           set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
-      # A run of a protected branch without the samples' key ran every other test, and fails here (review R7-Q01, R7-W02).
-      - name: Signing samples verified (runs of the protected branches)
-        if: always() && env.ODC_SAMPLES_MISSING == 'true'
+  # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
+  # repository keeps them only encrypted (tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc). The
+  # key is a secret of the environment "signing-samples" only, whose deployment branches are the protected ones (review
+  # R7-V01): a run of their own code (a push, or a run by hand on them) enters it, unpacks the samples, and their tests
+  # must pass, not skip (ODC_SIGNING_SAMPLES names the kinds it unpacked); without the key there the job fails, so the
+  # branches are never green without the real signatures verified (review R7-Q01). A pull request — even from a branch of
+  # this repository, whose workflow its author could change — enters no environment, gets no key and skips them with a
+  # notice, and fails when the key reaches it anyway (a repository or organization secret of that name would hand it to any
+  # pull request).
+  # A job of its own (audit OPS-11): a runner's memory holds the secrets of its job, and the packages of the build —
+  # MSBuild targets, analyzers, tools — run in the server's job. Here nothing is built: the server's tests come built from
+  # that job, and the key is gone from the environment of every step but the one that unpacks. The client's check still
+  # runs its test runner (Vitest with the plugins of the client's build): it reads the same PDFs through the same code.
+  samples:
+    name: Real signing samples (runs of the protected branches)
+    needs: server
+    # After a red server job too: a failed test there must not hide what the real signatures say.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'signing-samples' || '' }}
+    env:
+      ODC_TRUSTED_RUN: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'true' || 'false' }}
+      TESTS: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Signing samples (decrypted only in runs of the protected branches)
+        env:
+          SIGNING_SAMPLES_KEY: ${{ env.ODC_TRUSTED_RUN == 'true' && secrets.SIGNING_SAMPLES_KEY || '' }}
+          KEY_REACHES_THIS_RUN: ${{ secrets.SIGNING_SAMPLES_KEY != '' }}
         run: |
-          echo "::error title=Signing samples not verified::The real signing samples were not unpacked (no SIGNING_SAMPLES_KEY in the environment signing-samples), so their tests skipped: a protected branch is never green without them."
-          exit 1
+          set -euo pipefail
+          if [ "$ODC_TRUSTED_RUN" = "true" ]; then
+            if [ -z "${SIGNING_SAMPLES_KEY:-}" ]; then
+              echo "::error title=Signing samples key missing::A run of a protected branch must verify the real signing samples, but SIGNING_SAMPLES_KEY is not a secret of the environment signing-samples (docs/signing-samples.md, section 8)."
+              exit 1
+            fi
+            node tools/SigningSamples/archive.mjs unpack --require --github-env "$GITHUB_ENV"
+          else
+            if [ "$KEY_REACHES_THIS_RUN" = "true" ]; then
+              echo "::error title=Signing samples key exposed::SIGNING_SAMPLES_KEY reaches a run of code that is not a protected branch's: it is a repository or organization secret. Delete it there and keep it only in the environment signing-samples (docs/signing-samples.md, section 8)."
+              exit 1
+            fi
+            echo "::notice title=Signing samples skipped::Only runs of the protected branches get the key of the signing samples (environment signing-samples): the tests of real qualified signatures (SignatureSampleTests, DstuSampleTests) skip in this run."
+          fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
+        with:
+          name: document-tests
+          path: ${{ env.TESTS }}
+      # The test program runs itself (Microsoft Testing Platform); no test found is a failure too. LD_LIBRARY_PATH as in
+      # the server's job.
+      - name: The server verifies the real signatures
+        if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
+        run: |
+          dotnet "$TESTS/ODC.Modules.Documents.UnitTests.dll" --results-directory TestResults/samples --report-trx \
+            --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/${{ env.TESTS }}/iit
+      - name: Failed tests (annotations)
+        if: ${{ failure() && env.ODC_TRUSTED_RUN == 'true' }}
+        run: node .github/tests/trx-annotations.mjs TestResults/samples/*.trx
+      # The client's reading of the real signed PDFs (src/shared/signing/pdfRealSamples.test.ts, review R6-N02): the test
+      # fails when ODC_SIGNING_SAMPLES names the kind "signed" and the folder is missing.
+      - name: The client reads the real signed PDFs
+        if: ${{ !cancelled() && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SIGNING_SAMPLES != '' }}
+        working-directory: src/ODC.Client
+        run: |
+          set -euo pipefail
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm vitest run src/shared/signing/pdfRealSamples.test.ts
+
+  # The samples an administrator copies onto a server (docs/DEPLOYMENT.md; audit OPS-04, OPS-05) stay valid and hardened.
+  deployment:
+    name: Deployment samples (nginx, systemd)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # The oldest nginx the guide allows; a certificate of this step alone.
+      - name: nginx reads the proxy's configuration
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/tls"
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=odc.example.gov.ua \
+            -keyout "$RUNNER_TEMP/tls/privkey.pem" -out "$RUNNER_TEMP/tls/fullchain.pem"
+          docker run --rm --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 \
+            -v "$PWD/deploy/nginx/odc.conf:/etc/nginx/conf.d/default.conf:ro" -v "$RUNNER_TEMP/tls:/etc/ssl/odc:ro" \
+            nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce nginx -t
+      # The exposure systemd counts, times ten (0 is best; 40 is the end of "OK"): a directive that is taken away shows.
+      - name: systemd judges the service's isolation
+        run: systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service
+      - run: shellcheck deploy/odc-command
 
   # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and
   # never sees the content of a migration: this gate judges the transition from the base to the change (review R5-V01)
@@ -252,8 +310,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
-      - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime, coverage, test annotations)
-        run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs .github/coverage/coverage-gate.test.mjs .github/tests/trx-annotations.test.mjs
+      - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime, coverage, test annotations, workflows, release)
+        run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs .github/coverage/coverage-gate.test.mjs .github/tests/trx-annotations.test.mjs .github/tests/workflows.test.mjs .github/release/release-gate.test.mjs .github/release/sbom.test.mjs
       - name: The migration list only appends to the base's and released migrations stay unchanged
         env:
           EVENT: ${{ github.event_name }}
@@ -320,7 +378,7 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
         env:
           POSTGRES_USER: odc
           POSTGRES_PASSWORD: odc-ci-only
@@ -396,7 +454,8 @@ jobs:
       contents: read
     strategy:
       matrix:
-        language: [csharp, javascript-typescript]
+        # actions: the workflows themselves (an injection through an event's text, a token with too many rights).
+        language: [csharp, javascript-typescript, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -412,6 +471,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.language == 'csharp' && 'manual' || 'none' }}
+          queries: security-extended
       - if: matrix.language == 'csharp'
         run: dotnet build src/ODC.Web/ODC.Web.csproj -c Release -p:SkipClientBuild=true
       # The results are kept as an artifact and judged by .github/codeql/codeql-gate.mjs (an error or a security

@@ -593,7 +593,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
   the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout).
-- CI: the `e2e` job (PostgreSQL 18, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
+- CI: the `e2e` job (PostgreSQL 19, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
   and the server's logs as artifacts).
 
 ## Gotchas

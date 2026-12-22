@@ -5,13 +5,34 @@ signatures. We take reports about its security seriously and thank everyone who 
 
 ## Supported versions
 
-There are no releases yet. Security fixes go into `develop`; deployments should run the latest `develop` build that
-passed CI.
+There are no releases yet, and nothing is deployed. From the first release on, deployments run a released archive whose
+attestation they verified (`docs/DEPLOYMENT.md`), and security fixes come as a new release from `develop`.
 
 | Version | Supported |
 | --- | --- |
-| `develop` (latest) | yes |
-| older commits, feature branches | no |
+| `develop` and the latest release | yes |
+| older releases, older commits, feature branches | no |
+
+## Updates
+
+How soon a known vulnerability is gone, counted from the day its fix (ours or the vendor's) is available. It covers the
+cabinet, its NuGet and npm packages, the .NET runtime, and on the server PostgreSQL, nginx and the operating system.
+
+| Severity where the cabinet uses it (CVSS) | Released or installed within |
+| --- | --- |
+| critical (9.0+), or exploited already whatever its score | 3 days |
+| high (7.0–8.9) | 14 days |
+| medium and low | the next release, at most 90 days |
+
+- `.github/workflows/vulnerabilities.yml` compares the locked packages with the advisories every day and fails on a
+  finding; CI does the same for every change; Dependabot proposes the update. The three days a new version waits
+  (`minimumReleaseAge`, `cooldown`) are skipped for a security fix — by an exception naming that version, removed
+  afterwards.
+- A finding that does not affect the cabinet is written down with the reason, in the pull request that ignores it.
+- PostgreSQL, nginx and the operating system are the operator's: subscribe to their announcements
+  (<https://www.postgresql.org/support/security/>, <https://nginx.org/en/security_advisories.html>). The oldest versions the
+  guide allows are in `docs/DEPLOYMENT.md`.
+- If something has already happened: [`docs/INCIDENT-RESPONSE.md`](docs/INCIDENT-RESPONSE.md).
 
 ## Reporting a vulnerability
 
