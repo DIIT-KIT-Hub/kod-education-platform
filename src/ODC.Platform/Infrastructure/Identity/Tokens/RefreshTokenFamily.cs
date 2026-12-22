@@ -1,3 +1,4 @@
+using ODC.Platform.Security;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
@@ -49,9 +50,10 @@ public sealed class RefreshTokenFamily : Entity
         IsPersistent = isPersistent;
         CreatedAt = createdAt;
         LastUsedAt = createdAt;
+        LastActivityAt = createdAt;
         ExpiresAt = expiresAt;
         IpAddress = ipAddress;
-        UserAgent = userAgent is { Length: > UserAgentMaxLength } ? userAgent[..UserAgentMaxLength] : userAgent;
+        UserAgent = Cut(userAgent);
     }
 
     /// <summary>
@@ -110,7 +112,15 @@ public sealed class RefreshTokenFamily : Entity
     public DateTimeOffset LastUsedAt { get; private set; }
 
     /// <summary>
-    /// Gets the moment the family expires without use; it slides with every rotation up to the absolute lifetime.
+    /// Gets the moment the person was last active (the sign-in, then what the client reports of the pointer and the
+    /// keyboard: <see cref="RefreshTokenStore.RecordActivityAsync"/>). A refresh does not move it: an open page renews its
+    /// tokens every few minutes with nobody in front of it, and the idle limit is about the person.
+    /// </summary>
+    public DateTimeOffset LastActivityAt { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the family expires: the idle timeout after <see cref="LastActivityAt"/>, never after the absolute
+    /// lifetime.
     /// </summary>
     public DateTimeOffset ExpiresAt { get; private set; }
 
@@ -120,22 +130,48 @@ public sealed class RefreshTokenFamily : Entity
     public string? IpAddress { get; private set; }
 
     /// <summary>
-    /// Gets the client user agent at sign-in.
+    /// Gets the client user agent of the last refresh.
     /// </summary>
     public string? UserAgent { get; private set; }
 
     /// <summary>
-    /// Moves the family to the next generation: the presented token becomes invalid.
+    /// Gets when an already rotated token was accepted from another network or browser (the owner is told once), or
+    /// <see langword="null"/>.
+    /// </summary>
+#pragma warning disable S1144 // Entity Framework reads the column into it; it is written by one conditional statement.
+    public DateTimeOffset? AnomalyReportedAt { get; private set; }
+#pragma warning restore S1144
+
+    /// <summary>
+    /// Moves the family to the next generation: the presented token becomes invalid. The end of the sign-in stays.
     /// </summary>
     /// <param name="moment">The current moment.</param>
-    /// <param name="expiresAt">The new idle expiration.</param>
     /// <param name="ipAddress">The client IP address.</param>
-    public void Rotate(DateTimeOffset moment, DateTimeOffset expiresAt, string? ipAddress)
+    /// <param name="userAgent">The client user agent.</param>
+    public void Rotate(DateTimeOffset moment, string? ipAddress, string? userAgent)
     {
         Generation++;
         RotatedAt = moment;
         LastUsedAt = moment;
-        ExpiresAt = expiresAt;
         IpAddress = ipAddress ?? IpAddress;
+        UserAgent = Cut(userAgent) ?? UserAgent;
     }
+
+    /// <summary>
+    /// Whether a request comes from another browser or network than the last refresh. The parallel requests of one browser
+    /// share both; an address of the other IP version tells nothing (a browser of a network with both uses either).
+    /// </summary>
+    /// <param name="ipAddress">The client IP address of the request.</param>
+    /// <param name="userAgent">The client user agent of the request.</param>
+    /// <returns>The result.</returns>
+    public bool IsElsewhere(string? ipAddress, string? userAgent)
+        => !string.Equals(Cut(userAgent) ?? string.Empty, UserAgent ?? string.Empty, StringComparison.Ordinal)
+            || ClientAddress.AreDifferentNetworks(ipAddress, IpAddress);
+
+    /// <summary>
+    /// Cuts a user agent to what is stored.
+    /// </summary>
+    /// <param name="userAgent">The user agent.</param>
+    /// <returns>Its beginning.</returns>
+    private static string? Cut(string? userAgent) => userAgent is { Length: > UserAgentMaxLength } ? userAgent[..UserAgentMaxLength] : userAgent;
 }

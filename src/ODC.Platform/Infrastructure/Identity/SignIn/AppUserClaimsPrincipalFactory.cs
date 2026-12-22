@@ -9,7 +9,8 @@ namespace ODC.Platform.Infrastructure.Identity.SignIn;
 
 /// <summary>
 /// Adds the user's names, photo, interface language, effective permissions and password-change flag to the principal.
-/// The factory runs at sign-in and at every access token refresh, so permission changes propagate with the next token.
+/// The factory runs at sign-in and at every access token refresh, so permission changes propagate with the next token; what
+/// of the principal goes into the token is <see cref="Tokens.JwtTokenService"/>'s list (no names, no address).
 /// </summary>
 /// <param name="userManager">The user manager.</param>
 /// <param name="optionsAccessor">The Identity options.</param>

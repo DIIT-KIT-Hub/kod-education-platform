@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -33,9 +35,19 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 10, 30, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>
+    /// Runs something right before a family is deleted.
+    /// </summary>
+    private readonly DeletionHook _deletion = new();
+
+    /// <summary>
     /// The store under test.
     /// </summary>
     private readonly RefreshTokenStore _store;
+
+    /// <summary>
+    /// The store of another server: the same database and keys, a memory of its own.
+    /// </summary>
+    private readonly RefreshTokenStore _otherServer;
 
     /// <summary>
     /// The test user.
@@ -52,7 +64,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
         _services = new ServiceCollection()
-            .AddScoped(_ => new MasterDbContext(database.MasterOptions))
+            .AddScoped(_ => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(_deletion).Options))
             .BuildServiceProvider();
         using (var master = new MasterDbContext(database.MasterOptions))
         {
@@ -62,11 +74,16 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
             _userId = user.Id;
         }
 
-        _store = new RefreshTokenStore(
+        var keys = new EphemeralDataProtectionProvider();
+        _store = Server();
+        _otherServer = Server();
+
+        RefreshTokenStore Server() => new(
             _services.GetRequiredService<IServiceScopeFactory>(),
-            new EphemeralDataProtectionProvider(),
+            keys,
             Options.Create(new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(1), AbsoluteLifetime = TimeSpan.FromHours(12) }),
             Options.Create(new JwtOptions { RefreshTokenReuseInterval = TimeSpan.FromSeconds(30) }),
+            new SignInStandings(_clock),
             _clock,
             NullLogger<RefreshTokenStore>.Instance);
     }
@@ -161,37 +178,163 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
-    public async Task A_family_ends_after_the_idle_timeout_and_never_outlives_the_absolute_lifetime()
+    public async Task Refreshes_alone_do_not_keep_a_family_past_the_idle_timeout()
     {
-        var idle = await SignInAsync();
-        _clock.Advance(TimeSpan.FromHours(1).Add(TimeSpan.FromSeconds(1)));
-        Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(idle.Token!)).Status);
-
-        var active = await SignInAsync();
-        var signedInAt = _clock.GetUtcNow();
-        var token = active.Token!;
-        RefreshResult last = active;
-        for (var i = 0; i < 26; i++)
+        // JWT-03: an open page renews its tokens every few minutes with nobody in front of it, so the idle timeout never came.
+        var signedIn = await SignInAsync();
+        var end = _clock.GetUtcNow().AddHours(1);
+        var token = signedIn.Token!;
+        for (var i = 0; i < 11; i++)
         {
-            _clock.Advance(TimeSpan.FromMinutes(30));
-            last = await RefreshAsync(token);
-            if (last.Status != RefreshStatus.Refreshed)
-            {
-                break;
-            }
-
-            Assert.True(last.ExpiresAt <= signedInAt.AddHours(12));
-            token = last.Token!;
+            _clock.Advance(TimeSpan.FromMinutes(5));
+            var refreshed = await RefreshAsync(token);
+            Assert.Equal((RefreshStatus.Refreshed, end), (refreshed.Status, refreshed.ExpiresAt));
+            token = refreshed.Token!;
         }
 
-        Assert.Equal(RefreshStatus.Invalid, last.Status);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(token)).Status);
+    }
+
+    [Fact]
+    public async Task Activity_keeps_a_family_until_the_absolute_lifetime_and_no_longer()
+    {
+        var signedIn = await SignInAsync();
+        var id = signedIn.SignIn!.Id;
+        var signedInAt = _clock.GetUtcNow();
+        Assert.Equal(signedInAt.AddHours(12), signedIn.EndsAt);
+        Assert.Equal(new SignInLifetime(TimeSpan.FromHours(1), true), await _store.GetLifetimeAsync(id, _userId, CancellationToken.None));
+
+        for (var i = 0; i < 15; i++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(45));
+            var left = await _store.RecordActivityAsync(id, _userId, TimeSpan.Zero, CancellationToken.None);
+            var absolute = signedInAt.AddHours(12) - _clock.GetUtcNow();
+            Assert.Equal(absolute > TimeSpan.FromHours(1) ? new SignInLifetime(TimeSpan.FromHours(1), true) : new SignInLifetime(absolute, false), left);
+        }
+
+        _clock.Advance(TimeSpan.FromMinutes(45));
+        Assert.Null(await _store.RecordActivityAsync(id, _userId, TimeSpan.Zero, CancellationToken.None));
+        Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(signedIn.Token!)).Status);
+    }
+
+    [Fact]
+    public async Task Activity_counts_from_when_it_was_and_brings_no_ended_sign_in_back()
+    {
+        var id = (await SignInAsync()).SignIn!.Id;
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        Assert.Equal(TimeSpan.FromMinutes(50), (await _store.RecordActivityAsync(id, _userId, TimeSpan.FromMinutes(10), CancellationToken.None))?.Left);
+
+        // An older report (another tab's) moves nothing back, nor does one of somebody else.
+        Assert.Equal(TimeSpan.FromMinutes(50), (await _store.RecordActivityAsync(id, _userId, TimeSpan.FromMinutes(20), CancellationToken.None))?.Left);
+        Assert.Null(await _store.RecordActivityAsync(id, Guid.CreateVersion7(), TimeSpan.Zero, CancellationToken.None));
+        Assert.Equal(TimeSpan.FromMinutes(50), (await _store.GetLifetimeAsync(id, _userId, CancellationToken.None))?.Left);
+
+        _clock.Advance(TimeSpan.FromMinutes(50));
+        Assert.Null(await _store.RecordActivityAsync(id, _userId, TimeSpan.Zero, CancellationToken.None));
+        Assert.Null(await _store.GetLifetimeAsync(id, _userId, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_family_rotated_while_it_is_being_ended_ends_all_the_same(bool signOut)
+    {
+        // JWT-02: the deletion asked for the generation it had read; a parallel request rotated the token in between, the
+        // deletion found no row, and the browser (or the thief) went on with the new token.
+        var first = await SignInAsync();
+        var second = await RefreshAsync(first.Token!);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        RefreshResult? raced = null;
+        _deletion.Before(async () => raced = await RefreshAsync(second.Token!));
+
+        if (signOut)
+        {
+            await _store.RevokeAsync(first.SignIn!.Id);
+        }
+        else
+        {
+            Assert.Equal(RefreshStatus.Reused, (await RefreshAsync(first.Token!)).Status);
+        }
+
+        Assert.Equal(RefreshStatus.Refreshed, raced?.Status);
+        Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(raced!.Token!)).Status);
+        Assert.Equal(0, await FamiliesAsync());
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "tests", false)]
+    [InlineData("::1", "tests", false)]
+    [InlineData("127.0.0.1", "another browser", true)]
+    [InlineData("203.0.113.7", "tests", true)]
+    public async Task A_rotated_token_from_elsewhere_is_served_within_the_interval_and_reported_once(string address, string userAgent, bool reported)
+    {
+        var first = await SignInAsync();
+        var second = await RefreshAsync(first.Token!);
+
+        var copied = await _store.RefreshAsync(first.Token!, address, userAgent, CancellationToken.None);
+        var again = await _store.RefreshAsync(first.Token!, address, userAgent, CancellationToken.None);
+
+        Assert.Equal((RefreshStatus.Refreshed, second.Token, reported), (copied.Status, copied.Token, copied.FromElsewhere));
+        Assert.Equal((RefreshStatus.Refreshed, false), (again.Status, again.FromElsewhere));
+    }
+
+    [Fact]
+    public async Task A_reused_token_is_an_alarm_unless_it_is_the_last_one_back_in_its_own_browser()
+    {
+        // The answer with the new token was lost: the same browser sends the one before it, a minute later.
+        var lost = await SignInAsync();
+        await RefreshAsync(lost.Token!);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var own = await RefreshAsync(lost.Token!);
+        Assert.Equal((RefreshStatus.Reused, false), (own.Status, own.FromElsewhere));
+
+        var stolen = await SignInAsync();
+        await RefreshAsync(stolen.Token!);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var foreign = await _store.RefreshAsync(stolen.Token!, "203.0.113.7", "tests", CancellationToken.None);
+        Assert.Equal((RefreshStatus.Reused, true), (foreign.Status, foreign.FromElsewhere));
+
+        var old = await SignInAsync();
+        await RefreshAsync((await RefreshAsync(old.Token!)).Token!);
+        var older = await RefreshAsync(old.Token!);
+        Assert.Equal((RefreshStatus.Reused, true), (older.Status, older.FromElsewhere));
+    }
+
+    [Fact]
+    public async Task A_read_learns_of_an_ended_sign_in_at_once_on_its_server_and_within_seconds_on_another()
+    {
+        var id = (await SignInAsync()).SignIn!.Id;
+        var here = await _store.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None);
+        Assert.Equal(("Тестенко Тест", Stamp), (here?.FullName, here?.SecurityStamp));
+        Assert.NotNull(await _otherServer.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
+
+        await _store.RevokeAsync(id);
+
+        Assert.Null(await _store.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
+        Assert.Null(await _otherServer.FindStandingAsync(id, _userId, fresh: true, CancellationToken.None));
+        Assert.NotNull(await _otherServer.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
+        _clock.Advance(SignInStandings.Lifetime);
+        Assert.Null(await _otherServer.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_remembered_sign_in_is_its_owners_only_and_never_outlives_its_end()
+    {
+        var id = (await SignInAsync()).SignIn!.Id;
+        _clock.Advance(TimeSpan.FromHours(1) - TimeSpan.FromSeconds(2));
+        Assert.NotNull(await _store.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
+        Assert.Null(await _store.FindStandingAsync(id, Guid.CreateVersion7(), fresh: false, CancellationToken.None));
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.Null(await _store.FindStandingAsync(id, _userId, fresh: false, CancellationToken.None));
     }
 
     [Fact]
     public async Task Sign_out_revokes_the_family_and_a_rebind_follows_the_requests_own_stamp()
     {
         var signedOut = await SignInAsync();
-        await _store.RevokeAsync(signedOut.Token!, CancellationToken.None);
+        await _store.RevokeAsync(signedOut.Token!);
         Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(signedOut.Token!)).Status);
 
         var current = await SignInAsync();
@@ -319,7 +462,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>The outcome.</returns>
-    private Task<RefreshResult> RefreshAsync(string token) => _store.RefreshAsync(token, "127.0.0.1", CancellationToken.None);
+    private Task<RefreshResult> RefreshAsync(string token) => _store.RefreshAsync(token, "127.0.0.1", "tests", CancellationToken.None);
 
     /// <summary>
     /// Counts the stored families.
@@ -329,5 +472,51 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.CountAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Runs something once right before a family is deleted, whatever way the statement is sent.
+    /// </summary>
+    private sealed class DeletionHook : DbCommandInterceptor
+    {
+        /// <summary>
+        /// What to run, until it ran.
+        /// </summary>
+        private Func<Task>? _action;
+
+        /// <summary>
+        /// Sets what to run.
+        /// </summary>
+        /// <param name="action">What to run.</param>
+        public void Before(Func<Task> action) => _action = action;
+
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await RunAsync(command);
+            return await base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            await RunAsync(command);
+            return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        /// <summary>
+        /// Runs the action when the statement deletes a family.
+        /// </summary>
+        /// <param name="command">The statement.</param>
+        /// <returns>A task.</returns>
+        private async Task RunAsync(DbCommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            if (_action is { } action && command.CommandText.Contains("DELETE FROM refresh_token_families", StringComparison.Ordinal))
+            {
+                _action = null;
+                await action();
+            }
+        }
     }
 }

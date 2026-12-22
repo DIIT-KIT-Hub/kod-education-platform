@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -115,6 +116,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddSingleton<UserTokenProtector>();
         services.AddSingleton<JwtSigningKey>();
         services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<SignInStandings>();
         services.AddSingleton<RefreshTokenStore>();
         services.AddSingleton<TwoFactorRedemptions>();
         services.AddSingleton<SignInGuardStore>();
@@ -442,7 +444,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.True((await CompleteAsync(secret)).IsSuccess);
         var family = Assert.Single(await FamiliesAsync());
 
-        await ContinueAsync(id, (_, _) => _services.GetRequiredService<RefreshTokenStore>().RevokeAsync(family.Id, Token));
+        await ContinueAsync(id, (_, _) => _services.GetRequiredService<RefreshTokenStore>().RevokeAsync(family.Id));
 
         Assert.Empty(await FamiliesAsync());
         Assert.False(await IsSignedInAsync());
@@ -519,7 +521,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
             id,
             async (identity, user) =>
             {
-                await _services.GetRequiredService<RefreshTokenStore>().RevokeAsync(family.Id, Token);
+                await _services.GetRequiredService<RefreshTokenStore>().RevokeAsync(family.Id);
                 await ApplyAsync(OwnChange.Email, identity, user, string.Empty);
             }));
 
@@ -634,6 +636,136 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.Equal(own, await IsSignedInAsync());
     }
 
+    [Fact]
+    public async Task A_renewed_sign_in_reaches_the_browser_in_the_answer_of_an_exception_too()
+    {
+        // JWT-05: the exception handler clears the headers; the browser kept the rotated refresh token and its next request
+        // ended the sign-in as a reuse.
+        await SignedInAsync();
+        var before = _cookies[JwtDefaults.RefreshTokenCookie];
+        _clock.Advance(TimeSpan.FromMinutes(6));
+
+        var control = await RequestAsync("GET", static async services =>
+        {
+            var context = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+            Assert.True((await context.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded);
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            return context;
+        });
+
+        Assert.Equal("no-store", control.Response.Headers.CacheControl.ToString());
+        Assert.NotEqual(before, _cookies[JwtDefaults.RefreshTokenCookie]);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.True(await IsSignedInAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_sign_in_that_ends_in_the_request_that_renewed_it_gets_no_new_cookies(bool signsOut)
+    {
+        var id = await SignedInAsync();
+        var before = _cookies[JwtDefaults.RefreshTokenCookie];
+        _clock.Advance(TimeSpan.FromMinutes(6));
+
+        await RequestAsync("POST", async services =>
+        {
+            var context = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+            Assert.True((await context.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded);
+            if (signsOut)
+            {
+                await context.SignOutAsync(JwtDefaults.AuthenticationScheme);
+            }
+            else
+            {
+                await ChangeAsync(id, Change.SessionsEnded);
+            }
+
+            return true;
+        });
+
+        Assert.Equal(signsOut ? null : before, _cookies.GetValueOrDefault(JwtDefaults.RefreshTokenCookie));
+        Assert.False(await IsSignedInAsync());
+    }
+
+    [Fact]
+    public async Task A_request_that_renews_and_continues_its_sign_in_hands_out_the_rotated_token()
+    {
+        // The continuation issues no refresh token of its own: the one rotated when the request came must not be lost.
+        var id = await SignedInAsync();
+        var before = _cookies[JwtDefaults.RefreshTokenCookie];
+        _clock.Advance(TimeSpan.FromMinutes(6));
+
+        await ContinueAsync(id, static (identity, user) => identity.EndOtherSessionsAsync(user));
+
+        Assert.NotEqual(before, _cookies[JwtDefaults.RefreshTokenCookie]);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.True(await IsSignedInAsync());
+    }
+
+    [Fact]
+    public async Task A_read_is_refused_as_soon_as_an_administrator_ended_the_sign_in()
+    {
+        // The accepted risk of the audit: a read went on for the five minutes of the access token.
+        var id = await SignedInAsync();
+        Assert.True(await IsSignedInAsync("GET"));
+
+        await ChangeAsync(id, Change.SessionsEnded);
+
+        Assert.False(await IsSignedInAsync("GET"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task The_request_knows_its_person_whom_the_token_does_not_name(int minutesLater)
+    {
+        await SignedInAsync();
+        _clock.Advance(TimeSpan.FromMinutes(minutesLater));
+
+        var principal = await RequestAsync("GET", static async services =>
+            (await services.GetRequiredService<IHttpContextAccessor>().HttpContext!.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Principal!);
+
+        Assert.Equal(("Тест Особа", "person@example.com"), (principal.FindFirst(AppClaimTypes.FullName)?.Value, principal.FindFirst(AppClaimTypes.Email)?.Value));
+        Assert.All(principal.Claims, claim => Assert.Equal(principal.FindFirst(AppClaimTypes.Subject)!.Issuer, claim.Issuer));
+        Assert.DoesNotContain(
+            new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(_cookies[JwtDefaults.AccessTokenCookie]).Claims,
+            static claim => claim.Value.Contains("person@example.com", StringComparison.Ordinal) || claim.Value.Contains("Особа", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_copied_refresh_token_is_audited_and_told_to_the_owner()
+    {
+        await SignedInAsync();
+        var copied = new Dictionary<string, string>(_cookies);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.True(await IsSignedInAsync("GET"));
+
+        // The thief's browser, seconds after the owner's: served (a phone changes its network too), but not in silence.
+        Swap(copied);
+        Assert.True(await IsSignedInAsync("GET", "thief"));
+        Assert.Equal([AuditActions.SessionAnomaly], _audit.Actions().Where(static a => a is AuditActions.SessionAnomaly or AuditActions.SessionRevoked));
+        Assert.Equal(1, await EmailsAsync());
+
+        // Later: the sign-in ends for both.
+        Swap(copied);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.False(await IsSignedInAsync("GET", "thief"));
+        Assert.Contains(AuditActions.SessionRevoked, _audit.Actions());
+        Assert.Equal(2, await EmailsAsync());
+        Assert.Empty(await FamiliesAsync());
+
+        void Swap(Dictionary<string, string> cookies)
+        {
+            _cookies.Clear();
+            foreach (var (name, value) in cookies)
+            {
+                _cookies[name] = value;
+            }
+        }
+    }
+
     /// <summary>
     /// Makes a change of the person's own account.
     /// </summary>
@@ -709,15 +841,20 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     /// <typeparam name="T">The type of what the request gives.</typeparam>
     /// <param name="method">The HTTP method.</param>
     /// <param name="work">The request's work.</param>
+    /// <param name="userAgent">The browser's name.</param>
     /// <returns>The result.</returns>
-    private async Task<T> RequestAsync<T>(string method, Func<IServiceProvider, Task<T>> work)
+    private async Task<T> RequestAsync<T>(string method, Func<IServiceProvider, Task<T>> work, string userAgent = "browser")
     {
         await using var scope = _services.CreateAsyncScope();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        var response = new StartingResponse();
+        context.Features.Set<IHttpResponseFeature>(response);
         context.Request.Method = method;
+        context.Request.Headers.UserAgent = userAgent;
         context.Request.Headers.Cookie = string.Join("; ", _cookies.Select(static c => $"{c.Key}={c.Value}"));
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
         var result = await work(scope.ServiceProvider);
+        await response.StartAsync();
         foreach (var cookie in SetCookieHeaderValue.ParseList([.. context.Response.Headers.SetCookie.OfType<string>()]))
         {
             if (cookie.Value.Length == 0)
@@ -793,11 +930,37 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     });
 
     /// <summary>
-    /// Whether a changing request of the browser would be let in.
+    /// Whether a request of the browser would be let in.
     /// </summary>
+    /// <param name="method">The HTTP method: a changing request by default.</param>
+    /// <param name="userAgent">The browser's name.</param>
     /// <returns><see langword="true"/> while the browser is signed in.</returns>
-    private Task<bool> IsSignedInAsync() => RequestAsync("POST", static async services =>
-        (await services.GetRequiredService<IHttpContextAccessor>().HttpContext!.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded);
+    private Task<bool> IsSignedInAsync(string method = "POST", string userAgent = "browser") => RequestAsync(
+        method,
+        static async services => (await services.GetRequiredService<IHttpContextAccessor>().HttpContext!.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded,
+        userAgent);
+
+    /// <summary>
+    /// Creates an account and signs it in with its authenticator.
+    /// </summary>
+    /// <returns>The account.</returns>
+    private async Task<Guid> SignedInAsync()
+    {
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        Assert.True((await CompleteAsync(secret)).IsSuccess);
+        return id;
+    }
+
+    /// <summary>
+    /// Counts the queued e-mails.
+    /// </summary>
+    /// <returns>The count.</returns>
+    private async Task<int> EmailsAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.CountAsync(Token);
+    }
 
     /// <summary>
     /// Changes the account in a request of an administrator.
@@ -929,6 +1092,32 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.AsNoTracking().ToListAsync(Token);
+    }
+
+    /// <summary>
+    /// A response that runs what waits for its start, last registered first, like a server's.
+    /// </summary>
+    private sealed class StartingResponse : HttpResponseFeature
+    {
+        /// <summary>
+        /// What waits for the start.
+        /// </summary>
+        private readonly Stack<(Func<object, Task> Callback, object State)> _starting = new();
+
+        /// <inheritdoc />
+        public override void OnStarting(Func<object, Task> callback, object state) => _starting.Push((callback, state));
+
+        /// <summary>
+        /// Starts the response.
+        /// </summary>
+        /// <returns>A task.</returns>
+        public async Task StartAsync()
+        {
+            while (_starting.TryPop(out var waiting))
+            {
+                await waiting.Callback(waiting.State);
+            }
+        }
     }
 
     /// <summary>

@@ -1,4 +1,16 @@
 using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.People.Roles.Dtos;
+using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.SharedKernel.Dtos;
+using ODC.Web.Realtime;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -34,12 +46,70 @@ public sealed class SessionTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task What_an_open_page_sends_by_itself_does_not_keep_an_idle_session()
+    {
+        // JWT-03: the live connection came back every five minutes and moved the idle limit with each renewal.
+        using var client = await app.Accounts.SignInAsync(Demo.HeadOfIt);
+        for (var i = 0; i < 11; i++)
+        {
+            app.Clock.Advance(TimeSpan.FromMinutes(5));
+            using var negotiated = await client.SendAsync(HttpMethod.Post, $"{LiveHub.Route}/negotiate?negotiateVersion=1");
+            Assert.Equal(HttpStatusCode.OK, negotiated.StatusCode);
+        }
+
+        // Asking how much is left prolongs nothing either.
+        var left = await client.GetAsync<SessionDto>("/api/v1/auth/session");
+        Assert.True(left is { CanExtend: true, SecondsLeft: > 0 and <= 300 }, left.ToString());
+
+        app.Clock.Advance(TimeSpan.FromMinutes(6));
+        using var response = await client.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        using var late = await client.PutAsync("/api/v1/auth/session/activity", new ActivityRequestDto(0));
+        Assert.Equal(HttpStatusCode.Unauthorized, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_person_at_work_stays_signed_in_until_twelve_hours_after_the_sign_in()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.HeadOfIt);
+        var canExtend = new List<bool>();
+        for (var i = 0; i < 23; i++)
+        {
+            app.Clock.Advance(TimeSpan.FromMinutes(30));
+            using var reported = await client.PutAsync("/api/v1/auth/session/activity", new ActivityRequestDto(30));
+            await ApiClient.ExpectAsync(reported, HttpStatusCode.OK);
+            canExtend.Add((await ApiClient.ReadAsync<SessionDto>(reported)).CanExtend);
+        }
+
+        // Half an hour is left: activity no longer moves the end.
+        Assert.True(canExtend[0]);
+        Assert.False(canExtend[^1]);
+
+        using var working = await client.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.OK, working.StatusCode);
+        app.Clock.Advance(TimeSpan.FromMinutes(31));
+        using var over = await client.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.Unauthorized, over.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_moment_of_activity_must_be_a_past_one()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.HeadOfIt);
+
+        using var future = await client.PutAsync("/api/v1/auth/session/activity", new ActivityRequestDto(-60));
+
+        Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+    }
+
+    [Fact]
     public async Task Signing_out_ends_the_session_for_good()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Clerk);
 
         using var signOut = await client.PostAsync("/api/v1/auth/logout", null);
         await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
+        Assert.Equal("\"cache\"", Assert.Single(signOut.Headers.GetValues("Clear-Site-Data")));
 
         using var right = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, right.StatusCode);
@@ -64,6 +134,10 @@ public sealed class SessionTests(OdcApplication app)
         using var change = await phone.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null);
         Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
 
+        // Nor does it read anything more.
+        using var read = await phone.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+
         // The device that asked keeps its sign-in, re-bound to the new security stamp.
         using var own = await laptop.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null);
         Assert.True(own.IsSuccessStatusCode, own.StatusCode.ToString());
@@ -77,5 +151,83 @@ public sealed class SessionTests(OdcApplication app)
         using var response = await client.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null, antiforgery: false);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("cross-site", false)]
+    [InlineData("same-site", false)]
+    [InlineData("same-origin", true)]
+    [InlineData("none", true)]
+    public async Task Changes_a_browser_marks_as_another_sites_are_refused_even_with_the_token(string site, bool accepted)
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Director);
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/auth/session/activity") { Content = JsonContent.Create(new ActivityRequestDto(0)) };
+        request.Headers.Add("X-CSRF-TOKEN", (await client.RefreshContextAsync()).AntiforgeryToken);
+        request.Headers.Add("Sec-Fetch-Site", site);
+
+        using var response = await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(accepted ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://elsewhere.example", false)]
+    [InlineData("null", false)]
+    [InlineData("https://localhost", true)]
+    public async Task The_live_hub_is_closed_to_pages_of_other_sites_before_it_connects(string origin, bool accepted)
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Director);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{LiveHub.Route}/negotiate?negotiateVersion=1");
+        request.Headers.Add("Origin", origin);
+
+        using var response = await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(accepted ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_demoted_administrator_changes_nothing_more_with_the_token_of_before()
+    {
+        const string email = "former.admin@odc.local";
+        using var admin = await app.Accounts.AdminAsync();
+        var id = await UserAdministration.CreateUserAsync(admin, email, "FUND-PROJ", SystemRoles.Administrator, "FUND");
+        using var former = await app.Accounts.ActivateAsync(email, "Former-Admin-Pass-42");
+        var units = await former.GetAsync<List<UnitOptionDto>>("/o/FUND/api/v1/users/units");
+        var employee = (await former.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles")).Single(static r => r.Code == SystemRoles.Employee);
+        PositionInputDto[] positions = [new(units.Single(static u => u.Code == "FUND-PROJ").Id, employee.Id, null, IsPrimary: true)];
+
+        // The position changed behind the cabinet's back: the sign-in goes on, its token still says "administrator", and the
+        // database is asked before a change.
+        await app.InScopeAsync(async services =>
+        {
+            var fund = (await services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!;
+            await services.GetRequiredService<OrganizationScopes>().RunAsync(
+                fund,
+                inside => inside.GetRequiredService<OrganizationDbContext>().StaffPositions.Where(p => p.UserId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(static p => p.RoleId, employee.Id), TestContext.Current.CancellationToken));
+            return true;
+        });
+        using var forbidden = await former.PostAsync("/o/ORG/api/v1/users", new UserFormDto("nobody@odc.local", "Ніхто", "Ніхто", null, null, positions, [], []));
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        // The way the cabinet does it: the sign-ins end, reads included.
+        await SaveAsync(SystemRoles.Administrator);
+        using var again = await app.Accounts.SignInAsync(email, "Former-Admin-Pass-42");
+        using var before = await again.GetAsync("/o/ORG/api/v1/users");
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        await SaveAsync(SystemRoles.Employee);
+        using var change = await again.PostAsync("/o/ORG/api/v1/users", new UserFormDto("nobody@odc.local", "Ніхто", "Ніхто", null, null, positions, [], []));
+        Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
+        using var read = await again.GetAsync("/o/ORG/api/v1/users");
+        Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+
+        async Task SaveAsync(string role)
+        {
+            var roles = await admin.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles");
+            using var saved = await admin.PutAsync(
+                $"/o/FUND/api/v1/users/{id}",
+                new UserFormDto(email, "Тестовий", "Користувач", null, null, [positions[0] with { RoleId = roles.Single(r => r.Code == role).Id }], [], []));
+            await ApiClient.ExpectAsync(saved, HttpStatusCode.OK, HttpStatusCode.NoContent);
+        }
     }
 }

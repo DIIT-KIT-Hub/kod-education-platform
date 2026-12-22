@@ -12,14 +12,15 @@ public sealed class SessionLifetimeOptions
     public const string SectionName = "Authentication:Session";
 
     /// <summary>
-    /// Gets or sets how long a sign-in survives without requests (sliding with every refresh): NIST SP 800-63B-4, AAL2,
-    /// "SHOULD be no more than 1 hour".
+    /// Gets or sets how long a sign-in survives without the person's activity — the pointer and the keyboard, as the client
+    /// reports them; requests an open page sends by itself do not count. NIST SP 800-63B-4, AAL2: "SHOULD be no more than
+    /// 1 hour", the most the start accepts outside Development.
     /// </summary>
     public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Gets or sets the absolute lifetime of a sign-in: after it the user signs in again even when active (NIST SP
-    /// 800-63B-4: AAL2 at most 24 hours, AAL3 at most 12 hours).
+    /// 800-63B-4: AAL2 at most 24 hours — the most the start accepts outside Development —, AAL3 at most 12 hours).
     /// </summary>
     public TimeSpan AbsoluteLifetime { get; set; } = TimeSpan.FromHours(12);
 }

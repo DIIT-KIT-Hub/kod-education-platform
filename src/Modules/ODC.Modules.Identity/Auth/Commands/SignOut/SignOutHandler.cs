@@ -9,7 +9,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Auth.Commands.SignOut;
 
 /// <summary>
-/// Records the sign-out and ends the sign-in.
+/// Records the sign-out and ends the sign-in, to the end even when the tab that asked is closed already.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="currentUser">The current user.</param>
@@ -21,7 +21,7 @@ internal sealed class SignOutHandler(SignInManager<User> signInManager, ICurrent
     {
         if (currentUser.Id is { } me)
         {
-            await audit.WriteAsync(AuditActions.SignOut, me, currentUser.DisplayName, null, cancellationToken);
+            await audit.WriteAsync(AuditActions.SignOut, me, currentUser.DisplayName, null, CancellationToken.None);
         }
 
         await signInManager.SignOutAsync();

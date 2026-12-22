@@ -4,7 +4,8 @@ namespace ODC.Platform.Infrastructure.Identity.SignIn;
 
 /// <summary>
 /// Claim types of the cabinet principal and of its access tokens: registered JWT claim names (RFC 7519, OpenID Connect)
-/// for the standard ones, <c>odc:</c> names for the cabinet-specific ones.
+/// for the standard ones, <c>odc:</c> names for the cabinet-specific ones. The names and the e-mail address are claims of the
+/// request's principal only: the token never carries them (<see cref="Tokens.SignInStanding"/>).
 /// </summary>
 public static class AppClaimTypes
 {

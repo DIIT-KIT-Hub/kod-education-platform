@@ -113,6 +113,31 @@ public static class AccountEmails
     }
 
     /// <summary>
+    /// Builds the notice that a refresh token of a sign-in was used from two places: its cookies may have been copied to
+    /// somebody else's browser.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="ended">Whether the cabinet ended the sign-in; otherwise it goes on and the owner decides.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage SignInCopied(User user, bool ended, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            Texts.T("Підозріле використання Вашого входу в КОД"),
+            Texts.T("Безпека"),
+            Texts.T("Вхід використано з двох місць"),
+            ended
+                ? Texts.T("Дані одного з Ваших входів у кабінет надійшли повторно з іншого браузера або мережі. Можливо, їх скопійовано, тому кабінет завершив цей вхід. Увійдіть знову.")
+                : Texts.T("Дані одного з Ваших входів у кабінет майже одночасно надійшли з різних браузерів або мереж. Так буває, коли Ви переходите з однієї мережі в іншу, але можливо, що дані входу скопійовано."),
+            [new(Texts.T("Логін"), user.Email!)],
+            null,
+            Texts.T("Відкрити кабінет"),
+            siteUrl.TrimEnd('/') + ProfilePath,
+            Texts.T("Якщо це були не Ви, завершіть усі інші входи в розділі безпеки профілю, змініть пароль і повідомте адміністратора."))));
+    }
+
+    /// <summary>
     /// Builds the notice that a passkey was added to or removed from the account: one added by somebody else would sign them
     /// in without the password, so the owner must hear of it.
     /// </summary>
