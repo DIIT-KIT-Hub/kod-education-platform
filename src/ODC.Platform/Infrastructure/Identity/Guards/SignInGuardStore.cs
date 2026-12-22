@@ -41,6 +41,20 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     public static string EmailConfirmationKey(Guid userId) => Hash("odc-email-confirmation:" + userId.ToString("D"));
 
     /// <summary>
+    /// The key of the guard of the codes that let an account connect an authenticator after a reset (audit AUTH-02).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The key.</returns>
+    public static string AuthenticatorCodeKey(Guid userId) => Hash("odc-authenticator-code:" + userId.ToString("D"));
+
+    /// <summary>
+    /// The key of the budget of e-mails with such codes: whoever knows the password must not flood the owner's mailbox.
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The key.</returns>
+    public static string AuthenticatorCodeMailKey(Guid userId) => Hash("odc-authenticator-code-mail:" + userId.ToString("D"));
+
+    /// <summary>
     /// The key of the addresses refused to an administrator because an account they may not see holds them (audit finding
     /// TEN-05): a day's budget per person.
     /// </summary>

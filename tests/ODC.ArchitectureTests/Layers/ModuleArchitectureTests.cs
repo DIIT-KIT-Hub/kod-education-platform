@@ -22,6 +22,40 @@ namespace ODC.ArchitectureTests.Layers;
 /// </summary>
 public sealed class ModuleArchitectureTests
 {
+    /// <summary>
+    /// The requests that run only after a fresh confirmation with a second factor (audit AUTH-01, AUTH-04): they change who
+    /// may do what, other people's accounts or a whole organization, or take one of the person's own ways in away. A request
+    /// leaves this list only by a decision of whoever reviews the change, never by a lost attribute.
+    /// </summary>
+    private static readonly string[] StepUpRequests =
+    [
+        "CancelOrganizationDeletionCommand",
+        "CreateRoleCommand",
+        "CreateUserCommand",
+        "DeleteOrganizationCommand",
+        "DeleteRoleCommand",
+        "ImportUsersCommand",
+        "RemovePasskeyCommand",
+        "ResetUserAuthenticatorCommand",
+        "ResetUserPasswordCommand",
+        "ResumeOrganizationCommand",
+        "RotateOrganizationPasswordsCommand",
+        "SetUserStatusCommand",
+        "SuspendOrganizationCommand",
+        "UpdateRoleCommand",
+        "UpdateUserCommand",
+    ];
+
+    /// <summary>
+    /// The commands of the modules that administer people, roles and organizations that ask for no fresh confirmation, with
+    /// the reason: a new command there needs the attribute or a line here.
+    /// </summary>
+    private static readonly Dictionary<string, string> WithoutStepUp = new(StringComparer.Ordinal)
+    {
+        ["RevokeUserSessionsCommand"] = "It only ends sign-ins and locks: what an administrator does in a hurry against an intruder.",
+        ["SendUserInvitationCommand"] = "It e-mails the account's own address and gives nobody anything.",
+    };
+
     [Fact]
     public void Every_project_references_only_what_its_layer_may_use()
     {
@@ -147,6 +181,28 @@ public sealed class ModuleArchitectureTests
             .ToList();
 
         Assert.True(unmarked.Count == 0, "Requests without [RequirePermission] or [NoPermission]: " + string.Join(", ", unmarked));
+    }
+
+    [Fact]
+    public void The_requests_that_need_a_fresh_confirmation_are_exactly_the_listed_ones()
+    {
+        var marked = Requests().Where(static t => t.IsDefined(typeof(RequiresStepUpAttribute), inherit: true)).Select(static t => t.Name).Order(StringComparer.Ordinal);
+
+        Assert.Equal(StepUpRequests, marked);
+    }
+
+    [Fact]
+    public void Every_command_on_accounts_roles_and_organizations_needs_a_fresh_confirmation_or_says_why_not()
+    {
+        string[] places = ["ODC.Modules.People.Users.Commands.", "ODC.Modules.People.Roles.Commands.", "ODC.Modules.Organizations."];
+        var commands = Requests()
+            .Where(t => places.Any(place => t.FullName!.StartsWith(place, StringComparison.Ordinal)) && t.Name.EndsWith("Command", StringComparison.Ordinal))
+            .Select(static t => t.Name)
+            .ToList();
+
+        Assert.NotEmpty(commands);
+        Assert.Empty(commands.Except(StepUpRequests).Except(WithoutStepUp.Keys));
+        Assert.Empty(WithoutStepUp.Keys.Except(commands));
     }
 
     [Fact]

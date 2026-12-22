@@ -32,6 +32,11 @@ public sealed partial class RefreshTokenStore(
     ILogger<RefreshTokenStore> logger)
 {
     /// <summary>
+    /// How long a confirmation with a second factor lets the person do what needs one (audit AUTH-01).
+    /// </summary>
+    public static readonly TimeSpan ConfirmationLifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>
     /// Protects the family keys.
     /// </summary>
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ODC.Authentication.RefreshTokenFamily.v1");
@@ -327,6 +332,42 @@ public sealed partial class RefreshTokenStore(
             .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.LastActivityAt < active)
             .ExecuteUpdateAsync(s => s.SetProperty(static f => f.LastActivityAt, active).SetProperty(static f => f.ExpiresAt, expiresAt), cancellationToken);
         return await ReadLifetimeAsync(db, familyId, userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records that the person proved with a second factor that it is them (audit AUTH-01): what needs a fresh confirmation
+    /// is open to this sign-in — no other one of theirs — for <see cref="ConfirmationLifetime"/>. The caller checked the
+    /// factor. A sign-in that is over confirms nothing.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the sign-in stands and is confirmed now.</returns>
+    public async Task<bool> ConfirmAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        return await db.RefreshTokenFamilies
+            .Where(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(static f => f.ConfirmedAt, now), cancellationToken) > 0;
+    }
+
+    /// <summary>
+    /// Whether a sign-in was confirmed with a second factor within <see cref="ConfirmationLifetime"/>, as the database
+    /// holds it now.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    public async Task<bool> IsConfirmedAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        var since = now - ConfirmationLifetime;
+        return await db.RefreshTokenFamilies.AnyAsync(f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.ConfirmedAt > since, cancellationToken);
     }
 
     /// <summary>

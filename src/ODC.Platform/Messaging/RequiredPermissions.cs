@@ -5,7 +5,7 @@ using ODC.SharedKernel.Security;
 namespace ODC.Platform.Messaging;
 
 /// <summary>
-/// The permission attributes of request types, read once per type.
+/// What the attributes of request types ask of the person, read once per type.
 /// </summary>
 internal static class RequiredPermissions
 {
@@ -15,12 +15,24 @@ internal static class RequiredPermissions
     private static readonly ConcurrentDictionary<Type, IReadOnlyList<string>[]> Cache = new();
 
     /// <summary>
+    /// The request types that need a fresh confirmation with a second factor, asked so far.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, bool> StepUps = new();
+
+    /// <summary>
     /// Returns the permission sets of a request type (each set: any one of its permissions is enough).
     /// </summary>
     /// <param name="type">The request type.</param>
     /// <returns>The sets; empty when the request needs no permission.</returns>
     public static IReadOnlyList<string>[] Of(Type type)
         => Cache.GetOrAdd(type, static t => [.. t.GetCustomAttributes<RequirePermissionAttribute>(inherit: true).Select(static a => a.Permissions)]);
+
+    /// <summary>
+    /// Whether a request type runs only after a fresh confirmation with a second factor (<see cref="RequiresStepUpAttribute"/>).
+    /// </summary>
+    /// <param name="type">The request type.</param>
+    /// <returns>The result.</returns>
+    public static bool NeedsStepUp(Type type) => StepUps.GetOrAdd(type, static t => t.IsDefined(typeof(RequiresStepUpAttribute), inherit: true));
 
     /// <summary>
     /// Refuses a request type that states neither its permission nor why it needs none: the pipeline would let anybody

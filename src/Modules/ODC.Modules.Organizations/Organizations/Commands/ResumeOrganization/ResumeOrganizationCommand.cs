@@ -10,4 +10,5 @@ namespace ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 /// </summary>
 /// <param name="Id">The organization.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
+[RequiresStepUp]
 public sealed record ResumeOrganizationCommand(Guid Id) : ICommand<Result>;

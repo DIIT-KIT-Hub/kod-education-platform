@@ -112,6 +112,11 @@ internal sealed class UserDirectory(
     public const string TooManyAddressesCode = "too_many_addresses";
 
     /// <summary>
+    /// The error code of a change of one's own account that goes through the profile.
+    /// </summary>
+    public const string OwnAccountCode = "own_account";
+
+    /// <summary>
     /// Gets a value indicating whether e-mails can be sent.
     /// </summary>
     public bool CanSendEmail => outbox.IsEnabled;
@@ -498,6 +503,19 @@ internal sealed class UserDirectory(
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Security, cancellationToken);
         return await LoadForManagementAsync(id, scope, requireWholeAccount: true, cancellationToken);
     }
+
+    /// <summary>
+    /// Loads somebody else's account for a reset of the password or the authenticator (<c>users.security</c>). One's own go
+    /// through the profile, which asks for the current ones: a stolen session of an administrator must not clear the way to
+    /// their account for good (audit AUTH-01).
+    /// </summary>
+    /// <param name="id">The user identifier.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The tracked user.</returns>
+    public async Task<Result<User>> LoadForResetAsync(Guid id, CancellationToken cancellationToken)
+        => id == currentUser.Id
+            ? Error.Validation(Texts.T("Власні пароль та автентифікатор змінюйте в профілі: там потрібно підтвердити, що це Ви."), OwnAccountCode)
+            : await LoadForSecurityAsync(id, cancellationToken);
 
     /// <summary>
     /// Whether the account belongs to this organization alone, so that its administrator may change it as a whole

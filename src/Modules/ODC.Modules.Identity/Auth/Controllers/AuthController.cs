@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Identity.Auth.Commands.ChangePassword;
 using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
+using ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 using ODC.Modules.Identity.Auth.Commands.ReportActivity;
+using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
@@ -181,13 +183,45 @@ internal sealed class AuthController : ApiControllerBase
     /// </summary>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The key.</returns>
+    /// <returns>The key; 403 <c>email_code_required</c> after an administrator's reset, until the code e-mailed to the
+    /// account's address is entered.</returns>
     [HttpGet("login/authenticator")]
     [AllowAnonymous]
     public async Task<Results<Ok<AuthenticatorSetupResponseDto>, ProblemHttpResult>> GetAuthenticatorKeyAsync(
         IRequestHandler<GetAuthenticatorKeyQuery, Result<AuthenticatorSetupResponseDto>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetAuthenticatorKeyQuery(), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// E-mails the code that lets the pending user connect a new authenticator after an administrator's reset (audit AUTH-02:
+    /// the password alone is not enough then).
+    /// </summary>
+    /// <param name="previous">The token of the code the browser holds, if any: that code stays valid too.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The opaque token to send back with the code; 429 <c>too_many_codes</c>; 503 <c>email_unavailable</c>.</returns>
+    [HttpPost("login/authenticator/email-code")]
+    [AllowAnonymous]
+    public async Task<Results<Ok<AuthenticatorCodeSentDto>, ProblemHttpResult>> SendAuthenticatorCodeAsync(
+        AuthenticatorCodeRequestDto previous,
+        IRequestHandler<SendAuthenticatorCodeCommand, Result<AuthenticatorCodeSentDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new SendAuthenticatorCodeCommand(previous.PreviousToken), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Checks the code e-mailed to the pending user: the authenticator can be connected in this browser from then on.
+    /// </summary>
+    /// <param name="confirmation">The token and the code.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204; 400 <c>email_code_invalid</c> or <c>email_confirmation_invalid</c>; 429 <c>too_many_attempts</c>.</returns>
+    [HttpPost("login/authenticator/email-code/confirmation")]
+    [AllowAnonymous]
+    public async Task<Results<NoContent, ProblemHttpResult>> ConfirmAuthenticatorCodeAsync(
+        AuthenticatorCodeConfirmationDto confirmation,
+        IRequestHandler<ConfirmAuthenticatorCodeCommand, Result> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new ConfirmAuthenticatorCodeCommand(confirmation.Token, confirmation.Code), cancellationToken)).ToNoContent();
 
     /// <summary>
     /// Verifies the first authenticator code, enables two-factor authentication, issues recovery codes and signs in.
@@ -215,7 +249,7 @@ internal sealed class AuthController : ApiControllerBase
     public async Task<Results<Ok<SessionDto>, ProblemHttpResult>> GetSessionAsync(
         IRequestHandler<GetSessionQuery, Result<SessionDto>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new GetSessionQuery(SignInId()), cancellationToken)).ToOk();
+        => (await handler.HandleAsync(new GetSessionQuery(User.SignInId ?? Guid.Empty), cancellationToken)).ToOk();
 
     /// <summary>
     /// Reports that the person used the pointer or the keyboard: the sign-in goes on for the idle timeout from then, never
@@ -230,7 +264,7 @@ internal sealed class AuthController : ApiControllerBase
         ActivityRequestDto activity,
         IRequestHandler<ReportActivityCommand, Result<SessionDto>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ReportActivityCommand(SignInId(), activity.SecondsAgo), cancellationToken)).ToOk();
+        => (await handler.HandleAsync(new ReportActivityCommand(User.SignInId ?? Guid.Empty, activity.SecondsAgo), cancellationToken)).ToOk();
 
     /// <summary>
     /// Signs out: revokes the refresh token family, removes the token cookies and has the browser forget what it cached
@@ -341,10 +375,4 @@ internal sealed class AuthController : ApiControllerBase
     /// <returns>The summary.</returns>
     private static OrganizationSummaryDto Summary(ODC.Platform.Shared.Domain.Tenancy.Organization organization, OrganizationAccess access)
         => new(organization.Id, organization.Code, organization.Name, organization.ShortName, access);
-
-    /// <summary>
-    /// The sign-in of the request.
-    /// </summary>
-    /// <returns>Its identifier (the refresh token family).</returns>
-    private Guid SignInId() => Guid.TryParse(User.FindFirstValue(AppClaimTypes.SessionId), out var id) ? id : Guid.Empty;
 }

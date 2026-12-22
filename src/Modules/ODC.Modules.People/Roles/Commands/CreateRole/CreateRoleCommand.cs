@@ -11,4 +11,5 @@ namespace ODC.Modules.People.Roles.Commands.CreateRole;
 /// </summary>
 /// <param name="Role">The new role.</param>
 [RequirePermission(Permissions.Roles.Manage)]
+[RequiresStepUp]
 public sealed record CreateRoleCommand(RoleFormDto Role) : ICommand<Result<Guid>>;

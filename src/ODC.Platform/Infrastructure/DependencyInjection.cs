@@ -275,6 +275,7 @@ public static class DependencyInjection
             services.AddSingleton<JwtTokenService>();
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
+            services.AddScoped<IStepUp, StepUp>();
             services.AddSingleton<TwoFactorRedemptions>();
             services.AddHostedService<RefreshTokenCleanupService>();
             services.AddSingleton<SignInGuardStore>();

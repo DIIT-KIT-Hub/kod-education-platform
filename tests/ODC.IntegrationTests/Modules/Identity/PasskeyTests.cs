@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Profile.Commands.AddPasskey;
-using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Queries.ListPasskeys;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Users.Queries.GetUser;

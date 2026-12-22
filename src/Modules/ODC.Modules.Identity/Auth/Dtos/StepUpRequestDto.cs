@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
+namespace ODC.Modules.Identity.Auth.Dtos;
 
 /// <summary>
 /// A code of the authenticator app that confirms a sensitive action (step-up authentication).

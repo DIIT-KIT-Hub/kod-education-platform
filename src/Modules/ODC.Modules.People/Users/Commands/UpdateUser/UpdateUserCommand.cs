@@ -12,4 +12,5 @@ namespace ODC.Modules.People.Users.Commands.UpdateUser;
 /// <param name="Id">The account.</param>
 /// <param name="User">The new data.</param>
 [RequirePermission(Permissions.Users.Manage)]
+[RequiresStepUp]
 public sealed record UpdateUserCommand(Guid Id, UserFormDto User) : ICommand<Result>;

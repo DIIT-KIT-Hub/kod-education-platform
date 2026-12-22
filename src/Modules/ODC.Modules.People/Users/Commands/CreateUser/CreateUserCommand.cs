@@ -11,4 +11,5 @@ namespace ODC.Modules.People.Users.Commands.CreateUser;
 /// </summary>
 /// <param name="User">The new account.</param>
 [RequirePermission(Permissions.Users.Manage)]
+[RequiresStepUp]
 public sealed record CreateUserCommand(UserFormDto User) : ICommand<Result<Guid>>;

@@ -148,6 +148,21 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public DateTimeOffset? LockoutNoticeSentAt { get; internal set; }
 
     /// <summary>
+    /// Gets when the owner was last told by e-mail that somebody entered the right password but a wrong code in a browser the
+    /// account never signed in from (audit AUTH-03), or <see langword="null"/>. Written by <c>AccountLockout</c> in the save
+    /// that queues the notice, at most once a day.
+    /// </summary>
+    [AuditIgnore]
+    public DateTimeOffset? SecondFactorNoticeSentAt { get; internal set; }
+
+    /// <summary>
+    /// Gets when an administrator reset the authenticator of an account that kept its password (audit AUTH-02), or
+    /// <see langword="null"/>. Until the owner connects a new one, the password alone connects none: a code e-mailed to the
+    /// account's address is asked for as well. An activation, which proves the mailbox itself, ends it too.
+    /// </summary>
+    public DateTimeOffset? AuthenticatorResetAt { get; private set; }
+
+    /// <summary>
     /// Gets the registration number of the taxpayer's account card (РНОКПП), entered by an administrator: a signature is
     /// accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>), so without it the
     /// person cannot sign. Unique among the confirmed numbers (<see cref="ConfirmedTaxNumberIndex"/>); an administrator
@@ -335,6 +350,18 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// <param name="moment">The moment.</param>
     /// <returns><see langword="true"/> during a pause (never after the ceiling: the long codes need none).</returns>
     public bool IsActivationPaused(DateTimeOffset moment) => ActivationPausedUntil > moment;
+
+    /// <summary>
+    /// Records that an administrator reset the authenticator: a new one needs the owner's mailbox besides the password
+    /// (<see cref="AuthenticatorResetAt"/>). An account that awaits activation proves the mailbox there.
+    /// </summary>
+    /// <param name="now">The moment of the reset.</param>
+    public void RecordAuthenticatorReset(DateTimeOffset now) => AuthenticatorResetAt = AwaitsActivation ? null : now;
+
+    /// <summary>
+    /// Ends the wait for a new authenticator after a reset: it is connected, or the account was activated anew.
+    /// </summary>
+    public void ForgetAuthenticatorReset() => AuthenticatorResetAt = null;
 
     /// <summary>
     /// Clears the wrong activation codes, the pause and the long codes (a new invitation, a password reset, a completed

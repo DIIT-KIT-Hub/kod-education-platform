@@ -338,6 +338,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IDomainEventSource>(master);
         services.AddSingleton<IDomainEventSource>(db);
         services.AddSingleton<ICurrentUser>(new StaticUser(user?.Id, permissions));
+        services.AddSingleton<IStepUp, ScriptedStepUp>();
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IImageProcessor>(Images);
         services.AddSingleton<IMediaStorage>(World.Storage);

@@ -28,7 +28,8 @@ public sealed class RefreshTokenFamily : Entity
     /// <param name="securityStamp">The security stamp of the user at sign-in.</param>
     /// <param name="authenticationMethod">The authentication method (RFC 8176 <c>amr</c>).</param>
     /// <param name="isPersistent">Whether the sign-in survives closing the browser.</param>
-    /// <param name="createdAt">The sign-in moment (<c>auth_time</c>).</param>
+    /// <param name="createdAt">The sign-in moment (<c>auth_time</c>): the first confirmation with a second factor too, since
+    /// no sign-in is completed without one.</param>
     /// <param name="expiresAt">The end of the idle timeout (never after the absolute lifetime).</param>
     /// <param name="ipAddress">The client IP address.</param>
     /// <param name="userAgent">The client user agent.</param>
@@ -51,6 +52,7 @@ public sealed class RefreshTokenFamily : Entity
         CreatedAt = createdAt;
         LastUsedAt = createdAt;
         LastActivityAt = createdAt;
+        ConfirmedAt = createdAt;
         ExpiresAt = expiresAt;
         IpAddress = ipAddress;
         UserAgent = Cut(userAgent);
@@ -117,6 +119,13 @@ public sealed class RefreshTokenFamily : Entity
     /// tokens every few minutes with nobody in front of it, and the idle limit is about the person.
     /// </summary>
     public DateTimeOffset LastActivityAt { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the person last proved with a second factor, in this sign-in, that it is them: the sign-in itself,
+    /// then every confirmation of a sensitive action (<see cref="RefreshTokenStore.ConfirmAsync"/>, audit AUTH-01).
+    /// <see langword="null"/> for a sign-in begun before the column existed: it confirms at its first such action.
+    /// </summary>
+    public DateTimeOffset? ConfirmedAt { get; private set; }
 
     /// <summary>
     /// Gets the moment the family expires: the idle timeout after <see cref="LastActivityAt"/>, never after the absolute

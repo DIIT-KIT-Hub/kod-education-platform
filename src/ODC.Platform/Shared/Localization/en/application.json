@@ -163,7 +163,7 @@
   "Якщо Ви цього не очікували, зверніться до адміністратора.": "If you did not expect this, contact your administrator.",
   "Автентифікатор КОД скинуто": "Your ODC authenticator has been reset",
   "Автентифікатор скинуто": "Authenticator reset",
-  "Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Під час наступного входу підключіть автентифікатор знову.": "An administrator reset the authenticator of your account and ended all its sessions; your passkeys, if you had any, were removed. Connect an authenticator again the next time you sign in.",
+  "Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Під час наступного входу підключіть автентифікатор знову: крім пароля, знадобиться код, який надійде на цю адресу.": "An administrator reset the authenticator of your account and ended all its sessions; your passkeys, if you had any, were removed. Connect an authenticator again the next time you sign in: besides the password you will need a code sent to this address.",
   "Адміністратор скинув автентифікатор Вашого облікового запису. Обліковий запис зараз заблоковано, увійти не можна.": "An administrator reset the authenticator of your account. The account is blocked at the moment, so nobody can sign in to it.",
   "Якщо Ви цього не очікували, негайно зверніться до адміністратора.": "If you did not expect this, contact your administrator at once.",
   "Якщо Ви не просили скинути пароль, зверніться до адміністратора.": "If you did not ask for a password reset, contact your administrator.",

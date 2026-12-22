@@ -10,6 +10,7 @@ namespace ODC.Platform.Shared.Email;
 /// authenticator reset, the one-time
 /// activation code, the code that confirms a changed address, the notice of a changed address, the notice of a lock
 /// after wrong codes and the notice of a taxpayer number another account confirmed. None of them carries a password; the owner chooses one on the activation page.
+/// The notices of what the owner's own ways in went through are <see cref="AccountSecurityEmails"/>.
 /// </summary>
 /// <remarks>
 /// An address nobody proved yet (<c>EmailConfirmed</c> false: a new account, an address changed in the profile or by an
@@ -103,7 +104,7 @@ public static class AccountEmails
             Texts.T("Безпека"),
             Texts.T("Автентифікатор скинуто"),
             user.IsActive
-                ? Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Під час наступного входу підключіть автентифікатор знову.")
+                ? Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису, усі входи завершено, а ключі доступу, якщо Ви їх додавали, видалено. Під час наступного входу підключіть автентифікатор знову: крім пароля, знадобиться код, який надійде на цю адресу.")
                 : Texts.T("Адміністратор скинув автентифікатор Вашого облікового запису. Обліковий запис зараз заблоковано, увійти не можна."),
             [new(Texts.T("Логін"), user.Email!)],
             null,
@@ -320,7 +321,7 @@ public static class AccountEmails
     /// </summary>
     /// <param name="user">The user.</param>
     /// <returns>The name, or an empty text.</returns>
-    private static string NameFor(User user) => user.EmailConfirmed ? user.FullName : string.Empty;
+    internal static string NameFor(User user) => user.EmailConfirmed ? user.FullName : string.Empty;
 
     /// <summary>
     /// Builds the address of the activation page.

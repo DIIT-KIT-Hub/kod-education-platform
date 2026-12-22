@@ -728,6 +728,9 @@ public sealed partial class AccountActivationService(
         var now = timeProvider.GetUtcNow();
         user.EmailConfirmed = true;
         user.ResetActivationFailures();
+
+        // The mailbox was just proved: the new authenticator needs no second code (audit AUTH-02).
+        user.ForgetAuthenticatorReset();
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, password);
 
         // The requests of the address are closed, not deleted (review R1-V02): deleting them would give the address fresh

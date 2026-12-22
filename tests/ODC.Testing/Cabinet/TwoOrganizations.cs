@@ -295,6 +295,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<INotificationEvents>(NotificationEvents);
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
+        services.AddSingleton<IStepUp, ScriptedStepUp>();
         services.AddSingleton<SignInGuardStore>();
         services.AddSingleton(Options.Create(new RateLimitOptions()));
         services.AddSingleton<SignInStandings>();
@@ -751,7 +752,7 @@ internal sealed class TwoOrganizations : IDisposable
         }
 
         /// <inheritdoc />
-        public Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword) => Task.FromResult(Result.Success());
+        public Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword, Action? saving = null) => Task.FromResult(Result.Success());
 
         /// <inheritdoc />
         public Task<Result> ResetAuthenticatorAsync(User user) => Task.FromResult(Result.Success());
@@ -766,7 +767,17 @@ internal sealed class TwoOrganizations : IDisposable
         public Task<bool> VerifyAuthenticatorCodeAsync(User user, string code) => Task.FromResult(false);
 
         /// <inheritdoc />
-        public Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user, Action? saving = null) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        /// <inheritdoc />
+        public Task<bool> UseRecoveryCodeAsync(User user, string code, Action? saving = null) => Task.FromResult(false);
+
+        /// <inheritdoc />
+        public string NewAuthenticatorKey() => "JBSWY3DPEHPK3PXP";
+
+        /// <inheritdoc />
+        public Task<(AuthenticatorReplacementOutcome Outcome, IReadOnlyList<string> RecoveryCodes)> ReplaceAuthenticatorAsync(User user, AuthenticatorReplacement replacement, Action? saving = null)
+            => Task.FromResult<(AuthenticatorReplacementOutcome, IReadOnlyList<string>)>((AuthenticatorReplacementOutcome.WrongCode, []));
 
         /// <inheritdoc />
         public Task<int> CountRecoveryCodesAsync(User user) => Task.FromResult(0);

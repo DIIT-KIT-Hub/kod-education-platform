@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -63,6 +64,11 @@ internal sealed class SignInFlow(
     private const string NoPendingSignInCode = "no_pending_sign_in";
 
     /// <summary>
+    /// The error code of an authenticator that needs the code e-mailed to the account's address first (audit AUTH-02).
+    /// </summary>
+    private const string EmailCodeRequiredCode = "email_code_required";
+
+    /// <summary>
     /// Gets the answer to every failed password attempt.
     /// </summary>
     public static string GenericError => Texts.T("Неправильна електронна пошта або пароль. Після кількох невдалих спроб вхід тимчасово блокується.");
@@ -101,6 +107,13 @@ internal sealed class SignInFlow(
     /// <returns>The error.</returns>
     public static Error NoPendingSignIn()
         => new(NoPendingSignInCode, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), ErrorType.Unauthorized);
+
+    /// <summary>
+    /// The error of an authenticator that cannot be connected before the owner proved the mailbox.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error EmailCodeRequired()
+        => new(EmailCodeRequiredCode, Texts.T("Адміністратор скинув автентифікатор цього облікового запису. Щоб підключити новий, спершу введіть код із листа на адресу облікового запису."), ErrorType.Forbidden);
 
     /// <summary>
     /// The error of a pending sign-in another request of it is checking right now.
@@ -223,6 +236,13 @@ internal sealed class SignInFlow(
 
         if (!reservation.Locks)
         {
+            // Not the request's token either. The owner's own browser tells nobody anything new, and neither does a first
+            // code of an authenticator being connected (audit AUTH-03).
+            if (user.TwoFactorEnabled && devices.Find(user.Id) is null)
+            {
+                await lockout.NotifyWrongCodeAsync(user, CancellationToken.None);
+            }
+
             return SecondFactorOutcome.Wrong;
         }
 
@@ -341,6 +361,37 @@ internal sealed class SignInFlow(
     }
 
     /// <summary>
+    /// Whether this pending sign-in may not connect an authenticator yet: an administrator reset the former one, so the
+    /// password alone proves too little (audit AUTH-02: whoever knew it connected their own), and the code e-mailed to the
+    /// account's present address was not entered in this sign-in.
+    /// </summary>
+    /// <param name="user">The user who passed the password step.</param>
+    /// <returns><see langword="true"/> while the code is needed.</returns>
+    public async Task<bool> NeedsMailboxProofAsync(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (user.AuthenticatorResetAt is null)
+        {
+            return false;
+        }
+
+        var pending = await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        return pending.Principal?.FindFirstValue(AppClaimTypes.MailboxProof) != SignInGuardStore.AddressKey(user.NormalizedEmail);
+    }
+
+    /// <summary>
+    /// Records in the pending sign-in that the owner entered the code e-mailed to the account's address: only this browser,
+    /// and only until the pending sign-in ends.
+    /// </summary>
+    /// <param name="user">The user who passed the password step.</param>
+    /// <returns><see langword="false"/> without a pending sign-in.</returns>
+    public async Task<bool> ProveMailboxAsync(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return await CarryAsync(AppClaimTypes.MailboxProof, SignInGuardStore.AddressKey(user.NormalizedEmail));
+    }
+
+    /// <summary>
     /// Gets the authenticator key being enrolled in this pending sign-in, creating it the first time. The key lives only
     /// in the pending sign-in (encrypted) until its first code is entered: every password step starts with a new key, and
     /// nobody learns a key the account will use later.
@@ -348,8 +399,7 @@ internal sealed class SignInFlow(
     /// <returns>The key, or <see langword="null"/> without a pending sign-in.</returns>
     public async Task<string?> GetAuthenticatorDraftAsync()
     {
-        var context = signInManager.Context;
-        var pending = await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        var pending = await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
         if (pending.Principal is not { } principal)
         {
             return null;
@@ -361,10 +411,7 @@ internal sealed class SignInFlow(
         }
 
         var key = userManager.GenerateNewAuthenticatorKey();
-        var identity = new ClaimsIdentity(principal.Claims.Where(static c => c.Type != AppClaimTypes.AuthenticatorDraft), principal.Identity?.AuthenticationType);
-        identity.AddClaim(new Claim(AppClaimTypes.AuthenticatorDraft, DraftProtector.Protect(key)));
-        await context.SignInAsync(IdentityConstants.TwoFactorUserIdScheme, new ClaimsPrincipal(identity), pending.Properties);
-        return key;
+        return await CarryAsync(AppClaimTypes.AuthenticatorDraft, DraftProtector.Protect(key)) ? key : null;
     }
 
     /// <summary>
@@ -441,6 +488,27 @@ internal sealed class SignInFlow(
 
         // Not the request's token: the session is issued, a cancelled request must not leave it unaudited.
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Issues the pending sign-in again with one more value in its token.
+    /// </summary>
+    /// <param name="type">The claim type.</param>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="false"/> without a pending sign-in.</returns>
+    private async Task<bool> CarryAsync(string type, string value)
+    {
+        var context = signInManager.Context;
+        var pending = await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (pending.Principal is not { } principal)
+        {
+            return false;
+        }
+
+        var identity = new ClaimsIdentity(principal.Claims.Where(c => c.Type != type), principal.Identity?.AuthenticationType);
+        identity.AddClaim(new Claim(type, value));
+        await context.SignInAsync(IdentityConstants.TwoFactorUserIdScheme, new ClaimsPrincipal(identity), pending.Properties);
+        return true;
     }
 
     /// <summary>

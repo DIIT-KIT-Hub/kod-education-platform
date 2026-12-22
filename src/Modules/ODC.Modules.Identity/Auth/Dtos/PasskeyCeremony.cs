@@ -14,4 +14,9 @@ internal enum PasskeyCeremony
     /// A new passkey of the signed-in person.
     /// </summary>
     Registration = 1,
+
+    /// <summary>
+    /// A fresh confirmation of the signed-in person before a sensitive action.
+    /// </summary>
+    StepUp = 2,
 }

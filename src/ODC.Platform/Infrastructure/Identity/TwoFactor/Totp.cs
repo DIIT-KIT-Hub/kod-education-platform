@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace ODC.Platform.Infrastructure.Identity.TwoFactor;
@@ -10,6 +11,11 @@ namespace ODC.Platform.Infrastructure.Identity.TwoFactor;
 /// </summary>
 internal static class Totp
 {
+    /// <summary>
+    /// The tolerated clock drift in steps, either way.
+    /// </summary>
+    public const int Drift = 1;
+
     /// <summary>
     /// The length of a time step.
     /// </summary>
@@ -50,6 +56,32 @@ internal static class Totp
     }
 
     /// <summary>
+    /// Finds the time step of the tolerated window a typed code belongs to; the codes are compared in constant time.
+    /// </summary>
+    /// <param name="key">The shared secret.</param>
+    /// <param name="typed">The typed code.</param>
+    /// <param name="now">The current time step.</param>
+    /// <param name="lastStep">The last step used already: it and every older one are refused.</param>
+    /// <returns>The step, or <see langword="null"/> when the code is none of them.</returns>
+    public static long? FindStep(ReadOnlySpan<byte> key, string? typed, long now, long lastStep)
+    {
+        if (typed is not { Length: 6 } || !int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var code))
+        {
+            return null;
+        }
+
+        for (var step = now - Drift; step <= now + Drift; step++)
+        {
+            if (step > lastStep && Matches(Compute(key, step), code))
+            {
+                return step;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Decodes a Base32 key (case-insensitive, spaces and padding ignored).
     /// </summary>
     /// <param name="value">The encoded key.</param>
@@ -85,5 +117,20 @@ internal static class Totp
         }
 
         return output.Count > 0 ? [.. output] : null;
+    }
+
+    /// <summary>
+    /// Compares two codes in constant time.
+    /// </summary>
+    /// <param name="expected">The expected code.</param>
+    /// <param name="actual">The submitted code.</param>
+    /// <returns>The result.</returns>
+    private static bool Matches(int expected, int actual)
+    {
+        Span<byte> left = stackalloc byte[sizeof(int)];
+        Span<byte> right = stackalloc byte[sizeof(int)];
+        BitConverter.TryWriteBytes(left, expected);
+        BitConverter.TryWriteBytes(right, actual);
+        return CryptographicOperations.FixedTimeEquals(left, right);
     }
 }
