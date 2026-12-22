@@ -32,6 +32,12 @@ internal static class MasterLocks
     public const string Start = "odc.start";
 
     /// <summary>
+    /// The name of the lock of a change of the key of the platform's files (audit finding DB-12): one at a time. An
+    /// organization's key is changed under its lifecycle lock.
+    /// </summary>
+    public const string PlatformFiles = "odc.platform-files";
+
+    /// <summary>
     /// The seconds a lock's session may stay silent before the system (and, between two commands, Npgsql) probes it, and
     /// the seconds between the probes (reviews R5-W02, R5-Z02): a firewall or NAT that forgets an idle connection sees
     /// traffic, and a peer that is gone is noticed.

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -77,7 +78,8 @@ internal sealed partial class LocalFileStorage : IFileStorage
 
         var now = _timeProvider.GetUtcNow();
         var key = string.Create(CultureInfo.InvariantCulture, $"{category}/{now:yyyy}/{now:MM}/{Guid.CreateVersion7():N}");
-        var (path, fileKey) = await ResolveAsync(key, cancellationToken);
+        var (path, organization) = Resolve(key);
+        var fileKey = organization is null ? await _keys.GetPlatformKeyAsync(cancellationToken) : await _keys.CurrentOfAsync(organization, cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
         // The file is written under a temporary name and renamed when complete, so a crash or a failure never leaves a
@@ -131,25 +133,32 @@ internal sealed partial class LocalFileStorage : IFileStorage
     /// <inheritdoc />
     public async Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken)
     {
-        var (path, fileKey) = await ResolveAsync(storageKey, cancellationToken);
+        var (path, organization) = Resolve(storageKey);
         if (!File.Exists(path))
         {
             // The same answer whether the folder or only the file is missing (another organization has no such folder).
             throw new FileNotFoundException("The stored file does not exist.", storageKey);
         }
 
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.RandomAccess);
-        return EncryptedFile.Read(file, fileKey, storageKey);
+        // A reader keeps the file it opened while the file is written again with another key (FileKeyRotation) or deleted.
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, FileOptions.Asynchronous | FileOptions.RandomAccess);
+        try
+        {
+            var ring = organization is null ? await _keys.PlatformRingForAsync(file, cancellationToken) : await _keys.RingForAsync(organization, file, cancellationToken);
+            return EncryptedFile.Read(file, ring, storageKey);
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
     }
 
     /// <inheritdoc />
-    public async Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
+    public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
     {
-        var (path, _) = await ResolveAsync(storageKey, cancellationToken);
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
+        FileKeyRotation.DeleteFile(Resolve(storageKey).Path);
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -167,35 +176,22 @@ internal sealed partial class LocalFileStorage : IFileStorage
     private static partial Regex KeyPattern();
 
     /// <summary>
-    /// Converts a validated key into an absolute path inside the folder of its owner and gives the owner's key.
+    /// Converts a validated key into an absolute path inside the folder of its owner.
     /// </summary>
     /// <param name="storageKey">The key.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The absolute path and the key of the file's owner.</returns>
-    private async Task<(string Path, byte[] Key)> ResolveAsync(string storageKey, CancellationToken cancellationToken)
+    /// <returns>The absolute path and the organization whose file it is (null: the platform).</returns>
+    private (string Path, Organization? Owner) Resolve(string storageKey)
     {
         if (KeyPattern().Match(storageKey) is not { Success: true } match)
         {
             throw new ArgumentException("Invalid storage key.", nameof(storageKey));
         }
 
-        string folder;
-        byte[] key;
-        if (PlatformCategories.Contains(match.Groups["category"].Value))
-        {
-            folder = StorageOptions.PlatformFolder(_root);
-            key = await _keys.GetPlatformKeyAsync(cancellationToken);
-        }
-        else
-        {
-            var organization = _organization.Require();
-            folder = StorageOptions.OrganizationFolder(_root, organization.Id);
-            key = _keys.Of(organization);
-        }
-
+        var organization = PlatformCategories.Contains(match.Groups["category"].Value) ? null : _organization.Require();
+        var folder = organization is null ? StorageOptions.PlatformFolder(_root) : StorageOptions.OrganizationFolder(_root, organization.Id);
         var path = Path.GetFullPath(Path.Combine(folder, storageKey));
         return path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            ? (path, key)
+            ? (path, organization)
             : throw new ArgumentException("Invalid storage key.", nameof(storageKey));
     }
 }

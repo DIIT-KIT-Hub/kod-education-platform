@@ -312,4 +312,17 @@ public static class AuditActions
     /// <see cref="PlatformKeyCreated"/>.
     /// </summary>
     public const string PlatformKeyLost = "storage.platform-key-lost";
+
+    /// <summary>
+    /// The files of an organization or of the platform got a new key (operator command <c>rotate-file-key</c>, audit
+    /// finding DB-12); the previous one stays until every file is encrypted again. The platform's trail, written with the
+    /// key in one save.
+    /// </summary>
+    public const string FileKeyAdded = "storage.file-key-added";
+
+    /// <summary>
+    /// The previous key of an organization's or the platform's files was removed: every file reads with the current one.
+    /// The platform's trail, written with the removal in one save.
+    /// </summary>
+    public const string FileKeyRetired = "storage.file-key-retired";
 }

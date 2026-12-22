@@ -134,10 +134,22 @@ public sealed class Organization : IAuditable
     public string? PendingAppPassword { get; private set; }
 
     /// <summary>
-    /// Gets the key of the organization's files (AES-256), encrypted.
+    /// Gets the key of the organization's files (AES-256), encrypted: the one new files are written with.
     /// </summary>
     [AuditMask]
     public string? FileKey { get; private set; }
+
+    /// <summary>
+    /// Gets the previous key of the organization's files while they are written again with <see cref="FileKey"/> (audit
+    /// finding DB-12), encrypted; null when no change of the key is under way.
+    /// </summary>
+    [AuditMask]
+    public string? PreviousFileKey { get; private set; }
+
+    /// <summary>
+    /// Gets when the key of the files was last changed (null: it is the one the organization was registered with).
+    /// </summary>
+    public DateTimeOffset? FileKeyChangedAt { get; private set; }
 
     /// <summary>
     /// Gets the unit type the administrator chose for the root unit (kept from the registration, so a creation finished
@@ -285,6 +297,35 @@ public sealed class Organization : IAuditable
     /// Forgets the new passwords of a rotation the roles never got (the current ones stay).
     /// </summary>
     public void AbandonPasswordChange() => PendingOwnerPassword = PendingAppPassword = null;
+
+    /// <summary>
+    /// Gives the organization's files a new key (audit finding DB-12): new files are written with it at once, and the
+    /// previous one is kept until every file is written again (<see cref="CompleteFileKeyChange"/>).
+    /// </summary>
+    /// <param name="fileKey">The encrypted new key.</param>
+    /// <param name="now">The moment.</param>
+    public void BeginFileKeyChange(string fileKey, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileKey);
+        if (PreviousFileKey is not null)
+        {
+            throw new InvalidOperationException("A change of the file key is under way: its previous key still opens files.");
+        }
+
+        if (State is not (OrganizationState.Active or OrganizationState.Suspended))
+        {
+            throw new InvalidOperationException("Only an active or suspended organization gets a new file key.");
+        }
+
+        PreviousFileKey = FileKey ?? throw new InvalidOperationException("The organization has no file key to change.");
+        FileKey = fileKey;
+        FileKeyChangedAt = now;
+    }
+
+    /// <summary>
+    /// Forgets the previous key once every file reads with the current one.
+    /// </summary>
+    public void CompleteFileKeyChange() => PreviousFileKey = null;
 
     /// <summary>
     /// Records that the database was brought to a migration.

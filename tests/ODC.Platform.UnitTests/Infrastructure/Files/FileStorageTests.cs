@@ -107,7 +107,7 @@ public sealed class FileStorageTests : IDisposable
         await Files(_a).SaveAsync(new MemoryStream(content), "documents", 1_000_000, Token);
 
         var onDisk = await File.ReadAllBytesAsync(Path.Combine(_folder.Path, Assert.Single(_folder.Files())), Token);
-        Assert.Equal("ODC2"u8.ToArray(), onDisk[..4]);
+        Assert.Equal("ODC3"u8.ToArray(), onDisk[..4]);
         Assert.Equal(-1, onDisk.AsSpan().IndexOf(content.AsSpan(0, 64)));
     }
 
@@ -348,11 +348,42 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_names_its_key_and_opens_with_a_ring_that_holds_it()
+    {
+        // Audit finding DB-12: during a change of the key both open; a key the ring lacks is said to be missing.
+        byte[] first = EncryptedFile.NewKey(), second = EncryptedFile.NewKey();
+        var encrypted = new MemoryStream();
+        await EncryptedFile.EncryptAsync(new MemoryStream([1, 2, 3]), encrypted, first, "documents/a", Token);
+        var bytes = encrypted.ToArray();
+
+        Assert.Equal(FileKeyRing.IdOf(first), EncryptedFile.KeyIdOf(new MemoryStream(bytes)));
+        Assert.Equal([1, 2, 3], await ReadAllAsync(EncryptedFile.Read(new MemoryStream(bytes), new FileKeyRing(second, first), "documents/a")));
+        Assert.Contains("does not have", Assert.Throws<CryptographicException>(() => EncryptedFile.Read(new MemoryStream(bytes), second, "documents/a")).Message, StringComparison.Ordinal);
+
+        // The identifier is authenticated: naming the other key opens nothing.
+        FileKeyRing.IdOf(second).CopyTo(bytes, 4);
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(bytes), new FileKeyRing(second, first), "documents/a")));
+    }
+
+    [Fact]
+    public async Task A_file_of_the_second_version_is_read_with_whichever_key_of_its_owner_opens_it()
+    {
+        var key = EncryptedFile.NewKey();
+        var file = EarlierVersion("ODC2", key, [.. "odc-file-v2:documents/a"u8], [1, 2, 3]);
+
+        Assert.Empty(EncryptedFile.KeyIdOf(new MemoryStream(file))!);
+        Assert.Equal([1, 2, 3], await ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), new FileKeyRing(EncryptedFile.NewKey(), key), "documents/a")));
+        Assert.Equal([1, 2, 3], await ReadAllAsync(EncryptedFile.Read(new OnceStream(file), new FileKeyRing(EncryptedFile.NewKey(), key), "documents/a")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), new FileKeyRing(EncryptedFile.NewKey(), key), "documents/b")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), EncryptedFile.NewKey(), "documents/a")));
+    }
+
+    [Fact]
     public async Task A_file_of_the_first_version_does_not_open()
     {
         // Audit finding DB-14: its key is not bound to its place, so it would open in the place of any other.
         var key = EncryptedFile.NewKey();
-        var file = FirstVersion(key, [.. "written before the binding"u8]);
+        var file = EarlierVersion("ODC1", key, [.. "odc-file-v1"u8], [.. "written before the binding"u8]);
 
         await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), key, "documents/2026/03/a")));
         await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new OnceStream(file), key, "documents/2026/03/a")));
@@ -385,16 +416,18 @@ public sealed class FileStorageTests : IDisposable
     }
 
     /// <summary>
-    /// Writes a one-chunk file of the first version (<c>ODC1</c>: the file's key derived without the storage key), as the
-    /// cabinet wrote them before 2026-12.
+    /// Writes a one-chunk file of an earlier version (<c>ODC1</c>: the file's key derived without the storage key;
+    /// <c>ODC2</c>: with it, but the header names no key), as the cabinet wrote them in 2026.
     /// </summary>
+    /// <param name="magic">The version.</param>
     /// <param name="key">The key of the owner.</param>
+    /// <param name="info">What the file's key is derived with.</param>
     /// <param name="content">The content (at most one chunk).</param>
     /// <returns>The file.</returns>
-    private static byte[] FirstVersion(byte[] key, byte[] content)
+    private static byte[] EarlierVersion(string magic, byte[] key, byte[] info, byte[] content)
     {
-        byte[] header = [.. "ODC1"u8, .. RandomNumberGenerator.GetBytes(16)];
-        var fileKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, key, 32, header[4..], "odc-file-v1"u8.ToArray());
+        byte[] header = [.. System.Text.Encoding.ASCII.GetBytes(magic), .. RandomNumberGenerator.GetBytes(16)];
+        var fileKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, key, 32, header[4..], info);
         var nonce = new byte[12];
         nonce[11] = 1;
         var sealedChunk = new byte[content.Length + 16];

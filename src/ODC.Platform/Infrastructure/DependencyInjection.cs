@@ -78,6 +78,7 @@ public static class DependencyInjection
             services.AddSingleton<OrganizationDatabaseAdmin>();
             services.AddSingleton<FileKeys>();
             services.AddSingleton<PlatformKeyLoss>();
+            services.AddSingleton<FileKeyRotation>();
             services.AddSingleton<OrganizationSchema>();
             services.AddSingleton<OrganizationBackups>();
             services.AddSingleton<AuditArchives>();

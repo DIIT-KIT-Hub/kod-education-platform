@@ -36,6 +36,7 @@ internal sealed class TenancyConfiguration : IEntityTypeConfiguration<Organizati
         // win (a suspension racing a deletion, two rotations).
         builder.Property<uint>("Version").IsRowVersion();
         builder.Property(static o => o.FileKey).HasMaxLength(1024);
+        builder.Property(static o => o.PreviousFileKey).HasMaxLength(1024);
         builder.HasIndex(static o => o.Code).IsUnique();
         builder.HasIndex(static o => o.DatabaseName).IsUnique();
         builder.HasOne<UnitType>().WithMany().HasForeignKey(static o => o.RootTypeId).OnDelete(DeleteBehavior.SetNull);

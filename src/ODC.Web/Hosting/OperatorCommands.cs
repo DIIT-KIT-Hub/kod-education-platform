@@ -24,6 +24,9 @@ namespace ODC.Web.Hosting;
 /// <c>Organizations:BackupRoot</c>.</item>
 /// <item><c>restore CODE FOLDER</c>: replaces an organization's database and files with its backup.</item>
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
+/// <item><c>rotate-file-key CODE|platform|--all</c>: a new key of the files of an organization or of the platform; every
+/// file and audit archive is encrypted again while the cabinet works, and the previous key is removed once all of them read
+/// with the new one (audit finding DB-12, <see cref="FileKeyRotation"/>). Run again, it goes on with a change cut off.</item>
 /// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates and
 /// servers of providers it brings; <c>trust-list approve TAG</c> records the approval in the master database for every
 /// server and makes it current here (reviews R3-N01, R3-T06).</item>
@@ -66,12 +69,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -398,6 +401,9 @@ internal static partial class OperatorCommands
                     });
                 }
 
+            case "rotate-file-key" when command.Length == 2:
+                return await RunRotateFileKeyAsync(services, command[1], output, error, cancellationToken);
+
             case "trust-list" when command.Length == 1:
                 {
                     if (await services.GetRequiredService<ITrustListApproval>().GetPendingAsync(cancellationToken) is not { } pending)
@@ -513,6 +519,87 @@ internal static partial class OperatorCommands
 
         await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
         return 2;
+    }
+
+    /// <summary>
+    /// Runs <c>rotate-file-key</c> (audit finding DB-12): every owner's files are encrypted again first, then — after one
+    /// pause for the running servers to take the new keys — every previous key nothing needs any more is removed.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="choice">The organization's code, <c>platform</c> or <c>--all</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code: 0 when every previous key is removed, else 1.</returns>
+    private static async Task<int> RunRotateFileKeyAsync(IServiceProvider services, string choice, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        List<(string Name, Guid? Id)> owners = [];
+        var platform = string.Equals(choice, AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase);
+        if (platform || choice == "--all")
+        {
+            owners.Add((AuditArchives.PlatformTrail, null));
+        }
+
+        if (!platform)
+        {
+            if (await ChooseOrganizationsAsync(services, choice, cancellationToken) is not { } organizations)
+            {
+                return await ReportUnknownAsync(error, choice);
+            }
+
+            owners.AddRange(organizations.Select(static o => (o.Code, (Guid?)o.Id)));
+        }
+
+        var rotation = services.GetRequiredService<FileKeyRotation>();
+        List<(string Name, Guid? Id)> begun = [];
+        var failed = 0;
+        foreach (var owner in owners)
+        {
+            try
+            {
+                var report = await rotation.BeginAsync(owner.Id, cancellationToken);
+                await output.WriteLineAsync($"{owner.Name}: new key, {report.Rewritten} files encrypted again".AsMemory(), cancellationToken);
+                begun.Add(owner);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await error.WriteLineAsync($"{owner.Name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            }
+        }
+
+        if (begun.Count > 0)
+        {
+            await output.WriteLineAsync("Waiting up to three minutes for the running servers to take the new keys…".AsMemory(), cancellationToken);
+        }
+
+        foreach (var (name, id) in begun)
+        {
+            try
+            {
+                var report = await rotation.FinishAsync(id, cancellationToken);
+                foreach (var failure in report.Failures)
+                {
+                    await error.WriteLineAsync($"{name}: {failure}".AsMemory(), cancellationToken);
+                }
+
+                if (report.Completed)
+                {
+                    await output.WriteLineAsync($"{name}: every file reads with the new key; the previous one is removed".AsMemory(), cancellationToken);
+                    continue;
+                }
+
+                failed++;
+                await error.WriteLineAsync($"{name}: the previous key stays for the files above. Restore or move away those that do not read, then run the command again.".AsMemory(), cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await error.WriteLineAsync($"{name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            }
+        }
+
+        return failed == 0 ? 0 : 1;
     }
 
     /// <summary>

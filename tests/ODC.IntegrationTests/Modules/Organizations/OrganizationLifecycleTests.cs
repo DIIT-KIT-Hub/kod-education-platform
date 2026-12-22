@@ -577,7 +577,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         foreach (var file in files)
         {
             var bytes = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
-            Assert.Equal("ODC2"u8.ToArray(), bytes[..4]);
+            Assert.Equal("ODC3"u8.ToArray(), bytes[..4]);
             Assert.Equal(-1, bytes.AsSpan().IndexOf(plain));
         }
 
@@ -646,7 +646,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
         var folder = await backups.BackupAsync(organization, null, TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(folder, OrganizationBackups.DumpFile)));
-        Assert.Equal("ODC2"u8.ToArray(), (await File.ReadAllBytesAsync(Path.Combine(folder, OrganizationBackups.DumpFile), TestContext.Current.CancellationToken))[..4]);
+        Assert.Equal("ODC3"u8.ToArray(), (await File.ReadAllBytesAsync(Path.Combine(folder, OrganizationBackups.DumpFile), TestContext.Current.CancellationToken))[..4]);
 
         await AddUnitAsync(admin, code, id, after);
         var fundRoot = (await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!.Id;
