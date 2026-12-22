@@ -651,7 +651,7 @@ function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
             <form className={styles.form} noValidate onSubmit={handleSubmit(save)}>
                 <Field
                     label={t`Новий пароль`}
-                    hint={t`Щонайменше 12 символів: великі й малі латинські літери та цифри. Паролі з відомих витоків не приймаються.`}
+                    hint={t`Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються.`}
                     error={formState.errors.newPassword?.message}
                 >
                     {(control) => <PasswordInput {...control} {...register("newPassword")} autoComplete="new-password" autoFocus />}

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
@@ -19,6 +20,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Media;
@@ -78,14 +80,18 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddLogging();
         services.AddDbContext<MasterDbContext>(options => database.UseMaster(options));
         services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
+        services.Configure<PasswordHasherOptions>(static options => options.IterationCount = CabinetPasswordHasher.Iterations);
+        services.AddScoped<IPasswordHasher<User>, CabinetPasswordHasher>();
+        services.AddSingleton<CommonPasswords>();
+        services.AddSingleton<OrganizationRegistry>();
         services.AddIdentityCore<User>(static options =>
             {
                 options.User.RequireUniqueEmail = true;
                 options.Password.RequiredLength = 12;
-                options.Password.RequiredUniqueChars = 5;
-                options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireUppercase = true;
+                options.Password.RequiredUniqueChars = 1;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
@@ -93,9 +99,11 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             })
             .AddRoles<Role>()
             .AddEntityFrameworkStores<MasterDbContext>()
+            .AddUserManager<CabinetUserManager>()
             .AddUserStore<ProtectedUserStore>()
             .AddErrorDescriber<UkrainianIdentityErrorDescriber>()
             .AddPasswordValidator<MaximumLengthPasswordValidator>()
+            .AddPasswordValidator<CommonPasswordValidator>()
             .AddPasswordValidator<PwnedPasswordValidator>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<ReplayProtectedAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider)
@@ -277,10 +285,8 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
     [Theory]
     [InlineData("Short-1a", "Пароль має містити щонайменше 12 символів.")]
-    [InlineData("no-digits-in-here-Abc", "Пароль має містити цифру.")]
-    [InlineData("NO-LOWER-CASE-123", "Пароль має містити малу латинську літеру.")]
-    [InlineData("no-upper-case-123", "Пароль має містити велику латинську літеру.")]
-    [InlineData("Aa1Aa1Aa1Aa1Aa1", "Пароль має містити щонайменше 5 різних символів.")]
+    [InlineData("Password1234", "Цей пароль легко вгадати")]
+    [InlineData("Aa1Aa1Aa1Aa1Aa1", "Цей пароль легко вгадати")]
     public async Task A_new_password_must_follow_the_rules(string password, string message)
     {
         var user = await CreateAsync("p@example.com", Password);
@@ -288,6 +294,79 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var result = await Identity.ChangePasswordAsync(user, Password, password);
 
         Assert.Contains(message, result.Error?.Message, StringComparison.Ordinal);
+        Assert.True(await Users.CheckPasswordAsync(user, Password));
+    }
+
+    [Theory]
+    [InlineData("Чотири зелені жаби п'ють каву 7")]
+    [InlineData("чотири зелені жаби п'ють каву")]
+    [InlineData("no upper case and no digits in here")]
+    public async Task A_phrase_of_any_letters_is_accepted(string phrase)
+    {
+        // Audit AUTH-08: the rules of composition knew only Latin letters, so the best passwords were refused.
+        var user = await CreateAsync("p@example.com", Password);
+
+        Assert.True((await Identity.ChangePasswordAsync(user, Password, phrase)).IsSuccess);
+        Assert.True(await Users.CheckPasswordAsync(user, phrase));
+    }
+
+    [Fact]
+    public async Task A_password_opens_the_sign_in_however_the_keyboard_composes_its_letters()
+    {
+        const string phrase = "Йоржі їдять солодкий пиріг";
+        var user = await CreateAsync("p@example.com", phrase.Normalize(NormalizationForm.FormD));
+
+        Assert.True(await Users.CheckPasswordAsync(user, phrase.Normalize(NormalizationForm.FormC)));
+        Assert.True(await Users.CheckPasswordAsync(user, phrase.Normalize(NormalizationForm.FormD)));
+    }
+
+    [Theory]
+    [InlineData(Password)]
+    [InlineData("И\u0306оржі їдять солодкий пиріг")]
+    public async Task A_right_password_with_an_old_hash_is_hashed_again_and_ends_no_sign_in(string password)
+    {
+        // Audit AUTH-07: a hash of Identity's 100 000 iterations, the second one of a password typed with a combining letter
+        // before passwords were normalized. Identity's own rehash changes the security stamp, which ends every sign-in.
+        var user = await CreateAsync("p@example.com", Password);
+        var former = new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = 100_000 })).HashPassword(user, password);
+        await _scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(static u => u.PasswordHash, former), TestContext.Current.CancellationToken);
+        await using var later = _services.CreateAsyncScope();
+        var users = later.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var signingIn = (await users.FindByIdAsync(user.Id.ToString()))!;
+
+        Assert.False(await users.CheckPasswordAsync(signingIn, "Wrong-Password-123"));
+        Assert.Equal(former, (await StoredAsync(user.Id)).PasswordHash);
+        Assert.True(await users.CheckPasswordAsync(signingIn, password));
+
+        var stored = await StoredAsync(user.Id);
+        Assert.Equal(CabinetPasswordHasher.Iterations, CabinetPasswordHasher.IterationsOf(stored.PasswordHash!));
+        Assert.Equal(user.SecurityStamp, stored.SecurityStamp);
+        Assert.Equal(user.ConcurrencyStamp, stored.ConcurrencyStamp);
+
+        // The request goes on with the account: its next save neither loses a race nor writes the old hash back.
+        Assert.True((await users.SetTwoFactorEnabledAsync(signingIn, false)).Succeeded);
+        Assert.Equal(stored.PasswordHash, (await StoredAsync(user.Id)).PasswordHash);
+        Assert.True(await users.CheckPasswordAsync(signingIn, password));
+    }
+
+    [Theory]
+    [InlineData("Іваненко-2026-Київ")]
+    [InlineData("p.owner-2026!!")]
+    [InlineData("Пароль-Березень-26")]
+    [InlineData("gfhjkmgfhjkm")]
+    [InlineData("qwertyuiop123")]
+    public async Task A_common_password_is_refused_even_when_the_breach_service_is_down(string password)
+    {
+        // Audit AUTH-10: an outage left only the rules of composition, which «Password1234» follows.
+        var user = new User("p.owner@example.com", "Іваненко", "Іван", null);
+        Assert.True((await Users.CreateAsync(user, Password)).Succeeded);
+        _pwned.Status = HttpStatusCode.ServiceUnavailable;
+
+        var result = await Identity.ChangePasswordAsync(user, Password, password);
+
+        Assert.Contains("Цей пароль легко вгадати", result.Error?.Message, StringComparison.Ordinal);
         Assert.True(await Users.CheckPasswordAsync(user, Password));
     }
 
@@ -341,7 +420,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     public async Task With_the_breach_check_off_no_request_is_made()
     {
         var user = await CreateAsync("p@example.com", Password);
-        _scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PasswordSecurityOptions>>().Value.CheckBreachedPasswords = false;
+        _scope.ServiceProvider.GetRequiredService<IOptions<PasswordSecurityOptions>>().Value.CheckBreachedPasswords = false;
 
         Assert.True((await Identity.ChangePasswordAsync(user, Password, "Fresh-Password-2026")).IsSuccess);
         Assert.Empty(_pwned.Requests);
@@ -969,6 +1048,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         Assert.Equal(10, codes.Count);
         Assert.Equal(10, codes.Distinct().Count());
+        Assert.All(codes, static code => Assert.Matches("^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{5}$", code));
         Assert.Equal(10, await Identity.CountRecoveryCodesAsync(user));
         Assert.True((await Users.RedeemTwoFactorRecoveryCodeAsync(user, codes[0])).Succeeded);
         Assert.False((await Users.RedeemTwoFactorRecoveryCodeAsync(user, codes[0])).Succeeded);
@@ -980,6 +1060,39 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             .ToListAsync(TestContext.Current.CancellationToken);
         Assert.All(stored, value => Assert.DoesNotContain(codes[1], value!, StringComparison.Ordinal));
         Assert.All(stored, static value => Assert.True(UserTokenProtector.IsProtected(value) || long.TryParse(value, CultureInfo.InvariantCulture, out _)));
+    }
+
+    [Fact]
+    public async Task The_database_and_its_keys_together_hold_no_recovery_code()
+    {
+        // Audit AUTH-09: encrypted codes are readable to whoever holds the database with the keys of Data Protection.
+        var (user, _) = await EnrolledAsync();
+        var codes = await Identity.GenerateRecoveryCodesAsync(user);
+
+        var decrypted = await Users.GetAuthenticationTokenAsync(user, UserTokenProtector.IdentityProvider, UserTokenProtector.RecoveryCodes);
+
+        Assert.NotNull(decrypted);
+        Assert.All(codes, code => Assert.DoesNotContain(code, decrypted, StringComparison.OrdinalIgnoreCase));
+        Assert.All(codes, code => Assert.DoesNotContain(code.Replace("-", string.Empty, StringComparison.Ordinal), decrypted, StringComparison.OrdinalIgnoreCase));
+        Assert.True((await Users.RedeemTwoFactorRecoveryCodeAsync(user, codes[3].ToLowerInvariant().Replace('-', ' '))).Succeeded);
+    }
+
+    [Fact]
+    public async Task Recovery_codes_of_an_earlier_version_work_and_the_first_one_used_hashes_the_rest()
+    {
+        var (user, _) = await EnrolledAsync();
+        await Users.SetAuthenticationTokenAsync(user, UserTokenProtector.IdentityProvider, UserTokenProtector.RecoveryCodes, "2B3C4-D5F6G;7H8J9-KMNPQ;RTVWX-Y2B3C");
+
+        Assert.Equal(3, await Identity.CountRecoveryCodesAsync(user));
+        Assert.False((await Users.RedeemTwoFactorRecoveryCodeAsync(user, "2B3C4-D5F6H")).Succeeded);
+        Assert.False((await Users.RedeemTwoFactorRecoveryCodeAsync(user, "-")).Succeeded);
+        Assert.True((await Users.RedeemTwoFactorRecoveryCodeAsync(user, "2B3C4-D5F6G")).Succeeded);
+
+        var decrypted = await Users.GetAuthenticationTokenAsync(user, UserTokenProtector.IdentityProvider, UserTokenProtector.RecoveryCodes);
+        Assert.DoesNotContain("7H8J9-KMNPQ", decrypted!, StringComparison.Ordinal);
+        Assert.False((await Users.RedeemTwoFactorRecoveryCodeAsync(user, "2B3C4-D5F6G")).Succeeded);
+        Assert.True((await Users.RedeemTwoFactorRecoveryCodeAsync(user, "7H8J9-KMNPQ")).Succeeded);
+        Assert.Equal(1, await Identity.CountRecoveryCodesAsync(user));
     }
 
     [Fact]

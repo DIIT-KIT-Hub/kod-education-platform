@@ -13,6 +13,7 @@
   "Логін «{0}» некоректний.": "The sign-in name “{0}” is invalid.",
   "Адреса «{0}» вже використовується.": "The address “{0}” is already in use.",
   "Логін «{0}» вже використовується.": "The sign-in name “{0}” is already in use.",
+  "Цей пароль легко вгадати: він складається з поширених слів, послідовностей, років чи імен. Оберіть довшу фразу.": "This password is easy to guess: it is made of common words, sequences, years or names. Choose a longer phrase.",
   "Пароль має містити щонайменше {0} символів.": "The password must contain at least {0} characters.",
   "Пароль має містити щонайменше {0} різних символів.": "The password must contain at least {0} different characters.",
   "Пароль має містити спеціальний символ.": "The password must contain a special character.",
