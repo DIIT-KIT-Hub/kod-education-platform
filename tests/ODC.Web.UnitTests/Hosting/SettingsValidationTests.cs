@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
@@ -112,11 +113,53 @@ public sealed class SettingsValidationTests
     [Fact]
     public void Session_lifetimes_must_make_sense()
     {
-        var validator = new SettingsValidation.SessionSettings();
+        foreach (var environment in new[] { "Production", "Development" })
+        {
+            var validator = new SettingsValidation.SessionSettings(Host(environment));
 
-        Assert.True(validator.Validate(null, new SessionLifetimeOptions()).Succeeded);
-        Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.Zero }).Succeeded);
-        Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(2), AbsoluteLifetime = TimeSpan.FromHours(1) }).Succeeded);
+            Assert.True(validator.Validate(null, new SessionLifetimeOptions()).Succeeded);
+            Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.Zero }).Succeeded);
+            Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(1), AbsoluteLifetime = TimeSpan.FromMinutes(30) }).Succeeded);
+
+            // Outside Development never longer than two factors allow (JWT-10).
+            var local = environment == "Development";
+            Assert.Equal(local, validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(2) }).Succeeded);
+            Assert.Equal(local, validator.Validate(null, new SessionLifetimeOptions { AbsoluteLifetime = TimeSpan.FromHours(25) }).Succeeded);
+        }
+    }
+
+    [Fact]
+    public void Tokens_are_short_lived_outside_development()
+    {
+        var one = Options.Create(new OrganizationOptions());
+        var production = new SettingsValidation.JwtSettings(Host("Production"), one);
+        var development = new SettingsValidation.JwtSettings(Host("Development"), one);
+
+        Assert.True(production.Validate(null, new JwtOptions()).Succeeded);
+        foreach (var loose in new[]
+        {
+            new JwtOptions { AccessTokenLifetime = TimeSpan.FromMinutes(16) },
+            new JwtOptions { ClockSkew = TimeSpan.FromMinutes(3) },
+            new JwtOptions { RefreshTokenReuseInterval = TimeSpan.FromSeconds(61) },
+        })
+        {
+            Assert.False(production.Validate(null, loose).Succeeded);
+            Assert.True(development.Validate(null, loose).Succeeded);
+        }
+
+        Assert.False(development.Validate(null, new JwtOptions { AccessTokenLifetime = TimeSpan.Zero }).Succeeded);
+        Assert.False(development.Validate(null, new JwtOptions { RefreshTokenReuseInterval = TimeSpan.FromSeconds(-1) }).Succeeded);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Development")]
+    public void Several_servers_share_one_signing_key(string environment)
+    {
+        var several = new SettingsValidation.JwtSettings(Host(environment), Options.Create(new OrganizationOptions { Servers = 2 }));
+
+        Assert.Contains("Authentication:Jwt:SigningKeyPath", several.Validate(null, new JwtOptions()).FailureMessage, StringComparison.Ordinal);
+        Assert.True(several.Validate(null, new JwtOptions { SigningKeyPath = "/etc/odc/jwt.pem" }).Succeeded);
     }
 
     [Fact]

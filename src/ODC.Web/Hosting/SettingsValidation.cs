@@ -36,6 +36,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailSettings>();
         services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
         services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtSettings>();
         services.AddSingleton<IValidateOptions<OrganizationOptions>, OrganizationSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
@@ -193,17 +194,83 @@ public static class SettingsValidation
     }
 
     /// <summary>
-    /// The session lifetimes: positive, the absolute one not shorter than the idle one.
+    /// The session lifetimes: positive, the absolute one not shorter than the idle one; outside Development not beyond what
+    /// NIST SP 800-63B-4 allows two factors (AAL2: an hour without activity, 24 hours in all).
     /// </summary>
-    internal sealed class SessionSettings : IValidateOptions<SessionLifetimeOptions>
+    /// <param name="environment">The host environment.</param>
+    internal sealed class SessionSettings(IHostEnvironment environment) : IValidateOptions<SessionLifetimeOptions>
     {
+        /// <summary>
+        /// The longest idle timeout outside Development.
+        /// </summary>
+        private static readonly TimeSpan LongestIdle = TimeSpan.FromHours(1);
+
+        /// <summary>
+        /// The longest absolute lifetime outside Development.
+        /// </summary>
+        private static readonly TimeSpan LongestAbsolute = TimeSpan.FromHours(24);
+
         /// <inheritdoc />
         public ValidateOptionsResult Validate(string? name, SessionLifetimeOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return options.IdleTimeout > TimeSpan.Zero && options.AbsoluteLifetime >= options.IdleTimeout
+            if (options.IdleTimeout <= TimeSpan.Zero || options.AbsoluteLifetime < options.IdleTimeout)
+            {
+                return ValidateOptionsResult.Fail("Authentication:Session: IdleTimeout must be positive and AbsoluteLifetime at least as long.");
+            }
+
+            return environment.IsDevelopment() || (options.IdleTimeout <= LongestIdle && options.AbsoluteLifetime <= LongestAbsolute)
                 ? ValidateOptionsResult.Success
-                : ValidateOptionsResult.Fail("Authentication:Session: IdleTimeout must be positive and AbsoluteLifetime at least as long.");
+                : ValidateOptionsResult.Fail("Authentication:Session: outside Development IdleTimeout must be at most 1 hour and AbsoluteLifetime at most 24 hours (NIST SP 800-63B-4, AAL2).");
+        }
+    }
+
+    /// <summary>
+    /// The tokens: lifetimes that make sense, outside Development short ones (what is ended or taken away must reach every
+    /// token soon). Several servers need one signing key in every environment: each would generate its own, and a token of
+    /// one would be renewed by every other at each request.
+    /// </summary>
+    /// <param name="environment">The host environment.</param>
+    /// <param name="organizations">The number of servers.</param>
+    internal sealed class JwtSettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations) : IValidateOptions<JwtOptions>
+    {
+        /// <summary>
+        /// The longest access token outside Development.
+        /// </summary>
+        private static readonly TimeSpan LongestAccessToken = TimeSpan.FromMinutes(15);
+
+        /// <summary>
+        /// The longest clock skew outside Development.
+        /// </summary>
+        private static readonly TimeSpan LongestSkew = TimeSpan.FromMinutes(2);
+
+        /// <summary>
+        /// The longest reuse interval outside Development.
+        /// </summary>
+        private static readonly TimeSpan LongestReuse = TimeSpan.FromMinutes(1);
+
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, JwtOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            var failures = new List<string>();
+            if (options.AccessTokenLifetime <= TimeSpan.Zero || options.TwoFactorTokenLifetime <= TimeSpan.Zero || options.ClockSkew < TimeSpan.Zero || options.RefreshTokenReuseInterval < TimeSpan.Zero)
+            {
+                failures.Add("Authentication:Jwt: AccessTokenLifetime and TwoFactorTokenLifetime must be positive, ClockSkew and RefreshTokenReuseInterval not negative.");
+            }
+
+            if (!environment.IsDevelopment()
+                && (options.AccessTokenLifetime > LongestAccessToken || options.ClockSkew > LongestSkew || options.RefreshTokenReuseInterval > LongestReuse))
+            {
+                failures.Add("Authentication:Jwt: outside Development AccessTokenLifetime must be at most 15 minutes, ClockSkew at most 2 minutes and RefreshTokenReuseInterval at most 1 minute.");
+            }
+
+            if (organizations.Value.Servers > 1 && string.IsNullOrWhiteSpace(options.SigningKeyPath))
+            {
+                failures.Add("Authentication:Jwt:SigningKeyPath is not set while Organizations:Servers is above 1: give every server the same key file (docs/DEPLOYMENT.md), or each would sign with a key of its own that the others do not accept.");
+            }
+
+            return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
     }
 }
