@@ -36,12 +36,14 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   row refuse it with `PlatformKeyMissingException`, review R5-V07; a key declared lost moves its files and archives
   aside, forgets their rows, is audited and followed by a new key, and nothing happens while the key exists, review
   R5-Y01);
+- the change of the files' keys on **PostgreSQL** (`FileKeyRotationTests`: online, cut off and gone on, the previous key kept
+  while a file needs it: audit DB-12) and what opens a backup of the platform (`PlatformBackupTests`: DB-06);
 - durable renames (`DurableMovesTests`: files and folders moved on every system, a folder synchronized on Unix — a
   missing one or a file an error — and nothing on Windows, review R5-V06; new private folders with their parents, a
   whole tree, only a file system that cannot do it forgiven — R5-Y07; the `O_DIRECTORY` flags of this system and
   processor, reviews R5-Y07, R7-Y06);
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
-  key, `ODC1` refused, another organization's key, ranges, a cut file);
+  key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file);
 - the image processor (`FairImageProcessorTests`: one person works one image at a time, waits in a line of their own,
   the overflow is refused at once, another person is served meanwhile, a photo counts apart, the server's own work is
   not limited, a place is given back when the work fails);
@@ -69,7 +71,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   sign-in, refusals of a session compared by their codes);
 - `OrganizationDatabaseTests` (an organization whose preparation was put off unavailable until the background work
   prepares it — R4-Y04 —, deletion only when suspended, restore only into a suspended organization, the two phases of a
-  password rotation, role statements, a failed preparation, the administration connection, the check of a whole backup);
+  password rotation, role statements, a failed preparation, the administration connection, the check of a whole backup and of its parts belonging together:
+  audit DB-10);
 - the master's two accounts (`MasterDatabaseTests`: the application role's password derived from the owner's and the
   database, the owner's and the application's connection strings, the requests left with the owner without a password or
   with `Database:SeparateRole=false`, the role's connection limit — the pools of every server and of an operator command
@@ -89,7 +92,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   which empty every pool of the process);
 - `Tenancy/PlatformAdministratorsTests` (audit findings TEN-03, TEN-04: who administers the platform, what a change takes
   away, a silent organization, two changes at once, the operator's `grant-administrator`; TEN-06: a suspended
-  organization read as its owner for a decision on what all share, or the decision fails);
+  organization read as its owner for a decision on what all share, or the decision fails; DB-13: the erasure of an account
+  nobody uses);
 - `ResilienceTests` (e-mail retries, member copies, the registry read that raced an invalidation, work across
   organizations leaving out one that is behind or fails, memberships reconciled at start, an admission that keeps the
   rest of its batch waiting until it is delivered (never a dead one), a participation written once;

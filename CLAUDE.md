@@ -99,10 +99,10 @@ the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; on Unix the start 
 2 while an existing data folder — `App_Data`, `Storage:PrivateRoot`, `Organizations:BackupRoot`, the log's — belongs to
 another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Hosting/DataFolders`;
 `docs/ORGANIZATION-DATABASES.md`):
-`dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
-`rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
+`dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|platform|--all` | `restore CODE FOLDER [--without-trail]` | `restore platform FOLDER` |
+`rotate-passwords CODE|--all` | `rotate-file-key CODE|platform|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `audit-verify CODE|platform|--all` | `audit-verify accept CODE|platform --yes` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]`
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]` | `anonymize-account EMAIL [--yes]`
 (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
@@ -550,11 +550,17 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   R5-V07; a key lost for good is declared so by the operator's `platform-key lost --yes` — `PlatformKeyLoss`, review
   R5-Y01: the platform's folder and archives moved aside, never deleted, the photos, images and modules' rows forgotten
   (`IPlatformFileReferences.ForgetAsync`), audited as `storage.platform-key-lost`, then a new key), every file in the
-  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`;
-  the first version, `ODC1`, had no binding and is refused: audit DB-14 —, seekable for ranges; an organization's missing
+  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC3`, whose
+  header names the key it was written with; `ODC2`, without the name, is read; the first version, `ODC1`, had no binding and
+  is refused: audit DB-14 —, seekable for ranges; an organization's missing
   key is never made again while it has files, audit DB-01: `OrganizationKeyMissingException`, 503). The organization
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
-  content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
+  content (the browser checks it before signing). **The keys change online** (audit DB-12, `FileKeyRing`, `FileKeyRotation`,
+  command `rotate-file-key`): the registry keeps a current key and the previous one (`organizations.previous_file_key`,
+  `file_key_changed_at`, written by the master's owner; the platform's in the row `files-previous` of `platform_secrets`);
+  the command adds a key, waits until every server knows it, writes every file again beside the old one, reads it back and
+  replaces it, and removes the previous key only once every file reads with the new one — cut off, it goes on when run
+  again (`storage.file-key-added`, `storage.file-key-retired`). Read a file by the key its header names, never by "the" key. A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
   (`fsync` of the directory on Unix through libc's `open`/`fsync`/`close` with the system's `O_DIRECTORY` flags —
   `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, so a crash right after it cannot lose the new name; nothing on
@@ -586,14 +592,24 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
   refused, `CheckToolAsync` — and get the connection's TLS mode, root and client certificate:
   `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
-  encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
+  encrypted) and a manifest with the keys as the registry keeps them (Data Protection), written into `<folder>.tmp` and
   renamed when whole (the manifest flushed to the disk, both folders synchronized: `DurableMoves`); the backup and the
   restore run under the organization's lifecycle lock and read it again there (a deleted or deleting one is not backed
   up, a restore needs it still suspended); `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
-  chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
+  chunk, every zip entry, safe names, and that the parts belong together: format 3, audit DB-10 — a random identifier the
+  dump's encryption is bound to, the sizes and digests of both files in the manifest, sealed by `manifest.mac`, an HMAC
+  with the organization's key; earlier formats are refused: `BackupFolder`, `OpenBackup`), restored into `<database>_rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
-  simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  simply replaced; one a cut-off replacement left aside gets its name back first). **A restore erases no audit trail** (audit
+  DB-04, `RestoredTrails`): the current one is kept first in an archive of the platform's (`<code>-replaced-…`, links and
+  checkpoints too), both trails get `organizations.restored`, and an `Accepted` checkpoint lets the chain go on only when
+  both chains verified whole — else the operator accepts it; a trail that cannot be read refuses the restore without
+  `--without-trail`, which also lets an active organization whose database is gone be restored (a lost server).
+  **The platform's backup** (audit DB-06, `PlatformBackups`: `backup platform`, `restore platform FOLDER`): the master without
+  its log and the platform's files under a random key encrypted for the Data Protection certificate and signed with it (the
+  platform's own key is inside the dump); restored only into a missing or empty master, every session ended,
+  `platform.restored`. Never advise a plain `pg_dump` of the master. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
   the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
@@ -604,6 +620,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
   restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles
   the memberships.
+- **Erasing a person** (audit DB-13, `AccountAnonymization`, `anonymize-account`): only a blocked account without a position
+  anywhere; the copies of every organization first (a suspended one's as its owner), the account last. Signatures, the
+  evidence of taxpayer numbers and the trails stay; the entry `users.anonymized` names only the identifier. A new place that
+  copies a person's name, address, phone or number belongs into it.
 - **The server's own work** in an organization: `OrganizationScopes.RunAsync(organization, work)` (a scope with the
   organization entered); seeding, `MemberCopies` and `AccountPermissions` use it. SignalR runs hub calls in scopes of
   their own: `OrganizationHubFilter` enters the organization of the connection's request, so hubs resolve handlers
@@ -795,7 +815,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` (audit OPS-09; in every environment), PostgreSQL on
   another machine needs `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail
   server TLS. Production needs a Data Protection
-  certificate on every OS. The first administrator is seeded only into a master without other accounts. Before the
+  certificate on every OS. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
+  `$CREDENTIALS_DIRECTORY`, above every source but the command line; audit OPS-04). The first administrator is seeded only into a master without other accounts. Before the
   settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every
   operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than
   11.0.1 (`RuntimeVersion.Minimum`, the security bulletin's fix; `Runtime:MinimumVersion` may only raise it); in
@@ -1270,7 +1291,7 @@ when it was never activated, else the notice of the reset with its button; its w
   `xn--80a1acn3a.xn--j1amh`, an invalid `xn--` label refused, one mailbox to MimeKit), so no e-mail of the cabinet
   needs SMTPUTF8, which has not been verified with a real server. A
   dead message — every attempt failed, refused for good, unreadable or with an address that cannot be written or
-  sent — is kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`, command `email` (`dead` lists them
+  sent — is kept 30 days (`Email:DeadRetentionDays`) for the operator: `EmailAdministration`, command `email` (`dead` lists them
   with the recipient's domain only, `retry ID|--all` makes them due again with their attempts forgotten, `discard ID
   --yes` removes one; audited as `email.retried` / `email.discarded` in the platform's trail), and `/health/ready` is
   degraded for a day after one died (`DatabaseHealthCheck`, `EmailAdministration.AlertWindow` by `FailedAt`; reviews
