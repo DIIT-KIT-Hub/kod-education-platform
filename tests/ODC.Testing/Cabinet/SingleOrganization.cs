@@ -15,6 +15,17 @@ namespace ODC.Testing.Cabinet;
 internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrganizations
 {
     /// <summary>
+    /// Gets the database an organization answers <see cref="TryReadAsync{T}"/> with: the shared one unless a test gives an
+    /// organization another, or none (it does not answer).
+    /// </summary>
+    public Func<Organization, OrganizationDbContext?>? DatabaseOf { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an organization does not answer a decision that needs every one.
+    /// </summary>
+    public bool Incomplete { get; init; }
+
+    /// <summary>
     /// Gets the organization of the request.
     /// </summary>
     private Organization Here => services.GetRequiredService<OrganizationContext>().Require();
@@ -82,5 +93,16 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
 
     /// <inheritdoc />
     public Task<List<Gathered<T>>> ReadEveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
-        => ReadEveryAsync(work, cancellationToken);
+        => Incomplete ? throw new OrganizationUnavailableException("An organization did not answer.") : ReadEveryAsync(work, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<List<Gathered<T>>> ReadEveryEvenSuspendedAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+        => ReadEveryCompleteAsync(work, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<(bool Done, T? Value)> TryReadAsync<T>(Organization organization, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return (DatabaseOf is null ? Db : DatabaseOf(organization)) is { } database ? (true, await work(database)) : (false, default);
+    }
 }

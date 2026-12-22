@@ -85,6 +85,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   by the administration account and owned by the owner — with no membership left behind, or refused naming the statement
   for a superuser (R5-N07); it shares the collection `DatabaseAccountsCollection` with `AdministrationAccountTests`,
   which empty every pool of the process);
+- `Tenancy/PlatformAdministratorsTests` (audit findings TEN-03, TEN-04: who administers the platform, what a change takes
+  away, a silent organization, two changes at once, the operator's `grant-administrator`; TEN-06: a suspended
+  organization read as its owner for a decision on what all share, or the decision fails);
 - `ResilienceTests` (e-mail retries, member copies, the registry read that raced an invalidation, work across
   organizations leaving out one that is behind or fails, memberships reconciled at start, an admission that keeps the
   rest of its batch waiting until it is delivered (never a dead one), a participation written once;

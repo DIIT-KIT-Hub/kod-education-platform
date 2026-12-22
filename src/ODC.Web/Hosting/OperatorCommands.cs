@@ -6,6 +6,7 @@ using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -50,6 +51,9 @@ namespace ODC.Web.Hosting;
 /// <item><c>platform-key lost [--yes]</c>: when the key of the platform's files is lost for good and the start stops with
 /// <c>PlatformKeyMissingException</c>, lists what it encrypted; with <c>--yes</c> moves those files and archives aside,
 /// forgets the rows that name them, audits it and creates a new key (review R5-Y01, <see cref="PlatformKeyLoss"/>).</item>
+/// <item><c>grant-administrator EMAIL [--yes]</c>: when nobody can administer the platform any more, says what would make
+/// an existing account its administrator; with <c>--yes</c> gives it the administrator's role in an active organization and
+/// unblocks it, audited (audit findings TEN-03, TEN-04; <see cref="AdministratorGrants"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -62,12 +66,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -331,6 +335,9 @@ internal static partial class OperatorCommands
 
             case "platform-key" when command is [_, "lost"] or [_, "lost", "--yes"]:
                 return await RunPlatformKeyLostAsync(services, command.Length == 3, output, error, cancellationToken);
+
+            case "grant-administrator" when command is [_, not ("--yes" or "--all")] or [_, not ("--yes" or "--all"), "--yes"]:
+                return await RunGrantAdministratorAsync(services, command[1], command.Length == 3, output, error, cancellationToken);
 
             case "backup" when command.Length == 2:
                 {
@@ -935,6 +942,57 @@ internal static partial class OperatorCommands
         await using var held = await services.GetRequiredService<DatabaseInitializer>().HoldStartLockAsync(cancellationToken);
         var report = await loss.DeclareLostAsync(held, cancellationToken);
         await output.WriteLineAsync($"The key of the platform's files was declared lost and a new one created (audited). Files moved to: {report.FilesAside ?? "(none)"}; {report.Archives} audit archives moved to: {report.ArchivesAside ?? "(none)"}; forgotten: {report.Photos} profile photos, {report.Images} images, {report.References} rows of modules (attachments of requests).".AsMemory(), cancellationToken);
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>grant-administrator EMAIL [--yes]</c> (audit findings TEN-03, TEN-04; <see cref="AdministratorGrants"/>): the way
+    /// back into a cabinet nobody can administer. Without <c>--yes</c> it says what would change and changes nothing
+    /// (exit 1 while something would).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="email">The address of the account.</param>
+    /// <param name="confirmed">Whether <c>--yes</c> was given.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunGrantAdministratorAsync(IServiceProvider services, string email, bool confirmed, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var grant = await services.GetRequiredService<AdministratorGrants>().GrantAsync(email, confirmed, cancellationToken);
+        if (grant.Refusal is { } refusal)
+        {
+            await error.WriteLineAsync(refusal.AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        if (grant.Steps.Count == 0)
+        {
+            await output.WriteLineAsync("The account is an administrator of the platform already and is not blocked: nothing was changed.".AsMemory(), cancellationToken);
+        }
+
+        foreach (var step in grant.Steps)
+        {
+            await output.WriteLineAsync($"  {step}".AsMemory(), cancellationToken);
+        }
+
+        if (grant.Note is { } note)
+        {
+            await output.WriteLineAsync($"  {note}".AsMemory(), cancellationToken);
+        }
+
+        if (grant.Steps.Count == 0)
+        {
+            return 0;
+        }
+
+        if (!confirmed)
+        {
+            await error.WriteLineAsync("Nothing was changed. An administrator of the platform sees and changes everything in every organization: make sure the account belongs to the right person, then run the command again with --yes.".AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        await output.WriteLineAsync("Done (audited). Running servers see it within a minute; a person signed in already signs in again.".AsMemory(), cancellationToken);
         return 0;
     }
 

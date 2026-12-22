@@ -35,5 +35,7 @@
   "База цієї організації не має власних паролів: вона працює з обліковим записом головної бази. Змінювати нічого.": "This organization's database has no passwords of its own: it works with the master database's account. There is nothing to change.",
   "Відновити можна лише призупинену організацію.": "Only a suspended organization can be resumed.",
   "Не можна призупинити останню активну організацію.": "The last active organization cannot be suspended.",
+  "Після цієї зміни ніхто не зможе керувати платформою. Спершу зробіть адміністратором усіх організацій іншу людину: з активованим і не заблокованим обліковим записом та посадою в активній організації.": "After this change nobody could administer the platform. First make another person an administrator of all organizations: one with an activated account that is not blocked and a position in an active organization.",
+  "Зараз зберігається інша зміна прав користувачів. Спробуйте за хвилину.": "Another change of users' permissions is being saved. Try again in a minute.",
   "З організацією зараз виконується інша дія (резервне копіювання, відновлення, зміна паролів, призупинення чи видалення). Спробуйте за хвилину.": "Another operation is under way on the organization (a backup, a restore, a password change, a suspension or a deletion). Try again in a minute."
 }

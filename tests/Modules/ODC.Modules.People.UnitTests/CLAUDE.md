@@ -17,6 +17,11 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   the accounts the administrator may see and only when it changes — no oracle over other organizations, trial imports
   included, which are rate limited; the answers to a right and a wrong guess compared whole —, the import counts what an
   account holds everywhere);
+- the last administrator of the platform kept by every path — the card, an import, blocking, a password reset, a role —,
+  with a silent organization and a change under way (`LastAdministratorTests`, audit finding TEN-03);
+- an address an account of another organization has (`ForeignAddressTests`, audit finding TEN-05): the neutral answer, the
+  entry in the platform's trail without the address, the day's limit after which a free and a taken one answer alike, an
+  import and its trial counted the same way;
 - user security (a blocked account told of a new address and of a password reset, the notice of a password reset to a
   blocked account calling to no activation, the owner told of an authenticator reset, resets and an end of the sessions
   audited by the save that makes them, an administrator's change of the address closing its activation requests, a card

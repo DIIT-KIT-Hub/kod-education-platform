@@ -15,10 +15,13 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 internal static class MasterLocks
 {
     /// <summary>
-    /// The name of the lock of the suspensions: the rule that the last active organization is never suspended is
-    /// decided by one suspension at a time (review R5-08), or two suspensions of the last two would both pass it.
+    /// The name of the lock of everything that could leave the platform without an administrator (audit findings TEN-03,
+    /// TEN-04; <see cref="Authorization.PlatformAdministrators"/>): changes of people's positions and permissions, of
+    /// accounts, of roles and the suspensions of organizations are decided one at a time, or two of them would both rely on
+    /// the administrator the other one takes away. It also decides that the last active organization is never suspended
+    /// (review R5-08). Taken after the lifecycle lock of an organization, never before one.
     /// </summary>
-    public const string Suspensions = "odc.organization-suspensions";
+    public const string PlatformAdministrators = "odc.platform-administrators";
 
     /// <summary>
     /// The name of the start's lock: one start at a time creates roles, migrates and seeds, and an operator's command

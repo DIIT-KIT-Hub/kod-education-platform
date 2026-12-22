@@ -9,6 +9,7 @@ using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Roles.Commands.UpdateRole;
@@ -21,7 +22,14 @@ namespace ODC.Modules.People.Roles.Commands.UpdateRole;
 /// <param name="cache">The cache of permissions per organization.</param>
 /// <param name="across">Reads every organization (the holders of the role).</param>
 /// <param name="identity">The identity store (ends the sessions of holders).</param>
-internal sealed class UpdateRoleHandler(MasterDbContext db, IAuditLogger audit, AccessCache cache, IAcrossOrganizations across, IIdentityService identity) : IRequestHandler<UpdateRoleCommand, Result>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
+internal sealed class UpdateRoleHandler(
+    MasterDbContext db,
+    IAuditLogger audit,
+    AccessCache cache,
+    IAcrossOrganizations across,
+    IIdentityService identity,
+    PlatformAdministrators administrators) : IRequestHandler<UpdateRoleCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateRoleCommand request, CancellationToken cancellationToken)
@@ -40,6 +48,20 @@ internal sealed class UpdateRoleHandler(MasterDbContext db, IAuditLogger audit, 
         }
 
         var before = role.Permissions.Select(static p => p.ClaimValue).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+        // A role that administers the platform and will no more: somebody else must still do (audit finding TEN-03).
+        var strips = !role.IsAdministrator && before.Contains(Permissions.Administration.AllOrganizations) && !data.Permissions.Contains(Permissions.Administration.AllOrganizations);
+        await using var hold = strips ? await administrators.HoldAsync(cancellationToken) : null;
+        if (strips && hold is null)
+        {
+            return PlatformAdministrators.Busy();
+        }
+
+        if (hold is not null && await hold.CheckAsync(new AdministratorsChange { StrippedRole = role.Id }, cancellationToken) is { IsSuccess: false } last)
+        {
+            return last;
+        }
+
         var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
             role.Update(data.Name, data.Description, data.IsLeadership);

@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Services;
-using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -18,27 +18,38 @@ namespace ODC.Modules.People.Users.Commands.UpdateUser;
 /// <summary>
 /// Validates the change against the scope and saves it.
 /// </summary>
-/// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="activationRequests">The activation requests (closed when the address changes).</param>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
+/// <param name="context">The organization of the request.</param>
 internal sealed class UpdateUserHandler(
-    MasterDbContext db,
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
     UserDirectory directory,
     IAuditLogger audit,
-    IActivationRequests activationRequests) : IRequestHandler<UpdateUserCommand, Result>
+    IActivationRequests activationRequests,
+    PlatformAdministrators administrators,
+    OrganizationContext context) : IRequestHandler<UpdateUserCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (id, command) = (request.Id, request.User);
+
+        // Before anything is read: the person may be a platform administrator, or become one meanwhile, and the positions
+        // read below are replaced as they are read here (audit finding TEN-03).
+        await using var hold = await administrators.HoldAsync(cancellationToken);
+        if (hold is null)
+        {
+            return PlatformAdministrators.Busy();
+        }
+
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
         var user = await directory.LoadForManagementAsync(id, scope, requireWholeAccount: false, cancellationToken);
         if (!user.IsSuccess)
@@ -50,12 +61,6 @@ internal sealed class UpdateUserHandler(
         if (email is null)
         {
             return Error.Validation(EmailAddress.Refusal(command.Email));
-        }
-
-        var normalizedEmail = email.ToUpperInvariant();
-        if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != id, cancellationToken))
-        {
-            return Error.Conflict(Texts.T("Користувач із такою електронною поштою вже існує."));
         }
 
         // Positions outside the managed organizations stay as they are; the command may only repeat them.
@@ -93,9 +98,28 @@ internal sealed class UpdateUserHandler(
             return taxNumberError;
         }
 
-        if (await directory.IsLastPlatformAdministratorDroppedAsync(id, [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)], cancellationToken))
+        // The address is looked up last, and only a new one (audit finding TEN-05).
+        if (!string.Equals(entity.Email, email, StringComparison.OrdinalIgnoreCase)
+            && await directory.CheckAddressIsFreeAsync(email, scope, "Зміна пошти користувача", cancellationToken) is { } addressError)
         {
-            return Error.Validation(Texts.T("Це останній адміністратор усіх організацій: спершу призначте іншого, а тоді змінюйте його посади."));
+            return addressError;
+        }
+
+        var adjustsPermissions = wholeAccount && currentUser.Has(Permissions.Roles.Manage);
+        var change = new AdministratorsChange
+        {
+            Organization = context.Require().Id,
+            People = new Dictionary<Guid, StaffAfterChange>
+            {
+                [id] = new(
+                    [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)],
+                    adjustsPermissions ? command.GrantedPermissions.Contains(Permissions.Administration.AllOrganizations) : null,
+                    adjustsPermissions ? command.DeniedPermissions.Contains(Permissions.Administration.AllOrganizations) : null),
+            },
+        };
+        if (await hold.CheckAsync(change, cancellationToken) is { IsSuccess: false } last)
+        {
+            return last;
         }
 
         var foreignPrimary = foreign.Exists(static p => p.IsPrimary);
@@ -107,7 +131,7 @@ internal sealed class UpdateUserHandler(
         var checkedProfile = ProfileOf(entity);
         var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
-            if (wholeAccount && currentUser.Has(Permissions.Roles.Manage))
+            if (adjustsPermissions)
             {
                 member.SetPermissionOverrides(command.GrantedPermissions, command.DeniedPermissions);
             }

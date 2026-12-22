@@ -1,4 +1,5 @@
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -21,12 +22,14 @@ namespace ODC.Modules.People.Users.Commands.SetUserStatus;
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
 internal sealed class SetUserStatusHandler(
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
     UserDirectory directory,
-    IAuditLogger audit) : IRequestHandler<SetUserStatusCommand, Result>
+    IAuditLogger audit,
+    PlatformAdministrators administrators) : IRequestHandler<SetUserStatusCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(SetUserStatusCommand request, CancellationToken cancellationToken)
@@ -38,11 +41,23 @@ internal sealed class SetUserStatusHandler(
             return Error.Validation(Texts.T("Ви не можете заблокувати власний обліковий запис."));
         }
 
+        // Blocking may take the last administrator of the platform away (audit finding TEN-03); unblocking never does.
+        await using var hold = isActive ? null : await administrators.HoldAsync(cancellationToken);
+        if (!isActive && hold is null)
+        {
+            return PlatformAdministrators.Busy();
+        }
+
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
         var user = await directory.LoadForManagementAsync(id, scope, requireWholeAccount: true, cancellationToken);
         if (!user.IsSuccess)
         {
             return user.Error;
+        }
+
+        if (hold is not null && await hold.CheckAsync(new AdministratorsChange { Barred = new HashSet<Guid> { id } }, cancellationToken) is { IsSuccess: false } last)
+        {
+            return last;
         }
 
         var account = user.Value;

@@ -104,13 +104,37 @@ public interface IAcrossOrganizations
     Task<List<Gathered<T>>> ReadEveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Runs a read in every active organization for a decision that needs all of them (whether a role or a unit type is
-    /// still used anywhere).
+    /// Runs work in every active organization that needs all of them (removing what points at something deleted).
+    /// </summary>
+    /// <typeparam name="T">The result of one organization.</typeparam>
+    /// <param name="work">The work, given the organization's database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The results with their organizations.</returns>
+    /// <exception cref="OrganizationUnavailableException">An active organization is not ready or failed.</exception>
+    Task<List<Gathered<T>>> ReadEveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs a read in every organization that has a structure, for a decision on what they all share (whether a role or a
+    /// unit type is still used anywhere): the active ones as <see cref="ReadEveryCompleteAsync{T}"/> does, and the suspended
+    /// ones too, whose people and units come back with the resumption (audit finding TEN-06) — a suspended one is read as
+    /// the owner of its database, since its application role may not sign in. The work only reads.
     /// </summary>
     /// <typeparam name="T">The result of one organization.</typeparam>
     /// <param name="work">The read, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
-    /// <exception cref="OrganizationUnavailableException">An active organization is not ready or failed.</exception>
-    Task<List<Gathered<T>>> ReadEveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+    /// <exception cref="OrganizationUnavailableException">An active organization is not ready or failed, or a suspended one
+    /// could not be read.</exception>
+    Task<List<Gathered<T>>> ReadEveryEvenSuspendedAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs a read in one organization when it is ready (active, with the latest schema), for a decision that goes through
+    /// the organizations one by one and stops as soon as it knows the answer.
+    /// </summary>
+    /// <typeparam name="T">The result.</typeparam>
+    /// <param name="organization">The organization.</param>
+    /// <param name="work">The read, given the organization's database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the organization answered, and its answer.</returns>
+    Task<(bool Done, T? Value)> TryReadAsync<T>(Organization organization, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 }

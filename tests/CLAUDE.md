@@ -82,8 +82,8 @@ since nobody signs without it).
   is checked at the moment it was signed, and no test depends on a provider's OCSP server.
 - A slice test: `database.Reset()` and `new TwoOrganizations(database.MasterOptions, database.OrganizationOptions)` in
   the constructor. EF Core InMemory is left only where no query is under test: the Data Protection key ring of
-  `FileStorageTests` and `PlatformKeyTests` and the organizations' databases of the work across organizations in `ResilienceTests` (one per
-  organization, one of them down) — it ignores transactions, unique indexes, `xmin`, `ExecuteDelete`, raw SQL and runs
+  `FileStorageTests` and `PlatformKeyTests` and the organizations' databases of the work across organizations in `ResilienceTests` and
+  `PlatformAdministratorsTests` (one per organization, one of them down) — it ignores transactions, unique indexes, `xmin`, `ExecuteDelete`, raw SQL and runs
   queries PostgreSQL cannot translate.
 - On the build server (`CI=true`) a missing server fails the test instead of skipping it (`Required.SkipWhen`); the real
   signature samples fail instead of skipping when `ODC_SIGNING_SAMPLES` names their kind

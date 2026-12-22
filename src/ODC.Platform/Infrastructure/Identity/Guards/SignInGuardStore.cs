@@ -41,6 +41,14 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     public static string EmailConfirmationKey(Guid userId) => Hash("odc-email-confirmation:" + userId.ToString("D"));
 
     /// <summary>
+    /// The key of the addresses refused to an administrator because an account they may not see holds them (audit finding
+    /// TEN-05): a day's budget per person.
+    /// </summary>
+    /// <param name="userId">The administrator.</param>
+    /// <returns>The key.</returns>
+    public static string ForeignAddressesKey(Guid userId) => Hash("odc-foreign-addresses:" + userId.ToString("D"));
+
+    /// <summary>
     /// Reserves an attempt: counts it unless the key is locked, and locks the key when the count reaches the threshold.
     /// While the failures stay at the threshold every further one locks again and starts the window anew, so after a lock
     /// a guesser gets one try per lock, never a fresh allowance.

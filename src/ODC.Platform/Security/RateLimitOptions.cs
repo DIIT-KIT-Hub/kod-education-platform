@@ -65,4 +65,12 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int EmailConfirmations { get; set; } = 5;
+
+    /// <summary>
+    /// Gets or sets how many addresses held by accounts of other organizations one administrator may be refused in a day,
+    /// typed on the card of a user or in an import (audit finding TEN-05): past it no address is answered for a day, so
+    /// nobody walks a list of addresses to learn who has an account.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int ForeignAddresses { get; set; } = 100;
 }
