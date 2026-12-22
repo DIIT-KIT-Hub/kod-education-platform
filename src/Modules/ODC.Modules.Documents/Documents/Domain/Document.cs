@@ -207,6 +207,12 @@ public sealed class Document : AuditableEntity
     public Guid? SigningTurnUserId { get; private set; }
 
     /// <summary>
+    /// Gets the moment the current signing turn was first taken: renewing it never makes it longer than
+    /// <see cref="SignatureChain.LongestTurn"/> from then.
+    /// </summary>
+    public DateTimeOffset? SigningTurnStartedAt { get; private set; }
+
+    /// <summary>
     /// Gets the moment the current signing turn ends.
     /// </summary>
     public DateTimeOffset? SigningTurnExpiresAt { get; private set; }
@@ -229,6 +235,12 @@ public sealed class Document : AuditableEntity
     public bool IsEditable => Status is DocumentStatus.Draft or DocumentStatus.Rejected;
 
     /// <summary>
+    /// What a signer hears whose signature is of a file the document no longer has.
+    /// </summary>
+    /// <returns>The message.</returns>
+    public static string FileChangedMessage() => Texts.T("Поки Ви підписували, автор змінив документ. Відкрийте його й підпишіть ще раз.");
+
+    /// <summary>
     /// Updates the descriptive data of a draft or a rejected document. These details are not part of the signed file,
     /// so existing signatures stay valid.
     /// </summary>
@@ -247,16 +259,21 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Replaces the file of a draft or a rejected document. Every signature was made on the previous file, so all of them
-    /// are removed from the document; the caller keeps them with <see cref="Annul"/>.
+    /// are removed from the document; the caller keeps them with <see cref="Annul"/>. Refused while another person holds
+    /// the signing turn: they are signing the file they were shown.
     /// </summary>
     /// <param name="file">The new file.</param>
+    /// <param name="userId">Who replaces it.</param>
+    /// <param name="moment">The current moment.</param>
     /// <returns>The removed signatures.</returns>
-    public IReadOnlyList<DocumentSignature> ReplaceFile(StoredFile file)
+    public IReadOnlyList<DocumentSignature> ReplaceFile(StoredFile file, Guid userId, DateTimeOffset moment)
     {
         ArgumentNullException.ThrowIfNull(file);
         EnsureEditable();
+        EnsureNobodyElseSigns(userId, moment);
 
         File = file;
+        ClearSigningTurn();
         var removed = _signatures.ToList();
         _signatures.Clear();
         return removed;
@@ -415,9 +432,12 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Returns a document from signing back to the draft state (only before anyone signed it).
+    /// Returns a document from signing back to the draft state (only before anyone signed it, and not while a signer
+    /// holds the signing turn).
     /// </summary>
-    public void Withdraw()
+    /// <param name="userId">Who withdraws it.</param>
+    /// <param name="moment">The current moment.</param>
+    public void Withdraw(Guid userId, DateTimeOffset moment)
     {
         EnsureStatus(DocumentStatus.InSigning, Texts.T("Відкликати можна лише документ на підписанні."));
         if (_signatures.Count > 0)
@@ -425,6 +445,8 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Документ уже має підписи, його не можна відкликати."));
         }
 
+        EnsureNobodyElseSigns(userId, moment);
+        ClearSigningTurn();
         Status = DocumentStatus.Draft;
         SubmittedAt = null;
         Raise(new DocumentSigningProgressed(Id, AuthorId));
@@ -463,7 +485,9 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Takes (or renews) the turn to add the next signature. Signatures are added one after another, each to the file the
-    /// previous signer produced; in a parallel route the turn keeps two signers from building on the same version.
+    /// previous signer produced; in a parallel route the turn keeps two signers from building on the same version. While it
+    /// lasts the author neither withdraws the document nor replaces its file, so renewing it has a limit
+    /// (<see cref="SignatureChain.LongestTurn"/>): nobody keeps the author from their document by an open window.
     /// </summary>
     /// <param name="userId">The signer.</param>
     /// <param name="moment">The current moment.</param>
@@ -480,8 +504,13 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Зараз документ підписує інший підписант. Зачекайте, поки він завершить."));
         }
 
+        var renewed = SigningTurnUserId == userId && SigningTurnExpiresAt > moment;
+        var started = renewed ? SigningTurnStartedAt ?? moment : moment;
+        var expires = moment + SignatureChain.TurnDuration;
+        var latest = started + SignatureChain.LongestTurn;
         SigningTurnUserId = userId;
-        SigningTurnExpiresAt = moment + SignatureChain.TurnDuration;
+        SigningTurnStartedAt = started;
+        SigningTurnExpiresAt = expires < latest ? expires : latest;
         UpdatedAt = moment;
         return SigningTurnExpiresAt.Value;
     }
@@ -494,13 +523,13 @@ public sealed class Document : AuditableEntity
     {
         if (SigningTurnUserId == userId)
         {
-            SigningTurnUserId = null;
-            SigningTurnExpiresAt = null;
+            ClearSigningTurn();
         }
     }
 
     /// <summary>
-    /// Tells whether a signature of this format, packaging and level is the one the author chose for the route.
+    /// Tells whether a signature of this format, packaging and level is the one the author chose for the route (what the
+    /// browser says it made; the level itself is then read from the signature).
     /// </summary>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">The signature packaging.</param>
@@ -510,12 +539,19 @@ public sealed class Document : AuditableEntity
         => format == SignatureFormat && packaging == SignaturePackaging && level == SignatureLevel;
 
     /// <summary>
+    /// Tells whether the document still has the file with this digest.
+    /// </summary>
+    /// <param name="sha256">The SHA-256 (hexadecimal).</param>
+    /// <returns><see langword="true"/> when it is the document's file now.</returns>
+    public bool IsFile(string sha256) => string.Equals(File.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Attaches a signature created by the current signer and advances the route.
     /// </summary>
     /// <param name="userId">The signer's user identifier.</param>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">The signature packaging.</param>
-    /// <param name="level">The signature level.</param>
+    /// <param name="level">The level the server found in the signature: the route's or a higher one.</param>
     /// <param name="keyMedia">The type of the key storage.</param>
     /// <param name="file">The stored signature file.</param>
     /// <param name="certificate">The signer's certificate data.</param>
@@ -524,6 +560,8 @@ public sealed class Document : AuditableEntity
     /// <param name="baseSignatureId">The signature whose file the new one was added to: the newest signature in a
     /// cumulative format, <see langword="null"/> for the first signature and for XAdES.</param>
     /// <param name="check">Who verified the signature when it was received.</param>
+    /// <param name="signedFileSha256">The SHA-256 of the document file the signature was verified against: a signature of
+    /// a file the document no longer has is never attached.</param>
     /// <returns>The created signature.</returns>
     public DocumentSignature AddSignature(
         Guid userId,
@@ -536,7 +574,8 @@ public sealed class Document : AuditableEntity
         DateTimeOffset signedAt,
         DateTimeOffset moment,
         Guid? baseSignatureId,
-        SignatureCheck check)
+        SignatureCheck check,
+        string signedFileSha256)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(certificate);
@@ -556,9 +595,16 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Зараз документ підписує інший підписант. Зачекайте, поки він завершить."));
         }
 
-        if (!IsSignedWith(format, packaging, level))
+        // The level is the one the server found in the signature: the same as the route's or a higher one of its kind.
+        if (format != SignatureFormat || packaging != SignaturePackaging || !SignatureChain.IsAtLeast(level, SignatureLevel))
         {
             throw new DomainException(Texts.T("Підпишіть документ у форматі, з розміщенням і рівнем підпису, які задав автор маршруту."));
+        }
+
+        // The file may have changed while the signature was being verified: it would then stand under bytes nobody signed.
+        if (!IsFile(signedFileSha256))
+        {
+            throw new DomainException(FileChangedMessage());
         }
 
         // Each signer adds a signature to the newest version; a signature made on an older one would drop a signature.
@@ -568,7 +614,7 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
         }
 
-        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId);
+        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256);
         _signatures.Add(signature);
         EndSigning(userId);
 
@@ -600,6 +646,7 @@ public sealed class Document : AuditableEntity
         }
 
         _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending).MarkRejected(reason, moment);
+        EndSigning(userId);
         UpdatedAt = moment;
         Status = DocumentStatus.Rejected;
         CompletedAt = moment;
@@ -668,6 +715,29 @@ public sealed class Document : AuditableEntity
         if (!CanBeDeleted)
         {
             throw new DomainException(Texts.T("Документ із підписами не можна видалити — його можна лише архівувати."));
+        }
+    }
+
+    /// <summary>
+    /// Ends the signing turn, whoever held it.
+    /// </summary>
+    private void ClearSigningTurn()
+    {
+        SigningTurnUserId = null;
+        SigningTurnStartedAt = null;
+        SigningTurnExpiresAt = null;
+    }
+
+    /// <summary>
+    /// Throws while another person holds the signing turn.
+    /// </summary>
+    /// <param name="userId">Who changes the document.</param>
+    /// <param name="moment">The current moment.</param>
+    private void EnsureNobodyElseSigns(Guid userId, DateTimeOffset moment)
+    {
+        if (IsSigningTurnHeldByOther(userId, moment))
+        {
+            throw new DomainException(Texts.T("Зараз документ підписує підписант. Зачекайте, поки він завершить."));
         }
     }
 

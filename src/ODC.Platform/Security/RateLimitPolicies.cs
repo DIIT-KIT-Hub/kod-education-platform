@@ -36,6 +36,12 @@ public static class RateLimitPolicies
     public const string SignedFiles = "signed-files";
 
     /// <summary>
+    /// The signatures of documents: one person has one signature under way (more answer 429 before their upload is
+    /// read).
+    /// </summary>
+    public const string DocumentSignatures = "document-signatures";
+
+    /// <summary>
     /// The confirmations of a taxpayer number: one person confirms at most
     /// <see cref="RateLimitOptions.TaxNumberConfirmations"/> times an hour, since every attempt verifies a signature on the
     /// server.

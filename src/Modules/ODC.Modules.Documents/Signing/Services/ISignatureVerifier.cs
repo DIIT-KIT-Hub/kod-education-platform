@@ -15,6 +15,7 @@ public interface ISignatureVerifier
     /// Verifies a new signature.
     /// </summary>
     /// <param name="evidence">The document, the signature file and what it must satisfy.</param>
-    /// <returns>The signer's certificate, the signing time and who checked it; or the refusal.</returns>
-    Result<VerifiedSignature> Verify(SignatureEvidence evidence);
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The signer's certificate, the signing time, who checked it and the signature's level; or the refusal.</returns>
+    Task<Result<VerifiedSignature>> VerifyAsync(SignatureEvidence evidence, CancellationToken cancellationToken);
 }

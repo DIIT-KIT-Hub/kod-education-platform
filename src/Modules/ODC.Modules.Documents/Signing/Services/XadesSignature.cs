@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// (<see cref="Cover"/>) and, for SHA-2 with an RSA or ECDSA key, verifies it here in full (<see cref="VerifyHere"/>):
 /// every reference's digest, the signed properties among them, the signing certificate's digest and the value over the
 /// canonical <c>SignedInfo</c>. A signature of the national algorithms is verified by the provider's library
-/// (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXml"/>), but only once <see cref="Cover"/> passed
+/// (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXmlAsync"/>), but only once <see cref="Cover"/> passed
 /// for it too (review R3-W05): the library gets no signature the server would not have processed itself within the
 /// budget.
 /// A reference is resolved only inside the file, by an identifier no other element has (signature wrapping), and never
@@ -329,6 +329,51 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
+    /// Finds every certificate an element carries, wherever the signatures in it keep one: the key information, the
+    /// certificate values, and inside the time-stamps, OCSP answers and whatever else the XAdES properties encapsulate
+    /// (audit SIG-04; <see cref="CarriedCertificates"/>).
+    /// </summary>
+    /// <param name="scope">The element.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The encodings of the certificates, or <see langword="null"/> when one of these values cannot be read.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public static IReadOnlyList<byte[]>? CertificatesWithin(XmlElement scope, XadesBudget budget)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(budget);
+        var found = new List<byte[]>();
+        foreach (var element in scope.GetElementsByTagName("*").OfType<XmlElement>())
+        {
+            budget.Step();
+            var isCertificate = element is { LocalName: "X509Certificate", NamespaceURI: Ds };
+            if (!isCertificate && !(element.LocalName.StartsWith("Encapsulated", StringComparison.Ordinal) && element.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            if (Base64(element.InnerText, budget) is not { } raw)
+            {
+                return null;
+            }
+
+            if (isCertificate || element.LocalName == "EncapsulatedX509Certificate")
+            {
+                found.Add(raw);
+            }
+            else if (CarriedCertificates.OfValue(raw) is { } inner)
+            {
+                found.AddRange(inner);
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// Ties the signature's references to the signed files: every reference but those to its own signed properties and
     /// key information stands for one file — an outside URI for a file beside it (the only file, else the file of
     /// that name), a reference to an object of the signature for the file the object holds (its text, base64) — and
@@ -523,11 +568,11 @@ internal sealed class XadesSignature
             if (method.Ecdsa)
             {
                 using var ecdsa = signer.GetECDsaPublicKey();
-                return ecdsa is not null && ecdsa.VerifyData(signed, _value, method.Hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+                return ecdsa is not null && SignatureAlgorithms.IsStrong(ecdsa) && ecdsa.VerifyData(signed, _value, method.Hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
             }
 
             using var rsa = signer.GetRSAPublicKey();
-            return rsa is not null && rsa.VerifyData(signed, _value, method.Hash, RSASignaturePadding.Pkcs1);
+            return rsa is not null && SignatureAlgorithms.IsStrong(rsa) && rsa.VerifyData(signed, _value, method.Hash, RSASignaturePadding.Pkcs1);
         }
         catch (CryptographicException)
         {
@@ -555,7 +600,8 @@ internal sealed class XadesSignature
         {
             if (Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
                 && decoded.VerifySignatureForData(covered, out var authority)
-                && authority is not null)
+                && authority is not null
+                && TimeStampTokens.IsStrong(decoded, authority))
             {
                 return (decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates);
             }
@@ -577,6 +623,28 @@ internal sealed class XadesSignature
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     public (byte[] Token, byte[] Covered)? NationalStampHere() =>
         StampParts() is { } parts && TimeStampTokens.IsNational(parts.Token) == true ? parts : null;
+
+    /// <summary>
+    /// Reads the validation data of the signature: its certificate and revocation values and its archive time-stamps, which
+    /// stand among its unsigned properties.
+    /// </summary>
+    /// <returns>The data.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public ValidationData Validation()
+    {
+        if (Descendants(Element, "UnsignedSignatureProperties").FirstOrDefault() is not { } unsigned)
+        {
+            return new ValidationData();
+        }
+
+        List<XmlElement> properties = [.. unsigned.ChildNodes.OfType<XmlElement>().Where(static e => e.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal))];
+        return new ValidationData
+        {
+            HasCertificates = properties.Exists(static p => p.LocalName == "CertificateValues" && Descendants(p, "EncapsulatedX509Certificate").Any()),
+            Revocation = Decoded(properties, "RevocationValues", "EncapsulatedOCSPValue", "EncapsulatedCRLValue"),
+            ArchiveStamps = Decoded(properties, "ArchiveTimeStamp", "EncapsulatedTimeStamp"),
+        };
+    }
 
     /// <summary>
     /// The first child element of a name.
@@ -812,6 +880,20 @@ internal sealed class XadesSignature
             return null;
         }
     }
+
+    /// <summary>
+    /// Decodes the values some of the unsigned properties hold.
+    /// </summary>
+    /// <param name="properties">The unsigned properties.</param>
+    /// <param name="property">The property that holds them.</param>
+    /// <param name="values">The names of the values.</param>
+    /// <returns>The bytes of each value that is base64.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private List<byte[]> Decoded(List<XmlElement> properties, string property, params string[] values)
+        => [.. properties.Where(p => p.LocalName == property)
+            .SelectMany(p => values.SelectMany(v => Descendants(p, v)))
+            .Select(e => Base64(e.InnerText, Budget))
+            .OfType<byte[]>()];
 
     /// <summary>
     /// The token of the signature time-stamp and the bytes it stamps: the canonical <c>ds:SignatureValue</c> element.

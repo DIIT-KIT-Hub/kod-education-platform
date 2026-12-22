@@ -68,6 +68,11 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
+        // The signatures of documents: one at a time per person (refused before the upload is read), the server's lane.
+        services.AddOptions<RateLimiterOptions>().Configure(static options =>
+            options.AddPolicy(RateLimitPolicies.DocumentSignatures, static context => PersonRateLimits.AtOnce(context, RateLimitPolicies.DocumentSignatures, 1)));
+        services.AddSingleton<DocumentSignatureChecks>();
+
         // The files the signing tool keeps: saves under way per person, the server's lane, the quotas, their life.
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>
         {
@@ -105,6 +110,19 @@ public sealed class DocumentsModule : IModule
 
         services.AddSingleton<TrustListStore>();
         services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
+
+        // The questions to the CAs (OCSP, revocation lists): to public addresses only, no redirects.
+        services.AddSingleton<CertificateStatus>();
+        services.AddHttpClient(CertificateStatus.HttpClientName, static client => client.Timeout = CertificateStatus.RequestTimeout)
+            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.None,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                UseCookies = false,
+                UseProxy = false,
+                ConnectCallback = PublicAddresses.ConnectAsync,
+            });
         services.AddSingleton<IitSignatureVerifier>();
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
         services.AddSingleton<TrustDecisions>();

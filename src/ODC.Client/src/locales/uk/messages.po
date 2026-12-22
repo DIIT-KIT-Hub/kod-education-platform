@@ -3694,6 +3694,11 @@ msgctxt "audit-field"
 msgid "Контрольна сума заяви"
 msgstr "Контрольна сума заяви"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Контрольна сума підписаного документа"
+msgstr "Контрольна сума підписаного документа"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
 msgstr "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
@@ -9523,6 +9528,11 @@ msgstr "Черга листів"
 msgctxt "audit-field"
 msgid "Черга підписання діє до"
 msgstr "Черга підписання діє до"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Черга підписання діє з"
+msgstr "Черга підписання діє з"
 
 #: src/shared/i18n/display.ts
 msgid "Черга подій"

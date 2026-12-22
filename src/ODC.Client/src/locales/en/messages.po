@@ -3694,6 +3694,11 @@ msgctxt "audit-field"
 msgid "Контрольна сума заяви"
 msgstr "Statement checksum"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Контрольна сума підписаного документа"
+msgstr "Signed document checksum"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора."
 msgstr "The file's checksum does not match the registered one, so it cannot be signed. Tell your administrator."
@@ -9523,6 +9528,11 @@ msgstr "Email queue"
 msgctxt "audit-field"
 msgid "Черга підписання діє до"
 msgstr "Signing turn valid until"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Черга підписання діє з"
+msgstr "Signing turn started at"
 
 #: src/shared/i18n/display.ts
 msgid "Черга подій"

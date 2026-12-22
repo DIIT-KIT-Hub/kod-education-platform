@@ -23,12 +23,14 @@ namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 /// <param name="taxNumbers">The taxpayer numbers of the accounts.</param>
 /// <param name="challenges">Reads the challenges.</param>
 /// <param name="verifier">Verifies the signature.</param>
+/// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ConfirmTaxNumberHandler(
     ICurrentUser currentUser,
     SignerTaxNumbers taxNumbers,
     TaxNumberChallenges challenges,
     ISignatureVerifier verifier,
+    DocumentSignatureChecks checks,
     TimeProvider timeProvider) : IRequestHandler<ConfirmTaxNumberCommand, Result>
 {
     /// <summary>
@@ -77,6 +79,12 @@ internal sealed class ConfirmTaxNumberHandler(
             return SignerTaxNumbers.EmailUnconfirmed();
         }
 
+        using var turn = await checks.EnterAsync(cancellationToken);
+        if (turn is null)
+        {
+            return new Error(SigningLane.BusyCode, Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте підписати трохи пізніше."), ErrorType.Unavailable);
+        }
+
         if (Decode(request.Signature) is not { } signature)
         {
             return Error.Validation(Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."), "signature_unreadable");
@@ -84,18 +92,20 @@ internal sealed class ConfirmTaxNumberHandler(
 
         var now = timeProvider.GetUtcNow();
         var statement = TaxNumberChallenges.DataOf(challenge);
-        var verified = verifier.Verify(new SignatureEvidence(
-            SignatureFormat.CAdES,
-            statement,
-            signature,
-            null,
-            challenge.IssuedAt,
-            now,
-            now,
-            taxNumber,
-            NationalSignaturePriority.High,
-            Enveloped: true,
-            AtReceipt: true));
+        var verified = await verifier.VerifyAsync(
+            new SignatureEvidence(
+                SignatureFormat.CAdES,
+                statement,
+                signature,
+                null,
+                challenge.IssuedAt,
+                now,
+                now,
+                taxNumber,
+                NationalSignaturePriority.High,
+                Enveloped: true,
+                AtReceipt: true),
+            cancellationToken);
         if (!verified.IsSuccess)
         {
             return verified.Error;

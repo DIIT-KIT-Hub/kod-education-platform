@@ -137,5 +137,15 @@
   "Це повідомлення не можна переслати.": "This message cannot be forwarded.",
   "РНОКПП має складатися з 10 цифр.": "The taxpayer ID must consist of 10 digits.",
   "Неправильний РНОКПП: контрольна цифра не збігається.": "Invalid taxpayer ID: the check digit does not match.",
-  "Оберіть рівень підпису, який відповідає обраному формату.": "Choose a signature level that matches the chosen format."
+  "Оберіть рівень підпису, який відповідає обраному формату.": "Choose a signature level that matches the chosen format.",
+  "Документ зараз підписує {0}. Спробуйте за кілька хвилин, коли підписання завершиться.": "{0} is signing the document now. Try again in a few minutes, once they have finished.",
+  "Зараз документ підписує підписант. Зачекайте, поки він завершить.": "A signer is signing the document now. Wait until they have finished.",
+  "Поки Ви підписували, автор змінив документ. Відкрийте його й підпишіть ще раз.": "The author changed the document while you were signing. Open it and sign again.",
+  "Поки Ви підписували, Ваш РНОКПП у кабінеті змінили. Підпишіть ще раз.": "Your taxpayer ID in the cabinet was changed while you were signing. Sign again.",
+  "Сервер зараз перевіряє багато підписів. Спробуйте підписати трохи пізніше.": "The server is checking many signatures now. Try signing a little later.",
+  "Підпис має рівень {0}, а документ підписують на рівні {1}. Підпишіть ще раз: сервер позначок часу або статусу сертифіката надавача міг не відповісти.": "The signature has the level {0}, while the document is signed at the level {1}. Sign again: the provider's time-stamp or certificate status server may not have answered.",
+  "Підпис зроблено не за стандартом CAdES: його підписані атрибути відсутні, повторюються або називають інший сертифікат.": "The signature does not follow the CAdES standard: its signed attributes are missing, repeated or name another certificate.",
+  "Сертифікат видано для електронної печатки або вебсайту, а не для підпису. Підпишіть своїм особистим ключем.": "The certificate was issued for an electronic seal or a website, not for a signature. Sign with your personal key.",
+  "Контейнер ASiC містить зайві файли, неправильні назви або опис файлів, яких у ньому немає. Підпишіть документ ще раз.": "The ASiC container holds extra files, wrong names or a manifest of files it does not have. Sign the document again.",
+  "Алгоритм або довжина ключа не підходять для підпису: потрібен ключ ДСТУ 4145, ECDSA (P-256, P-384, P-521) або RSA від 2048 бітів.": "The algorithm or the key length is not suitable for signing: use a DSTU 4145, ECDSA (P-256, P-384, P-521) or RSA key of at least 2048 bits."
 }

@@ -17,7 +17,12 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 
 /// <summary>
-/// Verifies the signature on the server, stores it and tells the next signers or the author.
+/// Verifies the signature on the server, stores it and tells the next signers or the author. What needs nothing but the
+/// document comes first — who signs, their turn, the format, the taxpayer number —; then the signature waits for a turn
+/// of the server's lane (<see cref="DocumentSignatureChecks"/>), and only then is anything read. The signature stands for
+/// the file it was verified against: the digest of that file goes with it into <see cref="Document.AddSignature"/>, which
+/// refuses it once the document has another one, and everything that may have changed meanwhile is decided again on the
+/// document as it is.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
@@ -25,6 +30,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
@@ -34,9 +40,15 @@ internal sealed class AddSignatureHandler(
     ISignatureVerifier verifier,
     DocumentService desk,
     IAuditLogger audit,
+    DocumentSignatureChecks checks,
     SignerTaxNumbers taxNumbers,
     TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
 {
+    /// <summary>
+    /// The error code of a signature of a file the document no longer has.
+    /// </summary>
+    public const string DocumentChangedCode = "document_changed";
+
     /// <summary>
     /// Allowed clock skew between the signer's browser and the server.
     /// </summary>
@@ -62,7 +74,7 @@ internal sealed class AddSignatureHandler(
             return Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."));
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
+        var document = await LoadAsync(command.DocumentId, cancellationToken);
 
         // Someone who cannot see the document learns nothing of it, not even that it exists: a signer who left the
         // organization and came back as a guest no longer sees the route they were on as a member (review R7-N02).
@@ -82,6 +94,12 @@ internal sealed class AddSignatureHandler(
             return Error.Validation(Texts.T("Підпишіть документ у форматі, з розміщенням і рівнем підпису, які задав автор маршруту."));
         }
 
+        // Another signer holds the turn: their signature comes first, and this one would be made on an older version.
+        if (await desk.CheckTurnAsync(document, me, timeProvider.GetUtcNow(), cancellationToken) is { } taken)
+        {
+            return taken;
+        }
+
         if (!await db.Members.AnyAsync(m => m.Id == me, cancellationToken))
         {
             return DocumentService.CannotSign();
@@ -95,6 +113,16 @@ internal sealed class AddSignatureHandler(
             return taxNumber.Error;
         }
 
+        // A bounded number of signatures is held in memory and verified at once: the others wait here, with nothing read.
+        using var turn = await checks.EnterAsync(cancellationToken);
+        if (turn is null)
+        {
+            return new Error(SigningLane.BusyCode, Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте підписати трохи пізніше."), ErrorType.Unavailable);
+        }
+
+        // The file the signature is verified against: the document may get another one while the check runs.
+        var signedFile = document.File;
+
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
         // enforced by Document.AddSignature, again after any reload).
         ReadOnlyMemory<byte>? previous = null;
@@ -105,7 +133,7 @@ internal sealed class AddSignatureHandler(
                 return Error.Conflict(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
             }
 
-            previous = await ReadAsync(basis.File.StorageKey, cancellationToken);
+            previous = await ReadAsync(basis.File, cancellationToken);
         }
 
         var signed = new byte[command.Signature.Length];
@@ -120,21 +148,24 @@ internal sealed class AddSignatureHandler(
             earliest = submitted;
         }
 
-        var verified = verifier.Verify(new SignatureEvidence(
-            command.Format,
-            await ReadAsync(document.File.StorageKey, cancellationToken),
-            signed,
-            previous,
-            earliest - AllowedClockSkew,
-            now + AllowedClockSkew,
-            now,
-            taxNumber.Value));
+        var verified = await verifier.VerifyAsync(
+            new SignatureEvidence(
+                command.Format,
+                await ReadAsync(signedFile, cancellationToken),
+                signed,
+                previous,
+                earliest - AllowedClockSkew,
+                now + AllowedClockSkew,
+                now,
+                taxNumber.Value,
+                Level: document.SignatureLevel),
+            cancellationToken);
         if (!verified.IsSuccess)
         {
             return verified.Error;
         }
 
-        var (certificate, signedAt, check) = verified.Value;
+        var (certificate, signedAt, check, level) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
         var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
         var contentType = DocumentService.GetSignatureContentType(command.Format);
@@ -145,9 +176,9 @@ internal sealed class AddSignatureHandler(
             {
                 try
                 {
-                    var file = new StoredFile(SignedFileName.For(document.File.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                    var signature = document.AddSignature(me, command.Format, command.Packaging, command.Level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check);
-                    audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
+                    var file = new StoredFile(SignedFileName.For(signedFile.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
+                    var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256);
+                    audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
                     await db.SaveChangesAsync(cancellationToken);
                     return signature.Id;
                 }
@@ -157,10 +188,15 @@ internal sealed class AddSignatureHandler(
                     // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
                     // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
                     db.DiscardChanges();
-                    document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
+                    document = await LoadAsync(command.DocumentId, cancellationToken);
                     if (document is null)
                     {
                         return DocumentService.NotFound();
+                    }
+
+                    if (await CheckAgainAsync(document, me, taxNumber.Value, signedFile, cancellationToken) is { } refusal)
+                    {
+                        return refusal;
                     }
                 }
             }
@@ -175,16 +211,64 @@ internal sealed class AddSignatureHandler(
     }
 
     /// <summary>
-    /// Reads a stored file whole (a document or a signature file: both have a size limit).
+    /// Loads the document with its route and signatures.
     /// </summary>
-    /// <param name="storageKey">The storage key.</param>
+    /// <param name="id">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The document, or <see langword="null"/>.</returns>
+    private Task<Document?> LoadAsync(Guid id, CancellationToken cancellationToken)
+        => db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == id, cancellationToken);
+
+    /// <summary>
+    /// Decides again, on the document read anew, what was decided before the check: the document changed while the
+    /// signature was being verified, and with it may have gone the signer's sight of it, their account's confirmed
+    /// number or the very file they signed (the route, the turn and the version are <see cref="Document.AddSignature"/>'s
+    /// own rules).
+    /// </summary>
+    /// <param name="document">The document as it is now.</param>
+    /// <param name="me">The signer.</param>
+    /// <param name="taxNumber">The number the signature was verified under.</param>
+    /// <param name="signedFile">The file it was verified against.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> CheckAgainAsync(Document document, Guid me, string taxNumber, StoredFile signedFile, CancellationToken cancellationToken)
+    {
+        if (!await desk.IsVisibleAsync(document.Id, cancellationToken))
+        {
+            return DocumentService.NotFound();
+        }
+
+        if (!await db.Members.AnyAsync(m => m.Id == me, cancellationToken))
+        {
+            return DocumentService.CannotSign();
+        }
+
+        var number = await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
+        if (!number.IsSuccess)
+        {
+            return number.Error;
+        }
+
+        if (!string.Equals(number.Value, taxNumber, StringComparison.Ordinal))
+        {
+            return Error.Conflict(Texts.T("Поки Ви підписували, Ваш РНОКПП у кабінеті змінили. Підпишіть ще раз."));
+        }
+
+        return document.IsFile(signedFile.Sha256) ? null : Error.Conflict(Document.FileChangedMessage(), DocumentChangedCode);
+    }
+
+    /// <summary>
+    /// Reads a stored file whole (a document or a signature file: both have a size limit) into a buffer of exactly its
+    /// size.
+    /// </summary>
+    /// <param name="file">The stored file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The bytes.</returns>
-    private async Task<byte[]> ReadAsync(string storageKey, CancellationToken cancellationToken)
+    private async Task<byte[]> ReadAsync(StoredFile file, CancellationToken cancellationToken)
     {
-        await using var stream = await fileStorage.OpenReadAsync(storageKey, cancellationToken);
-        using var copy = new MemoryStream();
-        await stream.CopyToAsync(copy, cancellationToken);
-        return copy.ToArray();
+        await using var stream = await fileStorage.OpenReadAsync(file.StorageKey, cancellationToken);
+        var bytes = new byte[file.Size];
+        await stream.ReadExactlyAsync(bytes, cancellationToken);
+        return bytes;
     }
 }

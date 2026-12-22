@@ -12,7 +12,15 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal static class PublicAddresses
 {
     /// <summary>
-    /// Networks that are never public.
+    /// The global unicast addresses of IPv6: the only ones the Internet routes. Whatever lies outside is never public,
+    /// known or not (loopback, unique local, link-local and site-local addresses, multicast, IPv4 in the forms
+    /// <c>::a.b.c.d</c> and <c>64:ff9b::a.b.c.d</c>, segment routing), so a network reserved later is refused already.
+    /// </summary>
+    private static readonly IPNetwork GlobalUnicast = IPNetwork.Parse("2000::/3");
+
+    /// <summary>
+    /// Networks that are never public: of IPv4, and of the global unicast space of IPv6 those of protocols (Teredo and
+    /// 6to4 carry any IPv4 address inside, a private one too) and of documentation.
     /// </summary>
     private static readonly IPNetwork[] Internal =
     [
@@ -24,19 +32,16 @@ internal static class PublicAddresses
         IPNetwork.Parse("172.16.0.0/12"),
         IPNetwork.Parse("192.0.0.0/24"),
         IPNetwork.Parse("192.0.2.0/24"),
+        IPNetwork.Parse("192.88.99.0/24"),
         IPNetwork.Parse("192.168.0.0/16"),
         IPNetwork.Parse("198.18.0.0/15"),
         IPNetwork.Parse("198.51.100.0/24"),
         IPNetwork.Parse("203.0.113.0/24"),
         IPNetwork.Parse("224.0.0.0/3"),
-        IPNetwork.Parse("::/128"),
-        IPNetwork.Parse("::1/128"),
-        IPNetwork.Parse("64:ff9b::/96"),
-        IPNetwork.Parse("100::/64"),
+        IPNetwork.Parse("2001::/23"),
         IPNetwork.Parse("2001:db8::/32"),
-        IPNetwork.Parse("fc00::/7"),
-        IPNetwork.Parse("fe80::/10"),
-        IPNetwork.Parse("ff00::/8"),
+        IPNetwork.Parse("2002::/16"),
+        IPNetwork.Parse("3fff::/20"),
     ];
 
     /// <summary>
@@ -48,7 +53,8 @@ internal static class PublicAddresses
     {
         ArgumentNullException.ThrowIfNull(address);
         var plain = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return !Array.Exists(Internal, n => n.Contains(plain));
+        return (plain.AddressFamily == AddressFamily.InterNetwork || GlobalUnicast.Contains(plain))
+            && !Array.Exists(Internal, n => n.Contains(plain));
     }
 
     /// <summary>

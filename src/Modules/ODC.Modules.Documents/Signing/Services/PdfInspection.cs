@@ -27,16 +27,14 @@ internal sealed class PdfInspection(PdfLimits limits, SemaphoreSlim gate) : IDis
     /// <param name="pdf">The whole signed file.</param>
     /// <param name="basisLength">The length of the signed version (the document or the previous signed version).</param>
     /// <param name="signature">The byte range of the new signature.</param>
-    /// <returns>
-    /// The verdict, the part it is about and the byte ranges of the document time-stamps after the signature (their
-    /// tokens are for the caller to verify).
-    /// </returns>
-    public (PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) Check(byte[] pdf, int basisLength, PdfByteRange signature)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcome.</returns>
+    public async Task<PdfInspected> CheckAsync(byte[] pdf, int basisLength, PdfByteRange signature, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        if (!gate.Wait(limits.QueueWait))
+        if (!await gate.WaitAsync(limits.QueueWait, cancellationToken))
         {
-            return (PdfCheck.Busy, PdfPart.Signature, []);
+            return new PdfInspected(PdfCheck.Busy, PdfPart.Signature, [], []);
         }
 
         try
@@ -44,10 +42,20 @@ internal sealed class PdfInspection(PdfLimits limits, SemaphoreSlim gate) : IDis
             var budget = new PdfBudget(limits);
             if (PdfIncrement.CheckUpdate(pdf, basisLength, Math.Min(signature.End, pdf.Length), signature, budget) is var update and not PdfCheck.Accepted)
             {
-                return (update, PdfPart.Signature, []);
+                return new PdfInspected(update, PdfPart.Signature, [], []);
             }
 
-            return signature.End < pdf.Length ? PdfIncrement.CheckLongTerm(pdf, signature.End, budget) : (PdfCheck.Accepted, PdfPart.Signature, []);
+            if (signature.End >= pdf.Length)
+            {
+                return new PdfInspected(PdfCheck.Accepted, PdfPart.Signature, [], []);
+            }
+
+            var (verdict, part, stamps) = PdfIncrement.CheckLongTerm(pdf, signature.End, budget);
+            return new PdfInspected(verdict, part, stamps, verdict == PdfCheck.Accepted ? RevocationIn(pdf, budget) : []);
+        }
+        catch (PdfStructureException exception)
+        {
+            return new PdfInspected(exception.TooComplex ? PdfCheck.TooComplex : PdfCheck.Malformed, PdfPart.ValidationData, [], []);
         }
         finally
         {
@@ -57,4 +65,35 @@ internal sealed class PdfInspection(PdfLimits limits, SemaphoreSlim gate) : IDis
 
     /// <inheritdoc />
     public void Dispose() => gate.Dispose();
+
+    /// <summary>
+    /// The revocation data of the document security store as the newest revision of the file has it (<c>/DSS</c>: <c>/OCSPs</c>
+    /// and <c>/CRLs</c>).
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The OCSP answers and revocation lists; none without a store.</returns>
+    /// <exception cref="PdfStructureException">The store cannot be read within the limits.</exception>
+    private static List<byte[]> RevocationIn(byte[] pdf, PdfBudget budget)
+    {
+        var file = PdfFile.Read(pdf, pdf.Length, budget);
+        var found = new List<byte[]>();
+        if (file.Resolve(file.Resolve(file.Trailer["Root"])?["DSS"]) is not { IsDictionary: true } store)
+        {
+            return found;
+        }
+
+        foreach (var key in (string[])["OCSPs", "CRLs"])
+        {
+            foreach (var item in file.Resolve(store[key])?.Items ?? [])
+            {
+                if (item.IsReference && file.Get(item.ObjectNumber) is { IsStream: true } stream && stream.Generation == item.Generation)
+                {
+                    found.Add(file.Decode(stream));
+                }
+            }
+        }
+
+        return found;
+    }
 }

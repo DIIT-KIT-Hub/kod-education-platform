@@ -109,7 +109,7 @@ internal sealed class SaveSignedFileHandler(
             using var turn = await checks.EnterAsync(cancellationToken);
             if (turn is null)
             {
-                return new Error("signing_busy", Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте зберегти файл трохи пізніше."), ErrorType.Unavailable);
+                return new Error(SigningLane.BusyCode, Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте зберегти файл трохи пізніше."), ErrorType.Unavailable);
             }
 
             // Each upload is read once: the verifier takes these arrays without copying them, and the storage streams them.
@@ -122,18 +122,21 @@ internal sealed class SaveSignedFileHandler(
 
             var names = request.Files.Select(static f => SafeName(f.FileName)).ToList();
             var now = timeProvider.GetUtcNow();
-            var verified = verifier.Verify(new SignatureEvidence(
-                request.Format,
-                data[0],
-                signature,
-                null,
-                now - AllowedClockSkew,
-                now + AllowedClockSkew,
-                now,
-                taxNumber.Value,
-                NationalSignaturePriority.Low,
-                data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null,
-                names));
+            var verified = await verifier.VerifyAsync(
+                new SignatureEvidence(
+                    request.Format,
+                    data[0],
+                    signature,
+                    null,
+                    now - AllowedClockSkew,
+                    now + AllowedClockSkew,
+                    now,
+                    taxNumber.Value,
+                    NationalSignaturePriority.Low,
+                    data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null,
+                    names,
+                    Level: string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim()),
+                cancellationToken);
             if (!verified.IsSuccess)
             {
                 return verified.Error;
@@ -150,8 +153,9 @@ internal sealed class SaveSignedFileHandler(
                 }
             }
 
-            var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
+            // The level the server found in the signature, never the one the browser named.
             var check = verified.Value;
+            var level = check.Level;
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
                 var signatureFile = new StoredFile(SignedFileName.For(names[0], request.Format), DocumentService.GetSignatureContentType(request.Format), signatureBlob.Size, signatureBlob.Sha256, signatureBlob.StorageKey);

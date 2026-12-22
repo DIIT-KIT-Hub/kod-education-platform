@@ -47,12 +47,13 @@ internal sealed class XadesInspection(XadesLimits limits, SemaphoreSlim gate) : 
     /// <typeparam name="T">What the stage gives.</typeparam>
     /// <param name="budget">The budget of the check.</param>
     /// <param name="stage">The stage.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How it ended and, when it ran within the limits, what it gave.</returns>
-    public (XadesCheck Check, T? Value) Run<T>(XadesBudget budget, Func<T> stage)
+    public async Task<(XadesCheck Check, T? Value)> RunAsync<T>(XadesBudget budget, Func<T> stage, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(stage);
-        if (!gate.Wait(limits.QueueWait))
+        if (!await gate.WaitAsync(limits.QueueWait, cancellationToken))
         {
             return (XadesCheck.Busy, default);
         }

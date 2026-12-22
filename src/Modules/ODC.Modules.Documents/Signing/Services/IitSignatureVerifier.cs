@@ -28,11 +28,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// The library never connects anywhere on its own (review R3-V04): it works offline, without OCSP, time-stamp, LDAP,
 /// CMP servers or a proxy, so nothing a signature or a certificate in it names (an OCSP responder, a policy, a
 /// reference's URI) can make it contact a host or wait for one. The one call that goes online is the status of a
-/// certificate the server checked itself (<see cref="StatusOf"/>, with <see cref="SigningOptions.CheckRevocation"/>):
+/// certificate the server checked itself (<see cref="StatusOfAsync"/>, with <see cref="SigningOptions.CheckRevocation"/>):
 /// only then is the library taken online, for that call, and only after every OCSP server it may ask for that
 /// certificate — the access point the trust list gives its CA (each one a plain host name and port,
 /// <see cref="AccessPoint"/>) and the addresses the certificate names (servers of the providers) — resolved to public
-/// addresses only (<see cref="ResolvesToPublic"/>, like the relay's <see cref="PublicAddresses"/>); the library's own
+/// addresses only (<see cref="ResolvesToPublicAsync"/>, like the relay's <see cref="PublicAddresses"/>); the library's own
 /// timeout bounds the request. A library that could not be taken offline again is never used again.
 /// </para>
 /// </summary>
@@ -70,16 +70,6 @@ internal sealed partial class IitSignatureVerifier(
     private readonly IitGate _gate = new();
 
     /// <summary>
-    /// The CA certificates of each trust list snapshot by subject, with their key identifiers (read once per snapshot).
-    /// </summary>
-    private readonly ConditionalWeakTable<TrustList, Dictionary<string, List<byte[]>>> _authorities = [];
-
-    /// <summary>
-    /// The certificates of each trust list snapshot (the time-stamping authorities' among them; read once per snapshot).
-    /// </summary>
-    private readonly ConditionalWeakTable<TrustList, X509Certificate2Collection> _bundles = [];
-
-    /// <summary>
     /// The OCSP access points of each trust list snapshot that are plain host names and ports (read once per snapshot).
     /// </summary>
     private readonly ConditionalWeakTable<TrustList, List<(string Issuer, string Address, string Port)>> _accessPoints = [];
@@ -108,12 +98,13 @@ internal sealed partial class IitSignatureVerifier(
     /// The state for the operator: whether the verification is on, whether it starts and takes the CA certificates
     /// of the current trust list, and why not.
     /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
-    public (bool Configured, bool Ready, string Detail) State()
+    public async Task<(bool Configured, bool Ready, string Detail)> StateAsync(CancellationToken cancellationToken)
     {
         var list = store.Current;
         var configured = options.Value.Iit.Enabled;
-        if (!_gate.TryEnter(NationalSignaturePriority.High, GateWait))
+        if (!await _gate.TryEnterAsync(NationalSignaturePriority.High, GateWait, cancellationToken))
         {
             // Busy verifying: the state of the last call stands.
             return (configured, _library is not null && _stored is not null, "busy verifying a signature");
@@ -137,14 +128,14 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <inheritdoc />
-    public NationalSignatureState Describe()
+    public async Task<NationalSignatureState> DescribeAsync(CancellationToken cancellationToken)
     {
-        var (configured, ready, detail) = State();
+        var (configured, ready, detail) = await StateAsync(cancellationToken);
         return new NationalSignatureState(configured && ready, detail);
     }
 
     /// <inheritdoc />
-    public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority)
+    public async Task<NationalSignatureResult> VerifyAsync(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signature);
         ArgumentNullException.ThrowIfNull(document);
@@ -160,12 +151,18 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Invalid;
         }
 
-        var checkedSignature = InTurn(priority, list, library => VerifyValue(library, stripped, document, signer));
-        return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+        // The unsigned attributes keep what the signature holds for its validation: no authority of its own making.
+        if (!CarriesOnlyListed(CarriedCertificates.OfCms(stripped), list))
+        {
+            return NationalSignatureResult.Untrusted;
+        }
+
+        var checkedSignature = await InTurnAsync(priority, list, library => VerifyValue(library, stripped, document, signer), cancellationToken);
+        return checkedSignature == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, signer, cancellationToken) : checkedSignature;
     }
 
     /// <inheritdoc />
-    public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+    public async Task<NationalSignatureResult> VerifyXmlAsync(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(xml);
         ArgumentNullException.ThrowIfNull(references);
@@ -184,16 +181,20 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Untrusted;
         }
 
-        var checkedSignature = InTurn(priority, list, library =>
-        {
-            var error = library.VerifyXades(xml, index, references, out var verified);
-            return Checked(library, error, verified, signer);
-        });
-        return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+        var checkedSignature = await InTurnAsync(
+            priority,
+            list,
+            library =>
+            {
+                var error = library.VerifyXades(xml, index, references, out var verified);
+                return Checked(library, error, verified, signer);
+            },
+            cancellationToken);
+        return checkedSignature == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, signer, cancellationToken) : checkedSignature;
     }
 
     /// <inheritdoc />
-    public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+    public async Task<NationalSignatureResult> VerifyAsicAsync(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentNullException.ThrowIfNull(signer);
@@ -204,7 +205,7 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Untrusted;
         }
 
-        var checkedSignature = InTurn(priority, list, library =>
+        NationalSignatureResult Step(IitLibrary library)
         {
             var error = library.AsicSignatures(container, out var count);
             var outcome = NationalSignatureResult.Invalid;
@@ -234,16 +235,18 @@ internal sealed partial class IitSignatureVerifier(
             }
 
             return error == IitLibrary.ErrorNone ? outcome : Checked(library, error, default, signer);
-        });
-        return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+        }
+
+        var checkedSignature = await InTurnAsync(priority, list, Step, cancellationToken);
+        return checkedSignature == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, signer, cancellationToken) : checkedSignature;
     }
 
     /// <inheritdoc />
-    public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority)
+    public async Task<X509Certificate2?> XmlSignerAsync(byte[] xml, int index, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(xml);
         X509Certificate2? signer = null;
-        InTurn(priority, store.Current, library =>
+        NationalSignatureResult Step(IitLibrary library)
         {
             var error = library.XadesSigner(xml, index, out var certificate);
             if (error != IitLibrary.ErrorNone || certificate.Length == 0)
@@ -262,18 +265,19 @@ internal sealed partial class IitSignatureVerifier(
             }
 
             return NationalSignatureResult.Verified;
-        });
+        }
+
+        await InTurnAsync(priority, store.Current, Step, cancellationToken);
         return signer;
     }
 
     /// <inheritdoc />
-    public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority)
+    public async Task<NationalSignatureResult> VerifyTimeStampAsync(byte[] token, byte[]? data, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(token);
-        ArgumentNullException.ThrowIfNull(data);
         var list = store.Current;
-        var bundle = _bundles.GetValue(list, static l => Bundle(l.Certificates));
-        if (TimeStampTokens.Detach(token, bundle) is not { } parts
+        var listed = ListedCertificates.Of(list);
+        if (TimeStampTokens.Detach(token, listed.All) is not { } parts
             || !Rfc3161TimestampTokenInfo.TryDecode(parts.Content, out var info, out _))
         {
             return NationalSignatureResult.Invalid;
@@ -282,16 +286,20 @@ internal sealed partial class IitSignatureVerifier(
         // The authority's certificate of the trust list itself (as the IIT tokens name it) may name the central
         // certification body's servers; one the token brings must name the providers' only.
         var authority = parts.Authority;
-        var listed = bundle.Any(c => c.RawDataMemory.Span.SequenceEqual(authority.RawDataMemory.Span));
-        if (!TimeStampTokens.IsTimeStamping(authority) || !IssuedByListed(authority, list) || (!listed && !NamesProviderServers(authority, list)))
+        if (!TimeStampTokens.IsTimeStamping(authority) || !SignatureAlgorithms.IsDigest(info.HashAlgorithmId.Value) || !SignatureAlgorithms.IsKey(authority) || !IssuedByListed(authority, list) || (!listed.Contains(authority) && !NamesProviderServers(authority, list))
+            || !CarriesOnlyListed(CarriedCertificates.OfCms(parts.Detached), list))
         {
             return NationalSignatureResult.Untrusted;
         }
 
-        var checkedToken = InTurn(priority, list, library => ImprintOf(library, info.HashAlgorithmId.Value, data) is { } imprint && CryptographicOperations.FixedTimeEquals(imprint, info.GetMessageHash().Span)
-            ? VerifyValue(library, parts.Detached, parts.Content, authority)
-            : NationalSignatureResult.Invalid);
-        return checkedToken == NationalSignatureResult.Verified ? StatusOf(priority, list, authority) : checkedToken;
+        var checkedToken = await InTurnAsync(
+            priority,
+            list,
+            library => data is null || (ImprintOf(library, info.HashAlgorithmId.Value, data) is { } imprint && CryptographicOperations.FixedTimeEquals(imprint, info.GetMessageHash().Span))
+                ? VerifyValue(library, parts.Detached, parts.Content, authority)
+                : NationalSignatureResult.Invalid,
+            cancellationToken);
+        return checkedToken == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, authority, cancellationToken) : checkedToken;
     }
 
     /// <summary>
@@ -416,23 +424,23 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="hosts">The hosts.</param>
     /// <param name="resolve">Resolves a host (within a time limit).</param>
     /// <returns>Whether they all do.</returns>
-    internal static bool ResolvesToPublic(IEnumerable<string> hosts, Func<string, IReadOnlyList<IPAddress>> resolve)
+    internal static async Task<bool> ResolvesToPublicAsync(IEnumerable<string> hosts, Func<string, Task<IPAddress[]>> resolve)
     {
         ArgumentNullException.ThrowIfNull(hosts);
         ArgumentNullException.ThrowIfNull(resolve);
         foreach (var host in hosts)
         {
-            IReadOnlyList<IPAddress> addresses;
+            IPAddress[] addresses;
             try
             {
-                addresses = resolve(host);
+                addresses = await resolve(host);
             }
             catch (Exception exception) when (exception is SocketException or OperationCanceledException or ArgumentException)
             {
                 return false;
             }
 
-            if (addresses.Count == 0 || !addresses.All(PublicAddresses.IsPublic))
+            if (addresses.Length == 0 || !Array.TrueForAll(addresses, PublicAddresses.IsPublic))
             {
                 return false;
             }
@@ -470,42 +478,36 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
-    /// The CA certificates of a bundle by subject, with their subject key identifiers.
+    /// Whether the certificate's issuer is a CA of the trust list (<see cref="ListedCertificates.IssuersOf"/>): by name and
+    /// key identifier, and by the CA's signature where the server can verify it.
     /// </summary>
-    /// <param name="bundle">The PKCS#7 bundle.</param>
-    /// <returns>The authorities.</returns>
-    private static Dictionary<string, List<byte[]>> Authorities(byte[] bundle)
-    {
-        var cms = new SignedCms();
-        cms.Decode(bundle);
-        var result = new Dictionary<string, List<byte[]>>(StringComparer.Ordinal);
-        foreach (var certificate in cms.Certificates)
-        {
-            var key = Convert.ToHexString(certificate.SubjectName.RawData);
-            if (!result.TryGetValue(key, out var identifiers))
-            {
-                result[key] = identifiers = [];
-            }
-
-            if (certificate.Extensions.OfType<X509SubjectKeyIdentifierExtension>().FirstOrDefault() is { } identifier)
-            {
-                identifiers.Add(identifier.SubjectKeyIdentifierBytes.ToArray());
-            }
-        }
-
-        return result;
-    }
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>The result.</returns>
+    private static bool IssuedByListed(X509Certificate2 certificate, TrustList list) => ListedCertificates.Of(list).IssuersOf(certificate).Any();
 
     /// <summary>
-    /// The certificates of a bundle.
+    /// Whether a list of carried certificates holds no certification authority that is not the trust list's.
     /// </summary>
-    /// <param name="bundle">The PKCS#7 bundle.</param>
-    /// <returns>The certificates.</returns>
-    private static X509Certificate2Collection Bundle(byte[] bundle)
+    /// <param name="carried">The certificates, or <see langword="null"/> when what carries them could not be walked.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool CarriesOnlyListed(IReadOnlyList<byte[]>? carried, TrustList list)
     {
-        var cms = new SignedCms();
-        cms.Decode(bundle);
-        return cms.Certificates;
+        if (carried is null)
+        {
+            return false;
+        }
+
+        var listed = ListedCertificates.Of(list);
+        try
+        {
+            return carried.All(raw => listed.MayBeCarried(X509CertificateLoader.LoadCertificate(raw)));
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -724,14 +726,15 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="priority">Whose turn it is.</param>
     /// <param name="list">The trust list.</param>
     /// <param name="step">The step.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
     /// Its outcome, or <see cref="NationalSignatureResult.Unavailable"/> when the turn did not come in time or the library
     /// does not work.
     /// </returns>
-    private NationalSignatureResult InTurn(NationalSignaturePriority priority, TrustList list, Func<IitLibrary, NationalSignatureResult> step)
+    private async Task<NationalSignatureResult> InTurnAsync(NationalSignaturePriority priority, TrustList list, Func<IitLibrary, NationalSignatureResult> step, CancellationToken cancellationToken)
     {
         var wait = priority == NationalSignaturePriority.High ? GateWait : LowPriorityWait;
-        if (!_gate.TryEnter(priority, wait))
+        if (!await _gate.TryEnterAsync(priority, wait, cancellationToken))
         {
             LogBusy(logger, wait.TotalSeconds, priority);
             return NationalSignatureResult.Unavailable;
@@ -791,7 +794,7 @@ internal sealed partial class IitSignatureVerifier(
     /// <returns>The outcome.</returns>
     private NationalSignatureResult VerifyValue(IitLibrary library, byte[] stripped, byte[] document, X509Certificate2 signer)
     {
-        // Offline always: the status is a turn of its own (StatusOf).
+        // Offline always: the status is a turn of its own (StatusOfAsync).
         var error = library.Verify(document, stripped, offline: true, noCrls: true, out var verified);
         return Checked(library, error, verified, signer);
     }
@@ -835,8 +838,9 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="priority">Whose turn it is.</param>
     /// <param name="list">The trust list.</param>
     /// <param name="certificate">The certificate (its addresses were checked to be the providers' servers).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    private NationalSignatureResult StatusOf(NationalSignaturePriority priority, TrustList list, X509Certificate2 certificate)
+    private async Task<NationalSignatureResult> StatusOfAsync(NationalSignaturePriority priority, TrustList list, X509Certificate2 certificate, CancellationToken cancellationToken)
     {
         if (!options.Value.CheckRevocation)
         {
@@ -854,25 +858,29 @@ internal sealed partial class IitSignatureVerifier(
             hosts = null;
         }
 
-        if (hosts is not { Count: > 0 } || !ResolvesToPublic(hosts, Resolve))
+        if (hosts is not { Count: > 0 } || !await ResolvesToPublicAsync(hosts, host => ResolveAsync(host, cancellationToken)))
         {
             LogNotPublic(logger, certificate.SerialNumber, hosts is null ? "unreadable" : string.Join(", ", hosts));
             return NationalSignatureResult.RevocationUnknown;
         }
 
-        return InTurn(priority, list, library =>
-        {
-            var error = Online(library, () => library.CheckByOcsp(certificate.RawData));
-            if (error == IitLibrary.ErrorNone)
+        return await InTurnAsync(
+            priority,
+            list,
+            library =>
             {
-                return NationalSignatureResult.Verified;
-            }
+                var error = Online(library, () => library.CheckByOcsp(certificate.RawData));
+                if (error == IitLibrary.ErrorNone)
+                {
+                    return NationalSignatureResult.Verified;
+                }
 
-            LogLibraryError(logger, "ocsp", library.Describe(error));
-            return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
-                ? NationalSignatureResult.Revoked
-                : NationalSignatureResult.RevocationUnknown;
-        });
+                LogLibraryError(logger, "ocsp", library.Describe(error));
+                return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
+                    ? NationalSignatureResult.Revoked
+                    : NationalSignatureResult.RevocationUnknown;
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -913,41 +921,29 @@ internal sealed partial class IitSignatureVerifier(
     /// Resolves a host within the timeout of the library's connections.
     /// </summary>
     /// <param name="host">The host.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Its addresses.</returns>
-    private IReadOnlyList<IPAddress> Resolve(string host)
+    private async Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(options.Value.ProxyTimeoutSeconds, 1, 120)));
-        return Dns.GetHostAddressesAsync(host, limit.Token).GetAwaiter().GetResult();
-    }
-
-    /// <summary>
-    /// Whether the certificate's issuer is a CA of the trust list (by name and, when the certificate names it, by the
-    /// key identifier).
-    /// </summary>
-    /// <param name="certificate">The signer's certificate.</param>
-    /// <param name="list">The trust list.</param>
-    /// <returns>The result.</returns>
-    private bool IssuedByListed(X509Certificate2 certificate, TrustList list)
-    {
-        if (!_authorities.GetValue(list, static l => Authorities(l.Certificates)).TryGetValue(Convert.ToHexString(certificate.IssuerName.RawData), out var identifiers))
-        {
-            return false;
-        }
-
-        var authority = certificate.Extensions.OfType<X509AuthorityKeyIdentifierExtension>().FirstOrDefault()?.KeyIdentifier;
-        return authority is not { } key || identifiers.Any(i => key.Span.SequenceEqual(i));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.ProxyTimeoutSeconds, 1, 120)));
+        return await Dns.GetHostAddressesAsync(host, limit.Token);
     }
 
     /// <summary>
     /// Whether a signature may carry a certificate to the library: one of the trust list itself (the CA certificates a
-    /// B-LT signature brings as its validation data name the central certification body's servers), else one whose
-    /// addresses are the providers' servers.
+    /// B-LT signature brings as its validation data name the central certification body's servers), else one that is no
+    /// certification authority's (<see cref="ListedCertificates.MayBeCarried"/>, audit SIG-04) and whose addresses are the
+    /// providers' servers.
     /// </summary>
     /// <param name="certificate">The certificate.</param>
     /// <param name="list">The trust list.</param>
     /// <returns>Whether it may.</returns>
     private bool MayCarry(X509Certificate2 certificate, TrustList list)
-        => _bundles.GetValue(list, static l => Bundle(l.Certificates)).Any(c => c.RawDataMemory.Span.SequenceEqual(certificate.RawDataMemory.Span)) || NamesProviderServers(certificate, list);
+    {
+        var listed = ListedCertificates.Of(list);
+        return listed.Contains(certificate) || (listed.MayBeCarried(certificate) && NamesProviderServers(certificate, list));
+    }
 
     /// <summary>
     /// Whether every address the certificate names (OCSP, the CA's certificate) is a server of a provider: the library
@@ -1064,7 +1060,7 @@ internal sealed partial class IitSignatureVerifier(
             Directory.CreateDirectory(folder);
 
             // No revocation lists: the store holds only the CA certificates of the list, and the status of a certificate
-            // comes from the OCSP server of its CA when Signing:CheckRevocation is on (StatusOf: anything but a good
+            // comes from the OCSP server of its CA when Signing:CheckRevocation is on (StatusOfAsync: anything but a good
             // answer refuses the signature), never from a list the library would have to download or keep.
             Require(library, library.SetFileStore(folder, checkCrls: false, autoDownloadCrls: false, saveLoadedCertificates: false), "set the store");
             Require(library, library.SaveCertificates(list.Certificates), "save the CA certificates");

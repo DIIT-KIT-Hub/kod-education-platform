@@ -41,24 +41,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     public const string BusyCode = "signature_busy";
 
     /// <summary>
-    /// The signing-time attribute.
-    /// </summary>
-    private const string SigningTimeOid = "1.2.840.113549.1.9.5";
-
-    /// <summary>
-    /// The message-digest attribute.
-    /// </summary>
-    private const string MessageDigestOid = "1.2.840.113549.1.9.4";
-
-    /// <summary>
     /// The signature time-stamp attribute (RFC 3161 token over the signature value; CAdES-T and above).
     /// </summary>
     private const string SignatureTimeStampOid = "1.2.840.113549.1.9.16.2.14";
-
-    /// <summary>
-    /// The qualified-certificate statements extension (RFC 3739, ETSI EN 319 412-5).
-    /// </summary>
-    private const string QcStatementsOid = "1.3.6.1.5.5.7.1.3";
 
     /// <summary>
     /// The X.520 serialNumber attribute that carries «TINUA-…» / «EDRPOU…» identifiers in Ukrainian certificates.
@@ -115,18 +100,18 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static readonly HashSet<string> VerifiableKeys = new(StringComparer.Ordinal) { "1.2.840.113549.1.1.1", "1.2.840.10045.2.1" };
 
     /// <inheritdoc />
-    public Result<VerifiedSignature> Verify(SignatureEvidence evidence)
+    public async Task<Result<VerifiedSignature>> VerifyAsync(SignatureEvidence evidence, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(evidence);
         var found = evidence.Format switch
         {
             SignatureFormat.CAdES => FromCades(evidence),
-            SignatureFormat.PAdES => FromPdf(evidence),
-            SignatureFormat.AsicS or SignatureFormat.AsicE or SignatureFormat.XAdES => FromXml(evidence),
+            SignatureFormat.PAdES => await FromPdfAsync(evidence, cancellationToken),
+            SignatureFormat.AsicS or SignatureFormat.AsicE or SignatureFormat.XAdES => await FromXmlAsync(evidence, cancellationToken),
             _ => Unreadable(),
         };
 
-        return found.IsSuccess ? Check(found.Value, evidence) : found.Error;
+        return found.IsSuccess ? await CheckAsync(found.Value, evidence, cancellationToken) : found.Error;
     }
 
     /// <summary>
@@ -349,7 +334,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_container", Texts.T("Контейнер ASiC пошкоджений або завеликий."));
         }
 
-        var data = entries.Where(static e => !IsMeta(e.Key)).ToList();
+        if (!AsicEntries.AreSound(entries, evidence.Format))
+        {
+            return ForeignContainer();
+        }
+
+        var data = entries.Where(static e => !AsicEntries.IsMeta(e.Key)).ToList();
         if (evidence.Files is { } files)
         {
             if (evidence.Format != SignatureFormat.AsicE || evidence.Previous is not null || !HoldsExactly(data, files))
@@ -368,7 +358,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         if (evidence.Previous is { } previous)
         {
             before = SafeZip.Read(previous);
-            if (before is null || before.Any(e => !IsMeta(e.Key) && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
+            if (before is null || before.Any(e => !AsicEntries.IsMeta(e.Key) && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
             {
                 return NotThePrevious();
             }
@@ -382,7 +372,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         var added = new List<(string Name, byte[] Bytes, int Index)>();
-        foreach (var (name, bytes) in entries.Where(static e => IsMeta(e.Key) && e.Key.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)))
+        foreach (var (name, bytes) in entries.Where(static e => AsicEntries.IsCadesSignature(e.Key)))
         {
             if (Decode(bytes) is not { } cms)
             {
@@ -410,8 +400,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // root, its attributes and namespace declarations, the order or the text between the signatures, which the earlier
         // ones' canonical forms depend on (XadesDocument.Inserted, within the budget) —, and the inserted signature takes
         // no identifier of the file's. A file the previous version holds as it is adds nothing and is not read again.
-        var xmlAdded = new List<(byte[] Bytes, XadesDocument Document, XmlElement Signature, int Index)>();
-        foreach (var (name, bytes) in entries.Where(static e => IsXmlSignatures(e.Key)))
+        var xmlAdded = new List<(byte[] Bytes, XadesDocument Document, XmlElement Signature, int Index, XmlElement Scope)>();
+        foreach (var (name, bytes) in entries.Where(static e => AsicEntries.IsXadesSignatures(e.Key)))
         {
             byte[]? was = null;
             if (before?.TryGetValue(name, out was) == true && was.AsSpan().SequenceEqual(bytes))
@@ -440,12 +430,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             foreach (var i in inserted)
             {
                 budget.Step();
-                xmlAdded.Add((bytes, signaturesFile, signatures[i], i));
+
+                // Of a new file everything in it is new; of one that grew only the signature is.
+                xmlAdded.Add((bytes, signaturesFile, signatures[i], i, was is null ? signaturesFile.Xml.DocumentElement! : signatures[i]));
             }
         }
 
         // Earlier manifests and anything else of the metadata stay as they were.
-        if (before is not null && before.Any(e => IsMeta(e.Key) && !IsXmlSignatures(e.Key) && !e.Key.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)
+        if (before is not null && before.Any(e => AsicEntries.IsMeta(e.Key) && !AsicEntries.IsXadesSignatures(e.Key) && !AsicEntries.IsCadesSignature(e.Key)
             && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
         {
             return NotThePrevious();
@@ -456,10 +448,10 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
         }
 
-        if (xmlAdded is [var (xmlBytes, xmlDocument, xmlSignature, xmlIndex)])
+        if (xmlAdded is [var (xmlBytes, xmlDocument, xmlSignature, xmlIndex, xmlScope)])
         {
             // A XAdES signature of a container references its data files by their names in it.
-            return ReadXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
+            return ReadXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, xmlScope, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
         }
 
         var (signatureName, signature, index) = added[0];
@@ -469,38 +461,46 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Reading.Of(FromCms(signature, index, document.Value, dataChecked: true));
         }
 
-        foreach (var (_, manifest) in entries.Where(static e => IsMeta(e.Key) && e.Key.Contains("manifest", StringComparison.OrdinalIgnoreCase)))
+        var manifests = new List<(byte[] Bytes, AsicManifest Parsed)>();
+        foreach (var (_, bytes) in entries.Where(static e => AsicEntries.IsManifest(e.Key)))
         {
-            if (Manifest(manifest, budget) is not { } parsed)
+            if (Manifest(bytes, budget) is not { } parsed)
             {
                 return Unreadable();
             }
 
-            if (!string.Equals(parsed.Signature, signatureName, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (evidence.Files is not null)
-            {
-                return Reading.Of(FromManifest(signature, index, manifest, parsed, data));
-            }
-
-            if (parsed.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
-            {
-                return OtherDocument();
-            }
-
-            var checkedHere = XmlSha2.TryGetValue(reference.Algorithm, out var hash);
-            if (checkedHere && !CryptographicOperations.FixedTimeEquals(hash!(document.Value), reference.Digest))
-            {
-                return OtherDocument();
-            }
-
-            return Reading.Of(FromCms(signature, index, manifest, dataChecked: checkedHere));
+            manifests.Add((bytes, parsed));
         }
 
-        return Unreadable();
+        // Each signature has one manifest, and every manifest speaks of what the container holds (audit SIG-07).
+        if (manifests.DistinctBy(static m => m.Parsed.Signature, StringComparer.Ordinal).Count() != manifests.Count
+            || manifests.Exists(m => !entries.ContainsKey(m.Parsed.Signature) || m.Parsed.References.Any(r => !entries.ContainsKey(r.Uri))))
+        {
+            return ForeignContainer();
+        }
+
+        if (manifests.FirstOrDefault(m => string.Equals(m.Parsed.Signature, signatureName, StringComparison.Ordinal)) is not { Parsed: { } own, Bytes: { } manifest })
+        {
+            return Unreadable();
+        }
+
+        if (evidence.Files is not null)
+        {
+            return Reading.Of(FromManifest(signature, index, manifest, own, data));
+        }
+
+        if (own.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
+        {
+            return OtherDocument();
+        }
+
+        var checkedHere = XmlSha2.TryGetValue(reference.Algorithm, out var hash);
+        if (checkedHere && !CryptographicOperations.FixedTimeEquals(hash!(document.Value), reference.Digest))
+        {
+            return OtherDocument();
+        }
+
+        return Reading.Of(FromCms(signature, index, manifest, dataChecked: checkedHere));
     }
 
     /// <summary>
@@ -597,14 +597,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         List<(string? Name, byte[] Data)> files = evidence.Files is { } many
             ? [.. many.Select((file, i) => (names is not null && i < names.Count ? names[i] : null, Bytes(file)))]
             : [(names is [var name, ..] ? name : null, Bytes(evidence.Document))];
-        return ReadXades(bytes, document, only, 0, files);
+        return ReadXades(bytes, document, only, 0, only, files);
     }
 
     /// <summary>
     /// Reads one XML signature (XAdES) over the signed files, within the check's budget: the signature itself, whether
     /// every reference stands for one of the files and every file is signed (<see cref="XadesSignature.Bind"/>) and a
     /// signature time-stamp .NET verifies. Its signer is named afterwards, outside the budget's turn
-    /// (<see cref="FromXades"/>): a signature of the national algorithms asks the provider's library — and before that,
+    /// (<see cref="FromXadesAsync"/>): a signature of the national algorithms asks the provider's library — and before that,
     /// here, it passes every structural check the server's own verification makes (<see cref="XadesSignature.Cover"/>:
     /// each reference resolved within the budget, a reference of the signed properties' type to the signature's own
     /// signed properties only, transforms the server understands), so the library never processes what the budget did
@@ -614,10 +614,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="document">The file read.</param>
     /// <param name="element">The signature.</param>
     /// <param name="index">Its index among the signatures of the file.</param>
+    /// <param name="scope">What of the file is new: the signature, or the whole file.</param>
     /// <param name="files">The signed files with their names.</param>
     /// <returns>What was read, or the refusal.</returns>
     /// <exception cref="XadesLimitException">The XML goes beyond a limit.</exception>
-    private static Result<Reading> ReadXades(byte[] file, XadesDocument document, XmlElement element, int index, IReadOnlyList<(string? Name, byte[] Data)> files)
+    private static Result<Reading> ReadXades(byte[] file, XadesDocument document, XmlElement element, int index, XmlElement scope, IReadOnlyList<(string? Name, byte[] Data)> files)
     {
         if (XadesSignature.Read(document, element, index) is not { } signature)
         {
@@ -632,7 +633,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         var stamp = signature.StampHere() is { } stamped ? new TimeStamp(stamped.At, stamped.Authority, stamped.Extra) : null;
         var nationalStamp = stamp is null && signature.NationalStampHere() is { } token ? new NationalStamp(token.Token, token.Covered) : null;
-        return new Reading(null, new XmlRead(signature, binding, file, stamp) { NationalStamp = nationalStamp });
+        return new Reading(null, new XmlRead(signature, binding, file, stamp)
+        {
+            NationalStamp = nationalStamp,
+            Carried = XadesSignature.CertificatesWithin(scope, signature.Budget),
+            Validation = signature.Validation(),
+        });
     }
 
     /// <summary>
@@ -643,8 +649,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="read">The signature read.</param>
     /// <param name="national">The provider's library: it names the signer of a signature of the national algorithms.</param>
     /// <param name="priority">Whose turn comes first at the library.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromXades(XmlRead read, INationalSignatures national, NationalSignaturePriority priority)
+    private static async Task<Result<Found>> FromXadesAsync(XmlRead read, INationalSignatures national, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         // A signature of the national algorithms names its certificate by a digest .NET cannot compute: the library
         // reads which certificate signed (it verifies the value with that very certificate later). It is asked only about
@@ -658,7 +665,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 return OtherDocument();
             }
 
-            if (national.XmlSigner(read.File, signature.Index, priority) is not { } named)
+            if (await national.XmlSignerAsync(read.File, signature.Index, priority, cancellationToken) is not { } named)
             {
                 return Unverified();
             }
@@ -681,6 +688,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             Xml = new XmlSigned(signature, binding, read.File),
             Stamp = read.Stamp,
             NationalStamp = read.NationalStamp,
+            Carried = read.Carried,
+            Validation = read.Validation,
         };
     }
 
@@ -713,14 +722,21 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписанта."));
         }
 
+        if (!CmsSignedAttributes.AreSound(signer, certificate))
+        {
+            return Refused("signature_invalid", Texts.T("Підпис зроблено не за стандартом CAdES: його підписані атрибути відсутні, повторюються або називають інший сертифікат."));
+        }
+
         var attributes = signer.SignedAttributes.Cast<CryptographicAttributeObject>().ToList();
-        var digest = attributes.FirstOrDefault(static a => a.Oid.Value == MessageDigestOid)?.Values.Cast<AsnEncodedData>().Select(static v => DigestOf(v)).FirstOrDefault();
-        var time = attributes.FirstOrDefault(static a => a.Oid.Value == SigningTimeOid)?.Values.Cast<AsnEncodedData>().Select(static v => new Pkcs9SigningTime(v.RawData).SigningTime).FirstOrDefault();
+        var digest = attributes.FirstOrDefault(static a => a.Oid.Value == CmsSignedAttributes.MessageDigestOid)?.Values.Cast<AsnEncodedData>().Select(static v => DigestOf(v)).FirstOrDefault();
+        var time = attributes.FirstOrDefault(static a => a.Oid.Value == CmsSignedAttributes.SigningTimeOid)?.Values.Cast<AsnEncodedData>().Select(static v => new Pkcs9SigningTime(v.RawData).SigningTime).FirstOrDefault();
         DateTimeOffset? signingTime = time is { } moment ? new DateTimeOffset(DateTime.SpecifyKind(moment.ToUniversalTime(), DateTimeKind.Utc)) : null;
         return new Found(certificate, single.Certificates, signingTime, new SignedBytes(reduced, data, signer.DigestAlgorithm.Value ?? string.Empty, digest, dataChecked))
         {
             Stamp = StampOf(signer),
             NationalStamp = NationalStampOf(signer),
+            Carried = CarriedCertificates.OfCms(reduced),
+            Validation = ValidationData.Of(signer),
         };
     }
 
@@ -746,7 +762,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 {
                     if (Rfc3161TimestampToken.TryDecode(value.RawData, out var token, out _)
                         && token.VerifySignatureForSignerInfo(signer, out var authority)
-                        && authority is not null)
+                        && authority is not null
+                        && TimeStampTokens.IsStrong(token, authority))
                     {
                         return new TimeStamp(token.TokenInfo.Timestamp, authority, token.AsSignedCms().Certificates);
                     }
@@ -759,6 +776,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Reads an archive time-stamp .NET can verify: the token's own signature, by a time-stamping authority with a key and
+    /// digests the server accepts.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The time-stamp, or <see langword="null"/>.</returns>
+    private static TimeStamp? OwnStamp(byte[] token)
+    {
+        try
+        {
+            return Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
+                && decoded.VerifySignatureForHash(decoded.TokenInfo.GetMessageHash().Span, decoded.TokenInfo.HashAlgorithmId, out var authority)
+                && authority is not null
+                && TimeStampTokens.IsTimeStamping(authority)
+                && TimeStampTokens.IsStrong(decoded, authority)
+                ? new TimeStamp(decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates)
+                : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -974,22 +1015,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Whether an entry of a container is its metadata (the signatures, manifests, the media type).
-    /// </summary>
-    /// <param name="name">The entry's name.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool IsMeta(string name)
-        => name.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "mimetype", StringComparison.Ordinal);
-
-    /// <summary>
-    /// Whether an entry of a container holds XAdES signatures.
-    /// </summary>
-    /// <param name="name">The entry's name.</param>
-    /// <returns>Whether it does.</returns>
-    private static bool IsXmlSignatures(string name)
-        => IsMeta(name) && name.Contains("signature", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
     /// Reads the document hash of a signed attribute <c>messageDigest</c>.
     /// </summary>
     /// <param name="value">The attribute's value.</param>
@@ -1002,22 +1027,34 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Why a certificate is no qualified signing certificate: its key usage is neither digital signature nor
-    /// non-repudiation, or it lacks the qualified-certificate statements.
+    /// Why a certificate is no qualified signing certificate of a person: its key usage is neither digital signature nor
+    /// non-repudiation, it is an authority's, a seal's or a web site's, its key is not one the server accepts, or it does
+    /// not state that it is qualified (<see cref="QualifiedStatements"/>).
     /// </summary>
     /// <param name="certificate">The certificate.</param>
     /// <returns>The refusal, or none.</returns>
     private static Error? Unqualified(X509Certificate2 certificate)
     {
         var usage = certificate.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
-        if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == X509KeyUsageFlags.None)
+        if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == X509KeyUsageFlags.None
+            || ListedCertificates.MayIssue(certificate))
         {
             return Refused("certificate_usage", Texts.T("Сертифікат не призначений для підпису: оберіть ключ підпису, а не шифрування."));
         }
 
-        return certificate.Extensions[QcStatementsOid] is null
-            ? Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим. Підпишіть ключем, для якого надавач видав кваліфікований сертифікат."))
-            : null;
+        if (QualifiedStatements.IsForAnother(certificate))
+        {
+            return Refused("certificate_usage", Texts.T("Сертифікат видано для електронної печатки або вебсайту, а не для підпису. Підпишіть своїм особистим ключем."));
+        }
+
+        if (!SignatureAlgorithms.IsKey(certificate))
+        {
+            return WeakAlgorithm();
+        }
+
+        return QualifiedStatements.IsQualified(certificate)
+            ? null
+            : Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим. Підпишіть ключем, для якого надавач видав кваліфікований сертифікат."));
     }
 
     /// <summary>
@@ -1050,6 +1087,18 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     /// <returns>The error.</returns>
     private static Error NotThePrevious() => Refused("signature_chain", Texts.T("Файл підпису не містить попередніх підписів документа. Підпишіть останню версію ще раз."));
+
+    /// <summary>
+    /// The refusal of an ASiC container that holds something else than the cabinet's containers do.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error ForeignContainer() => Refused("signature_container", Texts.T("Контейнер ASiC містить зайві файли, неправильні назви або опис файлів, яких у ньому немає. Підпишіть документ ще раз."));
+
+    /// <summary>
+    /// The refusal of a key or a digest the server does not accept (<see cref="SignatureAlgorithms"/>).
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error WeakAlgorithm() => Refused("signature_algorithm", Texts.T("Алгоритм або довжина ключа не підходять для підпису: потрібен ключ ДСТУ 4145, ECDSA (P-256, P-384, P-521) або RSA від 2048 бітів."));
 
     /// <summary>
     /// The refusal of a revoked certificate.
@@ -1085,20 +1134,31 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static bool IsNational(X509Certificate2 certificate) => certificate.PublicKey.Oid.Value?.StartsWith(Dstu4145KeyPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>
-    /// The verified signature or the refusal of what the provider's library said.
+    /// The refusal of what the provider's library said.
     /// </summary>
     /// <param name="result">What the library said.</param>
-    /// <param name="described">The signer's certificate data.</param>
-    /// <param name="signedAt">The signing time.</param>
-    /// <returns>The verified signature, or the refusal.</returns>
-    private static Result<VerifiedSignature> Outcome(NationalSignatureResult result, SignerCertificate described, DateTimeOffset signedAt) => result switch
+    /// <returns>The refusal, or <see langword="null"/> when it verified the signature.</returns>
+    private static Error? RefusalOf(NationalSignatureResult result) => result switch
     {
-        NationalSignatureResult.Verified => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
+        NationalSignatureResult.Verified => null,
         NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),
         NationalSignatureResult.Untrusted => Untrusted(),
         NationalSignatureResult.Revoked => Revoked(),
         NationalSignatureResult.RevocationUnknown => StatusUnknown(),
         _ => Unverified(),
+    };
+
+    /// <summary>
+    /// The refusal of what the check of a certificate against the trust list said.
+    /// </summary>
+    /// <param name="result">What it said.</param>
+    /// <returns>The refusal, or <see langword="null"/> for a trusted certificate.</returns>
+    private static Error? RefusalOf(CertificateTrustResult result) => result switch
+    {
+        CertificateTrustResult.Trusted => null,
+        CertificateTrustResult.Revoked => Revoked(),
+        CertificateTrustResult.RevocationUnknown => StatusUnknown(),
+        _ => Untrusted(),
     };
 
     /// <summary>
@@ -1126,12 +1186,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// the turn, so a wait for the library never holds one.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private Result<Found> FromXml(SignatureEvidence evidence)
+    private async Task<Result<Found>> FromXmlAsync(SignatureEvidence evidence, CancellationToken cancellationToken)
     {
         var signedBytes = evidence.Files is { } files ? files.Sum(static f => (long)f.Length) : evidence.Document.Length;
         var budget = xadesInspection.Budget(signedBytes);
-        var (check, read) = xadesInspection.Run(budget, () => evidence.Format == SignatureFormat.XAdES ? FromXmlFile(evidence, budget) : FromAsic(evidence, budget));
+        var (check, read) = await xadesInspection.RunAsync(
+            budget,
+            () => evidence.Format == SignatureFormat.XAdES ? FromXmlFile(evidence, budget) : FromAsic(evidence, budget),
+            cancellationToken);
         if (check != XadesCheck.Done || read is null)
         {
             return XmlRefusal(check);
@@ -1142,12 +1206,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return read.Error;
         }
 
-        return read.Value switch
+        if (read.Value.Xml is not { } xml)
         {
-            { Cms: { } cms } => cms,
-            { Xml: { } xml } => FromXades(xml, national, evidence.Priority),
-            _ => Unreadable(),
-        };
+            return read.Value.Cms is { } cms ? cms : Unreadable();
+        }
+
+        // Before the provider's library sees anything of it: the library builds the signer's chain itself.
+        return CheckCarried(xml.Carried) is { } refusal ? refusal : await FromXadesAsync(xml, national, evidence.Priority, cancellationToken);
     }
 
     /// <summary>
@@ -1155,19 +1220,19 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// update with exactly one signature, whose byte range covers the whole file but the signature itself.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private Result<Found> FromPdf(SignatureEvidence evidence)
+    private async Task<Result<Found>> FromPdfAsync(SignatureEvidence evidence, CancellationToken cancellationToken)
     {
-        var pdf = evidence.Signed.ToArray();
+        var pdf = Bytes(evidence.Signed);
         var basis = evidence.Previous ?? evidence.Document;
         if (!pdf.AsSpan().StartsWith(basis.Span))
         {
             return evidence.Previous is null ? OtherDocument() : NotThePrevious();
         }
 
-        ReadOnlySpan<byte> marker = "/ByteRange"u8;
-        var tail = pdf.AsSpan(basis.Length);
-        var at = tail.IndexOf(marker);
+        var marker = "/ByteRange"u8.ToArray();
+        var at = pdf.AsSpan(basis.Length).IndexOf(marker);
         if (at < 0)
         {
             return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
@@ -1193,7 +1258,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // signed bytes only the long-term data of a B-LT or B-LTA signer may follow: the validation data (the document
         // security store) and document time-stamps, each added the same way. All of it is read through the
         // cross-reference within the limits of the PDF reading (R3-T02).
-        var (verdict, part, stamps) = pdfInspection.Check(pdf, basis.Length, new PdfByteRange(length1, offset2, length2));
+        var range = new PdfByteRange(length1, offset2, length2);
+        var (verdict, part, stamps, revocation) = await pdfInspection.CheckAsync(pdf, basis.Length, range, cancellationToken);
         if (PdfRefusal(verdict, part) is { } refusal)
         {
             return refusal;
@@ -1201,19 +1267,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         foreach (var stamp in stamps)
         {
-            if (CheckDocumentTimeStamp(pdf, stamp, evidence.Priority) is { } refused)
+            if (await CheckDocumentTimeStampAsync(pdf, stamp, evidence.Priority, cancellationToken) is { } refused)
             {
                 return refused;
             }
         }
 
-        var range = new PdfByteRange(length1, offset2, length2);
         if (ContentsOf(pdf, range) is not { } contents || Decode(contents) is not { SignerInfos.Count: 1 })
         {
             return Unreadable();
         }
 
-        return FromCms(contents, 0, Covered(pdf, range), dataChecked: true);
+        // The validation data of a PDF stands in its security store, for the signature and its time-stamps alike.
+        var found = FromCms(contents, 0, Covered(pdf, range), dataChecked: true);
+        return found.IsSuccess
+            ? found.Value with { Validation = found.Value.Validation with { Revocation = revocation }, DocumentStamped = stamps.Count > 0 }
+            : found;
     }
 
     /// <summary>
@@ -1226,8 +1295,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="pdf">The file.</param>
     /// <param name="range">The byte range of the time-stamp.</param>
     /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The refusal, or <see langword="null"/> when the time-stamp is valid.</returns>
-    private Error? CheckDocumentTimeStamp(byte[] pdf, PdfByteRange range, NationalSignaturePriority priority)
+    private async Task<Error?> CheckDocumentTimeStampAsync(byte[] pdf, PdfByteRange range, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         var broken = Refused("signature_timestamp", Texts.T("Позначка часу документа пошкоджена або не відповідає файлу."));
         var untrusted = Refused("signature_timestamp_untrusted", Texts.T("Позначку часу документа видав надавач, якого немає в Довірчому списку."));
@@ -1236,10 +1306,15 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return broken;
         }
 
+        if (CheckCarried(CarriedCertificates.OfCms(token)) is not null)
+        {
+            return untrusted;
+        }
+
         var covered = Covered(pdf, range);
         if (isNational)
         {
-            return national.VerifyTimeStamp(token, covered, priority) switch
+            return await national.VerifyTimeStampAsync(token, covered, priority, cancellationToken) switch
             {
                 NationalSignatureResult.Verified => null,
                 NationalSignatureResult.Invalid => broken,
@@ -1254,12 +1329,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             if (!Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
                 || !decoded.VerifySignatureForData(covered, out var authority)
                 || authority is null
-                || !TimeStampTokens.IsTimeStamping(authority))
+                || !TimeStampTokens.IsTimeStamping(authority)
+                || !TimeStampTokens.IsStrong(decoded, authority))
             {
                 return broken;
             }
 
-            return trust.Check(authority, decoded.AsSignedCms().Certificates, decoded.TokenInfo.Timestamp) switch
+            return await trust.CheckAsync(authority, decoded.AsSignedCms().Certificates, decoded.TokenInfo.Timestamp, cancellationToken) switch
             {
                 CertificateTrustResult.Trusted => null,
                 CertificateTrustResult.RevocationUnknown => StatusUnknown(),
@@ -1273,14 +1349,21 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Checks the signature found: the certificate (qualified, for signing, the signer's, in force at the signing time),
-    /// then the signature itself here or by the library on the server.
+    /// Checks the signature found: the certificates it carries, the signer's (qualified, for signing, the signer's, in
+    /// force at the signing time), then the signature itself here or by the library on the server, then the level it
+    /// really has.
     /// </summary>
     /// <param name="found">The signature found.</param>
     /// <param name="evidence">The evidence.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The verified signature, or the refusal.</returns>
-    private Result<VerifiedSignature> Check(Found found, SignatureEvidence evidence)
+    private async Task<Result<VerifiedSignature>> CheckAsync(Found found, SignatureEvidence evidence, CancellationToken cancellationToken)
     {
+        if (CheckCarried(found.Carried) is { } foreign)
+        {
+            return foreign;
+        }
+
         var certificate = found.Certificate;
         if (Unqualified(certificate) is { } unqualified)
         {
@@ -1307,18 +1390,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // the trust list does not name, decides nothing.
         // A statement of a taxpayer number is judged at its receipt (review R2-W03: its challenge bounds when it was
         // signed, so the browser's clock decides nothing).
-        var signedAt = evidence.AtReceipt ? evidence.Now : found.SigningTime ?? evidence.Now;
-        if (!evidence.AtReceipt)
-        {
-            if (found.Stamp is { } stamp && trust.Check(stamp.Authority, stamp.Extra, stamp.At) == CertificateTrustResult.Trusted)
-            {
-                signedAt = stamp.At;
-            }
-            else if (found.NationalStamp is { } nationalStamp && StampedByLibrary(nationalStamp, evidence.Priority) is { } stampedAt)
-            {
-                signedAt = stampedAt;
-            }
-        }
+        var (stampedAt, stampProblem) = evidence.AtReceipt ? (null, null) : await StampedAsync(found, evidence.Priority, cancellationToken);
+        var signedAt = evidence.AtReceipt ? evidence.Now : stampedAt ?? found.SigningTime ?? evidence.Now;
 
         if (!evidence.AtReceipt && (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter))
         {
@@ -1330,16 +1403,46 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним. Підпишіть ключем із чинним сертифікатом."));
         }
 
+        if (await CheckValueAsync(found, evidence, signedAt, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var level = await LevelOfAsync(found, evidence, stampedAt is not null, cancellationToken);
+        if (evidence.Level is { } required && !SignatureChain.IsAtLeast(level, required))
+        {
+            // A stamp whose authority did not answer is no low signature: the same file may pass in a minute.
+            return stampedAt is null && stampProblem is { } unknown
+                ? unknown
+                : Refused("signature_level", Texts.T("Підпис має рівень {0}, а документ підписують на рівні {1}. Підпишіть ще раз: сервер позначок часу або статусу сертифіката надавача міг не відповісти.", level, required));
+        }
+
+        return new VerifiedSignature(described, signedAt, SignatureCheck.Server, level);
+    }
+
+    /// <summary>
+    /// Verifies the signature found over what it signs, and its certificate's chain to the trust list: here for SHA-2 with an RSA or ECDSA
+    /// key, by the provider's library for the national algorithms.
+    /// </summary>
+    /// <param name="found">The signature found.</param>
+    /// <param name="evidence">The evidence.</param>
+    /// <param name="signedAt">The signing time.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/> for a valid signature.</returns>
+    private async Task<Error?> CheckValueAsync(Found found, SignatureEvidence evidence, DateTimeOffset signedAt, CancellationToken cancellationToken)
+    {
+        var certificate = found.Certificate;
+
         // The library verifies an ASiC container of the national algorithms as a whole: the signature inside (CAdES or
         // XAdES), the manifest of ASiC-E and the digests it gives of the data files.
         if (evidence.Format is SignatureFormat.AsicS or SignatureFormat.AsicE && IsNational(certificate))
         {
-            return Outcome(national.VerifyAsic(Bytes(evidence.Signed), certificate, found.Extra, evidence.Priority), described, signedAt);
+            return RefusalOf(await national.VerifyAsicAsync(Bytes(evidence.Signed), certificate, found.Extra, evidence.Priority, cancellationToken));
         }
 
         if (found.Xml is { } xml)
         {
-            return CheckXml(found, xml, described, signedAt, evidence.Priority);
+            return await CheckXmlAsync(found, xml, signedAt, evidence.Priority, cancellationToken);
         }
 
         if (found.Signature is not { } signature)
@@ -1367,13 +1470,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                     return Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
                 }
 
-                return trust.Check(certificate, found.Extra, signedAt) switch
-                {
-                    CertificateTrustResult.Trusted => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(),
-                    CertificateTrustResult.Revoked => Revoked(),
-                    CertificateTrustResult.RevocationUnknown => StatusUnknown(),
-                    _ => Untrusted(),
-                };
+                return RefusalOf(await trust.CheckAsync(certificate, found.Extra, signedAt, cancellationToken)) ?? (signature.DataChecked ? null : Unverified());
             }
         }
         else if (!National.Contains(signature.DigestAlgorithm))
@@ -1381,26 +1478,122 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_algorithm", Texts.T("Невідомий алгоритм гешування підпису."));
         }
 
-        return national.Verify(signature.Detached, signature.Data, certificate, evidence.Priority) switch
+        return RefusalOf(await national.VerifyAsync(signature.Detached, signature.Data, certificate, evidence.Priority, cancellationToken)) ?? (signature.DataChecked ? null : Unverified());
+    }
+
+    /// <summary>
+    /// The refusal of a signature that carries an authority's certificate of its own making (audit SIG-04): whatever certification
+    /// authority a signature brings must be, byte for byte, one of the trust list (<see cref="ICertificateTrust.MayBeCarried"/>).
+    /// It is asked before the provider's library sees the signature, for every format.
+    /// </summary>
+    /// <param name="carried">The certificates the signature carries, or <see langword="null"/> when what carries them cannot be read.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private Error? CheckCarried(IReadOnlyList<byte[]>? carried)
+    {
+        if (carried is null)
         {
-            NationalSignatureResult.Verified => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(),
-            NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),
-            NationalSignatureResult.Untrusted => Untrusted(),
-            NationalSignatureResult.Revoked => Revoked(),
-            NationalSignatureResult.RevocationUnknown => StatusUnknown(),
-            _ => Unverified(),
+            return Unreadable();
+        }
+
+        try
+        {
+            return carried.DistinctBy(static c => Convert.ToHexString(SHA256.HashData(c)), StringComparer.Ordinal).All(c => trust.MayBeCarried(X509CertificateLoader.LoadCertificate(c)))
+                ? null
+                : Untrusted();
+        }
+        catch (CryptographicException)
+        {
+            return Unreadable();
+        }
+    }
+
+    /// <summary>
+    /// The time a trusted time-stamp of the signature certifies: one .NET verified, whose authority chains to the trust
+    /// list, or one of the national algorithms the provider's library verified (its signature, its message imprint over the
+    /// signature value and an authority that chains to the trust list).
+    /// </summary>
+    /// <param name="found">The signature found.</param>
+    /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The time, or <see langword="null"/> without a trusted stamp; then, for a stamp that could not be judged now
+    /// (the authority or the library did not answer), what to tell the signer.</returns>
+    private async Task<(DateTimeOffset? At, Error? Problem)> StampedAsync(Found found, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    {
+        if (found.Stamp is { } stamp)
+        {
+            var result = await trust.CheckAsync(stamp.Authority, stamp.Extra, stamp.At, cancellationToken);
+            return result == CertificateTrustResult.Trusted ? (stamp.At, null) : (null, result == CertificateTrustResult.RevocationUnknown ? StatusUnknown() : null);
+        }
+
+        if (found.NationalStamp is not { } token)
+        {
+            return (null, null);
+        }
+
+        return await national.VerifyTimeStampAsync(token.Token, token.Covered, priority, cancellationToken) switch
+        {
+            NationalSignatureResult.Verified => (TimeStampTokens.TimeOf(token.Token), null),
+            NationalSignatureResult.RevocationUnknown => (null, StatusUnknown()),
+            NationalSignatureResult.Unavailable => (null, Unverified()),
+            _ => (null, null),
         };
     }
 
     /// <summary>
-    /// The time a signature time-stamp of the national algorithms certifies, when the provider's library verified it:
-    /// its signature, its message imprint over the signature value and an authority that chains to the trust list.
+    /// The level of a signature already verified (<see cref="SignatureLevels"/>).
     /// </summary>
-    /// <param name="stamp">The token and the bytes it stamps.</param>
-    /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
-    /// <returns>The time, or <see langword="null"/> when the library did not verify the token (or did not answer).</returns>
-    private DateTimeOffset? StampedByLibrary(NationalStamp stamp, NationalSignaturePriority priority)
-        => national.VerifyTimeStamp(stamp.Token, stamp.Covered, priority) == NationalSignatureResult.Verified ? TimeStampTokens.TimeOf(stamp.Token) : null;
+    /// <param name="found">The signature found.</param>
+    /// <param name="evidence">The evidence.</param>
+    /// <param name="stamped">Whether a trusted time-stamp stands on it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The level.</returns>
+    private async Task<string> LevelOfAsync(Found found, SignatureEvidence evidence, bool stamped, CancellationToken cancellationToken)
+    {
+        if (found.Xml is null && evidence.Format != SignatureFormat.PAdES)
+        {
+            return SignatureLevels.Cades(stamped, found.Validation, found.Certificate);
+        }
+
+        var longTerm = stamped && (found.Xml is null || found.Validation.HasCertificates) && found.Validation.Covers(found.Certificate);
+        return SignatureLevels.Baseline(stamped, longTerm, longTerm && (found.DocumentStamped || await IsArchivedAsync(found.Validation.ArchiveStamps, evidence.Priority, cancellationToken)));
+    }
+
+    /// <summary>
+    /// Whether an archive time-stamp of a XAdES signature is one of a trusted authority: its own signature and its authority are
+    /// verified. What it stamps (the whole signature with its validation data, in the form of the standard) is not computed
+    /// again here: the level tells which protection the signature carries, and nothing the server decides rests on it.
+    /// </summary>
+    /// <param name="tokens">The archive time-stamps.</param>
+    /// <param name="priority">Whose turn comes first for the provider's library.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether one is.</returns>
+    private async Task<bool> IsArchivedAsync(IReadOnlyList<byte[]> tokens, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    {
+        foreach (var token in tokens)
+        {
+            if (TimeStampTokens.IsNational(token) is not { } isNational)
+            {
+                continue;
+            }
+
+            if (isNational)
+            {
+                if (await national.VerifyTimeStampAsync(token, null, priority, cancellationToken) == NationalSignatureResult.Verified)
+                {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (OwnStamp(token) is { } stamp && await trust.CheckAsync(stamp.Authority, stamp.Extra, stamp.At, cancellationToken) == CertificateTrustResult.Trusted)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Verifies an XML signature (XAdES) found: here for SHA-2 with an RSA or ECDSA key, then its certificate's chain to
@@ -1409,33 +1602,23 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     /// <param name="found">The signature found.</param>
     /// <param name="xml">The XML signature.</param>
-    /// <param name="described">The signer's certificate data.</param>
     /// <param name="signedAt">The signing time.</param>
     /// <param name="priority">Whose turn comes first at the provider's library.</param>
-    /// <returns>The verified signature, or the refusal.</returns>
-    private Result<VerifiedSignature> CheckXml(Found found, XmlSigned xml, SignerCertificate described, DateTimeOffset signedAt, NationalSignaturePriority priority)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/> for a valid signature.</returns>
+    private async Task<Error?> CheckXmlAsync(Found found, XmlSigned xml, DateTimeOffset signedAt, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
-        var invalid = Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
         if (xml.Signature.IsVerifiableHere)
         {
-            var (check, valid) = xadesInspection.Run(xml.Signature.Budget, () => xml.Signature.VerifyHere(xml.Binding));
+            var (check, valid) = await xadesInspection.RunAsync(xml.Signature.Budget, () => xml.Signature.VerifyHere(xml.Binding), cancellationToken);
             if (check != XadesCheck.Done)
             {
                 return XmlRefusal(check);
             }
 
-            if (!valid)
-            {
-                return invalid;
-            }
-
-            return trust.Check(found.Certificate, found.Extra, signedAt) switch
-            {
-                CertificateTrustResult.Trusted => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
-                CertificateTrustResult.Revoked => Revoked(),
-                CertificateTrustResult.RevocationUnknown => StatusUnknown(),
-                _ => Untrusted(),
-            };
+            return valid
+                ? RefusalOf(await trust.CheckAsync(found.Certificate, found.Extra, signedAt, cancellationToken))
+                : Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
         }
 
         if (!IsNational(found.Certificate))
@@ -1443,7 +1626,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_algorithm", Texts.T("Невідомий алгоритм підпису."));
         }
 
-        return Outcome(national.VerifyXml(xml.File, xml.Signature.Index, xml.Binding.Outside, found.Certificate, found.Extra, priority), described, signedAt);
+        return RefusalOf(await national.VerifyXmlAsync(xml.File, xml.Signature.Index, xml.Binding.Outside, found.Certificate, found.Extra, priority, cancellationToken));
     }
 
     /// <summary>
@@ -1469,6 +1652,21 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         /// Gets the XML signature (XAdES) and what it signs, for a signature of that kind.
         /// </summary>
         public XmlSigned? Xml { get; init; }
+
+        /// <summary>
+        /// Gets every certificate the signature carries anywhere, or <see langword="null"/> when they cannot be read.
+        /// </summary>
+        public IReadOnlyList<byte[]>? Carried { get; init; }
+
+        /// <summary>
+        /// Gets the validation data of the signature.
+        /// </summary>
+        public ValidationData Validation { get; init; } = new();
+
+        /// <summary>
+        /// Gets a value indicating whether a verified document time-stamp follows the signature (PAdES).
+        /// </summary>
+        public bool DocumentStamped { get; init; }
     }
 
     /// <summary>
@@ -1508,6 +1706,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         /// Gets its signature time-stamp of the national algorithms, for the provider's library to verify.
         /// </summary>
         public NationalStamp? NationalStamp { get; init; }
+
+        /// <summary>
+        /// Gets every certificate the signature carries anywhere, or <see langword="null"/> when they cannot be read.
+        /// </summary>
+        public IReadOnlyList<byte[]>? Carried { get; init; }
+
+        /// <summary>
+        /// Gets its validation data.
+        /// </summary>
+        public ValidationData Validation { get; init; } = new();
     }
 
     /// <summary>
