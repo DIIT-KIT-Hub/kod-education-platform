@@ -325,7 +325,9 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
         const href = link.trim();
         const chain = editor.chain().focus().extendMarkRange("link");
         if (href) {
-            chain.setLink({ href: /^(https?:|mailto:|tel:|\/)/i.test(href) ? href : `https://${href}` }).run();
+            // "//host" and "/\host" are other sites, not pages of the cabinet: they get the protocol they lack.
+            const complete = /^(https?:|mailto:|tel:|\/(?![/\\]))/i.test(href);
+            chain.setLink({ href: complete ? href : `https://${href.replace(/^[/\\]+/, "")}` }).run();
         } else {
             chain.unsetLink().run();
         }

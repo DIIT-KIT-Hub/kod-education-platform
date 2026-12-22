@@ -171,9 +171,11 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
 | Malicious uploads (renamed executables, zip bombs, decompression bombs) | content signatures per extension, XLSX package checks, image limits (megapixels, encodings, deadline) and re-encoding to AVIF without metadata | `UploadSafetyTests` |
+| A workbook that keeps the server calculating (`SUMPRODUCT` over a million rows, a link or an array formula over the whole sheet) | the import evaluates nothing: a cell with a formula is refused by its address, the sheet is read as a stream within limits of cells, characters and time, and a narrow lane of the whole server reads files (503 `import_busy`) | `WorkbookReaderTests`, `UserImportTests` |
+| A link in a message or an article that looks like the cabinet's and leads elsewhere (`//host`, `/\host`) | the sanitizer resolves the address as a browser does: another site's link is written out whole and opens in a new tab without a referrer or an opener | `RichTextSanitizerTests` |
 | A hostile PDF against the reader's browser (a fault in the viewer, a file that never ends) | the parser is a pinned pdf.js (`pdfjs-dist`, watched by `pnpm audit` and Dependabot) in a worker without network; at most 2000 pages, only the pages near the window are drawn and at most 16.7 million pixels each; closing the window ends the worker, also one that hangs | `pdfDocument.test.ts`, `PdfDialog.test.tsx` |
 | Stored XSS in news, chats, Markdown | allow-list sanitizer, no raw HTML in Markdown, strict CSP without inline scripts | `RichTextSanitizerTests`, `SecurityTests` |
-| CSV formula injection | formulas neutralized in exports | `UserSpreadsheetTests` |
+| CSV formula injection | every field quoted; a formula sign neutralized at the start of a value and after any separator inside it, so a program that splits by another separator finds none | `UserSpreadsheetTests` |
 | Files read from the disk directly | private files outside `wwwroot`, encrypted per organization (AES-256-GCM, a key per file by HKDF bound to its storage key) | `FileStorageTests` |
 
 ### Operations
@@ -190,7 +192,9 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Secrets in the audit trail's record of changes | the entities before and after are readable by `audit.view`: secrets are left out or masked (`[AuditIgnore]`, `[AuditMask]`, Identity's hash and stamp, the tables of tokens and keys) | `AuditChangesTests` |
 | Telemetry leaks secrets or is steered from outside (a role's password in a statement's text, a forged `traceparent` choosing the identifiers audit entries keep, the cabinet's trace identifiers sent to third parties) | statements with a password lose their text before any export (`SecretStatementRedactor`); incoming trace context and baggage ignored unless `Telemetry:TrustIncomingTraceContext`, nothing propagated out (`ClosedPropagator`); metrics carry bounded tags only, no person; the request log and spans keep no text of a request; the collector's headers only in the environment | `docs/OBSERVABILITY.md`, review rule |
 | A log that cannot be written fails in silence | sinks report through `SelfLog`: the error stream, `odc.log.failures`, `/health/ready` degraded for 15 minutes (`LogSinkReports`, `LogSinkHealth`; the PostgreSQL sink's account of its retention is no failure) | `docs/OBSERVABILITY.md` |
-| Vulnerable dependencies | CI lists vulnerable NuGet packages, `pnpm audit --prod`, CodeQL gate (exceptions name one finding: rule, file, line, its text), Dependabot with a cooldown; the runtime is pinned to 11.0.1 or newer (CI's runtime gate, and a host outside Development refuses an older one: `RuntimeVersion`) | `.github/workflows/ci.yml` |
+| Vulnerable dependencies | CI lists vulnerable NuGet packages, `pnpm audit --prod`, CodeQL gate (exceptions name one finding: rule, file, line, its text), Dependabot with a cooldown (the SDK too); the locked packages are compared with the advisories every day, also when nobody changes anything (audit OPS-07; terms: `SECURITY.md`, "Updates"); a version younger than three days is not taken (pnpm `minimumReleaseAge` without exceptions, `trustPolicy: no-downgrade`, NuGet `minPublishAgeHours`), packages come from nuget.org alone (`nuget.config`, audit OPS-06); the runtime is pinned to 11.0.1 or newer (CI's runtime gate, and a host outside Development refuses an older one: `RuntimeVersion`) | `.github/workflows/ci.yml`, `vulnerabilities.yml`, `NuGetConfigTests`, `workflows.test.mjs` |
+| A release somebody changed: a poisoned build machine, a swapped file on the way to the server (audit OPS-01) | only GitHub builds a release, from a commit of `develop` whose CI passed, with locked packages; the build has no right to write or sign, the job that attests and publishes runs no package of the build and waits for the owner's approval; the operator verifies the attestation (workflow, tag, hosted runner) and unpacks into a folder of root the service only reads; the SBOM names every component | `.github/workflows/release.yml`, `release-gate.test.mjs`, `sbom.test.mjs`, `docs/DEPLOYMENT.md` |
+| A package of the build reads the key of the real signing samples in CI (audit OPS-11) | the job that holds the key builds nothing: it takes the built tests from the server's job | `workflows.test.mjs` |
 
 ## Residual risks and assumptions
 
@@ -221,4 +225,22 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   `BackupRoot/audit/chain` are only as safe as that folder (keep it out of reach of the database's accounts, back it up).
 - The operator, PostgreSQL superusers and anyone with the Data Protection keys can read everything; the platform
   administrator sees every organization (audited in both trails).
+- A package that is malicious when the release is built is built into it: the attestation proves where the bytes come
+  from, not that they are sound. The client's test runner still runs beside the decrypted signing samples (not beside
+  their key). The owner's settings (`CONTRIBUTING.md`, "Repository settings": the environments, protected tags) are not
+  visible to CI.
+- **No antivirus scans the uploads** (audit WEB-04, ASVS 5.0 5.4.3; accepted on 2026-12-22, before the first release). A document,
+  a chat attachment or a file of a request may carry malware for the reader's computer (a macro, a crafted Office file or
+  PDF): the cabinet does not run it, but passes it on. What mitigates it: only signed-in people upload, each file is
+  audited or shown with its author; an allow-list of extensions whose content signature must match, no executables or
+  scripts; every file is served as a download (`Content-Disposition`, `nosniff`) and never as a page of the cabinet; images
+  are encoded again; a PDF opens in the cabinet's own reader without scripts; Office marks a file from the web and blocks its
+  macros. The workplaces need an antivirus of their own. Why not now: a scanner in the process or beside it (ClamAV) parses
+  the same hostile files with native code, needs a gigabyte of memory and fresh signatures, and holds every upload hostage
+  to its availability, while nothing is deployed yet. What would change the decision: uploads by people without an account or
+  from outside organizations at large, a requirement of a customer or of the state's authorization (КСЗІ, an authorized
+  system of a public body), or one real case. Then: a scan after the upload in a queue of its own, the file unavailable
+  until it passed, a scanner isolated from the application.
+- A sign-out the server never confirmed (no connection, audit WEB-08) leaves the refresh token cookie in the browser until
+  it expires (an hour idle, twelve at most): the page says so and repeats the sign-out while it is open.
 - The browser and its extensions are trusted while the user signs; a compromised device can misuse a key it reads.

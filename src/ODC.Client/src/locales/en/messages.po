@@ -1149,6 +1149,10 @@ msgctxt "help"
 msgid "Вихід на інших пристроях"
 msgstr "Signing out on other devices"
 
+#: src/app/pages/SignOutPage.tsx
+msgid "Вихід не завершено"
+msgstr "Sign-out not finished"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Вищий рівень"
@@ -4496,10 +4500,6 @@ msgstr "Could not delete the chat."
 msgid "Не вдалося вийти з чату."
 msgstr "Could not leave the chat."
 
-#: src/app/layout/UserMenu.tsx
-msgid "Не вдалося вийти. Спробуйте ще раз."
-msgstr "Could not sign out. Try again."
-
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -6906,6 +6906,10 @@ msgstr "Full name"
 msgid "Повторити (Ctrl+Shift+Z)"
 msgstr "Redo (Ctrl+Shift+Z)"
 
+#: src/app/pages/SignOutPage.tsx
+msgid "Повторити вихід"
+msgstr "Sign out again"
+
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Повторіть новий пароль"
 msgstr "Confirm new password"
@@ -7914,6 +7918,10 @@ msgstr "The server compares this number with the taxpayer ID in your key's certi
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Сервер кабінету"
 msgstr "Cabinet server"
+
+#: src/app/pages/SignOutPage.tsx
+msgid "Сервер не відповів, тому Ваш вхід у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано. Не закривайте її: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту."
+msgstr "The server did not answer, so your sign-in in this browser is still valid. This tab no longer holds the cabinet's data. Do not close it: the cabinet will sign you out again as soon as the connection is back. If this is not your computer and you cannot wait, delete this site's data in the browser settings."
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "сервер не перевіряє цей формат або підпис кількох файлів"

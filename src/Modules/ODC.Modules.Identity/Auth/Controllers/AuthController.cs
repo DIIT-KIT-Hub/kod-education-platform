@@ -203,7 +203,9 @@ internal sealed class AuthController : ApiControllerBase
         => (await handler.HandleAsync(new EnrollAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToOk();
 
     /// <summary>
-    /// Signs out: revokes the refresh token family and removes the token cookies.
+    /// Signs out: revokes the refresh token family, removes the token cookies and has the browser forget what it cached
+    /// of the cabinet (photos and files are cached; audit WEB-08). Only the cache: the cookies left keep the language and
+    /// the known device, the storage the theme — nothing of the session.
     /// </summary>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -213,7 +215,15 @@ internal sealed class AuthController : ApiControllerBase
     public async Task<Results<NoContent, ProblemHttpResult>> SignOutAsync(
         IRequestHandler<SignOutCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new SignOutCommand(), cancellationToken)).ToNoContent();
+    {
+        var result = await handler.HandleAsync(new SignOutCommand(), cancellationToken);
+        if (result.IsSuccess)
+        {
+            Response.Headers["Clear-Site-Data"] = "\"cache\"";
+        }
+
+        return result.ToNoContent();
+    }
 
     /// <summary>
     /// Changes the password of the signed-in user and re-issues the tokens of this browser; the other sign-ins end.

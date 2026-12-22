@@ -1,0 +1,52 @@
+import { act, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { unfinishedSignOut, unfinishedSignOutPath } from "@/features/auth/lib/signOut";
+import { makeAuthContext, makeUser } from "@/test/factories";
+import { navigatedTo, renderPage } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { SignOutPage } from "./SignOutPage";
+
+describe("SignOutPage", () => {
+    it("repeats the sign-out on demand until the server confirms it", async () => {
+        let up = false;
+        let signedIn = true;
+        mockApi("get", "/api/v1/auth/context", () =>
+            up ? Response.json(makeAuthContext(signedIn ? makeUser() : null)) : problem(503, "unavailable", ""),
+        );
+        const logout = mockApi("post", "/api/v1/auth/logout", () => {
+            signedIn = false;
+            return new Response(null, { status: 204 });
+        });
+        const { user, router } = renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state: unfinishedSignOut, user: null });
+
+        await user.click(screen.getByRole("button", { name: "Повторити вихід" }));
+        expect(await screen.findByRole("heading", { name: "Вихід не завершено" })).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe(unfinishedSignOutPath);
+
+        up = true;
+        await user.click(screen.getByRole("button", { name: "Повторити вихід" }));
+
+        expect(await navigatedTo()).toBe("/account/login");
+        expect(logout).toHaveLength(1);
+    });
+
+    it("finishes on its own when the connection comes back", async () => {
+        // The sign-in ended meanwhile (it expired): there is nothing left to end.
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
+        const logout = mockApi("post", "/api/v1/auth/logout", 204);
+        renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state: unfinishedSignOut, user: null });
+
+        act(() => void window.dispatchEvent(new Event("online")));
+
+        expect(await navigatedTo()).toBe("/account/login");
+        expect(logout).toHaveLength(0);
+    });
+
+    it("signs nobody out by a mere link to its address", async () => {
+        const logout = mockApi("post", "/api/v1/auth/logout", 204);
+        renderPage(<SignOutPage />, { path: unfinishedSignOutPath });
+
+        expect(await navigatedTo()).toBe("/");
+        expect(logout).toHaveLength(0);
+    });
+});

@@ -20,3 +20,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+  # The SDK global.json names: its runtime fixes come with the monthly updates.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3

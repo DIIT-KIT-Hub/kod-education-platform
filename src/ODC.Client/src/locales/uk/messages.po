@@ -1149,6 +1149,10 @@ msgctxt "help"
 msgid "Вихід на інших пристроях"
 msgstr "Вихід на інших пристроях"
 
+#: src/app/pages/SignOutPage.tsx
+msgid "Вихід не завершено"
+msgstr "Вихід не завершено"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Вищий рівень"
@@ -4496,10 +4500,6 @@ msgstr "Не вдалося видалити чат."
 msgid "Не вдалося вийти з чату."
 msgstr "Не вдалося вийти з чату."
 
-#: src/app/layout/UserMenu.tsx
-msgid "Не вдалося вийти. Спробуйте ще раз."
-msgstr "Не вдалося вийти. Спробуйте ще раз."
-
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -6906,6 +6906,10 @@ msgstr "Повна назва"
 msgid "Повторити (Ctrl+Shift+Z)"
 msgstr "Повторити (Ctrl+Shift+Z)"
 
+#: src/app/pages/SignOutPage.tsx
+msgid "Повторити вихід"
+msgstr "Повторити вихід"
+
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Повторіть новий пароль"
 msgstr "Повторіть новий пароль"
@@ -7914,6 +7918,10 @@ msgstr "Сервер звіряє цей номер із РНОКПП у сер�
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Сервер кабінету"
 msgstr "Сервер кабінету"
+
+#: src/app/pages/SignOutPage.tsx
+msgid "Сервер не відповів, тому Ваш вхід у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано. Не закривайте її: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту."
+msgstr "Сервер не відповів, тому Ваш вхід у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано. Не закривайте її: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту."
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "сервер не перевіряє цей формат або підпис кількох файлів"

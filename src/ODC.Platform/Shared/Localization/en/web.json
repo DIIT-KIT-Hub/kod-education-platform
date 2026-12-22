@@ -91,6 +91,8 @@
   "Сервер зараз обробляє багато зображень. Спробуйте ще раз за хвилину.": "The server is processing many images right now. Try again in a minute.",
   "Зображення надто велике або складне для обробки. Зменшіть його й спробуйте ще раз.": "The image is too large or too complex to process. Make it smaller and try again.",
   "Аркуш завеликий: дозволено до {0} рядків і {1} стовпців (перевірте, чи немає даних у далеких клітинках).": "The sheet is too large: up to {0} rows and {1} columns are allowed (check for data in distant cells).",
+  "Клітинка {0} містить формулу. Збережіть файл зі значеннями замість формул і спробуйте ще раз.": "Cell {0} contains a formula. Save the file with values instead of formulas and try again.",
+  "Сервер зараз читає інші файли імпорту. Спробуйте ще раз за хвилину.": "The server is reading other import files now. Try again in a minute.",
   "У файлі Excel забагато даних. Розділіть його на кілька файлів.": "The Excel file holds too much data. Split it into several files.",
   "Вміст файлу «{0}» не відповідає його типу. Перевірте, що файл не пошкоджений і має правильне розширення.": "The content of the file “{0}” does not match its type. Check that the file is not damaged and has the right extension.",
   "Запит містить недопустимі символи.": "The request contains characters that are not allowed.",

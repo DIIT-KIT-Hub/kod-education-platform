@@ -8,6 +8,7 @@ import { SignedInOutlet } from "@/app/layout/SignedInOutlet";
 import { adminPermissions } from "@/app/layout/navigation";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
 import { RouteError } from "@/app/pages/RouteError";
+import { SignOutPage } from "@/app/pages/SignOutPage";
 import { queryClient } from "@/app/providers/queryClient";
 import { RootLayout } from "@/app/layout/RootLayout";
 import { showSectionsOnly } from "./sectionAddresses";
@@ -26,6 +27,8 @@ const routes: RouteObject[] = [
             return null;
         },
         children: [
+            // Not lazy and outside the lazy layout of the account pages: it is shown when the server cannot be reached.
+            { path: "account/sign-out", Component: SignOutPage },
             {
                 path: "account",
                 lazy: async () => ({ Component: (await import("@/features/auth/components/AuthLayout")).AuthLayout }),

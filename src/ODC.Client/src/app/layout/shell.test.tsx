@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { lastPage } from "@/shared/lib/lastPage";
-import { Permissions } from "@/shared/session/session";
+import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -233,14 +233,18 @@ describe("UserMenu", () => {
         expect(logout).toHaveLength(0);
     });
 
-    it("reports a failed sign-out", async () => {
+    it("forgets the person even when the server does not answer, and leads to the page that repeats the sign-out", async () => {
         mockApi("post", "/api/v1/auth/logout", () => problem(500, "error", "Сервер недоступний."));
-        const { user } = renderPage(<UserMenu />, { path: "/" });
+        const { user, queryClient, router } = renderPage(<UserMenu />, { path: "/" });
+        queryClient.setQueryData(["chats", "list"], []);
 
         await user.click(screen.getByRole("button", { name: "Вийти" }));
         const dialog = within((await screen.findByRole("heading", { name: "Вийти з кабінету?" })).closest("dialog") as HTMLElement);
         await user.click(dialog.getAllByRole("button", { name: "Вийти" }).at(-1) as HTMLElement);
 
-        expect(await screen.findByText("Сервер недоступний.")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/account/sign-out");
+        expect(router.state.location.state).toEqual({ signOut: "unfinished" });
+        expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
+        expect(queryClient.getQueryData(authContextQuery.queryKey)).toMatchObject({ user: null, organizations: [] });
     });
 });

@@ -1,0 +1,76 @@
+# The service of the cabinet: /etc/systemd/system/odc.service (docs/DEPLOYMENT.md, "systemd"; audit OPS-04).
+# CI checks it with "systemd-analyze security --offline" (.github/workflows/ci.yml). systemd 250 or newer.
+[Unit]
+Description=ODC (Organizational Documents Cabinet)
+Documentation=https://github.com/DIIT-KIT-Hub/kod-education-platform/blob/develop/docs/DEPLOYMENT.md
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=exec
+User=odc
+Group=odc
+# /opt/odc/current is a link to the folder of the running version (root owns both; the service only reads them).
+WorkingDirectory=/opt/odc/current
+ExecStart=/usr/bin/dotnet /opt/odc/current/ODC.Web.dll --urls http://127.0.0.1:5000
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# The IIT library's modules load each other from this folder (as in CI).
+Environment=LD_LIBRARY_PATH=/opt/odc/current/iit
+# No debugger or profiler attaches to the process that holds the keys.
+Environment=DOTNET_EnableDiagnostics=0
+# root:root 0600: systemd reads it before it drops to the account.
+EnvironmentFile=/etc/odc/secrets.env
+
+# Exit 2: the start refused the settings, the runtime or the owner of a folder. Repeating it changes nothing.
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=2
+TimeoutStopSec=60
+
+# What it may write: /var/lib/odc and /var/log/odc (systemd creates them, 0700, the account's), the backups (created by
+# the administrator, best a volume of their own) and a /tmp nobody else sees (uploads under way).
+StateDirectory=odc
+StateDirectoryMode=0700
+LogsDirectory=odc
+LogsDirectoryMode=0700
+ReadWritePaths=/var/backups/odc
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+# What the process may ask of the kernel.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+KeyringMode=private
+LockPersonality=true
+# AF_NETLINK: the runtime and glibc read the machine's network addresses through it.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# MemoryDenyWriteExecute stays off: the JIT compiler of .NET writes the code it runs.
+
+# So a runaway request ends the service, which starts again, and never the machine. The relay's lane (some 0.5 GB), the PDF
+# checks (128 MB for each half of the processors) and the images fit into 4 GB on eight processors; fit it to yours.
+MemoryHigh=3G
+MemoryMax=4G
+TasksMax=1024
+LimitNOFILE=65536
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

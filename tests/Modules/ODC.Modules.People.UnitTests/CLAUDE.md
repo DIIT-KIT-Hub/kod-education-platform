@@ -42,4 +42,7 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
 - organization boundaries of shared accounts, the unit tree, the unit list and moves (`UnitAdministrationTests`) and
   unit types, spreadsheets (`UserSpreadsheetTests`: the РНОКПП column under its usual names too);
 - workbooks checked before they are opened (`UserSpreadsheetTests`: an archive that unpacks to far more than it weighs,
-  a sheet with a cell far away).
+  a sheet with a cell far away) and read without evaluating anything (`WorkbookReaderTests`, audit WEB-01: a formula
+  refused by its cell within seconds, ranges over the whole sheet not walked, numbers and dates shown as ClosedXML shows
+  them, one long shared text not multiplied, the lane of the imports); a CSV export in which no field begins a formula
+  whatever the separator (audit WEB-05).

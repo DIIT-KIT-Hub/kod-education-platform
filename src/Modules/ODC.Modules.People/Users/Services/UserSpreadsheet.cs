@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using CsvHelper;
 using ODC.Modules.People.Users.Dtos;
@@ -7,9 +8,9 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.People.Users.Services;
 
 /// <summary>
-/// Reads and writes user spreadsheets in XLSX (ClosedXML) and CSV (CsvHelper) formats.
+/// Reads and writes user spreadsheets in XLSX (<see cref="WorkbookReader"/>, ClosedXML) and CSV (CsvHelper) formats.
 /// </summary>
-internal sealed class UserSpreadsheet : IUserSpreadsheet
+internal sealed partial class UserSpreadsheet : IUserSpreadsheet
 {
     /// <summary>
     /// The maximum number of data rows accepted in one import.
@@ -87,15 +88,24 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     }
 
     /// <summary>
-    /// Prevents formula injection by prefixing values that spreadsheet apps would evaluate; a phone number (a plus, then
-    /// digits, spaces, hyphens and brackets only) stays as it is, but "+380+HYPERLINK(…)" does not.
+    /// Prevents formula injection: an apostrophe goes before every sign that a spreadsheet would take for the beginning of
+    /// a formula, at the start of the value and after anything inside it that some program separates fields by (audit
+    /// WEB-05): with a comma as the list separator of Windows "Іван,=1+1" is two cells whatever quotes stand around it. A
+    /// phone number (a plus, then digits, spaces, hyphens and brackets only) stays as it is, but "+380+HYPERLINK(…)" does
+    /// not.
     /// </summary>
     /// <param name="value">The cell value.</param>
     /// <returns>The safe value.</returns>
     internal static string? Neutralize(string? value)
-        => value is { Length: > 0 } && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !IsPhone(value)
-            ? "'" + value
-            : value;
+    {
+        if (string.IsNullOrEmpty(value) || IsPhone(value))
+        {
+            return value;
+        }
+
+        var safe = FormulaStartPattern().Replace(value, "$0'");
+        return safe[0] is '\t' or '\r' or '\n' ? "'" + safe : safe;
+    }
 
     /// <summary>
     /// Maps known columns to their index in the header row.
@@ -129,16 +139,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     {
         try
         {
-            using var workbook = WorkbookGuard.Open(content);
-            var sheet = workbook.Worksheets.First();
-            var used = WorkbookGuard.UsedRange(sheet, MaxRows + 1, MaxColumns);
-            if (used is null)
-            {
-                return [];
-            }
-
-            var columns = used.ColumnCount();
-            return [.. used.Rows().Select(row => Enumerable.Range(1, columns).Select(c => row.Cell(c).GetFormattedString()).ToList())];
+            return WorkbookReader.Read(content, MaxRows + 1, MaxColumns);
         }
         catch (Exception exception) when (exception is not InvalidDataException)
         {
@@ -176,7 +177,8 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     }
 
     /// <summary>
-    /// Writes a CSV file with a UTF-8 BOM and «;» delimiter (opens correctly in Excel with Ukrainian regional settings).
+    /// Writes a CSV file with a UTF-8 BOM and «;» delimiter (opens correctly in Excel with Ukrainian regional settings),
+    /// every field in quotes.
     /// </summary>
     /// <param name="headers">The header row.</param>
     /// <param name="rows">The data rows.</param>
@@ -184,7 +186,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     private static byte[] WriteCsv(string[] headers, IEnumerable<string?[]> rows)
     {
         using var stream = new MemoryStream();
-        var options = CsvWriterOptions.Default with { Separator = ';', WriteByteOrderMark = true };
+        var options = CsvWriterOptions.Default with { Separator = ';', Quoting = CsvQuoting.Always, WriteByteOrderMark = true };
         using (var csv = CsvWriter.Create(stream, options, leaveOpen: true))
         {
             foreach (var header in headers)
@@ -273,4 +275,12 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
         copy.Position = 0;
         return copy;
     }
+
+    /// <summary>
+    /// Matches the place right before a sign that begins a formula (= + - @ and their full-width forms) at the start of a
+    /// value or after a separator (comma, semicolon, vertical bar, tab, line break), white space and quotes in between.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex("(^|[,;|\\t\\r\\n])[\\s\"]*(?=[=+\\-@\\uFF1D\\uFF0B\\uFF0D\\uFF20])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FormulaStartPattern();
 }

@@ -1,0 +1,59 @@
+name: Vulnerable packages (daily)
+
+# A package that was sound when it was merged may have a published vulnerability today (audit OPS-07): the locked packages
+# of the default branch are compared with the advisories every day, not only when somebody changes something. A finding
+# fails the run, and GitHub tells whoever last changed the schedule by e-mail; it opens no public issue, which would tell
+# everybody which deployments are vulnerable before they are updated. The terms for a fix: SECURITY.md, "Updates".
+# CodeQL is not repeated here: its queries are pinned with the action, so unchanged code gives the same answer.
+#
+# GitHub runs a schedule only from the default branch, and stops it in a public repository after 60 days without a
+# commit (Actions → this workflow → Enable workflow).
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nuget:
+    name: NuGet packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: Vulnerable NuGet packages (direct and transitive)
+        run: |
+          # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
+          set -euo pipefail
+          dotnet restore OrganizationalDocumentsCabinet.slnx -p:NuGetAudit=false
+          dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  npm:
+    name: npm packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/ODC.Client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      # Any severity of what reaches the users' browsers; of the tools of the build and the tests, which run on the
+      # machines that build a release, the high ones.
+      - run: pnpm audit --prod
+      - run: pnpm audit --dev --audit-level high
+        if: ${{ !cancelled() }}

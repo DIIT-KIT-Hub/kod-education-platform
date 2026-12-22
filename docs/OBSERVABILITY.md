@@ -87,7 +87,8 @@ AWS CloudTrail чи ledger SQL Server):
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
 `odc.email.sent`, `odc.email.dead`, `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`.
 Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.email.dead`, `odc.log.failures`, частці
-відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`.
+відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
+й діями — [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
 
 ## Що лишилося на потім
 

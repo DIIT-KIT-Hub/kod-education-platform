@@ -1,0 +1,40 @@
+#!/bin/sh
+# An operator command of the cabinet (docs/ORGANIZATION-DATABASES.md) under the service's account, secrets and limits:
+#   sudo install -o root -g root -m 755 deploy/odc-command /usr/local/sbin/odc-command
+#   sudo odc-command backup --all
+# systemd reads /etc/odc/secrets.env as root and hands it to the command alone, so neither the account nor the shell of the
+# administrator ever holds the secrets, and what the command writes belongs to the service. The command's exit code is
+# this script's.
+set -eu
+
+if [ "$#" -eq 0 ]; then
+    echo "Name a command, for example: odc-command backup --all" >&2
+    exit 2
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run it with sudo: only root reads /etc/odc/secrets.env." >&2
+    exit 2
+fi
+
+# A terminal gets Ctrl+C and the output as they come; a timer or a pipe gets plain streams.
+if [ -t 0 ] && [ -t 1 ]; then
+    streams=--pty
+else
+    streams=--pipe
+fi
+
+exec systemd-run --quiet --wait --collect "$streams" --uid=odc --gid=odc \
+    --working-directory=/opt/odc/current \
+    --setenv=ASPNETCORE_ENVIRONMENT=Production \
+    --setenv=LD_LIBRARY_PATH=/opt/odc/current/iit \
+    --setenv=DOTNET_EnableDiagnostics=0 \
+    --property=EnvironmentFile=/etc/odc/secrets.env \
+    --property=StateDirectory=odc --property=StateDirectoryMode=0700 \
+    --property=LogsDirectory=odc --property=LogsDirectoryMode=0700 \
+    --property=ReadWritePaths=/var/backups/odc \
+    --property=UMask=0077 \
+    --property=ProtectSystem=strict --property=ProtectHome=read-only --property=PrivateTmp=true --property=PrivateDevices=true \
+    --property=NoNewPrivileges=true --property=CapabilityBoundingSet= \
+    --property=LimitCORE=0 \
+    /usr/bin/dotnet /opt/odc/current/ODC.Web.dll "$@"
