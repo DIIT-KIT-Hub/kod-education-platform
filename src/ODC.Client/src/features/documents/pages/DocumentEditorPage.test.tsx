@@ -41,7 +41,7 @@ const rejected: Schemas["DocumentEditModelDto"] = {
 
 /** The levels of CAdES, highest first. */
 const cadesLevels = [
-    "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки",
+    "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки",
     "CAdES-X Long — довгостроковий, з повними даними для перевірки",
     "CAdES-C — додається посилання на повні дані для перевірки",
     "CAdES-T — додається позначка часу",
@@ -190,28 +190,28 @@ describe("DocumentEditorPage", () => {
         expectFormat("CAdES");
         expect(await optionsOf(page.user, formatChoice)).toContain("ASiC-E. Дані та підпис зберігаються в архіві (розширений формат)");
         expect(screen.queryByText(/Рекомендуємо підписувати документи у форматі ASiC-E/)).not.toBeInTheDocument();
-        expect(await optionsOf(page.user, "Тип підпису")).toEqual([
+        expect(await optionsOf(page.user, "Розміщення підпису")).toEqual([
             "Підпис та дані в окремих файлах (detached)",
             "Підпис та дані в одному файлі (enveloped)",
         ]);
-        expect(await optionsOf(page.user, "Формат підпису")).toEqual(cadesLevels);
-        expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(cadesLevels[0] ?? "");
+        expect(await optionsOf(page.user, "Рівень підпису")).toEqual(cadesLevels);
+        expect(screen.getByRole("combobox", { name: "Рівень підпису" })).toHaveTextContent(cadesLevels[0] ?? "");
         // The algorithm is every signer's own choice when signing, never the route's.
         expect(screen.queryByRole("combobox", { name: "Алгоритм підпису" })).not.toBeInTheDocument();
 
         // ASiC: the type is the signature inside the container, and it decides the levels.
         await chooseFormat(page.user, "ASiC-E");
-        expect(await optionsOf(page.user, "Тип підпису")).toEqual(["CAdES", "XAdES"]);
-        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("XAdES");
-        expect(await optionsOf(page.user, "Формат підпису")).toEqual(xadesLevels);
-        expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(xadesLevels[1] ?? "");
-        await chooseOption(page.user, "Тип підпису", "CAdES");
-        expect(await optionsOf(page.user, "Формат підпису")).toEqual(cadesLevels);
-        expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(cadesLevels[0] ?? "");
+        expect(await optionsOf(page.user, "Формат підпису в контейнері")).toEqual(["CAdES", "XAdES"]);
+        expect(screen.getByRole("combobox", { name: "Формат підпису в контейнері" })).toHaveTextContent("XAdES");
+        expect(await optionsOf(page.user, "Рівень підпису")).toEqual(xadesLevels);
+        expect(screen.getByRole("combobox", { name: "Рівень підпису" })).toHaveTextContent(xadesLevels[1] ?? "");
+        await chooseOption(page.user, "Формат підпису в контейнері", "CAdES");
+        expect(await optionsOf(page.user, "Рівень підпису")).toEqual(cadesLevels);
+        expect(screen.getByRole("combobox", { name: "Рівень підпису" })).toHaveTextContent(cadesLevels[0] ?? "");
 
         await chooseFormat(page.user, "CAdES");
-        await chooseOption(page.user, "Тип підпису", "Підпис та дані в окремих файлах (detached)");
-        await chooseOption(page.user, "Формат підпису", cadesLevels[3] ?? "");
+        await chooseOption(page.user, "Розміщення підпису", "Підпис та дані в окремих файлах (detached)");
+        await chooseOption(page.user, "Рівень підпису", cadesLevels[3] ?? "");
         await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
 
         expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
@@ -230,9 +230,9 @@ describe("DocumentEditorPage", () => {
 
         await chooseFormat(page.user, "ASiC-E");
         // ASiC-E holds XAdES unless the author chooses CAdES.
-        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("XAdES");
-        await chooseOption(page.user, "Тип підпису", "CAdES");
-        await chooseOption(page.user, "Формат підпису", cadesLevels[2] ?? "");
+        expect(screen.getByRole("combobox", { name: "Формат підпису в контейнері" })).toHaveTextContent("XAdES");
+        await chooseOption(page.user, "Формат підпису в контейнері", "CAdES");
+        await chooseOption(page.user, "Рівень підпису", cadesLevels[2] ?? "");
         await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
 
         expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
@@ -250,7 +250,7 @@ describe("DocumentEditorPage", () => {
         await openSignature(page);
 
         // Another level of the same kind continues the signatures.
-        await chooseOption(page.user, "Формат підпису", /^PAdES-B-LTA/);
+        await chooseOption(page.user, "Рівень підпису", /^PAdES-B-LTA/);
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
 
         await chooseFormat(page.user, "ASiC-E");
@@ -294,15 +294,15 @@ describe("DocumentEditorPage", () => {
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
         expectFormat("XAdES");
-        expect(await optionsOf(page.user, "Тип підпису")).toEqual([
+        expect(await optionsOf(page.user, "Розміщення підпису")).toEqual([
             "Підпис та дані в окремих файлах (detached)",
             "Підпис та дані в одному файлі (enveloped)",
         ]);
 
         // Enveloped puts the signature inside an XML document: a .docx cannot take it, and the route is not saved.
-        await chooseOption(page.user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
+        await chooseOption(page.user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
         expect(screen.getByText(/вкладає підпис у сам документ XML: оберіть файл XML/)).toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveAttribute("aria-invalid", "true");
+        expect(screen.getByRole("combobox", { name: "Розміщення підпису" })).toHaveAttribute("aria-invalid", "true");
         expect(screen.getByRole("button", { name: "Зберегти зміни" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" })).toBeDisabled();
 
@@ -322,15 +322,15 @@ describe("DocumentEditorPage", () => {
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
         expectFormat("ASiC-E");
-        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("XAdES");
+        expect(screen.getByRole("combobox", { name: "Формат підпису в контейнері" })).toHaveTextContent("XAdES");
 
-        await chooseOption(page.user, "Формат підпису", xadesLevels[0] ?? "");
+        await chooseOption(page.user, "Рівень підпису", xadesLevels[0] ?? "");
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
 
-        await chooseOption(page.user, "Тип підпису", "CAdES");
+        await chooseOption(page.user, "Формат підпису в контейнері", "CAdES");
         expect(screen.getByText("Підписи буде анульовано")).toBeInTheDocument();
 
-        await chooseOption(page.user, "Тип підпису", "XAdES");
+        await chooseOption(page.user, "Формат підпису в контейнері", "XAdES");
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
     });
 

@@ -45,7 +45,7 @@ export function Content() {
             </ul>
             <p>
                 The full list of roles and permissions is in the “<Ref to="roles">Roles and permissions</Ref>” chapter. If you need access
-                to a section of the cabinet, create a request (<Ui>Requests</Ui>) or write to the administrator. Trying to open an
+                to a section of the cabinet, create a request (<Ui>Support</Ui>) or write to the administrator. Trying to open an
                 unavailable page shows “You don't have access to this section”.
             </p>
             <p>Changes to permissions take effect within 5 minutes at most, without signing in again.</p>

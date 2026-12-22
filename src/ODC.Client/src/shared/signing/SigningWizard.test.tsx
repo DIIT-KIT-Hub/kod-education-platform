@@ -1283,19 +1283,19 @@ describe("SigningWizard", () => {
             expect(await optionsOf(user, "Алгоритм підпису")).toEqual(["ДСТУ 4145 з ДСТУ 7564", "ДСТУ 4145 з ГОСТ 34.311"]);
 
             // ASiC-E holds XAdES unless the user chooses CAdES, which switches the levels.
-            expect(await optionsOf(user, "Тип підпису")).toEqual(["CAdES", "XAdES"]);
-            expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
+            expect(await optionsOf(user, "Формат підпису в контейнері")).toEqual(["CAdES", "XAdES"]);
+            expect(screen.getByRole("combobox", { name: "Рівень підпису" })).toHaveTextContent(
                 "XAdES-B-LT — додаються повні дані для перевірки",
             );
-            await chooseOption(user, "Тип підпису", "CAdES");
-            expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
-                "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки",
+            await chooseOption(user, "Формат підпису в контейнері", "CAdES");
+            expect(screen.getByRole("combobox", { name: "Рівень підпису" })).toHaveTextContent(
+                "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки",
             );
 
             // PAdES has no type; its levels are the baseline ones, highest first.
             await chooseFormat(user, "PAdES");
-            expect(screen.queryByRole("combobox", { name: "Тип підпису" })).not.toBeInTheDocument();
-            expect(await optionsOf(user, "Формат підпису")).toEqual([
+            expect(screen.queryByRole("combobox", { name: "Формат підпису в контейнері" })).not.toBeInTheDocument();
+            expect(await optionsOf(user, "Рівень підпису")).toEqual([
                 "PAdES-B-LTA — підпис для тривалого (архівного) зберігання",
                 "PAdES-B-LT — додаються повні дані для перевірки",
                 "PAdES-B-T — додається позначка часу",
@@ -1303,12 +1303,12 @@ describe("SigningWizard", () => {
             ]);
 
             await chooseFormat(user, "CAdES");
-            expect(await optionsOf(user, "Тип підпису")).toEqual([
+            expect(await optionsOf(user, "Розміщення підпису")).toEqual([
                 "Підпис та дані в окремих файлах (detached)",
                 "Підпис та дані в одному файлі (enveloped)",
             ]);
-            await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
-            await chooseOption(user, "Формат підпису", "CAdES-T — додається позначка часу");
+            await chooseOption(user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
+            await chooseOption(user, "Рівень підпису", "CAdES-T — додається позначка часу");
             await chooseOption(user, "Алгоритм підпису", "ДСТУ 4145 з ГОСТ 34.311");
             expect(screen.getByText("Підпис та дані в одному файлі (enveloped) · CAdES-T · ДСТУ 4145 з ГОСТ 34.311")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
@@ -1332,11 +1332,11 @@ describe("SigningWizard", () => {
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["<order/>"], "order.xml", { type: "application/xml" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await chooseFormat(user, "XAdES");
-            expect(await optionsOf(user, "Тип підпису")).toEqual([
+            expect(await optionsOf(user, "Розміщення підпису")).toEqual([
                 "Підпис та дані в окремих файлах (detached)",
                 "Підпис та дані в одному файлі (enveloped)",
             ]);
-            await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
+            await chooseOption(user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
             expect(screen.queryByText(/оберіть файл XML/)).not.toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
@@ -1353,11 +1353,11 @@ describe("SigningWizard", () => {
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt", { type: "text/plain" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await chooseFormat(user, "XAdES");
-            expect(await optionsOf(user, "Тип підпису")).toEqual([
+            expect(await optionsOf(user, "Розміщення підпису")).toEqual([
                 "Підпис та дані в окремих файлах (detached)",
                 "Підпис та дані в одному файлі (enveloped)",
             ]);
-            await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
+            await chooseOption(user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
             expect(
                 screen.getByText(
                     "Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)».",
@@ -1367,7 +1367,7 @@ describe("SigningWizard", () => {
             expect(panel("Додаткові параметри")).toHaveAttribute("open");
             expect(screen.getByRole("button", { name: "Далі" })).toBeDisabled();
 
-            await chooseOption(user, "Тип підпису", "Підпис та дані в окремих файлах (detached)");
+            await chooseOption(user, "Розміщення підпису", "Підпис та дані в окремих файлах (detached)");
             expect(screen.queryByText(/оберіть файл XML/)).not.toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);

@@ -78,7 +78,7 @@ const sections: readonly AdminSection[] = [
     },
     {
         to: "/admin/requests",
-        title: msg`Звернення`,
+        title: msg`Звернення до підтримки`,
         description: msg`Помилки, пропозиції та запитання користувачів: відповіді, виконавці, статус.`,
         icon: LifeBuoy,
         permissions: [Permissions.ticketsManage],

@@ -279,7 +279,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const chosenLevel = fixed ? fixed.level : asLevel(chosenFormat, level);
     const summaryFormat = formatInfo?.title ?? chosenFormat;
     const packagingTitle = packagings.find((item) => item.id === chosenPackaging)?.title;
-    // «Тип підпису»: detached or enveloped for CAdES and XAdES, the signature inside for ASiC; PAdES has none.
+    // «Розміщення підпису» or «Формат підпису в контейнері»: detached or enveloped for CAdES and XAdES, the signature inside for ASiC; PAdES has none.
     const summaryType = formatInfo?.packaging
         ? packagingTitle
             ? t(packagingTitle)
@@ -1073,8 +1073,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // The format, the type and the level, as both ways of signing list them.
     const signatureItems = [
         [t`Формат`, summaryFormat] as const,
-        ...(summaryType === null ? [] : [[t`Тип підпису`, summaryType] as const]),
-        [t`Формат підпису`, summaryLevel] as const,
+        ...(summaryType === null
+            ? []
+            : [[isContainer(format) ? t`Формат підпису в контейнері` : t`Розміщення підпису`, summaryType] as const]),
+        [t`Рівень підпису`, summaryLevel] as const,
     ];
 
     const keyForm = (
@@ -1159,7 +1161,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: t`Формат, алгоритм і тип підпису, копія в кабінеті.`,
+                                  description: t`Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті.`,
                                   content: parametersStep,
                                   complete: packagingIssue === null,
                               },

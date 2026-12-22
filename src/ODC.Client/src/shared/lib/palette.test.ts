@@ -84,6 +84,7 @@ describe("tokensOf", () => {
             expect(contrast(of(`${tone}-on-inverse`), of("inverse")), tone).toBeGreaterThanOrEqual(3);
         }
 
+        expect(contrast(of("text"), of("selected")), "the chosen tab").toBeGreaterThanOrEqual(4.5);
         expect(contrast(of("on-primary"), of("primary"))).toBeGreaterThanOrEqual(4.5);
         expect(contrast(of("on-primary"), of("primary-hover"))).toBeGreaterThanOrEqual(4.5);
         expect(contrast(of("on-inverse"), of("inverse"))).toBeGreaterThanOrEqual(4.5);

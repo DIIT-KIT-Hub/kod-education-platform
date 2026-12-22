@@ -218,11 +218,11 @@ msgid "CAdES-X Long — довгостроковий, з повними дани
 msgstr "CAdES-X Long — long-term, with full data for verification"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"
+msgid "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки"
 msgstr "CAdES-X Long — long-term, with full CA data for verification"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long (повні дані ЦСК)"
+msgid "CAdES-X Long (повні дані надавача)"
 msgstr "CAdES-X Long (full CA data)"
 
 #: src/shared/signing/formats.ts
@@ -2292,15 +2292,15 @@ msgid "З повними даними для перевірки (CAdES-X Long)"
 msgstr "With full validation data (CAdES-X Long)"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З повними даними ЦСК для перевірки (CAdES-X Long)"
-msgstr "With the CA's full validation data (CAdES-X Long)"
+msgid "З повними даними надавача для перевірки (CAdES-X Long)"
+msgstr "With full CA data for verification (CAdES-X Long)"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З позначкою часу від ЕП ({name})"
+msgid "З позначкою часу підпису ({name})"
 msgstr "With a signature timestamp ({name})"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З позначкою часу від ЕП (CAdES-T)"
+msgid "З позначкою часу підпису (CAdES-T)"
 msgstr "With a signature timestamp (CAdES-T)"
 
 #: src/shared/signing/signatureRows.ts
@@ -2773,13 +2773,9 @@ msgstr "Zoom in"
 msgid "Збільшити зображення: {alt}"
 msgstr "Enlarge the image: {alt}"
 
-#: src/app/layout/navigation.ts
-#: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
-#: src/shared/i18n/display.ts
-#: src/shared/session/adminSections.ts
 msgid "Звернення"
 msgstr "Requests"
 
@@ -2793,10 +2789,12 @@ msgctxt "audit-field"
 msgid "Звернення"
 msgstr "Request"
 
-#: src/features/help/lib/contents.ts
-msgctxt "help"
-msgid "Звернення"
-msgstr "Requests"
+#: src/features/tickets/pages/TicketPage.tsx
+#: src/features/tickets/pages/TicketsAdminPage.tsx
+#: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
+msgid "Звернення до підтримки"
+msgstr "Support requests"
 
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Звернення закрито"
@@ -3665,10 +3663,6 @@ msgstr "Comments"
 #: src/features/news/components/Discussion.tsx
 msgid "Коментарів ще немає. Напишіть перший."
 msgstr "No comments yet. Write the first one."
-
-#: src/app/layout/navigation.ts
-msgid "Комунікації"
-msgstr "Communication"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Контакти"
@@ -4911,6 +4905,10 @@ msgstr "Unknown signature format."
 msgid "Недоступний"
 msgstr "Unavailable"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Некваліфікований"
+msgstr "Not qualified"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/home/pages/HomePage.tsx
 msgid "Немає документів на підпис"
@@ -4922,8 +4920,8 @@ msgid "Немає доступу до телефону? <0>Увійти за р�
 msgstr "No access to your phone? <0>Sign in with a recovery code</0>."
 
 #: src/shared/signing/client.ts
-msgid "Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз."
-msgstr "Can't reach the provider's (CA) server. Check your connection and try again."
+msgid "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
+msgstr "No connection to the provider's server. Check the connection and try again."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
@@ -5939,10 +5937,6 @@ msgstr "Awaiting activation"
 msgid "Очікують мого підпису"
 msgstr "Awaiting my signature"
 
-#: src/shared/signing/signatureRows.ts
-msgid "П.І.Б."
-msgstr "Full name"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Пакування підпису"
@@ -6256,6 +6250,10 @@ msgstr "Drag and zoom the photo so the face is inside the circle."
 msgid "Питання вирішилося або звернення більше не актуальне?"
 msgstr "Is the issue resolved, or is the request no longer relevant?"
 
+#: src/shared/signing/signatureRows.ts
+msgid "ПІБ"
+msgstr "Full name"
+
 #: src/features/admin/pages/UsersPage.tsx
 msgid "ПІБ або електронна пошта"
 msgstr "Full name or email"
@@ -6458,10 +6456,6 @@ msgstr "Signed by me"
 msgid "Підписані файли"
 msgstr "Signed files"
 
-#: src/app/layout/navigation.ts
-msgid "Підписання"
-msgstr "Signing"
-
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписання документа"
@@ -6555,6 +6549,7 @@ msgstr "Sign the taxpayer ID statement?"
 msgid "Підписати інші файли"
 msgstr "Sign other files"
 
+#: src/app/layout/navigation.ts
 #: src/features/home/pages/HomePage.tsx
 msgid "Підписати файл"
 msgstr "Sign a file"
@@ -6750,7 +6745,16 @@ msgstr "Confirm the address"
 msgid "Підтвердьте пошту кодом і задайте пароль."
 msgstr "Confirm your email with a code and set a password."
 
+#: src/app/layout/navigation.ts
 #: src/features/tickets/components/TicketThread.tsx
+#: src/features/tickets/pages/NewTicketPage.tsx
+#: src/features/tickets/pages/TicketPage.tsx
+#: src/features/tickets/pages/TicketsPage.tsx
+msgid "Підтримка"
+msgstr "Support"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
 msgid "Підтримка"
 msgstr "Support"
 
@@ -7648,6 +7652,12 @@ msgctxt "audit-field"
 msgid "Рівень вкладеності"
 msgstr "Nesting level"
 
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/signatureRows.ts
+#: src/shared/signing/SigningWizard.tsx
+msgid "Рівень підпису"
+msgstr "Signature level"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Рівень підпису"
@@ -7763,6 +7773,11 @@ msgstr "Size of the file without the signature"
 #: src/shared/signing/signatureRows.ts
 msgid "Розмір файлу з підписом"
 msgstr "Size of the file with the signature"
+
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/SigningWizard.tsx
+msgid "Розміщення підпису"
+msgstr "Signature placement"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
@@ -8126,6 +8141,10 @@ msgstr "The chat list and a new chat"
 #: src/features/chats/components/Conversation.tsx
 msgid "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
 msgstr "This person no longer works in this organization. You can no longer write here, but the conversation is kept."
+
+#: src/app/layout/navigation.ts
+msgid "Спілкування"
+msgstr "Communication"
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -8634,9 +8653,7 @@ msgstr "Root unit's type"
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
 msgstr "A type can be deleted once no unit uses it."
 
-#: src/shared/signing/SignatureChoice.tsx
 #: src/shared/signing/signatureRows.ts
-#: src/shared/signing/SigningWizard.tsx
 msgid "Тип підпису"
 msgstr "Signature type"
 
@@ -9146,16 +9163,15 @@ msgstr "Format"
 msgid "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
 msgstr "A key format of certain providers, including the CA “Ukraine” (ЦСК «Україна»)."
 
-#: src/shared/signing/SignatureChoice.tsx
-#: src/shared/signing/signatureRows.ts
-#: src/shared/signing/SigningWizard.tsx
-msgid "Формат підпису"
-msgstr "Signature format"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Формат підпису"
 msgstr "Signature format"
+
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/SigningWizard.tsx
+msgid "Формат підпису в контейнері"
+msgstr "Signature format in the container"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
@@ -9168,8 +9184,8 @@ msgid "Формат тексту"
 msgstr "Text format"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Формат, алгоритм і тип підпису, копія в кабінеті."
-msgstr "Signature format, algorithm and type, and a copy in the cabinet."
+msgid "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
+msgstr "Signature format, placement and level, algorithm, and a copy in the cabinet."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

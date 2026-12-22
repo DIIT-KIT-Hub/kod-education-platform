@@ -165,9 +165,9 @@
 }
 
 .category:has(input:checked) {
-    border-color: var(--ds-color-text);
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
+    border-color: var(--ds-color-primary);
+    background: var(--ds-color-surface);
+    box-shadow: inset 0 0 0 1px var(--ds-color-primary);
 }
 
 /* The mark of the chosen one, as every choice of the cabinet carries (see Segmented). */

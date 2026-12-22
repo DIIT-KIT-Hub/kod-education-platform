@@ -48,7 +48,7 @@ export const moduleNames: Record<AppModule, MessageDescriptor> = {
     Administration: msg`Адміністрування`,
     Audit: msg`Аудит`,
     Chats: msg`Чати`,
-    Tickets: msg`Звернення`,
+    Tickets: msg`Звернення до підтримки`,
 };
 
 /**

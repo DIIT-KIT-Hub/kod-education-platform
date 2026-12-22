@@ -44,7 +44,7 @@ export function Content() {
                         </td>
                         <td>
                             The provider's timestamp server is temporarily unavailable. Try again in a few minutes. If you urgently sign
-                            your own files, choose a <Ui>Signature format</Ui> without a timestamp (“CAdES-BES — basic verification…”,
+                            your own files, choose a <Ui>Signature level</Ui> without a timestamp (“CAdES-BES — basic verification…”,
                             “XAdES-B-B — basic verification…” or “PAdES-B-B — basic verification…”); for a document its author sets the
                             format on the route.
                         </td>
@@ -70,9 +70,9 @@ export function Content() {
                             … / Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.
                         </td>
                         <td>
-                            Under the <Ui>Signature type</Ui> field (in <Ui>More settings</Ui>): the enveloped type of XAdES suits a single
-                            XML file only. Choose <Ui>Signature and data in separate files (detached)</Ui> or another format (for example
-                            the recommended ASiC-E).
+                            Under the <Ui>Signature placement</Ui> field (in <Ui>More settings</Ui>): the enveloped option of XAdES suits a
+                            single XML file only. Choose <Ui>Signature and data in separate files (detached)</Ui> or another format (for
+                            example the recommended ASiC-E).
                         </td>
                     </tr>
                     <tr>
@@ -201,14 +201,14 @@ export function Content() {
                         <td>The document timestamp is damaged or does not match the file.</td>
                         <td>
                             A B-LTA signature: the archival timestamp the signing tool appended after the signature does not match the file.
-                            Sign again; if the error repeats, choose the signature format B-LT for the route.
+                            Sign again; if the error repeats, choose the signature level B-LT for the route.
                         </td>
                     </tr>
                     <tr>
                         <td>The document timestamp was issued by an authority that is not on the trust list.</td>
                         <td>
                             The archival timestamp (B-LTA) comes from a timestamping server that is not on the trust list. Sign again
-                            through your qualified provider or choose the signature format B-LT.
+                            through your qualified provider or choose the signature level B-LT.
                         </td>
                     </tr>
                 </tbody>

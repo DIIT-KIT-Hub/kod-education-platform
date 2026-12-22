@@ -95,17 +95,17 @@ const groups: readonly NavigationGroup[] = [
         icon: Briefcase,
         items: [
             { to: "/documents", text: msg`Документи`, icon: FileText, permissions: [Permissions.documentsView], tabBar: true },
-            { to: "/signing", text: msg`Підписання`, icon: Signature, permissions: [Permissions.signingUse], tabBar: false },
+            { to: "/signing", text: msg`Підписати файл`, icon: Signature, permissions: [Permissions.signingUse], tabBar: false },
         ],
     },
     {
         id: "communication",
-        text: msg`Комунікації`,
+        text: msg`Спілкування`,
         icon: MessageCircle,
         items: [
             { to: "/chats", text: msg`Чати`, icon: MessagesSquare, permissions: [Permissions.chatsUse], tabBar: true },
             { to: "/news", text: msg`Новини`, icon: Newspaper, permissions: [], tabBar: true },
-            { to: "/requests", text: msg`Звернення`, icon: LifeBuoy, permissions: [], tabBar: false },
+            { to: "/requests", text: msg`Підтримка`, icon: LifeBuoy, permissions: [], tabBar: false },
         ],
     },
     {

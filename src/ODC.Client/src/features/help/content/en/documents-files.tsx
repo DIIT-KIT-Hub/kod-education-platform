@@ -32,7 +32,7 @@ export function Content() {
                     <Code>.xml</Code>).
                 </li>
                 <li>
-                    To verify a signature, open <Ui>Signing</Ui> → <Ui>Verify</Ui> and add the signature file (for a detached signature,
+                    To verify a signature, open <Ui>Sign a file</Ui> → <Ui>Verify</Ui> and add the signature file (for a detached signature,
                     together with the original). See “<Ref to="signing-verify">Verifying a signature</Ref>”.
                 </li>
             </ul>

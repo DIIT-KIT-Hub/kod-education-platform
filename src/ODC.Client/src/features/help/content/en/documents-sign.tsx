@@ -35,7 +35,7 @@ export function Content() {
                     <Ref to="signing-keys">Keys and providers</Ref>”.
                 </li>
                 <li>
-                    You don't choose the file format, the signature type or the signature format: the author set them on the route (see “
+                    You don't choose the signature format, placement or level: the author set them on the route (see “
                     <Ref to="documents-route">Signing route</Ref>”). To see them, unfold <Ui>Signature settings</Ui> under the key. There
                     you can also choose the <Ui>Signature algorithm</Ui> — <Ui>DSTU 4145 with DSTU 7564</Ui> (the default) or{" "}
                     <Ui>DSTU 4145 with GOST 34.311</Ui>; it applies to DSTU 4145 keys.

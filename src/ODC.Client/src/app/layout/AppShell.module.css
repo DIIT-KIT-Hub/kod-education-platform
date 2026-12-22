@@ -146,17 +146,18 @@
 }
 
 .navLink:hover {
-    background: var(--ds-color-surface-3);
+    background: var(--ds-color-surface-2);
     color: var(--ds-color-text);
 }
 .navLink:active {
     transform: scale(0.98);
 }
 
+/* Where the person is: a quiet fill. The ink belongs to the action of the page. */
 .navLink.active {
-    background: var(--ds-color-primary);
-    color: var(--ds-color-on-primary);
-    box-shadow: var(--ds-shadow-md);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
+    font-weight: 750;
 }
 
 .active svg {
@@ -176,11 +177,6 @@
     line-height: 1.4;
     text-align: center;
     animation: var(--ds-anim-pop-fast);
-}
-
-.active .count {
-    background: var(--ds-color-on-primary);
-    color: var(--ds-color-primary);
 }
 
 .navLink:focus-visible,
@@ -220,7 +216,7 @@
 }
 
 .groupHeader:hover {
-    background: var(--ds-color-surface-3);
+    background: var(--ds-color-surface-2);
 }
 
 .chevron {
@@ -272,10 +268,6 @@
     display: grid;
     gap: 0.25rem;
     padding-block: 0.25rem;
-}
-
-.groupItems .navLink.active {
-    box-shadow: none;
 }
 
 /* Drawer (popover) */
@@ -395,8 +387,17 @@
 }
 
 .tab.active {
-    background: var(--ds-color-primary);
-    color: var(--ds-color-on-primary);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
+}
+
+/* A fill is not drawn in forced colours. */
+@media (forced-colors: active) {
+    .navLink.active,
+    .tab.active {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
 }
 
 .tab {
@@ -569,6 +570,11 @@
     }
     :global([data-sidebar="collapsed"]) .sidebar .navGroup[data-open] {
         background: var(--ds-color-surface-2);
+    }
+    /* On that track the grey of the current entry would be lost: a sheet on it, like the current tab. */
+    :global([data-sidebar="collapsed"]) .sidebar .navGroup[data-open] .navLink.active {
+        background: var(--ds-color-selected);
+        box-shadow: inset 0 0 0 1px var(--ds-color-border-strong);
     }
     :global([data-sidebar="collapsed"]) .sidebar .groupItems {
         margin-left: -1px;

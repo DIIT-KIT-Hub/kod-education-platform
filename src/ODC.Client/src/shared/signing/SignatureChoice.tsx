@@ -31,7 +31,7 @@ export interface SignatureChoiceProps {
     readonly packaging: SignPackaging;
     /**
      * Why the chosen packaging cannot sign the files (XAdES enveloped of anything but one XML file: {@link
-     * packagingProblem}), shown under «Тип підпису»; the step or the route cannot go on while it stands.
+     * packagingProblem}), shown under «Розміщення підпису»; the step or the route cannot go on while it stands.
      */
     readonly packagingError?: string | null;
     /** The chosen level (for ASiC it also decides the signature inside). */
@@ -55,10 +55,10 @@ export interface SignatureChoiceProps {
 
 /**
  * Every format, type and level of a qualified signature, as Дія offers them: the format as a list («Виберіть, в якому
- * форматі підписати документ», ASiC-E marked recommended with Дія's advice under it), then «Тип підпису» (detached or
+ * форматі підписати документ», ASiC-E marked recommended with Дія's advice under it), then «Розміщення підпису» (detached or
  * enveloped for CAdES and XAdES — XAdES enveloped puts the signature inside the signed XML document, so another file
  * shows {@link SignatureChoiceProps.packagingError} instead of signing detached —, the signature inside for ASiC; none
- * for PAdES) and «Формат підпису» (the levels of that kind of signature, highest first). With a
+ * for PAdES) and «Рівень підпису» (the levels of that kind of signature, highest first). With a
  * {@link SignatureChoiceProps.summary} the settings after the format are folded as «Додаткові параметри», which unfold by
  * themselves when the type cannot sign the files.
  * @param props The props.
@@ -85,7 +85,7 @@ export function SignatureChoice({
             {children}
             {offeredPackagings.length > 0 && (
                 <Field
-                    label={t`Тип підпису`}
+                    label={t`Розміщення підпису`}
                     error={packagingError ?? undefined}
                     hint={
                         format === "XAdES" && !packagingError
@@ -104,7 +104,7 @@ export function SignatureChoice({
                 </Field>
             )}
             {isContainer(format) && (
-                <Field label={t`Тип підпису`}>
+                <Field label={t`Формат підпису в контейнері`}>
                     {(control) => (
                         <Select
                             {...control}
@@ -115,7 +115,7 @@ export function SignatureChoice({
                     )}
                 </Field>
             )}
-            <Field label={t`Формат підпису`}>
+            <Field label={t`Рівень підпису`}>
                 {(control) => (
                     <Select
                         {...control}

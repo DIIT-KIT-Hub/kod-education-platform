@@ -67,13 +67,13 @@ export function levelTitle(result: VerifyResult, level: string | null | undefine
             case "BES":
                 return i18n._(msg`Базовий (CAdES-BES)`);
             case "T":
-                return i18n._(msg`З позначкою часу від ЕП (CAdES-T)`);
+                return i18n._(msg`З позначкою часу підпису (CAdES-T)`);
             case "C":
                 return i18n._(msg`З посиланнями на повні дані для перевірки (CAdES-C)`);
             case "XL":
                 return i18n._(msg`З повними даними для перевірки (CAdES-X Long)`);
             case "XL-CSK":
-                return i18n._(msg`З повними даними ЦСК для перевірки (CAdES-X Long)`);
+                return i18n._(msg`З повними даними надавача для перевірки (CAdES-X Long)`);
             default:
                 return unknown();
         }
@@ -88,7 +88,7 @@ export function levelTitle(result: VerifyResult, level: string | null | undefine
         case "B-B":
             return i18n._(msg`Базовий (${name})`);
         case "B-T":
-            return i18n._(msg`З позначкою часу від ЕП (${name})`);
+            return i18n._(msg`З позначкою часу підпису (${name})`);
         case "B-LT":
             return i18n._(msg`З повними даними для перевірки (${name})`);
         case "B-LTA":
@@ -156,7 +156,7 @@ export function signatureRows(result: VerifyResult, signature: VerifiedSignature
     const signer = signature.signer;
     const rows: (SignatureRow | null)[] = [
         { label: signerHeading(signature, index, result.signatures.length), value: signer.commonName || signer.fullName },
-        signer.fullName ? { label: i18n._(msg`П.І.Б.`), value: signer.fullName } : null,
+        signer.fullName ? { label: i18n._(msg`ПІБ`), value: signer.fullName } : null,
         row(i18n._(msg`Країна`), countryName(signer.country)),
         row(i18n._(msg`РНОКПП`), signer.drfo),
         row(i18n._(msg`Організація (установа)`), signer.organization),
@@ -174,12 +174,13 @@ export function signatureRows(result: VerifyResult, signature: VerifiedSignature
                   value: signature.qualified && signature.qscd ? i18n._(msg`Кваліфікований`) : i18n._(msg`Удосконалений`),
               },
         { label: i18n._(msg`Тип контейнера`), value: containerName(result) },
-        { label: i18n._(msg`Формат підпису`), value: levelTitle(result, signature.level) },
+        { label: i18n._(msg`Рівень підпису`), value: levelTitle(result, signature.level) },
         signature.qualified === null || signature.qualified === undefined
             ? null
             : {
                   label: i18n._(msg`Сертифікат`),
-                  value: signature.qualified ? i18n._(msg`Кваліфікований`) : i18n._(msg`Удосконалений`),
+                  // A certificate is qualified or not; «удосконалений» is said of a signature (Law 2155-VIII).
+                  value: signature.qualified ? i18n._(msg`Кваліфікований`) : i18n._(msg`Некваліфікований`),
                   warning: !signature.qualified,
               },
     ];

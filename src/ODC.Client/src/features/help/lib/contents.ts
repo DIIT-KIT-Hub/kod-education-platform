@@ -216,7 +216,7 @@ export const helpChapters: readonly HelpChapter[] = [
     },
     {
         id: "requests",
-        title: msg({ message: "Звернення", context: "help" }),
+        title: msg({ message: "Підтримка", context: "help" }),
         icon: LifeBuoy,
         summary: msg({
             message: "Повідомлення про помилки, пропозиції та запитання до тих, хто опікується кабінетом, і листування з ними.",

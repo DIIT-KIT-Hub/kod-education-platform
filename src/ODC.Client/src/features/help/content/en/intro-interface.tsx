@@ -26,7 +26,7 @@ export function Content() {
                 <li>
                     <strong>On a computer</strong> (screens from 1024 px) the menu is always visible on the left. At the top are{" "}
                     <Ui>Home</Ui> and <Ui>Notifications</Ui> <Icon icon={Bell} />, then the sections: <Ui>Document workflow</Ui> (
-                    <Ui>Documents</Ui>, <Ui>Signing</Ui>), <Ui>Communication</Ui> (<Ui>Chats</Ui>, <Ui>News</Ui>, <Ui>Requests</Ui>),{" "}
+                    <Ui>Documents</Ui>, <Ui>Sign a file</Ui>), <Ui>Communication</Ui> (<Ui>Chats</Ui>, <Ui>News</Ui>, <Ui>Support</Ui>),{" "}
                     <Ui>Organization</Ui> (<Ui>Structure</Ui>, <Ui>Administration</Ui>), followed by <Ui>Help</Ui>. One section is open at a
                     time — the one of the page you are viewing (on the home page, the first one); clicking the name of another section{" "}
                     <Icon icon={ChevronDown} /> opens it and folds the previous one. A number next to <Ui>Chats</Ui> shows unread messages

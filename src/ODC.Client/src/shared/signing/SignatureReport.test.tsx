@@ -80,7 +80,7 @@ describe("SignatureReport", () => {
         const seal = screen.getByRole("region", { name: "ТОВ Приклад" });
         expect(within(seal).getByText("Електронна печатка - 2")).toBeInTheDocument();
         // A certificate that is not qualified is a warning; so is a time no time-stamp confirms.
-        expect(within(seal).getByText("Удосконалений", { selector: "span" })).toBeInTheDocument();
+        expect(within(seal).getByText("Некваліфікований", { selector: "span" })).toBeInTheDocument();
         expect(within(seal).getByText(formatDateTime("2026-12-11T09:05:07Z"), { selector: "span" })).toBeInTheDocument();
     });
 

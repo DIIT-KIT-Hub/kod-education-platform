@@ -131,6 +131,37 @@
     display: none;
 }
 
+/* A laptop's room: denser cells, so the last columns do not go under the actions that stay in sight. */
+@container data-grid (min-width: 48rem) and (max-width: 66rem) {
+    .table > thead > tr > th {
+        padding-inline: 0.625rem;
+        letter-spacing: 0.02em;
+    }
+
+    .table > tbody > tr > td {
+        padding-inline: 0.625rem;
+    }
+
+    .table > * > tr > :is(th, td):first-child {
+        padding-inline-start: var(--ds-space-4);
+    }
+
+    .table > * > tr > :is(th, td):last-child {
+        padding-inline-end: var(--ds-space-4);
+    }
+
+    .table > tbody > tr > td[data-primary] {
+        min-width: 12rem;
+    }
+}
+
+/* A window of 1280 px beside the open sidebar. */
+@container data-grid (min-width: 48rem) and (max-width: 60rem) {
+    .table > * > tr > :is(th, td):not(:first-child, :last-child) {
+        padding-inline: 0.45rem;
+    }
+}
+
 /* Too narrow for a table: every row becomes a card. */
 @container data-grid (max-width: 47.99rem) {
     .sort {

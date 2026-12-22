@@ -88,7 +88,7 @@
   "Файл має містити рівно один новий підпис.": "The file must contain exactly one new signature.",
   "Файл має містити рівно один підпис.": "The file must contain exactly one signature.",
   "Час підпису не відповідає документу: підпишіть поточну версію документа.": "The signing time does not match the document: sign the current version of the document.",
-  "Параметри підпису некоректні. Перевірте формат і тип підпису та підпишіть ще раз.": "The signature options are invalid. Check the signature format and type and sign again.",
+  "Параметри підпису некоректні. Перевірте формат, розміщення й рівень підпису та підпишіть ще раз.": "The signature options are invalid. Check the signature format, placement and level and sign again.",
   "Сервер зараз обробляє багато зображень. Спробуйте ще раз за хвилину.": "The server is processing many images right now. Try again in a minute.",
   "Зображення надто велике або складне для обробки. Зменшіть його й спробуйте ще раз.": "The image is too large or too complex to process. Make it smaller and try again.",
   "Аркуш завеликий: дозволено до {0} рядків і {1} стовпців (перевірте, чи немає даних у далеких клітинках).": "The sheet is too large: up to {0} rows and {1} columns are allowed (check for data in distant cells).",

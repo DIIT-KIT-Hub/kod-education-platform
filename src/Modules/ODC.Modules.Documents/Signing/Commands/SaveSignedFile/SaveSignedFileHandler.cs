@@ -193,7 +193,7 @@ internal sealed class SaveSignedFileHandler(
         var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
         if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !SignatureChain.IsLevelOf(request.Format, level)))
         {
-            return Error.Validation(Texts.T("Параметри підпису некоректні. Перевірте формат і тип підпису та підпишіть ще раз."));
+            return Error.Validation(Texts.T("Параметри підпису некоректні. Перевірте формат, розміщення й рівень підпису та підпишіть ще раз."));
         }
 
         if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))

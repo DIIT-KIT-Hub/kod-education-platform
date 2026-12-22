@@ -83,7 +83,7 @@ export function NewTicketPage() {
 
     return (
         <>
-            <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }, { text: t`Нове звернення` }]} />
+            <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }, { text: t`Нове звернення` }]} />
 
             <form className={styles.form} noValidate onSubmit={handleSubmit(submit)}>
                 <Card title={t`Про що звернення?`}>

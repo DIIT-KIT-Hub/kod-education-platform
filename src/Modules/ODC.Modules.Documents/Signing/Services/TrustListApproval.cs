@@ -54,7 +54,7 @@ internal sealed partial class TrustListApproval(TrustListStore store, TrustDecis
             await decisions.RecordAsync(
                 held,
                 novelty,
-                string.Create(CultureInfo.InvariantCulture, $"Список довіри {described.Tag}, нові сертифікати ЦСК: {(authorities.Length > 0 ? authorities : "—")}; нові сервери надавачів: {(servers.Length > 0 ? servers : "—")}"),
+                string.Create(CultureInfo.InvariantCulture, $"Список довіри {described.Tag}, нові сертифікати надавачів: {(authorities.Length > 0 ? authorities : "—")}; нові сервери надавачів: {(servers.Length > 0 ? servers : "—")}"),
                 cancellationToken);
             LogApproved(logger, described.Tag, described.Authorities.Count, described.Servers.Count);
 

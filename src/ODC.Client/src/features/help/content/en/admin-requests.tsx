@@ -9,8 +9,8 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Requests</Ui> lists the requests of all users of the cabinet. You get a notification about
-                every new request (see “<Ref to="notifications-kinds">What notifications are about</Ref>”).
+                <Ui>Administration</Ui> → <Ui>Support requests</Ui> lists the requests of all users of the cabinet. You get a notification
+                about every new request (see “<Ref to="notifications-kinds">What notifications are about</Ref>”).
             </p>
             <Figure
                 src={requestsAdminImage}

@@ -45,13 +45,13 @@ describe("NavGroups", () => {
     it("opens the section of the current page and folds the others", () => {
         renderMenu("/chats/7");
 
-        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "true");
-        expect(header("Комунікації")).toHaveAttribute("data-current");
+        expect(header("Спілкування")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Спілкування")).toHaveAttribute("data-current");
         expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
         expect(header("Документообіг")).not.toHaveAttribute("data-current");
-        expect(body("Комунікації")).not.toHaveAttribute("inert");
+        expect(body("Спілкування")).not.toHaveAttribute("inert");
         expect(body("Документообіг")).toHaveAttribute("inert");
-        expect(within(body("Комунікації")).getByRole("link", { name: "Чати" })).toHaveAttribute("href", "/chats");
+        expect(within(body("Спілкування")).getByRole("link", { name: "Чати" })).toHaveAttribute("href", "/chats");
     });
 
     it("opens the section of a subpage of the administration", () => {
@@ -62,7 +62,7 @@ describe("NavGroups", () => {
     it("keeps every section folded on a page that belongs to none", () => {
         renderMenu("/notifications");
 
-        for (const name of ["Документообіг", "Комунікації", "Організація"]) {
+        for (const name of ["Документообіг", "Спілкування", "Організація"]) {
             expect(header(name)).toHaveAttribute("aria-expanded", "false");
         }
     });
@@ -72,7 +72,7 @@ describe("NavGroups", () => {
 
         expect(header("Документообіг")).toHaveAttribute("aria-expanded", "true");
         expect(header("Документообіг")).not.toHaveAttribute("data-current");
-        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "false");
+        expect(header("Спілкування")).toHaveAttribute("aria-expanded", "false");
     });
 
     it("shows the manual as a plain link and leaves the profile to the user's card", () => {
@@ -97,12 +97,12 @@ describe("NavGroups", () => {
     it("lets the page open its own section again after the user went elsewhere", async () => {
         const page = renderMenu("/documents");
 
-        await page.user.click(header("Комунікації"));
-        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "true");
+        await page.user.click(header("Спілкування"));
+        expect(header("Спілкування")).toHaveAttribute("aria-expanded", "true");
         await act(() => page.router.navigate("/structure"));
 
         expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
-        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "false");
+        expect(header("Спілкування")).toHaveAttribute("aria-expanded", "false");
     });
 
     it("shows a section with one entry as that entry", () => {
@@ -110,35 +110,35 @@ describe("NavGroups", () => {
 
         expect(screen.queryByRole("button", { name: /^Документообіг/u })).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Документи" })).toHaveAttribute("href", "/documents");
-        expect(screen.queryByRole("link", { name: "Підписання" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Підписати файл" })).not.toBeInTheDocument();
     });
 
     it("sums the unread counts of a folded section and shows them on the entry of an open one", () => {
         renderMenu("/documents", { counts: { "/chats": 3, "/news": 4 } });
 
-        expect(within(header("Комунікації")).getByLabelText("Непрочитаних: 7")).toHaveTextContent("7");
+        expect(within(header("Спілкування")).getByLabelText("Непрочитаних: 7")).toHaveTextContent("7");
         expect(within(header("Документообіг")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
     });
 
     it("caps a large count and moves it from the header to the entry when the section is open", () => {
         renderMenu("/chats", { counts: { "/chats": 150 } });
 
-        expect(within(header("Комунікації")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
-        expect(within(body("Комунікації")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+        expect(within(header("Спілкування")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
+        expect(within(body("Спілкування")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
     });
 
     it("caps the count of a folded section at 99+", () => {
         renderMenu("/documents", { counts: { "/chats": 150 } });
 
-        expect(within(header("Комунікації")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+        expect(within(header("Спілкування")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
     });
 
     it("names a section beside its icon, like an entry (the collapsed rail shows no labels)", () => {
         const onHint = vi.fn();
         renderMenu("/documents", { onHint });
 
-        fireEvent.mouseEnter(header("Комунікації"));
-        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Комунікації");
+        fireEvent.mouseEnter(header("Спілкування"));
+        expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Спілкування");
         fireEvent.focus(header("Організація"));
         expect(onHint).toHaveBeenLastCalledWith(expect.anything(), "Організація");
     });
@@ -148,9 +148,9 @@ describe("NavGroups", () => {
         const onHint = vi.fn();
         const page = renderMenu("/documents", { onNavigate, onHint });
 
-        fireEvent.mouseEnter(screen.getByRole("link", { name: "Підписання" }));
-        expect(onHint).toHaveBeenCalledWith(expect.anything(), "Підписання");
-        await page.user.click(screen.getByRole("link", { name: "Підписання" }));
+        fireEvent.mouseEnter(screen.getByRole("link", { name: "Підписати файл" }));
+        expect(onHint).toHaveBeenCalledWith(expect.anything(), "Підписати файл");
+        await page.user.click(screen.getByRole("link", { name: "Підписати файл" }));
 
         expect(onNavigate).toHaveBeenCalledTimes(1);
     });

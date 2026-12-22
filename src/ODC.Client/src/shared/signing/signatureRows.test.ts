@@ -161,17 +161,17 @@ describe("levelTitle", () => {
     it("names every CAdES level", () => {
         const cades = result({ format: "CAdES" });
         expect(levelTitle(cades, "BES")).toBe("Базовий (CAdES-BES)");
-        expect(levelTitle(cades, "T")).toBe("З позначкою часу від ЕП (CAdES-T)");
+        expect(levelTitle(cades, "T")).toBe("З позначкою часу підпису (CAdES-T)");
         expect(levelTitle(cades, "C")).toBe("З посиланнями на повні дані для перевірки (CAdES-C)");
         expect(levelTitle(cades, "XL")).toBe("З повними даними для перевірки (CAdES-X Long)");
-        expect(levelTitle(cades, "XL-CSK")).toBe("З повними даними ЦСК для перевірки (CAdES-X Long)");
+        expect(levelTitle(cades, "XL-CSK")).toBe("З повними даними надавача для перевірки (CAdES-X Long)");
     });
 
     it("names every baseline level of XAdES and PAdES with the format", () => {
         for (const format of ["XAdES", "PAdES"] as const) {
             const verified = result({ format });
             expect(levelTitle(verified, "B-B")).toBe(`Базовий (${format}-B-B)`);
-            expect(levelTitle(verified, "B-T")).toBe(`З позначкою часу від ЕП (${format}-B-T)`);
+            expect(levelTitle(verified, "B-T")).toBe(`З позначкою часу підпису (${format}-B-T)`);
             expect(levelTitle(verified, "B-LT")).toBe(`З повними даними для перевірки (${format}-B-LT)`);
             expect(levelTitle(verified, "B-LTA")).toBe(`З повними даними для архівного зберігання (${format}-B-LTA)`);
         }
@@ -179,7 +179,7 @@ describe("levelTitle", () => {
 
     it("names the level of the signature inside an ASiC container by its kind", () => {
         expect(levelTitle(result({ format: "ASiC", asic: "S", kind: "CAdES" }), "XL-CSK")).toBe(
-            "З повними даними ЦСК для перевірки (CAdES-X Long)",
+            "З повними даними надавача для перевірки (CAdES-X Long)",
         );
         expect(levelTitle(result({ format: "ASiC", asic: "E", kind: "XAdES" }), "B-LT")).toBe(
             "З повними даними для перевірки (XAdES-B-LT)",
@@ -275,7 +275,7 @@ describe("signatureRows", () => {
         const rows = signatureRows(result(), signature(), 0);
         expect(texts(rows)).toEqual([
             "Підписувач: Шевченко Тарас",
-            "П.І.Б.: Шевченко Тарас Григорович",
+            "ПІБ: Шевченко Тарас Григорович",
             "Країна: Україна",
             "РНОКПП: 1234567899",
             "Організація (установа): ТОВ «Кобзар»",
@@ -287,7 +287,7 @@ describe("signatureRows", () => {
             "Алгоритм підпису: ДСТУ 4145",
             "Тип підпису: Кваліфікований",
             "Тип контейнера: Підпис та дані в окремих файлах (CAdES detached)",
-            "Формат підпису: Базовий (CAdES-BES)",
+            "Рівень підпису: Базовий (CAdES-BES)",
             "Сертифікат: Кваліфікований",
         ]);
         expect(rows.filter((row) => row.warning === true).map((row) => row.label)).toEqual([
@@ -306,7 +306,7 @@ describe("signatureRows", () => {
             "Підписувач: ",
             "Час підпису: Відсутній",
             "Тип контейнера: Підписаний PDF-файл (PAdES)",
-            "Формат підпису: Не визначено",
+            "Рівень підпису: Не визначено",
         ]);
 
         const unnamed = signatureRows(
@@ -322,7 +322,7 @@ describe("signatureRows", () => {
     it("shows the full name as the signer when the certificate has no common name", () => {
         const rows = signatureRows(result(), signature({ signer: { ...fullSigner, commonName: "" } }), 0);
         expect(rows[0]).toEqual({ label: "Підписувач", value: "Шевченко Тарас Григорович" });
-        expect(rows[1]).toEqual({ label: "П.І.Б.", value: "Шевченко Тарас Григорович" });
+        expect(rows[1]).toEqual({ label: "ПІБ", value: "Шевченко Тарас Григорович" });
     });
 
     it("calls a qualified certificate without a qualified device an advanced signature", () => {
@@ -336,7 +336,7 @@ describe("signatureRows", () => {
     it("warns about a certificate that is not qualified", () => {
         const rows = signatureRows(result(), signature({ qualified: false, qscd: true }), 0);
         expect(rowOf(rows, "Тип підпису")?.value).toBe("Удосконалений");
-        expect(rowOf(rows, "Сертифікат")).toEqual({ label: "Сертифікат", value: "Удосконалений", warning: true });
+        expect(rowOf(rows, "Сертифікат")).toEqual({ label: "Сертифікат", value: "Некваліфікований", warning: true });
     });
 
     it("names the algorithm of every key type", () => {
@@ -365,7 +365,7 @@ describe("signatureRows", () => {
         const asic = result({ format: "ASiC", asic: "E", kind: "XAdES", packaging: null });
         const rows = signatureRows(asic, signature({ level: "B-LTA", isTimeStamp: true, isSignatureTimeStamp: true }), 0);
         expect(rowOf(rows, "Тип контейнера")?.value).toBe("Підпис та дані в архіві (розширений) (ASiC-E)");
-        expect(rowOf(rows, "Формат підпису")?.value).toBe("З повними даними для архівного зберігання (XAdES-B-LTA)");
+        expect(rowOf(rows, "Рівень підпису")?.value).toBe("З повними даними для архівного зберігання (XAdES-B-LTA)");
         expect(rows.some((row) => row.warning === true)).toBe(false);
     });
 });

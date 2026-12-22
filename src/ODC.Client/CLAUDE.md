@@ -265,10 +265,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `packagingProblem(format, packaging, count, xml)`: why a choice cannot be signed, never a silent change of it),
   `SignatureChoice` (every format, type, level and algorithm of a qualified signature, as Дія offers them: the format
   — a `Select` «Оберіть, у якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» (off in the document editor: `recommend`) and Дія's
-  tip —, «Алгоритм підпису», «Тип підпису» — detached/enveloped for CAdES and XAdES alike (XAdES enveloped puts the
+  tip —, «Алгоритм підпису», «Розміщення підпису» — detached/enveloped for CAdES and XAdES alike (XAdES enveloped puts the
   signature inside the signed XML document, so it takes exactly one XML file: otherwise `packagingProblem` gives the
   field's error through the `packagingError` prop and the wizard's «Далі» / the editor's saves are disabled), or the
-  CAdES/XAdES inside an ASiC container, which follows from the level —, «Формат підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
+  CAdES/XAdES inside an ASiC container («Формат підпису в контейнері»), which follows from the level —, «Рівень підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
   `BES` or the baseline `B-LTA` … `B-B`, highest first); the algorithm is the signer's choice when signing
   (`AlgorithmField`, also on a document's key step), never part of a route nor sent to the server,
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
@@ -404,9 +404,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `emptyAction` is the way on from an empty list («Скинути фільтри», the first item). `Pagination` shows nothing while
   everything fits on the smallest page.
 - Words: «підписант», «кабінет» (not «система»), «електронна пошта», «застосунок-автентифікатор», «Довірчий список»,
-  «надіслати на підпис», «Статус»; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
+  «надіслати на підпис», «Статус»; of a signature: «формат» (CAdES, PAdES, ASiC-E), «рівень» (CAdES-T, B-LT), «розміщення» (detached,
+  enveloped), «тип» only for «кваліфікований» / «удосконалений», a certificate is «кваліфікований» or «некваліфікований», the CA is
+  «надавач», never «ЦСК»; «Підтримка» is the section, «звернення» what a person sends there; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
   "Could not …". A button names its action, an event of the audit log what happened («Роль змінено»).
-- Monochrome Diia-like style, Manrope (fonts in `shared/styles/fonts`), Lucide icons (`lucide-react` through `<Icon>`).
+- **What is chosen is light, what acts is ink**: the current entry of a menu takes `--ds-color-surface-3`, the current tab the sheet
+  `--ds-color-selected`, a chosen card (`Segmented`) an ink frame and a check mark, a chosen option of a `Select` its check mark. The
+  ink fill is for the primary button and for what waits for the person, so it is the one dark place of a page; only controls the
+  size of a glyph (a check box, a day of the calendar, an editor's tool, an icon to pick) keep it as their chosen state.
+- Monochrome style of the cabinet's own, Manrope (fonts in `shared/styles/fonts`), Lucide icons (`lucide-react` through `<Icon>`).
 - A page that fills the window (the chats) sets `data-fill` on its root: the shell gives it what the organization's bar
   leaves. A name that may hold its own «…» goes into a quoted text through `insideQuotes` (`shared/lib/quotes.ts`).
 - An address of something that does not exist or is out of reach shows an `EmptyState` with the way back
@@ -416,7 +422,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   Figures (`StatCard`) are compact: the number first, a quiet icon in the corner, «0» muted; `inverse` marks only what waits for
   the person. Tabs carry no icons unless they are two or three. A state that is usual (`Активний`, `Працює`) is an outline badge,
   the filled one is for what stands out. Counters of zero are not drawn on cards.
-- A hovered choice that is not chosen (`Segmented`) only takes a tint: the ink fill there reads as «chosen».
+- A hovered choice that is not chosen (`Segmented`) only takes a tint: a frame there reads as «chosen».
 - **A person is addressed in the vocative** (`addressName` in `shared/i18n/vocative.ts`: «Добрий день, Олександре!»): a name whose
   form is not in its list is left out («Добрий день!»), never guessed nor put in the nominative.
 - A link names what it opens («Усі документи», never «Усі»); a button starts with a verb («Створити нові коди»).

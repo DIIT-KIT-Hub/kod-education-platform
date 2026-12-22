@@ -55,7 +55,7 @@ export function TicketsPage() {
     return (
         <>
             <PageHeader
-                title={t`Звернення`}
+                title={t`Підтримка`}
                 subtitle={t`Повідомте про помилку, запропонуйте покращення або поставте запитання — відповідь прийде сюди й у сповіщення.`}
                 actions={
                     <ButtonLink to="/requests/new" icon={Plus}>

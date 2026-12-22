@@ -65,7 +65,7 @@ export function TicketPage() {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
-                <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Звернення`, to: "/requests" }]} />
+                <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }]} />
                 {isRefusal(ticket.error) && (
                     <Card>
                         <EmptyState
@@ -91,8 +91,8 @@ export function TicketPage() {
                 title={data.subject}
                 breadcrumbs={
                     fromAdmin
-                        ? [...hub, { text: t`Звернення`, to: "/admin/requests" }, { text: `№ ${data.number}` }]
-                        : [{ text: t`Звернення`, to: "/requests" }, { text: `№ ${data.number}` }]
+                        ? [...hub, { text: t`Звернення до підтримки`, to: "/admin/requests" }, { text: `№ ${data.number}` }]
+                        : [{ text: t`Підтримка`, to: "/requests" }, { text: `№ ${data.number}` }]
                 }
                 actions={
                     data.canManage &&

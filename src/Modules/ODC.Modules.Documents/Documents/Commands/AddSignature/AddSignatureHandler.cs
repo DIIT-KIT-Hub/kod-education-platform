@@ -79,7 +79,7 @@ internal sealed class AddSignatureHandler(
         // A signature in another format, packaging or level is refused before anything is read or verified.
         if (!document.IsSignedWith(command.Format, command.Packaging, command.Level))
         {
-            return Error.Validation(Texts.T("Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту."));
+            return Error.Validation(Texts.T("Підпишіть документ у форматі, з розміщенням і рівнем підпису, які задав автор маршруту."));
         }
 
         if (!await db.Members.AnyAsync(m => m.Id == me, cancellationToken))

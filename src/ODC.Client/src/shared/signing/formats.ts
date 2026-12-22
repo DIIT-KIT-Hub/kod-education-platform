@@ -77,7 +77,7 @@ export const formats: readonly FormatInfo[] = [
 export const recommendedFormat: SignFormat = "AsicE";
 
 /**
- * The packagings of CAdES and XAdES («Тип підпису»): detached, or enveloped — the data in the CAdES file, the XAdES
+ * The packagings of CAdES and XAdES («Розміщення підпису»): detached, or enveloped — the data in the CAdES file, the XAdES
  * signature inside the signed XML document.
  */
 export const packagings: readonly { readonly id: SignPackaging; readonly title: MessageDescriptor }[] = [
@@ -99,12 +99,12 @@ export const defaultAlgorithm: SignAlgorithm = "DSTU7564";
 
 /**
  * The kind of a signature: CAdES and XAdES stand alone or inside an ASiC container, PAdES only in a PDF. It decides
- * which levels («Формат підпису») are offered.
+ * which levels («Рівень підпису») are offered.
  */
 export type SignatureKind = "CAdES" | "XAdES" | "PAdES";
 
 /**
- * The kinds of signature an ASiC container may hold (the «Тип підпису» of ASiC).
+ * The kinds of signature an ASiC container may hold («Формат підпису в контейнері»).
  */
 export const containerKinds: readonly ("CAdES" | "XAdES")[] = ["CAdES", "XAdES"];
 
@@ -122,7 +122,7 @@ export interface LevelInfo {
  */
 export const levels: Readonly<Record<SignatureKind, readonly LevelInfo[]>> = {
     CAdES: [
-        { id: "XL-CSK", title: msg`CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки` },
+        { id: "XL-CSK", title: msg`CAdES-X Long — довгостроковий, з повними даними надавача для перевірки` },
         { id: "XL", title: msg`CAdES-X Long — довгостроковий, з повними даними для перевірки` },
         { id: "C", title: msg`CAdES-C — додається посилання на повні дані для перевірки` },
         { id: "T", title: msg`CAdES-T — додається позначка часу` },
@@ -252,7 +252,7 @@ export function breaksChain(
 }
 
 /**
- * The short name of a signature level for summaries and cards: «CAdES-X Long (повні дані ЦСК)», «CAdES-T»,
+ * The short name of a signature level for summaries and cards: «CAdES-X Long (повні дані надавача)», «CAdES-T»,
  * «XAdES-B-LT», «PAdES-B-LTA». A level that does not fit the format (stored by an earlier version) is shown as it is.
  * @param format The format of the signature (XAdES or PAdES names its baseline levels; ASiC follows the level).
  * @param level The level.
@@ -265,7 +265,7 @@ export function levelName(format: string, level: string | null | undefined): str
 
     switch (level) {
         case "XL-CSK":
-            return format === "CAdES" || isContainer(format) ? i18n._(msg`CAdES-X Long (повні дані ЦСК)`) : level;
+            return format === "CAdES" || isContainer(format) ? i18n._(msg`CAdES-X Long (повні дані надавача)`) : level;
         case "XL":
             return format === "CAdES" || isContainer(format) ? "CAdES-X Long" : level;
         case "C":
@@ -357,7 +357,7 @@ export function isXmlFile(name: string, contentType?: string | null): boolean {
 }
 
 /**
- * The packagings offered for a format («Тип підпису»), as Дія offers them: detached and enveloped for CAdES and XAdES,
+ * The packagings offered for a format («Розміщення підпису»), as Дія offers them: detached and enveloped for CAdES and XAdES,
  * none for the formats without a choice. XAdES enveloped puts the signature inside the signed XML document, so it
  * signs one XML file only: {@link packagingProblem} says so when anything else is chosen, instead of hiding the type.
  * @param format The format.

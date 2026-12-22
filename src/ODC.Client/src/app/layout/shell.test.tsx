@@ -159,7 +159,7 @@ describe("AppShell", () => {
             const { user } = renderShell("/", []);
             const menu = screen.getByRole("complementary", { name: "Головне меню" });
             const home = within(menu).getByRole("link", { name: "Головна" });
-            const section = within(menu).getByRole("button", { name: "Комунікації" });
+            const section = within(menu).getByRole("button", { name: "Спілкування" });
 
             // The expanded menu shows the names itself.
             await user.hover(home);

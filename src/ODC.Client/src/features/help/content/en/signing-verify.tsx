@@ -10,7 +10,7 @@ export function Content() {
         <>
             <Steps>
                 <li>
-                    Open <Ui>Signing</Ui> → the <Ui>Verify</Ui> tab.
+                    Open <Ui>Sign a file</Ui> → the <Ui>Verify</Ui> tab.
                 </li>
                 <li>
                     Drag in the signed file (<Code>*.p7s</Code>, <Code>*.pdf</Code>, <Code>*.xml</Code>, <Code>*.asics</Code>,{" "}
@@ -97,7 +97,7 @@ export function Content() {
                             When the signature was made and what attests it (in brackets). Most reliable: “confirmed by a qualified
                             signature timestamp of the provider” or “…content timestamp of the provider”: the provider attested the time.
                             Shown in red: a time only the signer's computer stated (“not confirmed by a qualified signature timestamp…”, as
-                            in the basic signature formats) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the
+                            at the basic signature levels) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the
                             signature holds no time.
                         </td>
                     </tr>
@@ -124,7 +124,7 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>
-                            <Ui>Container type</Ui>, <Ui>Signature format</Ui>
+                            <Ui>Container type</Ui>, <Ui>Signature level</Ui>
                         </td>
                         <td>
                             How the signature is kept with the data (for example “Signature and data in an archive (extended) (ASiC-E)”) and
@@ -136,7 +136,7 @@ export function Content() {
                             <Ui>Certificate</Ui>
                         </td>
                         <td>
-                            <Ui>Qualified</Ui> or <Ui>Advanced</Ui> (in red): whether the certificate was issued as a qualified one.
+                            <Ui>Qualified</Ui> or <Ui>Not qualified</Ui> (in red): whether the certificate was issued as a qualified one.
                         </td>
                     </tr>
                 </tbody>

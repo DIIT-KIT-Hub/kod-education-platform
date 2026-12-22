@@ -9,14 +9,14 @@ export function Content() {
     return (
         <>
             <p>
-                Open <Ui>Signing</Ui> in the menu. The <Ui>Sign</Ui> tab contains a three-step wizard. The top of the page shows which step
-                you're on; you can return to a completed step with the <Ui>Back</Ui> button or by clicking its number.
+                Open <Ui>Sign a file</Ui> in the menu. The <Ui>Sign</Ui> tab contains a three-step wizard. The top of the page shows which
+                step you're on; you can return to a completed step with the <Ui>Back</Ui> button or by clicking its number.
             </p>
             <p>
                 Your <Ui>Taxpayer ID</Ui> and its status are always shown above the steps: <Ui>Confirmed</Ui>, <Ui>Not confirmed</Ui> or{" "}
                 <Ui>Not entered</Ui>, with what to do about it. The signing window of a document shows the same.
             </p>
-            <Figure src={signingFilesImage} alt="Signing files" caption="The “Signing” tool: sign any files on your computer." />
+            <Figure src={signingFilesImage} alt="Signing files" caption="The “File signing” page: sign any files on your computer." />
             <h2>Step 1. Files</h2>
             <Steps>
                 <li>
@@ -52,7 +52,7 @@ export function Content() {
                             algorithm.
                         </li>
                         <li>
-                            <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
+                            <Ui>Signature placement</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
                             <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E and ASiC-S — the signature inside the container,{" "}
                             <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type. In XAdES the enveloped type places the signature inside the
                             XML document itself, so it signs exactly one XML file: for another file or several files the settings unfold by
@@ -60,7 +60,7 @@ export function Content() {
                             format.
                         </li>
                         <li>
-                            <Ui>Signature format</Ui>: for CAdES, <Ui>CAdES-X Long — long-term, with full CA data for verification</Ui> is
+                            <Ui>Signature level</Ui>: for CAdES, <Ui>CAdES-X Long — long-term, with full CA data for verification</Ui> is
                             selected by default, for XAdES and PAdES B-LT (<Ui>XAdES-B-LT — full verification data are added</Ui>): they
                             contain everything needed for verification years later.
                         </li>
@@ -79,7 +79,7 @@ export function Content() {
             <h2>Step 3. Key and signature</h2>
             <Steps>
                 <li>
-                    Check the summary at the top: which files, format, signature type, signature format and algorithm will be used, and
+                    Check the summary at the top: which files, format, signature placement, signature level and algorithm will be used, and
                     whether a copy is kept in the cabinet.
                 </li>
                 <li>
@@ -109,7 +109,7 @@ export function Content() {
                     (see “<Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
                 </li>
                 <li>
-                    After successful signing, “File signed” appears with the format, signature format and time, and below it the details of
+                    After successful signing, “File signed” appears with the format, signature level and time, and below it the details of
                     every signature in the file and the verification report (see “<Ref to="signing-verify">Verifying a signature</Ref>”).
                     Click <Ui>Download the signed file</Ui> to save the result. If you did not keep a copy in the cabinet, the signed file
                     exists only on this device — download it right away. To sign other files, click <Ui>Sign other files</Ui> — you'll need

@@ -55,7 +55,7 @@ describe("the options of a qualified signature", () => {
 
     it("offers every level of each kind, highest first", () => {
         expect(levels.CAdES.map((item) => [item.id, source(item.title)])).toEqual([
-            ["XL-CSK", "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"],
+            ["XL-CSK", "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки"],
             ["XL", "CAdES-X Long — довгостроковий, з повними даними для перевірки"],
             ["C", "CAdES-C — додається посилання на повні дані для перевірки"],
             ["T", "CAdES-T — додається позначка часу"],
@@ -118,7 +118,7 @@ describe("levels", () => {
     });
 
     it("names the levels briefly", () => {
-        expect(levelName("CAdES", "XL-CSK")).toBe("CAdES-X Long (повні дані ЦСК)");
+        expect(levelName("CAdES", "XL-CSK")).toBe("CAdES-X Long (повні дані надавача)");
         expect(levelName("CAdES", "XL")).toBe("CAdES-X Long");
         expect(levelName("CAdES", "C")).toBe("CAdES-C");
         expect(levelName("AsicS", "T")).toBe("CAdES-T");

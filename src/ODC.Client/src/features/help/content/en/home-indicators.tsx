@@ -43,10 +43,10 @@ export function Content() {
                     <tr>
                         <td>Files saved this month</td>
                         <td>
-                            Copies of signatures you have saved in the cabinet on the “Signing” page since the beginning of the month, after
-                            the server verified them (files signed only on your device are not counted).
+                            Copies of signatures you have saved in the cabinet on the “File signing” page since the beginning of the month,
+                            after the server verified them (files signed only on your device are not counted).
                         </td>
-                        <td>“My signed files” on the “Signing” page</td>
+                        <td>“My signed files” on the “File signing” page</td>
                     </tr>
                 </tbody>
             </Table>

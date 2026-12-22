@@ -37,8 +37,17 @@
 }
 
 .page[aria-current="page"] {
-    background: var(--ds-color-primary);
-    color: var(--ds-color-on-primary);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
+    box-shadow: inset 0 0 0 1px var(--ds-color-border-field);
+}
+
+/* It leads nowhere, so it takes no ink under the pointer. */
+.page[aria-current="page"]:hover {
+    color: var(--ds-color-text);
+}
+.page[aria-current="page"]::before {
+    content: none;
 }
 
 .page[aria-disabled="true"] {

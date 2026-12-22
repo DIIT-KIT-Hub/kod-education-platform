@@ -176,13 +176,13 @@ public sealed class SavedRoute : AuditableEntity
         level ??= SignatureChain.DefaultLevelOf(chosen);
         if (!SignatureChain.IsLevelOf(chosen, level))
         {
-            throw new DomainException(Texts.T("Оберіть формат підпису, який відповідає обраному формату файлу."));
+            throw new DomainException(Texts.T("Оберіть рівень підпису, який відповідає обраному формату."));
         }
 
         var wrapped = packaging ?? SignatureChain.DefaultPackaging;
         if (!Enum.IsDefined(wrapped))
         {
-            throw new DomainException(Texts.T("Оберіть тип підпису: окремо від даних або разом з даними."));
+            throw new DomainException(Texts.T("Оберіть розміщення підпису: окремо від даних або разом з даними."));
         }
 
         SignatureFormat = chosen;

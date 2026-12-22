@@ -180,6 +180,8 @@
     --ds-color-surface: var(--ds-white);
     --ds-color-surface-2: var(--ds-gray-50);
     --ds-color-surface-3: var(--ds-gray-100);
+    /* The chosen tab, a sheet that lies on surface-3. */
+    --ds-color-selected: var(--ds-white);
     --ds-color-text: var(--ds-black);
     --ds-color-text-muted: var(--ds-gray-600);
     /* At least 4.5:1 on the background, the surfaces and surface-3 (WCAG 1.4.3). */
@@ -220,6 +222,7 @@
     --ds-color-surface: var(--ds-gray-900);
     --ds-color-surface-2: #1c1c1c;
     --ds-color-surface-3: var(--ds-gray-800);
+    --ds-color-selected: var(--ds-gray-700);
     --ds-color-text: var(--ds-white);
     --ds-color-text-muted: var(--ds-gray-400);
     --ds-color-text-subtle: #8c8c8c;

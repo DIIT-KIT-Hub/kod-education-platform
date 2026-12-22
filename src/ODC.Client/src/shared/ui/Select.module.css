@@ -107,14 +107,14 @@
         color var(--ds-duration-fast) var(--ds-ease-out);
 }
 
-.option[data-active] {
-    background: var(--ds-color-surface-3);
+/* The chosen option has its check mark; the one under the pointer or the keys a stronger tint. */
+.option[aria-selected="true"] {
+    background: var(--ds-color-surface-2);
+    font-weight: 750;
 }
 
-.option[aria-selected="true"] {
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
-    font-weight: 750;
+.option[data-active] {
+    background: var(--ds-color-surface-3);
 }
 
 .option[aria-disabled="true"] {

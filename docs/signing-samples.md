@@ -15,11 +15,11 @@
 
 ## 1. Варіанти підпису кабінету
 
-| Формат | «Тип підпису» | «Формат підпису» (рівень) |
+| Формат | «Розміщення підпису» | «Рівень підпису» |
 | --- | --- | --- |
 | XAdES (*.xml) | detached; enveloped — лише для XML-документа | XAdES-B-LTA, XAdES-B-LT, XAdES-B-T, XAdES-B-B |
 | PAdES (*.pdf) | — | PAdES-B-LTA, PAdES-B-LT, PAdES-B-T, PAdES-B-B |
-| CAdES (*.p7s) | detached, enveloped | CAdES-X Long з повними даними ЦСК, CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES |
+| CAdES (*.p7s) | detached, enveloped | CAdES-X Long з повними даними надавача, CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES |
 | ASiC-E (рекомендовано) | CAdES, XAdES | рівні CAdES або XAdES, за обраним типом |
 | ASiC-S | CAdES, XAdES | рівні CAdES або XAdES, за обраним типом |
 
@@ -93,7 +93,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build -- 
 - `<тип>`: `detached` або `enveloped` для CAdES; `detached`, `detached-2` (два файли), `enveloped` для XAdES; `CAdES`
   або `XAdES` для ASiC (для ASiC-E — два файли, `CAdES-1` / `XAdES-1` — один файл документа); `-` для PAdES;
 - `<рівень>`: назва рівня до знака «–», без пробілів: `CAdES-BES`, `CAdES-T`, `CAdES-C`, `CAdES-XLong`, а для
-  «CAdES-X Long … з повними даними ЦСК» — `CAdES-XLong-CSK`; `XAdES-B-B` … `XAdES-B-LTA`, `PAdES-B-B` … `PAdES-B-LTA`;
+  «CAdES-X Long … з повними даними надавача» — `CAdES-XLong-CSK`; `XAdES-B-B` … `XAdES-B-LTA`, `PAdES-B-B` … `PAdES-B-LTA`;
 - `_ГОСТ` — перший підпис зроблено алгоритмом «ДСТУ 4145 з ГОСТ 34.311» (без нього — «ДСТУ 4145 з ДСТУ 7564»);
 - `+ДСТУ` / `+ГОСТ` — до підпису з тією самою назвою без цього закінчення дописано другий підпис указаним алгоритмом.
 

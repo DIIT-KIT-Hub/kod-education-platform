@@ -37,7 +37,7 @@ export function Content() {
                     document (see “<Ref to="documents-sign">Signing a document</Ref>”).
                 </li>
                 <li>
-                    <strong>Signing any files</strong> on the <Ui>Signing</Ui> page — the signature is made in your browser, and you
+                    <strong>Signing any files</strong> on the <Ui>File signing</Ui> page — the signature is made in your browser, and you
                     download the signed file to your device. The files and the signature are sent to the server only when you tick{" "}
                     <Ui>Keep a copy in the cabinet</Ui>: the server verifies the signature as yours and only then keeps the copy under{" "}
                     <Ui>My signed files</Ui> below the tool — only you see it, and you can download it again or delete it there. The space

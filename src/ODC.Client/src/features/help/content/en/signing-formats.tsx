@@ -9,8 +9,8 @@ export function Content() {
         <>
             <p>
                 The cabinet offers every format, type, level and algorithm of an electronic signature. First choose the format (
-                <Ui>Choose a signing format</Ui>), then, if needed, the <Ui>Signature algorithm</Ui>, the <Ui>Signature type</Ui> and the{" "}
-                <Ui>Signature format</Ui>. When you sign files, these three fields are folded under <Ui>More settings</Ui>.
+                <Ui>Choose a signing format</Ui>), then, if needed, the <Ui>Signature algorithm</Ui>, the <Ui>Signature placement</Ui> and
+                the <Ui>Signature level</Ui>. When you sign files, these three fields are folded under <Ui>More settings</Ui>.
             </p>
             <h2>Format</h2>
             <Table>
@@ -86,7 +86,7 @@ export function Content() {
                 signing: for files under <Ui>More settings</Ui>, for a document under <Ui>Signature settings</Ui> of the signing window. A
                 document's route does not set it.
             </p>
-            <h2>Signature type</h2>
+            <h2>Signature placement</h2>
             <ul>
                 <li>
                     For CAdES and XAdES: <Ui>Signature and data in separate files (detached)</Ui> — the signature file sits next to the
@@ -100,12 +100,12 @@ export function Content() {
                 </li>
                 <li>PAdES has no type: the signature is always inside the PDF.</li>
             </ul>
-            <h2>Signature format</h2>
+            <h2>Signature level</h2>
             <p>For CAdES (and CAdES in a container), the first one is the default:</p>
             <Table>
                 <thead>
                     <tr>
-                        <th>Signature format</th>
+                        <th>Signature level</th>
                         <th>What it contains</th>
                     </tr>
                 </thead>
@@ -149,7 +149,7 @@ export function Content() {
             <Table>
                 <thead>
                     <tr>
-                        <th>Signature format</th>
+                        <th>Signature level</th>
                         <th>What it contains</th>
                     </tr>
                 </thead>
@@ -185,8 +185,8 @@ export function Content() {
             </Table>
             <Tip>
                 Unless the recipient requires something else, keep what is offered: ASiC-E for files, PAdES for a PDF in a route. The
-                summary before signing, the document card and the list of signed files show the signature format briefly: “CAdES-X Long
-                (full CA data)”, “CAdES-T”, “XAdES-B-LT”, “PAdES-B-LTA”.
+                summary before signing, the document card and the list of signed files show the signature level briefly: “CAdES-X Long (full
+                CA data)”, “CAdES-T”, “XAdES-B-LT”, “PAdES-B-LTA”.
             </Tip>
         </>
     );

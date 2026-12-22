@@ -143,7 +143,7 @@ describe("TicketPage", () => {
     it("leads the author back to their own requests and offers to close it", async () => {
         renderTicket(makeTicket({ isMine: true, canManage: false }));
 
-        expect(await screen.findByRole("link", { name: "Звернення" })).toHaveAttribute("href", "/requests");
+        expect(await screen.findByRole("link", { name: "Підтримка" })).toHaveAttribute("href", "/requests");
         expect(screen.queryByText("Опрацювання")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Закрити звернення" })).toBeInTheDocument();
     });
@@ -271,6 +271,6 @@ describe("TicketPage", () => {
         expect(screen.getByRole("link", { name: "До звернень" })).toHaveAttribute("href", "/requests");
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(screen.getByRole("heading", { level: 1, name: "Звернення" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Звернення" })).toHaveAttribute("href", "/requests");
+        expect(screen.getByRole("link", { name: "Підтримка" })).toHaveAttribute("href", "/requests");
     });
 });

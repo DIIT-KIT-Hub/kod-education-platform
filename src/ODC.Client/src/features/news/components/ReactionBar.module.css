@@ -32,9 +32,9 @@
 }
 
 .chip[aria-pressed="true"] {
-    background: var(--ds-color-inverse);
-    border-color: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
+    background: var(--ds-color-surface-3);
+    border-color: var(--ds-color-primary);
+    box-shadow: inset 0 0 0 1px var(--ds-color-primary);
 }
 
 .chip:disabled {

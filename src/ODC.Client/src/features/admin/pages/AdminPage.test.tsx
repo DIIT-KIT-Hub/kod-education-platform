@@ -12,7 +12,7 @@ const allSections = [
     ["Організації та підрозділи", "/admin/units"],
     ["Типи підрозділів", "/admin/unit-types"],
     ["Новини", "/news/manage"],
-    ["Звернення", "/admin/requests"],
+    ["Звернення до підтримки", "/admin/requests"],
     ["Журнал аудиту", "/admin/audit"],
 ] as const;
 

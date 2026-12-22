@@ -19,7 +19,7 @@ export function Content() {
             />
             <Steps>
                 <li>
-                    Open <Ui>Requests</Ui> in the menu (the <Ui>Communication</Ui> section) and click <Ui>New request</Ui>.
+                    Open <Ui>Support</Ui> in the menu (the <Ui>Communication</Ui> section) and click <Ui>New request</Ui>.
                 </li>
                 <li>
                     In the <Ui>What is the request about?</Ui> card, choose <Ui>Bug</Ui>, <Ui>Suggestion</Ui>, <Ui>Question</Ui>,{" "}
@@ -41,7 +41,7 @@ export function Content() {
             <p>
                 The request gets a number (for example “No. 12”), and the people who handle requests get a notification about it in the
                 cabinet and an email with a link to the request (if the administrator has set up email). The list of your requests with
-                their statuses is on the <Ui>Requests</Ui> page; search works by number or subject.
+                their statuses is on the <Ui>Support</Ui> page; search works by number or subject.
             </p>
         </>
     );

@@ -269,7 +269,7 @@ describe("VerifySignaturePage", () => {
         expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
         // The signatures the library read are still listed.
         expect(screen.getByText("Підписувач")).toBeInTheDocument();
-        // One signature is one card: its head and Дія's rows («Підписувач», «П.І.Б.»).
+        // One signature is one card: its head and Дія's rows («Підписувач», «ПІБ»).
         expect(screen.getAllByText("Шевченко Тарас Григорович")).toHaveLength(3);
     });
 

@@ -347,12 +347,12 @@ public sealed class Document : AuditableEntity
 
         if (!SignatureChain.IsLevelOf(format, level))
         {
-            throw new DomainException(Texts.T("Оберіть формат підпису, який відповідає обраному формату файлу."));
+            throw new DomainException(Texts.T("Оберіть рівень підпису, який відповідає обраному формату."));
         }
 
         if (!Enum.IsDefined(packaging))
         {
-            throw new DomainException(Texts.T("Оберіть тип підпису: окремо від даних або разом з даними."));
+            throw new DomainException(Texts.T("Оберіть розміщення підпису: окремо від даних або разом з даними."));
         }
 
         packaging = SignatureChain.PackagingOf(format, packaging);
@@ -558,7 +558,7 @@ public sealed class Document : AuditableEntity
 
         if (!IsSignedWith(format, packaging, level))
         {
-            throw new DomainException(Texts.T("Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту."));
+            throw new DomainException(Texts.T("Підпишіть документ у форматі, з розміщенням і рівнем підпису, які задав автор маршруту."));
         }
 
         // Each signer adds a signature to the newest version; a signature made on an older one would drop a signature.

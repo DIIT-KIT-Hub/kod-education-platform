@@ -218,12 +218,12 @@ msgid "CAdES-X Long — довгостроковий, з повними дани
 msgstr "CAdES-X Long — довгостроковий, з повними даними для перевірки"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"
-msgstr "CAdES-X Long — довгостроковий, з повними даними ЦСК для перевірки"
+msgid "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки"
+msgstr "CAdES-X Long — довгостроковий, з повними даними надавача для перевірки"
 
 #: src/shared/signing/formats.ts
-msgid "CAdES-X Long (повні дані ЦСК)"
-msgstr "CAdES-X Long (повні дані ЦСК)"
+msgid "CAdES-X Long (повні дані надавача)"
+msgstr "CAdES-X Long (повні дані надавача)"
 
 #: src/shared/signing/formats.ts
 msgid "CAdES. Дані та підпис зберігаються в CMS-файлі (*.p7s)"
@@ -2292,16 +2292,16 @@ msgid "З повними даними для перевірки (CAdES-X Long)"
 msgstr "З повними даними для перевірки (CAdES-X Long)"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З повними даними ЦСК для перевірки (CAdES-X Long)"
-msgstr "З повними даними ЦСК для перевірки (CAdES-X Long)"
+msgid "З повними даними надавача для перевірки (CAdES-X Long)"
+msgstr "З повними даними надавача для перевірки (CAdES-X Long)"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З позначкою часу від ЕП ({name})"
-msgstr "З позначкою часу від ЕП ({name})"
+msgid "З позначкою часу підпису ({name})"
+msgstr "З позначкою часу підпису ({name})"
 
 #: src/shared/signing/signatureRows.ts
-msgid "З позначкою часу від ЕП (CAdES-T)"
-msgstr "З позначкою часу від ЕП (CAdES-T)"
+msgid "З позначкою часу підпису (CAdES-T)"
+msgstr "З позначкою часу підпису (CAdES-T)"
 
 #: src/shared/signing/signatureRows.ts
 msgid "З посиланнями на повні дані для перевірки (CAdES-C)"
@@ -2773,13 +2773,9 @@ msgstr "Збільшити"
 msgid "Збільшити зображення: {alt}"
 msgstr "Збільшити зображення: {alt}"
 
-#: src/app/layout/navigation.ts
-#: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
-#: src/shared/i18n/display.ts
-#: src/shared/session/adminSections.ts
 msgid "Звернення"
 msgstr "Звернення"
 
@@ -2793,10 +2789,12 @@ msgctxt "audit-field"
 msgid "Звернення"
 msgstr "Звернення"
 
-#: src/features/help/lib/contents.ts
-msgctxt "help"
-msgid "Звернення"
-msgstr "Звернення"
+#: src/features/tickets/pages/TicketPage.tsx
+#: src/features/tickets/pages/TicketsAdminPage.tsx
+#: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
+msgid "Звернення до підтримки"
+msgstr "Звернення до підтримки"
 
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Звернення закрито"
@@ -3665,10 +3663,6 @@ msgstr "Коментарів"
 #: src/features/news/components/Discussion.tsx
 msgid "Коментарів ще немає. Напишіть перший."
 msgstr "Коментарів ще немає. Напишіть перший."
-
-#: src/app/layout/navigation.ts
-msgid "Комунікації"
-msgstr "Комунікації"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Контакти"
@@ -4911,6 +4905,10 @@ msgstr "Невідомий формат підпису."
 msgid "Недоступний"
 msgstr "Недоступний"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Некваліфікований"
+msgstr "Некваліфікований"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/home/pages/HomePage.tsx
 msgid "Немає документів на підпис"
@@ -4922,8 +4920,8 @@ msgid "Немає доступу до телефону? <0>Увійти за р�
 msgstr "Немає доступу до телефону? <0>Увійти за резервним кодом</0>."
 
 #: src/shared/signing/client.ts
-msgid "Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз."
-msgstr "Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз."
+msgid "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
+msgstr "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
@@ -5939,10 +5937,6 @@ msgstr "Очікують активації"
 msgid "Очікують мого підпису"
 msgstr "Очікують мого підпису"
 
-#: src/shared/signing/signatureRows.ts
-msgid "П.І.Б."
-msgstr "П.І.Б."
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Пакування підпису"
@@ -6256,6 +6250,10 @@ msgstr "Перетягніть фото та змініть масштаб, що
 msgid "Питання вирішилося або звернення більше не актуальне?"
 msgstr "Питання вирішилося або звернення більше не актуальне?"
 
+#: src/shared/signing/signatureRows.ts
+msgid "ПІБ"
+msgstr "ПІБ"
+
 #: src/features/admin/pages/UsersPage.tsx
 msgid "ПІБ або електронна пошта"
 msgstr "ПІБ або електронна пошта"
@@ -6458,10 +6456,6 @@ msgstr "Підписані мною"
 msgid "Підписані файли"
 msgstr "Підписані файли"
 
-#: src/app/layout/navigation.ts
-msgid "Підписання"
-msgstr "Підписання"
-
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписання документа"
@@ -6555,6 +6549,7 @@ msgstr "Підписати заяву про РНОКПП?"
 msgid "Підписати інші файли"
 msgstr "Підписати інші файли"
 
+#: src/app/layout/navigation.ts
 #: src/features/home/pages/HomePage.tsx
 msgid "Підписати файл"
 msgstr "Підписати файл"
@@ -6750,7 +6745,16 @@ msgstr "Підтвердьте адресу"
 msgid "Підтвердьте пошту кодом і задайте пароль."
 msgstr "Підтвердьте пошту кодом і задайте пароль."
 
+#: src/app/layout/navigation.ts
 #: src/features/tickets/components/TicketThread.tsx
+#: src/features/tickets/pages/NewTicketPage.tsx
+#: src/features/tickets/pages/TicketPage.tsx
+#: src/features/tickets/pages/TicketsPage.tsx
+msgid "Підтримка"
+msgstr "Підтримка"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
 msgid "Підтримка"
 msgstr "Підтримка"
 
@@ -7648,6 +7652,12 @@ msgctxt "audit-field"
 msgid "Рівень вкладеності"
 msgstr "Рівень вкладеності"
 
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/signatureRows.ts
+#: src/shared/signing/SigningWizard.tsx
+msgid "Рівень підпису"
+msgstr "Рівень підпису"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Рівень підпису"
@@ -7763,6 +7773,11 @@ msgstr "Розмір файлу без підпису"
 #: src/shared/signing/signatureRows.ts
 msgid "Розмір файлу з підписом"
 msgstr "Розмір файлу з підписом"
+
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/SigningWizard.tsx
+msgid "Розміщення підпису"
+msgstr "Розміщення підпису"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
@@ -8126,6 +8141,10 @@ msgstr "Список чатів і новий чат"
 #: src/features/chats/components/Conversation.tsx
 msgid "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
 msgstr "Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено."
+
+#: src/app/layout/navigation.ts
+msgid "Спілкування"
+msgstr "Спілкування"
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -8634,9 +8653,7 @@ msgstr "Тип кореневого підрозділу"
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
 msgstr "Тип можна видалити, коли жоден підрозділ його не має."
 
-#: src/shared/signing/SignatureChoice.tsx
 #: src/shared/signing/signatureRows.ts
-#: src/shared/signing/SigningWizard.tsx
 msgid "Тип підпису"
 msgstr "Тип підпису"
 
@@ -9146,16 +9163,15 @@ msgstr "Формат"
 msgid "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
 msgstr "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
 
-#: src/shared/signing/SignatureChoice.tsx
-#: src/shared/signing/signatureRows.ts
-#: src/shared/signing/SigningWizard.tsx
-msgid "Формат підпису"
-msgstr "Формат підпису"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Формат підпису"
 msgstr "Формат підпису"
+
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/SigningWizard.tsx
+msgid "Формат підпису в контейнері"
+msgstr "Формат підпису в контейнері"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
@@ -9168,8 +9184,8 @@ msgid "Формат тексту"
 msgstr "Формат тексту"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Формат, алгоритм і тип підпису, копія в кабінеті."
-msgstr "Формат, алгоритм і тип підпису, копія в кабінеті."
+msgid "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
+msgstr "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

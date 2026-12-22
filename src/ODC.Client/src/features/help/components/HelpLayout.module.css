@@ -231,8 +231,7 @@
     background: var(--ds-color-surface-2);
 }
 .navHome[aria-current="page"] {
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
+    background: var(--ds-color-surface-3);
 }
 
 .chapters,
@@ -301,8 +300,8 @@
     color: var(--ds-color-text);
 }
 .topicLink[aria-current="page"] {
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
     font-weight: 700;
 }
 

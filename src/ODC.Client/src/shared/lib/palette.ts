@@ -224,6 +224,8 @@ export function tokensOf(palette: Palette): Readonly<Record<string, string>> {
         "--ds-color-surface": surface,
         "--ds-color-surface-2": surface2,
         "--ds-color-surface-3": surface3,
+        // Lighter than what it lies on in both themes: the card itself, or a stronger tint of a dark one.
+        "--ds-color-selected": isDark ? tinted(surface, text, 0.2, text) : surface,
         "--ds-color-text": text,
         "--ds-color-text-muted": standingOut(mix(text, surface, 0.33), text, under, textContrast),
         "--ds-color-text-subtle": standingOut(mix(text, surface, 0.42), text, under, textContrast),

@@ -454,7 +454,7 @@ function shots(ids) {
                 await page.settle();
             },
         },
-        { name: "signing-files", path: "/signing", ready: { uk: "Підписання", en: "Sign" } },
+        { name: "signing-files", path: "/signing", ready: { uk: "Підписання файлів", en: "File signing" } },
         { name: "signing-verify", path: "/signing/verify", ready: { uk: "Перевір", en: "Verif" } },
         { name: "news-list", path: "/news", ready: { uk: "Новини", en: "News" } },
         { name: "news-article", path: `/news/${ids.articleSlug}`, ready: { uk: "Коментарі", en: "Comments" } },
@@ -462,9 +462,9 @@ function shots(ids) {
         { name: "news-editor", path: "/news/manage/new", ready: { uk: "Заголовок", en: "Title" } },
         { name: "chats", path: `/chats/${ids.chatId}`, ready: { uk: "Дякую", en: "Дякую" } },
         { name: "requests-new", path: "/requests/new", ready: { uk: "Нове звернення", en: "New request" } },
-        { name: "requests-list", path: "/requests", ready: { uk: "Звернення", en: "Requests" } },
+        { name: "requests-list", path: "/requests", ready: { uk: "Підтримка", en: "Support" } },
         { name: "requests-card", path: `/requests/${ids.ticketId}`, ready: { uk: "Опис звернення", en: "Description" } },
-        { name: "requests-admin", path: "/admin/requests", ready: { uk: "Звернення", en: "Requests" } },
+        { name: "requests-admin", path: "/admin/requests", ready: { uk: "Звернення до підтримки", en: "Support requests" } },
         {
             name: "notifications-panel",
             path: "/",

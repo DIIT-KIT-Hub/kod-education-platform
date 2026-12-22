@@ -52,7 +52,7 @@ export function Content() {
                 <Question title="A section I need is missing from the menu.">
                     <p>
                         The menu shows only the sections you have permissions for. Check your permissions in <Ui>Profile</Ui> →{" "}
-                        <Ui>My permissions</Ui> and create a request (<Ui>Requests</Ui>) or write to the administrator. Changes to
+                        <Ui>My permissions</Ui> and create a request (<Ui>Support</Ui>) or write to the administrator. Changes to
                         permissions take effect within 5 minutes at most, without signing in again.
                     </p>
                 </Question>

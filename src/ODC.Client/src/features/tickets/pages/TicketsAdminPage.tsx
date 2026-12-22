@@ -115,9 +115,9 @@ export function TicketsAdminPage() {
     return (
         <>
             <PageHeader
-                title={t`Звернення`}
+                title={t`Звернення до підтримки`}
                 subtitle={t`Помилки, пропозиції та запитання користувачів: відповідайте, призначайте виконавців і змінюйте статус.`}
-                breadcrumbs={[...hub, { text: t`Звернення` }]}
+                breadcrumbs={[...hub, { text: t`Звернення до підтримки` }]}
             />
 
             <Tabs label={t`Які звернення показати`}>

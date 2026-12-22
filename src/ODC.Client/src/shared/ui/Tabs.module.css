@@ -45,7 +45,19 @@
     color: var(--ds-color-text);
 }
 
+/* A sheet on the strip: the ink belongs to the action of the page. */
 .tab[aria-current="page"] {
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
+    background: var(--ds-color-selected);
+    color: var(--ds-color-text);
+    box-shadow:
+        0 0 0 1px var(--ds-color-border-strong),
+        var(--ds-shadow-sm);
+}
+
+/* A fill is not drawn in forced colours. */
+@media (forced-colors: active) {
+    .tab[aria-current="page"] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
 }
