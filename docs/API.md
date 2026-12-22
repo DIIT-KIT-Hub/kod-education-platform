@@ -180,6 +180,7 @@
 | `/organizations` | `GET` |
 | `/organizations/{code}` | `GET` |
 | `/organizations/{id}` | `DELETE` |
+| `/organizations/{id}/cancel-deletion` | `POST` |
 | `/organizations/{id}/resume` | `POST` |
 | `/organizations/{id}/rotate-passwords` | `POST` |
 | `/organizations/{id}/suspend` | `POST` |

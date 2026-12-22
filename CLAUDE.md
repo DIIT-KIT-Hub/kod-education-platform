@@ -365,7 +365,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   or roles of that name that already exist on the server are refused (409) before anything is registered. The
   administrator's page asks again while it is being created. Seeding uses `CreateNowAsync` (the same steps at once). Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
-  code typed again) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
+  code typed again; carried out after `Organizations:DeletionGraceDays`, 7, unless they choose at once; cancellable until
+  then: `POST /organizations/{id}/cancel-deletion`) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
   platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
   database (`pg_database_size`, read as its application role, as the owner only while it is not active: review R4-X07) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
@@ -387,7 +388,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`MasterLock.EnsureHeldAsync`, review R5-W02). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
   by one suspension at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
   when the save fails), then marks it suspended and ends the sessions. `Organization` has an `xmin` row version (a concurrent change
-  answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
+  answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself, but never a database that
+  holds work: `HoldsWorkAsync`). **A row that says `Deleting` drops nothing by itself** (audit DB-01: the requests' role
+  writes the state): `DeleteAsync` writes a decision sealed with Data Protection — the organization, its database's name,
+  when (`Organization.DeletionTicket`, `DeleteAfter`; `OrganizationSecrets.SealDeletion`, `DeletionDecision`) — as the
+  master's owner, and the background work drops only what a valid, due one names (`EnsureRemovableAsync`), only a database
+  called `<master>_org_…` (`OrganizationDatabases.IsOrganizationDatabase`); the roles stay locked meanwhile. Before its
   database is dropped its whole audit trail is kept (`AuditArchives.KeepTrailOfAsync`: JSON lines in
   `Organizations:BackupRoot/audit` encrypted with the platform's key, read back before the drop, audited as
   `organizations.trail-exported`; operator command `audit-archive show platform FILE`), and the operator's earlier
@@ -450,13 +456,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the owner (`GrantMasterAsync`: `CONNECT`, `USAGE` on `public` — accepted without a grant when `PUBLIC` already
   gives them —, then in one transaction the privileges of every table the owner owns by `MasterAccessOf`: DML on the
   tables of the master's model (`GetRelationalModel` of an owner context) and every sequence, only `SELECT`/`INSERT`
-  on `audit_entries`, `data_protection_keys`, `platform_secrets`, `tax_number_confirmations` and
+  on `audit_entries`, the chain's tables, `data_protection_keys`, `platform_secrets`, `tax_number_confirmations` and
   `trust_list_approvals` (reviews R2-X02, R2-Y05: nothing of the cabinet updates or
   deletes a key or a secret — Data Protection adds keys and revocations, `FileKeys` the platform's key once —, and a
-  changed key would forge a session key), only `SELECT` on `__EFMigrationsHistory`, nothing of any other table —
+  changed key would forge a session key), on `organizations` `UPDATE` of named columns alone
+  (`RegistryWritableColumns`, audit DB-01: the database's name, the roles' passwords, the file key and the deletion's
+  decision are written by the owner, `MasterDatabase.SaveAsOwnerAsync`; a new column is protected until it is named
+  there), only `SELECT` on `__EFMigrationsHistory`, nothing of any other table —
   the log, whatever an operator created (review R2-X01) —, and no default privileges (those an earlier version set are
   revoked), so a table the owner creates later — the log the sink creates at any time — gives it nothing; what the
   role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`);
+  `CONNECT` and `TEMPORARY` on the master are taken from `PUBLIC` and given to the owner, this role, the administration
+  account and the log's (`AdmitToMasterAsync`, `CloseMasterAsync`; audit DB-05: what remains is a warning with its SQL);
   `CREATE` on the schema `public` is taken from `PUBLIC`, or the start refuses naming the SQL when the schema is not the
   owner's, and `CREATE` on the database from `PUBLIC` and the role, refused when another account's grant remains (review
   R2-A02); refused too: a role that is the owner or a member of any role — the owner's, the trail's owner's,
@@ -486,11 +497,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the application roles; review R5-Q05: an archiving entry is a row any writer of the trail may insert — of entries
   older than the moment of an `audit.archived` entry of the same transaction — the operator's `audit-archive`, which
   first writes an encrypted, read-back export to `BackupRoot/audit`), and its chain's tables likewise (`audit_links`:
-  a deletion only by a member of the owner's role up to an `Archive` checkpoint of the same transaction;
-  `audit_checkpoints`: nothing; below, "The chain of every trail"). The size of an organization's database on its
+  only the next number is inserted, a deletion only by a member of the owner's role up to an `Archive` checkpoint of the
+  same transaction or of links it set aside; `audit_checkpoints`: `Archive` and `Accepted` only from the owner's role,
+  never changed; `audit_links_quarantine`: only added to; below, "The chain of every trail"). The size of an organization's database on its
   card is read there as its owner (`DatabaseSizes`: the master's application role may connect to the master alone). Migrations write their SQL out and never read the application's code
   (review R4-Q07, `MigrationSourceTests`): a change of `AppendOnlySql` is a migration of both databases with its text. Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
+  an organization without its roles' passwords while `SeparateRoles` is on answers 503 and is never served as the
+  master's owner (audit DB-01), unless `Organizations:DatabasesWithoutRoles` names its database;
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
   `Organizations:Servers` servers and of one operator command and two more, applied at every start; a suspension, a
@@ -521,8 +535,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   R5-V07; a key lost for good is declared so by the operator's `platform-key lost --yes` — `PlatformKeyLoss`, review
   R5-Y01: the platform's folder and archives moved aside, never deleted, the photos, images and modules' rows forgotten
   (`IPlatformFileReferences.ForgetAsync`), audited as `storage.platform-key-lost`, then a new key), every file in the
-  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`; files of
-  the first version `ODC1` have no binding and are still read —, seekable for ranges). The organization
+  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`;
+  the first version, `ODC1`, had no binding and is refused: audit DB-14 —, seekable for ranges; an organization's missing
+  key is never made again while it has files, audit DB-01: `OrganizationKeyMissingException`, 503). The organization
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
   content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
@@ -544,7 +559,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the master database, degraded while an active organization is unavailable, the outbox holds dead messages or an
   e-mail died within the last day — `EmailAdministration.CountRecentlyDeadAsync`, `AlertWindow`; reviews R4-W02,
   R4-Y05) answer anonymously with the status word.
-- **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
+- **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
+  refused, `CheckToolAsync` — and get the connection's TLS mode, root and client certificate:
+  `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
   encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
   renamed when whole (the manifest flushed to the disk, both folders synchronized: `DurableMoves`); the backup and the
   restore run under the organization's lifecycle lock and read it again there (a deleted or deleting one is not backed
@@ -649,7 +666,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (after `PendingAuditInterceptor` in both contexts) makes a save that adds entries run in a transaction and, as it
   commits, reads them back, takes the trail's lock (`pg_advisory_xact_lock` until the commit: the writers of one trail take
   their numbers one after another and the chain never forks; some 2 ms a save with eight writers at once,
-  `AuditChainTests`) and links them after the head; a statement outside EF (the archive's entry) calls
+  `AuditChainTests`) and links them after the head — the last link; only with none the newest checkpoint of an archive or an acceptance whose
+  seal verifies (`HeadAsync`, audit DB-08) —; a statement outside EF (the archive's entry) calls
   `AuditChain.AppendAsync` in its own. The key is the platform's secret `audit-chain` (`platform_secrets`, encrypted with
   Data Protection; `AuditChainKeys`, created by the start and audited as `audit.chain-key-created`), one per trail by HKDF,
   so the database alone — its owner, a superuser, a dump — cannot write a link that verifies. Sealed checkpoints
@@ -669,8 +687,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   cut, so an entry taken in late (accepted with an old moment) waits for the entries linked before it. A break is logged as critical every round, audited as
   `audit.chain-broken` when it is new (an organization's in its trail and the platform's; the entity is the trail,
   `AuditTrails.EntityType`) and keeps `/health/ready` degraded (`AuditTrails.CountBrokenAsync`: trails whose newest
-  outcome is a break) until a verification finds it whole again (`audit.chain-verified`) or the operator, having
-  explained the breaks, accepts the trail as it is (`audit-verify accept CODE|platform --yes`: the entries outside the
+  outcome is a break — newest by the outcome's link in the platform's chain, whose hash must verify, never by its date;
+  a row anyone inserted counts for nothing, and a server remembers the breaks it found itself: audit DB-09) until a verification finds it whole again (`audit.chain-verified`) or the operator, having
+  explained the breaks, accepts the trail as it is (`audit-verify accept CODE|platform --yes`, as the database's owner: links
+  past a gap of a billion numbers set aside in `audit_links_quarantine` — the repair of a chain left without numbers,
+  `QuarantineAsync`, audit DB-08 —, the entries outside the
   chain taken in, an `Accepted` checkpoint where verification starts, `audit.chain-accepted`; what came before stays
   as it is). `audit-verify CODE|platform|--all` verifies whole at once and prints every break (exit 1). The archive
   (`audit-archive`) verifies the trail whole first and refuses a broken one, exports the entries of the links up to its
@@ -705,7 +726,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `idle_in_transaction_session_timeout` (1 min) — `OrganizationDatabaseAdmin.ApplicationRoleSettings`, set by every
   start —, which the lock sessions turn off; the connections name themselves `odc` and `odc-lock`
   (`application_name`). The start warns when the master's locale does not fold Ukrainian letters or a database's
-  collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`; docs/DEPLOYMENT.md, «Сервер
+  collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`), and when the server lacks known security fixes, which also degrades the
+  readiness (`PostgresReleases`: 16.16, 17.12, 18.7, 19.0; `Database:MinimumServerVersion` raises one; audit DB-03 —
+  raise the table with every PostgreSQL bulletin; docs/DEPLOYMENT.md, «Сервер
   PostgreSQL»).
 
 ### Hosting
@@ -727,7 +750,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `OrganizationMiddleware`, so its errors are translated.
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
-  not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`. Production needs a Data Protection
+  not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`, PostgreSQL on another machine needs
+  `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail server TLS. Production needs a Data Protection
   certificate on every OS. The first administrator is seeded only into a master without other accounts. Before the
   settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every
   operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than

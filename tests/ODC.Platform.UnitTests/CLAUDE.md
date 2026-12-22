@@ -39,7 +39,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   whole tree, only a file system that cannot do it forgiven — R5-Y07; the `O_DIRECTORY` flags of this system and
   processor, reviews R5-Y07, R7-Y06);
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
-  key, `ODC1` still read, another organization's key, ranges, a cut file);
+  key, `ODC1` refused, another organization's key, ranges, a cut file);
 - the image processor (`FairImageProcessorTests`: one person works one image at a time, waits in a line of their own,
   the overflow is refused at once, another person is served meanwhile, a photo counts apart, the server's own work is
   not limited, a place is given back when the work fails);
@@ -102,7 +102,11 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   at once taking their numbers one after another — the cost printed —, an entry changed, removed, removed with its link,
   moved, written past the chain, a link forged, a chain of another key, a tail cut off, the checkpoints removed — found by
   their copies outside —, a forged checkpoint; the archive keeping its boundary while links and checkpoints refuse every
-  other change; the readiness counting the trails whose newest outcome is a break);
+  other change; the readiness counting the trails whose newest outcome is a break — by its verified link, not by a date anyone may
+  insert: audit DB-09 —; only the next number linked, an archive's or an acceptance's checkpoint only the owner's, and an
+  impossible link set aside by the operator's acceptance: audit DB-08);
+- what the cabinet asks of PostgreSQL (`PostgresServerTests`: the releases with the known fixes, the versions of the
+  tools and their TLS settings: audit DB-03, DB-07);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`SecurityTests`: headers and CSP, the photo requirement, permission policies, the current user);
