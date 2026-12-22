@@ -1365,7 +1365,7 @@ public sealed class PdfIncrementTests
     /// <param name="pdf">The file.</param>
     /// <param name="range">The new signature's range.</param>
     /// <returns>The verdict, its part and the document time-stamps.</returns>
-    private static (PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) Inspect(byte[] pdf, PdfByteRange range)
+    private static PdfInspected Inspect(byte[] pdf, PdfByteRange range)
     {
         using var inspection = new PdfInspection(PdfLimits.Default);
         return inspection.Check(pdf, Basis.Length, range);
@@ -1376,7 +1376,7 @@ public sealed class PdfIncrementTests
     /// </summary>
     /// <param name="check">The check.</param>
     /// <returns>The verdict and its part.</returns>
-    private static (PdfCheck Verdict, PdfPart Part) Verdict((PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) check) => (check.Verdict, check.Part);
+    private static (PdfCheck Verdict, PdfPart Part) Verdict(PdfInspected check) => (check.Verdict, check.Part);
 
     /// <summary>
     /// The signed version with more pages (objects 100 on) and an array (object 10), each page holding a literal

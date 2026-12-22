@@ -47,7 +47,7 @@ internal static class TimeStamps
     /// </summary>
     /// <param name="certificate">The certificate.</param>
     /// <returns>The attribute's value.</returns>
-    private static byte[] SigningCertificate(X509Certificate2 certificate)
+    public static byte[] SigningCertificate(X509Certificate2 certificate)
     {
         var writer = new AsnWriter(AsnEncodingRules.DER);
         using (writer.PushSequence())

@@ -101,7 +101,7 @@ public sealed class DocumentTests
         Sign(document, First);
         document.Reject(Second, "Неправильний файл", Now);
 
-        var removed = document.ReplaceFile(DocumentFile());
+        var removed = document.ReplaceFile(DocumentFile(), Author, Now);
         document.Submit(Now.AddHours(1));
 
         Assert.Single(removed);
@@ -152,7 +152,7 @@ public sealed class DocumentTests
         document.Submit(Now);
         Assert.False(document.IsEditable);
         Assert.Throws<DomainException>(() => document.UpdateDetails("Інша", null, DocumentKind.Order, document.OrganizationUnitId));
-        Assert.Throws<DomainException>(() => document.ReplaceFile(DocumentFile()));
+        Assert.Throws<DomainException>(() => document.ReplaceFile(DocumentFile(), Author, Now));
         Assert.Throws<DomainException>(() => document.SetRoute([First], SigningMode.Sequential, DateTimeOffset.UtcNow));
     }
 
@@ -163,7 +163,7 @@ public sealed class DocumentTests
         document.Submit(Now);
 
         var error = Assert.Throws<DomainException>(() => document.AddSignature(
-            First, SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
+            First, SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server, DocumentFile().Sha256));
         Assert.Contains("PDF", error.Message, StringComparison.Ordinal);
     }
 
@@ -183,7 +183,7 @@ public sealed class DocumentTests
         Sign(document, First);
 
         Assert.Throws<DomainException>(document.EnsureCanBeDeleted);
-        Assert.Throws<DomainException>(document.Withdraw);
+        Assert.Throws<DomainException>(() => document.Withdraw(Author, Now));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class DocumentTests
 
         // A signature made on the original instead of the signed version would drop the first signature.
         Assert.Throws<DomainException>(() => document.AddSignature(
-            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null, SignatureCheck.Server));
+            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null, SignatureCheck.Server, DocumentFile().Sha256));
 
         var second = Sign(document, Second);
         Assert.Equal(first.Id, second.BaseSignatureId);
@@ -211,7 +211,7 @@ public sealed class DocumentTests
 
         Assert.Throws<DomainException>(() => Sign(document, First, SignatureFormat.AsicS));
         Assert.Throws<DomainException>(() => document.AddSignature(
-            First, SignatureFormat.CAdES, SignaturePackaging.Detached, "T", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
+            First, SignatureFormat.CAdES, SignaturePackaging.Detached, "T", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server, DocumentFile().Sha256));
         Sign(document, First);
     }
 
@@ -309,7 +309,7 @@ public sealed class DocumentTests
 
         // A file that is no longer a PDF cannot keep PAdES: it gets the default format and its default level (CAdES has
         // no B-T), and keeps the packaging.
-        document.ReplaceFile(DocumentFile());
+        document.ReplaceFile(DocumentFile(), Author, Now);
         document.ChooseSignature(null, null, null);
         Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Enveloped, "XL-CSK"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
 
@@ -367,7 +367,7 @@ public sealed class DocumentTests
     }
 
     private static DocumentSignature Sign(Document document, Guid signer, SignatureFormat format = SignatureFormat.CAdES)
-        => document.AddSignature(signer, format, document.SignaturePackaging, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server);
+        => document.AddSignature(signer, format, document.SignaturePackaging, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server, DocumentFile().Sha256);
 
     private static StoredFile DocumentFile() => new("order.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024, new string('a', 64), "documents/2026/10/" + new string('0', 32));
 

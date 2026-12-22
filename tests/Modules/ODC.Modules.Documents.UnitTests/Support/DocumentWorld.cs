@@ -522,6 +522,12 @@ internal sealed class DocumentWorld : IDisposable
         /// <summary>Gets or sets what runs inside the next verifications before they answer (e.g. holds one back).</summary>
         public Action<SignatureEvidence>? During { get; set; }
 
+        /// <summary>Gets or sets the level of the next signatures, or <see langword="null"/> for the one the route asks for.</summary>
+        public string? Level { get; set; }
+
+        /// <summary>Gets or sets what runs inside the next verification only, before it answers (e.g. another request).</summary>
+        public Func<Task>? Meanwhile { get; set; }
+
         /// <summary>
         /// Gets or sets a real verifier that answers the next verifications instead of the script (a signature of a test
         /// certification authority: the confirmation of a taxpayer number), or <see langword="null"/>.
@@ -543,11 +549,17 @@ internal sealed class DocumentWorld : IDisposable
         public static SignerCertificate Certificate(string serial) => new($"Підписант {serial}", "ТОВ «Тест»", "1234567899", "КНЕДП «Тест»", serial, null, null);
 
         /// <inheritdoc />
-        public Result<VerifiedSignature> Verify(SignatureEvidence evidence)
+        public async Task<Result<VerifiedSignature>> VerifyAsync(SignatureEvidence evidence, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(evidence);
             Last = evidence;
             During?.Invoke(evidence);
+            if (Meanwhile is { } meanwhile)
+            {
+                Meanwhile = null;
+                await meanwhile();
+            }
+
             if (Refusal is { } refusal)
             {
                 return refusal;
@@ -555,7 +567,7 @@ internal sealed class DocumentWorld : IDisposable
 
             if (Inner is { } inner)
             {
-                return inner.Verify(evidence);
+                return await inner.VerifyAsync(evidence, cancellationToken);
             }
 
             if (Serials(evidence.Signed) is not { Length: > 0 } serials)
@@ -575,7 +587,7 @@ internal sealed class DocumentWorld : IDisposable
                 return Error.Validation("Файл має містити рівно один підпис.", "signature_signers");
             }
 
-            return new VerifiedSignature(Certificate(serials[^1]), evidence.Now, Check);
+            return new VerifiedSignature(Certificate(serials[^1]), evidence.Now, Check, Level ?? evidence.Level ?? "BES");
         }
 
         /// <summary>

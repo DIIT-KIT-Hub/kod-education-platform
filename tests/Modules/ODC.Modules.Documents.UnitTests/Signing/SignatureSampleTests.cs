@@ -88,7 +88,7 @@ public sealed partial class SignatureSampleTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Samples))]
-    public void A_real_signature_is_verified_as_its_signers_and_refused_for_anything_else(string name)
+    public async Task A_real_signature_is_verified_as_its_signers_and_refused_for_anything_else(string name)
     {
         if (name.Length == 0)
         {
@@ -103,7 +103,7 @@ public sealed partial class SignatureSampleTests : IDisposable
         var taxNumber = DocumentSignatureVerifier.TaxNumberOf(certificate)!;
 
         var library = Library();
-        var (_, ready, detail) = library.State();
+        var (_, ready, detail) = await library.StateAsync(TestContext.Current.CancellationToken);
         Assert.True(ready, detail);
         var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
@@ -113,6 +113,17 @@ public sealed partial class SignatureSampleTests : IDisposable
         Assert.True(verified.IsSuccess, $"{name}: {verified.Error?.Code}: {verified.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
         Assert.Equal(SignatureCheck.Server, verified.Value.Check);
         Assert.Equal(certificate.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);
+
+        // The level is read from the signature itself and is the one the file was signed at (audit SIG-02): a route of that
+        // level takes it, and one of a higher level does not.
+        var level = LevelOf(name);
+        Assert.Equal(level, verified.Value.Level);
+        var levels = SignatureChain.LevelsOf(level.StartsWith('B') && level != "BES" ? SignatureFormat.XAdES : SignatureFormat.CAdES);
+        foreach (var required in levels)
+        {
+            var answer = verifier.Verify(sample.Evidence(signed, taxNumber) with { Level = required });
+            Assert.Equal(SignatureChain.IsAtLeast(level, required) ? null : "signature_level", answer.Error?.Code);
+        }
 
         // A CAdES signature of level T and above carries a signature time-stamp of the national algorithms: its time,
         // which the IIT library verified, is the signing time, never the signer's clock (review L12).
@@ -206,6 +217,22 @@ public sealed partial class SignatureSampleTests : IDisposable
                 yield return name + "+ГОСТ";
             }
         }
+    }
+
+    /// <summary>
+    /// The level a sample was signed at, as its name tells it.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The level.</returns>
+    private static string LevelOf(string name)
+    {
+        var level = Path.GetFileNameWithoutExtension(name).Split('+')[0].Split('_')[2];
+        return level switch
+        {
+            "CAdES-XLong-CSK" => "XL-CSK",
+            "CAdES-XLong" => "XL",
+            _ => level[(level.IndexOf('-', StringComparison.Ordinal) + 1)..],
+        };
     }
 
     /// <summary>

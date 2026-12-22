@@ -428,6 +428,123 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
+    public async Task A_file_replaced_while_the_signature_is_verified_refuses_the_signature()
+    {
+        // Audit SIG-01: the signature was verified against the file read before, and the save after the lost race put it
+        // under the file the author had uploaded meanwhile.
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        World.Verifier.Meanwhile = () => ChangeMeanwhileAsync(id, Upload("v2.pdf", "%PDF-1.4 another order"));
+
+        var refused = await SignAsync(World.SignerA, id);
+
+        Assert.Equal(ErrorType.Conflict, refused.Failure());
+        Assert.Equal(AddSignatureHandler.DocumentChangedCode, refused.Error?.Code);
+        await using var check = World.OpenContext();
+        Assert.Empty(await check.Set<DocumentSignature>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(World.Files.In("signatures"));
+        Assert.DoesNotContain(AuditActions.DocumentSigned, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task A_description_changed_while_the_signature_is_verified_keeps_the_signature()
+    {
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        World.Verifier.Meanwhile = () => ChangeMeanwhileAsync(id, null);
+
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        await using var check = World.OpenContext();
+        var document = await check.Documents.AsNoTracking().Include(static d => d.Signatures).SingleAsync(d => d.Id == id, TestContext.Current.CancellationToken);
+        Assert.Equal("Уточнений опис", document.Description);
+        Assert.Equal(document.File.Sha256, Assert.Single(document.Signatures).SignedFileSha256);
+    }
+
+    [Fact]
+    public async Task A_number_unbound_while_the_signature_is_verified_refuses_the_signature()
+    {
+        // The race over the document makes the handler look at everything again, the signer's number too.
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        World.Verifier.Meanwhile = async () =>
+        {
+            await ChangeMeanwhileAsync(id, null);
+            World.SetTaxNumber(World.SignerA, World.SignerA.TaxNumber!, confirmed: false);
+        };
+
+        var refused = await SignAsync(World.SignerA, id);
+
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, refused.Error?.Code);
+        Assert.Empty(World.Files.In("signatures"));
+    }
+
+    [Fact]
+    public async Task A_document_is_not_withdrawn_while_a_signer_holds_the_turn()
+    {
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok();
+
+        var refused = await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft));
+        Assert.Equal(ErrorType.Conflict, refused.Failure());
+        Assert.Equal("signing_turn", refused.Error?.Code);
+        Assert.Equal(DocumentStatus.InSigning, (await GetAsync(World.AuthorA, id)).Status);
+
+        // The signing window was closed without giving the turn back: it ends by itself.
+        World.Clock.Now += SignatureChain.TurnDuration + TimeSpan.FromSeconds(1);
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task The_turn_is_asked_about_before_the_signature_is_read()
+    {
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok();
+
+        var waiting = await SignAsync(World.SignerA2, id);
+
+        Assert.Equal("signing_turn", waiting.Error?.Code);
+        Assert.Null(World.Verifier.Last);
+        Assert.Empty(World.Files.In("signatures"));
+    }
+
+    [Fact]
+    public async Task A_signature_that_gets_no_turn_of_the_lane_is_refused_for_now_with_nothing_read()
+    {
+        // Audit RATE-02: a bounded number of signatures is read into memory and verified at once.
+        World.Signing.DocumentSignatures.ConcurrentChecks = 1;
+        World.Signing.DocumentSignatures.CheckWaitSeconds = 1;
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        var checks = World.As(World.SignerA).Get<DocumentSignatureChecks>();
+        var bytes = DocumentWorld.ScriptedSignatureVerifier.File(World.SignerA.Email!);
+        await using var content = new MemoryStream(bytes);
+        var command = new AddSignatureCommand(
+            id, SignatureFormat.CAdES, SignaturePackaging.Detached, SignatureChain.CadesLongTermCa, KeyMediaType.File, new FileUpload(content, "s.p7s", "application/pkcs7-signature", bytes.Length), null);
+
+        using (var turn = await checks.EnterAsync(TestContext.Current.CancellationToken))
+        {
+            Assert.NotNull(turn);
+            var busy = await World.As(World.SignerA).SendAsync(command);
+            Assert.Equal(ErrorType.Unavailable, busy.Failure());
+            Assert.Equal(SigningLane.BusyCode, busy.Error?.Code);
+            Assert.Null(World.Verifier.Last);
+            Assert.Equal(0, content.Position);
+        }
+
+        Assert.True((await World.As(World.SignerA).SendAsync(command)).IsSuccess);
+        Assert.Equal(1, checks.Free);
+    }
+
+    [Fact]
+    public async Task The_level_kept_is_the_one_the_server_found_in_the_signature()
+    {
+        var id = await CreateAsync(submit: true, format: SignatureFormat.AsicE, signers: [World.SignerA]);
+        World.Verifier.Level = "B-LTA";
+
+        (await SignAsync(World.SignerA, id, SignatureFormat.AsicE)).Ok();
+
+        Assert.Equal("B-LT", World.Verifier.Last!.Level);
+        Assert.Equal("B-LTA", Assert.Single((await GetAsync(World.AuthorA, id)).Signatures).Level);
+    }
+
+    [Fact]
     public async Task A_signer_declines_with_a_reason_and_the_author_hears_it()
     {
         var id = await CreateAsync(submit: true);
@@ -559,6 +676,27 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetSignatureFileQuery(id, signatureId))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetSignatureFileQuery(id, Guid.NewGuid()))).Failure());
+    }
+
+    /// <summary>
+    /// Changes the document in a request of its own, past the rules that keep an author from it (another server, an
+    /// earlier version): its description and, optionally, its file.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="file">The new file, or <see langword="null"/> to keep the one it has.</param>
+    /// <returns>A task that completes when the change is saved.</returns>
+    private async Task ChangeMeanwhileAsync(Guid id, FileUpload? file)
+    {
+        await using var other = World.OpenContext();
+        var document = await other.Documents.SingleAsync(d => d.Id == id, TestContext.Current.CancellationToken);
+        other.Entry(document).Property(static d => d.Description).CurrentValue = "Уточнений опис";
+        if (file is not null)
+        {
+            var blob = await World.Files.SaveAsync(file.Content, "documents", file.Length, TestContext.Current.CancellationToken);
+            other.Entry(document).ComplexProperty(static d => d.File).CurrentValue = new StoredFile(file.FileName, "application/pdf", blob.Size, blob.Sha256, blob.StorageKey);
+        }
+
+        await other.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>

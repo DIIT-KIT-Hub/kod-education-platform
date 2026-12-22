@@ -621,8 +621,7 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
     private static string Sign(byte[] data, X509Certificate2 certificate, DateTimeOffset at, bool detached = false)
     {
         var cms = new SignedCms(new ContentInfo(data), detached);
-        var signer = new CmsSigner(certificate) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
-        signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
+        var signer = SignatureChecks.Signer(certificate, at);
         cms.ComputeSignature(signer);
         return Convert.ToBase64String(cms.Encode());
     }
@@ -726,30 +725,6 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
             _pdf.Dispose();
             _xml.Dispose();
         }
-    }
-
-    /// <summary>
-    /// A server without the IIT library.
-    /// </summary>
-    private sealed class NoNationalLibrary : INationalSignatures
-    {
-        /// <inheritdoc />
-        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureState Describe() => throw new NotSupportedException();
     }
 
     /// <summary>

@@ -70,6 +70,7 @@ public sealed class TestAuthority : IDisposable
     {
         var cms = new SignedCms(new ContentInfo(data), detached: true);
         var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, certificate) { IncludeOption = X509IncludeOption.EndCertOnly };
+        signer.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(certificate)));
         signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
         cms.ComputeSignature(signer);
         return cms.Encode();
@@ -87,6 +88,7 @@ public sealed class TestAuthority : IDisposable
     {
         var cms = new SignedCms(new ContentInfo(data), detached: false);
         var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, certificate) { IncludeOption = X509IncludeOption.EndCertOnly };
+        signer.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(certificate)));
         signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
         cms.ComputeSignature(signer);
         return cms.Encode();
@@ -153,5 +155,23 @@ public sealed class TestAuthority : IDisposable
     {
         Root.Dispose();
         _key.Dispose();
+    }
+
+    /// <summary>
+    /// The signing-certificate attribute (ESS, version 2): the SHA-256 of the signer's certificate.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The attribute's value (DER).</returns>
+    private static byte[] SigningCertificate(X509Certificate2 certificate)
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        using (writer.PushSequence())
+        using (writer.PushSequence())
+        {
+            writer.WriteOctetString(SHA256.HashData(certificate.RawData));
+        }
+
+        return writer.Encode();
     }
 }

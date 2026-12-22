@@ -45,7 +45,7 @@ public sealed class PdfParityTests
         var range = entry.GetProperty("range").EnumerateArray().Select(static value => value.GetInt32()).ToArray();
         using var inspection = new PdfInspection(PdfLimits.Default);
 
-        var (verdict, part, _) = inspection.Check(pdf, entry.GetProperty("basisLength").GetInt32(), new PdfByteRange(range[0], range[1], range[2]));
+        var (verdict, part, _, _) = inspection.Check(pdf, entry.GetProperty("basisLength").GetInt32(), new PdfByteRange(range[0], range[1], range[2]));
 
         var expected = entry.GetProperty("server").ValueKind == JsonValueKind.Null ? null : entry.GetProperty("server").GetString();
         Assert.Equal(expected, DocumentSignatureVerifier.PdfRefusal(verdict, part)?.Code);
