@@ -112,24 +112,27 @@ runtime is 11.0.1; `rollForward: latestPatch`) and `.github/dotnet/runtime-gate.
 runtime older than 11.0.1 (the security bulletin; the host refuses one at its start: `Hosting/RuntimeVersion`, review
 R7-V03); the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
-has-pending-model-changes`), unpacks the real signature samples (`tools/SigningSamples/archive.mjs`,
+has-pending-model-changes`); the samples job, which builds nothing beside its secret (the built document tests come
+from the server job as an artifact; audit OPS-11), unpacks the real signature samples (`tools/SigningSamples/archive.mjs`,
 `docs/signing-samples.md`) only in runs of the protected branches' own code — a push or a run by hand on them, which
 enter the GitHub environment `signing-samples` that alone holds the secret `SIGNING_SAMPLES_KEY` (review R7-V01) — and
 there their tests must pass and a missing key fails the job (R7-Q01); pull requests (also from branches of this
 repository) and forks skip them with a notice and fail when the key reaches them anyway (a repository secret of that
-name). It runs the unit and integration tests
+name), and runs the client's check of the real signed PDFs (`pnpm vitest run
+src/shared/signing/pdfRealSamples.test.ts`). The server job runs the unit and integration tests
 (`LD_LIBRARY_PATH` names the IIT modules' folder, as the systemd unit of `docs/DEPLOYMENT.md` does) — like the e2e job, under the account `odc_ci`
 (`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
-`GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
+`GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 19 service with `pg_dump` 19 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2) and lists
 vulnerable NuGet packages — the integration tests, the coverage gate and the package list run after failed unit tests too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
-that failed (`!cancelled()`, review R7-X04) —, and where the samples were unpacked the client's check of the
-real signed PDFs (`pnpm vitest run src/shared/signing/pdfRealSamples.test.ts`); the client job runs
+that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
+and `systemd-analyze security` (audit OPS-04, OPS-05); the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
-the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests}/*.test.mjs`), then
+the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests,release}/*.test.mjs`; `workflows.test.mjs` holds the workflows to their
+rules: actions pinned by commit, no build beside a secret, PostgreSQL's version and digest), then
 `.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch as merged — `HEAD^1` of the merge commit
 checked out, review R7-W08 —, a
 push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
@@ -143,14 +146,18 @@ assembly or its PDB name another file than the one compiled — only harmless di
 `PathMap`, response file or added `<Compile>` (review R7-Z01, `compiled-sources.mjs`, like `CompiledSourceTests`; no
 record allows it), nor an interceptor (`InterceptsLocation`, or a build file that turns them on), which would replace a
 call of a released migration from another file (review R7-A01; `MigrationAssemblyTests` reads the IL of the compiled
-migrations for the same); CodeQL (C# and JavaScript/TypeScript) keeps its
+migrations for the same); CodeQL (C#, JavaScript/TypeScript and the workflows; `security-extended`) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
 (review R7-V04). On the build server (`CI=true`) a test that needs PostgreSQL
 or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). The repository settings CI relies on
 (branch protection with the required checks, the environment `signing-samples`, secret scanning and push protection)
-are the owner's, listed in `CONTRIBUTING.md` ("Repository settings"). Process and policy: `CONTRIBUTING.md` (small pull requests
+are the owner's, listed in `CONTRIBUTING.md` ("Repository settings"). **Releases** (`.github/workflows/release.yml`, tags
+`v*`; audit OPS-01): the gate job checks the tag, the branch and the CI run of the commit, the build job packs a
+portable publish (the lock files name no runtime identifier) with a CycloneDX SBOM and without any right to write,
+the publish job (environment `release`) attests, verifies and publishes; only that archive is deployed.
+`vulnerabilities.yml` compares the locked packages with the advisories every day (audit OPS-07). Process and policy: `CONTRIBUTING.md` (small pull requests
 into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
 point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The REST API table of `docs/API.md` is
 generated (`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
@@ -733,7 +740,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than
   11.0.1 (`RuntimeVersion.Minimum`, the security bulletin's fix; `Runtime:MinimumVersion` may only raise it); in
   Development a warning (a host of the integration tests in Production skips on such a machine and fails on the build
-  server). `docs/DEPLOYMENT.md` is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
+  server). `docs/DEPLOYMENT.md` is the operator's checklist (`appsettings.Production.json`), `deploy/` holds the
+  samples it names (`odc.service`, `odc-command` for the operator's commands, `nginx/odc.conf`; CI checks them), and
+  `docs/INCIDENT-RESPONSE.md` the alerts and the steps of an incident (`IncidentResponseTests`: every event it names
+  exists in `AuditActions`).
 - `AccountSetupMiddleware`: until a profile photo is uploaded, the API answers 403 (except `/api/v1/auth` and
   `/api/v1/profile/photo`); the client's guards lead the user to the same step.
 
@@ -945,7 +955,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
-is three days old (pnpm `minimumReleaseAge`, Dependabot `cooldown`). Restores write `packages.lock.json` (commit
+is three days old (pnpm `minimumReleaseAge` with `trustPolicy: no-downgrade`, NuGet `minPublishAgeHours`, Dependabot
+`cooldown`). `nuget.config` clears every other source and maps all packages to nuget.org (`NuGetConfigTests`, audit
+OPS-06). Restores write `packages.lock.json` (commit
 them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists; a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
 

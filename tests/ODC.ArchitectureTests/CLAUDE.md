@@ -1,7 +1,8 @@
 # CLAUDE.md — ODC.ArchitectureTests
 
 The rules of the whole server, read from its assemblies, its sources and its real pipeline: `Api/`, `Layers/`,
-`MigrationHistory/` (with the pinned `MigrationList.txt`), `Localization/`, `Licenses/`. The commands, the PostgreSQL
+`MigrationHistory/` (with the pinned `MigrationList.txt`), `Localization/`, `Licenses/`, `Operations/` (`nuget.config`, the
+events `docs/INCIDENT-RESPONSE.md` names). The commands, the PostgreSQL
 databases, the helpers and the rules every test project shares are in `tests/CLAUDE.md`.
 
 ```bash
