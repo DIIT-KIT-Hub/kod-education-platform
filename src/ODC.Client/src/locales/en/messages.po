@@ -6888,6 +6888,7 @@ msgid "Пісок"
 msgstr "Sand"
 
 #: src/features/admin/pages/AuditPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Платформа"
 msgstr "Platform"
 

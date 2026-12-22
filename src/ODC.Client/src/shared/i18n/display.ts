@@ -179,6 +179,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "outbox.", platform: true, name: msg`Черга подій` },
     { prefix: "email.", platform: true, name: msg`Черга листів` },
     { prefix: "storage.", platform: true, name: msg`Сховище файлів` },
+    { prefix: "platform.", platform: true, name: msg`Платформа` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
