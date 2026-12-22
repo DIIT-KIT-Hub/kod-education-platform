@@ -20,6 +20,8 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="files">The space of document files and what becomes of an unsaved one.</param>
+/// <param name="submissions">How often a document may be sent again.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -27,6 +29,8 @@ internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    DocumentFiles files,
+    SubmissionLimits submissions,
     IFileStorage fileStorage,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
@@ -76,6 +80,19 @@ internal sealed class UpdateDocumentHandler(
             return Error.Validation(Texts.T("Додайте щонайменше одного підписанта."));
         }
 
+        if (command.Submit && submissions.Count(me, document.Id) is { IsSuccess: false } tooOften)
+        {
+            return tooOften;
+        }
+
+        // The space of a new file is held until the document is saved (audit RATE-01).
+        var reserved = await files.ReserveAsync(me, command.File, cancellationToken);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        await using var space = reserved.Value;
         StoredFile? newFile = null;
         if (command.File is { } upload)
         {
@@ -101,60 +118,66 @@ internal sealed class UpdateDocumentHandler(
 
         var previousFile = document.File;
         var removed = new List<DocumentSignature>();
-        var result = await DomainErrors.RunGuardedAsync(async () =>
+        var saved = false;
+        try
         {
-            // Signatures that stop counting are kept as annulled with the file they were made on.
-            var now = timeProvider.GetUtcNow();
-            document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
-            var offRoute = document.SetRoute(signerIds, command.SigningMode, now);
-            document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
-            removed.AddRange(offRoute);
-            if (newFile is not null)
+            var result = await DomainErrors.RunGuardedAsync(async () =>
             {
-                var replaced = document.ReplaceFile(newFile);
-                document.Annul(replaced, previousFile, AnnulmentReason.FileReplaced, now);
-                removed.AddRange(replaced);
-            }
+                // Signatures that stop counting are kept as annulled with the file they were made on.
+                var now = timeProvider.GetUtcNow();
+                document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
+                var offRoute = document.SetRoute(signerIds, command.SigningMode, now);
+                document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
+                removed.AddRange(offRoute);
+                if (newFile is not null)
+                {
+                    var replaced = document.ReplaceFile(newFile);
+                    document.Annul(replaced, previousFile, AnnulmentReason.FileReplaced, now);
+                    removed.AddRange(replaced);
+                }
 
-            var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level);
-            document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
-            removed.AddRange(reformatted);
+                var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level);
+                document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
+                removed.AddRange(reformatted);
 
-            var details = newFile is null
-                ? $"{document.RegistrationNumber} «{document.Title}»"
-                : $"{document.RegistrationNumber} «{document.Title}»: новий файл {newFile.FileName}";
-            if (removed.Count > 0)
-            {
-                details += $", анульовано підписів: {removed.Count}";
-            }
+                var details = newFile is null
+                    ? $"{document.RegistrationNumber} «{document.Title}»"
+                    : $"{document.RegistrationNumber} «{document.Title}»: новий файл {newFile.FileName}";
+                if (removed.Count > 0)
+                {
+                    details += $", анульовано підписів: {removed.Count}";
+                }
 
-            audit.Add(AuditActions.DocumentUpdated, nameof(Document), document.Id.ToString(), details);
-            if (command.Submit)
-            {
-                document.Submit(timeProvider.GetUtcNow());
-                audit.Add(AuditActions.DocumentSubmitted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
-            }
+                audit.Add(AuditActions.DocumentUpdated, nameof(Document), document.Id.ToString(), details);
+                if (command.Submit)
+                {
+                    document.Submit(timeProvider.GetUtcNow());
+                    audit.Add(AuditActions.DocumentSubmitted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+                }
 
-            // Only who was newly put on the route (or whose admission stands) is let in: saving a draft that still
-            // names a person who left brings them back to nothing (review R2-Q02).
-            await desk.AdmitSignersAsync(document, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            return Result.Success();
-        });
+                // Only who was newly put on the route (or whose admission stands) is let in: saving a draft that still
+                // names a person who left brings them back to nothing (review R2-Q02).
+                await desk.AdmitSignersAsync(document, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                return Result.Success();
+            });
 
-        // Only a file nothing refers to any more is deleted (a previous file nobody signed), after the database agreed.
-        if (result.IsSuccess)
-        {
-            if (newFile is not null && !document.Uses(previousFile.StorageKey))
+            // Only a file nothing refers to any more is deleted (a previous file nobody signed), after the database agreed.
+            saved = result.IsSuccess;
+            if (saved && newFile is not null && !document.Uses(previousFile.StorageKey))
             {
                 await fileStorage.DeleteAsync(previousFile.StorageKey, CancellationToken.None);
             }
-        }
-        else if (newFile is not null)
-        {
-            await fileStorage.DeleteAsync(newFile.StorageKey, CancellationToken.None);
-        }
 
-        return result;
+            return result;
+        }
+        finally
+        {
+            // A refused save, and one an exception ended too, leaves no file behind (audit OBJ-10).
+            if (!saved && newFile is not null)
+            {
+                await files.DeleteUnsavedAsync(newFile.StorageKey);
+            }
+        }
     }
 }

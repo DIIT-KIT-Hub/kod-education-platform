@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
+/// <param name="files">What becomes of an unsaved signature file.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
@@ -31,6 +32,7 @@ internal sealed class AddSignatureHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
+    DocumentFiles files,
     ISignatureVerifier verifier,
     DocumentService desk,
     IAuditLogger audit,
@@ -139,39 +141,47 @@ internal sealed class AddSignatureHandler(
         var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
         var contentType = DocumentService.GetSignatureContentType(command.Format);
 
-        var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
+        var saved = false;
+        try
         {
-            for (var attempt = 1; ; attempt++)
+            var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
-                try
+                for (var attempt = 1; ; attempt++)
                 {
-                    var file = new StoredFile(SignedFileName.For(document.File.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                    var signature = document.AddSignature(me, command.Format, command.Packaging, command.Level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check);
-                    audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
-                    await db.SaveChangesAsync(cancellationToken);
-                    return signature.Id;
-                }
-                catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
-                {
-                    // Another signer of a parallel route (or the author) saved the document first. An independent
-                    // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
-                    // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
-                    db.DiscardChanges();
-                    document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
-                    if (document is null)
+                    try
                     {
-                        return DocumentService.NotFound();
+                        var file = new StoredFile(SignedFileName.For(document.File.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
+                        var signature = document.AddSignature(me, command.Format, command.Packaging, command.Level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check);
+                        audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
+                        await db.SaveChangesAsync(cancellationToken);
+                        return signature.Id;
+                    }
+                    catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
+                    {
+                        // Another signer of a parallel route (or the author) saved the document first. An independent
+                        // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
+                        // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
+                        db.DiscardChanges();
+                        document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
+                        if (document is null)
+                        {
+                            return DocumentService.NotFound();
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        if (!result.IsSuccess)
-        {
-            await fileStorage.DeleteAsync(blob.StorageKey, CancellationToken.None);
+            saved = result.IsSuccess;
+            return result;
         }
-
-        return result;
+        finally
+        {
+            // A refused save, and one an exception ended too, leaves no file behind (audit OBJ-10).
+            if (!saved)
+            {
+                await files.DeleteUnsavedAsync(blob.StorageKey);
+            }
+        }
     }
 
     /// <summary>

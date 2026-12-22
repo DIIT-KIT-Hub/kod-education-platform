@@ -1,0 +1,74 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.Documents.Services;
+
+/// <summary>
+/// The stored files of documents: the space an upload takes (audit RATE-01) and what becomes of a stored file whose save
+/// did not succeed (audit OBJ-10).
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="quota">Holds the space of uploads.</param>
+/// <param name="storage">The private file storage.</param>
+internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota, IFileStorage storage)
+{
+    /// <summary>
+    /// Gets how the document files are added up: the current one of every document and the versions its annulled signatures
+    /// keep, each once. Signature files are not counted: nobody chooses how many signatures a document gets, and a signer
+    /// is never refused for want of space.
+    /// </summary>
+    private StoredSizes Kept => new(
+        StorageArea.Documents,
+        async (author, cancellationToken) => await db.Documents
+            .Where(d => d.AuthorId == author)
+            .Select(static d => new { d.File.StorageKey, d.File.Size })
+            .Union(db.AnnulledSignatures
+                .Where(s => db.Set<Document>().Any(d => d.Id == s.DocumentId && d.AuthorId == author))
+                .Select(static s => new { s.SignedFile.StorageKey, s.SignedFile.Size }))
+            .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0,
+        async cancellationToken => await db.Documents
+            .Select(static d => new { d.File.StorageKey, d.File.Size })
+            .Union(db.AnnulledSignatures.Select(static s => new { s.SignedFile.StorageKey, s.SignedFile.Size }))
+            .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0);
+
+    /// <summary>
+    /// Holds the space of an uploaded document file while it is stored.
+    /// </summary>
+    /// <param name="author">The author.</param>
+    /// <param name="upload">The uploaded file (none: nothing is held).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The space (dispose it after the save), or the refusal of a quota.</returns>
+    public Task<Result<StorageLease>> ReserveAsync(Guid author, FileUpload? upload, CancellationToken cancellationToken)
+        => quota.ReserveAsync(db, Kept, author, upload?.Length ?? 0, cancellationToken);
+
+    /// <summary>
+    /// Deletes a stored file whose save did not succeed, unless a row names it after all (a failure after the commit: an
+    /// interceptor, a cancelled request). When the check itself fails the file stays: a stray file is unreachable, a
+    /// document or a signature without its file is broken.
+    /// </summary>
+    /// <param name="storageKey">The key of the file.</param>
+    /// <returns>A task.</returns>
+    public async Task DeleteUnsavedAsync(string storageKey)
+    {
+        try
+        {
+            if (await db.Documents.AnyAsync(d => d.File.StorageKey == storageKey, CancellationToken.None)
+                || await db.DocumentSignatures.AnyAsync(s => s.File.StorageKey == storageKey, CancellationToken.None))
+            {
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is DbException or InvalidOperationException)
+        {
+            return;
+        }
+
+        await storage.DeleteAsync(storageKey, CancellationToken.None);
+    }
+}

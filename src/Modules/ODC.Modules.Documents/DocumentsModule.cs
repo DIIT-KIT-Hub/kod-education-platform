@@ -31,7 +31,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -50,6 +50,8 @@ public sealed class DocumentsModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<DocumentService>();
+        services.AddScoped<DocumentFiles>();
+        services.AddSingleton<SubmissionLimits>();
         services.AddScoped<SavedRouteService>();
         services.AddScoped<IParticipationEvidence, RouteParticipation>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();

@@ -77,6 +77,25 @@ public sealed class DocumentTests
     }
 
     [Fact]
+    public void A_refusal_is_kept_when_the_document_is_sent_again_or_the_route_changes()
+    {
+        // Audit OBJ-10: a new route or a new submission erased that someone had refused, and why.
+        var document = CreateDocument(SigningMode.Sequential);
+        document.Submit(Now);
+        document.Reject(First, "Виправити дату", Now);
+        document.Submit(Now.AddHours(1));
+        document.Reject(First, "Дата досі хибна", Now.AddHours(2));
+
+        document.SetRoute([Second], SigningMode.Sequential, Now.AddHours(3));
+        document.Submit(Now.AddHours(3));
+
+        Assert.Equal(
+            [(First, "Виправити дату", Now), (First, "Дата досі хибна", Now.AddHours(2))],
+            document.Refusals.Select(static r => (r.UserId, r.Reason, r.RefusedAt)));
+        Assert.Equal([Second], document.Signers.Select(static s => s.UserId));
+    }
+
+    [Fact]
     public void Resubmission_keeps_signatures_on_the_unchanged_file()
     {
         var document = CreateDocument(SigningMode.Sequential);

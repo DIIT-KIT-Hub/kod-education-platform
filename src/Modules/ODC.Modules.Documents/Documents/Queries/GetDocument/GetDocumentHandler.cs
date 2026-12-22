@@ -46,7 +46,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .Include(static d => d.OrganizationUnit)
                 .Include(static d => d.Signers).ThenInclude(static s => s.User)
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
-                .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User),
+                .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
+                .Include(static d => d.Refusals).ThenInclude(static r => r.User),
             d => d.Id == id,
             cancellationToken);
         if (document is null)
@@ -103,6 +104,10 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
                 .Select(static s => new AnnulledSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
+                .ToList(),
+            document.Refusals
+                .OrderByDescending(static r => r.RefusedAt)
+                .Select(static r => new DocumentRefusalItemDto(r.Id, r.UserId, r.User!.FullName, r.Reason, r.RefusedAt))
                 .ToList(),
             document.ArchivedFrom);
     }
