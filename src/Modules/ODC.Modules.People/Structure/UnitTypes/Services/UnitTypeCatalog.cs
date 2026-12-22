@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
@@ -61,6 +63,59 @@ internal static class UnitTypeCatalog
             cancellationToken);
         var usage = counts.SelectMany(static c => c.Value).GroupBy(static c => c.Key).ToDictionary(static g => g.Key, static g => g.Sum(static c => c.Count));
         return [.. types.Select(t => t with { UnitCount = usage.GetValueOrDefault(t.Id) })];
+    }
+
+    /// <summary>
+    /// Counts the organizations being created whose root unit will have the type: their databases do not hold it yet.
+    /// </summary>
+    /// <param name="db">The master database (the registry).</param>
+    /// <param name="id">The type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organizations.</returns>
+    public static Task<int> CountOrganizationsBeingCreatedAsync(MasterDbContext db, Guid id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.Organizations.CountAsync(o => o.State == OrganizationState.Creating && o.RootTypeId == id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks that a type may start or stop marking organizations (audit finding TEN-06). The flag draws the boundaries the
+    /// administrators of an organization work within (<see cref="UnitHierarchy"/>), so changing it on a type in use would
+    /// silently move them for every unit of the type at once: without it a nested organization would fall under the
+    /// administrators of the one above, with it a department would leave them. Every organization is read, the suspended
+    /// ones too; the type is changed only while no unit has it.
+    /// </summary>
+    /// <param name="db">The master database (the registry).</param>
+    /// <param name="across">Reads every organization (the units of the type).</param>
+    /// <param name="id">The type.</param>
+    /// <param name="marks">Whether the type is to mark organizations.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An error or <see langword="null"/>.</returns>
+    public static async Task<Error?> CheckOrganizationFlagAsync(MasterDbContext db, IAcrossOrganizations across, Guid id, bool marks, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(across);
+        var units = (await across.ReadEveryEvenSuspendedAsync(
+                async organization => new
+                {
+                    Roots = await organization.OrganizationUnits.CountAsync(u => u.TypeId == id && u.ParentId == null, cancellationToken),
+                    Nested = await organization.OrganizationUnits.CountAsync(u => u.TypeId == id && u.ParentId != null, cancellationToken),
+                },
+                cancellationToken))
+            .ConvertAll(static u => u.Value);
+        if (units.Sum(static u => u.Roots) + await CountOrganizationsBeingCreatedAsync(db, id, cancellationToken) > 0)
+        {
+            return Error.Conflict(Texts.T("Цей тип мають організації верхнього рівня, тому він має лишатися організацією. Спершу змініть їхній тип або вкладіть їх в іншу організацію."));
+        }
+
+        var nested = units.Sum(static u => u.Nested);
+        if (nested == 0)
+        {
+            return null;
+        }
+
+        return marks
+            ? Error.Conflict(Texts.T("Цей тип уже мають підрозділи ({0}). Якщо позначити його організацією, кожен із них вийде з-під керування адміністраторів своєї організації. Створіть окремий тип або спершу змініть тип цих підрозділів.", nested))
+            : Error.Conflict(Texts.T("Цей тип мають вкладені організації ({0}). Якщо зняти позначку, ними керуватимуть адміністратори організації вищого рівня. Спершу змініть тип цих підрозділів.", nested));
     }
 
     /// <summary>

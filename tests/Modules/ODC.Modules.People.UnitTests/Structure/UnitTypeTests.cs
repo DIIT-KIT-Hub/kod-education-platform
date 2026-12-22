@@ -1,9 +1,14 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.People.Structure.UnitTypes.Commands.CreateUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Commands.DeleteUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.UnitTests.Structure;
@@ -101,6 +106,56 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task The_organization_flag_of_a_type_changes_only_while_no_unit_has_it()
+    {
+        // Audit finding TEN-06: only the root units were counted, so an edit of the shared catalog put every nested
+        // organization of the type under the administrators above it — and the mark on a department's type took the
+        // departments away from them.
+        var token = TestContext.Current.CancellationToken;
+        var branch = new UnitType("BRANCH", "Філія", isOrganization: true);
+        _world.Master.UnitTypes.Add(branch);
+        await _world.Master.SaveChangesAsync(token);
+        var admin = _world.As(_world.Admin);
+        Assert.True((await admin.SendAsync(new UpdateUnitTypeCommand(branch.Id, Save("BRANCH", "Філія")))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateUnitTypeCommand(branch.Id, Save("BRANCH", "Філія", isOrganization: true)))).IsSuccess);
+
+        _world.Db.OrganizationUnits.Add(new OrganizationUnit("B-SUB", "Філія організації Б", branch.Id, _world.B.Id));
+        await _world.Db.SaveChangesAsync(token);
+        var cleared = await admin.SendAsync(new UpdateUnitTypeCommand(branch.Id, Save("BRANCH", "Філія")));
+        var set = await admin.SendAsync(new UpdateUnitTypeCommand(_world.DivisionType.Id, Save("DIVISION", "Відділ", isOrganization: true)));
+
+        Assert.Equal(ErrorType.Conflict, cleared.Failure());
+        Assert.Contains("вкладені організації (1)", cleared.Error?.Message, StringComparison.Ordinal);
+        Assert.Equal(ErrorType.Conflict, set.Failure());
+        Assert.Contains("підрозділи (3)", set.Error?.Message, StringComparison.Ordinal);
+        Assert.Equal([(branch.Id, true), (_world.DivisionType.Id, false)], [Flag(branch.Id), Flag(_world.DivisionType.Id)]);
+
+        // Everything else of a type in use still changes.
+        Assert.True((await admin.SendAsync(new UpdateUnitTypeCommand(branch.Id, Save("BRANCH", "Відокремлена філія", isOrganization: true)))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_type_is_neither_deleted_nor_marked_while_an_organization_does_not_answer_or_is_being_created_with_it()
+    {
+        var unused = new UnitType("UNUSED", "Невживаний", isOrganization: true);
+        _world.Master.UnitTypes.Add(unused);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var silent = _world.As(_world.Admin, static services => services.AddSingleton<IAcrossOrganizations>(static provider => new SingleOrganization(provider) { Incomplete = true }));
+
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => silent.SendAsync(new DeleteUnitTypeCommand(unused.Id)));
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => silent.SendAsync(new UpdateUnitTypeCommand(unused.Id, Save("UNUSED", "Невживаний"))));
+
+        // The root unit of an organization being created is not in its database yet.
+        var created = new Organization(Guid.NewGuid(), "NEW", "Нова", "odc_tests_org_new");
+        created.BeginCreation("owner", "app", "files", unused.Id);
+        _world.Master.Organizations.Add(created);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var admin = _world.As(_world.Admin);
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new DeleteUnitTypeCommand(unused.Id))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateUnitTypeCommand(unused.Id, Save("UNUSED", "Невживаний")))).Failure());
+    }
+
+    [Fact]
     public async Task Unknown_types_are_not_found()
     {
         var admin = _world.As(_world.Admin);
@@ -137,4 +192,11 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     /// <returns>The data.</returns>
     private static UnitTypeFormDto Save(string code, string name, string? icon = null, bool isOrganization = false, int sortOrder = 10)
         => new(code, name, null, icon, isOrganization, sortOrder);
+
+    /// <summary>
+    /// Reads whether a type marks organizations.
+    /// </summary>
+    /// <param name="id">The type.</param>
+    /// <returns>The type with its flag.</returns>
+    private (Guid Id, bool IsOrganization) Flag(Guid id) => (id, _world.Master.UnitTypes.AsNoTracking().Single(t => t.Id == id).IsOrganization);
 }

@@ -36,7 +36,9 @@ internal sealed class DeleteRoleHandler(MasterDbContext db, IAcrossOrganizations
             return Error.Validation(Texts.T("Системну роль не можна видалити."));
         }
 
-        if ((await across.ReadEveryCompleteAsync(organization => organization.StaffPositions.AnyAsync(p => p.RoleId == request.Id, cancellationToken), cancellationToken)).Exists(static p => p.Value))
+        // A suspended organization comes back with its positions, so it counts too (audit finding TEN-06). Nobody holds a role
+        // that is deleted, so the platform loses no administrator with it.
+        if ((await across.ReadEveryEvenSuspendedAsync(organization => organization.StaffPositions.AnyAsync(p => p.RoleId == request.Id, cancellationToken), cancellationToken)).Exists(static p => p.Value))
         {
             return Error.Conflict(Texts.T("Роль призначено користувачам — спершу змініть їхні посади."));
         }
