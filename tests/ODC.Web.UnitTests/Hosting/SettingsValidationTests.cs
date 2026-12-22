@@ -39,6 +39,51 @@ public sealed class SettingsValidationTests
         Assert.Equal(valid, result.Succeeded);
     }
 
+    [Theory]
+    [InlineData("Production", "smtp.example.gov.ua", EmailSecurity.None, false)]
+    [InlineData("Production", "smtp.example.gov.ua", EmailSecurity.StartTls, true)]
+    [InlineData("Production", "localhost", EmailSecurity.None, true)]
+    [InlineData("Production", "127.0.0.1", EmailSecurity.None, true)]
+    [InlineData("Production", null, EmailSecurity.None, true)]
+    [InlineData("Development", "smtp.example.gov.ua", EmailSecurity.None, true)]
+    public void E_mails_leave_the_machine_only_over_tls_outside_development(string environment, string? server, EmailSecurity security, bool valid)
+    {
+        var result = new SettingsValidation.EmailSettings(Host(environment)).Validate(null, new EmailOptions { SiteUrl = "https://odc.example.gov.ua", Host = server, Security = security });
+
+        Assert.Equal(valid, result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc", false)]
+    [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc;SSL Mode=Require", false)]
+    [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc;SSL Mode=VerifyCA", false)]
+    [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc;SSL Mode=VerifyFull", true)]
+    [InlineData("Production", "Host=localhost,db.example.gov.ua;Database=odc;Username=odc", false)]
+    [InlineData("Production", "Host=10.0.0.5:5433;Database=odc;Username=odc", false)]
+    [InlineData("Production", "Host=localhost;Database=odc;Username=odc", true)]
+    [InlineData("Production", "Host=127.0.0.1:5433;Database=odc;Username=odc", true)]
+    [InlineData("Production", "Host=[::1]:5433;Database=odc;Username=odc", true)]
+    [InlineData("Production", "Host=::1;Database=odc;Username=odc", true)]
+    [InlineData("Production", "Host=/var/run/postgresql;Database=odc;Username=odc", true)]
+    [InlineData("Development", "Host=db.example.gov.ua;Database=odc;Username=odc", true)]
+    public void PostgreSQL_on_another_machine_is_verified_outside_development(string environment, string connectionString, bool valid)
+    {
+        // Audit finding DB-02: every connection string of the cabinet, and the message names the setting, never its text.
+        foreach (var name in (string[])["Database", "Administration", "Logs"])
+        {
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{name}"] = connectionString + ";Password=not-shown" }).Build();
+
+            var result = new SettingsValidation.DatabaseSettings(configuration, Host(environment)).Validate(null, new DatabaseOptions());
+
+            Assert.Equal(valid, result.Succeeded);
+            if (!valid)
+            {
+                Assert.Contains($"ConnectionStrings:{name}", result.FailureMessage, StringComparison.Ordinal);
+                Assert.DoesNotContain("not-shown", result.FailureMessage, StringComparison.Ordinal);
+            }
+        }
+    }
+
     [Fact]
     public void The_site_address_is_bounded_like_the_statement_that_names_it()
     {
