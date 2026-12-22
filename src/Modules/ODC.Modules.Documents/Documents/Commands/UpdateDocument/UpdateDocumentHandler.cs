@@ -55,6 +55,12 @@ internal sealed class UpdateDocumentHandler(
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
         }
 
+        // A signer is shown the file they sign: it is not replaced while one of them holds the turn.
+        if (command.File is not null && await desk.CheckNobodySignsAsync(document, me, timeProvider.GetUtcNow(), cancellationToken) is { } signing)
+        {
+            return signing;
+        }
+
         // The current unit stays allowed even if the author's positions changed since the document was created.
         if (command.OrganizationUnitId != document.OrganizationUnitId)
         {
@@ -111,7 +117,7 @@ internal sealed class UpdateDocumentHandler(
             removed.AddRange(offRoute);
             if (newFile is not null)
             {
-                var replaced = document.ReplaceFile(newFile);
+                var replaced = document.ReplaceFile(newFile, me, now);
                 document.Annul(replaced, previousFile, AnnulmentReason.FileReplaced, now);
                 removed.AddRange(replaced);
             }

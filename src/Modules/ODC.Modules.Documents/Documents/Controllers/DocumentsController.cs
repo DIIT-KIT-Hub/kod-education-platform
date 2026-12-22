@@ -272,6 +272,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>201 with the new identifier.</returns>
     [HttpPost("{id:guid}/signatures")]
     [RequirePermission(Permissions.Documents.Sign)]
+    [EnableRateLimiting(RateLimitPolicies.DocumentSignatures)]
     [RequestSizeLimit(UploadRequestLimits.Signature)]
     public async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> AddSignatureAsync(
         Guid id,

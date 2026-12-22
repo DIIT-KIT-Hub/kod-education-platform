@@ -9,11 +9,21 @@ namespace ODC.Platform.Shared.Signatures;
 public interface ICertificateTrust
 {
     /// <summary>
-    /// Checks a certificate.
+    /// Checks a certificate: its chain, and with the CAs whether anything in it was revoked.
     /// </summary>
     /// <param name="certificate">The signer's certificate.</param>
     /// <param name="extra">Other certificates the signature carries (intermediate CAs).</param>
     /// <param name="at">The moment of signing.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    CertificateTrustResult Check(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at);
+    Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a signature may carry a certificate: a certification authority's (or one that takes a listed
+    /// authority's name or key identifier) only when it is, byte for byte, one of the trust list. A verifier that reads
+    /// the signature could otherwise build a chain through an authority its author made.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it may.</returns>
+    bool MayBeCarried(X509Certificate2 certificate);
 }

@@ -41,6 +41,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// knows, so the signer's clock — the signing-time attribute a browser writes — decides nothing and is not required to
 /// fall within <paramref name="NotBefore"/> and <paramref name="NotAfter"/>.
 /// </param>
+/// <param name="Level">
+/// The level the signature must reach (the route's, or the one the file signing tool says it made), or
+/// <see langword="null"/> for any: the server finds the level in the signature itself (<see cref="SignatureLevels"/>) and
+/// refuses a lower one.
+/// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -54,4 +59,5 @@ public sealed record SignatureEvidence(
     IReadOnlyList<ReadOnlyMemory<byte>>? Files = null,
     IReadOnlyList<string>? FileNames = null,
     bool Enveloped = false,
-    bool AtReceipt = false);
+    bool AtReceipt = false,
+    string? Level = null);

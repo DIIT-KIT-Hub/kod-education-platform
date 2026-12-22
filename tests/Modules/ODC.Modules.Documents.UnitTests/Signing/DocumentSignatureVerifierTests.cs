@@ -410,7 +410,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         // A digest of other bytes, a manifest of another file.
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Encoding.UTF8.GetBytes("Інше"))))))));
-        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("інше.txt", Sha256, SHA256.HashData(Document)))))));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("інше.txt", Sha256, SHA256.HashData(Document)))))));
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         // A manifest that is no XML, one without its signature, one of another signature only.
         Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Encoding.UTF8.GetBytes("<не xml"))))));
         Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Document), signature: null))))));
-        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(manifest, "META-INF/signature002.p7s")))));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(manifest, "META-INF/signature002.p7s")))));
 
         // A signature file that is no CMS, no signature at all, two data files.
         Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("наказ.txt", Document), ("META-INF/signature001.p7s", Garbage))))));
@@ -533,6 +533,191 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), elsewhere.Value!.SignedAt.ToUnixTimeSeconds());
     }
 
+    [Fact]
+    public void The_level_is_the_one_the_signature_really_has()
+    {
+        // Audit SIG-02: the level came from the request, so a bare signature was kept as one with a time-stamp and the
+        // validation data.
+        using var service = TimeStamping(_authority);
+        var bare = Cades(Document, _signer);
+        var stamped = Stamp(bare, service, Now.AddMinutes(-5));
+        var good = StatusFixture.Basic(_authority, _authority.Root, _signer, Now);
+        var complete = WithData(stamped, good);
+
+        Assert.Equal("BES", Verifier().Verify(Evidence(SignatureFormat.CAdES, bare)).Value!.Level);
+        Assert.Equal("T", Verifier().Verify(Evidence(SignatureFormat.CAdES, stamped)).Value!.Level);
+        Assert.Equal("C", Verifier().Verify(Evidence(SignatureFormat.CAdES, WithData(stamped, null))).Value!.Level);
+        Assert.Equal("XL", Verifier().Verify(Evidence(SignatureFormat.CAdES, complete)).Value!.Level);
+
+        // Validation data without a trusted time-stamp, of another certificate or of a revoked one make no higher level.
+        Assert.Equal("BES", Verifier().Verify(Evidence(SignatureFormat.CAdES, WithData(bare, good))).Value!.Level);
+        using var other = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович"), Now.AddYears(-1), Now.AddYears(1));
+        Assert.Equal("C", Verifier().Verify(Evidence(SignatureFormat.CAdES, WithData(stamped, StatusFixture.Basic(_authority, _authority.Root, other, Now)))).Value!.Level);
+        Assert.Equal("C", Verifier().Verify(Evidence(SignatureFormat.CAdES, WithData(stamped, StatusFixture.Basic(_authority, _authority.Root, _signer, Now, revoked: true)))).Value!.Level);
+    }
+
+    [Fact]
+    public void A_signature_below_the_level_of_the_route_is_refused()
+    {
+        using var service = TimeStamping(_authority);
+        using var stranger = new TestAuthority("Чужий ЦСК");
+        using var foreign = TimeStamping(stranger);
+        var bare = Cades(Document, _signer);
+        Result<VerifiedSignature> At(string level, byte[] signature) => Verifier().Verify(Evidence(SignatureFormat.CAdES, signature) with { Level = level });
+
+        Assert.True(At("BES", bare).IsSuccess);
+        var refused = At("T", bare);
+        Assert.Equal("signature_level", Code(refused));
+        Assert.Contains("BES", refused.Error!.Message, StringComparison.Ordinal);
+        Assert.True(At("T", Stamp(bare, service, Now.AddMinutes(-5))).IsSuccess);
+        Assert.Equal("signature_level", Code(At("XL-CSK", Stamp(bare, service, Now.AddMinutes(-5)))));
+
+        // A time-stamp of an authority nobody trusts, or of other bytes, is none.
+        Assert.Equal("signature_level", Code(At("T", Stamp(bare, foreign, Now.AddMinutes(-5)))));
+        Assert.Equal("signature_level", Code(At("T", Stamp(bare, service, Now.AddMinutes(-5), imprint: Garbage))));
+    }
+
+    [Fact]
+    public void The_level_of_a_pdf_follows_its_time_stamp_and_its_security_store()
+    {
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var signed = Pdf(pdf, _signer);
+
+        // Without a signature time-stamp a security store and a document time-stamp make no long-term signature.
+        using var service = TimeStamping(_authority);
+        Assert.Equal("B-B", Verifier().Verify(Evidence(SignatureFormat.PAdES, signed, document: pdf)).Value!.Level);
+        Assert.Equal("B-B", Verifier().Verify(Evidence(SignatureFormat.PAdES, LongTerm(signed, 4, service), document: pdf)).Value!.Level);
+        Assert.Equal("signature_level", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, signed, document: pdf) with { Level = "B-LT" })));
+
+        var stamped = Pdf(pdf, _signer, service: service);
+        Assert.Equal("B-T", Verifier().Verify(Evidence(SignatureFormat.PAdES, stamped, document: pdf)).Value!.Level);
+
+        // The store holds the answer about the signer, then a document time-stamp of a trusted authority too.
+        var answer = Encoding.Latin1.GetString(StatusFixture.Basic(_authority, _authority.Root, _signer, Now));
+        var stored = LongTerm(stamped, 4, service, answer: answer);
+        Assert.Equal("B-LTA", Verifier().Verify(Evidence(SignatureFormat.PAdES, stored, document: pdf)).Value!.Level);
+        var validated = Encoding.Latin1.GetBytes(PdfFixture.Append(
+            Encoding.Latin1.GetString(stamped),
+            "/Root 1 0 R",
+            [(1, "<< /Type /Catalog /Pages 2 0 R /DSS 4 0 R >>"), (4, "<< /Type /DSS /OCSPs [5 0 R] >>"), (5, $"<< /Length {answer.Length} >> stream\n{answer}\nendstream")]));
+        Assert.Equal("B-LT", Verifier().Verify(Evidence(SignatureFormat.PAdES, validated, document: pdf)).Value!.Level);
+    }
+
+    [Fact]
+    public void An_authority_the_trust_list_does_not_hold_byte_for_byte_is_never_carried()
+    {
+        // Audit SIG-04: a forged authority of the same name and key identifier travels in the signature and vouches for a
+        // certificate of the forger's making; the provider's library takes the certificates a container carries.
+        using var impostor = _authority.Impostor();
+        using var forged = impostor.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
+        Assert.Equal(_authority.Root.SubjectName.Name, impostor.Root.SubjectName.Name);
+        var library = new NoNationalLibrary();
+        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, _pdf, _xml);
+        byte[] Carrying(byte[] signature) => Changed(signature, cms => cms.AddCertificate(impostor.Root));
+        byte[] Valued(byte[] signature) => WithData(signature, null, impostor.Root);
+        string? Cms(byte[] signature) => Code(verifier.Verify(Evidence(SignatureFormat.CAdES, signature)));
+
+        // Signed by a certificate of the impostor, then by the genuine signer: the carried authority alone refuses it.
+        foreach (var signer in new[] { forged, _signer })
+        {
+            var bare = Cades(Document, signer);
+            Assert.Equal("certificate_untrusted", Cms(Carrying(bare)));
+            Assert.Equal("certificate_untrusted", Cms(Valued(bare)));
+            var container = Asic(("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signature.p7s", Valued(bare)));
+            Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(SignatureFormat.AsicS, container))));
+
+            var manifest = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
+            var asicE = Asic(
+                ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")),
+                ("наказ.txt", Document),
+                ("META-INF/ASiCManifest001.xml", manifest),
+                ("META-INF/signature001.p7s", Changed(Cades(manifest, signer), cms => cms.AddCertificate(impostor.Root), manifest)));
+            Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(SignatureFormat.AsicE, asicE))));
+        }
+
+        // The certificate of the impostor alone, naming the listed authority; and a time-stamp that carries the impostor.
+        Assert.Equal("certificate_untrusted", Cms(Cades(Document, forged)));
+        using var service = TimeStamping(_authority);
+        var stamp = new SignedCms();
+        stamp.Decode(Token([1], service, Now));
+        stamp.AddCertificate(impostor.Root);
+        Assert.Equal("certificate_untrusted", Cms(Changed(Cades(Document, _signer), cms => cms.SignerInfos[0].AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", stamp.Encode())))));
+        Assert.Empty(library.Calls);
+
+        // The listed authority itself may travel along.
+        Assert.Null(Cms(Changed(Cades(Document, _signer), cms => cms.AddCertificate(_authority.Root))));
+        Assert.Null(Cms(WithData(Cades(Document, _signer), null)));
+    }
+
+    [Fact]
+    public void The_signed_attributes_name_the_certificate_that_signed()
+    {
+        // Audit SIG-06: without the signing-certificate attribute a certificate of the same key can take another's place.
+        byte[] Sign(CmsSigner signer)
+        {
+            var cms = new SignedCms(new ContentInfo(Document), detached: true);
+            cms.ComputeSignature(signer);
+            return cms.Encode();
+        }
+
+        using var other = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
+        var bare = new CmsSigner(_signer) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
+        bare.SignedAttributes.Add(new Pkcs9SigningTime(Now.UtcDateTime));
+        var plain = new CmsSigner(_signer) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
+
+        Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Sign(bare)))));
+        Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Sign(plain)))));
+        Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Sign(SignatureChecks.Signer(_signer, Now, named: other))))));
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Sign(SignatureChecks.Signer(_signer, Now)))).IsSuccess);
+    }
+
+    [Fact]
+    public void A_container_holds_only_what_the_cabinets_containers_hold()
+    {
+        // Audit SIG-07: what the signature does not cover stands beside it under a name another program opens.
+        var signature = Cades(Document, _signer);
+        string? Refusal(params (string, byte[])[] more)
+            => Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, Asic([("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signature.p7s", signature), .. more]))));
+
+        Assert.Null(Refusal());
+        foreach (var name in new[] { "META-INF/наказ.docx", "META-INF/signature.p7s.txt", "META-INF/container.xml", "meta-inf/signature.p7s", "META-INF/ASiCManifest.xml", "META-INF/timestamp.tst", "MIMETYPE", "../наказ.txt", "a\\b.txt", "C:наказ.txt" })
+        {
+            Assert.Equal("signature_container", Refusal((name, Garbage)));
+        }
+
+        // Another media type, a folder that holds bytes.
+        var typed = Asic(("mimetype", Encoding.ASCII.GetBytes("application/vnd.openxmlformats")), ("наказ.txt", Document), ("META-INF/signature.p7s", signature));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, typed))));
+        Assert.Equal("signature_container", Refusal(("Додатки/", Garbage)));
+
+        // A second manifest of the same signature.
+        var manifest = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
+        var twice = Asic(("наказ.txt", Document), ("META-INF/ASiCManifest001.xml", manifest), ("META-INF/ASiCManifest002.xml", manifest), ("META-INF/signature001.p7s", Cades(manifest, _signer)));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, twice))));
+    }
+
+    [Fact]
+    public void A_weak_key_or_digest_is_refused()
+    {
+        // Audit SIG-08.
+#pragma warning disable CA5385, S4426 // A weak key on purpose: it must be refused.
+        using var small = RSA.Create(1024);
+#pragma warning restore CA5385, S4426
+        using var weak = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1), weakKey: small);
+        Assert.Equal("signature_algorithm", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, weak)))));
+
+        var signer = SignatureChecks.Signer(_signer, Now);
+        signer.DigestAlgorithm = new Oid("1.3.14.3.2.26");
+        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        cms.ComputeSignature(signer);
+        Assert.False(Verifier().Verify(Evidence(SignatureFormat.CAdES, cms.Encode())).IsSuccess);
+
+        Assert.True(SignatureAlgorithms.IsKey(_signer));
+        Assert.False(SignatureAlgorithms.IsKey(weak));
+        Assert.True(SignatureAlgorithms.IsDigest("2.16.840.1.101.3.4.2.3"));
+        Assert.False(SignatureAlgorithms.IsDigest("1.3.14.3.2.26"));
+    }
+
     /// <summary>
     /// The error code of a refusal.
     /// </summary>
@@ -590,8 +775,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
             cms.Decode(previous);
         }
 
-        var signer = new CmsSigner(certificate) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
-        signer.SignedAttributes.Add(new Pkcs9SigningTime((signingTime ?? Now.AddMinutes(-1)).UtcDateTime));
+        var signer = SignatureChecks.Signer(certificate, signingTime ?? Now.AddMinutes(-1));
         cms.ComputeSignature(signer);
         return cms.Encode();
     }
@@ -603,8 +787,9 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="pdf">The PDF.</param>
     /// <param name="certificate">The signer's certificate with its key.</param>
     /// <param name="number">The number of the signature dictionary.</param>
+    /// <param name="service">The certificate of the time-stamping service, or <see langword="null"/> for no signature time-stamp.</param>
     /// <returns>The signed PDF.</returns>
-    private static byte[] Pdf(byte[] pdf, X509Certificate2 certificate, int number = 3)
+    private static byte[] Pdf(byte[] pdf, X509Certificate2 certificate, int number = 3, X509Certificate2? service = null)
     {
         // The update holds the signature dictionary and ends with its cross-reference, which lists it.
         var update = PdfFixture.Append(
@@ -613,7 +798,8 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
             [(number, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <{new string('0', 16384)}> >>")]);
         var (bytes, range) = PdfFixture.Sign(update);
         var signed = bytes.AsSpan(0, range.FirstLength).ToArray().Concat(bytes.AsSpan(range.SecondOffset).ToArray()).ToArray();
-        var hex = Convert.ToHexString(Cades(signed, certificate));
+        var signature = Cades(signed, certificate);
+        var hex = Convert.ToHexString(service is null ? signature : Stamp(signature, service, Now.AddMinutes(-1)));
         Encoding.ASCII.GetBytes(hex).CopyTo(bytes, range.FirstLength + 1);
         return bytes;
     }
@@ -627,14 +813,15 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="service">The certificate of the time-stamping service with its key.</param>
     /// <param name="extra">More objects for the time-stamp's update.</param>
     /// <param name="token">Makes the token of the bytes the time-stamp covers (a token of them when null).</param>
+    /// <param name="answer">The OCSP answer the store holds (as Latin-1 text), or <see langword="null"/> for a store of certificates.</param>
     /// <returns>The file.</returns>
-    private static byte[] LongTerm(byte[] signed, int number, X509Certificate2 service, (int Number, string Body)[]? extra = null, Func<byte[], byte[]>? token = null)
+    private static byte[] LongTerm(byte[] signed, int number, X509Certificate2 service, (int Number, string Body)[]? extra = null, Func<byte[], byte[]>? token = null, string? answer = null)
     {
-        static (int, string)[] Store(int at) =>
+        (int, string)[] Store(int at) =>
         [
             (1, $"<< /Type /Catalog /Pages 2 0 R /DSS {at} 0 R >>"),
-            (at, $"<< /Type /DSS /Certs [{at + 1} 0 R] >>"),
-            (at + 1, "<< /Length 4 >> stream\nCERT\nendstream"),
+            (at, answer is null ? $"<< /Type /DSS /Certs [{at + 1} 0 R] >>" : $"<< /Type /DSS /OCSPs [{at + 1} 0 R] >>"),
+            (at + 1, $"<< /Length {(answer ?? "CERT").Length} >> stream\n{answer ?? "CERT"}\nendstream"),
         ];
 
         var text = PdfFixture.Append(Encoding.Latin1.GetString(signed), "/Root 1 0 R", Store(number));
@@ -712,14 +899,60 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// </summary>
     /// <param name="signature">The signature.</param>
     /// <param name="change">The change.</param>
+    /// <param name="document">What the signature signs (the document by default).</param>
     /// <returns>The signature changed.</returns>
-    private static byte[] Changed(byte[] signature, Action<SignedCms> change)
+    private static byte[] Changed(byte[] signature, Action<SignedCms> change, byte[]? document = null)
     {
-        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        var cms = new SignedCms(new ContentInfo(document ?? Document), detached: true);
         cms.Decode(signature);
         change(cms);
         return cms.Encode();
     }
+
+    /// <summary>
+    /// Adds the validation data of the long-term levels to a signature: the references and, when an answer is given or an
+    /// authority carried, the certificates and the answers themselves.
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="answer">The OCSP answer to keep, or <see langword="null"/> for none.</param>
+    /// <param name="authority">The certificate of the authority to carry, or <see langword="null"/>.</param>
+    /// <returns>The signature.</returns>
+    private static byte[] WithData(byte[] signature, byte[]? answer, X509Certificate2? authority = null) => Changed(signature, cms =>
+    {
+        var signer = cms.SignerInfos[0];
+        static byte[] List(params byte[][] values)
+        {
+            var writer = new AsnWriter(AsnEncodingRules.DER);
+            using (writer.PushSequence())
+            {
+                foreach (var value in values)
+                {
+                    writer.WriteEncodedValue(value);
+                }
+            }
+
+            return writer.Encode();
+        }
+
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.21", List()));
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.22", List()));
+        if (answer is not null || authority is not null)
+        {
+            signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.23", List((authority ?? signer.Certificate!).RawData)));
+        }
+
+        if (answer is not null)
+        {
+            var values = new AsnWriter(AsnEncodingRules.DER);
+            using (values.PushSequence())
+            using (values.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 1)))
+            {
+                values.WriteEncodedValue(List(answer));
+            }
+
+            signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.24", values.Encode()));
+        }
+    });
 
     /// <summary>
     /// The signer of a CAdES signature who signed with a certificate (the encoding sorts the signers).
@@ -770,28 +1003,4 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// </summary>
     /// <returns>The verifier.</returns>
     private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
-
-    /// <summary>
-    /// A server without the IIT library.
-    /// </summary>
-    private sealed class NoNationalLibrary : INationalSignatures
-    {
-        /// <inheritdoc />
-        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureState Describe() => throw new NotSupportedException();
-    }
 }

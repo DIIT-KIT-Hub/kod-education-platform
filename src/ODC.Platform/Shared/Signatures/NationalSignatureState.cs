@@ -1,7 +1,7 @@
 namespace ODC.Platform.Shared.Signatures;
 
 /// <summary>
-/// Whether the verifier of the national algorithms works (<see cref="INationalSignatures.Describe"/>, the readiness
+/// Whether the verifier of the national algorithms works (<see cref="INationalSignatures.DescribeAsync"/>, the readiness
 /// check): while it does not, every signature of a national algorithm is refused.
 /// </summary>
 /// <param name="Ready">Whether it verifies signatures now.</param>

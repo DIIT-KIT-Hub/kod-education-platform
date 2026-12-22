@@ -47,6 +47,12 @@ internal static class SafeZip
 
                 if (entry.FullName.EndsWith('/'))
                 {
+                    // A folder holds nothing itself; one with content would hide it from everyone who lists the files.
+                    if (entry.Length > 0)
+                    {
+                        return null;
+                    }
+
                     continue;
                 }
 

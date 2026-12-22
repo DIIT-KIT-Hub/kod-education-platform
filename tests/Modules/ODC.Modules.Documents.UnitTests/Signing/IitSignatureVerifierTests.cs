@@ -1,3 +1,4 @@
+using System.Formats.Asn1;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -55,68 +56,72 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void The_library_starts_with_the_trust_list_and_refuses_a_certificate_that_only_imitates_a_listed_authority()
+    public async Task The_library_starts_with_the_trust_list_and_refuses_a_certificate_that_only_imitates_a_listed_authority()
     {
         var verifier = Verifier(new IitOptions());
 
-        var (configured, ready, detail) = verifier.State();
+        var (configured, ready, detail) = await verifier.StateAsync(TestContext.Current.CancellationToken);
         Assert.True(ready, detail);
         Assert.True(configured);
         Assert.Contains("CA certificates in the store", detail, StringComparison.Ordinal);
-        Assert.Equal(new NationalSignatureState(true, detail), verifier.Describe());
+        Assert.Equal(new NationalSignatureState(true, detail), await verifier.DescribeAsync(TestContext.Current.CancellationToken));
 
         using var imitation = Imitation(ProviderHost());
-        var refused = verifier.Verify(Sign(imitation), Document, imitation, NationalSignaturePriority.High);
+        var refused = await verifier.VerifyAsync(Sign(imitation), Document, imitation, NationalSignaturePriority.High, TestContext.Current.CancellationToken);
         Assert.True(refused is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{refused}");
-        Assert.Equal(NationalSignatureResult.Invalid, verifier.Verify([1, 2, 3], Document, imitation, NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Invalid, await verifier.VerifyAsync([1, 2, 3], Document, imitation, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // What is no container or no XML signature: the library reads no signer and verifies nothing.
-        var notAContainer = verifier.VerifyAsic([1, 2, 3], imitation, [], NationalSignaturePriority.High);
+        var notAContainer = await verifier.VerifyAsicAsync([1, 2, 3], imitation, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken);
         Assert.True(notAContainer is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{notAContainer}");
-        Assert.Null(verifier.XmlSigner(Encoding.UTF8.GetBytes("<document/>"), 0, NationalSignaturePriority.High));
+        Assert.Null(await verifier.XmlSignerAsync(Encoding.UTF8.GetBytes("<document/>"), 0, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // The store is filled once per trust list, in one folder of this process.
-        Assert.True(verifier.State().Ready);
+        Assert.True((await verifier.StateAsync(TestContext.Current.CancellationToken)).Ready);
         Assert.Single(Directory.GetDirectories(Path.Combine(_folder.Path, "iit", $"p{System.Environment.ProcessId}")));
     }
 
     [Fact]
-    public void A_certificate_of_another_authority_or_naming_other_servers_never_reaches_the_library()
+    public async Task A_certificate_of_another_authority_or_naming_other_servers_never_reaches_the_library()
     {
         var verifier = Verifier(new IitOptions { Enabled = false });
         using var stranger = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1));
         using var elsewhere = Imitation("ocsp.example.org");
         using var listed = Imitation(ProviderHost());
 
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(stranger), Document, stranger, NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(elsewhere), Document, elsewhere, NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsync(Sign(stranger), Document, stranger, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsync(Sign(elsewhere), Document, elsewhere, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // The same for a container and an XML signature, and for a certificate they carry that names other servers.
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], stranger, [], NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], elsewhere, [], NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], listed, [elsewhere], NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyXml([1, 2, 3], 0, [], stranger, [], NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyXml([1, 2, 3], 0, [], listed, [elsewhere], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], stranger, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], elsewhere, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], listed, [elsewhere], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], stranger, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], listed, [elsewhere], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+
+        // One whose SHA-2 signature the server itself can check, and it is not the listed authority's (audit SIG-04).
+        using var checkable = Imitation(ProviderHost(), national: false);
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsync(Sign(checkable), Document, checkable, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // A certificate the library would be asked about, with the library turned off.
-        Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed, NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Unavailable, verifier.VerifyAsic([1, 2, 3], listed, [listed], NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Unavailable, verifier.VerifyXml([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High));
-        Assert.Null(verifier.XmlSigner([1, 2, 3], 0, NationalSignaturePriority.High));
-        Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), verifier.Describe());
-        Assert.Equal((false, false, "Signing:Iit:Enabled is off"), verifier.State());
+        Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsync(Sign(listed), Document, listed, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsicAsync([1, 2, 3], listed, [listed], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Null(await verifier.XmlSignerAsync([1, 2, 3], 0, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), await verifier.DescribeAsync(TestContext.Current.CancellationToken));
+        Assert.Equal((false, false, "Signing:Iit:Enabled is off"), await verifier.StateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public void A_time_stamp_of_an_authority_the_trust_list_does_not_name_never_reaches_the_library()
+    public async Task A_time_stamp_of_an_authority_the_trust_list_does_not_name_never_reaches_the_library()
     {
         var verifier = Verifier(new IitOptions { Enabled = false });
         using var service = TimeStamping();
         using var signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1));
 
-        Assert.Equal(NationalSignatureResult.Invalid, verifier.VerifyTimeStamp([1, 2, 3], Document, NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyTimeStamp(Token(Document, service), Document, NationalSignaturePriority.High));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyTimeStamp(Token(Document, signer), Document, NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Invalid, await verifier.VerifyTimeStampAsync([1, 2, 3], Document, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyTimeStampAsync(Token(Document, service), Document, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyTimeStampAsync(Token(Document, signer), Document, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -149,22 +154,22 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void Without_the_modules_of_the_library_nothing_starts()
+    public async Task Without_the_modules_of_the_library_nothing_starts()
     {
-        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = "missing" }).State();
+        var (_, ready, detail) = await Verifier(new IitOptions { LibraryPath = "missing" }).StateAsync(TestContext.Current.CancellationToken);
 
         Assert.False(ready);
         Assert.Contains($"{IitLibrary.FileName} is not in", detail, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void A_cache_found_beside_the_modules_is_removed_before_the_library_is_loaded()
+    public async Task A_cache_found_beside_the_modules_is_removed_before_the_library_is_loaded()
     {
         // The shipped modules, as every test loads them (one copy of the native library per process).
         var planted = Path.Combine(AppContext.BaseDirectory, "iit", "DSTU4145CacheN2.cap");
         File.WriteAllText(planted, "tables nobody checked");
 
-        var (_, ready, detail) = Verifier(new IitOptions()).State();
+        var (_, ready, detail) = await Verifier(new IitOptions()).StateAsync(TestContext.Current.CancellationToken);
 
         Assert.True(ready, detail);
         Assert.False(File.Exists(planted) && File.ReadAllText(planted) == "tables nobody checked", "the planted cache is still there");
@@ -174,7 +179,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
     [InlineData("changed")]
     [InlineData("added")]
     [InlineData("missing")]
-    public void Modules_that_are_not_the_checked_release_are_never_loaded(string tampering)
+    public async Task Modules_that_are_not_the_checked_release_are_never_loaded(string tampering)
     {
         // Every file is written once, as the test needs it, and never opened for writing or deleted again (review R7-A04):
         // a file just written may still be read by someone else — on Windows a virus scanner opens a new DLL at once —,
@@ -210,7 +215,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
             File.WriteAllBytes(Path.Combine(modules, named), [0x7F, 0x45, 0x4C, 0x46]);
         }
 
-        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = modules }).State();
+        var (_, ready, detail) = await Verifier(new IitOptions { LibraryPath = modules }).StateAsync(TestContext.Current.CancellationToken);
 
         Assert.False(ready);
         Assert.Contains("not the checked release", detail, StringComparison.Ordinal);
@@ -324,7 +329,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void The_library_goes_online_only_when_every_server_resolves_to_public_addresses_only()
+    public async Task The_library_goes_online_only_when_every_server_resolves_to_public_addresses_only()
     {
         // Review R3-V04: the library connects by itself to whichever address it picks, so one internal address among the
         // public ones, a name that does not resolve or answers nothing in time keeps it offline.
@@ -338,18 +343,18 @@ public sealed class IitSignatureVerifierTests : IDisposable
             ["mapped.example.ua"] = [IPAddress.Parse("::ffff:192.168.1.1")],
             ["none.example.ua"] = [],
         };
-        IReadOnlyList<IPAddress> Resolve(string host) => host switch
+        Task<IPAddress[]> Resolve(string host) => host switch
         {
-            "missing.example.ua" => throw new SocketException((int)SocketError.HostNotFound),
-            "slow.example.ua" => throw new OperationCanceledException(),
-            _ => names[host],
+            "missing.example.ua" => Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound)),
+            "slow.example.ua" => Task.FromException<IPAddress[]>(new OperationCanceledException()),
+            _ => Task.FromResult(names[host]),
         };
 
-        Assert.True(IitSignatureVerifier.ResolvesToPublic(["ca.example.ua"], Resolve));
-        Assert.True(IitSignatureVerifier.ResolvesToPublic([], Resolve));
+        Assert.True(await IitSignatureVerifier.ResolvesToPublicAsync(["ca.example.ua"], Resolve));
+        Assert.True(await IitSignatureVerifier.ResolvesToPublicAsync([], Resolve));
         foreach (var host in new[] { "mixed.example.ua", "loopback.example.ua", "mapped.example.ua", "none.example.ua", "missing.example.ua", "slow.example.ua" })
         {
-            Assert.False(IitSignatureVerifier.ResolvesToPublic(["ca.example.ua", host], Resolve), host);
+            Assert.False(await IitSignatureVerifier.ResolvesToPublicAsync(["ca.example.ua", host], Resolve), host);
         }
     }
 
@@ -387,8 +392,9 @@ public sealed class IitSignatureVerifierTests : IDisposable
     /// but is signed by a key of its own.
     /// </summary>
     /// <param name="ocspHost">The host of the OCSP server it names.</param>
+    /// <param name="national">Whether it claims a signature of the national algorithms, which only the library can check.</param>
     /// <returns>The certificate with its private key.</returns>
-    private static X509Certificate2 Imitation(string ocspHost)
+    private static X509Certificate2 Imitation(string ocspHost, bool national = true)
     {
         var authority = ListedAuthority();
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -396,7 +402,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation, true));
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromSubjectKeyIdentifier(authority.Extensions.OfType<X509SubjectKeyIdentifierExtension>().First()));
         request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension([$"http://{ocspHost}/services/ocsp/"], null));
-        using var issued = request.Create(authority.SubjectName, X509SignatureGenerator.CreateForECDsa(key), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1), [1, 2, 3, 4]);
+        using var issued = request.Create(authority.SubjectName, national ? new NationalGenerator(key) : X509SignatureGenerator.CreateForECDsa(key), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1), [1, 2, 3, 4]);
         return issued.CopyWithPrivateKey(key);
     }
 
@@ -450,5 +456,31 @@ public sealed class IitSignatureVerifierTests : IDisposable
         var options = Options.Create(new SigningOptions { CheckRevocation = false, Iit = iit, TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.Zero } });
         var environment = new WebEnvironment(_folder.Path);
         return new IitSignatureVerifier(new TrustListStore(environment, options, new RecordingLogger<TrustListStore>()), options, environment, new RecordingLogger<IitSignatureVerifier>());
+    }
+
+    /// <summary>
+    /// Signs a certificate with an ECDSA key under the name of the national algorithm (ДСТУ 4145), so the server cannot tell
+    /// by itself that nobody of the trust list signed it.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    private sealed class NationalGenerator(ECDsa key) : X509SignatureGenerator
+    {
+        /// <inheritdoc />
+        public override byte[] GetSignatureAlgorithmIdentifier(HashAlgorithmName hashAlgorithm)
+        {
+            var writer = new AsnWriter(AsnEncodingRules.DER);
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier("1.2.804.2.1.1.1.1.3.1.1");
+            }
+
+            return writer.Encode();
+        }
+
+        /// <inheritdoc />
+        public override byte[] SignData(byte[] data, HashAlgorithmName hashAlgorithm) => key.SignData(data, HashAlgorithmName.SHA256);
+
+        /// <inheritdoc />
+        protected override PublicKey BuildPublicKey() => new(key);
     }
 }

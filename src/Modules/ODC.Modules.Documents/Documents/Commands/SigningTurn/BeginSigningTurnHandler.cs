@@ -23,11 +23,6 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// <param name="timeProvider">The clock.</param>
 internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
-    /// <summary>
-    /// The error code of "another signer holds the signing turn" (the browser waits and asks again).
-    /// </summary>
-    private const string SigningTurnErrorCode = "signing_turn";
-
     /// <inheritdoc />
     public async Task<Result<SigningSessionDto>> HandleAsync(BeginSigningTurnCommand request, CancellationToken cancellationToken)
     {
@@ -67,13 +62,9 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
             }
 
             var now = timeProvider.GetUtcNow();
-            if (document.IsSigningTurnHeldByOther(me, now))
+            if (await desk.CheckTurnAsync(document, me, now, cancellationToken) is { } taken)
             {
-                var holder = await db.Members.AsNoTracking().FirstOrDefaultAsync(u => u.Id == document.SigningTurnUserId, cancellationToken);
-                return new Error(
-                    SigningTurnErrorCode,
-                    Texts.T("Документ зараз підписує {0}. Додати свій підпис можна буде, щойно він завершить.", holder?.FullName ?? Texts.T("інший підписант")),
-                    ErrorType.Conflict);
+                return taken;
             }
 
             try

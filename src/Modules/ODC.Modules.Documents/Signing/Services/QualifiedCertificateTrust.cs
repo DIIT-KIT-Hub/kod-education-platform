@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
@@ -10,18 +9,19 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <summary>
 /// The CA certificates of the current trust list (<c>CACertificates.p7b</c> of the central certification authority)
 /// as the anchors of signers' certificates, plus the anchors a deployment names itself
-/// (<see cref="SigningOptions.AdditionalTrustAnchors"/>: its own test CA); revocation is asked of the CAs when
-/// <see cref="SigningOptions.CheckRevocation"/> is on.
+/// (<see cref="SigningOptions.AdditionalTrustAnchors"/>: its own test CA); the CAs are asked whether the certificates of
+/// the chain are in force (<see cref="CertificateStatus"/>) when <see cref="SigningOptions.CheckRevocation"/> is on.
 /// </summary>
 /// <param name="store">The trust list.</param>
 /// <param name="options">The signing options.</param>
+/// <param name="status">Asks the CAs.</param>
 /// <param name="environment">The host environment (relative paths of the additional anchors).</param>
-internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<SigningOptions> options, IWebHostEnvironment environment) : ICertificateTrust
+internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<SigningOptions> options, CertificateStatus status, IWebHostEnvironment environment) : ICertificateTrust
 {
     /// <summary>
-    /// The anchors of each trust list snapshot (read once per snapshot).
+    /// The certificates of each trust list snapshot with the additional anchors (read once per snapshot).
     /// </summary>
-    private readonly ConditionalWeakTable<TrustList, X509Certificate2Collection> _anchors = [];
+    private readonly ConditionalWeakTable<TrustList, ListedCertificates> _listed = [];
 
     /// <summary>
     /// The additional anchors (read once).
@@ -29,49 +29,33 @@ internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<S
     private readonly Lazy<X509Certificate2Collection> _additional = new(() => Additional(options.Value.AdditionalTrustAnchors, environment.ContentRootPath));
 
     /// <inheritdoc />
-    public CertificateTrustResult Check(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at)
+    public async Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
     {
-        var authorities = new X509Certificate2Collection();
-        authorities.AddRange(_anchors.GetValue(store.Current, static list => Authorities(list.Certificates)));
-        authorities.AddRange(_additional.Value);
-        return CertificateChains.Check(certificate, extra, authorities, at, options.Value.CheckRevocation);
-    }
+        var listed = Listed();
 
-    /// <summary>
-    /// Reads the CA certificates of a trust list's bundle. Only certificates of certification authorities become
-    /// anchors (basic constraints with the CA flag, and the right to sign certificates where key usage is given): an
-    /// end-entity certificate slipped into the bundle would otherwise be trusted as a chain of its own.
-    /// </summary>
-    /// <param name="bundle">The PKCS#7 bundle.</param>
-    /// <returns>The certificates.</returns>
-    private static X509Certificate2Collection Authorities(byte[] bundle)
-    {
-        var cms = new SignedCms();
-        cms.Decode(bundle);
-        var result = new X509Certificate2Collection();
-        foreach (var certificate in cms.Certificates)
+        // The chain is built offline first: only a certificate that chains to the trust list sends the server to the
+        // addresses written in it, so a certificate anyone made never makes the server fetch where it says (R3-N04).
+        var (result, chain) = CertificateChains.Check(certificate, extra, listed.Authorities, at);
+        if (result != CertificateTrustResult.Trusted)
         {
-            if (IsAuthority(certificate))
+            return result;
+        }
+
+        // Every certificate but the root, which the trust list itself vouches for, is signed with an algorithm and a key the
+        // server accepts (audit SIG-08: the system's chain still takes SHA-1 on some platforms).
+        for (var i = 0; i + 1 < chain.Count; i++)
+        {
+            if (SignedEncoding.Read(chain[i].RawData)?.VerifiedBy(chain[i + 1]) != true)
             {
-                result.Add(certificate);
+                return CertificateTrustResult.Untrusted;
             }
         }
 
-        return result;
+        return options.Value.CheckRevocation ? await status.CheckAsync(chain, listed, cancellationToken) : result;
     }
 
-    /// <summary>
-    /// Tells whether a certificate is that of a certification authority.
-    /// </summary>
-    /// <param name="certificate">The certificate.</param>
-    /// <returns><see langword="true"/> for a CA certificate.</returns>
-    private static bool IsAuthority(X509Certificate2 certificate)
-    {
-        var constraints = certificate.Extensions.OfType<X509BasicConstraintsExtension>().FirstOrDefault();
-        var usage = certificate.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
-        return constraints is { CertificateAuthority: true }
-            && (usage is null || usage.KeyUsages.HasFlag(X509KeyUsageFlags.KeyCertSign));
-    }
+    /// <inheritdoc />
+    public bool MayBeCarried(X509Certificate2 certificate) => Listed().MayBeCarried(certificate);
 
     /// <summary>
     /// Reads the additional anchors (PEM or DER files).
@@ -89,4 +73,21 @@ internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<S
 
         return result;
     }
+
+    /// <summary>
+    /// The certificates of the current trust list with the additional anchors.
+    /// </summary>
+    /// <returns>The certificates.</returns>
+    private ListedCertificates Listed() => _listed.GetValue(store.Current, list =>
+    {
+        if (_additional.Value.Count == 0)
+        {
+            return ListedCertificates.Of(list);
+        }
+
+        var all = new X509Certificate2Collection();
+        all.AddRange(ListedCertificates.Of(list).All);
+        all.AddRange(_additional.Value);
+        return new ListedCertificates(all);
+    });
 }

@@ -51,7 +51,7 @@ public sealed class DstuSampleTests : IDisposable
     }
 
     [Fact]
-    public void A_real_signature_of_the_national_algorithms_is_verified_as_its_signers()
+    public async Task A_real_signature_of_the_national_algorithms_is_verified_as_its_signers()
     {
         // Skipped until a person made the sample (it cannot be made without a qualified key); the build server has it from
         // the repository's encrypted archive when it holds the key, and then the test must run.
@@ -73,7 +73,7 @@ public sealed class DstuSampleTests : IDisposable
             .FirstOrDefault(new DateTimeOffset(certificate.NotBefore.ToUniversalTime().AddMinutes(1)));
 
         var library = Library();
-        var (_, ready, detail) = library.State();
+        var (_, ready, detail) = await library.StateAsync(TestContext.Current.CancellationToken);
         Assert.True(ready, detail);
         var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 

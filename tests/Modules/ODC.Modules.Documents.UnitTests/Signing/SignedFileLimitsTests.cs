@@ -47,6 +47,20 @@ public sealed class SignedFileLimitsTests
     }
 
     [Fact]
+    public async Task A_person_sends_one_signature_of_a_document_at_a_time()
+    {
+        // Audit RATE-02: refused by the rate limiter, before the upload is read.
+        await using var pipeline = new RealPipeline();
+
+        var endpoint = pipeline.Endpoints().Single(static e =>
+            e.RoutePattern.RawText!.Contains("/documents/{", StringComparison.Ordinal)
+            && e.RoutePattern.RawText.TrimEnd('/').EndsWith("/signatures", StringComparison.Ordinal)
+            && e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+
+        Assert.Equal(RateLimitPolicies.DocumentSignatures, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
+    }
+
+    [Fact]
     public async Task A_person_has_at_most_the_configured_saves_under_way_and_others_are_not_held_back()
     {
         var person = Request(Guid.NewGuid());

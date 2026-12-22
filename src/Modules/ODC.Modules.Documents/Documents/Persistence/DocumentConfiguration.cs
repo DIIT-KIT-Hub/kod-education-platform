@@ -123,6 +123,7 @@ internal sealed class DocumentConfiguration :
     {
         builder.ToTable("document_signatures");
         builder.Property(static s => s.Level).HasMaxLength(32);
+        builder.Property(static s => s.SignedFileSha256).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(static s => s.DocumentId);
         builder.HasIndex(static s => s.UserId);
 

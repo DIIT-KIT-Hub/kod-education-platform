@@ -1,6 +1,7 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.UnitTests.Support;
@@ -26,11 +27,22 @@ internal sealed class TestAuthority : IDisposable
     /// </summary>
     /// <param name="name">The name of the authority.</param>
     public TestAuthority(string name = "Тестовий ЦСК")
+        : this(name, null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TestAuthority"/> class whose certificate names another authority's
+    /// key.
+    /// </summary>
+    /// <param name="name">The name of the authority.</param>
+    /// <param name="keyIdentifier">The subject key identifier to write, or <see langword="null"/> for the key's own.</param>
+    private TestAuthority(string name, X509SubjectKeyIdentifierExtension? keyIdentifier)
     {
         var request = new CertificateRequest($"CN={name}, O=Тести", _key, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
-        request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+        request.CertificateExtensions.Add(keyIdentifier ?? new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
         Root = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddYears(-20), DateTimeOffset.UtcNow.AddYears(20));
     }
 
@@ -91,6 +103,7 @@ internal sealed class TestAuthority : IDisposable
     /// <param name="rsa">Whether the key is RSA (otherwise ECDSA P-256).</param>
     /// <param name="usage">The key usage, or <see langword="null"/> for none.</param>
     /// <param name="qualified">Whether it carries the qualified-certificate statements.</param>
+    /// <param name="weakKey">A key to certify instead of a new one (a weak one).</param>
     /// <param name="extensions">Further extensions (the extended key usage of a time-stamping authority).</param>
     /// <returns>The certificate with its private key.</returns>
     public X509Certificate2 Issue(
@@ -100,9 +113,10 @@ internal sealed class TestAuthority : IDisposable
         bool rsa = false,
         X509KeyUsageFlags? usage = X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation,
         bool qualified = true,
+        AsymmetricAlgorithm? weakKey = null,
         params X509Extension[] extensions)
     {
-        using AsymmetricAlgorithm key = rsa ? RSA.Create(2048) : ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using AsymmetricAlgorithm key = weakKey ?? (rsa ? RSA.Create(2048) : ECDsa.Create(ECCurve.NamedCurves.nistP256));
         var request = key is RSA rsaKey
             ? new CertificateRequest(subject, rsaKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
             : new CertificateRequest(subject, (ECDsa)key, HashAlgorithmName.SHA256);
@@ -129,6 +143,20 @@ internal sealed class TestAuthority : IDisposable
         return key is RSA r ? issued.CopyWithPrivateKey(r) : issued.CopyWithPrivateKey((ECDsa)key);
     }
 
+    /// <summary>
+    /// An authority with a key of its own that takes this one's name and key identifier: what tells them apart is only
+    /// the certificate itself (audit SIG-04).
+    /// </summary>
+    /// <returns>The impostor.</returns>
+    public TestAuthority Impostor() => new("Тестовий ЦСК", Root.Extensions.OfType<X509SubjectKeyIdentifierExtension>().Single());
+
+    /// <summary>
+    /// Signs bytes with the authority's key, as it signs OCSP answers and revocation lists.
+    /// </summary>
+    /// <param name="data">The bytes.</param>
+    /// <returns>The ECDSA signature with SHA-256 (DER).</returns>
+    public byte[] Sign(byte[] data) => _key.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -143,7 +171,10 @@ internal sealed class TestAuthority : IDisposable
     private sealed class RootTrust(X509Certificate2 root) : ICertificateTrust
     {
         /// <inheritdoc />
-        public CertificateTrustResult Check(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at)
-            => CertificateChains.Check(certificate, extra, [root], at, checkRevocation: false);
+        public Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
+            => Task.FromResult(CertificateChains.Check(certificate, extra, [root], at).Result);
+
+        /// <inheritdoc />
+        public bool MayBeCarried(X509Certificate2 certificate) => new ListedCertificates([root]).MayBeCarried(certificate);
     }
 }

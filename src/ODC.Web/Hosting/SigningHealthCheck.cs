@@ -43,7 +43,7 @@ internal sealed partial class SigningHealthCheck(
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
-        var state = await Task.Run(Describe, cancellationToken);
+        var state = await DescribeAsync(cancellationToken);
         if (!state.Ready)
         {
             return HealthCheckResult.Degraded("The verification of national signatures does not work.");
@@ -70,8 +70,9 @@ internal sealed partial class SigningHealthCheck(
     /// <summary>
     /// The state of the verifier, kept for a minute.
     /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
-    private NationalSignatureState Describe()
+    private async Task<NationalSignatureState> DescribeAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         lock (_gate)
@@ -82,7 +83,8 @@ internal sealed partial class SigningHealthCheck(
             }
         }
 
-        var state = national.Describe();
+        // On another thread: the first check starts the library, which takes seconds.
+        var state = await Task.Run(() => national.DescribeAsync(cancellationToken), cancellationToken);
         if (!state.Ready)
         {
             LogNotReady(logger, state.Detail);

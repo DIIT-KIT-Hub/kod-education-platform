@@ -138,6 +138,12 @@ public sealed class SigningOptions : IValidatableObject
     public SignedFilesOptions SignedFiles { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets how many signatures of documents the server checks at once.
+    /// </summary>
+    [ValidateObjectMembers]
+    public DocumentSignaturesOptions DocumentSignatures { get; set; } = new();
+
+    /// <summary>
     /// Tells whether the proxy may contact a port: one of <see cref="AllowedPorts"/>, or of <see cref="DefaultPorts"/>
     /// when the settings name none (an empty list once refused every server, so signing failed without a word).
     /// </summary>

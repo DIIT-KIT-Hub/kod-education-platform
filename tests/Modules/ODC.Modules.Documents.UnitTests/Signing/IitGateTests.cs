@@ -15,11 +15,11 @@ public sealed class IitGateTests
     {
         var gate = new IitGate();
         var order = new ConcurrentQueue<string>();
-        Assert.True(gate.TryEnter(NationalSignaturePriority.Low, TimeSpan.Zero));
+        Assert.True(await gate.TryEnterAsync(NationalSignaturePriority.Low, TimeSpan.Zero, TestContext.Current.CancellationToken));
 
-        var tool = Task.Run(() => Take(gate, NationalSignaturePriority.Low, "tool", order), TestContext.Current.CancellationToken);
+        var tool = TakeAsync(gate, NationalSignaturePriority.Low, "tool", order);
         await Task.Delay(100, TestContext.Current.CancellationToken);
-        var document = Task.Run(() => Take(gate, NationalSignaturePriority.High, "document", order), TestContext.Current.CancellationToken);
+        var document = TakeAsync(gate, NationalSignaturePriority.High, "document", order);
         await Eventually.UntilAsync(() => gate.WaitingHigh == 1, TimeSpan.FromSeconds(10), "the document waits");
 
         gate.Exit();
@@ -32,20 +32,38 @@ public sealed class IitGateTests
     public async Task The_tool_does_not_enter_while_a_document_waits_even_when_the_library_is_free_for_a_moment()
     {
         var gate = new IitGate();
-        Assert.True(gate.TryEnter(NationalSignaturePriority.High, TimeSpan.Zero));
-        var document = Task.Run(() => gate.TryEnter(NationalSignaturePriority.High, TimeSpan.FromSeconds(10)), TestContext.Current.CancellationToken);
+        Assert.True(await gate.TryEnterAsync(NationalSignaturePriority.High, TimeSpan.Zero, TestContext.Current.CancellationToken));
+        var document = gate.TryEnterAsync(NationalSignaturePriority.High, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await Eventually.UntilAsync(() => gate.WaitingHigh == 1, TimeSpan.FromSeconds(10), "the document waits");
 
-        Assert.False(gate.TryEnter(NationalSignaturePriority.Low, TimeSpan.FromMilliseconds(50)));
+        Assert.False(await gate.TryEnterAsync(NationalSignaturePriority.Low, TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken));
 
         gate.Exit();
         Assert.True(await document);
-        Assert.False(gate.TryEnter(NationalSignaturePriority.Low, TimeSpan.FromMilliseconds(50)));
-        Assert.False(gate.TryEnter(NationalSignaturePriority.High, TimeSpan.FromMilliseconds(50)));
+        Assert.False(await gate.TryEnterAsync(NationalSignaturePriority.Low, TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken));
+        Assert.False(await gate.TryEnterAsync(NationalSignaturePriority.High, TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken));
         Assert.Equal(0, gate.WaitingHigh);
 
         gate.Exit();
-        Assert.True(gate.TryEnter(NationalSignaturePriority.Low, TimeSpan.Zero));
+        Assert.True(await gate.TryEnterAsync(NationalSignaturePriority.Low, TimeSpan.Zero, TestContext.Current.CancellationToken));
+        gate.Exit();
+    }
+
+    [Fact]
+    public async Task A_caller_that_gives_up_waiting_blocks_nobody()
+    {
+        var gate = new IitGate();
+        Assert.True(await gate.TryEnterAsync(NationalSignaturePriority.High, TimeSpan.Zero, TestContext.Current.CancellationToken));
+        using var gone = new CancellationTokenSource();
+        var cancelled = gate.TryEnterAsync(NationalSignaturePriority.High, TimeSpan.FromMinutes(1), gone.Token);
+        var next = gate.TryEnterAsync(NationalSignaturePriority.Low, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await gone.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+        Assert.Equal(0, gate.WaitingHigh);
+
+        gate.Exit();
+        Assert.True(await next);
         gate.Exit();
     }
 
@@ -57,15 +75,15 @@ public sealed class IitGateTests
     /// <param name="who">Who the caller is.</param>
     /// <param name="order">The order in which the callers got the gate.</param>
     /// <returns>Whether the gate was taken.</returns>
-    private static bool Take(IitGate gate, NationalSignaturePriority priority, string who, ConcurrentQueue<string> order)
+    private static async Task<bool> TakeAsync(IitGate gate, NationalSignaturePriority priority, string who, ConcurrentQueue<string> order)
     {
-        if (!gate.TryEnter(priority, TimeSpan.FromSeconds(10)))
+        if (!await gate.TryEnterAsync(priority, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))
         {
             return false;
         }
 
         order.Enqueue(who);
-        Thread.Sleep(50);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
         gate.Exit();
         return true;
     }

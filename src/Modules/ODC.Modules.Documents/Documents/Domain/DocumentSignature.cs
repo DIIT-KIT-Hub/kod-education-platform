@@ -16,7 +16,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="userId">The signer's user identifier.</param>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">Whether the data is embedded in the signature.</param>
-    /// <param name="level">The signature level reported by the library (e.g. <c>B-LT</c>).</param>
+    /// <param name="level">The signature level the server found in the signature (e.g. <c>B-LT</c>).</param>
     /// <param name="keyMedia">The type of the key storage.</param>
     /// <param name="file">The stored signature file.</param>
     /// <param name="certificate">The signer's certificate data.</param>
@@ -24,6 +24,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="createdAt">The moment the signature was received.</param>
     /// <param name="check">Who verified the signature when it was received.</param>
     /// <param name="baseSignatureId">The signature whose file this one was added to (cumulative formats).</param>
+    /// <param name="signedFileSha256">The SHA-256 of the document file the signature was made on.</param>
     internal DocumentSignature(
         Guid documentId,
         Guid userId,
@@ -36,7 +37,8 @@ public sealed class DocumentSignature : Entity
         DateTimeOffset signedAt,
         DateTimeOffset createdAt,
         SignatureCheck check,
-        Guid? baseSignatureId)
+        Guid? baseSignatureId,
+        string signedFileSha256)
     {
         DocumentId = documentId;
         UserId = userId;
@@ -50,6 +52,7 @@ public sealed class DocumentSignature : Entity
         CreatedAt = createdAt;
         Check = check;
         BaseSignatureId = baseSignatureId;
+        SignedFileSha256 = signedFileSha256;
     }
 
     /// <summary>
@@ -59,6 +62,7 @@ public sealed class DocumentSignature : Entity
     {
         File = null!;
         Certificate = null!;
+        SignedFileSha256 = string.Empty;
     }
 
     /// <summary>
@@ -93,7 +97,8 @@ public sealed class DocumentSignature : Entity
     public SignaturePackaging Packaging { get; private set; }
 
     /// <summary>
-    /// Gets the signature level (e.g. <c>B-B</c>, <c>B-T</c>, <c>B-LT</c>, <c>B-LTA</c>).
+    /// Gets the signature level the server found in the signature (e.g. <c>B-B</c>, <c>B-T</c>, <c>B-LT</c>, <c>B-LTA</c>),
+    /// never the one the browser named.
     /// </summary>
     public string? Level { get; private set; }
 
@@ -126,4 +131,9 @@ public sealed class DocumentSignature : Entity
     /// Gets who verified the signature when it was received: the server, or only the signer's browser.
     /// </summary>
     public SignatureCheck Check { get; private set; }
+
+    /// <summary>
+    /// Gets the SHA-256 (hexadecimal) of the document file the signature was made on and verified against.
+    /// </summary>
+    public string SignedFileSha256 { get; private set; }
 }

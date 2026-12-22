@@ -132,6 +132,21 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
+    /// Tells whether a token .NET verified was made with the digests and a key the server accepts
+    /// (<see cref="SignatureAlgorithms"/>).
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="authority">The authority's certificate.</param>
+    /// <returns>Whether it was.</returns>
+    public static bool IsStrong(Rfc3161TimestampToken token, X509Certificate2 authority)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        return SignatureAlgorithms.IsDigest(token.TokenInfo.HashAlgorithmId.Value)
+            && SignatureAlgorithms.IsDigest(token.AsSignedCms().SignerInfos[0].DigestAlgorithm.Value)
+            && SignatureAlgorithms.IsKey(authority);
+    }
+
+    /// <summary>
     /// Tells whether an algorithm identifier is a national one.
     /// </summary>
     /// <param name="oid">The identifier.</param>

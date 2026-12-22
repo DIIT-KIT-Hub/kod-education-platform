@@ -509,12 +509,12 @@ public sealed class XadesSignatureTests : IDisposable
         // check of the server's verification runs for it too, within the budget, before the library gets a byte.
         const string Dstu = "http://www.w3.org/2001/04/xmldsig-more#dstu4145-dstu7564-256";
         var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Method = Dstu });
-        var library = new RecordingNationalLibrary();
+        var library = new NoNationalLibrary();
         DocumentSignatureVerifier WithLibrary(XadesInspection? inspection = null) => new(_authority.Trust, library, _pdf, inspection ?? _xml);
 
         // A signature the server would process itself reaches the library (which names no signer here).
         Assert.Equal("signature_unverifiable", Code(WithLibrary().Verify(Evidence(XadesFixture.File(signature)))));
-        Assert.Equal("XmlSigner", Assert.Single(library.Calls));
+        Assert.Equal("XmlSignerAsync", Assert.Single(library.Calls));
 
         // A reference of the signed properties' type to a huge object, properties no reference covers, a transform the
         // server does not understand, a reference to another signature's signed properties: refused, the library never
@@ -560,6 +560,68 @@ public sealed class XadesSignatureTests : IDisposable
 
         var wrapped = many.Replace("<a Id=\"x0\"/>", "<a Id=\"SP-S1\"/>", StringComparison.Ordinal);
         Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(XadesFixture.File(wrapped)))));
+    }
+
+    [Fact]
+    public void An_authority_a_xades_signature_carries_is_the_trust_lists_own()
+    {
+        // Audit SIG-04: the forged authority has the name and the key identifier of the listed one. The provider's library
+        // builds the chain of an XML signature from what the file carries, so it never sees such a file.
+        using var impostor = _authority.Impostor();
+        using var forged = impostor.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
+        var library = new NoNationalLibrary();
+        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, _pdf, _xml);
+        const string Dstu = "http://www.w3.org/2001/04/xmldsig-more#dstu4145-dstu7564-256";
+        var values = $"<xades:UnsignedProperties><xades:UnsignedSignatureProperties><xades:CertificateValues><xades:EncapsulatedX509Certificate>{Convert.ToBase64String(impostor.Root.RawData)}</xades:EncapsulatedX509Certificate></xades:CertificateValues></xades:UnsignedSignatureProperties></xades:UnsignedProperties></xades:QualifyingProperties>";
+        foreach (var signer in new[] { forged, _signer })
+        {
+            string[] signatures =
+            [
+                XadesFixture.Signature(signer, [("наказ.txt", Document)], new XadesOptions { Carried = [impostor.Root] }),
+                XadesFixture.Signature(signer, [("наказ.txt", Document)], new XadesOptions { Carried = [impostor.Root], Method = Dstu }),
+                XadesFixture.Signature(signer, [("наказ.txt", Document)]).Replace("</xades:QualifyingProperties>", values, StringComparison.Ordinal),
+            ];
+            foreach (var signature in signatures)
+            {
+                Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(XadesFixture.File(signature)))));
+                Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", XadesFixture.SignaturesFile(signature))), SignatureFormat.AsicS))));
+                Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(signature))), SignatureFormat.AsicE))));
+            }
+        }
+
+        // In a new signatures file a certificate beside the signature counts too.
+        var beside = Encoding.UTF8.GetString(XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)])))
+            .Replace("</asic:XAdESSignatures>", $"<ds:X509Certificate>{Convert.ToBase64String(impostor.Root.RawData)}</ds:X509Certificate></asic:XAdESSignatures>", StringComparison.Ordinal);
+        Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", Encoding.UTF8.GetBytes(beside))), SignatureFormat.AsicS))));
+        Assert.Empty(library.Calls);
+
+        // The listed authority itself may be carried.
+        Assert.True(verifier.Verify(Evidence(Xml(_signer, new XadesOptions { Carried = [_authority.Root] }))).IsSuccess);
+    }
+
+    [Fact]
+    public void The_level_of_a_xades_signature_follows_what_it_carries()
+    {
+        using var service = TimeStamps.Service(_authority, Now);
+        var answer = StatusFixture.Basic(_authority, _authority.Root, _signer, Now);
+        string Signature(bool stamped) => XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Stamp = stamped ? value => TimeStamps.Token(value, service, Now.AddMinutes(-1)) : null });
+        string Encapsulated(string property, string name, byte[] value) => $"<xades:{property}><xades:{name}>{Convert.ToBase64String(value)}</xades:{name}></xades:{property}>";
+        string Certificates() => Encapsulated("CertificateValues", "EncapsulatedX509Certificate", _authority.Root.RawData);
+        string Answers() => $"<xades:RevocationValues>{Encapsulated("OCSPValues", "EncapsulatedOCSPValue", answer)}</xades:RevocationValues>";
+        string With(params string[] properties) => Signature(stamped: true).Replace("</xades:UnsignedSignatureProperties>", string.Concat(properties) + "</xades:UnsignedSignatureProperties>", StringComparison.Ordinal);
+        string? LevelOf(string signature) => Verifier().Verify(Evidence(XadesFixture.File(signature))).Value?.Level;
+
+        Assert.Equal("B-B", LevelOf(Signature(stamped: false)));
+        Assert.Equal("B-T", LevelOf(Signature(stamped: true)));
+        Assert.Equal("B-T", LevelOf(With(Certificates())));
+        Assert.Equal("B-LT", LevelOf(With(Certificates(), Answers())));
+        Assert.Equal("B-LTA", LevelOf(With(Certificates(), Answers(), Encapsulated("ArchiveTimeStamp", "EncapsulatedTimeStamp", TimeStamps.Token(Annex, service, Now)))));
+
+        // An archive time-stamp nobody trusts adds nothing.
+        using var stranger = new TestAuthority("Чужий ЦСК");
+        using var foreign = TimeStamps.Service(stranger, Now);
+        Assert.Equal("B-LT", LevelOf(With(Certificates(), Answers(), Encapsulated("ArchiveTimeStamp", "EncapsulatedTimeStamp", TimeStamps.Token(Annex, foreign, Now)))));
+        Assert.Equal("signature_level", Code(Verifier().Verify(Evidence(XadesFixture.File(Signature(stamped: false))) with { Level = "B-T" })));
     }
 
     [Fact]
@@ -672,75 +734,4 @@ public sealed class XadesSignatureTests : IDisposable
     /// </summary>
     /// <returns>The verifier.</returns>
     private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
-
-    /// <summary>
-    /// A library of the national algorithms that records what it is asked and verifies nothing.
-    /// </summary>
-    private sealed class RecordingNationalLibrary : INationalSignatures
-    {
-        /// <summary>
-        /// Gets the names of the methods called, in order.
-        /// </summary>
-        public List<string> Calls { get; } = [];
-
-        /// <inheritdoc />
-        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority)
-            => Record(nameof(Verify));
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => Record(nameof(VerifyTimeStamp));
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
-            => Record(nameof(VerifyAsic));
-
-        /// <inheritdoc />
-        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority)
-        {
-            Record(nameof(XmlSigner));
-            return null;
-        }
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
-            => Record(nameof(VerifyXml));
-
-        /// <inheritdoc />
-        public NationalSignatureState Describe() => throw new NotSupportedException();
-
-        /// <summary>
-        /// Records a call.
-        /// </summary>
-        /// <param name="method">The method.</param>
-        /// <returns>The library's answer: unavailable.</returns>
-        private NationalSignatureResult Record(string method)
-        {
-            Calls.Add(method);
-            return NationalSignatureResult.Unavailable;
-        }
-    }
-
-    /// <summary>
-    /// A server without the IIT library.
-    /// </summary>
-    private sealed class NoNationalLibrary : INationalSignatures
-    {
-        /// <inheritdoc />
-        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
-
-        /// <inheritdoc />
-        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
-
-        /// <inheritdoc />
-        public NationalSignatureState Describe() => throw new NotSupportedException();
-    }
 }

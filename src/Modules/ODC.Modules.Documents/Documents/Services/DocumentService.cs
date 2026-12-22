@@ -40,6 +40,11 @@ internal sealed class DocumentService(
     public const int MaxSaveAttempts = 3;
 
     /// <summary>
+    /// The error code of "another signer holds the signing turn" (the browser waits and asks again).
+    /// </summary>
+    public const string SigningTurnErrorCode = "signing_turn";
+
+    /// <summary>
     /// The error of a document the user cannot see.
     /// </summary>
     /// <returns>The error.</returns>
@@ -80,6 +85,47 @@ internal sealed class DocumentService(
 
         var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
         return await visible.AnyAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The refusal of a signer while another one holds the signing turn, naming the holder.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="userId">The signer.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/> when nobody else holds the turn.</returns>
+    public async Task<Error?> CheckTurnAsync(Document document, Guid userId, DateTimeOffset moment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.IsSigningTurnHeldByOther(userId, moment)
+            ? new Error(
+                SigningTurnErrorCode,
+                Texts.T("Документ зараз підписує {0}. Додати свій підпис можна буде, щойно він завершить.", await GetTurnHolderAsync(document, cancellationToken)),
+                ErrorType.Conflict)
+            : null;
+    }
+
+    /// <summary>
+    /// The refusal of the author who would take the document from under a signer: while another person holds the signing
+    /// turn, the document is neither withdrawn nor given another file. The turn ends by itself
+    /// (<see cref="SignatureChain.TurnDuration"/>, at most <see cref="SignatureChain.LongestTurn"/>), so the author only
+    /// waits.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="userId">The author.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/> when nobody else holds the turn.</returns>
+    public async Task<Error?> CheckNobodySignsAsync(Document document, Guid userId, DateTimeOffset moment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.IsSigningTurnHeldByOther(userId, moment)
+            ? new Error(
+                SigningTurnErrorCode,
+                Texts.T("Документ зараз підписує {0}. Спробуйте за кілька хвилин, коли підписання завершиться.", await GetTurnHolderAsync(document, cancellationToken)),
+                ErrorType.Conflict)
+            : null;
     }
 
     /// <summary>
@@ -198,10 +244,13 @@ internal sealed class DocumentService(
     /// <param name="id">The document identifier.</param>
     /// <param name="mutation">The transition.</param>
     /// <param name="auditAction">The audit action code.</param>
+    /// <param name="check">What else must hold before the transition (<see langword="null"/> for nothing): returns the
+    /// refusal, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> UpdateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
+    public async Task<Result> UpdateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, Func<Document, Task<Error?>>? check, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(mutation);
         if (currentUser.Id is not { } me)
         {
             return Error.Unauthorized();
@@ -218,6 +267,11 @@ internal sealed class DocumentService(
         if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
         {
             return Error.Forbidden(Texts.T("Цю дію може виконати лише автор документа."));
+        }
+
+        if (check is not null && await check(document) is { } refusal)
+        {
+            return refusal;
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>
@@ -263,5 +317,17 @@ internal sealed class DocumentService(
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
+    }
+
+    /// <summary>
+    /// The name of whoever holds the signing turn.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The name.</returns>
+    private async Task<string> GetTurnHolderAsync(Document document, CancellationToken cancellationToken)
+    {
+        var holder = await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == document.SigningTurnUserId, cancellationToken);
+        return holder?.FullName ?? Texts.T("інший підписант");
     }
 }

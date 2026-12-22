@@ -31,6 +31,12 @@ public static class SignatureChain
     public static readonly TimeSpan TurnDuration = TimeSpan.FromMinutes(10);
 
     /// <summary>
+    /// The longest a signer holds one turn by renewing it: while it lasts the author can neither withdraw the document
+    /// nor replace its file.
+    /// </summary>
+    public static readonly TimeSpan LongestTurn = TimeSpan.FromMinutes(30);
+
+    /// <summary>
     /// The levels of a CAdES signature, the highest first: CAdES-X Long with the full data of the CA
     /// for verification, CAdES-X Long, CAdES-C, CAdES-T and CAdES-BES.
     /// </summary>
@@ -68,6 +74,19 @@ public static class SignatureChain
     /// <param name="level">The level.</param>
     /// <returns>Whether it does.</returns>
     public static bool IsLevelOf(SignatureFormat format, string? level) => level is not null && LevelsOf(format).Contains(level, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether a signature of one level holds everything another level asks for: a level of the same kind (CAdES or
+    /// baseline) that is the same or higher.
+    /// </summary>
+    /// <param name="level">The level of the signature.</param>
+    /// <param name="required">The level asked for.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool IsAtLeast(string? level, string required)
+    {
+        ArgumentNullException.ThrowIfNull(required);
+        return level is not null && (Reaches(CadesLevels, level, required) || Reaches(BaselineLevels, level, required));
+    }
 
     /// <summary>
     /// The level of a format whose author chose none: CAdES-X Long with the full data of the CA for
@@ -119,4 +138,18 @@ public static class SignatureChain
     /// <returns>The packaging to sign with.</returns>
     public static SignaturePackaging PackagingOf(SignatureFormat format, SignaturePackaging packaging)
         => format is SignatureFormat.CAdES or SignatureFormat.XAdES ? packaging : SignaturePackaging.Enveloped;
+
+    /// <summary>
+    /// Whether both levels are of one kind and the first is the same as the second or higher.
+    /// </summary>
+    /// <param name="levels">The levels of the kind, the highest first.</param>
+    /// <param name="level">The level of the signature.</param>
+    /// <param name="required">The level asked for.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool Reaches(IReadOnlyList<string> levels, string level, string required)
+    {
+        var kind = levels.ToList();
+        var own = kind.IndexOf(level);
+        return own >= 0 && own <= kind.IndexOf(required);
+    }
 }

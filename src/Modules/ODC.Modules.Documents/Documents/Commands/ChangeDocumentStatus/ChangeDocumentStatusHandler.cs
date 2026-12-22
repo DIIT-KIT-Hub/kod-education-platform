@@ -22,7 +22,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, TimeProv
         return request.Status switch
         {
             DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
-            DocumentStatus.Draft => await desk.UpdateAsAuthorAsync(request.Id, static document => document.Withdraw(), AuditActions.DocumentWithdrawn, cancellationToken),
+            DocumentStatus.Draft => await WithdrawAsync(request.Id, cancellationToken),
             DocumentStatus.Archived => await desk.UpdateAsManagerAsync(request.Id, static document => document.Archive(), AuditActions.DocumentArchived, cancellationToken),
             _ => Result.Failure(Error.Validation(Texts.T("Документ не можна перевести в цей статус."))),
         };
@@ -35,5 +35,22 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, TimeProv
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
     private Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
-        => desk.UpdateAsAuthorAsync(id, document => document.Submit(timeProvider.GetUtcNow()), AuditActions.DocumentSubmitted, cancellationToken);
+        => desk.UpdateAsAuthorAsync(id, document => document.Submit(timeProvider.GetUtcNow()), AuditActions.DocumentSubmitted, check: null, cancellationToken);
+
+    /// <summary>
+    /// Takes a document back from signing, unless a signer is signing it at this moment.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private Task<Result> WithdrawAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return desk.UpdateAsAuthorAsync(
+            id,
+            document => document.Withdraw(document.AuthorId, now),
+            AuditActions.DocumentWithdrawn,
+            document => desk.CheckNobodySignsAsync(document, document.AuthorId, now, cancellationToken),
+            cancellationToken);
+    }
 }

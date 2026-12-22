@@ -56,7 +56,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   deadline, the bytes processed — and a busy server; hundreds of references to one huge base64 object refused quickly, a
   reference of the signed properties' type to anything else, an object bound as a file decoded within the budget; a
   signature of the national algorithms refused by the same structural checks before the library is asked —
-  `RecordingNationalLibrary` records the calls; an appended container's signatures file kept whole with the new
+  `NoNationalLibrary` records the calls; an appended container's signatures file kept whole with the new
   signature inserted among the root's children — before, between or after the earlier ones —, while other line breaks or
   a byte order mark, another root attribute or namespace, reordered signatures, text or a comment between them, a
   signature inside an earlier one or taking its identifiers, quotes, white space in a tag or a character reference are
@@ -131,4 +131,10 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   (`signing_busy`), the copies of a person who left deleted after the retention unless they come back, legacy unverified
   rows not counted, owner-only access, the audit; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
   endpoint's request size and rate limit, the per-person partition);
-- the gate of the IIT library (`IitGateTests`: document signatures before the tool).
+- the gate of the IIT library (`IitGateTests`: document signatures before the tool);
+- the signing findings of the audit of 2026-12-22: the level read from the signature, forged authorities carried in one
+  (`TestAuthority.Impostor`: the same name and key identifier, another key), signed attributes, container names and weak
+  keys (`DocumentSignatureVerifierTests`, `XadesSignatureTests`), `QualifiedStatementsTests`, `CertificateStatusTests`
+  (OCSP answers and revocation lists written by `StatusFixture`, stub servers), a file replaced during the check
+  (`ScriptedSignatureVerifier.Meanwhile`), the turn and the lane (`DocumentSigningTests`). `SignatureSampleTests` compares
+  the level found with the one in every real sample's name.

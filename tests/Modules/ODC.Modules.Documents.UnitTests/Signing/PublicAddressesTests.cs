@@ -29,6 +29,14 @@ public sealed class PublicAddressesTests
     [InlineData("::ffff:127.0.0.1")]
     [InlineData("::ffff:10.0.0.1")]
     [InlineData("64:ff9b::a00:1")]
+    [InlineData("64:ff9b:1::1")]
+    [InlineData("192.88.99.1")]
+    [InlineData("2001::1")]
+    [InlineData("2002:a00:1::1")]
+    [InlineData("3fff::1")]
+    [InlineData("100::1")]
+    [InlineData("5f00::1")]
+    [InlineData("fec0::1")]
     public void Loopback_private_link_local_and_reserved_addresses_are_internal(string address)
         => Assert.False(PublicAddresses.IsPublic(IPAddress.Parse(address)));
 
@@ -38,6 +46,7 @@ public sealed class PublicAddressesTests
     [InlineData("193.0.0.1")]
     [InlineData("::ffff:8.8.4.4")]
     [InlineData("2a00:1450:4001::1")]
+    [InlineData("2001:4860:4860::8888")]
     public void Addresses_on_the_internet_are_public(string address)
         => Assert.True(PublicAddresses.IsPublic(IPAddress.Parse(address)));
 
