@@ -45,7 +45,10 @@ export function Content() {
                     Those who have already signed the <strong>current file</strong> don't sign again: their signatures are kept, and their
                     route step stays “Signed”.
                 </li>
-                <li>The other steps (including the one who declined) await signatures again; the reasons for declining are cleared.</li>
+                <li>
+                    The other steps (including the one who declined) await signatures again; the refusals stay on the card under “Earlier
+                    refusals”.
+                </li>
                 <li>With sequential order, the first signer who hasn't signed yet becomes first in line.</li>
                 <li>
                     If after the changes all signers in the route have already signed the current file, the document immediately gets the
