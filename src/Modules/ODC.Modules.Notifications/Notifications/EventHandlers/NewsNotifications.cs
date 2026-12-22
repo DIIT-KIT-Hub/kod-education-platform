@@ -30,7 +30,7 @@ internal sealed class NewsNotifications(INewsFacts facts, INotifier notifier) : 
         }
 
         var link = $"/news/{reply.ArticleSlug}#comment-{domainEvent.CommentId}";
-        var draft = new NotificationDraft(NotificationKind.NewsReply, domainEvent.AuthorId, domainEvent.ArticleId, reply.ArticleTitle, reply.Body, link);
+        var draft = new NotificationDraft(NotificationKind.NewsReply, domainEvent.AuthorId, domainEvent.ArticleId, reply.ArticleTitle, reply.Body, link) { SourceId = domainEvent.CommentId };
         await notifier.NotifyWhereTheyWorkAsync(draft, [parentAuthor], cancellationToken);
     }
 }

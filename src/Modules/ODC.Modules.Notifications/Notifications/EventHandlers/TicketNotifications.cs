@@ -70,7 +70,11 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
             return;
         }
 
-        await notifier.NotifyWhereTheyWorkAsync(Draft(NotificationKind.TicketAssigned, domainEvent.ActorId, ticket, null), [domainEvent.AssigneeId], cancellationToken);
+        // Only a person who (still) handles requests: a late delivery may find the right taken away (audit OBJ-05).
+        if ((await GetHandlersAsync(cancellationToken)).Contains(domainEvent.AssigneeId))
+        {
+            await notifier.NotifyWhereTheyWorkAsync(Draft(NotificationKind.TicketAssigned, domainEvent.ActorId, ticket, null), [domainEvent.AssigneeId], cancellationToken);
+        }
     }
 
     /// <summary>
@@ -85,13 +89,24 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
         => new(kind, actorId, ticket.Id, $"№ {ticket.Number} · {ticket.Subject}", preview, $"/requests/{ticket.Id}");
 
     /// <summary>
-    /// Finds who should hear about a message or a change (every handler while nobody has the request).
+    /// Finds who should hear about a message or a change: the author, and the assignee only while they handle requests
+    /// (audit OBJ-05: one whose right was taken away stays assigned until another handler takes the request). With nobody
+    /// left to hear it — or nobody assigned — every handler does.
     /// </summary>
     /// <param name="ticket">The request, read for the one who acted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
     private async Task<IReadOnlyCollection<Guid>> GetCounterpartsAsync(TicketFactsDto ticket, CancellationToken cancellationToken)
-        => ticket.Counterparts ?? await GetHandlersAsync(cancellationToken);
+    {
+        if (ticket.Counterparts is { } counterparts && counterparts.All(id => id == ticket.AuthorId))
+        {
+            return counterparts;
+        }
+
+        var handlers = await GetHandlersAsync(cancellationToken);
+        var told = ticket.Counterparts?.Where(id => id == ticket.AuthorId || handlers.Contains(id)).ToList();
+        return told is { Count: > 0 } ? told : handlers;
+    }
 
     /// <summary>
     /// Lists everyone who handles requests.

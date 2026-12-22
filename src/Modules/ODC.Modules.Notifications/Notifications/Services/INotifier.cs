@@ -58,4 +58,23 @@ internal interface INotifier
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when saved.</returns>
     Task ForgetAsync(Guid entityId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Erases what notifications quote of a deleted chat message (the organization of the scope) or comment under the news
+    /// (a scope of the master database: every active organization).
+    /// </summary>
+    /// <param name="sourceId">The message or the comment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Erases what the notifications of people quote of something that no longer concerns them, read ones too, in the
+    /// organization of the scope.
+    /// </summary>
+    /// <param name="entityId">What they concern.</param>
+    /// <param name="people">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task EraseForAsync(Guid entityId, IReadOnlyCollection<Guid> people, CancellationToken cancellationToken);
 }

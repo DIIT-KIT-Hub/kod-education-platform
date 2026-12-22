@@ -34,6 +34,10 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         // A deleted document, chat or article takes its notifications with it (in every organization, for an article),
         // and the retention removes the read ones and the old unread ones (NotificationRetentionService).
         builder.HasIndex(static n => n.EntityId);
+
+        // A deleted chat message or comment takes what a notification quotes of it.
+        builder.HasIndex(static n => n.SourceId).HasFilter("source_id IS NOT NULL");
+        builder.Property(static n => n.SourceId).HasComment("The chat message (this database) or the comment under the news (the master) the preview quotes; no foreign key.");
         builder.HasIndex(static n => n.ReadAt).HasFilter("read_at IS NOT NULL");
         builder.HasIndex(static n => n.CreatedAt).HasFilter("read_at IS NULL").HasDatabaseName("ix_notifications_created_at_unread");
 

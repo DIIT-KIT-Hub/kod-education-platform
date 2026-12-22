@@ -46,9 +46,11 @@ public sealed class Notification : Entity
     /// <param name="link">The address of the page to open.</param>
     /// <param name="moment">The current moment.</param>
     /// <param name="originId">The outbox message whose delivery made it, if one did.</param>
-    public Notification(Guid userId, NotificationKind kind, Guid? actorId, Guid entityId, string subject, string? preview, string? code, string link, DateTimeOffset moment, Guid? originId = null)
+    /// <param name="sourceId">The chat message or the comment the preview quotes.</param>
+    public Notification(Guid userId, NotificationKind kind, Guid? actorId, Guid entityId, string subject, string? preview, string? code, string link, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null)
     {
         OriginId = originId;
+        SourceId = sourceId;
         UserId = userId;
         Kind = kind;
         ActorId = actorId;
@@ -139,6 +141,11 @@ public sealed class Notification : Entity
     public Guid? OriginId { get; private set; }
 
     /// <summary>
+    /// Gets the chat message or the comment <see cref="Preview"/> quotes: deleted for everyone, it takes the quote with it.
+    /// </summary>
+    public Guid? SourceId { get; private set; }
+
+    /// <summary>
     /// Adds another event to an unread notification (one more message of the same chat).
     /// </summary>
     /// <param name="actorId">Who did it.</param>
@@ -146,15 +153,22 @@ public sealed class Notification : Entity
     /// <param name="preview">The start of the new text.</param>
     /// <param name="moment">The current moment.</param>
     /// <param name="originId">The outbox message whose delivery adds it, if one does.</param>
-    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null)
+    /// <param name="sourceId">The chat message the new text is of.</param>
+    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null)
     {
         OriginId = originId;
+        SourceId = sourceId;
         ActorId = actorId;
         Subject = Cut(subject, SubjectMaxLength) ?? string.Empty;
         Preview = Cut(preview, PreviewMaxLength);
         Count++;
         CreatedAt = moment;
     }
+
+    /// <summary>
+    /// Forgets the quoted text: it was deleted, or is no longer meant for the recipient.
+    /// </summary>
+    public void ErasePreview() => Preview = null;
 
     /// <summary>
     /// Marks the notification read.

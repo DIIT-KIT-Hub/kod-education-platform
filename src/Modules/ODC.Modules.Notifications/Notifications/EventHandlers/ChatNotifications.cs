@@ -24,7 +24,7 @@ internal sealed class ChatNotifications(ICommunicationFacts facts, INotifier not
             return;
         }
 
-        var draft = new NotificationDraft(NotificationKind.ChatMessage, domainEvent.AuthorId, chatId, message.Title, message.Text.Length > 0 ? message.Text : null, $"/chats/{chatId}") { Collect = true };
+        var draft = new NotificationDraft(NotificationKind.ChatMessage, domainEvent.AuthorId, chatId, message.Title, message.Text.Length > 0 ? message.Text : null, $"/chats/{chatId}") { Collect = true, SourceId = domainEvent.LastMessageId };
         await notifier.NotifyAsync(draft, message.Members, cancellationToken);
     }
 }
