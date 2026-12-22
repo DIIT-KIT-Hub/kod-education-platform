@@ -255,4 +255,4 @@
 
 - `/api/v1/live` — SignalR-хаб: повідомлення чатів (`ChatMessageAdded`, `ChatMessageChanged`, `ChatChanged`, `ChatRemoved`, `ChatRead`, `ChatTyping`) і сповіщення (`NotificationReceived`, `NotificationsChanged`); змінюється все лише через REST, з хаба — тільки `Typing`.
 - `/media/{id}`, `/media/{id}/thumb` — зображення (AVIF) для тих, хто увійшов, з кешуванням на рік.
-- `/health/live`, `/health/ready` — стан застосунку для балансувальника й моніторингу (без входу, лише слово стану).
+- `/health/live`, `/health/ready` — стан застосунку для балансувальника й моніторингу (без входу, лише слово стану; `/health/ready` обчислюється раз на 5 с).

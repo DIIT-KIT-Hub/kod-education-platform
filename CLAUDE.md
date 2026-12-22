@@ -264,7 +264,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`OrganizationPathMiddleware` moves the code into `PathBase`); `OrganizationMiddleware` (after authentication)
   chooses the organization — the one of the address, else the person's earliest membership, else (a platform
   administrator) the first one — and enters it into the scoped `OrganizationContext`. An unknown or suspended code
-  answers 404 `organization_not_found`. `OrganizationDbContext` opens the database of `OrganizationContext.Require()`;
+  answers 404 `organization_not_found` to whoever is signed in; anybody else gets the answer of an existing one (audit
+  TEN-09). `OrganizationDbContext` opens the database of `OrganizationContext.Require()`;
   without an organization it throws `NoOrganizationException` (409 `no_organization`): fail closed.
 - **Permissions per organization**: the access token carries the union over the person's organizations
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
@@ -281,7 +282,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   holders' sessions.
 - **Every request names its permission**: `[RequirePermission]` or `[NoPermission("why")]` (the person's own data,
   rules in the handler) on every request type (`ModuleArchitectureTests`); the `AuthorizationDecorator` checks it in the
-  organization of the request.
+  organization of the request; `AddMessaging` refuses to register a request with neither (audit OPS-10), and a handler is
+  taken only by its interface, never by its class.
 - **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
   position there is gone (`Memberships.SyncAsync` returns them; a start or a resume whose reconciliation ends a membership
   writes the event into the organization's outbox: `Departures`); `ChatOffboarding` takes them out of the organization's
@@ -716,18 +718,36 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Errors answer with problem details (`ApiExceptionHandler`, RFC 9457), each with a `code`: also the answers of the
   pipeline — `unauthenticated` (401), `permission_required` (a policy's 403, before any data is read),
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
-  `OrganizationMiddleware`). Strict CSP (`SecurityHeadersMiddleware`, one
+  `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
+  `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s. Strict CSP (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
   'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
   live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). The client's
   workers have policies of their own (`PolicyOf`): the signing one (`/assets/workers`) and the one that parses a PDF
-  (`/assets/pdf`: `default-src 'none'; script-src 'wasm-unsafe-eval'`, no network). `/api`
+  (`/assets/pdf`: `default-src 'none'; script-src 'wasm-unsafe-eval'`, no network). `base-uri 'none'`; violations go to
+  `POST /csp-reports` (`Reports/CspReports`: 16 KB, no sign-in, a log line a minute per directive; audit WEB-07). `/api`
   answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
   Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
   `OrganizationMiddleware`, so its errors are translated.
+- **Rate limits come in two layers** (`src/ODC.Web/Limits`, `RateLimitOptions`). First `AddressRateLimitMiddleware`, by the
+  client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):
+  `AddressPerSecond` 100 with a burst of `AddressBurst` 2000, so an office behind one address never meets it. Then
+  `GeneralRateLimits`, by the person (the address before the sign-in): `ApiAtOnce` 20 requests under way with a line of
+  five times as many — not the live connection nor an action marked `[LongAnswer]` (downloads, the relay) —, `Api` 300 a
+  minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, the audit log, the
+  search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
+  person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
+  throttle and the guards, this only by a flood), signing out never. An IPv6 client is counted by its /64, /56 (three
+  times the limit) and /48 (ten times): `ClientAddress` (audit RATE-09). An endpoint that asks nobody who they are carries
+  `WithoutSignInAttribute` (the client's page, static files, `/health`, `/csp-reports`): its cookies are not read and no
+  token is renewed. `/health/ready` is worked out once in 5 s (`ReadinessReport`). `X-Forwarded-For` from an address that
+  is no trusted proxy is a warning once an hour (`UntrustedProxyMiddleware`). A request body is at most 1 MB
+  (`WebServiceCollectionExtensions.MaxRequestSize`) unless its action has `[RequestSizeLimit]`; every text of an anonymous
+  contract has `[MaxLength]` (audit RATE-12).
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
-  not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`. Production needs a Data Protection
+  not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`)
+  and `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` (audit OPS-09). Production needs a Data Protection
   certificate on every OS. The first administrator is seeded only into a master without other accounts. Before the
   settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every
   operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than
@@ -818,7 +838,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     unknown until a sign-in completes on it again and issues a new nonce — a stolen cookie buys at most ten guesses,
     once (review R1-Q02);
   - any other browser is reserved by the source (`SignInThrottle`, singleton, memory of one server): typed address +
-    client (`ClientAddress.Key`: IPv6 by its /64); after 5 failures it waits 30 s, doubling up to 15 min
+    client (`ClientAddress.Keys`: IPv6 by its /64, and by its /56 and /48 with three and ten times the free failures; audit RATE-09); after 5 failures it waits 30 s, doubling up to 15 min
     (`Backoff.Doubling`, saturating; 429 `sign_in_delayed`, even with the right password) while the owner elsewhere
     signs in as usual; at most 100 000 sources (expired ones first, then those whose wait ends soonest); then by the
     address (`SignInGuardStore`, table `sign_in_guards` of the master, shared by every server; one atomic upsert per
@@ -854,7 +874,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   handlers check the codes themselves (`SignInFlow.CheckAsync` / `CompleteAsync`), never Identity's
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
-  generic error.
+  generic error. Anonymous requests hash at most as many passwords at once as the server has processors (`PasswordLane`: the sign-in and the
+  activation; no turn within 2 s answers 503 `server_busy`, taken before anything about the account shows and before the attempt is counted; audit RATE-09).
 - **Saving an account under parallel attempts** (`AccountSaves`, review R1-V04): every reservation of an attempt gives
   the account a new concurrency stamp, so a request that loaded the account before a parallel attempt loses its own
   save of it. `AccountSaves.SaveAsync(user, change)` runs a change that ends in Identity's save and, when the save
@@ -1017,7 +1038,7 @@ when it was never activated, else the notice of the reset with its button; its w
   so the owner whose browser asked second enters the e-mailed code there (review R1-Q04); the right code verifies that
   request and ends the code for every other one (`EndCode`), wrong codes count toward the account. **Budgets per
   network, ceilings per address** (review R1-N01): every request records its source (`ActivationChallenge.Source`, the
-  SHA-256 of `ClientAddress.Key`: IPv4 or the IPv6 /64), and the codes of an hour are counted per source
+  SHA-256 of `ClientAddress.SubscriberKey`: IPv4 or the IPv6 /48, the most one subscriber is given; audit RATE-09), and the codes of an hour are counted per source
   (`MaxCodesPerHour`, 5) and per address (`MaxCodesPerAddressPerHour`, 20), the other browsers' requests the same
   way (`MaxOtherBrowsersPerHour`, 20, and `MaxOtherBrowsersPerAddressPerHour`, 100); the start refuses an address
   ceiling not above its per-network budget (`ActivationSettings`). A stranger who uses up their network's budget gets
@@ -1080,7 +1101,9 @@ when it was never activated, else the notice of the reset with its button; its w
   `CloseOnAuthenticationExpiration`: a connection closes when its access token expires and the client reconnects with a
   fresh one, so a revoked sign-in stops receiving within minutes). One connection per client (`shared/realtime/live.ts`:
   `useLiveEvent` for user-addressed messages, no groups; every caller waits for the same start, and it reconnects
-  forever and backs off when connections drop right after connecting). Every change goes through REST (antiforgery,
+  forever and backs off when connections drop right after connecting). One person has at most `RateLimits:LiveConnections`
+  (10) connections per server (`LiveConnections`; the negotiation of the next answers 429, so the client's pauses grow) and
+  signals typing once in 2 s per chat, five chats at once (`TypingSignals`; audit RATE-07). Every change goes through REST (antiforgery,
   validation); the only client → hub call is `Typing`. SignalR is for chats and notifications only: the news
   discussion has none (above).
   Chats: `IChatEvents` → `LiveChatEvents` → `Clients.Users(members)` (`SubjectUserIdProvider` maps connections to the
@@ -1655,10 +1678,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Logging
 
 Serilog (`Logging/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
-(31 files), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
+(31 days; a new file after 100 MB, at most 200 files: `Logs:RetainedDays`, `MaxFileMegabytes`, `RetainedFiles`; audit RATE-06), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
 else the master as its owner, with a pool of its own; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
-API at Information, static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
+API at Information (a refusal by the limit of an address at Debug), static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
+The text sinks write an event on one line of its own (`SingleLineSink`, audit WEB-03: control characters of the values are escaped, the lines of
+an exception indented). A line anybody can cause without a sign-in goes through `LogThrottle` (one a minute per kind, with the count; audit RATE-06).
 Every command and query also goes through `LoggingDecorator` (category `ODC.Platform.Messaging`): a scope with
 `Request`, `RequestKind`, `UserId` and `Organization` for everything logged inside it, the request's safe values at Debug
 (`RequestValues`: identifiers, enums, numbers, flags, moments and list sizes — never text, which may hold a password, a
@@ -1724,7 +1749,7 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   `[property: Required]`. An enum of a request contract is nullable (`[Required]` where the request must name it): one left
   out would arrive as its first value. `[MaxLength]`/`[MinLength]` only on a text or a list with a count
   (`RequestContracts.Applies`; review R4-A02). `ApiContractTests` checks every contract.
-- **API JSON**: enums are serialized as names and numbers strictly as numbers, for endpoints, SignalR and
+- **API JSON**: enums are serialized as names and numbers strictly as numbers, a property named twice is refused (400; audit WEB-09), for endpoints, SignalR and
   the OpenAPI document alike (`ConfigureJson` in `WebServiceCollectionExtensions`); otherwise the generated types say
   `number | string`. MVC describes every public property of a `[FromQuery]`/`[FromForm]` contract: a computed value is a
   method or carries `[BindNever]` (left out by `ContractDescriptions`, which also keeps a form model whole), an optional

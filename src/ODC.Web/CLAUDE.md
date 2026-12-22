@@ -18,9 +18,11 @@ through their public `IModule` and the platform's public types.
 | --- | --- |
 | **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddApplication` → `AddInfrastructure` → `AddWebServices`, the settings check, the operator commands |
 | `Composition/ApplicationModules.cs` | the six modules in the order of their dependencies (services and seeds go in this order) |
-| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiControllers()`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
-| `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`; the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
-| `Logging/` | Serilog: console, daily file (text or JSON), the `logs` table with the trace columns, the collector's sink, the canonical request line (`LoggingExtensions`, `LoggingOptions`, `TraceColumnWriter`), the health of the sinks (`LogSinkReports`: `SelfLog`, every report a failure but the PostgreSQL sink's account of its retention; `LogSinkHealth`) |
+| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiControllers()`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
+| `Limits/` | the rate limits of the host: `AddressRateLimitMiddleware` (by the address, before the sign-in), `GeneralRateLimits` (by the person), `TooManyRequests` (the answer), `UntrustedProxyMiddleware` (the warning of an unconfigured proxy) |
+| `Reports/` | `CspReports`: `POST /csp-reports` |
+| `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`, `LiveConnections` with `LiveConnectionLimitMiddleware` and `TypingSignals` (a person's connections and typing signals); the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
+| `Logging/` | Serilog: console, daily file (text or JSON), the `logs` table with the trace columns, the collector's sink, the canonical request line (`LoggingExtensions`, `LoggingOptions`, `TraceColumnWriter`), the health of the sinks (`LogSinkReports`: `SelfLog`, every report a failure but the PostgreSQL sink's account of its retention; `LogSinkHealth`), `SingleLineSink` (the text sinks: an event stays on its line) |
 | `Telemetry/` | OpenTelemetry (`TelemetryExtensions`: resource, traces, metrics, the OTLP exporter when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; `ScopedSampler`, `SecretStatementRedactor`, `ClosedPropagator`, `OtlpSettings`, `TelemetryOptions`) |
 | `Spa/` | hosting of the React client (`SpaHostingExtensions`, `SpaOptions`) |
 | `Migrations/Master`, `Migrations/Organization` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
@@ -201,9 +203,10 @@ internal sealed class ChatsController : ApiControllerBase
   the generator reads the modules' documentation files, so a description keeps the indentation of its continuation
   lines). After changing an endpoint or a contract: build, run the app, regenerate `schema.d.ts` (`pnpm api:types`, or
   `openapi-typescript <file> --root-types --root-types-no-schema-prefix`) and make the client typecheck.
-- Rate limits: the general ones in `AddRateLimiting()` (host) with the numbers from `RateLimits:*`
-  (`RateLimitOptions`, platform): POSTs to `/api/v1/auth` and `/api/v1/profile` share a per-IP window, `people-search`
-  limits the pickers per person; a module adds the named policies of its own endpoints in `AddServices`
+- Rate limits: the general ones in `Limits/` (host; root `CLAUDE.md`, "Hosting") with the numbers from `RateLimits:*`
+  (`RateLimitOptions`, platform), the policies `people-search` (the pickers) and `expensive-reads` (exports, the audit
+  log) per person in `AddRateLimiting()`; an action that streams a file carries `[LongAnswer]` (not counted among the
+  requests under way at once), one that takes more than 1 MB `[RequestSizeLimit]`; a module adds the named policies of its own endpoints in `AddServices`
   (`activation` — Identity, `eusign-proxy` — Documents, `user-imports` — People: imports and trial imports per person,
   `RateLimits:UserImports`) and applies them with `RequireRateLimiting`.
 - Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is

@@ -563,7 +563,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   pickup folder and demo password under `e2e/.state` (ignored by git), `Seed:AdminEmail=admin@odc.local`, no breached
   password check, the trust list shipped with the release and never downloaded (`Signing:TrustList:RefreshInterval`
   0, its cache folder under `e2e/.state`: a newly published list would wait for approval and make `/health/ready`
-  degraded; review R7-X03), and `RateLimits:Account` 600 instead of 20 a minute (every spec signs in from one address,
+  degraded; review R7-X03), and `RateLimits:Account` and `RateLimits:AnonymousAccount` 600 instead of 20 and 120 a minute (every spec signs in from one address,
   so the limit answered 429 to a fast run: review R7-A02; the limit itself is tested by `RateLimitTests` of the
   integration tests). `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
   newest PostgreSQL in Program Files) and `e2e/.state`. The launch configuration `odc-e2e` runs it with `--fresh`.

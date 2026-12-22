@@ -95,6 +95,8 @@ Worker; the server verifies every signature it stores.
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
+| A flood of requests (any path, made-up tokens, many IPv6 networks of one subscriber) exhausts the database, the processors or the disk | a limit by the address before the sign-in is read for every path (an IPv6 client by its /64, /56 and /48), no token read or renewed for the client's page, files and `/health`, the readiness kept 5 s, requests under way at once and by the minute per person, at most a password per processor hashed at once for anonymous requests (503 `server_busy`, alike for every address), 1 MB bodies, ten live connections per person, log lines anybody can cause once a minute and the log's files bounded in size and number | `AddressRateLimitTests`, `GeneralRateLimitsTests`, `ReadinessReportTests`, `PasswordLaneTests`, `RequestSizeTests`, `LiveLimitsTests`, `TextLogTests`, `LogThrottleTests` |
+| A forged line in the text log (a path or a user agent with line breaks) | the text sinks escape control characters and indent the lines of an exception | `TextLogTests` |
 | Password guessing, credential stuffing | 12–128 characters, breached-password check, every attempt reserved before hashing (parallel requests cannot pass a limit together), counted under Identity's normalization of the address, throttle per address and client with doubling delays, new devices locked after 30 failures an hour and again on every further one while the owner's known device (device cookie) keeps signing in, judged by its own ten failures over the cookie's life only, mandatory TOTP 2FA (single-use codes, a single-use pending sign-in, every code reserved atomically on the account before it is checked: five per lockout however many pending sign-ins run in parallel; every further lock twice as long up to a day, the owner told by e-mail at most once an hour, the count on the user card) | `IdentityServiceTests`, `RateLimitTests`, `SignInThrottleTests`, `SignInGuardTests`, `SignInTests` |
 | Account enumeration | same answers, limits and timing for every address (sign-in, activation with a minimum duration): an unknown address, an account with a password, a blocked, paused, long-code or just activated one answer alike, and the activation leaves the address's limits as they were | `AccountActivationTests` |
 | Guessing activation codes in parallel | every check reserved under the address's lock before the code is compared, a right code giving the reservation back: parallel guesses compare no more codes than the request's and the account's limits | `AccountActivationTests` |
@@ -193,6 +195,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 
 - An issued access token keeps reading for up to 5 minutes after revocation (changes are refused at once).
 - The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.
+- Trusted Types are not enforced: the workers of the PDF viewer and of the signing start from plain addresses, and the
+  sanitized HTML is inserted as text; the CSP allows scripts of the site only, and its violations are reported.
 - SignalR with several servers needs a backplane; without it a user connected to another server misses live events
   (data stays correct through REST).
 - The participations of guests are written through the outbox (`organizations.guests-admitted`): a crash
