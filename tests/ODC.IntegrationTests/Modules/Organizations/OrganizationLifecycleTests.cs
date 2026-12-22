@@ -658,7 +658,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Equal(organization.FileKey, written.FileKey);
 
         // Only a suspended organization is restored.
-        await Assert.ThrowsAsync<DomainException>(() => backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<DomainException>(() => backups.RestoreAsync(organization, folder, withoutTrail: false, null, TestContext.Current.CancellationToken));
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
         registry.Invalidate();
         organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
@@ -671,15 +671,18 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             dump.SetLength(dump.Length - 10);
         }
 
-        await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, withoutTrail: false, null, TestContext.Current.CancellationToken));
 
         // A backup of another organization is refused before anything changes.
         var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, null, TestContext.Current.CancellationToken));
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, withoutTrail: false, null, TestContext.Current.CancellationToken));
         Assert.Equal($"The backup is of the organization FUND, not of {code}.", refused.Message);
 
-        var manifest = await backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken);
-        Assert.Equal(id, manifest.OrganizationId);
+        var outcome = await backups.RestoreAsync(organization, folder, withoutTrail: false, null, TestContext.Current.CancellationToken);
+        Assert.Equal(id, outcome.Backup.OrganizationId);
+        Assert.Null(outcome.TrailProblems);
+        Assert.False(outcome.EarlierKey);
+        Assert.Empty(outcome.UnreadableFiles);
         await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -691,6 +694,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Contains(before, restored, StringComparison.Ordinal);
         Assert.DoesNotContain(after, restored, StringComparison.Ordinal);
         Assert.Contains(fundAfter, (await admin.GetAsync<JsonElement>("/o/FUND/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+        await AssertTrailKeptAsync(id, code, after, outcome);
     }
 
     [Fact]
@@ -725,10 +729,23 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             Assert.Equal("organization_database_missing", await ApiClient.ProblemCodeAsync(refused));
         }
 
+        // The audit trail went with it: only the operator's explicit word lets the restore go on (audit DB-04).
+        var asked = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, folder, withoutTrail: false, null, TestContext.Current.CancellationToken));
+        Assert.Contains("--without-trail", asked.Message, StringComparison.Ordinal);
+
         // The backup is restored where there is no database to put aside, and the resumed organization serves at once.
-        await backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken);
+        var outcome = await backups.RestoreAsync(organization, folder, withoutTrail: true, null, TestContext.Current.CancellationToken);
+        Assert.Null(outcome.Replaced.Archive);
+        Assert.NotNull(outcome.Replaced.Lost);
+        Assert.NotNull(outcome.TrailProblems);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
         Assert.Contains(kept, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+        var entityId = id.ToString();
+        var details = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .Where(e => e.Action == AuditActions.OrganizationRestored && e.EntityId == entityId)
+            .Select(static e => e.Details)
+            .SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("Попереднього журналу аудиту не збережено", details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -847,6 +864,46 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await repair.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Checks what a restore left of the audit trail it replaced (audit DB-04): the newer events in an archive of the
+    /// platform's, the restore in both trails, and a chain that verifies.
+    /// </summary>
+    /// <param name="id">The organization (resumed after the restore).</param>
+    /// <param name="code">Its code.</param>
+    /// <param name="after">The code of the unit added after the backup.</param>
+    /// <param name="outcome">What the restore said.</param>
+    /// <returns>A task.</returns>
+    private async Task AssertTrailKeptAsync(Guid id, string code, string after, RestoreOutcome outcome)
+    {
+        List<string> lines = [];
+        await foreach (var line in app.Services.GetRequiredService<AuditArchives>().ReadAsync(null, outcome.Replaced.Archive!.File!, TestContext.Current.CancellationToken))
+        {
+            lines.Add(line);
+        }
+
+        Assert.Contains(lines, line => line.Contains(after, StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.StartsWith("{\"audit_checkpoint\":", StringComparison.Ordinal));
+
+        var name = Path.GetFileName(outcome.Replaced.Archive.File!);
+        var entityId = id.ToString();
+        var platform = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .Where(e => e.Action == AuditActions.OrganizationRestored && e.EntityId == entityId)
+            .Select(static e => e.Details)
+            .SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(name, platform, StringComparison.Ordinal);
+        var organization = (await app.Services.GetRequiredService<OrganizationRegistry>().FindAsync(id, TestContext.Current.CancellationToken))!;
+        await using (var own = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(app.Services.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(organization)) { Pooling = false }.ConnectionString))
+        {
+            await own.OpenAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(1L, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries WHERE action = @a AND details = @b", AuditActions.OrganizationRestored, platform!));
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var verified = await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-verify", code], output, error, TestContext.Current.CancellationToken);
+        Assert.True(verified == 0, error.ToString());
     }
 
     /// <summary>

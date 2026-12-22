@@ -124,6 +124,12 @@ public static class AuditActions
     /// <summary>The creation of an organization failed in the background; what it had created was removed.</summary>
     public const string OrganizationCreationFailed = "organizations.creation-failed";
 
+    /// <summary>The database and files of an organization replaced with a backup (in its trail and in the platform's).</summary>
+    public const string OrganizationRestored = "organizations.restored";
+
+    /// <summary>The master database and the platform's files restored from a backup on a server that lost them.</summary>
+    public const string PlatformRestored = "platform.restored";
+
     /// <summary>The audit trail of an organization exported before its database was deleted.</summary>
     public const string OrganizationTrailExported = "organizations.trail-exported";
 

@@ -63,8 +63,10 @@ public sealed class AuditAnchors(string folder)
     /// </summary>
     /// <param name="trail">The trail (<see cref="AuditChain.TrailOf"/>).</param>
     /// <param name="keyId">The key's fingerprint.</param>
+    /// <param name="until">Leaves out the checkpoints written later, an acceptance among them (a trail restored from a
+    /// backup of that moment has none of them); none: every one counts.</param>
     /// <returns>The anchors.</returns>
-    public AuditAnchorBook Read(string trail, string keyId)
+    public AuditAnchorBook Read(string trail, string keyId, DateTimeOffset? until = null)
     {
         if (!Directory.Exists(Folder))
         {
@@ -97,6 +99,11 @@ public sealed class AuditAnchors(string folder)
                 }
 
                 return new AuditAnchorBook([], others, true, string.Create(CultureInfo.InvariantCulture, $"line {i + 1} of {Path.GetFileName(file)}"));
+            }
+
+            if (checkpoint.CreatedAt > until)
+            {
+                continue;
             }
 
             if (checkpoint.Kind == AuditCheckpointKind.Accepted)

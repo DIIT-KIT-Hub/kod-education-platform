@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -255,6 +256,10 @@ public sealed class FileKeyRotationTests(PostgresDatabase database) : IClassFixt
             .AddSingleton<OrganizationDatabaseAdmin>()
             .AddSingleton<OrganizationRegistry>()
             .AddSingleton<FileKeys>()
+            .AddSingleton(new AuditAnchors(Path.Combine(_folder.Path, "chain")))
+            .AddSingleton<AuditChainKeys>()
+            .AddSingleton<PostgresTools>()
+            .AddSingleton<RestoredTrails>()
             .AddSingleton<OrganizationBackups>()
             .AddSingleton(provider => new AuditArchives(
                 provider.GetRequiredService<OrganizationDatabases>(),

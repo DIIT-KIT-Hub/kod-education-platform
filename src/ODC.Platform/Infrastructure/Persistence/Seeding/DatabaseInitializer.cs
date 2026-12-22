@@ -277,6 +277,26 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Brings a master restored from a backup to this version and prepares its application role (<c>restore platform</c>,
+    /// audit finding DB-06), as the first steps of a start do; the rest of the start follows with the next one.
+    /// </summary>
+    /// <param name="held">The start's lock the command holds.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task PrepareRestoredMasterAsync(MasterLock held, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
+        {
+            await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
+            await held.EnsureHeldAsync(cancellationToken);
+            await owner.Database.MigrateAsync(cancellationToken);
+        }
+
+        await PrepareMasterRoleAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Holds the start's lock for an operator's command that must not meet a start (<c>platform-key lost --yes</c>, review
     /// R5-Y01): a start waits until it is given back.
     /// </summary>

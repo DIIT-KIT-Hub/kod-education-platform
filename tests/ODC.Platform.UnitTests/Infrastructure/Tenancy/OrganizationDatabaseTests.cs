@@ -321,9 +321,15 @@ public sealed class OrganizationDatabaseTests
     {
         using var folder = new TemporaryFolder();
         var key = EncryptedFile.NewKey();
-        await WriteBackupAsync(folder.Path, key, "orders/a.bin");
+        var organization = Guid.CreateVersion7();
+        var written = await WriteBackupAsync(folder.Path, organization, key, "orders/a.bin");
 
-        await OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken);
+        await using var backup = await OpenAsync(folder.Path, organization, EncryptedFile.NewKey(), key);
+
+        Assert.Equal(written.BackupId, backup.Manifest.BackupId);
+        Assert.Equal(key, backup.Keys.Current);
+        await using var dump = backup.OpenDump();
+        Assert.Equal(200_000, await LengthAsync(dump));
     }
 
     [Fact]
@@ -331,16 +337,78 @@ public sealed class OrganizationDatabaseTests
     {
         using var folder = new TemporaryFolder();
         var key = EncryptedFile.NewKey();
-        await WriteBackupAsync(folder.Path, key, "orders/a.bin");
+        var organization = Guid.CreateVersion7();
+        await WriteBackupAsync(folder.Path, organization, key, "orders/a.bin");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => OrganizationBackups.VerifyAsync(folder.Path, EncryptedFile.NewKey(), TestContext.Current.CancellationToken));
+        await AssertRefusedAsync("does not carry the seal", folder.Path, organization, EncryptedFile.NewKey());
+        await AssertRefusedAsync("is of the organization TEST", folder.Path, Guid.CreateVersion7(), key);
 
         await using (var dump = new FileStream(System.IO.Path.Combine(folder.Path, OrganizationBackups.DumpFile), FileMode.Open))
         {
             dump.SetLength(dump.Length - 20);
         }
 
-        await Assert.ThrowsAnyAsync<Exception>(() => OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken));
+        await AssertRefusedAsync("is not the file this backup was written with", folder.Path, organization, key);
+    }
+
+    [Fact]
+    public async Task Parts_of_two_backups_of_one_organization_make_no_backup()
+    {
+        // Audit DB-10: every part was encrypted with the same key and named nothing of its backup, so an old dump beside
+        // new files, or files with one taken out, looked like a whole backup.
+        using var first = new TemporaryFolder();
+        using var second = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        var organization = Guid.CreateVersion7();
+        await WriteBackupAsync(first.Path, organization, key, "orders/a.bin");
+        var newer = await WriteBackupAsync(second.Path, organization, key, "orders/b.bin");
+        void Take(string file) => File.Copy(System.IO.Path.Combine(first.Path, file), System.IO.Path.Combine(second.Path, file), overwrite: true);
+        void Return(string file, byte[] content) => File.WriteAllBytes(System.IO.Path.Combine(second.Path, file), content);
+
+        foreach (var part in (string[])[OrganizationBackups.DumpFile, OrganizationBackups.FilesFile])
+        {
+            var own = await File.ReadAllBytesAsync(System.IO.Path.Combine(second.Path, part), TestContext.Current.CancellationToken);
+            Take(part);
+            await AssertRefusedAsync($"{part} is not the file this backup was written with", second.Path, organization, key);
+            Return(part, own);
+        }
+
+        // Nor does the manifest of one go with the seal of the other, and the dump itself names its backup: with the lists
+        // rewritten by somebody who holds the key it would still not open.
+        var seal = await File.ReadAllBytesAsync(System.IO.Path.Combine(second.Path, OrganizationBackups.SealFile), TestContext.Current.CancellationToken);
+        Take(OrganizationBackups.SealFile);
+        await AssertRefusedAsync("does not carry the seal", second.Path, organization, key);
+        Return(OrganizationBackups.SealFile, seal);
+        await (await OpenAsync(second.Path, organization, key)).DisposeAsync();
+        Take(OrganizationBackups.DumpFile);
+        await Assert.ThrowsAnyAsync<System.Security.Cryptography.CryptographicException>(() => BackupFolder.CheckDumpAsync(second.Path, key, newer.BackupId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_file_taken_out_or_a_changed_manifest_is_refused()
+    {
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        var organization = Guid.CreateVersion7();
+        await WriteBackupAsync(folder.Path, organization, key, "orders/a.bin");
+        var files = System.IO.Path.Combine(folder.Path, OrganizationBackups.FilesFile);
+        var whole = await File.ReadAllBytesAsync(files, TestContext.Current.CancellationToken);
+        await using (var archive = await ZipFile.OpenAsync(files, ZipArchiveMode.Update, TestContext.Current.CancellationToken))
+        {
+            archive.GetEntry("orders/a.bin")!.Delete();
+        }
+
+        await AssertRefusedAsync("is not the file this backup was written with", folder.Path, organization, key);
+        await File.WriteAllBytesAsync(files, whole, TestContext.Current.CancellationToken);
+
+        var manifest = System.IO.Path.Combine(folder.Path, OrganizationBackups.ManifestFile);
+        var text = await File.ReadAllTextAsync(manifest, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(manifest, text.Replace("2026-12-22", "2026-12-23", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+        await AssertRefusedAsync("does not carry the seal", folder.Path, organization, key);
+
+        // The formats before this one held their parts together by nothing.
+        await File.WriteAllTextAsync(manifest, "{\"format\":2,\"code\":\"TEST\"}", TestContext.Current.CancellationToken);
+        await AssertRefusedAsync("Make a new backup", folder.Path, organization, key);
     }
 
     [Fact]
@@ -348,10 +416,10 @@ public sealed class OrganizationDatabaseTests
     {
         using var folder = new TemporaryFolder();
         var key = EncryptedFile.NewKey();
-        await WriteBackupAsync(folder.Path, key, "../escape.bin");
+        var organization = Guid.CreateVersion7();
+        await WriteBackupAsync(folder.Path, organization, key, "../escape.bin");
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken));
-        Assert.Contains("unsafe", refused.Message, StringComparison.Ordinal);
+        await AssertRefusedAsync("unsafe", folder.Path, organization, key);
     }
 
     /// <summary>
@@ -361,23 +429,79 @@ public sealed class OrganizationDatabaseTests
     private static Organization New() => new(Guid.CreateVersion7(), "TEST", "Тестова організація", "odc_org_test");
 
     /// <summary>
-    /// Writes a backup folder: an encrypted dump and a files archive with one entry.
+    /// Writes a backup of an organization as the cabinet does: a dump, a files archive with one entry, the manifest and its
+    /// seal.
     /// </summary>
     /// <param name="folder">The folder.</param>
+    /// <param name="organization">The organization.</param>
     /// <param name="key">The organization's key.</param>
     /// <param name="entry">The name of the file in the archive.</param>
-    /// <returns>A task.</returns>
-    private static async Task WriteBackupAsync(string folder, byte[] key, string entry)
+    /// <returns>The manifest.</returns>
+    private static async Task<BackupManifest> WriteBackupAsync(string folder, Guid organization, byte[] key, string entry)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
         await using (var target = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.DumpFile)))
         {
-            await EncryptedFile.EncryptAsync(new MemoryStream(new byte[200_000]), target, key, OrganizationBackups.DumpFile, cancellationToken);
+            await EncryptedFile.EncryptAsync(new MemoryStream(new byte[200_000]), target, key, BackupFolder.DumpBinding(id), cancellationToken);
         }
 
-        await using var zip = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.FilesFile));
-        using var archive = new ZipArchive(zip, ZipArchiveMode.Create);
-        await using var content = await archive.CreateEntry(entry).OpenAsync(cancellationToken);
-        await content.WriteAsync("encrypted already"u8.ToArray(), cancellationToken);
+        await using (var zip = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.FilesFile)))
+        {
+            using var archive = new ZipArchive(zip, ZipArchiveMode.Create);
+            await using var content = await archive.CreateEntry(entry).OpenAsync(cancellationToken);
+            await content.WriteAsync("encrypted already"u8.ToArray(), cancellationToken);
+        }
+
+        var manifest = new BackupManifest(
+            OrganizationBackups.Format,
+            id,
+            organization,
+            "TEST",
+            "Тестова організація",
+            "odc_org_test",
+            "20261222000000_InitialCreate",
+            new DateTimeOffset(2026, 12, 22, 3, 0, 0, TimeSpan.Zero),
+            null,
+            null,
+            [await BackupFolder.DescribeAsync(folder, OrganizationBackups.DumpFile, cancellationToken), await BackupFolder.DescribeAsync(folder, OrganizationBackups.FilesFile, cancellationToken)]);
+        await OrganizationBackups.WriteManifestAsync(folder, manifest, key, cancellationToken);
+        return manifest;
+    }
+
+    /// <summary>
+    /// Opens a backup as a restore of the organization does.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="keys">The keys it may be sealed with.</param>
+    /// <returns>The backup.</returns>
+    private static Task<OpenBackup> OpenAsync(string folder, Guid organization, params byte[][] keys)
+        => OpenBackup.OpenAsync(folder, organization, "OTHER", _ => keys, TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// Expects a backup to be refused.
+    /// </summary>
+    /// <param name="reason">A part of the reason.</param>
+    /// <param name="folder">The folder.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="key">The organization's key.</param>
+    /// <returns>A task.</returns>
+    private static async Task AssertRefusedAsync(string reason, string folder, Guid organization, byte[] key)
+    {
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => OpenAsync(folder, organization, key));
+        Assert.Contains(reason, refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Counts the bytes of a stream.
+    /// </summary>
+    /// <param name="stream">The stream.</param>
+    /// <returns>Their number.</returns>
+    private static async Task<long> LengthAsync(Stream stream)
+    {
+        using var content = new MemoryStream();
+        await stream.CopyToAsync(content, TestContext.Current.CancellationToken);
+        return content.Length;
     }
 }

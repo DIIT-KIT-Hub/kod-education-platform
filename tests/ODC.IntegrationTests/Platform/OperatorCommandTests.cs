@@ -41,6 +41,25 @@ public sealed class OperatorCommandTests(OdcApplication app)
         Assert.Equal(1, restore.Code);
         Assert.StartsWith("FUND: suspend the organization first", restore.Error, StringComparison.Ordinal);
         Assert.Empty(backup.Output + rotation.Output + restore.Output);
+
+        // Without the trail an active organization is restored only when its database is gone (audit DB-04, DB-06), and a
+        // new key of the files is given only to an organization that is there (DB-12).
+        var withoutTrail = await RunAsync("restore", "fund", Path.GetTempPath(), "--without-trail");
+        var fileKey = await RunAsync("rotate-file-key", "nowhere");
+        var usage = await RunAsync("restore", "fund", "--without-trail");
+
+        Assert.Equal((1, 1, 2), (withoutTrail.Code, fileKey.Code, usage.Code));
+        Assert.StartsWith("FAILED: ", withoutTrail.Error, StringComparison.Ordinal);
+        Assert.StartsWith("No organization with the code NOWHERE", fileKey.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_flag_of_a_restore_belongs_to_the_command_not_to_the_host()
+    {
+        var (command, host) = OperatorCommands.Parse(["restore", "FUND", "folder", "--without-trail", "--Logs:DatabaseTable=logs"]);
+
+        Assert.Equal(["restore", "FUND", "folder", "--without-trail"], command);
+        Assert.Equal(["--Logs:DatabaseTable=logs"], host);
     }
 
     [Fact]

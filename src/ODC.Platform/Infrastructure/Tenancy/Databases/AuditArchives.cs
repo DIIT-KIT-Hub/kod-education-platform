@@ -312,6 +312,25 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
+    /// Keeps the whole audit trail of an organization whose database a restore is about to replace (audit finding DB-04):
+    /// every entry with its link and then every checkpoint, into an archive of its own encrypted with the platform's key
+    /// (the organization's administrators and its key have no part in it), read back and compared.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="connectionString">The connection to its database (the owner's).</param>
+    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive (no file when the trail was empty; its count includes the checkpoints).</returns>
+    internal async Task<AuditArchive> KeepReplacedTrailAsync(Organization organization, string connectionString, MasterLock? held, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        var key = await keys.GetPlatformKeyAsync(cancellationToken);
+        DurableMoves.CreatePrivateFolder(Folder);
+        var name = string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}{ReplacedMark}{time.GetUtcNow():yyyyMMdd-HHmmss}-{organization.Id:N}{Extension}");
+        return await KeepTrailAsync(connectionString, key, Path.Combine(Folder, name), held, cancellationToken, checkpoints: true);
+    }
+
+    /// <summary>
     /// Gives the operator's archives of an organization's trail to the platform before the organization is deleted
     /// (review R5-Q01): every <c>…-before-…</c> archive the organization's key opens — named by its identifier, or written
     /// before archives were (review R5-V04: under any code the organization ever had, <see cref="ArchivesPossiblyOf"/>) —
@@ -372,8 +391,9 @@ public sealed class AuditArchives(
     /// <param name="file">The archive.</param>
     /// <param name="held">The lock confirmed before the archive is put in place (null: none).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="checkpoints">Whether the checkpoints of the chain follow the entries.</param>
     /// <returns>The archive (no file when the trail was empty).</returns>
-    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, MasterLock? held, CancellationToken cancellationToken)
+    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, MasterLock? held, CancellationToken cancellationToken, bool checkpoints = false)
     {
         var temporary = file + ".tmp";
         await using var connection = new NpgsqlConnection(connectionString);
@@ -387,7 +407,7 @@ public sealed class AuditArchives(
                 File.Delete(temporary);
             }
 
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, null, cancellationToken);
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, null, checkpoints, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -666,7 +686,7 @@ public sealed class AuditArchives(
                 return new AuditArchive(null, 0, null);
             }
 
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, cancellationToken);
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, checkpoints: false, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
@@ -865,9 +885,10 @@ public sealed class AuditArchives(
     /// <param name="before">The moment, or <see langword="null"/> for the whole trail.</param>
     /// <param name="cut">The last link of the archive when the trail is chained (its entries go by their links, in their
     /// order), else <see langword="null"/>.</param>
+    /// <param name="checkpoints">Whether the checkpoints of the chain follow, a line each.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number of entries and the SHA-256 of the content.</returns>
-    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, long? cut, CancellationToken cancellationToken)
+    /// <returns>The number of lines and the SHA-256 of the content.</returns>
+    private static async Task<(long Count, byte[] Hash)> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string file, byte[] key, DateTimeOffset? before, long? cut, bool checkpoints, CancellationToken cancellationToken)
     {
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
         using var writer = EncryptedFile.Write(target, key, Binding);
@@ -895,6 +916,17 @@ public sealed class AuditArchives(
             while (await rows.ReadAsync(cancellationToken))
             {
                 var line = Encoding.UTF8.GetBytes(rows.GetString(0) + "\n");
+                hash.AppendData(line);
+                await writer.WriteAsync(line, cancellationToken);
+                count++;
+            }
+        }
+
+        if (checkpoints)
+        {
+            foreach (var checkpoint in await AuditChain.ReadCheckpointsAsync(connection, transaction, null, cancellationToken))
+            {
+                var line = Encoding.UTF8.GetBytes($"{{\"audit_checkpoint\":{AuditAnchors.Format(checkpoint)}}}\n");
                 hash.AppendData(line);
                 await writer.WriteAsync(line, cancellationToken);
                 count++;

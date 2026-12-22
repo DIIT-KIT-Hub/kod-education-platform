@@ -1,4 +1,3 @@
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -80,7 +79,10 @@ public static class DependencyInjection
             services.AddSingleton<PlatformKeyLoss>();
             services.AddSingleton<FileKeyRotation>();
             services.AddSingleton<OrganizationSchema>();
+            services.AddSingleton<PostgresTools>();
+            services.AddSingleton<RestoredTrails>();
             services.AddSingleton<OrganizationBackups>();
+            services.AddSingleton<PlatformBackups>();
             services.AddSingleton<AuditArchives>();
             services.AddSingleton<OrganizationRegistry>();
             services.AddSingleton<OrganizationScopes>();
@@ -288,14 +290,10 @@ public static class DependencyInjection
                 .SetApplicationName("ODC")
                 .PersistKeysToDbContext<MasterDbContext>();
 
-            var certificatePath = configuration["DataProtection:CertificatePath"];
-            if (!string.IsNullOrWhiteSpace(certificatePath))
+            var certificates = KeyProtectionCertificates.Load(configuration, environment);
+            if (certificates.Current is { } certificate)
             {
-                var certificate = LoadCertificate(certificatePath, configuration["DataProtection:CertificatePassword"]);
-                var previous = configuration.GetSection("DataProtection:PreviousCertificates").GetChildren()
-                    .Where(static entry => !string.IsNullOrWhiteSpace(entry["Path"]))
-                    .Select(entry => LoadCertificate(entry["Path"]!, entry["Password"]));
-                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate([certificate, .. previous]);
+                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate([.. certificates.All]);
             }
             else if (environment.IsProduction())
             {
@@ -311,12 +309,6 @@ public static class DependencyInjection
                 throw new InvalidOperationException(
                     "Data Protection keys must be encrypted: set DataProtection:CertificatePath (a PFX file) and DataProtection:CertificatePassword.");
             }
-
-            // Loads a PFX file relative to the content root.
-            X509Certificate2 LoadCertificate(string path, string? password) => X509CertificateLoader.LoadPkcs12FromFile(
-                Path.GetFullPath(path, environment.ContentRootPath),
-                password,
-                X509KeyStorageFlags.EphemeralKeySet);
         }
     }
 }

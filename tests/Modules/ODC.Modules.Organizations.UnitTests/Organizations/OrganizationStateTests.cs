@@ -11,6 +11,7 @@ using ODC.Modules.Organizations.Organizations.Commands.DeleteOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
 using ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -485,8 +486,8 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.BackupAsync(Guid.NewGuid(), token));
 
         // A restore reads the state under the lock too: A is active, so nothing is read from the folder.
-        await Assert.ThrowsAsync<ODC.SharedKernel.Domain.DomainException>(() => provisioning.RestoreAsync(_world.A.Id, Path.Combine(Path.GetTempPath(), "odc-no-backup"), token));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.RestoreAsync(Guid.NewGuid(), Path.GetTempPath(), token));
+        await Assert.ThrowsAsync<ODC.SharedKernel.Domain.DomainException>(() => provisioning.RestoreAsync(_world.A.Id, Path.Combine(Path.GetTempPath(), "odc-no-backup"), withoutTrail: false, token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.RestoreAsync(Guid.NewGuid(), Path.GetTempPath(), withoutTrail: false, token));
     }
 
     [Fact]
@@ -518,6 +519,10 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         services.AddScoped<OrganizationProvisioning>();
         services.AddSingleton<OrganizationCreationQueue>();
         services.AddSingleton<AuditArchives>();
+        services.AddSingleton(new AuditAnchors(Path.Combine(Path.GetTempPath(), $"odc-tests-chain-{Guid.NewGuid():N}")));
+        services.AddSingleton<AuditChainKeys>();
+        services.AddSingleton<PostgresTools>();
+        services.AddSingleton<RestoredTrails>();
         services.AddSingleton<OrganizationBackups>();
     }
 

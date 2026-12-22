@@ -1,10 +1,11 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 #pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): backs up and restores whole organization folders
@@ -13,12 +14,17 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
 /// <summary>
 /// Backs up and restores one organization: its database (<c>pg_dump</c> in the custom format, encrypted with the
-/// organization's key: <c>database.dump.odc</c>) and its files (already encrypted: <c>files.zip</c>), with a manifest, in
-/// a folder of its own. Restoring one organization touches no other. The key stays in the registry of the master
+/// organization's key: <c>database.dump.odc</c>) and its files (already encrypted: <c>files.zip</c>), with a manifest
+/// (<c>manifest.json</c>) and its seal (<c>manifest.mac</c>), in a folder of its own. The folder is one backup or none
+/// (audit finding DB-10): it has a random identifier the dump is encrypted for and the seal's key is derived with; the
+/// manifest lists the size and the SHA-256 of both files, and the seal — an HMAC with the organization's file key —
+/// authenticates the manifest. A dump or files of another backup, a file taken out or added, a changed date are refused
+/// before anything is changed. Restoring one organization touches no other. The key stays in the registry of the master
 /// database and goes into the manifest as the registry keeps it (encrypted with Data Protection), so a backup opens only
-/// with this installation's Data Protection keys (backed up with the master database) — also after the organization was
-/// deleted. A restore writes a durable marker (<see cref="RestoringSuffix"/>, beside the organization's files folder)
-/// before the restored database and files take the place of the old ones and removes it once both did (review
+/// with this installation's Data Protection keys (<see cref="PlatformBackups"/> backs them up) — also after the
+/// organization's key was changed or the organization deleted. The audit trail a restore replaces is kept first, and the
+/// restore recorded in both trails (<see cref="RestoredTrails"/>, audit finding DB-04). A restore
+/// writes a durable marker (<see cref="RestoringSuffix"/>, beside the organization's files folder) before the restored database and files take the place of the old ones and removes it once both did (review
 /// R5-N08): a process ended in between (a signal, a crash) leaves the marker, and the start, the next backup (review
 /// R5-Z01), the next restore and the resumption finish the replacement first
 /// (<see cref="SettleInterruptedRestoreAsync"/>), so the organization never serves — and no backup ever holds — a
@@ -27,8 +33,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="databases">Where the databases are.</param>
 /// <param name="admin">Creates and drops databases.</param>
 /// <param name="keys">The keys of the files.</param>
-/// <param name="options">The settings (tools and the backup folder).</param>
-/// <param name="databaseOptions">The settings of the server (the oldest release the operator trusts).</param>
+/// <param name="secrets">Decrypts the keys a backup carries.</param>
+/// <param name="tools">Runs <c>pg_dump</c> and <c>pg_restore</c>.</param>
+/// <param name="trails">Keeps the audit trail a restore replaces and records the restore.</param>
+/// <param name="options">The settings (the backup folder).</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="logger">The logger.</param>
@@ -37,13 +45,20 @@ public sealed partial class OrganizationBackups(
     OrganizationDatabases databases,
     OrganizationDatabaseAdmin admin,
     FileKeys keys,
+    OrganizationSecrets secrets,
+    PostgresTools tools,
+    RestoredTrails trails,
     IOptions<OrganizationOptions> options,
-    IOptions<DatabaseOptions> databaseOptions,
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
     ILogger<OrganizationBackups> logger,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// The version of the backup format this version writes and restores.
+    /// </summary>
+    public const int Format = 3;
+
     /// <summary>
     /// The encrypted dump in a backup folder.
     /// </summary>
@@ -58,6 +73,11 @@ public sealed partial class OrganizationBackups(
     /// The manifest in a backup folder.
     /// </summary>
     public const string ManifestFile = "manifest.json";
+
+    /// <summary>
+    /// The seal of the manifest in a backup folder (32 bytes: HMAC-SHA256).
+    /// </summary>
+    public const string SealFile = "manifest.mac";
 
     /// <summary>
     /// The suffix of a backup folder being written.
@@ -79,49 +99,6 @@ public sealed partial class OrganizationBackups(
     /// The suffix of the replaced files folder while the restored one takes its place.
     /// </summary>
     private const string PreviousSuffix = ".previous";
-
-    /// <summary>
-    /// The JSON settings of the manifest.
-    /// </summary>
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-
-    /// <summary>
-    /// The variables of the server's environment a PostgreSQL tool inherits; everything else (the server's own secrets,
-    /// a <c>PGPASSFILE</c> or <c>PGSERVICE</c> pointing elsewhere) stays out of the child process.
-    /// </summary>
-    private static readonly string[] InheritedVariables = ["PATH", "SystemRoot", "TEMP", "TMP", "LANG", "LD_LIBRARY_PATH"];
-
-    /// <summary>
-    /// Reads the whole backup before anything is changed: every chunk of the dump is decrypted and authenticated (a wrong
-    /// key, a damaged or cut file stops here) and every entry of the files is read through (its checksum) with a safe
-    /// name.
-    /// </summary>
-    /// <param name="folder">The backup folder.</param>
-    /// <param name="key">The organization's key.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public static async Task VerifyAsync(string folder, byte[] key, CancellationToken cancellationToken)
-    {
-        await using (var encrypted = File.OpenRead(Path.Combine(folder, DumpFile)))
-        await using (var dump = EncryptedFile.Read(encrypted, key, DumpFile))
-        {
-            await dump.CopyToAsync(Stream.Null, cancellationToken);
-        }
-
-        await using var zip = File.OpenRead(Path.Combine(folder, FilesFile));
-        using var archive = new ZipArchive(zip, ZipArchiveMode.Read);
-        foreach (var entry in archive.Entries)
-        {
-            var name = entry.FullName.Replace('\\', '/');
-            if (name.Length == 0 || name.StartsWith('/') || Path.IsPathRooted(name) || name.Split('/').Any(static part => part is ".." or "."))
-            {
-                throw new InvalidOperationException($"The backup holds a file with an unsafe name: {entry.FullName}.");
-            }
-
-            await using var content = await entry.OpenAsync(cancellationToken);
-            await content.CopyToAsync(Stream.Null, cancellationToken);
-        }
-    }
 
     /// <summary>
     /// The marker of an organization's restore under way (<see cref="RestoringSuffix"/>).
@@ -167,7 +144,7 @@ public sealed partial class OrganizationBackups(
     public async Task<string> BackupAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        await CheckToolAsync("pg_dump", cancellationToken);
+        await tools.CheckAsync("pg_dump", cancellationToken);
         await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
@@ -187,67 +164,38 @@ public sealed partial class OrganizationBackups(
         DurableMoves.CreatePrivateFolder(temporary);
         try
         {
+            var id = Guid.NewGuid();
             var key = keys.Of(organization);
             await using (var target = new FileStream(Path.Combine(temporary, DumpFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
-                using var dump = Start("pg_dump", organization, ["--format=custom", "--no-owner", "--no-privileges"], redirectInput: false);
-                var errors = dump.StandardError.ReadToEndAsync(cancellationToken);
-                await StopOnFailureAsync(dump, async () =>
-                {
-                    await EncryptedFile.EncryptAsync(dump.StandardOutput.BaseStream, target, key, DumpFile, cancellationToken);
-                    await dump.WaitForExitAsync(cancellationToken);
-                });
-                if (dump.ExitCode != 0)
-                {
-                    throw new InvalidOperationException($"pg_dump of {organization.Code} failed: {(await errors).Trim()}");
-                }
-
+                await tools.DumpAsync(
+                    databases.OwnerConnectionStringOf(organization),
+                    organization.Code,
+                    [],
+                    dump => EncryptedFile.EncryptAsync(dump, target, key, BackupFolder.DumpBinding(id), cancellationToken),
+                    cancellationToken);
                 await target.FlushAsync(cancellationToken);
                 target.Flush(flushToDisk: true);
             }
 
-            var files = FilesFolder(organization);
-            await using (var zip = new FileStream(Path.Combine(temporary, FilesFile), FileMode.CreateNew))
-            {
-                using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
-                {
-                    if (Directory.Exists(files))
-                    {
-                        foreach (var file in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories))
-                        {
-                            // The files are encrypted already: stored, not compressed. A file written meanwhile under a
-                            // temporary name is not part of the organization yet.
-                            if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
-                            {
-                                continue;
-                            }
-
-                            // The organization keeps working during a backup, so the files are taken after the dump: a
-                            // row of the dump finds its file unless the file was deleted in between (its row went with
-                            // it then, or the file was no longer used), and such a file is simply left out instead of
-                            // failing the whole backup (review M14). A file written after the dump is kept as an extra.
-                            try
-                            {
-                                await archive.CreateEntryFromFileAsync(file, Path.GetRelativePath(files, file).Replace('\\', '/'), CompressionLevel.NoCompression, cancellationToken);
-                            }
-                            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-                            {
-                                // Deleted after it was listed: not part of the organization any more.
-                                continue;
-                            }
-                        }
-                    }
-                }
-
-                zip.Flush(flushToDisk: true);
-            }
-
-            var manifest = new BackupManifest(2, organization.Id, organization.Code, organization.Name, organization.DatabaseName, organization.SchemaVersion, now, organization.FileKey);
-            await using (var written = new FileStream(Path.Combine(temporary, ManifestFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
-            {
-                await JsonSerializer.SerializeAsync(written, manifest, JsonOptions, cancellationToken);
-                written.Flush(flushToDisk: true);
-            }
+            // After the dump: a row of the dump finds its file (review M14).
+            await BackupFolder.PackAsync(FilesFolder(organization), Path.Combine(temporary, FilesFile), cancellationToken);
+            await WriteManifestAsync(
+                temporary,
+                new BackupManifest(
+                    Format,
+                    id,
+                    organization.Id,
+                    organization.Code,
+                    organization.Name,
+                    organization.DatabaseName,
+                    organization.SchemaVersion,
+                    now,
+                    organization.FileKey,
+                    organization.PreviousFileKey,
+                    [await BackupFolder.DescribeAsync(temporary, DumpFile, cancellationToken), await BackupFolder.DescribeAsync(temporary, FilesFile, cancellationToken)]),
+                key,
+                cancellationToken);
 
             // The folder's entries, then its new name, are on the disk before the backup is reported whole (review
             // R5-V06): a power failure leaves a complete backup or a .tmp folder, never a backup folder missing a file.
@@ -274,64 +222,76 @@ public sealed partial class OrganizationBackups(
     /// organization changes until the whole backup was read and checked (every encrypted chunk of the dump, every entry of
     /// the files) and restored beside it: the dump goes into a database of its own (<c>&lt;database&gt;_rst</c>) that is
     /// migrated to the current schema, the files into a folder of their own; only then do both take the place of the old
-    /// ones. A failure before that leaves the organization as it was. The replacement is marked on the disk first and the
+    /// ones. The audit trail that goes is kept in an archive of the platform's right before that, and the restored database
+    /// records the restore (<see cref="RestoredTrails"/>, audit finding DB-04). A failure before that leaves the
+    /// organization as it was. The replacement is marked on the disk first and the
     /// mark removed after it (review R5-N08): a replacement the process did not finish is finished by the next start,
     /// restore or resumption (<see cref="SettleInterruptedRestoreAsync"/>). The organization's lifecycle lock is confirmed
     /// before each step that cannot be undone (review R5-W02).
     /// </summary>
-    /// <param name="organization">The organization (suspended; its key must be the one the backup was made with).</param>
+    /// <param name="organization">The organization: suspended, or active when its database is gone (a lost server: nobody
+    /// can work in it, and nobody could suspend it) and <paramref name="withoutTrail"/> says so.</param>
     /// <param name="folder">The backup folder.</param>
+    /// <param name="withoutTrail">Whether to go on when the current audit trail cannot be kept (the database is gone or
+    /// damaged): the operator's explicit word, recorded in both trails.</param>
     /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The backup's manifest.</returns>
-    public async Task<BackupManifest> RestoreAsync(Organization organization, string folder, MasterLock? held, CancellationToken cancellationToken)
+    /// <returns>What was done.</returns>
+    /// <exception cref="InvalidOperationException">When the backup is not one whole backup of this organization, or its
+    /// current audit trail cannot be kept.</exception>
+    public async Task<RestoreOutcome> RestoreAsync(Organization organization, string folder, bool withoutTrail, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        organization.EnsureRestorable();
-        await CheckToolAsync("pg_restore", cancellationToken);
+        if (!withoutTrail)
+        {
+            organization.EnsureRestorable();
+        }
+
+        var gone = !await admin.DatabaseExistsAsync(organization, cancellationToken) && !await admin.RestoreDatabaseExistsAsync(organization, cancellationToken);
+        if (!gone || !organization.IsActive)
+        {
+            organization.EnsureRestorable();
+        }
+
+        await tools.CheckAsync("pg_restore", cancellationToken);
 
         // An earlier restore the process did not finish is finished first: its staged database and files would be
         // replaced below, and its old data must not be dropped as if it were a leftover. One that left no database at all
         // cannot be finished: this restore puts both in place, so its marker only goes.
-        if (await admin.DatabaseExistsAsync(organization, cancellationToken) || await admin.RestoreDatabaseExistsAsync(organization, cancellationToken))
-        {
-            await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
-        }
-        else
+        if (gone)
         {
             RemoveMarker(RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id));
         }
-
-        var manifest = JsonSerializer.Deserialize<BackupManifest>(await File.ReadAllTextAsync(Path.Combine(folder, ManifestFile), cancellationToken), JsonOptions)
-            ?? throw new InvalidOperationException("The backup has no manifest.");
-        if (manifest.OrganizationId != organization.Id)
+        else
         {
-            throw new InvalidOperationException($"The backup is of the organization {manifest.Code}, not of {organization.Code}.");
+            await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
         }
 
-        var key = keys.Of(organization);
-        await VerifyAsync(folder, key, cancellationToken);
+        var ring = keys.RingOf(organization);
+        await using var backup = await OpenBackup.OpenAsync(folder, organization.Id, organization.Code, manifest => [.. ring.Keys, .. KeysIn(manifest)], cancellationToken);
+
+        // Said before the long work: without its database the organization has no trail to keep. A server restored from
+        // the backups has not even its roles.
+        if (gone)
+        {
+            if (!withoutTrail)
+            {
+                throw new InvalidOperationException($"The database of {organization.Code} is gone, and with it the audit trail written since the backup: it cannot be kept. Restore with --without-trail to go on without it; both audit trails will say so.");
+            }
+
+            await admin.RepairRolesAsync(organization, cancellationToken);
+        }
 
         var files = FilesFolder(organization);
         var staged = files + RestoreSuffix;
         var database = await admin.CreateRestoreDatabaseAsync(organization, cancellationToken);
+        RestoreMarker marker;
+        RestoreOutcome outcome;
         try
         {
-            await using (var encrypted = File.OpenRead(Path.Combine(folder, DumpFile)))
-            await using (var source = EncryptedFile.Read(encrypted, key, DumpFile))
+            await using (var dump = backup.OpenDump())
             {
-                using var restore = Start("pg_restore", organization, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname=" + database], redirectInput: true);
-                var errors = restore.StandardError.ReadToEndAsync(cancellationToken);
-                await StopOnFailureAsync(restore, async () =>
-                {
-                    await source.CopyToAsync(restore.StandardInput.BaseStream, cancellationToken);
-                    restore.StandardInput.Close();
-                    await restore.WaitForExitAsync(cancellationToken);
-                });
-                if (restore.ExitCode != 0)
-                {
-                    throw new InvalidOperationException($"pg_restore of {organization.Code} failed: {(await errors).Trim()}");
-                }
+                await tools.RestoreAsync(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization)) { Database = database }.ConnectionString, organization.Code, [], dump, cancellationToken);
             }
 
             // A backup of an older schema is brought up to date before it is put in place (the registry names the latest).
@@ -343,7 +303,21 @@ public sealed partial class OrganizationBackups(
             }
 
             DurableMoves.CreatePrivateFolder(staged);
-            await ZipFile.ExtractToDirectoryAsync(Path.Combine(folder, FilesFile), staged, cancellationToken);
+            await ZipFile.ExtractToDirectoryAsync(backup.Files, staged, cancellationToken);
+
+            // The registry forgets a key once no file of the organization needs it: the files of an older backup get the
+            // current one before they come back.
+            var unreadable = await RenewKeysAsync(staged, new FileKeyRing(ring.Current, [.. ring.Keys.Skip(1), .. backup.Keys.Keys]), cancellationToken);
+
+            // The staged files — unpacking flushes none of them — and the entries of their folders are on the disk before
+            // the marker, and so before the old files are deleted (review R5-Y07).
+            DurableMoves.SyncTree(staged);
+
+            // Last, so nothing written to the current trail while the backup was unpacked is missing from its archive.
+            var replaced = await KeepTrailAsync(organization, withoutTrail, held, cancellationToken);
+            var (restore, details, problems) = await trails.RecordAsync(organization, database, backup.Manifest, replaced, cancellationToken);
+            marker = new RestoreMarker(organization.Id, Path.GetFullPath(folder), timeProvider.GetUtcNow(), restore, details);
+            outcome = new RestoreOutcome(backup.Manifest, replaced, problems, !CryptographicOperations.FixedTimeEquals(backup.Keys.Current, ring.Current), unreadable);
         }
         catch
         {
@@ -357,21 +331,19 @@ public sealed partial class OrganizationBackups(
         }
 
         // From here on the replacement is finished whatever happens to this process: the marker says so to the next start,
-        // restore or resumption (review R5-N08). The staged files — unpacking flushes none of them — and the entries of
-        // their folders are on the disk before it, and so before the old files are deleted (review R5-Y07).
-        DurableMoves.SyncTree(staged);
+        // restore or resumption (review R5-N08).
         await EnsureHeldAsync(held, cancellationToken);
-        await WriteMarkerAsync(organization, folder, cancellationToken);
+        await WriteMarkerAsync(marker, cancellationToken);
         await ReplaceAsync(organization, held, cancellationToken);
-        return manifest;
+        return outcome;
     }
 
     /// <summary>
     /// Finishes a restore an ended process left between its marker and the end of the replacement (review R5-N08): the
     /// restored database takes the organization's name when it has not yet (<see cref="OrganizationDatabaseAdmin.ReplaceDatabaseAsync"/>
-    /// gives an old database left aside its name back first), the restored files take the place of the old ones, and the
-    /// marker goes. Both were whole before the marker was written, so the restore the operator asked for is completed, never
-    /// half kept. When neither the restored database nor the organization's own exists, nothing is guessed: the marker stays
+    /// gives an old database left aside its name back first), the restored files take the place of the old ones, the
+    /// restore is recorded in the platform's trail (once: the marker carries the entry), and the marker goes.
+    /// Both were whole before the marker was written, so the restore the operator asked for is completed, never half kept. When neither the restored database nor the organization's own exists, nothing is guessed: the marker stays
     /// and the organization stays unavailable with the reason (an exception the start logs). The caller holds the
     /// organization's lifecycle lock.
     /// </summary>
@@ -391,6 +363,47 @@ public sealed partial class OrganizationBackups(
         LogFinishingRestore(logger, organization.Code, marker);
         await ReplaceAsync(organization, held, cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Writes the manifest of a backup and its seal, durably.
+    /// </summary>
+    /// <param name="folder">The backup folder being written.</param>
+    /// <param name="manifest">The manifest (its parts describe the files already written).</param>
+    /// <param name="key">The key of the backup.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    internal static async Task WriteManifestAsync(string folder, BackupManifest manifest, byte[] key, CancellationToken cancellationToken)
+    {
+        var content = JsonSerializer.SerializeToUtf8Bytes(manifest, BackupFolder.Json);
+        await BackupFolder.WriteAsync(Path.Combine(folder, ManifestFile), content, cancellationToken);
+        await BackupFolder.WriteAsync(Path.Combine(folder, SealFile), BackupFolder.SealOf(key, manifest.BackupId, content), cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives the unpacked files of a backup the organization's current key where they have another one.
+    /// </summary>
+    /// <param name="folder">The unpacked files.</param>
+    /// <param name="ring">The organization's keys and the backup's.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The files none of the keys opens: they stay as the backup had them.</returns>
+    private static async Task<List<string>> RenewKeysAsync(string folder, FileKeyRing ring, CancellationToken cancellationToken)
+    {
+        List<string> unreadable = [];
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToList())
+        {
+            var stored = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            try
+            {
+                await FileKeyRotation.RewriteAsync(file, stored, ring, verify: false, cancellationToken);
+            }
+            catch (CryptographicException)
+            {
+                unreadable.Add(stored);
+            }
+        }
+
+        return unreadable;
     }
 
     /// <summary>
@@ -430,140 +443,13 @@ public sealed partial class OrganizationBackups(
     private static partial void LogFinishingRestore(ILogger logger, string code, string marker);
 
     /// <summary>
-    /// Logs a PostgreSQL tool without the known security fixes (audit finding DB-03).
+    /// Logs a restore that goes on without the current audit trail, as the operator allowed.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="problem">What is wrong.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Problem}")]
-    private static partial void LogOutdatedTool(ILogger logger, string problem);
-
-    /// <summary>
-    /// Leaves a tool only the variables it may inherit (<see cref="InheritedVariables"/>).
-    /// </summary>
-    /// <param name="start">How the tool is started.</param>
-    private static void Inherit(ProcessStartInfo start)
-    {
-        start.Environment.Clear();
-        foreach (var name in InheritedVariables)
-        {
-            if (Environment.GetEnvironmentVariable(name) is { } value)
-            {
-                start.Environment[name] = value;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Runs the work of a tool's process and kills the process with its children when the work fails or is cancelled,
-    /// so a cancelled backup leaves no <c>pg_dump</c> behind holding a connection.
-    /// </summary>
-    /// <param name="process">The process.</param>
-    /// <param name="work">The work.</param>
-    /// <returns>A task.</returns>
-    private static async Task StopOnFailureAsync(Process process, Func<Task> work)
-    {
-        try
-        {
-            await work();
-        }
-        catch
-        {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // It has exited already.
-            }
-
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// The file of a PostgreSQL tool.
-    /// </summary>
-    /// <param name="tool">The tool.</param>
-    /// <returns>Its path (<see cref="OrganizationOptions.PostgresTools"/>), or its name when the system's path finds it.</returns>
-    private string ExecutableOf(string tool)
-        => string.IsNullOrWhiteSpace(options.Value.PostgresTools) ? tool : Path.Combine(options.Value.PostgresTools, OperatingSystem.IsWindows() ? tool + ".exe" : tool);
-
-    /// <summary>
-    /// Checks a PostgreSQL tool before anything is changed (audit finding DB-03): one of an older major release than the
-    /// server's is refused here, with what to install, and one without the known security fixes is a warning.
-    /// </summary>
-    /// <param name="tool">The tool.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="InvalidOperationException">The tool cannot work with the server.</exception>
-    private async Task CheckToolAsync(string tool, CancellationToken cancellationToken)
-    {
-        var start = new ProcessStartInfo(ExecutableOf(tool)) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        start.ArgumentList.Add("--version");
-        Inherit(start);
-        string output;
-        using (var process = Process.Start(start) ?? throw new InvalidOperationException($"{tool} did not start."))
-        {
-            var errors = process.StandardError.ReadToEndAsync(cancellationToken);
-            output = string.Empty;
-            await StopOnFailureAsync(process, async () =>
-            {
-                output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-                await errors;
-                await process.WaitForExitAsync(cancellationToken);
-            });
-        }
-
-        var version = PostgresReleases.OfTool(output) ?? throw new InvalidOperationException($"{tool} --version told no version of PostgreSQL: {output.Trim()}");
-        if (PostgresReleases.ToolRefusalOf(tool, version, await admin.ReadServerVersionAsync(cancellationToken)) is { } refusal)
-        {
-            throw new InvalidOperationException(refusal);
-        }
-
-        if (PostgresReleases.WarningOf(tool, version, databaseOptions.Value.MinimumServerVersion) is { } warning)
-        {
-            LogOutdatedTool(logger, warning);
-        }
-    }
-
-    /// <summary>
-    /// Starts a PostgreSQL tool connected to the organization's database as its owner (the password goes through the
-    /// environment, never the command line) with a clean environment.
-    /// </summary>
-    /// <param name="tool">The tool.</param>
-    /// <param name="organization">The organization.</param>
-    /// <param name="arguments">The arguments.</param>
-    /// <param name="redirectInput">Whether the tool reads the standard input.</param>
-    /// <returns>The process.</returns>
-    private Process Start(string tool, Organization organization, IEnumerable<string> arguments, bool redirectInput)
-    {
-        var connection = new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization));
-        var start = new ProcessStartInfo(ExecutableOf(tool))
-        {
-            RedirectStandardOutput = !redirectInput,
-            RedirectStandardError = true,
-            RedirectStandardInput = redirectInput,
-            UseShellExecute = false,
-        };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        Inherit(start);
-        start.Environment["PGHOST"] = connection.Host;
-        start.Environment["PGPORT"] = connection.Port.ToString(CultureInfo.InvariantCulture);
-        start.Environment["PGUSER"] = connection.Username;
-        start.Environment["PGPASSWORD"] = connection.Password;
-        start.Environment["PGDATABASE"] = connection.Database;
-        foreach (var (name, value) in DatabaseTransport.ToolEnvironment(connection, Environment.GetEnvironmentVariable))
-        {
-            start.Environment[name] = value;
-        }
-
-        return Process.Start(start) ?? throw new InvalidOperationException($"{tool} did not start.");
-    }
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">Why it cannot be kept.</param>
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The current audit trail of the organization {Code} cannot be kept; its restore goes on without it, as the operator asked (--without-trail)")]
+    private static partial void LogTrailLost(ILogger logger, string code, Exception? exception);
 
     /// <summary>
     /// The folder of the organization's files.
@@ -574,20 +460,76 @@ public sealed partial class OrganizationBackups(
         => StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
 
     /// <summary>
-    /// Writes the marker of a replacement under way durably (a temporary file flushed to the disk, then moved into place
-    /// with its folder synchronized): it names the backup, for the log of the start that finds it.
+    /// The keys a backup carries, as far as this installation decrypts them. The manifest is not authenticated yet: a key
+    /// decrypts only when this installation encrypted it for this organization.
+    /// </summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>The keys.</returns>
+    private IEnumerable<byte[]> KeysIn(BackupManifest manifest)
+    {
+        foreach (var value in new[] { manifest.FileKey, manifest.PreviousFileKey }.OfType<string>())
+        {
+            byte[] key;
+            try
+            {
+                key = secrets.UnprotectFileKey(OrganizationSecrets.OwnerOf(manifest.OrganizationId), value);
+            }
+            catch (Exception exception) when (exception is CryptographicException or FormatException)
+            {
+                continue;
+            }
+
+            yield return key;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the audit trail the restore replaces, or — only when the operator allowed it — says why it is lost.
     /// </summary>
     /// <param name="organization">The organization.</param>
-    /// <param name="backup">The backup folder being restored.</param>
+    /// <param name="withoutTrail">Whether the operator allowed to go on without it.</param>
+    /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What became of it.</returns>
+    private async Task<ReplacedTrail> KeepTrailAsync(Organization organization, bool withoutTrail, MasterLock? held, CancellationToken cancellationToken)
+    {
+        if (!await admin.DatabaseExistsAsync(organization, cancellationToken))
+        {
+            LogTrailLost(logger, organization.Code, null);
+            return new ReplacedTrail(null, 0, null, "бази даних організації не було");
+        }
+
+        try
+        {
+            return await trails.KeepAsync(organization, held, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (!withoutTrail)
+            {
+                throw new InvalidOperationException($"The current audit trail of {organization.Code} cannot be kept, so nothing was replaced: {exception.Message} Repair the cause, or restore with --without-trail to go on without it; both audit trails will say so.", exception);
+            }
+
+            LogTrailLost(logger, organization.Code, exception);
+            return new ReplacedTrail(null, 0, null, exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Writes the marker of a replacement under way durably (a temporary file flushed to the disk, then moved into place
+    /// with its folder synchronized).
+    /// </summary>
+    /// <param name="content">The marker.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task WriteMarkerAsync(Organization organization, string backup, CancellationToken cancellationToken)
+    private async Task WriteMarkerAsync(RestoreMarker content, CancellationToken cancellationToken)
     {
-        var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), content.Organization);
         var temporary = marker + TemporarySuffix;
         await using (var written = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
         {
-            await JsonSerializer.SerializeAsync(written, new { Organization = organization.Id, Backup = Path.GetFullPath(backup), Started = timeProvider.GetUtcNow() }, JsonOptions, cancellationToken);
+            await JsonSerializer.SerializeAsync(written, content, BackupFolder.Json, cancellationToken);
+            await written.FlushAsync(cancellationToken);
             written.Flush(flushToDisk: true);
         }
 
@@ -652,6 +594,14 @@ public sealed partial class OrganizationBackups(
             Directory.Delete(previous, recursive: true);
         }
 
-        RemoveMarker(RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id));
+        // The platform's trail says it before the marker goes, so a restore cut off here is still recorded.
+        var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        if (File.Exists(marker)
+            && JsonSerializer.Deserialize<RestoreMarker>(await File.ReadAllBytesAsync(marker, cancellationToken), BackupFolder.Json) is { Announcement: { } announcement } content)
+        {
+            await trails.AnnounceAsync(organization, content.Restore, announcement, cancellationToken);
+        }
+
+        RemoveMarker(marker);
     }
 }
