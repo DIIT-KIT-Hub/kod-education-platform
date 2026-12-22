@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -29,6 +31,8 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="spreadsheet">Reads the file.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
+/// <param name="context">The organization of the request.</param>
 internal sealed class ImportUsersHandler(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -37,7 +41,9 @@ internal sealed class ImportUsersHandler(
     IAccessScope accessScope,
     IUserSpreadsheet spreadsheet,
     UserDirectory directory,
-    IAuditLogger audit) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
+    IAuditLogger audit,
+    PlatformAdministrators administrators,
+    OrganizationContext context) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
     /// <summary>
     /// Accepted values of the «Статус» column meaning a blocked account.
@@ -76,6 +82,11 @@ internal sealed class ImportUsersHandler(
         }
 
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Import, cancellationToken);
+        if (await directory.CheckAddressLimitAsync(scope, cancellationToken) is { } spent)
+        {
+            return spent;
+        }
+
         var units = await organization.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.Code }).ToDictionaryAsync(static u => u.Code, static u => u.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var roles = await db.Roles.AsNoTracking().Include(static r => r.Permissions).ToDictionaryAsync(static r => r.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var errors = new List<ImportRowErrorDto>();
@@ -152,6 +163,18 @@ internal sealed class ImportUsersHandler(
         }
 
         var emails = plans.Select(static p => p.Email.ToUpperInvariant()).ToList();
+
+        // The import replaces positions and blocks accounts, a platform administrator's too: such a change is decided and
+        // saved under the rule's lock, taken before the accounts are read (audit finding TEN-03). A trial run and a file of
+        // new people only take nobody away and need none.
+        var taking = plans.Where(static p => p.Positions.Count > 0 || !p.IsActive).Select(static p => p.Email.ToUpperInvariant()).ToList();
+        var takes = !request.DryRun && await db.Users.AsNoTracking().AnyAsync(u => taking.Contains(u.NormalizedEmail!), cancellationToken);
+        await using var hold = takes ? await administrators.HoldAsync(cancellationToken) : null;
+        if (takes && hold is null)
+        {
+            return PlatformAdministrators.Busy();
+        }
+
         var existing = await db.Users
             .Where(u => emails.Contains(u.NormalizedEmail!))
             .ToDictionaryAsync(static u => u.Email!, StringComparer.OrdinalIgnoreCase, cancellationToken);
@@ -204,13 +227,25 @@ internal sealed class ImportUsersHandler(
             }
         }
 
+        // The accounts of the file the importer sees nowhere among their people (audit finding TEN-05): the report treats
+        // their addresses like new ones and says only that they cannot be used.
+        var hidden = existing.Values
+            .Where(u => !scope.IsCabinetWide && !scope.Overlaps(existingUnits.GetValueOrDefault(u.Id) ?? []))
+            .Select(static u => u.Id)
+            .ToHashSet();
+        var unavailable = 0;
         foreach (var plan in plans)
         {
-            if (!existing.TryGetValue(plan.Email, out var user))
+            if (!existing.TryGetValue(plan.Email, out var user) || hidden.Contains(user.Id))
             {
                 if (!scope.IsCabinetWide && !plan.HasPositionRows)
                 {
                     errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій.")));
+                }
+                else if (user is not null)
+                {
+                    unavailable++;
+                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.AddressUnavailableMessage)));
                 }
 
                 continue;
@@ -243,11 +278,22 @@ internal sealed class ImportUsersHandler(
             }
         }
 
-        var toCreate = plans.Count(p => !existing.ContainsKey(p.Email));
+        if (unavailable > 0
+            && await directory.RefuseForeignAddressesAsync(unavailable, request.DryRun ? "Перевірка файлу імпорту" : "Імпорт користувачів", cancellationToken) is { } passed)
+        {
+            return passed;
+        }
+
+        var toCreate = plans.Count(p => !existing.TryGetValue(p.Email, out var known) || hidden.Contains(known.Id));
         var toUpdate = plans.Count - toCreate;
         if (errors.Count > 0 || request.DryRun)
         {
             return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0);
+        }
+
+        if (hold is not null && await hold.CheckAsync(ChangeOf(plans, existing), cancellationToken) is { IsSuccess: false } last)
+        {
+            return last.Error;
         }
 
         try
@@ -371,6 +417,38 @@ internal sealed class ImportUsersHandler(
             directory.DiscardNotices();
             return Error.Validation(exception.Message);
         }
+    }
+
+    /// <summary>
+    /// What the import takes from the accounts that exist: their positions here are replaced by those of the file (the
+    /// individual permissions stay), and the blocked ones cannot sign in.
+    /// </summary>
+    /// <param name="plans">The rows of the file.</param>
+    /// <param name="existing">The accounts that exist by their addresses.</param>
+    /// <returns>The change.</returns>
+    private AdministratorsChange ChangeOf(List<UserImportPlan> plans, Dictionary<string, User> existing)
+    {
+        var people = new Dictionary<Guid, StaffAfterChange>();
+        var barred = new HashSet<Guid>();
+        foreach (var plan in plans)
+        {
+            if (!existing.TryGetValue(plan.Email, out var user))
+            {
+                continue;
+            }
+
+            if (plan.Positions.Count > 0)
+            {
+                people[user.Id] = new StaffAfterChange([.. plan.Positions.Select(static p => p.RoleId)]);
+            }
+
+            if (!plan.IsActive)
+            {
+                barred.Add(user.Id);
+            }
+        }
+
+        return new AdministratorsChange { Organization = context.Require().Id, People = people, Barred = barred };
     }
 
     /// <summary>

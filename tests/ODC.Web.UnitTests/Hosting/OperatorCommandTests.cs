@@ -90,6 +90,11 @@ public sealed class OperatorCommandTests
     [InlineData("platform-key", "found")]
     [InlineData("platform-key", "lost", "--force")]
     [InlineData("platform-key", "lost", "--yes", "--yes")]
+    [InlineData("grant-administrator")]
+    [InlineData("grant-administrator", "--yes")]
+    [InlineData("grant-administrator", "--all", "--yes")]
+    [InlineData("grant-administrator", "ivan@example.com", "--force")]
+    [InlineData("grant-administrator", "ivan@example.com", "--yes", "--yes")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();

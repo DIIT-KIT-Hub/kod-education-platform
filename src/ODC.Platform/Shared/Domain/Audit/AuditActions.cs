@@ -70,6 +70,18 @@ public static class AuditActions
     /// <summary>User updated.</summary>
     public const string UserUpdated = "users.updated";
 
+    /// <summary>
+    /// Addresses typed for new or changed accounts were refused, because accounts outside the administrator's organizations
+    /// hold them (audit finding TEN-05): who, in which organization, how many; never the addresses. The platform's trail.
+    /// </summary>
+    public const string UserAddressesRefused = "users.addresses-refused";
+
+    /// <summary>
+    /// The operator made an account a platform administrator (<c>grant-administrator EMAIL --yes</c>, audit findings TEN-03
+    /// and TEN-04). The platform's trail.
+    /// </summary>
+    public const string AdministratorGranted = "users.administrator-granted";
+
     /// <summary>User blocked or unblocked.</summary>
     public const string UserStatusChanged = "users.status-changed";
 

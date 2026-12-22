@@ -54,6 +54,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="audit">Records a creation that failed and the export of a deleted organization's trail.</param>
 /// <param name="archives">Keeps the audit trail of a deleted organization.</param>
 /// <param name="backups">Backs up and restores organizations.</param>
+/// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed partial class OrganizationProvisioning(
@@ -75,6 +76,7 @@ public sealed partial class OrganizationProvisioning(
     IAuditLogger audit,
     AuditArchives archives,
     OrganizationBackups backups,
+    PlatformAdministrators administrators,
     ILogger<OrganizationProvisioning> logger,
     TimeProvider timeProvider) : IOrganizationProvisioning
 {
@@ -229,8 +231,9 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Suspends an organization: no requests, its database refuses the application role, and people who work only there
-    /// are signed out everywhere. Under its lifecycle lock and the lock of the suspensions, so the last active
-    /// organization stays active even when two are suspended at the same moment; the sign-in to its database is locked
+    /// are signed out everywhere. Under its lifecycle lock and the lock of the platform's administrators
+    /// (<see cref="PlatformAdministrators"/>), so the last active organization stays active even when two are suspended at
+    /// the same moment, and somebody who works in another active one still administers the platform; the sign-in to its database is locked
     /// first (<c>NOLOGIN</c>, its connections ended), then it is marked suspended and the sessions end (review R5-08):
     /// nothing keeps working in its database while the rest is done.
     /// </summary>
@@ -240,8 +243,8 @@ public sealed partial class OrganizationProvisioning(
     public async Task<Result<Organization>> SuspendAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), RequestWait, cancellationToken);
-        await using var suspensions = lifecycle is null ? null : await TryLockAsync(MasterLocks.Suspensions, RequestWait, cancellationToken);
-        if (lifecycle is null || suspensions is null)
+        await using var hold = lifecycle is null ? null : await administrators.HoldAsync(RequestWait, cancellationToken);
+        if (lifecycle is null || hold is null)
         {
             return Busy();
         }
@@ -259,6 +262,12 @@ public sealed partial class OrganizationProvisioning(
         if (await master.Organizations.CountAsync(static o => o.State == OrganizationState.Active, cancellationToken) == 1)
         {
             return Error.Validation(Texts.T("Не можна призупинити останню активну організацію."));
+        }
+
+        // The platform's administrators whose only positions are here would lose their rights with it (audit finding TEN-04).
+        if (await hold.CheckAsync(new AdministratorsChange { SuspendedOrganization = id }, cancellationToken) is { IsSuccess: false } refused)
+        {
+            return refused.Error;
         }
 
         await admin.LockAsync(organization, cancellationToken);

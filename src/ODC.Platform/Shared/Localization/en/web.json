@@ -55,7 +55,6 @@
   "Журнал не знайдено.": "Log not found.",
   "Організація з таким кодом уже існує.": "An organization with this code already exists.",
   "Код організації змінює лише адміністратор усіх організацій: від коду залежать адреси сторінок і реєстр організацій.": "Only the administrator of all organizations changes an organization's code: the addresses and the registry of organizations depend on it.",
-  "Це останній адміністратор усіх організацій: спершу призначте іншого, а тоді змінюйте його посади.": "This is the last administrator of all organizations: appoint another one first, then change these positions.",
   "Забагато невдалих спроб входу. Спробуйте знову через {0} с.": "Too many failed sign-in attempts. Try again in {0} s.",
   "Щоб змінити електронну пошту, введіть поточний код із застосунку-автентифікатора.": "To change the email, enter the current code from the authenticator app.",
   "Електронну пошту облікового запису КОД змінено": "The email of your ODC account was changed",

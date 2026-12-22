@@ -8,6 +8,7 @@ using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
@@ -148,9 +149,12 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task The_last_platform_administrator_keeps_the_administrators_position()
     {
+        _world.Admin.PasswordHash = "hash";
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
         var result = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.Admin.Id, Command(_world.Admin, _world.Admin.Email!, new PositionInputDto(_world.A.Id, _world.Employee.Id, null, true))));
 
-        Assert.Equal(ErrorType.Validation, result.Failure());
+        Assert.Equal((ErrorType.Validation, PlatformAdministrators.LastAdministratorCode), (result.Failure(), result.Error?.Code));
         Assert.Contains(_world.PositionsOf(_world.Admin), p => p.RoleId == _world.Administrator.Id);
     }
 

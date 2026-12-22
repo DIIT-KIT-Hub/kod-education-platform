@@ -47,7 +47,8 @@ public sealed class DatabaseOptions
     /// lives (<c>MasterLocks</c>, each on a connection of its own for the whole work; reviews R5-V09, R5-Y05): the lifecycle
     /// lock of the background work's round (a creation, a deletion or a deferred preparation, one at a time), the
     /// lifecycle lock of a deletion a request finishes, the lifecycle lock of another request of the administration (a
-    /// suspension, a resumption, a rotation of the passwords) and the lock of the suspensions such a request takes besides.
+    /// suspension, a resumption, a rotation of the passwords) and the lock of the platform's
+    /// administrators (<c>PlatformAdministrators</c>, one request of the server at a time), which a suspension takes besides.
     /// </summary>
     public const int LockConnectionsPerServer = 4;
 

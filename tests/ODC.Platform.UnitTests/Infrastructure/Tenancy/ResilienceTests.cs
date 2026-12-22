@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -442,6 +444,12 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
             .AddSingleton<AccessCache>()
             .AddScoped<Memberships>()
             .AddScoped<Workplaces>()
+            .AddSingleton(new OrganizationSecrets(new EphemeralDataProtectionProvider()))
+            .AddSingleton(static provider => new OrganizationDatabases(
+                "Host=organizations.invalid;Database=odc;Username=odc;Password=none",
+                provider.GetRequiredService<OrganizationSecrets>(),
+                Options.Create(new OrganizationOptions())))
+            .AddSingleton<OrganizationDatabaseAdmin>()
             .AddScoped<IAcrossOrganizations, AcrossOrganizations>()
             .BuildServiceProvider();
         await using (var scope = services.CreateAsyncScope())

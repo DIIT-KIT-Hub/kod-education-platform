@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
@@ -21,7 +22,14 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
-internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>>
+/// <param name="external">Describes the signers of other organizations.</param>
+internal sealed class GetDocumentForEditHandler(
+    OrganizationDbContext db,
+    Catalog catalog,
+    PositionDirectory directory,
+    ICurrentUser currentUser,
+    DocumentService desk,
+    ExternalParticipants external) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentEditModelDto>> HandleAsync(GetDocumentForEditQuery request, CancellationToken cancellationToken)
@@ -50,7 +58,11 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
         }
 
         var signerIds = document.Signers.OrderBy(static s => s.Order).Select(static s => s.UserId).ToList();
-        var people = (await directory.FindAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken)).ToDictionary(static u => u.Id);
+
+        // A signer of another organization is shown with their organization and without the e-mail, as the pickers show
+        // them (audit finding OBJ-06).
+        var known = await directory.FindAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken);
+        var people = (await external.DescribeGuestsAsync(known, cancellationToken)).ToDictionary(static u => u.Id);
         var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
         var unit = await db.OrganizationUnits
             .AsNoTracking()

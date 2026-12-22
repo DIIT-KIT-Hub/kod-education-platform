@@ -17,7 +17,8 @@ dotnet test tests/Modules/ODC.Modules.Organizations.UnitTests -c Lead --no-build
   moment kept for the card, one whose trail is being archived put off without a failure, an empty trail recorded once
   however often it is tried (reviews R4-W05, R5-V05); the lifecycle lock — while another operation holds it, a
   suspension, resumption, rotation and deletion answer `organization_busy` and change nothing, another organization goes
-  on, suspensions take turns under their own lock so the last active organization stays, the operator's backup and
+  on, suspensions take turns under the lock of the platform's administrators so the last active organization stays, and so
+  does one without which nobody administers the platform (audit finding TEN-04), the operator's backup and
   restore wait for it and decide on the state read under it, review R5-08; the creation's root choice and steps and the
   queue that wakes the background work are in `OrganizationDomainTests` of `ODC.Platform.UnitTests`);
 - the rest is in the integration tests.

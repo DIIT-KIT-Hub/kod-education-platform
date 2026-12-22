@@ -1,7 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
-using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -19,14 +17,12 @@ namespace ODC.Modules.People.Users.Commands.CreateUser;
 /// <summary>
 /// Validates the address and positions, creates the account and sends the invitation.
 /// </summary>
-/// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class CreateUserHandler(
-    MasterDbContext db,
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
@@ -42,12 +38,6 @@ internal sealed class CreateUserHandler(
         if (email is null)
         {
             return Error.Validation(EmailAddress.Refusal(command.Email));
-        }
-
-        var normalizedEmail = email.ToUpperInvariant();
-        if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken))
-        {
-            return Error.Conflict(Texts.T("Користувач із такою електронною поштою вже існує."));
         }
 
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
@@ -69,6 +59,12 @@ internal sealed class CreateUserHandler(
         if (await directory.ValidateTaxNumberAsync(command.TaxNumber, null, scope, cancellationToken) is { } taxNumberError)
         {
             return taxNumberError;
+        }
+
+        // The address is looked up last: a form refused for anything else tells nothing about it (audit finding TEN-05).
+        if (await directory.CheckAddressIsFreeAsync(email, scope, "Створення користувача", cancellationToken) is { } addressError)
+        {
+            return addressError;
         }
 
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>

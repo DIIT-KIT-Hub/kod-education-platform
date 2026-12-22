@@ -327,6 +327,21 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task The_address_of_a_guest_is_neither_shown_nor_found_by_its_parts()
+    {
+        // Audit finding OBJ-06: the people of another organization tell their addresses themselves.
+        var guest = _world.AddPerson("guest.person@example.com");
+        _world.WorksElsewhere(guest, _world.B.Id);
+        _world.Master.Participations.Add(new Participation(guest.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: true));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var chats = _world.As(_world.EmployeeA).Chats;
+
+        Assert.DoesNotContain(await chats.SearchPeopleAsync("guest.person@exam", CancellationToken.None), p => p.Id == guest.Id);
+        Assert.All((await chats.SearchPeopleAsync(guest.Email, CancellationToken.None)).Where(p => p.Id == guest.Id), static p => Assert.Empty(p.Email));
+        Assert.Contains(await chats.SearchPeopleAsync("hr.a@exam", CancellationToken.None), p => p.Id == _world.HrA.Id && p.Email == _world.HrA.Email);
+    }
+
+    [Fact]
     public async Task A_person_is_found_by_the_whole_address_as_it_is_written_whatever_its_script()
     {
         // Review R1-Z04: the members keep the ASCII form of a domain, so the address people know found nobody.

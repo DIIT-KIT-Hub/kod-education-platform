@@ -8,7 +8,6 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
@@ -43,10 +42,10 @@ internal sealed class UpdateUnitTypeHandler(MasterDbContext db, IAcrossOrganizat
             return invalid;
         }
 
-        if (type.IsOrganization && !data.IsOrganization
-            && (await across.ReadEveryCompleteAsync(organization => organization.OrganizationUnits.AnyAsync(u => u.TypeId == request.Id && u.ParentId == null, cancellationToken), cancellationToken)).Exists(static p => p.Value))
+        if (type.IsOrganization != data.IsOrganization
+            && await UnitTypeCatalog.CheckOrganizationFlagAsync(db, across, request.Id, data.IsOrganization, cancellationToken) is { } used)
         {
-            return Error.Conflict(Texts.T("Цей тип мають організації верхнього рівня, тому він має лишатися організацією. Спершу змініть їхній тип або вкладіть їх в іншу організацію."));
+            return used;
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>

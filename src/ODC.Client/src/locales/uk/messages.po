@@ -409,6 +409,11 @@ msgstr "Адреса новини"
 msgid "Адреса посилання"
 msgstr "Адреса посилання"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Адреси чужих облікових записів відхилено"
+msgstr "Адреси чужих облікових записів відхилено"
+
 #. placeholder {0}: profile.email
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Адресу {0} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення не надходять зовсім."
@@ -5574,6 +5579,11 @@ msgstr "Оновіть її або спробуйте пізніше."
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Оновлено"
 msgstr "Оновлено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Оператор призначив адміністратора платформи"
+msgstr "Оператор призначив адміністратора платформи"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx

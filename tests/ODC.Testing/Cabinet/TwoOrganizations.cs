@@ -26,6 +26,7 @@ using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Infrastructure.Text;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -272,6 +273,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<OrganizationRegistry>();
         services.AddSingleton<OrganizationSchema>();
         services.AddSingleton<OrganizationScopes>();
+        services.AddSingleton<PlatformAdministrators>();
         services.AddSingleton<IOrganizationProvisioning>(new FakeProvisioning(Db));
         services.AddSingleton<DeliveredMessage>();
         services.AddSingleton<IDomainEventSource>(Master);
@@ -287,6 +289,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<SignInGuardStore>();
+        services.AddSingleton(Options.Create(new RateLimitOptions()));
         services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));

@@ -1,5 +1,6 @@
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
@@ -13,7 +14,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Across;
 /// signature, chats. The organization of the request comes first even when it is neither. Each organization is read in a
 /// scope of its own, a few at once (<see cref="Parallelism"/>), and the results keep the order of the organizations. An
 /// organization that is not ready or fails is left out (logged): the answer is partial, never an error — except
-/// <see cref="ReadEveryCompleteAsync{T}"/>, which decides on every organization or on none.
+/// <see cref="ReadEveryCompleteAsync{T}"/> and <see cref="ReadEveryEvenSuspendedAsync{T}"/>, which decide on every
+/// organization or on none.
 /// </summary>
 /// <param name="workplaces">The organizations of people.</param>
 /// <param name="scopes">Runs work in an organization.</param>
@@ -21,13 +23,17 @@ namespace ODC.Platform.Infrastructure.Tenancy.Across;
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="cache">The access cache.</param>
 /// <param name="schema">Tells which organizations are ready.</param>
-public sealed class AcrossOrganizations(
+/// <param name="admin">Opens the database of a suspended organization as its owner.</param>
+/// <param name="logger">The logger.</param>
+public sealed partial class AcrossOrganizations(
     Workplaces workplaces,
     OrganizationScopes scopes,
     OrganizationContext context,
     OrganizationRegistry registry,
     AccessCache cache,
-    OrganizationSchema schema) : IAcrossOrganizations
+    OrganizationSchema schema,
+    OrganizationDatabaseAdmin admin,
+    ILogger<AcrossOrganizations> logger) : IAcrossOrganizations
 {
     /// <summary>
     /// How many organizations are read at once (each one takes a connection of its own pool).
@@ -148,6 +154,47 @@ public sealed class AcrossOrganizations(
             ? result
             : throw new OrganizationUnavailableException("An organization did not answer a decision that needs every organization.");
     }
+
+    /// <inheritdoc />
+    public async Task<List<Gathered<T>>> ReadEveryEvenSuspendedAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        // Another server may have created, suspended or resumed one within the minute the registry is remembered.
+        registry.Invalidate();
+        var result = await ReadEveryCompleteAsync(work, cancellationToken);
+        foreach (var organization in (await registry.GetAllAsync(cancellationToken)).Where(static o => o.State == OrganizationState.Suspended))
+        {
+            try
+            {
+                await using var db = admin.OwnerContext(organization);
+                result.Add(new Gathered<T>(organization, await work(db)));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                LogSuspendedUnreadable(logger, organization.Code, exception);
+                throw new OrganizationUnavailableException("A suspended organization could not be read for a decision that needs every organization.", exception);
+            }
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public Task<(bool Done, T? Value)> TryReadAsync<T>(Organization organization, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return scopes.TryRunAsync(organization, services => work(services.GetRequiredService<OrganizationDbContext>()), cancellationToken);
+    }
+
+    /// <summary>
+    /// Logs a suspended organization whose database could not be read as its owner.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The suspended organization {Code} could not be read for a decision that needs every organization")]
+    private static partial void LogSuspendedUnreadable(ILogger logger, string code, Exception exception);
 
     /// <summary>
     /// Runs work in the ready ones of some organizations, a few at once, leaving out those that are not ready or fail.

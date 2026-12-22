@@ -88,6 +88,8 @@ public static class DependencyInjection
             services.AddSingleton<MemberCopies>();
             services.AddHostedService<MemberRepairService>();
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
+            services.AddSingleton<PlatformAdministrators>();
+            services.AddSingleton<AdministratorGrants>();
             services.AddScoped<OrganizationContext>();
             services.AddScoped<Memberships>();
             services.AddScoped<ExternalParticipants>();

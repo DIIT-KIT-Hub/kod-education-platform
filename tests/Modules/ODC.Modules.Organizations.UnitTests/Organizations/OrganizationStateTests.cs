@@ -13,6 +13,8 @@ using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswor
 using ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -36,12 +38,18 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     private readonly TwoOrganizations _world;
 
     /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="OrganizationStateTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
     public OrganizationStateTests(PostgresDatabase database)
     {
         ArgumentNullException.ThrowIfNull(database);
+        _database = database;
         database.Reset();
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
@@ -300,14 +308,14 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     [Fact]
     public async Task Suspensions_take_turns_so_two_at_once_never_suspend_the_last_active_organization()
     {
-        // Review R5-08: the rule "never the last active one" counts under the lock of the suspensions; while another
-        // suspension holds it, this one waits, then answers busy.
+        // Review R5-08: the rule "never the last active one" counts under the lock of the platform's administrators;
+        // while another suspension holds it, this one waits, then answers busy.
         var services = As(_world.Admin, new ScriptedIdentity(_world.Master));
         var provisioning = services.Get<OrganizationProvisioning>();
         provisioning.RequestWait = TimeSpan.FromMilliseconds(200);
         var token = TestContext.Current.CancellationToken;
 
-        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.Suspensions, wait: true, token))
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.PlatformAdministrators, wait: true, token))
         {
             Assert.NotNull(held);
             Assert.Equal("organization_busy", (await provisioning.SuspendAsync(_world.B.Id, token)).Error?.Code);
@@ -316,7 +324,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
 
         // A suspension that waits long enough goes on once the holder is done.
         provisioning.RequestWait = TimeSpan.FromSeconds(30);
-        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.Suspensions, wait: true, token))
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.PlatformAdministrators, wait: true, token))
         {
             var suspension = provisioning.SuspendAsync(_world.B.Id, token);
             await Task.Delay(TimeSpan.FromMilliseconds(200), token);
@@ -327,6 +335,35 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
 
         Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
         Assert.Equal("Не можна призупинити останню активну організацію.", (await provisioning.SuspendAsync(_world.A.Id, token)).Error?.Message);
+    }
+
+    [Fact]
+    public async Task An_organization_without_which_nobody_administers_the_platform_is_not_suspended()
+    {
+        // Audit finding TEN-04: B stayed active, so A was suspended with every administrator in it, and nobody could resume it.
+        var token = TestContext.Current.CancellationToken;
+        _world.Admin.PasswordHash = "hash";
+        await _world.Master.SaveChangesAsync(token);
+        var people = new Dictionary<Guid, OrganizationDbContext?> { [_world.A.Id] = _world.Db };
+        var identity = new ScriptedIdentity(_world.Master);
+        var admin = As(_world.Admin, identity, services => services.AddSingleton<IAcrossOrganizations>(provider => new SingleOrganization(provider) { DatabaseOf = o => people.GetValueOrDefault(o.Id) }));
+
+        // B does not answer: somebody there may administer the platform, or nobody.
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => admin.SendAsync(new SuspendOrganizationCommand(_world.A.Id)));
+        Assert.Equal(OrganizationState.Active, State(_world.A.Id));
+
+        // B answers, and nobody works there (the shared database as a transaction that is never committed sees it).
+        await using var nobody = new OrganizationDbContext(_database.OrganizationOptions);
+        await using var uncommitted = await nobody.Database.BeginTransactionAsync(token);
+        await nobody.StaffPositions.ExecuteDeleteAsync(token);
+        people[_world.B.Id] = nobody;
+        Assert.Equal(PlatformAdministrators.LastAdministratorCode, (await admin.SendAsync(new SuspendOrganizationCommand(_world.A.Id))).Error?.Code);
+        Assert.Equal(OrganizationState.Active, State(_world.A.Id));
+        Assert.Empty(identity.Calls);
+
+        // The one without administrators is suspended.
+        Assert.True((await admin.SendAsync(new SuspendOrganizationCommand(_world.B.Id))).IsSuccess);
+        Assert.Equal(OrganizationState.Active, State(_world.A.Id));
     }
 
     [Fact]

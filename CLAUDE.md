@@ -102,7 +102,7 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `audit-verify CODE|platform|--all` | `audit-verify accept CODE|platform --yes` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]`
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]`
 (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
@@ -320,7 +320,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   nothing is left of and takes an admission without grounds away (`Memberships.SettleParticipationsAsync` with the
   modules' `IParticipationEvidence`: routes and chats let in, notifications only known). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
-  `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
+  `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here and leaves
+  their address out (audit finding OBJ-06), and a part of an address finds only the people who work here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
   without a position there who work or take part elsewhere (`UserDirectory.GetPeopleOfThisOrganizationAsync`).
 - **Work across organizations** (`IAcrossOrganizations`, `Workplaces`): a person's organizations are their memberships
@@ -330,8 +331,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   organization of a platform administrator): notifications (list, unread count, mark all read, delete read, items seen),
   the home page (documents waiting for the signature, counts) and the chat list carry `OrganizationId`/`OrganizationCode`
   of each item. `ReadEveryAsync` reads every active organization (the audit log of a platform administrator, which names
-  the trail of each entry); `ReadEveryCompleteAsync` is for decisions that need every organization (is a role or unit type
-  still used: deleting a role or a unit type, taking the organization flag from a type a root unit uses) and answers 503
+  the trail of each entry); `ReadEveryCompleteAsync` is for work that needs every active organization, `ReadEveryEvenSuspendedAsync` for
+  decisions that count the suspended ones too, read as the owner of their database (is a role or unit type still used:
+  deleting a role or a unit type, changing the organization flag of a type in either direction, which only a type no unit
+  has allows, audit finding TEN-06), and both answer 503
   `organization_unavailable` (`OrganizationUnavailableException`) when one did not answer; `FindHoldersAsync` finds holders
   of a platform-wide permission everywhere (request handlers: lists, assignment, mail);
   `INotifier.NotifyWhereTheyWorkAsync` saves a notification in each recipient's home organization (requests to the
@@ -384,8 +387,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `idle_session_timeout` and `idle_in_transaction_session_timeout` off for it; the start's, `MasterLocks.Start`, is one
   too, always taken in the master itself: reviews R5-Z02, R5-Z03), and an irreversible step
   — a database dropped, a restored one swapped in, archived entries deleted — first checks that it is still held
-  (`MasterLock.EnsureHeldAsync`, review R5-W02). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
-  by one suspension at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
+  (`MasterLock.EnsureHeldAsync`, review R5-W02). A suspension also takes the lock of the platform's administrators (`PlatformAdministrators`,
+  `MasterLocks.PlatformAdministrators`, always after the lifecycle lock), so "never the last active organization" and
+  "somebody still administers the platform" are decided by one change at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
   when the save fails), then marks it suspended and ends the sessions. `Organization` has an `xmin` row version (a concurrent change
   answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
   database is dropped its whole audit trail is kept (`AuditArchives.KeepTrailOfAsync`: JSON lines in
@@ -1648,9 +1652,21 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   counts the same union for accounts that work elsewhere. The user card (`GetUser`) offers editing and the security
   actions only where these commands allow them, and shows the tax number only to the person and to whoever may change
   the account as a whole (anyone who manages the person sees whether it is missing: `HasTaxNumber`).
-  Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
-  administrator cannot lose the position; the code of an organization (its root unit) changes only with
+  Platform-wide permissions are handed out only by holders of `roles.manage`; the code of an organization (its root unit) changes only with
   `administration.all` (`OrganizationBoundaryTests`).
+- **Somebody can always administer the platform** (audit findings TEN-03, TEN-04; `PlatformAdministrators`): an active
+  account with a password that holds `administration.all`, by a role or individually, in an active organization. Every
+  change that could take the last one away — the card's positions and individual permissions, an import, blocking, a
+  password reset, a role's permissions, a suspension — takes the rule's lock before it reads what it changes
+  (`HoldAsync`; 409 `administrators_busy`), asks `CheckAsync` right before its save (400 `last_administrator`; 503 when an
+  organization the answer depends on is silent; read from the databases, never a cache) and holds the lock until it is
+  saved. A new path of that kind does the same. A cabinet already locked out: `grant-administrator`
+  (`AdministratorGrants`).
+- **An address used elsewhere tells nothing more than that it cannot be used** (audit finding TEN-05;
+  `UserDirectory.CheckAddressIsFreeAsync`, the import): looked up after everything else is valid; held by an account
+  without a position in the administrator's organizations it answers `address_unavailable`, audited as
+  `users.addresses-refused` in the platform's trail (never the address), at most `RateLimits:ForeignAddresses` (100) a
+  day per person, then 429 `too_many_addresses` for every address.
 
 ## Logging
 

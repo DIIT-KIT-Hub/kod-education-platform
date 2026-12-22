@@ -133,6 +133,10 @@ export function Content() {
                     changed only by the administrator of all organizations.
                 </li>
                 <li>
+                    “This address cannot be used…” — check the address; a person who already has an account outside your organization is
+                    added by the platform administrator. The number of such refusals a day is limited, and checking a file counts too.
+                </li>
+                <li>
                     “Specify the unit code and the role code…” — a new account without a position would end up outside your organizations.
                 </li>
                 <li>“You cannot assign the role “X”.” — the role grants more permissions than you have.</li>

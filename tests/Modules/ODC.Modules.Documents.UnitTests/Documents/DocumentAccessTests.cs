@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
@@ -9,6 +10,7 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
@@ -215,6 +217,32 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         World.World.Master.SaveChanges();
         Assert.DoesNotContain(await author.SendAsync(new ListSignerOptionsQuery("Бонд")), u => u.Id == World.SignerA.Id);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => World.As(World.ReaderA).SendAsync(new ListSignerOptionsQuery("Бонд")));
+    }
+
+    [Fact]
+    public async Task The_address_of_a_signer_of_another_organization_is_shown_nowhere_and_not_spelled_by_its_parts()
+    {
+        // Audit finding OBJ-06: the draft and the pickers served the address of a guest the search of people hides.
+        var token = TestContext.Current.CancellationToken;
+        var id = await CreateAsync(submit: false, signers: [World.SignerA, World.SignerA2]);
+        var world = World.World;
+        world.WorksElsewhere(World.SignerA, world.B.Id);
+        world.Master.Participations.Add(new Participation(World.SignerA.Id, world.A.Id, DateTimeOffset.UtcNow, admitted: true));
+        await world.Master.SaveChangesAsync(token);
+        (await world.Db.Members.Include(static m => m.Positions).SingleAsync(m => m.Id == World.SignerA.Id, token)).SetPositions([]);
+        await world.Db.SaveChangesAsync(token);
+        var author = World.As(World.AuthorA);
+
+        var signers = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Signers;
+        var guest = signers.Single(s => s.Id == World.SignerA.Id);
+        Assert.Equal((string.Empty, world.B.Name), (guest.Email, guest.Position));
+        Assert.Equal(World.SignerA2.Email, signers.Single(s => s.Id == World.SignerA2.Id).Email);
+
+        // Found by the name or the whole address, never by a part of it.
+        Assert.Empty((await author.SendAsync(new ListSignerOptionsQuery("Бонд"))).Single(s => s.Id == World.SignerA.Id).Email);
+        Assert.Empty((await author.SendAsync(new ListSignerOptionsQuery(World.SignerA.Email!))).Single(s => s.Id == World.SignerA.Id).Email);
+        Assert.DoesNotContain(await author.SendAsync(new ListSignerOptionsQuery(World.SignerA.Email![..^4])), s => s.Id == World.SignerA.Id);
+        Assert.Contains(await author.SendAsync(new ListSignerOptionsQuery(World.SignerA2.Email![..^4])), s => s.Id == World.SignerA2.Id && s.Email == World.SignerA2.Email);
     }
 
     [Fact]

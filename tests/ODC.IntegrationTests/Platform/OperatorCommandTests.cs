@@ -1,7 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.SharedKernel.Access;
 using ODC.Web.Hosting;
 
 namespace ODC.IntegrationTests.Platform;
@@ -136,6 +140,38 @@ public sealed class OperatorCommandTests(OdcApplication app)
         Assert.Equal((0, 0), (listed.Code, confirmed.Code));
         Assert.StartsWith("The master database holds the key of the platform's files: nothing is lost", listed.Output, StringComparison.Ordinal);
         Assert.StartsWith("The master database holds the key of the platform's files: nothing is lost", confirmed.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_administrator_is_granted_only_to_an_existing_account_and_only_with_the_confirmation()
+    {
+        // Audit findings TEN-03 and TEN-04: the way back into a cabinet nobody administers. The platform's administrator of
+        // the tests holds the role already, so the confirmed command finds nothing to change on the shared cabinet; what a
+        // grant writes is in PlatformAdministratorsTests.
+        await using var scope = app.Services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var people = await master.Users.AsNoTracking().Where(static u => u.IsActive && u.PasswordHash != null).Select(static u => new { u.Id, u.Email }).ToListAsync(TestContext.Current.CancellationToken);
+        var permissions = scope.ServiceProvider.GetRequiredService<IAccountPermissions>();
+        string? administrator = null;
+        string? employee = null;
+        foreach (var person in people)
+        {
+            var holds = (await permissions.GetUnionAsync(person.Id, TestContext.Current.CancellationToken)).Contains(Permissions.Administration.AllOrganizations);
+            administrator ??= holds ? person.Email : null;
+            employee ??= holds ? null : person.Email;
+        }
+
+        var unknown = await RunAsync("grant-administrator", "nobody.at.all@odc.local", "--yes");
+        var already = await RunAsync("grant-administrator", administrator!, "--yes");
+        var asked = await RunAsync("grant-administrator", employee!);
+
+        Assert.Equal(1, unknown.Code);
+        Assert.StartsWith("No account has this address", unknown.Error, StringComparison.Ordinal);
+        Assert.Equal(0, already.Code);
+        Assert.StartsWith("The account is an administrator of the platform already", already.Output, StringComparison.Ordinal);
+        Assert.Equal(1, asked.Code);
+        Assert.Contains("administrator's role at the root unit of", asked.Output, StringComparison.Ordinal);
+        Assert.StartsWith("Nothing was changed.", asked.Error, StringComparison.Ordinal);
     }
 
     /// <summary>
