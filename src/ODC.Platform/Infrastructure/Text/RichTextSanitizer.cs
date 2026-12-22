@@ -15,6 +15,11 @@ namespace ODC.Platform.Infrastructure.Text;
 internal sealed partial class RichTextSanitizer : IRichTextSanitizer
 {
     /// <summary>
+    /// The host relative links are resolved against to tell whether they stay in the cabinet; it exists nowhere.
+    /// </summary>
+    private const string OwnHost = "cabinet.invalid";
+
+    /// <summary>
     /// The configured sanitizer (thread-safe once configured).
     /// </summary>
     private readonly HtmlSanitizer _sanitizer;
@@ -133,18 +138,7 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
                 break;
 
             case "a":
-                var href = element.GetAttribute("href") ?? string.Empty;
-                if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    element.SetAttribute("target", "_blank");
-                    element.SetAttribute("rel", "noopener noreferrer nofollow");
-                }
-                else
-                {
-                    element.RemoveAttribute("target");
-                    element.RemoveAttribute("rel");
-                }
-
+                NormalizeLink(element);
                 break;
         }
 
@@ -152,6 +146,50 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
         {
             element.RemoveAttribute("data-type");
         }
+    }
+
+    /// <summary>
+    /// Opens a link to another site in a new tab without a referrer, a link of the cabinet itself in the same one. Which
+    /// it is the address resolved as a browser resolves it decides (audit WEB-06): <c>//host</c>, <c>/\host</c> and
+    /// <c>/&lt;tab&gt;/host</c> lead to another site as well, and are written out as what they are.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    private static void NormalizeLink(IElement link)
+    {
+        link.RemoveAttribute("target");
+        link.RemoveAttribute("rel");
+        if (link.GetAttribute("href") is not { } href)
+        {
+            return;
+        }
+
+        // A browser drops tabs and line breaks anywhere in an address and reads a backslash as a slash.
+        var address = new string([.. href.Where(static c => !char.IsControl(c))]).Trim().Replace('\\', '/');
+        if (address.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || address.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var absolute = address.StartsWith("http:", StringComparison.OrdinalIgnoreCase) || address.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+        var resolved = new Url(new Url($"https://{OwnHost}/"), address);
+        if (resolved.IsInvalid || string.IsNullOrEmpty(resolved.HostName))
+        {
+            link.RemoveAttribute("href");
+            return;
+        }
+
+        if (!absolute && string.Equals(resolved.HostName, OwnHost, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (!absolute)
+        {
+            link.SetAttribute("href", resolved.Href);
+        }
+
+        link.SetAttribute("target", "_blank");
+        link.SetAttribute("rel", "noopener noreferrer nofollow");
     }
 
     /// <summary>

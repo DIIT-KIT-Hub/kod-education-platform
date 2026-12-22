@@ -45,6 +45,50 @@ public sealed class RichTextSanitizerTests
     }
 
     [Theory]
+    [InlineData("//evil.example/login")]
+    [InlineData("/\\evil.example/login")]
+    [InlineData("\\\\evil.example/login")]
+    [InlineData("\\/evil.example/login")]
+    [InlineData("/&#9;/evil.example/login")]
+    [InlineData("/&#10;\\evil.example/login")]
+    [InlineData(" //evil.example/login")]
+    [InlineData("///evil.example/login")]
+    [InlineData("https://evil.example/login")]
+    [InlineData("HTTPS://evil.example/login")]
+    [InlineData("https:\\\\evil.example/login")]
+    public void A_link_that_leads_to_another_site_opens_in_a_new_tab_however_it_is_written(string href)
+    {
+        foreach (var clean in new[] { _sanitizer.Sanitize($"<p><a href=\"{href}\">Документ</a></p>"), _sanitizer.SanitizeMessage($"<p><a href=\"{href}\" target=\"_self\" rel=\"opener\">Документ</a></p>") })
+        {
+            // Either the address is gone, or the link opens apart from the cabinet.
+            if (clean.Contains("href", StringComparison.Ordinal))
+            {
+                Assert.Contains("target=\"_blank\"", clean, StringComparison.Ordinal);
+                Assert.Contains("rel=\"noopener noreferrer nofollow\"", clean, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_protocol_relative_link_is_written_out_with_its_site()
+    {
+        Assert.Contains("href=\"https://evil.example/login\"", _sanitizer.SanitizeMessage("<a href=\"//evil.example/login\">x</a>"), StringComparison.Ordinal);
+        Assert.Contains("href=\"https://evil.example/login\"", _sanitizer.SanitizeMessage("<a href=\"/\\evil.example/login\">x</a>"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/documents/1?tab=route#signers")]
+    [InlineData("/%2F%2Fevil.example")]
+    [InlineData("/%5Cevil.example")]
+    [InlineData("#comment-1")]
+    [InlineData("mailto:office@example.com")]
+    [InlineData("tel:+380501234567")]
+    public void A_link_of_the_cabinet_stays_in_its_tab(string href)
+    {
+        Assert.Equal($"<a href=\"{href}\">x</a>", _sanitizer.SanitizeMessage($"<a href=\"{href}\" target=\"_blank\" rel=\"opener\">x</a>"));
+    }
+
+    [Theory]
     [InlineData("", true)]
     [InlineData("<p></p><p> &nbsp;</p>", true)]
     [InlineData("<p>Текст</p>", false)]
