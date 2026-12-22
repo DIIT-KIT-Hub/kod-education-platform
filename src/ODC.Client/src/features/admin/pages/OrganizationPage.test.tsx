@@ -43,6 +43,8 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
         shortName: "ПО",
         state: "Active",
         creationStep: null,
+        deleteAfter: null,
+        deletionGraceDays: 7,
         deletionError: null,
         deletionFailedAt: null,
         createdAt: "2026-11-11T21:40:00Z",
@@ -293,6 +295,25 @@ describe("OrganizationPage — states and details", () => {
         expect(screen.queryByRole("button", { name: "Відновити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Змінити паролі бази" })).not.toBeInTheDocument();
     });
+
+    it("tells when a decided deletion is carried out and offers to cancel it or to delete now", async () => {
+        const asked = mockApi(
+            "get",
+            "/api/v1/organizations/{code}",
+            makeDetails({ state: "Deleting", deleteAfter: "2100-01-08T10:30:00Z" }),
+        );
+        renderOrganization();
+
+        const notice = await screen.findByText(/Видалення організації призначено на/);
+        expect(notice).toHaveTextContent(formatDateTime("2100-01-08T10:30:00Z"));
+        expect(screen.getByText("Видалення призначено")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Скасувати видалення" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Видалити зараз" })).toBeInTheDocument();
+
+        // Nothing happens in the background for days: the page does not keep asking.
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        expect(asked).toHaveLength(1);
+    }, 20_000);
 
     it("shows why the last attempt to finish a deletion failed and when", async () => {
         const details = makeDetails({

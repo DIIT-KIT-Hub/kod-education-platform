@@ -123,9 +123,16 @@ export function Content() {
                 </li>
                 <li>Type the organization's code to confirm.</li>
                 <li>
-                    Click <Ui>Delete permanently</Ui>.
+                    Click <Ui>Schedule deletion</Ui>. To skip the wait, tick <Ui>Delete right away</Ui> and click{" "}
+                    <Ui>Delete permanently</Ui>.
                 </li>
             </Steps>
+            <p>
+                The cabinet carries out a scheduled deletion a few days later (the deletion window says how many; the server's operator sets
+                the term). Until then the data is intact, and the organization's page shows the date with the buttons{" "}
+                <Ui>Cancel deletion</Ui> and <Ui>Delete now</Ui>. After a cancellation the organization is suspended again and can be
+                resumed.
+            </p>
             <p>
                 The organization's audit log does not go with it: before its database is dropped, the cabinet keeps it as an encrypted
                 archive of the platform, and the audit log gets an <Ui>Audit log saved before the database was dropped</Ui> entry naming the

@@ -13,7 +13,17 @@ clearToastsAfterEach();
  * @returns The organization.
  */
 function makeTarget(overrides: Partial<OrganizationTarget> = {}): OrganizationTarget {
-    return { id: "o-2", code: "FUND", name: "Фонд", state: "Active", ownRoles: true, ...overrides };
+    return {
+        id: "o-2",
+        code: "FUND",
+        name: "Фонд",
+        state: "Active",
+        ownRoles: true,
+        deleteAfter: null,
+        deletionGraceDays: 7,
+        deletionFailedAt: null,
+        ...overrides,
+    };
 }
 
 /**
@@ -90,6 +100,39 @@ describe("OrganizationActionButtons", () => {
 });
 
 describe("useOrganizationActions", () => {
+    it("decides a deletion after the days of grace unless the administrator wants it at once", async () => {
+        const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
+        const onDeleted = vi.fn();
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
+
+        const dialog = await openDeletion(page.user, "FUND");
+        expect(within(dialog).getByText(/Це станеться за 7 дн\./)).toBeInTheDocument();
+        await page.user.click(within(dialog).getByRole("button", { name: "Призначити видалення" }));
+
+        await findToast("Видалення організації «Фонд» призначено");
+        expect(deleted[0]?.query.get("atOnce")).toBe("false");
+        expect(onDeleted).not.toHaveBeenCalled();
+    });
+
+    it("cancels a deletion that waits, or deletes now without another choice", async () => {
+        const cancelled = mockApi("post", "/api/v1/organizations/{id}/cancel-deletion", 204);
+        const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
+        const page = renderPage(<Harness organization={makeTarget({ state: "Deleting", deleteAfter: "2100-01-08T10:30:00Z" })} />);
+        expect(buttons()).toEqual(["Скасувати видалення", "Видалити зараз"]);
+
+        await page.user.click(screen.getByRole("button", { name: "Скасувати видалення" }));
+        await findToast("Видалення скасовано: організація «Фонд» знову призупинена");
+        expect(cancelled[0]?.path).toBe("/api/v1/organizations/o-2/cancel-deletion");
+
+        await page.user.click(screen.getByRole("button", { name: "Видалити зараз" }));
+        const dialog = (await screen.findByRole("heading", { name: "Видалити організацію назавжди?" })).closest("dialog") as HTMLElement;
+        expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
+        await page.user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації/ }), "FUND");
+        await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
+        await findToast("Організацію «Фонд» видалено");
+        expect(deleted[0]?.query.get("atOnce")).toBe("true");
+    });
+
     it("suspends an organization after a confirmation that says what happens", async () => {
         const suspended = mockApi("post", "/api/v1/organizations/{id}/suspend", 204);
         const page = renderPage(<Harness organization={makeTarget()} />);
@@ -164,6 +207,7 @@ describe("useOrganizationActions", () => {
         const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
 
         const dialog = await openDeletion(page.user, " fund");
+        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити негайно/ }));
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
         await findToast("Організацію «Фонд» видалено");
@@ -176,7 +220,7 @@ describe("useOrganizationActions", () => {
     it("keeps the dialog open after a refusal, with the server's message or a general one", async () => {
         mockApi("delete", "/api/v1/organizations/{id}", () => problem(409, "has_people", "В організації є люди."));
         const onDeleted = vi.fn();
-        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended", deletionGraceDays: 0 })} onDeleted={onDeleted} />);
 
         const dialog = await openDeletion(page.user, "FUND");
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
@@ -194,7 +238,7 @@ describe("useOrganizationActions", () => {
         const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
 
         const dialog = await openDeletion(page.user, "FUN");
-        expect(within(dialog).getByRole("button", { name: "Видалити назавжди" })).toBeDisabled();
+        expect(within(dialog).getByRole("button", { name: "Призначити видалення" })).toBeDisabled();
         await page.user.click(within(dialog).getByRole("button", { name: "Скасувати" }));
         expect(document.querySelector("dialog[open]")).toBeNull();
 

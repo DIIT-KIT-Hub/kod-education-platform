@@ -154,7 +154,9 @@ public sealed class MasterDatabaseTests
         var model = new HashSet<string>(["users", "organizations", "audit_entries", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"], StringComparer.Ordinal);
 
         Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("users", model));
-        Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("organizations", model));
+
+        // Audit DB-01: the registry's names, passwords, keys and decisions to delete are the owner's.
+        Assert.Equal(MasterTableAccess.Registry, OrganizationDatabaseAdmin.MasterAccessOf("organizations", model));
 
         // Reviews R5-Q05 and R2-X02: the trail, the key ring and the platform's secrets are only read and added to.
         Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("audit_entries", model));

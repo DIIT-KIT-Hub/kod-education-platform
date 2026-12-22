@@ -141,7 +141,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         var archives = app.Services.GetRequiredService<AuditArchives>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken));
-        var (accepted, adopted) = await trails.AcceptAsync(fund, TestContext.Current.CancellationToken);
+        var (accepted, adopted, _) = await trails.AcceptAsync(fund, TestContext.Current.CancellationToken);
         Assert.False(accepted.IsWhole);
         Assert.Equal(1, adopted);
 
@@ -312,7 +312,29 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
         }
 
+        // Audit DB-01: the deletion is decided for a later day and can be taken back; nothing of the organization goes
+        // until then. The master's application role could not have decided it: only the owner writes the decision.
         await ExpectNoContentAsync(await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation={code}"));
+        var decided = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
+        Assert.Equal(OrganizationState.Deleting, decided.State);
+        Assert.True(decided.DeleteAfter > DateTimeOffset.UtcNow.AddDays(1));
+        await using (var requests = new NpgsqlConnection(app.Services.GetRequiredService<MasterDatabase>().ApplicationConnectionString))
+        {
+            await requests.OpenAsync(TestContext.Current.CancellationToken);
+            await using var hurry = new NpgsqlCommand("UPDATE organizations SET delete_after = now()", requests);
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => hurry.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+        }
+
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/cancel-deletion", null));
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
+        using (var kept = await admin.GetAsync($"/o/{code}/api/v1/organization-units"))
+        {
+            Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+        }
+
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+
+        await ExpectNoContentAsync(await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation={code}&atOnce=true"));
         Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
 
         // Review I8.4: its audit trail was kept by the platform before the database went, and the operator reads it.
@@ -365,8 +387,9 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         {
             var master = services.GetRequiredService<MasterDbContext>();
             var stored = await master.Organizations.SingleAsync(o => o.Id == id, TestContext.Current.CancellationToken);
-            stored.BeginDeletion();
-            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var now = DateTimeOffset.UtcNow;
+            stored.BeginDeletion(services.GetRequiredService<OrganizationSecrets>().SealDeletion(stored, now, now), now);
+            await services.GetRequiredService<MasterDatabase>().SaveAsOwnerAsync(master, TestContext.Current.CancellationToken);
             return true;
         });
         registry.Invalidate();
@@ -583,13 +606,13 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
             // Interrupted before the roles changed: the new passwords are forgotten.
             organization.BeginPasswordChange(secrets.ProtectPassword(id, $"Never-{Guid.NewGuid():N}"), secrets.ProtectPassword(id, $"Never-{Guid.NewGuid():N}"));
-            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await services.GetRequiredService<MasterDatabase>().SaveAsOwnerAsync(master, TestContext.Current.CancellationToken);
             var abandoned = await provisioning.SettlePasswordChangeAsync(organization, TestContext.Current.CancellationToken);
             var keptCurrent = organization.PendingOwnerPassword is null && organization.OwnerPassword == current;
 
             // Interrupted after the roles changed: the new passwords become the current ones.
             organization.BeginPasswordChange(secrets.ProtectPassword(id, owner), secrets.ProtectPassword(id, application));
-            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await services.GetRequiredService<MasterDatabase>().SaveAsOwnerAsync(master, TestContext.Current.CancellationToken);
             await services.GetRequiredService<OrganizationDatabaseAdmin>().ChangePasswordsAsync(organization, owner, application, TestContext.Current.CancellationToken);
             var completed = await provisioning.SettlePasswordChangeAsync(organization, TestContext.Current.CancellationToken);
             var madeCurrent = organization.PendingOwnerPassword is null && secrets.UnprotectPassword(id, organization.OwnerPassword!) == owner;

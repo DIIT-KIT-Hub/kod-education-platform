@@ -22,7 +22,8 @@ namespace ODC.Web.Hosting;
 /// the databases or an operator command), not when a request first needs them: a value that does not bind or breaks a
 /// data annotation stops the start, and outside Development so do the settings that would run the system with a
 /// developer's defaults — a site address on the local machine (it goes into the links of e-mails), demo data, a first
-/// administrator at a <c>.local</c> address. The relaxations of a developer's machine live in
+/// administrator at a <c>.local</c> address —, or let somebody on the way read what it sends: PostgreSQL or a mail server
+/// on another machine without TLS (audit finding DB-02). The relaxations of a developer's machine live in
 /// <c>appsettings.Development.json</c> only.
 /// </summary>
 public static class SettingsValidation
@@ -41,6 +42,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtSettings>();
         services.AddSingleton<IValidateOptions<OrganizationOptions>, OrganizationSettings>();
         services.AddSingleton<IValidateOptions<HostFilteringOptions>, HostSettings>();
+        services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -123,6 +125,12 @@ public static class SettingsValidation
                 return ValidateOptionsResult.Fail("Email:SiteUrl must use https outside Development.");
             }
 
+            // The e-mails carry the activation codes, the sign-in to the mail server its password.
+            if (options is { Security: EmailSecurity.None, UsesPickupDirectory: false, Host: { Length: > 0 } server } && !IsLocal(server))
+            {
+                return ValidateOptionsResult.Fail("Email:Security=None sends the activation codes and the mail server's password in the clear to another machine: use StartTls or SslOnConnect.");
+            }
+
             return IsLocal(site.Host)
                 ? ValidateOptionsResult.Fail("Email:SiteUrl names the local machine: set the public address of the site (links in e-mails would lead nowhere).")
                 : ValidateOptionsResult.Success;
@@ -195,6 +203,37 @@ public static class SettingsValidation
             return string.IsNullOrWhiteSpace(configuration.GetConnectionString("Administration"))
                 ? ValidateOptionsResult.Success
                 : ValidateOptionsResult.Fail("Organizations:SeparateRoles=false runs every organization's database as the master's owner (ConnectionStrings:Database), so that account creates and owns them: remove ConnectionStrings:Administration, or turn Organizations:SeparateRoles on. A database the administration account created would be its own, and on PostgreSQL 15+ the master's owner could not migrate it (docs/DEPLOYMENT.md).");
+        }
+    }
+
+    /// <summary>
+    /// The channel to PostgreSQL (audit finding DB-02): outside Development every connection string of a server on another
+    /// machine verifies it (<see cref="DatabaseTransport"/>). The organizations' connections take the channel of the
+    /// master's.
+    /// </summary>
+    /// <param name="configuration">The configuration (<c>ConnectionStrings:Database</c>, <c>Administration</c>,
+    /// <c>Logs</c>).</param>
+    /// <param name="environment">The host environment.</param>
+    internal sealed class DatabaseSettings(IConfiguration configuration, IHostEnvironment environment) : IValidateOptions<DatabaseOptions>
+    {
+        /// <summary>
+        /// The connection strings of the cabinet.
+        /// </summary>
+        private static readonly string[] Names = ["Database", "Administration", "Logs"];
+
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, DatabaseOptions options)
+        {
+            if (environment.IsDevelopment())
+            {
+                return ValidateOptionsResult.Success;
+            }
+
+            var refusals = Names
+                .Select(n => DatabaseTransport.RefusalOf($"ConnectionStrings:{n}", configuration.GetConnectionString(n)))
+                .OfType<string>()
+                .ToList();
+            return refusals.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(refusals);
         }
     }
 

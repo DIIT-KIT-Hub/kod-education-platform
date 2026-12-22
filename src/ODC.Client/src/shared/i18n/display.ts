@@ -238,6 +238,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "roles.deleted": msg({ message: "Роль видалено", context: "audit" }),
     "organizations.suspended": msg({ message: "Організацію призупинено", context: "audit" }),
     "organizations.resumed": msg({ message: "Роботу організації відновлено", context: "audit" }),
+    "organizations.deletion-scheduled": msg({ message: "Видалення організації призначено", context: "audit" }),
+    "organizations.deletion-cancelled": msg({ message: "Видалення організації скасовано", context: "audit" }),
     "organizations.deleted": msg({ message: "Організацію видалено", context: "audit" }),
     "organizations.passwords-rotated": msg({ message: "Паролі бази організації змінено", context: "audit" }),
     "organizations.creation-failed": msg({ message: "Невдале створення організації", context: "audit" }),

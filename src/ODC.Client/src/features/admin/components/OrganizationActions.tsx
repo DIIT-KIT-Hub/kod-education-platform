@@ -1,18 +1,19 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pause, Play, Trash2 } from "lucide-react";
+import { KeyRound, Pause, Play, Trash2, Undo2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { OrganizationState } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
+import { Checkbox } from "@/shared/ui/Checkbox";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, adminKeys } from "@/features/admin/api/adminApi";
+import { adminApi, adminKeys, deletionWaits } from "@/features/admin/api/adminApi";
 
 /**
  * What the actions need to know of an organization.
@@ -28,10 +29,17 @@ export interface OrganizationTarget {
     readonly state: OrganizationState;
     /** Whether its database has PostgreSQL roles of its own (their passwords can be changed). */
     readonly ownRoles: boolean;
+    /** When its decided deletion is carried out. */
+    readonly deleteAfter: string | null;
+    /** How many days pass between the decision to delete it and the deletion (0: at once). */
+    readonly deletionGraceDays: number;
+    /** When the last attempt to delete it failed. */
+    readonly deletionFailedAt: string | null;
 }
 
 /**
- * The actions of a platform administrator on organizations: suspend, resume, new database passwords and deletion.
+ * The actions of a platform administrator on organizations: suspend, resume, new database passwords, deletion and its
+ * cancellation.
  */
 export interface OrganizationActions {
     /** The organization an action runs on, if any. */
@@ -42,7 +50,9 @@ export interface OrganizationActions {
     readonly resume: (organization: OrganizationTarget) => Promise<void>;
     /** Gives the roles of an organization's database new passwords after a confirmation. */
     readonly rotate: (organization: OrganizationTarget) => Promise<void>;
-    /** Opens the deletion dialog of a suspended organization. */
+    /** Takes back a deletion that is not carried out yet: the organization is suspended again. */
+    readonly keep: (organization: OrganizationTarget) => Promise<void>;
+    /** Opens the deletion dialog of an organization that is suspended or whose deletion waits. */
     readonly remove: (organization: OrganizationTarget) => void;
     /** The deletion dialog (render it once on the page). */
     readonly dialog: ReactNode;
@@ -51,7 +61,7 @@ export interface OrganizationActions {
 /**
  * The actions on organizations with their confirmations, outcomes and the deletion dialog; the registry and the
  * details are loaded again after each one.
- * @param onDeleted Called after an organization was deleted (e.g. leave its page).
+ * @param onDeleted Called after an organization was deleted at once (e.g. leave its page).
  * @returns The actions.
  */
 export function useOrganizationActions(onDeleted?: () => Promise<void> | void): OrganizationActions {
@@ -125,15 +135,22 @@ export function useOrganizationActions(onDeleted?: () => Promise<void> | void): 
                 });
             }
         },
+        keep: (organization) =>
+            run(organization.id, async () => {
+                await adminApi.cancelOrganizationDeletion(organization.id);
+                return t`Видалення скасовано: організація «${insideQuotes(organization.name)}» знову призупинена`;
+            }),
         remove: setDeleting,
         dialog: (
             <DeleteOrganizationDialog
                 organization={deleting}
                 onClose={() => setDeleting(null)}
-                onDeleted={async () => {
+                onDeleted={async (atOnce) => {
                     setDeleting(null);
                     await reload();
-                    await onDeleted?.();
+                    if (atOnce) {
+                        await onDeleted?.();
+                    }
                 }}
             />
         ),
@@ -180,6 +197,21 @@ export function OrganizationActionButtons({ organization, actions }: Organizatio
                     </Button>
                 </>
             )}
+            {(deletionWaits(organization) || (organization.state === "Deleting" && organization.deletionFailedAt !== null)) && (
+                <>
+                    <Button variant="secondary" icon={Undo2} busy={busy} onClick={() => void actions.keep(organization)}>
+                        {t`Скасувати видалення`}
+                    </Button>
+                    <Button
+                        variant="dangerQuiet"
+                        icon={Trash2}
+                        disabled={actions.busy !== null}
+                        onClick={() => actions.remove(organization)}
+                    >
+                        {t`Видалити зараз`}
+                    </Button>
+                </>
+            )}
             {organization.ownRoles && organization.state !== "Deleting" && (
                 <Button
                     variant="secondary"
@@ -202,12 +234,13 @@ interface DeleteOrganizationDialogProps {
     readonly organization: OrganizationTarget | null;
     /** Closes the dialog. */
     readonly onClose: () => void;
-    /** Called after the deletion. */
-    readonly onDeleted: () => Promise<void>;
+    /** Called after the deletion was carried out (at once) or decided. */
+    readonly onDeleted: (atOnce: boolean) => Promise<void>;
 }
 
 /**
- * Deletes a suspended organization after its code is typed again.
+ * Deletes a suspended organization after its code is typed again: after the days of grace, or at once when the
+ * administrator asks for it (one whose deletion waits already, or a cabinet without days of grace, always at once).
  * @param props The props.
  * @returns The dialog.
  */
@@ -215,18 +248,23 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
     const { t } = useLingui();
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(false);
+    const [now, setNow] = useState(false);
+    const days = organization?.deletionGraceDays ?? 0;
+    const choice = organization?.state === "Suspended" && days > 0;
+    const atOnce = !choice || now;
     const matches = organization !== null && code.trim().toUpperCase() === organization.code.toUpperCase();
 
     /**
-     * Closes the dialog and forgets the typed code.
+     * Closes the dialog and forgets the typed code and the choice.
      */
     function close(): void {
         setCode("");
+        setNow(false);
         onClose();
     }
 
     /**
-     * Deletes the organization.
+     * Deletes the organization or decides its deletion.
      * @param event The submit event.
      */
     async function submit(event: FormEvent): Promise<void> {
@@ -237,10 +275,15 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
 
         setBusy(true);
         try {
-            await adminApi.deleteOrganization(organization.id, code.trim());
-            toast(t`Організацію «${insideQuotes(organization.name)}» видалено`);
+            await adminApi.deleteOrganization(organization.id, code.trim(), atOnce);
+            toast(
+                atOnce
+                    ? t`Організацію «${insideQuotes(organization.name)}» видалено`
+                    : t`Видалення організації «${insideQuotes(organization.name)}» призначено`,
+            );
             setCode("");
-            await onDeleted();
+            setNow(false);
+            await onDeleted(atOnce);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося видалити організацію.`), { tone: "error" });
         } finally {
@@ -260,15 +303,29 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
                 <p className={[layout.textSm, layout.muted].join(" ")}>
                     {t`Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а люди втратять доступ до неї. Повернути все це можна лише з резервної копії оператора.`}
                 </p>
+                {choice && (
+                    <p className={[layout.textSm, layout.muted].join(" ")}>
+                        {t`Це станеться за ${days} дн.: до того часу все лишається на місці, і видалення можна скасувати на сторінці організації.`}
+                    </p>
+                )}
                 <Field label={t`Введіть код організації (${organization?.code ?? ""})`}>
                     {(ids) => <TextInput {...ids} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" />}
                 </Field>
+                {choice && (
+                    <Checkbox
+                        checked={now}
+                        onChange={(event) => setNow(event.target.checked)}
+                        hint={t`Без очікування і без можливості скасувати.`}
+                    >
+                        {t`Видалити негайно`}
+                    </Checkbox>
+                )}
                 <DialogActions>
                     <Button variant="secondary" onClick={close} disabled={busy}>
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" variant="danger" icon={Trash2} busy={busy} disabled={!matches}>
-                        {t`Видалити назавжди`}
+                        {atOnce ? t`Видалити назавжди` : t`Призначити видалення`}
                     </Button>
                 </DialogActions>
             </form>

@@ -43,6 +43,7 @@ public sealed class MasterRoleTests
         var database = $"odc_t_m_{suffix}";
         var app = MasterDatabase.ApplicationRoleOf(database);
         var group = $"odc_t_mgroup_{suffix}";
+        var stranger = $"odc_t_mstranger_{suffix}";
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
 
         // Commands get five minutes: on a run that builds the test databases first, the server creates them one after
@@ -138,6 +139,12 @@ public sealed class MasterRoleTests
 
             Assert.Equal(1L, await ScalarAsync<long>(asApp, "SELECT count(*) FROM audit_entries WHERE details = 'Давній запис'", cancellationToken));
 
+            // Nor does it move the chain's head: a checkpoint of an archive or an acceptance is the owner's alone (DB-08).
+            foreach (var kind in (string[])["Archive", "Accepted"])
+            {
+                await AssertRefusedAsync(asApp, $"INSERT INTO audit_checkpoints (id, kind, sequence, hash, created_at, key_id, seal) VALUES (gen_random_uuid(), '{kind}', 1000, '\\x00', now(), 'x', '\\x00')", cancellationToken);
+            }
+
             // No DDL, no writing of the migrations' history; the data of the other tables (and their sequences) as usual.
             await AssertRefusedAsync(asApp, "CREATE TABLE intruder (x int)", cancellationToken);
             await AssertRefusedAsync(asApp, "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_Forged', '99.0.0')", cancellationToken);
@@ -172,6 +179,34 @@ public sealed class MasterRoleTests
                 await AssertRefusedAsync(asApp, statement, cancellationToken);
             }
 
+            // The registry (audit DB-01): what the background work records, never what decides where a database is, how it
+            // is opened, what its files are encrypted with or that it is deleted; no row is removed.
+            await ExecuteAsync(asApp, "UPDATE organizations SET state = state, name = name, schema_version = schema_version, deletion_error = NULL WHERE false", cancellationToken);
+            foreach (var column in (string[])["id", "database_name", "owner_password", "app_password", "pending_owner_password", "pending_app_password", "file_key"])
+            {
+                await AssertRefusedAsync(asApp, $"UPDATE organizations SET {column} = {column}", cancellationToken);
+            }
+
+            await AssertRefusedAsync(asApp, "DELETE FROM organizations", cancellationToken);
+            await AssertRefusedAsync(asApp, "TRUNCATE organizations", cancellationToken);
+
+            // Audit DB-05: another role of the server (an organization's) does not even connect to the master.
+            await ExecuteAsync(asAdministrator, $"CREATE ROLE \"{stranger}\" LOGIN PASSWORD '{AdministratorPassword}'", cancellationToken);
+            var asStranger = new NpgsqlConnectionStringBuilder(rotated.OwnerConnectionString) { Username = stranger, Password = AdministratorPassword, Pooling = false }.ConnectionString;
+            Assert.True(await CanConnectAsync(asStranger, cancellationToken));
+            await rotatedAdmin.AdmitToMasterAsync(rotated, asStranger.Replace(stranger, administrator, StringComparison.Ordinal), cancellationToken);
+            Assert.Null(await rotatedAdmin.CloseMasterAsync(rotated, null, cancellationToken));
+            Assert.Null(await rotatedAdmin.CloseMasterAsync(rotated, null, cancellationToken));
+            Assert.False(await CanConnectAsync(asStranger, cancellationToken));
+            Assert.False(await ScalarAsync<bool>(setup, $"SELECT has_database_privilege(@a::name, '{database}', 'CONNECT, TEMPORARY')", cancellationToken, stranger));
+            Assert.True(await CanConnectAsync(rotated.OwnerConnectionString, cancellationToken));
+            Assert.True(await CanConnectAsync(rotated.ApplicationConnectionString, cancellationToken));
+            Assert.True(await CanConnectAsync(new NpgsqlConnectionStringBuilder(administration) { Database = database }.ConnectionString, cancellationToken));
+
+            // The log's own account is let in by the next start.
+            await rotatedAdmin.AdmitToMasterAsync(rotated, asStranger, cancellationToken);
+            Assert.True(await CanConnectAsync(asStranger, cancellationToken));
+
             // What the cabinet does there works: rows added (an approval beside an existing one: ON CONFLICT) and read.
             await ExecuteAsync(asApp, "INSERT INTO tax_number_confirmations SELECT * FROM tax_number_confirmations", cancellationToken);
             await ExecuteAsync(asApp, "INSERT INTO trust_list_approvals SELECT * FROM trust_list_approvals ON CONFLICT DO NOTHING", cancellationToken);
@@ -194,6 +229,15 @@ public sealed class MasterRoleTests
                 kept = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
                 Assert.Contains("the table platform_secrets", kept.Message, StringComparison.Ordinal);
                 await ExecuteAsync(asOwner, "REVOKE UPDATE ON platform_secrets FROM PUBLIC", cancellationToken);
+            }
+
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(rotated.OwnerConnectionString) { Pooling = false }.ConnectionString))
+            {
+                await asOwner.OpenAsync(cancellationToken);
+                await ExecuteAsync(asOwner, "GRANT UPDATE (file_key) ON organizations TO PUBLIC", cancellationToken);
+                var kept = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
+                Assert.Contains("the columns file_key of the table organizations", kept.Message, StringComparison.Ordinal);
+                await ExecuteAsync(asOwner, "REVOKE UPDATE (file_key) ON organizations FROM PUBLIC", cancellationToken);
             }
 
             await rotatedAdmin.GrantMasterAsync(rotated, cancellationToken);
@@ -227,6 +271,7 @@ public sealed class MasterRoleTests
 
             await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
             await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{group}\"", CancellationToken.None);
+            await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{stranger}\"", CancellationToken.None);
             await asAdministrator.CloseAsync();
             await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{administrator}\"", CancellationToken.None);
             await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);

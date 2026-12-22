@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -37,17 +38,100 @@ public sealed class OrganizationDatabaseTests
     public void Only_a_suspended_organization_is_deleted()
     {
         var active = New();
-        Assert.Throws<DomainException>(active.BeginDeletion);
+        var due = DateTimeOffset.UnixEpoch.AddDays(7);
+        Assert.Throws<DomainException>(() => active.BeginDeletion("ticket", due));
+        Assert.Throws<DomainException>(active.CancelDeletion);
 
         active.Suspend();
-        active.BeginDeletion();
-        Assert.Equal(OrganizationState.Deleting, active.State);
-        Assert.Throws<DomainException>(active.BeginDeletion);
+        active.BeginDeletion("ticket", due);
+        Assert.Equal((OrganizationState.Deleting, "ticket", (DateTimeOffset?)due), (active.State, active.DeletionTicket, active.DeleteAfter));
+        Assert.Throws<DomainException>(() => active.BeginDeletion("ticket", due));
+
+        // Taken back: suspended as before, nothing of the decision left.
+        active.CancelDeletion();
+        Assert.Equal((OrganizationState.Suspended, (string?)null, (DateTimeOffset?)null), (active.State, active.DeletionTicket, active.DeleteAfter));
+        Assert.Throws<InvalidOperationException>(() => active.DecideDeletion("ticket", due));
 
         var creating = New();
         creating.BeginCreation("owner", "app", "key");
-        Assert.Throws<DomainException>(creating.BeginDeletion);
+        Assert.Throws<DomainException>(() => creating.BeginDeletion("ticket", due));
         Assert.Equal(OrganizationState.Creating, creating.State);
+    }
+
+    [Fact]
+    public void Missing_passwords_are_an_error_and_never_make_requests_connect_as_the_masters_owner()
+    {
+        // Audit DB-01: UPDATE organizations SET owner_password = NULL, app_password = NULL turned an organization's
+        // requests into requests of the master's owner.
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        OrganizationDatabases Databases(OrganizationOptions options) => new("Host=db.invalid;Database=odc;Username=odc;Password=master-secret", secrets, Options.Create(options));
+        var emptied = New();
+        var databases = Databases(new OrganizationOptions());
+
+        var refused = Assert.Throws<OrganizationUnavailableException>(() => databases.ConnectionStringOf(emptied));
+        Assert.Contains("Organizations:DatabasesWithoutRoles", refused.Message, StringComparison.Ordinal);
+        Assert.Throws<OrganizationUnavailableException>(() => databases.OwnerConnectionStringOf(emptied));
+
+        // Only a database the operator's settings name, or a server without separate roles, works as the owner.
+        var named = new OrganizationOptions();
+        named.DatabasesWithoutRoles.Add(emptied.DatabaseName);
+        Assert.False(Databases(named).HasRoles(emptied));
+        Assert.Equal("odc", new NpgsqlConnectionStringBuilder(Databases(named).ConnectionStringOf(emptied)).Username);
+        Assert.False(Databases(new OrganizationOptions { SeparateRoles = false }).HasRoles(emptied));
+
+        // One password of two is nobody's setting.
+        var half = New();
+        half.BeginCreation("owner", null, "key");
+        Assert.Throws<OrganizationUnavailableException>(() => Databases(named).HasRoles(half));
+        Assert.Throws<OrganizationUnavailableException>(() => Databases(new OrganizationOptions { SeparateRoles = false }).HasRoles(half));
+    }
+
+    [Fact]
+    public void Only_a_database_named_as_an_organizations_of_this_cabinet_is_dropped()
+    {
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var databases = new OrganizationDatabases("Host=db.invalid;Database=odc;Username=odc;Password=x", secrets, Options.Create(new OrganizationOptions()));
+
+        Assert.True(databases.IsOrganizationDatabase(databases.NameFor("FUND")));
+        Assert.True(databases.IsOrganizationDatabase("odc_org_fund_rst"));
+        foreach (var other in (string[])["odc", "postgres", "odc_org_", "odc_app", "other_org_fund", "ODC_org_fund"])
+        {
+            Assert.False(databases.IsOrganizationDatabase(other));
+        }
+    }
+
+    [Fact]
+    public void A_decision_to_delete_is_read_only_for_its_organization_and_database()
+    {
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var (decidedAt, due) = (DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(7));
+        var organization = New();
+        organization.Suspend();
+        Assert.Null(secrets.ReadDeletion(organization));
+        organization.BeginDeletion(secrets.SealDeletion(organization, decidedAt, due), due);
+
+        var decision = secrets.ReadDeletion(organization);
+        Assert.Equal(new DeletionDecision(organization.Id, organization.DatabaseName, decidedAt, due), decision);
+        Assert.False(decision!.AtOnce());
+        Assert.True((decision with { Due = decidedAt }).AtOnce());
+
+        // Another cabinet's keys, another organization, a changed text.
+        Assert.Null(new OrganizationSecrets(new EphemeralDataProtectionProvider()).ReadDeletion(organization));
+        organization.DecideDeletion(secrets.SealDeletion(new Organization(Guid.NewGuid(), "Y", "Y", organization.DatabaseName), decidedAt, due), due);
+        Assert.Null(secrets.ReadDeletion(organization));
+        organization.DecideDeletion("changed", due);
+        Assert.Null(secrets.ReadDeletion(organization));
+    }
+
+    [Fact]
+    public void A_missing_key_of_the_files_is_refused_and_none_is_made()
+    {
+        // Audit DB-01: a start gave an organization whose key was emptied a new one, and its files and backups were lost.
+        var organization = New();
+        var refused = Assert.Throws<OrganizationKeyMissingException>(() => new FileKeys(new OrganizationSecrets(new EphemeralDataProtectionProvider())).Of(organization));
+
+        Assert.Contains("manifest.json", refused.Message, StringComparison.Ordinal);
+        Assert.Null(organization.FileKey);
     }
 
     [Fact]

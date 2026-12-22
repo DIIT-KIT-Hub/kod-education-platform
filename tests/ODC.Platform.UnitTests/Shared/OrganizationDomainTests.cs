@@ -42,18 +42,18 @@ public sealed class OrganizationDomainTests
         Assert.False(organization.IsActive);
 
         organization.Activate();
-        Assert.Equal("Спершу призупиніть організацію.", Assert.Throws<DomainException>(organization.BeginDeletion).Message);
+        Assert.Equal("Спершу призупиніть організацію.", Assert.Throws<DomainException>(() => organization.BeginDeletion("ticket", DateTimeOffset.UnixEpoch)).Message);
         Assert.Throws<DomainException>(organization.EnsureRestorable);
         organization.Suspend();
         Assert.Equal("Призупинити можна лише активну організацію.", Assert.Throws<DomainException>(organization.Suspend).Message);
         organization.EnsureRestorable();
         organization.Activate();
         organization.Suspend();
-        organization.BeginDeletion();
+        organization.BeginDeletion("ticket", DateTimeOffset.UnixEpoch);
 
         Assert.Equal(OrganizationState.Deleting, organization.State);
         Assert.Equal("Організацію вже видаляють.", Assert.Throws<DomainException>(organization.Activate).Message);
-        Assert.Throws<DomainException>(organization.BeginDeletion);
+        Assert.Throws<DomainException>(() => organization.BeginDeletion("ticket", DateTimeOffset.UnixEpoch));
     }
 
     [Fact]
@@ -94,22 +94,10 @@ public sealed class OrganizationDomainTests
         var organization = new Organization(Guid.CreateVersion7(), "ORG", "Організація", "odc_org_org");
         organization.BeginCreation(null, null, "files");
 
-        Assert.Throws<DomainException>(organization.BeginDeletion);
+        Assert.Throws<DomainException>(() => organization.BeginDeletion("ticket", DateTimeOffset.UnixEpoch));
 
         Assert.Equal(OrganizationState.Creating, organization.State);
         Assert.Throws<ArgumentException>(() => organization.BeginCreation(null, null, string.Empty));
-    }
-
-    [Fact]
-    public void The_key_of_the_files_is_kept_once()
-    {
-        var organization = new Organization(Guid.CreateVersion7(), "ORG", "Організація", "odc_org_org");
-
-        organization.KeepFilesWith("first");
-        organization.KeepFilesWith("second");
-
-        Assert.Equal("first", organization.FileKey);
-        Assert.Throws<ArgumentException>(() => organization.KeepFilesWith(string.Empty));
     }
 
     [Fact]

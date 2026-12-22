@@ -24,6 +24,13 @@ public enum MasterTableAccess
     ReadAndAdd,
 
     /// <summary>
+    /// Reads and adds rows and changes only the columns that decide nothing irreversible: the registry of organizations
+    /// (audit DB-01). The names of the databases, the passwords of their roles, the keys of the files and the decision to
+    /// delete one are written, and a row removed, only by the master's owner (<see cref="MasterDatabase.SaveAsOwnerAsync"/>).
+    /// </summary>
+    Registry,
+
+    /// <summary>
     /// Reads and writes the rows (the data of the requests).
     /// </summary>
     ReadAndWrite,

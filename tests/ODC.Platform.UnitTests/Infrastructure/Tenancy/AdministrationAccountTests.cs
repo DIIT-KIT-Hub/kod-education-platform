@@ -249,6 +249,19 @@ public sealed class AdministrationAccountTests
             // (review R5-07), so the history and the trail are never writable in between.
             await admin.RepairAsync(organization, cancellationToken);
 
+            // Audit DB-11: whoever got a role's password could leave settings behind for its every later session; a start
+            // forgets them, for one database too, and sets the cabinet's own again.
+            await setup.ExecuteAsync($"ALTER ROLE \"{role}\" SET search_path = pg_temp, public", cancellationToken);
+            await setup.ExecuteAsync($"ALTER ROLE \"{role}\" SET statement_timeout = 0", cancellationToken);
+            await setup.ExecuteAsync($"ALTER ROLE \"{role}\" IN DATABASE \"{organization.DatabaseName}\" SET idle_in_transaction_session_timeout = 0", cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.Equal(
+                "idle_in_transaction_session_timeout=1min,statement_timeout=2min",
+                await setup.ScalarAsync<string>(
+                    "SELECT string_agg(c, ',' ORDER BY c) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole CROSS JOIN LATERAL unnest(s.setconfig) c WHERE r.rolname = @name",
+                    cancellationToken,
+                    ("name", role)));
+
             var app = databases.ConnectionStringOf(organization);
             int before;
             await using (var connection = new NpgsqlConnection(app))
@@ -411,7 +424,7 @@ public sealed class AdministrationAccountTests
         public (Organization Organization, OrganizationDatabaseAdmin Admin, OrganizationDatabases Databases) Organization(string? account, Organization? like = null)
         {
             var id = like?.Id ?? Guid.NewGuid();
-            var database = like?.DatabaseName ?? $"odc_t_{_suffix}";
+            var database = like?.DatabaseName ?? $"odc_t_master_org_{_suffix}";
             var organization = like ?? new Organization(id, "T" + _suffix, "Test " + _suffix, database);
             if (like is null)
             {

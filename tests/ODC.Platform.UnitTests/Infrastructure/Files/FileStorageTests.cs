@@ -348,14 +348,14 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task A_file_of_the_first_version_still_opens()
+    public async Task A_file_of_the_first_version_does_not_open()
     {
+        // Audit finding DB-14: its key is not bound to its place, so it would open in the place of any other.
         var key = EncryptedFile.NewKey();
-        byte[] content = [.. "written before the binding"u8];
-        var file = FirstVersion(key, content);
+        var file = FirstVersion(key, [.. "written before the binding"u8]);
 
-        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), key, "documents/2026/03/a")));
-        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new OnceStream(file), key, "documents/2026/03/b")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), key, "documents/2026/03/a")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new OnceStream(file), key, "documents/2026/03/a")));
     }
 
     [Fact]

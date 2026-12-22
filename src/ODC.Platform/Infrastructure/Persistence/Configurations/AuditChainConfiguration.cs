@@ -7,12 +7,18 @@ namespace ODC.Platform.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Maps the chain of the audit trail (the same tables in the master and in every organization's database).
 /// </summary>
-internal sealed class AuditChainConfiguration : IEntityTypeConfiguration<AuditLink>, IEntityTypeConfiguration<AuditCheckpoint>
+internal sealed class AuditChainConfiguration : IEntityTypeConfiguration<AuditLink>, IEntityTypeConfiguration<AuditCheckpoint>, IEntityTypeConfiguration<QuarantinedAuditLink>
 {
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AuditLink> builder)
     {
-        builder.ToTable("audit_links", static t => t.HasCheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32"));
+        builder.ToTable("audit_links", static t =>
+        {
+            t.HasCheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32");
+
+            // Half of what bigint holds: a number that leaves the chain nowhere to go is refused (audit finding DB-08).
+            t.HasCheckConstraint("ck_audit_links_sequence", "sequence > 0 AND sequence < 4611686018427387904");
+        });
         builder.HasKey(static l => l.Sequence);
         builder.Property(static l => l.Sequence).ValueGeneratedNever();
         builder.Property(static l => l.EntryId).HasComment("The entry (audit_entries.id); no foreign key: a link outlives an entry removed past the trigger, and the verification names the removal.");
@@ -26,9 +32,18 @@ internal sealed class AuditChainConfiguration : IEntityTypeConfiguration<AuditLi
         {
             t.HasCheckConstraint("ck_audit_checkpoints_hash", "octet_length(hash) = 32");
             t.HasCheckConstraint("ck_audit_checkpoints_seal", "octet_length(seal) = 32");
+            t.HasCheckConstraint("ck_audit_checkpoints_sequence", "sequence >= 0 AND sequence < 4611686018427387904");
         });
         builder.Property(static c => c.Id).ValueGeneratedNever();
         builder.Property(static c => c.KeyId).HasMaxLength(AuditCheckpoint.KeyIdLength).UseCollation("C");
         builder.HasIndex(static c => c.Sequence);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<QuarantinedAuditLink> builder)
+    {
+        builder.ToTable("audit_links_quarantine");
+        builder.Property(static l => l.Id).ValueGeneratedNever();
+        builder.HasIndex(static l => l.Sequence);
     }
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -236,6 +237,110 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_link_takes_only_the_number_after_the_last_one()
+    {
+        // Audit finding DB-08: a link of the largest number left the chain no number to go on with, and nothing audited
+        // could be saved any more.
+        await PrepareAsync(triggers: true);
+        await WriteAsync(2);
+
+        foreach (var number in (long[])[long.MaxValue, (1L << 62) - 1, 5, 4, 2, 1, 0, -1])
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(ForgedLink(number)));
+            Assert.Contains(refused.SqlState, (string[])[PostgresErrorCodes.CheckViolation, PostgresErrorCodes.UniqueViolation]);
+        }
+
+        await WriteAsync(3);
+        var report = await VerifyAsync();
+        Assert.True(report.IsWhole, report.Describe());
+        Assert.Equal(5, report.HeadSequence);
+    }
+
+    [Fact]
+    public async Task An_archive_checkpoint_is_written_by_the_owner_alone_and_a_forged_one_moves_no_head()
+    {
+        await PrepareAsync(triggers: true);
+        var writer = $"odc_t_chain_{Guid.NewGuid():N}"[..30];
+        await using (var connection = Connection())
+        {
+            await connection.OpenAsync(Token);
+            await RunAsync(connection, $"CREATE ROLE {writer} NOLOGIN; GRANT {writer} TO current_user WITH SET TRUE, INHERIT TRUE; GRANT SELECT, INSERT ON audit_checkpoints, audit_links TO {writer}");
+            try
+            {
+                await RunAsync(connection, $"SET ROLE {writer}");
+                foreach (var kind in (string[])["Archive", "Accepted"])
+                {
+                    var refused = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(connection, ForgedCheckpoint(kind, 1L << 61)));
+                    Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+                }
+
+                await RunAsync(connection, ForgedCheckpoint("Periodic", 0));
+            }
+            finally
+            {
+                await RunAsync(connection, $"RESET ROLE; DROP OWNED BY {writer}; DROP ROLE {writer}");
+            }
+        }
+
+        // The owner itself may write one: without the key's seal it moves no head, with or without links.
+        await ExecuteAsync(ForgedCheckpoint("Archive", 1L << 61));
+        await WriteAsync(1);
+        await ExecuteAsync(ForgedCheckpoint("Accepted", 1L << 61));
+        await WriteAsync(1);
+
+        var report = await VerifyAsync();
+        Assert.Equal(2, report.HeadSequence);
+        Assert.Equal(3, report.Breaks.Count(static b => b.Contains("does not carry the seal", StringComparison.Ordinal)));
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(ForgedCheckpoint("Archive", 1L << 62)));
+    }
+
+    [Fact]
+    public async Task The_operators_acceptance_sets_links_of_impossible_numbers_aside()
+    {
+        // A link written past the triggers (by a superuser) that leaves one number: the trail takes one more entry, then
+        // none, until the operator accepts it.
+        await PrepareAsync();
+        var first = await WriteAsync(2);
+        await ExecuteAsync(ForgedLink((1L << 62) - 2));
+        await ExecuteAsync(AuditArchives.AppendOnlySql);
+        var stuck = await WriteAsync(1);
+        await Assert.ThrowsAnyAsync<Exception>(() => WriteAsync(1));
+
+        await using var services = Services();
+        var (before, adopted, quarantined) = await Trails(services).AcceptAsync(null, Token);
+
+        Assert.False(before.IsWhole);
+        Assert.Equal((1L, 2L), (adopted, quarantined));
+        var after = await WriteAsync(1);
+        var linked = await LinkedEntriesAsync();
+        Assert.Equal([.. first, .. stuck], linked[..3]);
+        Assert.Equal(after[0], linked[^1]);
+        var report = await VerifyAsync();
+        Assert.True(report.IsWhole, report.Describe());
+        await using (var context = new MasterDbContext(database.MasterOptions))
+        {
+            Assert.Equal([(1L << 62) - 2, (1L << 62) - 1], await context.Set<QuarantinedAuditLink>().OrderBy(static l => l.Sequence).Select(static l => l.Sequence).ToListAsync(Token));
+        }
+
+        // What was set aside stays, and nothing else of the chain may be deleted that way.
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("DELETE FROM audit_links_quarantine"));
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("DELETE FROM audit_links WHERE sequence = 1"));
+    }
+
+    [Fact]
+    public async Task Entries_cut_off_before_the_checkpoint_the_verification_starts_at_are_found()
+    {
+        await PrepareAsync();
+        await WriteAsync(4);
+        await SealAsync();
+        await ExecuteAsync("DELETE FROM audit_links WHERE sequence > 2");
+
+        var report = await VerifyAsync(full: false);
+
+        Assert.Contains("entries were removed from its end", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_archive_keeps_its_boundary_and_the_verification_starts_there()
     {
         var connectionString = await PrepareAsync(triggers: true);
@@ -314,21 +419,63 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     public async Task The_readiness_counts_the_trails_whose_newest_outcome_is_a_break()
     {
         await PrepareAsync();
-        await using (var master = new MasterDbContext(database.MasterOptions))
+        await WriteOutcomesAsync(
+            Outcome(AuditActions.AuditChainBroken, "platform", Now.AddHours(-2)),
+            Outcome(AuditActions.AuditChainVerified, "platform", Now.AddHours(-1)),
+            Outcome(AuditActions.AuditChainVerified, "a", Now.AddHours(-2)),
+            Outcome(AuditActions.AuditChainBroken, "a", Now.AddHours(-1)),
+            Outcome(AuditActions.AuditChainBroken, "b", Now.AddHours(-2)),
+            Outcome(AuditActions.AuditChainAccepted, "b", Now.AddHours(-1)),
+            Outcome(AuditActions.AuditChainKeyCreated, "c", Now));
+
+        Assert.Equal(1, await CountBrokenAsync(Trails()));
+    }
+
+    [Fact]
+    public async Task A_row_somebody_inserted_does_not_make_a_broken_trail_look_whole()
+    {
+        // Audit finding DB-09: the newest outcome was the one with the latest date, and the application role may insert
+        // any row with any date.
+        await PrepareAsync();
+        await WriteOutcomesAsync(Outcome(AuditActions.AuditChainBroken, "a", Now));
+        var forged = Outcome(AuditActions.AuditChainVerified, "a", new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        await using (var plain = new MasterDbContext(database.MasterOptions))
         {
-            master.AuditEntries.AddRange(
-                Outcome(AuditActions.AuditChainBroken, "platform", Now.AddHours(-2)),
-                Outcome(AuditActions.AuditChainVerified, "platform", Now.AddHours(-1)),
-                Outcome(AuditActions.AuditChainVerified, "a", Now.AddHours(-2)),
-                Outcome(AuditActions.AuditChainBroken, "a", Now.AddHours(-1)),
-                Outcome(AuditActions.AuditChainBroken, "b", Now.AddHours(-2)),
-                Outcome(AuditActions.AuditChainAccepted, "b", Now.AddHours(-1)),
-                Outcome(AuditActions.AuditChainKeyCreated, "c", Now));
-            await master.SaveChangesAsync(Token);
+            plain.AuditEntries.Add(forged);
+            await plain.SaveChangesAsync(Token);
         }
 
-        await using var context = new MasterDbContext(database.MasterOptions);
-        Assert.Equal(1, await AuditTrails.CountBrokenAsync(context, Token));
+        Assert.Equal(1, await CountBrokenAsync(Trails()));
+
+        // Nor with a link of its own: it does not carry the chain's key.
+        await ExecuteAsync(ForgedLink(2, forged.Id));
+        Assert.Equal(1, await CountBrokenAsync(Trails()));
+
+        // A real outcome written later does, whatever its date.
+        await WriteOutcomesAsync(Outcome(AuditActions.AuditChainVerified, "a", Now.AddDays(-1)));
+        Assert.Equal(0, await CountBrokenAsync(Trails()));
+    }
+
+    [Fact]
+    public async Task A_server_remembers_the_break_it_found_until_a_later_outcome()
+    {
+        await PrepareAsync();
+        var ids = await WriteAsync(2);
+        await ExecuteAsync($"UPDATE audit_entries SET details = 'Підмінено' WHERE id = '{ids[1]}'");
+        await using var services = Services();
+        var trails = Trails(services);
+
+        Assert.False((await trails.VerifyAsync(null, full: true, byOperator: false, Token)).IsWhole);
+        Assert.Equal(1, await CountBrokenAsync(trails));
+
+        // The entry about the break is gone from the trail: this server still knows.
+        await ExecuteAsync($"DELETE FROM audit_links WHERE sequence > 2; DELETE FROM audit_entries WHERE action = '{AuditActions.AuditChainBroken}'");
+        Assert.Equal(1, await CountBrokenAsync(trails));
+        Assert.Equal(0, await CountBrokenAsync(Trails()));
+
+        // The operator's acceptance, by another process, ends it here too.
+        await Trails(services).AcceptAsync(null, Token);
+        Assert.Equal(0, await CountBrokenAsync(trails));
     }
 
     /// <summary>
@@ -359,6 +506,27 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
         var started = Stopwatch.GetTimestamp();
         await work();
         return Stopwatch.GetElapsedTime(started);
+    }
+
+    /// <summary>
+    /// The statement that inserts a link without the chain's key.
+    /// </summary>
+    /// <param name="sequence">Its number.</param>
+    /// <param name="entry">Its entry (else none that exists).</param>
+    /// <returns>The statement.</returns>
+    private static string ForgedLink(long sequence, Guid? entry = null)
+        => string.Create(CultureInfo.InvariantCulture, $"INSERT INTO audit_links (sequence, entry_id, hash) VALUES ({sequence}, '{entry ?? Guid.NewGuid()}', '\\x{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))}')");
+
+    /// <summary>
+    /// Runs statements on an open connection.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The statements.</param>
+    /// <returns>A task.</returns>
+    private static async Task RunAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(Token);
     }
 
     /// <summary>
@@ -415,6 +583,65 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     private AuditTrails Trails() => new(null!, null!, null!, null!, null!, Keys(), Anchors, _time, NullLogger<AuditTrails>.Instance);
 
     /// <summary>
+    /// The trails, as far as a verification and an acceptance of the platform's trail need them.
+    /// </summary>
+    /// <param name="services">The services (<see cref="Services"/>).</param>
+    /// <returns>The trails.</returns>
+    private AuditTrails Trails(ServiceProvider services)
+    {
+        using var context = new MasterDbContext(database.MasterOptions);
+        var master = new MasterDatabase(context.Database.GetConnectionString()!, new DatabaseOptions { SeparateRole = false });
+        return new AuditTrails(services.GetRequiredService<IServiceScopeFactory>(), master, null!, null!, null!, Keys(), Anchors, _time, NullLogger<AuditTrails>.Instance);
+    }
+
+    /// <summary>
+    /// The services of a master context that chains the entries it saves.
+    /// </summary>
+    /// <returns>The services.</returns>
+    private ServiceProvider Services() => new ServiceCollection()
+        .AddScoped(_ => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
+            .AddInterceptors(new AuditChainInterceptor(Keys(), new OrganizationContext()))
+            .Options))
+        .BuildServiceProvider();
+
+    /// <summary>
+    /// Counts the broken trails as the readiness check does.
+    /// </summary>
+    /// <param name="trails">The trails.</param>
+    /// <returns>The number.</returns>
+    private async Task<int> CountBrokenAsync(AuditTrails trails)
+    {
+        await using var context = new MasterDbContext(database.MasterOptions);
+        return await trails.CountBrokenAsync(context, Token);
+    }
+
+    /// <summary>
+    /// Writes outcomes one after another, each chained by its save.
+    /// </summary>
+    /// <param name="outcomes">The outcomes.</param>
+    /// <returns>A task.</returns>
+    private async Task WriteOutcomesAsync(params AuditEntry[] outcomes)
+    {
+        await using var services = Services();
+        foreach (var outcome in outcomes)
+        {
+            await using var scope = services.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            context.AuditEntries.Add(outcome);
+            await context.SaveChangesAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// The statement that inserts a checkpoint without the chain's seal.
+    /// </summary>
+    /// <param name="kind">Its kind.</param>
+    /// <param name="sequence">The link it claims to seal.</param>
+    /// <returns>The statement.</returns>
+    private string ForgedCheckpoint(string kind, long sequence)
+        => string.Create(CultureInfo.InvariantCulture, $"INSERT INTO audit_checkpoints (id, kind, sequence, hash, created_at, key_id, seal) VALUES (gen_random_uuid(), '{kind}', {sequence}, '\\x{Convert.ToHexStringLower(new byte[32])}', now(), '{_key.Id}', '\\x{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))}')");
+
+    /// <summary>
     /// Writes entries in one save of a context that chains them.
     /// </summary>
     /// <param name="count">How many.</param>
@@ -453,7 +680,7 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     {
         await using var connection = Connection();
         await connection.OpenAsync(Token);
-        var (sequence, hash) = await AuditChain.HeadAsync(connection, null, Token);
+        var (sequence, hash) = await AuditChain.HeadAsync(connection, null, _key, Trail, Token);
         var checkpoint = await AuditChain.WriteCheckpointAsync(connection, null, _key, Trail, AuditCheckpointKind.Periodic, sequence, hash, Now, Token);
         Anchors.Append(Trail, [checkpoint]);
     }

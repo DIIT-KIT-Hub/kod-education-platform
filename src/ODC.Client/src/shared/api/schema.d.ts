@@ -181,6 +181,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{id}/cancel-deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{id}": {
         parameters: {
             query?: never;
@@ -195,6 +230,7 @@ export interface paths {
             parameters: {
                 query?: {
                     confirmation?: string;
+                    atOnce?: boolean;
                 };
                 header?: never;
                 path: {
@@ -7143,6 +7179,17 @@ export interface components {
             state: components["schemas"]["OrganizationState"];
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /**
+             * Format: date-time
+             * @description When its decided deletion is carried out (until then it can be cancelled); nothing while it
+             *                 is not being deleted.
+             */
+            deleteAfter: null | string;
+            /**
+             * Format: int32
+             * @description How many days pass between the decision to delete it and the deletion (0: at once).
+             */
+            deletionGraceDays: number;
+            /**
              * @description Why the last attempt to finish its deletion failed, without secrets; nothing while none
              *                 failed.
              */
@@ -7222,6 +7269,11 @@ export interface components {
             /** @description The state. */
             state: components["schemas"]["OrganizationState"];
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
+            /**
+             * Format: date-time
+             * @description When its decided deletion is carried out; nothing while it is not being deleted.
+             */
+            deleteAfter: null | string;
             /** @description The name of its database. */
             databaseName: string;
             /** @description The last migration of its database. */

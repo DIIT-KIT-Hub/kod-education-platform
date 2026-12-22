@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
@@ -31,7 +32,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// </remarks>
 /// <param name="databases">Where the databases are.</param>
 /// <param name="secrets">Decrypts the passwords.</param>
-public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, OrganizationSecrets secrets)
+/// <param name="logger">The logger (null: nothing is logged).</param>
+public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases databases, OrganizationSecrets secrets, ILogger<OrganizationDatabaseAdmin>? logger = null)
 {
     /// <summary>
     /// The suffix of the database a backup is restored into before it replaces the organization's one (the names stay
@@ -45,6 +47,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public const string PreviousSuffix = "_old";
 
     /// <summary>
+    /// The registry of organizations in the master (<see cref="MasterTableAccess.Registry"/>).
+    /// </summary>
+    public const string RegistryTable = "organizations";
+
+    /// <summary>
     /// The backstops of a role that serves the requests (the master's application role and every organization's), set on
     /// the role so every session of it starts with them (review of the database design): a statement runs at most two
     /// minutes, and a transaction left open between two statements — a process that froze, an await that never ended —
@@ -56,6 +63,15 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         ("statement_timeout", "2min"),
         ("idle_in_transaction_session_timeout", "1min"),
     ];
+
+    /// <summary>
+    /// The columns of the registry the master's application role may change (audit DB-01): the names, the state and what the
+    /// background work records of a creation, a migration or a failed deletion. Every other one — the database's name, the
+    /// passwords of its roles, the key of its files, the sealed decision to delete it and its moment — is written by the
+    /// master's owner (<see cref="MasterDatabase.SaveAsOwnerAsync"/>), a new column too until it is named here.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RegistryWritableColumns =
+        ["code", "name", "short_name", "state", "schema_version", "migrated_at", "creation_step", "deletion_error", "deletion_failed_at", "updated_at"];
 
     /// <summary>
     /// The most connections of the owner role (migrations and backups).
@@ -86,10 +102,16 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private const string MigrationsHistory = "__EFMigrationsHistory";
 
     /// <summary>
-    /// The tables of an organization's database its application role only reads and adds: the audit trail and its chain
-    /// (the links and the sealed checkpoints, <c>AuditChain</c>).
+    /// The tables of an organization's database that hold somebody's work: a creation that failed removes a database only
+    /// while they are empty (<see cref="HoldsWorkAsync"/>).
     /// </summary>
-    private static readonly string[] AppendOnlyTables = ["audit_entries", "audit_links", "audit_checkpoints"];
+    private static readonly string[] WorkTables = ["members", "audit_entries", "documents"];
+
+    /// <summary>
+    /// The tables of an organization's database its application role only reads and adds: the audit trail and its chain
+    /// (the links, those set aside and the sealed checkpoints, <c>AuditChain</c>).
+    /// </summary>
+    private static readonly string[] AppendOnlyTables = ["audit_entries", "audit_links", "audit_checkpoints", "audit_links_quarantine"];
 
     /// <summary>
     /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
@@ -98,7 +120,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// chain's key once), the signed statements that bound a taxpayer number to its account and the operator's approvals of trust
     /// lists (review R2-Y05: evidence and decisions are only ever added).
     /// </summary>
-    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "audit_checkpoints", "audit_links", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
+    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "audit_checkpoints", "audit_links", "audit_links_quarantine", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
 
     /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
@@ -156,7 +178,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// evidence of bound taxpayer numbers and the approvals of trust lists, which it only reads and adds to (reviews
     /// R2-X02, R2-Y05: a changed or removed key would forge a session key or destroy the key ring, changed evidence would
     /// bind a number to another account, a changed approval would trust another authority; nothing of the cabinet updates
-    /// or deletes any of them), and the migrations' history, which it only reads; any other table — the log (review
+    /// or deletes any of them), the registry of organizations, of which it changes only
+    /// <see cref="RegistryWritableColumns"/> and removes nothing (audit DB-01), and the migrations' history, which it only reads; any other table — the log (review
     /// R2-X01), whatever an operator created — is the owner's alone.
     /// </summary>
     /// <param name="table">The table's name (in the schema <c>public</c>).</param>
@@ -176,7 +199,23 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             return MasterTableAccess.None;
         }
 
+        if (table == RegistryTable)
+        {
+            return MasterTableAccess.Registry;
+        }
+
         return MasterReadAndAddTables.Contains(table, StringComparer.Ordinal) ? MasterTableAccess.ReadAndAdd : MasterTableAccess.ReadAndWrite;
+    }
+
+    /// <summary>
+    /// The version of the PostgreSQL server.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The version it tells as a session begins.</returns>
+    public async Task<Version> ReadServerVersionAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(null, cancellationToken);
+        return connection.PostgreSqlVersion;
     }
 
     /// <summary>
@@ -258,7 +297,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         await using var db = OwnerContext(organization, database);
         await KnownMigrations.EnsureAsync(db.Database, database ?? organization.DatabaseName, cancellationToken);
         await db.Database.MigrateAsync(cancellationToken);
-        if (organization.AppPassword is not null)
+        if (databases.HasRoles(organization))
         {
             // Again after the migration: a table it created (the history of a new database, a trail a migration rebuilt)
             // got the default privileges. The application role reads and adds audit entries and reads the history.
@@ -288,7 +327,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public async Task UnlockAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        if (organization.AppPassword is null)
+        if (!databases.HasRoles(organization))
         {
             return;
         }
@@ -309,7 +348,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public async Task LockAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        if (organization.AppPassword is null)
+        if (!databases.HasRoles(organization))
         {
             return;
         }
@@ -374,7 +413,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             await CreateDatabaseAsync(connection, organization, scratch, cancellationToken);
         }
 
-        if (Separate(organization))
+        if (databases.HasRoles(organization))
         {
             await GrantAsync(organization, scratch, cancellationToken);
         }
@@ -482,8 +521,48 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Whether anybody worked in the organization's database, or in one a restore left beside it (audit DB-01): it holds
+    /// people, documents or entries of the audit trail. A creation that failed left none; a registry row somebody set back
+    /// to <see cref="OrganizationState.Creating"/> names a database that does, and that one is never removed.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when one of its databases holds somebody's work.</returns>
+    public async Task<bool> HoldsWorkAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        List<string> existing = [];
+        await using (var connection = await OpenAsync(null, cancellationToken))
+        {
+            foreach (var database in DatabasesOf(organization))
+            {
+                if (await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
+                {
+                    existing.Add(database);
+                }
+            }
+        }
+
+        foreach (var database in existing)
+        {
+            await using var inside = await OpenAsync(database, cancellationToken);
+            foreach (var table in WorkTables)
+            {
+                if (await ExecuteScalarAsync<bool>(inside, "SELECT to_regclass(@name) IS NOT NULL", cancellationToken, ("name", "public." + table))
+                    && await ExecuteScalarAsync<bool>(inside, $"SELECT EXISTS (SELECT 1 FROM public.{Quote(table)})", cancellationToken))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Drops the organization's database (ending its connections), the ones a restore left and its roles, whatever of
-    /// them exists.
+    /// them exists. Whether it may be is the caller's decision (<c>OrganizationProvisioning.RemoveAsync</c>); only a
+    /// database of an organization of this cabinet by its name is dropped at all.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -491,18 +570,77 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public async Task DropAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        var separate = databases.HasRoles(organization);
         databases.ClearPoolsOf(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
-        foreach (var database in new[] { organization.DatabaseName, organization.DatabaseName + RestoreSuffix, organization.DatabaseName + PreviousSuffix })
+        foreach (var database in DatabasesOf(organization))
         {
             await DropDatabaseAsync(connection, database, cancellationToken);
         }
 
-        if (databases.SeparateRoles || organization.OwnerPassword is not null)
+        if (separate)
         {
             await ExecuteAsync(connection, $"DROP ROLE IF EXISTS {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}", cancellationToken);
             await ExecuteAsync(connection, $"DROP ROLE IF EXISTS {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))}", cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Lets the accounts of the cabinet connect to the master (audit DB-05), as its owner: before the administration
+    /// account or the log's opens anything there. Nobody but them needs it once
+    /// <see cref="CloseMasterAsync"/> took the right from <c>PUBLIC</c>, so an account the settings name anew must get it
+    /// first. An owner that does not own the database grants nothing (the right through <c>PUBLIC</c> stays then).
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="logs">The connection string of the log (<c>ConnectionStrings:Logs</c>), if the settings have one.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task AdmitToMasterAsync(MasterDatabase master, string? logs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        await using var connection = await OpenMasterAsync(master, cancellationToken);
+        foreach (var account in await ReadMasterAccountsAsync(connection, master, logs, cancellationToken))
+        {
+            await TryChangePrivilegesAsync(connection, $"GRANT CONNECT, TEMPORARY ON DATABASE {Quote(connection.Database)} TO {Quote(account)}", cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Closes the master to every account but the cabinet's (audit DB-05), as its owner: <c>CONNECT</c> and
+    /// <c>TEMPORARY</c> are taken from <c>PUBLIC</c>, which holds both in a new database, so an organization's roles — or
+    /// another application's on the same server — do not even open the database of the accounts and the keys. Read back
+    /// from the database's privileges, defaults included.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="logs">The connection string of the log, if the settings have one.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="null"/> when it is closed, else the statements the database's owner or a superuser runs
+    /// (the account of <c>ConnectionStrings:Database</c> does not own it).</returns>
+    public async Task<string?> CloseMasterAsync(MasterDatabase master, string? logs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        await using var connection = await OpenMasterAsync(master, cancellationToken);
+        var database = Quote(connection.Database);
+        const string Revoke = "REVOKE CONNECT, TEMPORARY ON DATABASE";
+        await TryChangePrivilegesAsync(connection, $"{Revoke} {database} FROM PUBLIC", cancellationToken);
+
+        const string Open = """
+            SELECT EXISTS (
+                SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+                WHERE d.datname = current_database() AND a.grantee = 0 AND a.privilege_type IN ('CONNECT', 'TEMPORARY'))
+            """;
+        if (!await ExecuteScalarAsync<bool>(connection, Open, cancellationToken))
+        {
+            return null;
+        }
+
+        var accounts = await ReadMasterAccountsAsync(connection, master, logs, cancellationToken);
+        if (master.SeparateRole)
+        {
+            accounts.Add(master.ApplicationRole);
+        }
+
+        return $"GRANT CONNECT, TEMPORARY ON DATABASE {database} TO {string.Join(", ", accounts.Select(Quote))}; {Revoke} {database} FROM PUBLIC;";
     }
 
     /// <summary>
@@ -712,13 +850,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                 .ToHashSet(StringComparer.Ordinal);
         }
 
-        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString)
-        {
-            Pooling = false,
-            CommandTimeout = (int)databases.MigrationTimeout.TotalSeconds,
-        }.ConnectionString);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await OpenMasterAsync(master, cancellationToken);
 
+        // The columns of the registry the role may change, and those it may although it must not (audit DB-01).
+        const string RegistryColumns = """
+            SELECT coalesce(array_agg(attname::text ORDER BY attnum), '{}') FROM pg_attribute
+            WHERE attrelid = format('public.%I', @table)::regclass AND attnum > 0 AND NOT attisdropped AND attname = ANY(@writable)
+            """;
+        const string RegistryExcess = """
+            SELECT coalesce(string_agg(attname::text, ', ' ORDER BY attnum), '') FROM pg_attribute
+            WHERE attrelid = format('public.%I', @table)::regclass AND attnum > 0 AND NOT attisdropped AND NOT attname = ANY(@writable)
+              AND has_column_privilege(@app::name, attrelid, attnum, 'UPDATE')
+            """;
         const string Owning = "SELECT current_user = @app::name OR pg_has_role(@app::name, current_user, 'MEMBER') OR coalesce((SELECT pg_has_role(@app::name, relowner, 'MEMBER') FROM pg_class WHERE oid = to_regclass('audit_entries')), false)";
         if (await ExecuteScalarAsync<bool>(connection, Owning, cancellationToken, appParameter))
         {
@@ -779,9 +922,17 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                 statements.Append(CultureInfo.InvariantCulture, $"REVOKE ALL ON TABLE {Quote(table.Name)} FROM {app};\n");
             }
 
-            if (PrivilegesOf(MasterAccessOf(table.Name, model)) is { } privileges)
+            var access = MasterAccessOf(table.Name, model);
+            if (PrivilegesOf(access) is { } privileges)
             {
                 statements.Append(CultureInfo.InvariantCulture, $"GRANT {privileges} ON TABLE {Quote(table.Name)} TO {app};\n");
+            }
+
+            if (access == MasterTableAccess.Registry)
+            {
+                // Only the columns there are: an operator's command may come before the migration that adds one.
+                var columns = await ExecuteScalarAsync<string[]>(connection, RegistryColumns, cancellationToken, ("table", table.Name), ("writable", RegistryWritableColumns.ToArray()));
+                statements.Append(CultureInfo.InvariantCulture, $"GRANT UPDATE ({string.Join(", ", columns.Select(Quote))}) ON TABLE {Quote(table.Name)} TO {app};\n");
             }
         }
 
@@ -795,6 +946,13 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             {
                 throw new InvalidOperationException(
                     $"The master database's application role {role} may still {excess} the table {table.Name} after the revocation (a grant to PUBLIC, or a grant of the table's owner when that is not the account of ConnectionStrings:Database): revoke it, then start again.");
+            }
+
+            if (MasterAccessOf(table.Name, model) == MasterTableAccess.Registry
+                && await ExecuteScalarAsync<string>(connection, RegistryExcess, cancellationToken, appParameter, ("table", table.Name), ("writable", RegistryWritableColumns.ToArray())) is { Length: > 0 } columns)
+            {
+                throw new InvalidOperationException(
+                    $"The master database's application role {role} may still change the columns {columns} of the table {table.Name} after the revocation (a grant to PUBLIC): whoever runs a statement as that role could have organizations' databases dropped or their keys lost. Revoke it (REVOKE UPDATE ON TABLE {Quote(table.Name)} FROM PUBLIC), then start again.");
             }
         }
 
@@ -839,32 +997,12 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private static string Literal(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>
-    /// Whether the organization's database has roles of its own.
+    /// The databases an organization may have on the server: its own, the one a restore fills and the one it replaces.
     /// </summary>
     /// <param name="organization">The organization.</param>
-    /// <returns>The result.</returns>
-    private static bool Separate(Organization organization) => organization.OwnerPassword is not null && organization.AppPassword is not null;
-
-    /// <summary>
-    /// Drops a database if it exists, after ending the sessions the administration account may end there (the
-    /// organization's roles, whose member it is, and its own).
-    /// </summary>
-    /// <remarks>
-    /// Not <c>WITH (FORCE)</c>: a non-superuser's forced drop must signal every backend of the database and fails
-    /// (42501 "permission denied to terminate process") on one it may not signal — an autovacuum worker, which the
-    /// server runs as no role a non-superuser holds, cleaning a database just migrated or restored. A plain drop has the
-    /// server stop its autovacuum workers itself and wait up to five seconds for the ended sessions to go; a session of
-    /// another role (an operator's psql) still makes it fail, as it should.
-    /// </remarks>
-    /// <param name="connection">The administration account's connection.</param>
-    /// <param name="database">The database.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private static async Task DropDatabaseAsync(NpgsqlConnection connection, string database, CancellationToken cancellationToken)
-    {
-        await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database }));
-        await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)}", cancellationToken);
-    }
+    /// <returns>Their names.</returns>
+    private static string[] DatabasesOf(Organization organization)
+        => [organization.DatabaseName, organization.DatabaseName + RestoreSuffix, organization.DatabaseName + PreviousSuffix];
 
     /// <summary>
     /// Runs a command.
@@ -1033,6 +1171,15 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Logs settings of a role that the cabinet did not make (audit DB-11).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="role">The role.</param>
+    /// <param name="settings">The names of the settings (no values: whoever left them chose the text).</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PostgreSQL role {Role} had settings the cabinet did not make: {Settings}. They are reset. Nobody but the role itself or an administrator of the server could set them: find out who did, and rotate the role's password if it was not you")]
+    private static partial void LogForeignSettings(ILogger logger, string role, string settings);
+
+    /// <summary>
     /// Whether the master database exists, asked by opening it as its owner (no other database is touched).
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
@@ -1092,7 +1239,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private static string? PrivilegesOf(MasterTableAccess access) => access switch
     {
         MasterTableAccess.ReadAndWrite => "SELECT, INSERT, UPDATE, DELETE",
-        MasterTableAccess.ReadAndAdd => "SELECT, INSERT",
+        MasterTableAccess.ReadAndAdd or MasterTableAccess.Registry => "SELECT, INSERT",
         MasterTableAccess.Read => "SELECT",
         _ => null,
     };
@@ -1167,7 +1314,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
         const string Held = """
             SELECT EXISTS (
-                    SELECT 1 FROM unnest(ARRAY['audit_entries', 'audit_links', 'audit_checkpoints']) AS t(name)
+                    SELECT 1 FROM unnest(ARRAY['audit_entries', 'audit_links', 'audit_checkpoints', 'audit_links_quarantine']) AS t(name)
                     WHERE coalesce(has_table_privilege(@app::name, to_regclass(t.name), 'UPDATE')
                                    OR has_table_privilege(@app::name, to_regclass(t.name), 'DELETE')
                                    OR has_table_privilege(@app::name, to_regclass(t.name), 'TRUNCATE'), false))
@@ -1179,7 +1326,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         if (await ExecuteScalarAsync<bool>(connection, Held, cancellationToken, ("app", role)))
         {
             throw new InvalidOperationException(
-                $"The application role {role} may still update, delete or truncate audit_entries, audit_links or audit_checkpoints or write the migrations' history of its database after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+                $"The application role {role} may still update, delete or truncate audit_entries, audit_links, audit_checkpoints or audit_links_quarantine or write the migrations' history of its database after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
         }
     }
 
@@ -1271,6 +1418,27 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         => $"REVOKE ALL ON DATABASE {Quote(database)} FROM PUBLIC; REVOKE CREATE, TEMPORARY ON DATABASE {Quote(database)} FROM {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}; GRANT CONNECT, TEMPORARY ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))}; GRANT CONNECT ON DATABASE {Quote(database)} TO {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}";
 
     /// <summary>
+    /// Reads the accounts of the settings that connect to the master beside its application role: the owner, the
+    /// administration account and the log's when the log is kept in the master; those the server knows.
+    /// </summary>
+    /// <param name="connection">The owner's connection to the master.</param>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="logs">The connection string of the log, if the settings have one.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The roles.</returns>
+    private async Task<List<string>> ReadMasterAccountsAsync(NpgsqlConnection connection, MasterDatabase master, string? logs, CancellationToken cancellationToken)
+    {
+        List<string?> named = [new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString()).Username];
+        if (DatabaseOptions.LogsInTheMaster(master.OwnerConnectionString, logs))
+        {
+            named.Add(new NpgsqlConnectionStringBuilder(logs).Username);
+        }
+
+        const string Known = "SELECT coalesce(array_agg(rolname::text ORDER BY rolname), '{}') FROM pg_roles WHERE rolname = current_user OR rolname = ANY(@named)";
+        return [.. await ExecuteScalarAsync<string[]>(connection, Known, cancellationToken, ("named", named.OfType<string>().ToArray()))];
+    }
+
+    /// <summary>
     /// Creates a database of the organization (owned by its owner role when it has one) with its connection privileges.
     /// </summary>
     /// <param name="connection">The administration connection.</param>
@@ -1278,9 +1446,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="database">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private static async Task CreateDatabaseAsync(NpgsqlConnection connection, Organization organization, string database, CancellationToken cancellationToken)
+    private async Task CreateDatabaseAsync(NpgsqlConnection connection, Organization organization, string database, CancellationToken cancellationToken)
     {
-        var separate = Separate(organization);
+        var separate = databases.HasRoles(organization);
         await ExecuteAsync(
             connection,
             DatabaseStatement(database, separate ? OrganizationDatabases.OwnerRole(organization.DatabaseName) : null, await ReadLocaleAsync(connection, cancellationToken)),
@@ -1303,7 +1471,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
-        var separate = Separate(organization);
+        var separate = databases.HasRoles(organization);
 
         await using (var connection = await OpenAsync(null, cancellationToken))
         {
@@ -1411,7 +1579,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var renew = !exists || await TrySignInAsync(role, password, database, cancellationToken) == PostgresErrorCodes.InvalidPassword;
         await AsAdministratorOfAsync(connection, role, exists, async () =>
         {
+            // One transaction: no session of the role begins between the forgotten settings and its own (audit DB-11).
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             await ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken);
+            if (exists)
+            {
+                await ForgetSettingsAsync(connection, role, serves, cancellationToken);
+            }
+
             if (serves)
             {
                 foreach (var (setting, value) in ApplicationRoleSettings)
@@ -1419,7 +1594,86 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
                     await ExecuteAsync(connection, $"ALTER ROLE {Quote(role)} SET {setting} = {Literal(value)}", cancellationToken);
                 }
             }
+
+            await transaction.CommitAsync(cancellationToken);
         });
+    }
+
+    /// <summary>
+    /// Forgets every setting kept for a role, for all databases and for single ones (audit DB-11). A role may set its own
+    /// defaults, so one stolen password could leave a <c>search_path</c> of its own or a switched-off
+    /// <c>statement_timeout</c> behind for every later session; the start knows what its roles have and says what else it
+    /// found.
+    /// </summary>
+    /// <param name="connection">The administration connection (in the transaction that sets the role's own settings).</param>
+    /// <param name="role">The role.</param>
+    /// <param name="serves">Whether the role keeps <see cref="ApplicationRoleSettings"/>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task ForgetSettingsAsync(NpgsqlConnection connection, string role, bool serves, CancellationToken cancellationToken)
+    {
+        const string Settings = """
+            SELECT coalesce(d.datname::text, ''), split_part(c.setting, '=', 1)
+            FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole LEFT JOIN pg_database d ON d.oid = s.setdatabase
+            CROSS JOIN LATERAL unnest(s.setconfig) AS c(setting)
+            WHERE r.rolname = @role
+            ORDER BY 1, 2
+            """;
+        List<(string Database, string Setting)> found = [];
+        await using (var command = new NpgsqlCommand(Settings, connection))
+        {
+            command.Parameters.AddWithValue("role", role);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                found.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            return;
+        }
+
+        await ExecuteAsync(connection, $"ALTER ROLE {Quote(role)} RESET ALL", cancellationToken);
+        foreach (var database in found.Select(static s => s.Database).Where(static d => d.Length > 0).Distinct(StringComparer.Ordinal))
+        {
+            await ExecuteAsync(connection, $"ALTER ROLE {Quote(role)} IN DATABASE {Quote(database)} RESET ALL", cancellationToken);
+        }
+
+        var foreign = found.Where(s => s.Database.Length > 0 || !serves || !ApplicationRoleSettings.Any(own => own.Setting == s.Setting)).ToList();
+        if (foreign.Count > 0)
+        {
+            LogForeignSettings(logger ?? NullLogger<OrganizationDatabaseAdmin>.Instance, role, string.Join(", ", foreign.Select(static s => s.Database.Length > 0 ? $"{s.Setting} (in {s.Database})" : s.Setting)));
+        }
+    }
+
+    /// <summary>
+    /// Drops a database if it exists, after ending the sessions the administration account may end there (the
+    /// organization's roles, whose member it is, and its own). Only a database of an organization of this cabinet by its
+    /// name (<see cref="OrganizationDatabases.IsOrganizationDatabase"/>, audit DB-01).
+    /// </summary>
+    /// <remarks>
+    /// Not <c>WITH (FORCE)</c>: a non-superuser's forced drop must signal every backend of the database and fails
+    /// (42501 "permission denied to terminate process") on one it may not signal — an autovacuum worker, which the
+    /// server runs as no role a non-superuser holds, cleaning a database just migrated or restored. A plain drop has the
+    /// server stop its autovacuum workers itself and wait up to five seconds for the ended sessions to go; a session of
+    /// another role (an operator's psql) still makes it fail, as it should.
+    /// </remarks>
+    /// <param name="connection">The administration account's connection.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">The name is not one of an organization's database.</exception>
+    private async Task DropDatabaseAsync(NpgsqlConnection connection, string database, CancellationToken cancellationToken)
+    {
+        if (!databases.IsOrganizationDatabase(database))
+        {
+            throw new InvalidOperationException($"The database {database} is not dropped: its name is not one of an organization of this cabinet ({databases.MasterDatabase}_org_…).");
+        }
+
+        await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database }));
+        await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)}", cancellationToken);
     }
 
     /// <summary>
@@ -1489,6 +1743,23 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         await using var connection = await OpenAsync(null, cancellationToken);
         return await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role AND NOT rolcanlogin)", cancellationToken, ("role", role));
+    }
+
+    /// <summary>
+    /// Opens the master as its owner (no pool, the migrations' limit).
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The open connection.</returns>
+    private async Task<NpgsqlConnection> OpenMasterAsync(MasterDatabase master, CancellationToken cancellationToken)
+    {
+        var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString)
+        {
+            Pooling = false,
+            CommandTimeout = (int)databases.MigrationTimeout.TotalSeconds,
+        }.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        return connection;
     }
 
     /// <summary>

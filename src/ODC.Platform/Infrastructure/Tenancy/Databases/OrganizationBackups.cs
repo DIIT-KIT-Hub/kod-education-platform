@@ -28,6 +28,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="admin">Creates and drops databases.</param>
 /// <param name="keys">The keys of the files.</param>
 /// <param name="options">The settings (tools and the backup folder).</param>
+/// <param name="databaseOptions">The settings of the server (the oldest release the operator trusts).</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="logger">The logger.</param>
@@ -37,6 +38,7 @@ public sealed partial class OrganizationBackups(
     OrganizationDatabaseAdmin admin,
     FileKeys keys,
     IOptions<OrganizationOptions> options,
+    IOptions<DatabaseOptions> databaseOptions,
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
     ILogger<OrganizationBackups> logger,
@@ -165,6 +167,7 @@ public sealed partial class OrganizationBackups(
     public async Task<string> BackupAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        await CheckToolAsync("pg_dump", cancellationToken);
         await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
@@ -285,6 +288,7 @@ public sealed partial class OrganizationBackups(
     {
         ArgumentNullException.ThrowIfNull(organization);
         organization.EnsureRestorable();
+        await CheckToolAsync("pg_restore", cancellationToken);
 
         // An earlier restore the process did not finish is finished first: its staged database and files would be
         // replaced below, and its old data must not be dropped as if it were a leftover. One that left no database at all
@@ -426,6 +430,30 @@ public sealed partial class OrganizationBackups(
     private static partial void LogFinishingRestore(ILogger logger, string code, string marker);
 
     /// <summary>
+    /// Logs a PostgreSQL tool without the known security fixes (audit finding DB-03).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="problem">What is wrong.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Problem}")]
+    private static partial void LogOutdatedTool(ILogger logger, string problem);
+
+    /// <summary>
+    /// Leaves a tool only the variables it may inherit (<see cref="InheritedVariables"/>).
+    /// </summary>
+    /// <param name="start">How the tool is started.</param>
+    private static void Inherit(ProcessStartInfo start)
+    {
+        start.Environment.Clear();
+        foreach (var name in InheritedVariables)
+        {
+            if (Environment.GetEnvironmentVariable(name) is { } value)
+            {
+                start.Environment[name] = value;
+            }
+        }
+    }
+
+    /// <summary>
     /// Runs the work of a tool's process and kills the process with its children when the work fails or is cancelled,
     /// so a cancelled backup leaves no <c>pg_dump</c> behind holding a connection.
     /// </summary>
@@ -454,6 +482,52 @@ public sealed partial class OrganizationBackups(
     }
 
     /// <summary>
+    /// The file of a PostgreSQL tool.
+    /// </summary>
+    /// <param name="tool">The tool.</param>
+    /// <returns>Its path (<see cref="OrganizationOptions.PostgresTools"/>), or its name when the system's path finds it.</returns>
+    private string ExecutableOf(string tool)
+        => string.IsNullOrWhiteSpace(options.Value.PostgresTools) ? tool : Path.Combine(options.Value.PostgresTools, OperatingSystem.IsWindows() ? tool + ".exe" : tool);
+
+    /// <summary>
+    /// Checks a PostgreSQL tool before anything is changed (audit finding DB-03): one of an older major release than the
+    /// server's is refused here, with what to install, and one without the known security fixes is a warning.
+    /// </summary>
+    /// <param name="tool">The tool.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">The tool cannot work with the server.</exception>
+    private async Task CheckToolAsync(string tool, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo(ExecutableOf(tool)) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        start.ArgumentList.Add("--version");
+        Inherit(start);
+        string output;
+        using (var process = Process.Start(start) ?? throw new InvalidOperationException($"{tool} did not start."))
+        {
+            var errors = process.StandardError.ReadToEndAsync(cancellationToken);
+            output = string.Empty;
+            await StopOnFailureAsync(process, async () =>
+            {
+                output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+                await errors;
+                await process.WaitForExitAsync(cancellationToken);
+            });
+        }
+
+        var version = PostgresReleases.OfTool(output) ?? throw new InvalidOperationException($"{tool} --version told no version of PostgreSQL: {output.Trim()}");
+        if (PostgresReleases.ToolRefusalOf(tool, version, await admin.ReadServerVersionAsync(cancellationToken)) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+
+        if (PostgresReleases.WarningOf(tool, version, databaseOptions.Value.MinimumServerVersion) is { } warning)
+        {
+            LogOutdatedTool(logger, warning);
+        }
+    }
+
+    /// <summary>
     /// Starts a PostgreSQL tool connected to the organization's database as its owner (the password goes through the
     /// environment, never the command line) with a clean environment.
     /// </summary>
@@ -465,8 +539,7 @@ public sealed partial class OrganizationBackups(
     private Process Start(string tool, Organization organization, IEnumerable<string> arguments, bool redirectInput)
     {
         var connection = new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization));
-        var executable = string.IsNullOrWhiteSpace(options.Value.PostgresTools) ? tool : Path.Combine(options.Value.PostgresTools, OperatingSystem.IsWindows() ? tool + ".exe" : tool);
-        var start = new ProcessStartInfo(executable)
+        var start = new ProcessStartInfo(ExecutableOf(tool))
         {
             RedirectStandardOutput = !redirectInput,
             RedirectStandardError = true,
@@ -478,29 +551,17 @@ public sealed partial class OrganizationBackups(
             start.ArgumentList.Add(argument);
         }
 
-        start.Environment.Clear();
-        foreach (var name in InheritedVariables)
-        {
-            if (Environment.GetEnvironmentVariable(name) is { } value)
-            {
-                start.Environment[name] = value;
-            }
-        }
-
+        Inherit(start);
         start.Environment["PGHOST"] = connection.Host;
         start.Environment["PGPORT"] = connection.Port.ToString(CultureInfo.InvariantCulture);
         start.Environment["PGUSER"] = connection.Username;
         start.Environment["PGPASSWORD"] = connection.Password;
         start.Environment["PGDATABASE"] = connection.Database;
-        start.Environment["PGSSLMODE"] = connection.SslMode switch
+        foreach (var (name, value) in DatabaseTransport.ToolEnvironment(connection, Environment.GetEnvironmentVariable))
         {
-            SslMode.Disable => "disable",
-            SslMode.Allow => "allow",
-            SslMode.Require => "require",
-            SslMode.VerifyCA => "verify-ca",
-            SslMode.VerifyFull => "verify-full",
-            _ => "prefer",
-        };
+            start.Environment[name] = value;
+        }
+
         return Process.Start(start) ?? throw new InvalidOperationException($"{tool} did not start.");
     }
 

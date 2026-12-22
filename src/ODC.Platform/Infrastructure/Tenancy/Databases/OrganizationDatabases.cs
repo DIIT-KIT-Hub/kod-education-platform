@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
@@ -46,6 +47,11 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     public bool SeparateRoles => options.Value.SeparateRoles;
 
     /// <summary>
+    /// Gets how many days pass between the decision to delete an organization and the deletion.
+    /// </summary>
+    public int DeletionGraceDays => options.Value.DeletionGraceDays;
+
+    /// <summary>
     /// Gets how long one command of a migration may run.
     /// </summary>
     public TimeSpan MigrationTimeout => TimeSpan.FromSeconds(options.Value.MigrationTimeoutSeconds);
@@ -76,13 +82,59 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     public static string AppRole(string databaseName) => databaseName + "_app";
 
     /// <summary>
+    /// Whether a database is one of an organization of this cabinet by its name (<c>&lt;master&gt;_org_…</c>,
+    /// <see cref="NameFor"/>; the ones a restore works with too). Only such a database is ever dropped (audit DB-01): a
+    /// registry row that names the master itself or another application's database deletes nothing. A cabinet whose master
+    /// was renamed keeps its old organizations' databases but never drops them: rename them alike first.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <returns>The result.</returns>
+    public bool IsOrganizationDatabase(string database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        var prefix = MasterDatabase + "_org_";
+        return database.Length > prefix.Length && database.StartsWith(prefix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether an organization's database is served by roles of its own. The registry must hold both passwords then;
+    /// neither may be missing unless the settings say that this very database has no roles
+    /// (<see cref="OrganizationOptions.SeparateRoles"/> off, or its name in
+    /// <see cref="OrganizationOptions.DatabasesWithoutRoles"/>). Anything else is refused (audit DB-01): a statement that
+    /// empties the passwords must not turn the requests of an organization into requests of the master's owner.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns><see langword="true"/> for roles of its own, <see langword="false"/> for the master's owner.</returns>
+    /// <exception cref="OrganizationUnavailableException">The registry misses a password it must hold.</exception>
+    public bool HasRoles(Organization organization)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        if (organization.OwnerPassword is not null && organization.AppPassword is not null)
+        {
+            return true;
+        }
+
+        if (organization.OwnerPassword is null && organization.AppPassword is null
+            && (!SeparateRoles || options.Value.DatabasesWithoutRoles.Contains(organization.DatabaseName, StringComparer.Ordinal)))
+        {
+            return false;
+        }
+
+        throw new OrganizationUnavailableException(
+            $"The registry holds no password of the roles of the database {organization.DatabaseName} (organization {organization.Code}), and it is never opened as the master's owner instead. "
+            + "If the row was changed, restore owner_password and app_password from a backup of the master database. "
+            + "If the organization was created while Organizations:SeparateRoles was false, name its database in Organizations:DatabasesWithoutRoles (docs/ORGANIZATION-DATABASES.md).");
+    }
+
+    /// <summary>
     /// Gets the connection string of an organization's database for the requests (the application role).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <returns>The connection string.</returns>
+    /// <exception cref="OrganizationUnavailableException">The registry misses the passwords (<see cref="HasRoles"/>).</exception>
     public string ConnectionStringOf(Organization organization)
     {
-        ArgumentNullException.ThrowIfNull(organization);
+        var separate = HasRoles(organization);
         return _connectionStrings.GetOrAdd((organization.Id, organization.DatabaseName, organization.AppPassword), _ =>
         {
             var builder = new NpgsqlConnectionStringBuilder(masterConnectionString)
@@ -96,10 +148,10 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
                 builder.ApplicationName = DatabaseOptions.ApplicationName;
             }
 
-            if (organization.AppPassword is { } password)
+            if (separate)
             {
                 builder.Username = AppRole(organization.DatabaseName);
-                builder.Password = secrets.UnprotectPassword(organization.Id, password);
+                builder.Password = secrets.UnprotectPassword(organization.Id, organization.AppPassword!);
             }
 
             return builder.ConnectionString;
@@ -132,18 +184,19 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <returns>The connection string.</returns>
+    /// <exception cref="OrganizationUnavailableException">The registry misses the passwords (<see cref="HasRoles"/>).</exception>
     public string OwnerConnectionStringOf(Organization organization)
     {
-        ArgumentNullException.ThrowIfNull(organization);
+        var separate = HasRoles(organization);
         var builder = new NpgsqlConnectionStringBuilder(masterConnectionString)
         {
             Database = organization.DatabaseName,
             Pooling = false,
         };
-        if (organization.OwnerPassword is { } password)
+        if (separate)
         {
             builder.Username = OwnerRole(organization.DatabaseName);
-            builder.Password = secrets.UnprotectPassword(organization.Id, password);
+            builder.Password = secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!);
         }
 
         return builder.ConnectionString;

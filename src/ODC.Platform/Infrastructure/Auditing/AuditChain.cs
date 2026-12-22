@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace ODC.Platform.Infrastructure.Auditing;
 
@@ -51,16 +52,21 @@ public static class AuditChain
     private const string LockSql = "SELECT pg_advisory_xact_lock(hashtextextended('odc.audit-chain', 0))";
 
     /// <summary>
-    /// The head of the chain: its last link, or — when the archive took every link away — the newest checkpoint the
-    /// archive or the operator wrote; none: the beginning.
+    /// The last link.
     /// </summary>
-    private const string HeadSql = """
-        SELECT sequence, hash FROM (
-            (SELECT sequence, hash, 0 AS preference FROM audit_links ORDER BY sequence DESC LIMIT 1)
-            UNION ALL
-            (SELECT sequence, hash, 1 FROM audit_checkpoints WHERE kind IN ('Archive', 'Accepted') ORDER BY sequence DESC LIMIT 1)) head
-        ORDER BY sequence DESC, preference LIMIT 1
-        """;
+    private const string LastLinkSql = "SELECT sequence, hash FROM audit_links ORDER BY sequence DESC LIMIT 1";
+
+    /// <summary>
+    /// The columns of a checkpoint, in <see cref="ReadCheckpoint"/>'s order.
+    /// </summary>
+    private const string CheckpointColumns = "id, kind, sequence, hash, created_at, key_id, seal";
+
+    /// <summary>
+    /// A gap between two links no removal explains (no trail ever held so many entries): the links after it were
+    /// written past the application to use the numbers up, and the operator's acceptance sets them aside
+    /// (<see cref="QuarantineAsync"/>). A smaller gap is left as it is: the chain goes on from there.
+    /// </summary>
+    private const long RunawayGap = 1_000_000_000;
 
     /// <summary>
     /// Whether the trail's chain began (it has a checkpoint).
@@ -224,7 +230,7 @@ public static class AuditChain
             }
         }
 
-        await LinkAsync(connection, transaction, key.LinksOf(trail), await HeadAsync(connection, transaction, cancellationToken), rows, cancellationToken);
+        await LinkAsync(connection, transaction, key.LinksOf(trail), await HeadAsync(connection, transaction, key, trail, cancellationToken), rows, cancellationToken);
         return rows.Count;
     }
 
@@ -242,7 +248,7 @@ public static class AuditChain
     {
         ArgumentNullException.ThrowIfNull(key);
         await ExecuteAsync(connection, transaction, LockSql, cancellationToken);
-        var head = await HeadAsync(connection, transaction, cancellationToken);
+        var head = await HeadAsync(connection, transaction, key, trail, cancellationToken);
         long count = 0;
         while (await ReadRowsAsync(connection, transaction, UnchainedSql, AdoptBatch, null, cancellationToken) is { Count: > 0 } rows)
         {
@@ -264,17 +270,76 @@ public static class AuditChain
         => ExecuteAsync(connection, transaction, LockSql, cancellationToken);
 
     /// <summary>
-    /// The head of the chain (<see cref="HeadSql"/>).
+    /// Sets the links after a gap no removal explains (<see cref="RunawayGap"/>) aside, into
+    /// <c>audit_links_quarantine</c>: a link of a huge number leaves the chain no numbers to go on with, so every
+    /// audited action would fail (audit finding DB-08). Their entries are outside the chain then, and the acceptance
+    /// takes them in again. Only the database's owner may (the trigger of <c>audit_links</c> lets it delete exactly the
+    /// links this transaction put into the quarantine).
+    /// </summary>
+    /// <param name="connection">The connection (the database's owner).</param>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="key">The chain's key.</param>
+    /// <param name="trail">The trail.</param>
+    /// <param name="now">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many links were set aside.</returns>
+    internal static async Task<long> QuarantineAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, AuditChainKey key, string trail, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(connection, transaction, LockSql, cancellationToken);
+        var boundary = await LastBoundaryAsync(connection, transaction, key, trail, cancellationToken);
+        await using var first = new NpgsqlCommand(
+            "SELECT min(sequence) FROM (SELECT sequence, lag(sequence, 1, least(@boundary, sequence)) OVER (ORDER BY sequence) AS previous FROM audit_links) links WHERE sequence - previous > @gap",
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        first.Parameters.AddWithValue("boundary", boundary.Sequence);
+        first.Parameters.AddWithValue("gap", RunawayGap);
+        if (await first.ExecuteScalarAsync(cancellationToken) is not long start)
+        {
+            return 0;
+        }
+
+        await using var move = new NpgsqlCommand(
+            "INSERT INTO audit_links_quarantine (id, sequence, entry_id, hash, quarantined_at) SELECT gen_random_uuid(), sequence, entry_id, hash, @now FROM audit_links WHERE sequence >= @from",
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        move.Parameters.AddWithValue("now", now.ToUniversalTime());
+        move.Parameters.AddWithValue("from", start);
+        long moved = await move.ExecuteNonQueryAsync(cancellationToken);
+        await using var remove = new NpgsqlCommand("DELETE FROM audit_links WHERE sequence >= @from", connection, transaction) { CommandTimeout = CommandTimeoutSeconds };
+        remove.Parameters.AddWithValue("from", start);
+        await remove.ExecuteNonQueryAsync(cancellationToken);
+        return moved;
+    }
+
+    /// <summary>
+    /// The head of the chain: its last link, or — when no link is left — the newest checkpoint of the archive or the
+    /// operator that carries the key's seal (one without it is somebody else's row and decides nothing: audit finding
+    /// DB-08); none: the beginning.
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="transaction">The transaction.</param>
+    /// <param name="key">The chain's key.</param>
+    /// <param name="trail">The trail.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number and hash of the last link (0 and <see cref="Beginning"/> before the first).</returns>
-    internal static async Task<(long Sequence, byte[] Hash)> HeadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
+    internal static async Task<(long Sequence, byte[] Hash)> HeadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, AuditChainKey key, string trail, CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand(HeadSql, connection, transaction);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? (reader.GetInt64(0), reader.GetFieldValue<byte[]>(1)) : (0, Beginning);
+        await using (var command = new NpgsqlCommand(LastLinkSql, connection, transaction))
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                return (reader.GetInt64(0), reader.GetFieldValue<byte[]>(1));
+            }
+        }
+
+        return await LastBoundaryAsync(connection, transaction, key, trail, cancellationToken);
     }
 
     /// <summary>
@@ -336,27 +401,23 @@ public static class AuditChain
     }
 
     /// <summary>
-    /// Reads every checkpoint of the trail, oldest first.
+    /// Reads the checkpoints of the trail written since a moment, oldest first.
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="transaction">The transaction.</param>
+    /// <param name="since">The moment of the operator's newest acceptance (what came before it decides nothing), or
+    /// <see langword="null"/> for every checkpoint.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The checkpoints.</returns>
-    internal static async Task<List<AuditCheckpoint>> ReadCheckpointsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
+    internal static async Task<List<AuditCheckpoint>> ReadCheckpointsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, DateTimeOffset? since, CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand("SELECT id, kind, sequence, hash, created_at, key_id, seal FROM audit_checkpoints ORDER BY created_at, sequence, id", connection, transaction);
+        await using var command = new NpgsqlCommand($"SELECT {CheckpointColumns} FROM audit_checkpoints WHERE @since IS NULL OR created_at >= @since ORDER BY created_at, sequence, id", connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter("since", NpgsqlDbType.TimestampTz) { Value = since is { } moment ? moment.ToUniversalTime() : DBNull.Value });
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         List<AuditCheckpoint> checkpoints = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            checkpoints.Add(new AuditCheckpoint(
-                reader.GetGuid(0),
-                Enum.TryParse<AuditCheckpointKind>(reader.GetString(1), out var kind) ? kind : (AuditCheckpointKind)(-1),
-                reader.GetInt64(2),
-                reader.GetFieldValue<byte[]>(3),
-                reader.GetFieldValue<DateTimeOffset>(4),
-                reader.GetString(5),
-                reader.GetFieldValue<byte[]>(6)));
+            checkpoints.Add(ReadCheckpoint(reader));
         }
 
         return checkpoints;
@@ -387,14 +448,14 @@ public static class AuditChain
         var report = new AuditChainReport(trail, full);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await ExecuteAsync(connection, transaction, "SET TRANSACTION READ ONLY", cancellationToken);
-        var checkpoints = await ReadCheckpointsAsync(connection, transaction, cancellationToken);
-        report.Checkpoints = checkpoints.Count;
 
-        // What the operator accepted ends the verification of what came before it (the key that sealed it is this one).
-        var accepted = checkpoints.LastOrDefault(c => c.Kind == AuditCheckpointKind.Accepted && IsSealed(c, key, trail));
-        var considered = accepted is null ? checkpoints : [.. checkpoints.Where(c => c.CreatedAt >= accepted.CreatedAt)];
+        // What the operator accepted ends the verification of what came before it (the key that sealed it is this one), so
+        // only the checkpoints since then are read.
+        var accepted = await LastSealedAsync(connection, transaction, "kind = 'Accepted'", key, trail, cancellationToken);
+        var checkpoints = await ReadCheckpointsAsync(connection, transaction, accepted?.CreatedAt, cancellationToken);
+        report.Checkpoints = checkpoints.Count;
         List<AuditCheckpoint> sealedOnes = [];
-        foreach (var checkpoint in considered)
+        foreach (var checkpoint in checkpoints)
         {
             if (IsSealed(checkpoint, key, trail) && Enum.IsDefined(checkpoint.Kind))
             {
@@ -416,6 +477,11 @@ public static class AuditChain
         var later = sealedOnes.Where(c => c.Sequence > startSequence).Select(static c => c.Sequence).ToHashSet();
         var hashes = new Dictionary<long, byte[]>();
         await WalkAsync(connection, transaction, key.LinksOf(trail), report, startSequence, startHash, later, hashes, cancellationToken);
+        if (start is not null && await LastLinkAsync(connection, transaction, cancellationToken) is { } last && last < startSequence)
+        {
+            report.Break(string.Create(CultureInfo.InvariantCulture, $"the chain ends at link {last}, yet the checkpoint {start.Id} of {start.CreatedAt:O} the verification starts at sealed link {startSequence}: entries were removed from its end"));
+        }
+
         foreach (var checkpoint in sealedOnes.Where(c => c.Sequence > startSequence))
         {
             if (checkpoint.Sequence > report.HeadSequence)
@@ -445,6 +511,73 @@ public static class AuditChain
     }
 
     /// <summary>
+    /// Reads a checkpoint from a reader positioned on a row of <see cref="CheckpointColumns"/>.
+    /// </summary>
+    /// <param name="reader">The reader.</param>
+    /// <returns>The checkpoint.</returns>
+    private static AuditCheckpoint ReadCheckpoint(NpgsqlDataReader reader) => new(
+        reader.GetGuid(0),
+        Enum.TryParse<AuditCheckpointKind>(reader.GetString(1), out var kind) ? kind : (AuditCheckpointKind)(-1),
+        reader.GetInt64(2),
+        reader.GetFieldValue<byte[]>(3),
+        reader.GetFieldValue<DateTimeOffset>(4),
+        reader.GetString(5),
+        reader.GetFieldValue<byte[]>(6));
+
+    /// <summary>
+    /// The newest checkpoint of the given kinds that carries the key's seal.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="condition">The kinds (a condition of the code, never input).</param>
+    /// <param name="key">The chain's key.</param>
+    /// <param name="trail">The trail.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The checkpoint, or <see langword="null"/> when none is sealed.</returns>
+    private static async Task<AuditCheckpoint?> LastSealedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string condition, AuditChainKey key, string trail, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand($"SELECT {CheckpointColumns} FROM audit_checkpoints WHERE {condition} ORDER BY created_at DESC, sequence DESC, id DESC", connection, transaction);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (ReadCheckpoint(reader) is var checkpoint && IsSealed(checkpoint, key, trail))
+            {
+                return checkpoint;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The number and hash the chain goes on from when no link is left: the archive's or the operator's newest sealed
+    /// checkpoint, else the beginning.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="key">The chain's key.</param>
+    /// <param name="trail">The trail.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number and hash.</returns>
+    private static async Task<(long Sequence, byte[] Hash)> LastBoundaryAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, AuditChainKey key, string trail, CancellationToken cancellationToken)
+        => await LastSealedAsync(connection, transaction, "kind IN ('Archive', 'Accepted')", key, trail, cancellationToken) is { } boundary
+            ? (boundary.Sequence, boundary.Hash)
+            : (0, Beginning);
+
+    /// <summary>
+    /// The number of the last link.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number, or <see langword="null"/> when there is no link.</returns>
+    private static async Task<long?> LastLinkAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT max(sequence) FROM audit_links", connection, transaction);
+        return await command.ExecuteScalarAsync(cancellationToken) as long?;
+    }
+
+    /// <summary>
     /// Compares the checkpoints kept outside the database with the database's.
     /// </summary>
     /// <param name="report">The report.</param>
@@ -466,6 +599,13 @@ public static class AuditChain
         var stored = checkpoints.ToDictionary(static c => c.Id);
         foreach (var anchor in anchors.Checkpoints)
         {
+            // Only the checkpoints since the acceptance were read: a copy from before it (the acceptance's own copy was
+            // not written yet when the server stopped) was accepted with the rest.
+            if (accepted is not null && anchor.CreatedAt < accepted.CreatedAt)
+            {
+                continue;
+            }
+
             if (!stored.TryGetValue(anchor.Id, out var checkpoint)
                 || checkpoint.Kind != anchor.Kind
                 || checkpoint.Sequence != anchor.Sequence
@@ -576,12 +716,13 @@ public static class AuditChain
         var (sequence, previous) = head;
         for (var i = 0; i < rows.Count; i++)
         {
-            sequence++;
+            sequence = checked(sequence + 1);
             previous = LinkHash(key, sequence, previous, rows[i]);
             (sequences[i], entries[i], hashes[i]) = (sequence, rows[i].Id, previous);
         }
 
-        await using var command = new NpgsqlCommand("INSERT INTO audit_links (sequence, entry_id, hash) SELECT * FROM unnest(@sequences, @entries, @hashes)", connection, transaction);
+        // In the order of the numbers: the trigger of audit_links takes only the number after the last one.
+        await using var command = new NpgsqlCommand("INSERT INTO audit_links (sequence, entry_id, hash) SELECT n.sequence, n.entry_id, n.hash FROM unnest(@sequences, @entries, @hashes) AS n(sequence, entry_id, hash) ORDER BY n.sequence", connection, transaction);
         command.Parameters.Add(new NpgsqlParameter<long[]>("sequences", sequences));
         command.Parameters.Add(new NpgsqlParameter<Guid[]>("entries", entries));
         command.Parameters.Add(new NpgsqlParameter<byte[][]>("hashes", hashes));

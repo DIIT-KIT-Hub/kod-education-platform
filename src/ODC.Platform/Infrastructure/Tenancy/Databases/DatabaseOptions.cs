@@ -100,6 +100,14 @@ public sealed class DatabaseOptions
     public bool SeparateRole { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the oldest PostgreSQL release the operator trusts (e.g. <c>18.8</c>): it raises the minimum of its
+    /// major release (<see cref="PostgresReleases"/>) after a security bulletin newer than this release of the cabinet,
+    /// for the warning of the start, the readiness and the client tools; a lower one changes nothing.
+    /// </summary>
+    [RegularExpression(@"^\d{2}\.\d{1,3}$", ErrorMessage = "Database:MinimumServerVersion must be a PostgreSQL release such as 18.8.")]
+    public string? MinimumServerVersion { get; set; }
+
+    /// <summary>
     /// Reads the settings from the configuration before the options exist (the connection strings are built while the
     /// services are registered); a value that does not bind or is out of range keeps its default here, and the check of
     /// the settings at the start refuses it.
@@ -172,6 +180,18 @@ public sealed class DatabaseOptions
         var logs = new NpgsqlConnectionStringBuilder(logsConnectionString);
         return string.Equals(master.Host, logs.Host, StringComparison.OrdinalIgnoreCase) && master.Port == logs.Port;
     }
+
+    /// <summary>
+    /// Whether the log's own connection string (<c>ConnectionStrings:Logs</c>) names the master database: its account must
+    /// then be let into it (audit DB-05).
+    /// </summary>
+    /// <param name="masterConnectionString">The master database's connection string.</param>
+    /// <param name="logsConnectionString">The log's own connection string, or null.</param>
+    /// <returns>The result (<see langword="false"/> without a connection string of its own: the log writes as the owner).</returns>
+    public static bool LogsInTheMaster(string masterConnectionString, string? logsConnectionString)
+        => !string.IsNullOrWhiteSpace(logsConnectionString)
+            && LogsOnTheMasterServer(masterConnectionString, logsConnectionString)
+            && string.Equals(new NpgsqlConnectionStringBuilder(masterConnectionString).Database, new NpgsqlConnectionStringBuilder(logsConnectionString).Database, StringComparison.Ordinal);
 
     /// <summary>
     /// The connections one server of the cabinet may hold at once on the PostgreSQL server: the master's application

@@ -22,7 +22,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { organizationQuery } from "@/features/admin/api/adminApi";
+import { deletionWaits, organizationQuery } from "@/features/admin/api/adminApi";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
@@ -100,6 +100,7 @@ export function OrganizationPage() {
                             state={organization.state}
                             isCurrent={organization.storage.isCurrent}
                             step={organization.creationStep}
+                            deleteAfter={organization.deleteAfter}
                         />
                     </span>
                 }
@@ -192,6 +193,14 @@ function StateNotice({ organization }: PartProps) {
         return (
             <Alert tone="outline">
                 {t`Організація створюється у фоні (крок: ${step}). Сторінка оновиться сама, щойно організація запрацює.`}
+            </Alert>
+        );
+    }
+
+    if (deletionWaits(organization)) {
+        return (
+            <Alert tone="outline">
+                {t`Видалення організації призначено на ${formatDateTime(organization.deleteAfter)}. До того часу її база, файли й ключ цілі, але організація не працює. Видалення можна скасувати або виконати зараз.`}
             </Alert>
         );
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -38,8 +39,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// </summary>
 /// <param name="master">The master database.</param>
 /// <param name="databases">Where the databases of organizations are.</param>
+/// <param name="masterDatabase">Saves as the master's owner what its application role may not write.</param>
 /// <param name="admin">Creates and drops databases and roles.</param>
-/// <param name="secrets">Encrypts the passwords.</param>
+/// <param name="secrets">Encrypts the passwords and seals the decisions to delete.</param>
 /// <param name="keys">The keys of the files.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs work in an organization.</param>
@@ -60,6 +62,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 public sealed partial class OrganizationProvisioning(
     MasterDbContext master,
     OrganizationDatabases databases,
+    MasterDatabase masterDatabase,
     OrganizationDatabaseAdmin admin,
     OrganizationSecrets secrets,
     FileKeys keys,
@@ -90,6 +93,12 @@ public sealed partial class OrganizationProvisioning(
     /// backup, a restore, a rotation, another request) before it answers 409 <c>organization_busy</c>.
     /// </summary>
     public TimeSpan RequestWait { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Gets how many days pass between the decision to delete an organization and the deletion
+    /// (<see cref="OrganizationOptions.DeletionGraceDays"/>; 0: it is deleted at once).
+    /// </summary>
+    public int DeletionGraceDays => databases.DeletionGraceDays;
 
     /// <inheritdoc />
     public async Task<Result<Guid>> CreateAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
@@ -373,15 +382,19 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Deletes a suspended organization for good (or only decides it, while the operator archives its trail longer than a
-    /// request waits: the background work finishes it then, review R4-W05): its database, roles, files and key, its memberships and
-    /// participations. Its audit trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>);
-    /// backups made before stay with the operator.
+    /// Decides the deletion of a suspended organization (audit DB-01) — its database, roles, files and key, its
+    /// memberships and participations —: after <see cref="DeletionGraceDays"/>, when the background work carries it out, or at
+    /// once, in this call (or by the background work, while the operator archives its trail longer than a request waits:
+    /// review R4-W05). Until it is due everything stays whole and <see cref="CancelDeletionAsync"/> takes it back. Its audit
+    /// trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>); backups made before stay with the
+    /// operator. Asked again for one being deleted, it carries out at once what waited, goes on with what was cut off, and
+    /// confirms one that has no valid decision (another version began it, or somebody changed the row).
     /// </summary>
     /// <param name="id">The organization.</param>
+    /// <param name="atOnce">Whether to delete it now instead of after the days of grace.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, deleted or being deleted, or an error.</returns>
-    public async Task<Result<Organization>> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<Organization>> DeleteAsync(Guid id, bool atOnce, CancellationToken cancellationToken)
     {
         // Under the lifecycle lock (review R5-08): a backup or a restore of the operator finishes first, and none begins
         // while the database is dropped.
@@ -396,12 +409,33 @@ public sealed partial class OrganizationProvisioning(
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
 
-        // One whose deletion a request began and did not finish (cut off) is finished again.
+        var now = timeProvider.GetUtcNow();
+        var due = atOnce ? now : now.AddDays(DeletionGraceDays);
+        var ticket = secrets.SealDeletion(organization, now, due);
         if (organization.State != OrganizationState.Deleting)
         {
-            organization.BeginDeletion();
-            await master.SaveChangesAsync(cancellationToken);
-            registry.Invalidate();
+            organization.BeginDeletion(ticket, due);
+        }
+        else if (secrets.ReadDeletion(organization) is not { } decided || (atOnce && decided.Due > now))
+        {
+            organization.DecideDeletion(ticket, due);
+        }
+        else if (decided.Due > now)
+        {
+            return Error.Conflict(Texts.T("Видалення цієї організації вже призначено."));
+        }
+        else
+        {
+            // Due, and cut off or failed: it goes on with the decision it has.
+            due = decided.Due;
+        }
+
+        // Only the master's owner writes the decision: the requests' role cannot, whatever statement it is made to run.
+        await masterDatabase.SaveAsOwnerAsync(master, cancellationToken);
+        registry.Invalidate();
+        if (due > now)
+        {
+            return organization;
         }
 
         // The deletion is decided and saved: what the request does not finish (the trail of a large organization takes
@@ -410,6 +444,37 @@ public sealed partial class OrganizationProvisioning(
         // So does a deletion whose trail the operator is archiving: the request waits for that no longer than for any other
         // operation (review R4-W05).
         await FinishDeletionLockedAsync(id, lifecycle, RequestWait, cancellationToken);
+        return organization;
+    }
+
+    /// <summary>
+    /// Takes back the deletion of an organization that is not carried out yet: it is suspended again, as it was before, and
+    /// can be resumed. Refused once its database is gone.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization, or an error.</returns>
+    public async Task<Result<Organization>> CancelDeletionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), RequestWait, cancellationToken);
+        if (lifecycle is null)
+        {
+            return Busy();
+        }
+
+        if (await ReadAsync(id, cancellationToken) is not { } organization)
+        {
+            return Error.NotFound(Texts.T("Організацію не знайдено."));
+        }
+
+        if (organization.State == OrganizationState.Deleting && !await admin.DatabaseExistsAsync(organization, cancellationToken))
+        {
+            return Error.Conflict(Texts.T("Базу даних організації вже видалено: скасувати видалення не можна."));
+        }
+
+        organization.CancelDeletion();
+        await masterDatabase.SaveAsOwnerAsync(master, cancellationToken);
+        registry.Invalidate();
         return organization;
     }
 
@@ -434,7 +499,10 @@ public sealed partial class OrganizationProvisioning(
     /// <summary>
     /// Finishes the deletion of an organization (also of one whose creation failed): whatever of it still exists. The
     /// audit trail of a deleted one is exported first, and nothing is dropped unless the export succeeded (review I8.4);
-    /// a creation that failed has nothing to keep. The lifecycle lock the caller holds is confirmed before the database
+    /// a creation that failed has nothing to keep. The state alone removes nothing (audit DB-01), since the role of the
+    /// requests may write it: a deletion needs the sealed decision of an administrator for this very database
+    /// (<see cref="OrganizationSecrets.ReadDeletion"/>), due by now, and a creation counts as failed only while nobody
+    /// worked in its database and its folder holds no file. The lifecycle lock the caller holds is confirmed before the database
     /// is dropped (review R5-W02): a lock whose session ended stops the deletion before it, never in a restore's middle.
     /// </summary>
     /// <param name="organization">The organization (tracked by the master context of this scope).</param>
@@ -443,9 +511,11 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see langword="false"/> when the trail was being archived all the while: nothing was changed, and the
     /// deletion is tried again later.</returns>
+    /// <exception cref="InvalidOperationException">Nothing shows that the organization may be removed.</exception>
     public async Task<bool> RemoveAsync(Organization organization, MasterLock? held, TimeSpan wait, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        var decision = await EnsureRemovableAsync(organization, cancellationToken);
         if (organization.State == OrganizationState.Deleting)
         {
             // Under the lock of the trail's archives, which the operator's audit-archive takes too (review R5-V04): no
@@ -526,8 +596,19 @@ public sealed partial class OrganizationProvisioning(
             DurableMoves.Sync(organizations);
         }
 
+        if (decision is not null && !decision.AtOnce())
+        {
+            // A deletion at once was audited with its decision; this one was only scheduled then.
+            audit.Add(
+                AuditActions.OrganizationDeleted,
+                nameof(Organization),
+                organization.Id.ToString(),
+                string.Create(CultureInfo.InvariantCulture, $"Видалено організацію {organization.Code} «{organization.Name}»: видалення призначено {decision.DecidedAt:yyyy-MM-dd HH:mm} UTC"),
+                AuditTrail.Platform);
+        }
+
         master.Organizations.Remove(organization);
-        await master.SaveChangesAsync(cancellationToken);
+        await masterDatabase.SaveAsOwnerAsync(master, cancellationToken);
         registry.Invalidate();
         cache.Changed();
         return true;
@@ -565,7 +646,7 @@ public sealed partial class OrganizationProvisioning(
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
 
-        if (organization.OwnerPassword is null)
+        if (!databases.HasRoles(organization))
         {
             return Error.Validation(Texts.T("База цієї організації не має власних паролів: вона працює з обліковим записом головної бази. Змінювати нічого."));
         }
@@ -580,7 +661,7 @@ public sealed partial class OrganizationProvisioning(
         // without the passwords the roles have.
         string owner = NewPassword(), app = NewPassword();
         organization.BeginPasswordChange(secrets.ProtectPassword(organization.Id, owner), secrets.ProtectPassword(organization.Id, app));
-        await master.SaveChangesAsync(cancellationToken);
+        await masterDatabase.SaveAsOwnerAsync(master, cancellationToken);
         try
         {
             await admin.ChangePasswordsAsync(organization, owner, app, cancellationToken);
@@ -590,12 +671,12 @@ public sealed partial class OrganizationProvisioning(
             // The roles may hold the old or (one of them) the new password: the stored ones stay current and the next
             // start sets them again where they no longer sign in.
             organization.AbandonPasswordChange();
-            await master.SaveChangesAsync(CancellationToken.None);
+            await masterDatabase.SaveAsOwnerAsync(master, CancellationToken.None);
             throw;
         }
 
         organization.CompletePasswordChange();
-        await master.SaveChangesAsync(CancellationToken.None);
+        await masterDatabase.SaveAsOwnerAsync(master, CancellationToken.None);
         registry.Invalidate();
         return organization;
     }
@@ -665,7 +746,7 @@ public sealed partial class OrganizationProvisioning(
             organization.AbandonPasswordChange();
         }
 
-        await master.SaveChangesAsync(cancellationToken);
+        await masterDatabase.SaveAsOwnerAsync(master, cancellationToken);
         return true;
     }
 
@@ -721,6 +802,16 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="name">The archive's file name.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The export {Name} of the audit trail of the organization {Code} being deleted did not read whole (damaged or cut off); it was replaced by a fresh export of its database")]
     private static partial void LogExportReplaced(ILogger logger, string code, string name);
+
+    /// <summary>
+    /// Logs a removal the registry asks for that nobody decided (audit DB-01): somebody or something changed the row.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="state">The state its row says.</param>
+    /// <param name="reason">Why nothing is removed.</param>
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The registry says {State} of the organization {Code}, but {Reason}. Nothing of it is removed: its row in the table organizations was probably changed past the cabinet. Find out who did it; a platform administrator then cancels the deletion on the organization's page or confirms it there (docs/ORGANIZATION-DATABASES.md)")]
+    private static partial void LogRemovalRefused(ILogger logger, string code, OrganizationState state, string reason);
 
     /// <summary>
     /// Logs that the background work created an organization.
@@ -830,6 +921,53 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Makes sure an organization may be removed (audit DB-01): one being deleted by the sealed decision for this very
+    /// database, due by now; one being created only while nobody worked in its database and its folder holds no file.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The decision (null for a creation that failed).</returns>
+    /// <exception cref="InvalidOperationException">It may not be removed.</exception>
+    private async Task<DeletionDecision?> EnsureRemovableAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        string? refusal = null;
+        DeletionDecision? decision = null;
+        if (organization.State == OrganizationState.Deleting)
+        {
+            decision = secrets.ReadDeletion(organization);
+            if (decision is null)
+            {
+                refusal = "no valid decision of a platform administrator to delete it is stored";
+            }
+            else if (decision.Due > timeProvider.GetUtcNow())
+            {
+                refusal = string.Create(CultureInfo.InvariantCulture, $"its deletion is due only at {decision.Due:u}");
+            }
+        }
+        else if (organization.State != OrganizationState.Creating)
+        {
+            refusal = "only one being deleted or whose creation failed is removed";
+        }
+        else if (await admin.HoldsWorkAsync(organization, cancellationToken))
+        {
+            refusal = "people already worked in its database";
+        }
+        else if (StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id) is var folder
+            && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any())
+        {
+            refusal = $"its folder {folder} holds files";
+        }
+
+        if (refusal is null)
+        {
+            return decision;
+        }
+
+        LogRemovalRefused(logger, organization.Code, organization.State, refusal);
+        throw new InvalidOperationException($"The organization {organization.Code} ({organization.State}) is not removed: {refusal}.");
+    }
+
+    /// <summary>
     /// Records the step a creation has reached (the administrator's page shows it).
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -909,8 +1047,9 @@ public sealed partial class OrganizationProvisioning(
     private async Task<bool> FinishDeletionLockedAsync(Guid id, MasterLock? held, TimeSpan wait, CancellationToken cancellationToken)
     {
         // Read after the lock, from the database (this scope may track it from before): the holder before may have
-        // finished it.
-        if (!await master.Organizations.AsNoTracking().AnyAsync(o => o.Id == id && o.State == OrganizationState.Deleting, cancellationToken))
+        // finished it. One whose deletion is not due yet is left alone.
+        var now = timeProvider.GetUtcNow();
+        if (!await master.Organizations.AsNoTracking().AnyAsync(o => o.Id == id && o.State == OrganizationState.Deleting && (o.DeleteAfter == null || o.DeleteAfter <= now), cancellationToken))
         {
             return false;
         }

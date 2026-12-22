@@ -1,10 +1,17 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Web.Hosting;
 
@@ -27,11 +34,13 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
     public async Task Dead_e_mails_make_the_cabinet_degraded_until_none_is_left()
     {
         database.Reset();
+        await RequireCurrentServerAsync();
         await using var services = Services();
         using var registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
         var outbox = new OutboxStatus();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var check = new DatabaseHealthCheck(services.GetRequiredService<IServiceScopeFactory>(), registry, new OrganizationSchema(), outbox, clock);
+        using var keys = Keys(clock);
+        var check = Check(services, registry, outbox, keys, clock);
         var now = clock.GetUtcNow();
 
         // A waiting e-mail is no failure.
@@ -72,10 +81,12 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
         // Review R4-Y05: one mistyped address kept the readiness check degraded for the 30 days a dead e-mail is kept, so
         // a monitor learned to ignore it. Now it is degraded for a day after the death; the operator still lists it.
         database.Reset();
+        await RequireCurrentServerAsync();
         await using var services = Services();
         using var registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var check = new DatabaseHealthCheck(services.GetRequiredService<IServiceScopeFactory>(), registry, new OrganizationSchema(), new OutboxStatus(), clock);
+        using var keys = Keys(clock);
+        var check = Check(services, registry, new OutboxStatus(), keys, clock);
         await AddDeadAsync(services, clock.GetUtcNow());
 
         clock.Advance(EmailAdministration.AlertWindow - TimeSpan.FromMinutes(1));
@@ -92,6 +103,52 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
         await AddDeadAsync(services, clock.GetUtcNow());
         Assert.Equal("2 e-mails died within the last day.", (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Description);
         Assert.Equal(TimeSpan.FromDays(1), EmailAdministration.AlertWindow);
+    }
+
+    [Fact]
+    public async Task A_server_older_than_the_operators_minimum_makes_the_cabinet_degraded()
+    {
+        // Audit finding DB-03: the operator's setting raises the minimum of the server's own major release.
+        database.Reset();
+        await using var services = Services();
+        using var registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
+        using var keys = Keys(TimeProvider.System);
+        var version = await ServerVersionAsync();
+        var minimum = string.Create(CultureInfo.InvariantCulture, $"{version.Major}.{version.Minor + 100}");
+
+        var result = await Check(services, registry, new OutboxStatus(), keys, TimeProvider.System, minimum).CheckHealthAsync(new HealthCheckContext(), Token);
+
+        Assert.Equal(HealthStatus.Degraded, result.Status);
+        Assert.Contains($"older than {minimum}", result.Description, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The key of the chains, given instead of the master's secret.
+    /// </summary>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The keys.</returns>
+    private static AuditChainKeys Keys(TimeProvider clock)
+    {
+        var keys = new AuditChainKeys(null!, null!, null!, clock, NullLogger<AuditChainKeys>.Instance);
+        keys.Use(new AuditChainKey(RandomNumberGenerator.GetBytes(32)));
+        return keys;
+    }
+
+    /// <summary>
+    /// The readiness check.
+    /// </summary>
+    /// <param name="services">The services of the master database.</param>
+    /// <param name="registry">The registry.</param>
+    /// <param name="outbox">The outbox counts.</param>
+    /// <param name="keys">The key of the chains.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="minimum">The oldest server release the operator trusts, if set.</param>
+    /// <returns>The check.</returns>
+    private static DatabaseHealthCheck Check(ServiceProvider services, OrganizationRegistry registry, OutboxStatus outbox, AuditChainKeys keys, TimeProvider clock, string? minimum = null)
+    {
+        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        var trails = new AuditTrails(scopes, null!, registry, null!, new OrganizationSchema(), keys, null!, clock, NullLogger<AuditTrails>.Instance);
+        return new DatabaseHealthCheck(scopes, registry, new OrganizationSchema(), outbox, trails, Options.Create(new DatabaseOptions { MinimumServerVersion = minimum }), clock);
     }
 
     /// <summary>
@@ -115,6 +172,24 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
         master.OutboxEmails.AddRange(refused, failed);
         await master.SaveChangesAsync(Token);
     }
+
+    /// <summary>
+    /// The version of the test server.
+    /// </summary>
+    /// <returns>The version.</returns>
+    private async Task<Version> ServerVersionAsync()
+    {
+        await using var master = new MasterDbContext(database.MasterOptions);
+        await master.Database.OpenConnectionAsync(Token);
+        return ((NpgsqlConnection)master.Database.GetDbConnection()).PostgreSqlVersion;
+    }
+
+    /// <summary>
+    /// Skips a test that expects a healthy cabinet on a server without the known security fixes (which degrades it).
+    /// </summary>
+    /// <returns>A task.</returns>
+    private async Task RequireCurrentServerAsync()
+        => Required.SkipWhen(PostgresReleases.WarningOf("PostgreSQL server", await ServerVersionAsync(), null) is not null, "The PostgreSQL server of the tests lacks the known security fixes, which makes the cabinet degraded: update it.");
 
     /// <summary>
     /// The services of the master test database.

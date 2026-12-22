@@ -47,7 +47,12 @@ export function OrganizationsPage() {
             key: "state",
             title: t`Статус`,
             render: (organization) => (
-                <OrganizationStateBadge state={organization.state} isCurrent={organization.isCurrent} step={organization.creationStep} />
+                <OrganizationStateBadge
+                    state={organization.state}
+                    isCurrent={organization.isCurrent}
+                    step={organization.creationStep}
+                    deleteAfter={organization.deleteAfter}
+                />
             ),
         },
         { key: "members", title: t`Працівники`, end: true, render: (organization) => formatNumber(organization.memberCount) },

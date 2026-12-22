@@ -179,6 +179,7 @@ public sealed partial class DatabaseInitializer(
 
         await startLock.EnsureHeldAsync(cancellationToken);
         await PrepareMasterRoleAsync(cancellationToken);
+        await ReportServerVersionAsync(cancellationToken);
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
         await ReportLocaleAsync(cancellationToken);
@@ -344,6 +345,15 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogDeferredPrepared(ILogger logger, string code);
 
     /// <summary>
+    /// Logs that every account of the server may connect to the master (audit DB-05) and the start could not change it.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="database">The master database.</param>
+    /// <param name="remedy">The statements that close it.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Every account of the PostgreSQL server may connect to the master database {Database} (CONNECT or TEMPORARY of PUBLIC), the roles of every organization too, and the account of ConnectionStrings:Database does not own the database, so the start cannot take that back. Let the database's owner or a superuser run: {Remedy} (docs/DEPLOYMENT.md)")]
+    private static partial void LogMasterOpen(ILogger logger, string database, string remedy);
+
+    /// <summary>
     /// Logs that the owner's account of the master database holds powers it does not need.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -366,6 +376,14 @@ public sealed partial class DatabaseInitializer(
     /// <param name="database">The master database.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The master database {Database} is not in UTF8 or its locale (LC_CTYPE) does not fold Ukrainian letters: names, codes and addresses compare case-sensitively in Cyrillic and their unique indexes admit «ІТ» beside «іт». Create the cluster with a UTF-8 locale (initdb --locale-provider=icu --icu-locale=uk-UA, docs/DEPLOYMENT.md)")]
     private static partial void LogLocaleFoldsNothing(ILogger logger, string database);
+
+    /// <summary>
+    /// Logs a PostgreSQL server without the known security fixes.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="problem">What is wrong.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Problem}")]
+    private static partial void LogOutdatedServer(ILogger logger, string problem);
 
     /// <summary>
     /// Logs that the collation of databases changed since they were created.
@@ -565,6 +583,22 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Warns when the PostgreSQL server lacks the known security fixes (audit finding DB-03; <see cref="PostgresReleases"/>):
+    /// the readiness is degraded until it is updated.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportServerVersionAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(master.OwnerConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        if (PostgresReleases.WarningOf("PostgreSQL server", connection.PostgreSqlVersion, databaseOptions.Value.MinimumServerVersion) is { } problem)
+        {
+            LogOutdatedServer(logger, problem);
+        }
+    }
+
+    /// <summary>
     /// Warns when the master's encoding or locale cannot fold Ukrainian letters (every database of the cabinet copies
     /// them: <c>citext</c> compares names, codes and addresses through <c>lower()</c>, so under <c>LC_CTYPE=C</c>
     /// «ІТ-відділ» and «іт-відділ» would both pass a unique index), and when a database's collation changed under it
@@ -755,8 +789,17 @@ public sealed partial class DatabaseInitializer(
     private async Task PrepareMasterRoleAsync(bool onlyAdd, CancellationToken cancellationToken)
     {
         var limit = databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers, organizationOptions.Value.MigrationParallelism);
+        var logs = configuration.GetConnectionString("Logs");
+
+        // The cabinet's own accounts are let into the master before the administration account opens it, everybody else is
+        // shut out once the application role is (audit DB-05). An operator's command only adds, like everywhere here.
+        await admin.AdmitToMasterAsync(master, logs, cancellationToken);
         await admin.EnsureMasterRoleAsync(master, limit, onlyAdd, cancellationToken);
         await admin.GrantMasterAsync(master, onlyAdd, cancellationToken);
+        if (!onlyAdd && await admin.CloseMasterAsync(master, logs, cancellationToken) is { } remedy)
+        {
+            LogMasterOpen(logger, master.DatabaseName, remedy);
+        }
     }
 
     /// <summary>
@@ -827,6 +870,9 @@ public sealed partial class DatabaseInitializer(
 
         switch (organization.State)
         {
+            case OrganizationState.Deleting when organization.DeleteAfter > timeProvider.GetUtcNow():
+                // Decided, not due yet (audit DB-01): everything stays as it is until then.
+                return true;
             case OrganizationState.Deleting:
                 // Under the lock of that organization, like the background work (which may hold it on another server): what
                 // another holder works on is theirs, and nothing is reported as finished (review R4-V07).
@@ -895,10 +941,9 @@ public sealed partial class DatabaseInitializer(
             await databases.LockAsync(organization, cancellationToken);
         }
 
-        if (organization.FileKey is null)
-        {
-            organization.KeepFilesWith(scope.ServiceProvider.GetRequiredService<FileKeys>().NewFor(organization.Id));
-        }
+        // Its key of the files must be there and readable: a lost one is never replaced (audit DB-01) — a new key would
+        // leave every file and backup of the organization unreadable without a word —, the organization stays unavailable.
+        scope.ServiceProvider.GetRequiredService<FileKeys>().Of(organization);
 
         var version = await databases.MigrateAsync(organization, cancellationToken);
         if (version != organization.SchemaVersion)

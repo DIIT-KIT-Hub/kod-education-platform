@@ -642,6 +642,10 @@ msgstr "Without a parent unit, it becomes a separate top-level organization."
 msgid "Без нього підписати документ не можна."
 msgstr "You cannot sign a document without it."
 
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Без очікування і без можливості скасувати."
+msgstr "No wait and no way to cancel."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без посади користувач не матиме доступу до розділів кабінету."
 msgstr "Without a position, the user won't have access to the cabinet's sections."
@@ -889,6 +893,35 @@ msgstr "Certificate issuer"
 msgid "видавця сертифіката немає в Довірчому списку"
 msgstr "the certificate's issuer is not on the trust list"
 
+#. placeholder {0}: insideQuotes(organization.name)
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Видалення організації «{0}» призначено"
+msgstr "Deletion of “{0}” is scheduled"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Видалення організації призначено"
+msgstr "Organization deletion scheduled"
+
+#. placeholder {0}: formatDateTime(organization.deleteAfter)
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Видалення організації призначено на {0}. До того часу її база, файли й ключ цілі, але організація не працює. Видалення можна скасувати або виконати зараз."
+msgstr "The organization is scheduled for deletion on {0}. Until then its database, files and key stay intact, but the organization does not work. You can cancel the deletion or carry it out now."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Видалення організації скасовано"
+msgstr "Organization deletion cancelled"
+
+#: src/features/admin/components/OrganizationStateBadge.tsx
+msgid "Видалення призначено"
+msgstr "Deletion scheduled"
+
+#. placeholder {0}: insideQuotes(organization.name)
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Видалення скасовано: організація «{0}» знову призупинена"
+msgstr "Deletion cancelled: “{0}” is suspended again"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Видалення чатів і повідомлень"
@@ -930,6 +963,10 @@ msgstr "Delete for all members"
 msgid "Видалити документ?"
 msgstr "Delete the document?"
 
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Видалити зараз"
+msgstr "Delete now"
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Видалити ключ доступу"
 msgstr "Remove passkey"
@@ -957,6 +994,10 @@ msgstr "Delete the route?"
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити назавжди"
 msgstr "Delete permanently"
+
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Видалити негайно"
+msgstr "Delete right away"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Видалити новину?"
@@ -7415,6 +7456,10 @@ msgctxt "audit-field"
 msgid "Призначення"
 msgstr "Purpose"
 
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Призначити видалення"
+msgstr "Schedule deletion"
+
 #: src/shared/i18n/display.ts
 msgctxt "organization-state"
 msgid "Призупинена"
@@ -7711,6 +7756,11 @@ msgstr "Signature level"
 msgctxt "audit-field"
 msgid "Рівень підпису документа"
 msgstr "Document signature level"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рішення про видалення"
+msgstr "Deletion decision"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -8094,6 +8144,10 @@ msgstr "Undo (Ctrl+Z)"
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Скасувати вибір"
 msgstr "Undo choice"
+
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Скасувати видалення"
+msgstr "Cancel deletion"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути автентифікатор"
@@ -9332,6 +9386,10 @@ msgstr "This is an organization"
 msgid "Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи»."
 msgstr "This is the original without signatures. Download the signed files in the “Signatures” section."
 
+#: src/features/admin/components/OrganizationActions.tsx
+msgid "Це станеться за {days} дн.: до того часу все лишається на місці, і видалення можна скасувати на сторінці організації."
+msgstr "This happens in {days} day(s): until then everything stays in place, and the deletion can be cancelled on the organization's page."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Цей браузер не підтримує ключі доступу. Додайте ключ в іншому браузері або оновіть цей."
 msgstr "This browser doesn't support passkeys. Add one in another browser or update this one."
@@ -9385,6 +9443,11 @@ msgstr "Time"
 msgctxt "audit-field"
 msgid "Час анулювання"
 msgstr "Annulled at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час видалення"
+msgstr "Deletion time"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

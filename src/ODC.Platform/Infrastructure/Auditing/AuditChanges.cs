@@ -50,6 +50,7 @@ internal static class AuditChanges
         typeof(AuditEntry),
         typeof(AuditLink),
         typeof(AuditCheckpoint),
+        typeof(QuarantinedAuditLink),
         typeof(OutboxMessage),
         typeof(InboxMessage),
         typeof(IdentityUserLogin<Guid>),

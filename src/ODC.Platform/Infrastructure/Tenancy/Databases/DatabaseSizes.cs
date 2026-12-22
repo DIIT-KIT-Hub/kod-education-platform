@@ -1,4 +1,5 @@
 using Npgsql;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -37,6 +38,11 @@ public sealed class DatabaseSizes(OrganizationDatabases databases)
             await connection.OpenAsync(limited.Token);
             await using var command = new NpgsqlCommand("SELECT pg_database_size(current_database())", connection);
             return (long)(await command.ExecuteScalarAsync(limited.Token))!;
+        }
+        catch (OrganizationUnavailableException refused)
+        {
+            // The registry misses the passwords: the card still shows the organization.
+            throw new NpgsqlException(refused.Message, refused);
         }
         catch (OperationCanceledException slow) when (!cancellationToken.IsCancellationRequested)
         {

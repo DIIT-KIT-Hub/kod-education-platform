@@ -112,6 +112,12 @@ public static class AuditActions
     /// <summary>Organization deleted with its database, files and key.</summary>
     public const string OrganizationDeleted = "organizations.deleted";
 
+    /// <summary>A platform administrator decided to delete an organization after the days of grace.</summary>
+    public const string OrganizationDeletionScheduled = "organizations.deletion-scheduled";
+
+    /// <summary>A decided deletion of an organization taken back before anything was deleted.</summary>
+    public const string OrganizationDeletionCancelled = "organizations.deletion-cancelled";
+
     /// <summary>New passwords of an organization's database roles.</summary>
     public const string OrganizationPasswordsRotated = "organizations.passwords-rotated";
 
