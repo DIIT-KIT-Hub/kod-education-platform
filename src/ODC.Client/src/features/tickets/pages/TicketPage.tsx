@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, LifeBuoy, Lock, UserCheck } from "lucide-react";
+import { useState } from "react";
 import { useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
@@ -55,7 +56,10 @@ export function TicketPage() {
     const me = useCurrentUser().id;
     const hub = useAdminCrumbs();
     const run = useTicketChange();
-    const ticket = useQuery({ ...ticketQuery(id), meta: { loadErrors: "refusal-is-content" } });
+    // The earlier parts of a long history the reader opened, and the request they belong to.
+    const [opened, setOpened] = useState({ id, earlier: 0 });
+    const earlier = opened.id === id ? opened.earlier : 0;
+    const ticket = useQuery({ ...ticketQuery(id, earlier), meta: { loadErrors: "refusal-is-content" } });
 
     if (ticket.isPending) {
         return <SkeletonPage />;
@@ -113,7 +117,13 @@ export function TicketPage() {
 
             <div className={layout.split}>
                 <div className={layout.stackLg}>
-                    <TicketThread messages={data.messages} />
+                    <TicketThread
+                        messages={data.messages}
+                        description={data.description}
+                        hasEarlier={data.hasEarlier}
+                        loading={ticket.isFetching}
+                        onLoadEarlier={() => setOpened({ id, earlier: earlier + 1 })}
+                    />
                     {data.canReply ? (
                         <ReplyBox
                             ticketId={data.id}

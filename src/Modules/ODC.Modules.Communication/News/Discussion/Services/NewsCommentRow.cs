@@ -1,10 +1,13 @@
-namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
+using ODC.SharedKernel.Dtos;
+
+namespace ODC.Modules.Communication.News.Discussion.Services;
 
 /// <summary>
 /// A comment projected from the database.
 /// </summary>
 /// <param name="Id">The identifier.</param>
 /// <param name="ParentId">The parent comment.</param>
+/// <param name="RootId">The top-level comment of its thread.</param>
 /// <param name="Depth">The nesting level.</param>
 /// <param name="AuthorId">The author.</param>
 /// <param name="LastName">The author's last name.</param>
@@ -18,6 +21,7 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 internal sealed record NewsCommentRow(
     Guid Id,
     Guid? ParentId,
+    Guid RootId,
     int Depth,
     Guid AuthorId,
     string LastName,
@@ -27,4 +31,10 @@ internal sealed record NewsCommentRow(
     string Body,
     DateTimeOffset CreatedAt,
     DateTimeOffset? EditedAt,
-    bool IsDeleted);
+    bool IsDeleted)
+{
+    /// <summary>
+    /// Gets the author as shown to people.
+    /// </summary>
+    public UserRefDto Author => new(AuthorId, MiddleName is null ? $"{LastName} {FirstName}" : $"{LastName} {FirstName} {MiddleName}", PhotoId);
+}

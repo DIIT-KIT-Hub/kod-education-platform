@@ -416,4 +416,28 @@ describe("Discussion", () => {
         expect(screen.getByRole("button", { name: "До всіх коментарів" })).toBeInTheDocument();
         scrolled.mockRestore();
     });
+
+    it("loads the rest of a long thread in parts and keeps it after a refresh", async () => {
+        const first = makeComment({ depth: 1, body: "Перша відповідь" });
+        const thread = makeComment({ body: "Довга гілка", replies: [first], replyCount: 3, moreAfter: "place-1" });
+        const parts = mockApi("get", "/api/v1/news/{articleId}/comments/{commentId}/replies", ({ query }) =>
+            Response.json(
+                query.get("after") === "place-1"
+                    ? { replies: [makeComment({ parentId: thread.id, depth: 1, body: "Друга відповідь" })], moreAfter: "place-2" }
+                    : { replies: [makeComment({ parentId: first.id, depth: 2, body: "Третя відповідь" })], moreAfter: null },
+            ),
+        );
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [thread], commentCount: 4 }));
+
+        await user.click(await screen.findByRole("button", { name: "Завантажити ще відповіді цього обговорення: 2" }));
+        expect(await screen.findByText("Друга відповідь")).toBeInTheDocument();
+        await user.click(await screen.findByRole("button", { name: "Завантажити ще відповіді цього обговорення: 1" }));
+        expect(await screen.findByText("Третя відповідь")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Завантажити ще відповіді/ })).not.toBeInTheDocument();
+
+        const before = parts.length;
+        await user.click(screen.getByRole("button", { name: "Оновити" }));
+        await waitFor(() => expect(parts.length).toBe(before + 2));
+        expect(screen.getByText("Третя відповідь")).toBeInTheDocument();
+    });
 });

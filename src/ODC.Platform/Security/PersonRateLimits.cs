@@ -20,6 +20,18 @@ public static class PersonRateLimits
         => RateLimitPartition.GetFixedWindowLimiter(KeyOf(context, policy), _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = window });
 
     /// <summary>
+    /// At most a number of requests within a window of time and within a longer one: a burst and a steady stream have limits
+    /// of their own.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="policy">The name of the policy.</param>
+    /// <param name="burst">The number of requests within the short window, and that window.</param>
+    /// <param name="total">The number of requests within the long window, and that window.</param>
+    /// <returns>The partition.</returns>
+    public static RateLimitPartition<string> Within(HttpContext context, string policy, (int Limit, TimeSpan Window) burst, (int Limit, TimeSpan Window) total)
+        => RateLimitPartition.Get(KeyOf(context, policy), _ => RateLimiter.CreateChained(WindowOf(burst), WindowOf(total)));
+
+    /// <summary>
     /// At most a number of requests under way at once; one more is refused, never queued.
     /// </summary>
     /// <param name="context">The request.</param>
@@ -28,6 +40,15 @@ public static class PersonRateLimits
     /// <returns>The partition.</returns>
     public static RateLimitPartition<string> AtOnce(HttpContext context, string policy, int limit)
         => RateLimitPartition.GetConcurrencyLimiter(KeyOf(context, policy), _ => new ConcurrencyLimiterOptions { PermitLimit = limit, QueueLimit = 0 });
+
+    /// <summary>
+    /// A window of a chain. It keeps no timer of its own (the partitions replenish the whole chain): a chain that goes away
+    /// does not dispose its parts.
+    /// </summary>
+    /// <param name="limit">The number of requests and the window.</param>
+    /// <returns>The limiter.</returns>
+    private static FixedWindowRateLimiter WindowOf((int Limit, TimeSpan Window) limit)
+        => new(new FixedWindowRateLimiterOptions { PermitLimit = limit.Limit, Window = limit.Window, AutoReplenishment = false });
 
     /// <summary>
     /// The key of a person's partition.

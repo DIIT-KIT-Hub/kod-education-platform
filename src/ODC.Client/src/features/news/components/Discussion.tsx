@@ -18,6 +18,7 @@ import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
 import { discussionQuery, newsApi, newsKeys } from "@/features/news/api/newsApi";
+import { countLoadedReplies, findPath } from "@/features/news/lib/discussionTree";
 import styles from "./Discussion.module.css";
 import { ReactionBar } from "./ReactionBar";
 
@@ -55,6 +56,10 @@ interface DiscussionActions {
     readonly edit: (commentId: string, body: string) => Promise<boolean>;
     readonly remove: (commentId: string) => Promise<void>;
     readonly focus: (comment: NewsCommentDto) => void;
+    /** Loads the next replies of a thread longer than one answer of the server. */
+    readonly loadMore: (threadId: string) => void;
+    /** Whether the discussion is being loaded. */
+    readonly loading: boolean;
 }
 
 /**
@@ -72,7 +77,13 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const page = Math.max(1, Number(params.get("comments")) || 1);
     // The discussion reads in the order it happened: a new comment comes after the last one, as in a thread.
     const sort = sorts.find((item) => item === params.get("sort")) ?? "Oldest";
-    const discussion = useQuery(discussionQuery(articleId, page, sort));
+    const { hash } = useLocation();
+    // The comment a link leads to, and the reader's own reply in a thread too long for one answer.
+    const linked = hash.startsWith(commentAnchor) ? hash.slice(commentAnchor.length) : null;
+    const [own, setOwn] = useState<string | null>(null);
+    const [parts, setParts] = useState<Readonly<Record<string, number>>>({});
+    const wanted = [linked, own].filter((id) => id !== null);
+    const discussion = useQuery(discussionQuery(articleId, { page, sort, parts, wanted }));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [editing, setEditing] = useState<string | null>(null);
     // Measured once: turning the phone does not regroup the branches the reader is in.
@@ -86,7 +97,6 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const showOwn = useRef<"first" | "last" | null>(null);
 
     const reload = () => queryClient.invalidateQueries({ queryKey: newsKeys.discussion(articleId) });
-    const { hash } = useLocation();
     const loaded = discussion.data !== undefined;
 
     // A link to a comment (a reply notification) scrolls to it once the discussion is there; :target marks it.
@@ -148,9 +158,17 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             await run(() => newsApi.react(articleId, commentId, kind));
         },
         comment: async (parentId, body) => {
-            const done = await run(() => newsApi.comment(articleId, parentId, body));
+            let created: string | null = null;
+            const done = await run(async () => {
+                created = (await newsApi.comment(articleId, parentId, body)).id;
+            });
             if (done && parentId) {
                 setReplyTo(null);
+
+                // The newest reply stands at the end of a long thread, which may not be loaded yet.
+                if (data.comments.some((thread) => thread.moreAfter !== null)) {
+                    setOwn(created);
+                }
             }
 
             // A new thread: the last page in the order of writing (the first one for the newest first).
@@ -185,13 +203,16 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             setChosen({ hash, id: comment.id });
             section.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         },
+        loadMore: (threadId) => setParts({ ...parts, [threadId]: (data.loadedParts[threadId] ?? 0) + 1 }),
+        loading: discussion.isFetching,
     };
 
     // The branch shown on its own: the reader's choice, else the one that holds the comment of the link when the list
     // would fold it away. It follows the reloads (its replies may change), and closes when it is gone.
-    const linked = hash.startsWith(commentAnchor) ? hash.slice(commentAnchor.length) : null;
     const branchId = chosen?.hash === hash ? chosen.id : linked && foldedBranchOf(data.comments, linked, maxDepth);
-    const branch = branchId ? (findPath(data.comments, branchId).at(-1) ?? null) : null;
+    const branchPath = branchId ? findPath(data.comments, branchId) : [];
+    const branch = branchPath.at(-1) ?? null;
+    const branchThread = branchPath[0];
     const commentCount = data.commentCount;
 
     return (
@@ -235,6 +256,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                     <ol className={styles.thread}>
                         <CommentNode comment={branch} actions={actions} depthOffset={branch.depth} />
                     </ol>
+                    {branch !== branchThread && branchThread && <MoreReplies thread={branchThread} actions={actions} />}
                 </>
             ) : (
                 <>
@@ -271,27 +293,6 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             )}
         </section>
     );
-}
-
-/**
- * Finds a comment anywhere in the threads with the comments it stands under.
- * @param comments The threads.
- * @param id The comment.
- * @returns The comments from the start of the thread down to the comment itself; empty when it is not there.
- */
-function findPath(comments: readonly NewsCommentDto[], id: string): readonly NewsCommentDto[] {
-    for (const comment of comments) {
-        if (comment.id === id) {
-            return [comment];
-        }
-
-        const below = findPath(comment.replies, id);
-        if (below.length > 0) {
-            return [comment, ...below];
-        }
-    }
-
-    return [];
 }
 
 /**
@@ -479,9 +480,30 @@ function CommentNode({ comment, actions, depthOffset }: CommentNodeProps) {
                             </ol>
                         )
                     )}
+                    {(showAll || hidden <= 0) && <MoreReplies thread={comment} actions={actions} />}
                 </div>
             </article>
         </li>
+    );
+}
+
+/**
+ * Loads the next replies of a thread longer than one answer of the server; nothing under a thread that is whole.
+ * @param props The start of the thread and the actions.
+ * @returns The button.
+ */
+function MoreReplies({ thread, actions }: { readonly thread: NewsCommentDto; readonly actions: DiscussionActions }) {
+    const { t } = useLingui();
+    if (thread.moreAfter === null) {
+        return null;
+    }
+
+    const remaining = Math.max(1, thread.replyCount - countLoadedReplies(thread));
+    return (
+        <button type="button" className={styles.more} disabled={actions.loading} onClick={() => actions.loadMore(thread.id)}>
+            <Plus aria-hidden="true" />
+            {t`Завантажити ще відповіді цього обговорення: ${remaining}`}
+        </button>
     );
 }
 

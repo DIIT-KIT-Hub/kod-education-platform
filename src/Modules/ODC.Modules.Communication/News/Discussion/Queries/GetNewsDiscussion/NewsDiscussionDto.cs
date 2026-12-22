@@ -6,7 +6,7 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 /// The reactions and one page of comment threads under an article.
 /// </summary>
 /// <param name="Reactions">The reactions to the article.</param>
-/// <param name="Comments">The top-level comments of the page, each with its whole branch of replies.</param>
+/// <param name="Comments">The top-level comments of the page, each with its branch of replies (the first ones of a long branch).</param>
 /// <param name="CommentCount">The number of all comments and replies (deleted ones excluded).</param>
 /// <param name="ThreadCount">The number of top-level comments (the pages are counted from it).</param>
 /// <param name="Page">The 1-based page.</param>

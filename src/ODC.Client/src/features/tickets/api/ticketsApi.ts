@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { TicketCategory, TicketPriority, TicketStatus } from "@/shared/api/schema";
+import type { TicketCategory, TicketDetailsDto, TicketPriority, TicketStatus } from "@/shared/api/schema";
 
 /**
  * The search, filters, sorting and paging of a request list (from the address).
@@ -87,14 +87,40 @@ export function allTicketsQuery(filters: TicketFilters) {
 }
 
 /**
+ * Loads a request and the earlier parts of its history the reader opened: the server answers with its newest entries.
+ * @param id The request.
+ * @param earlier The number of the earlier parts.
+ * @param signal Cancels the calls.
+ * @returns The request; its description stands apart only while entries are missing between it and the messages.
+ */
+async function loadTicket(id: string, earlier: number, signal: AbortSignal): Promise<TicketDetailsDto> {
+    let ticket = await unwrap(api.GET("/api/v1/tickets/{id}", { signal, params: { path: { id } } }));
+    for (let left = earlier; left > 0 && ticket.hasEarlier && ticket.messages[0]; left--) {
+        const part = await unwrap(
+            api.GET("/api/v1/tickets/{id}/messages", { signal, params: { path: { id }, query: { before: ticket.messages[0].id } } }),
+        );
+        ticket = {
+            ...ticket,
+            messages: [...part.messages, ...ticket.messages],
+            hasEarlier: part.hasEarlier,
+            description: part.hasEarlier ? ticket.description : null,
+        };
+    }
+
+    return ticket;
+}
+
+/**
  * A request with its history.
  * @param id The request.
+ * @param earlier How many earlier parts of a long history are shown.
  * @returns The query.
  */
-export function ticketQuery(id: string) {
+export function ticketQuery(id: string, earlier = 0) {
     return queryOptions({
-        queryKey: ticketKeys.details(id),
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/tickets/{id}", { signal, params: { path: { id } } })),
+        queryKey: [...ticketKeys.details(id), earlier],
+        queryFn: ({ signal }) => loadTicket(id, earlier, signal),
+        placeholderData: (previous) => (previous?.id === id ? previous : undefined),
     });
 }
 

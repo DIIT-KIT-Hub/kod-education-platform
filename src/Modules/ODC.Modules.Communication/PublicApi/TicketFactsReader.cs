@@ -16,6 +16,6 @@ internal sealed class TicketFactsReader(MasterDbContext master) : ITicketFacts
     public async Task<TicketFactsDto?> GetTicketAsync(Guid ticketId, Guid actorId, CancellationToken cancellationToken)
     {
         var ticket = await master.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
-        return ticket is null ? null : new TicketFactsDto(ticket.Id, ticket.Number, ticket.Subject, ticket.CounterpartsOf(actorId));
+        return ticket is null ? null : new TicketFactsDto(ticket.Id, ticket.Number, ticket.Subject, ticket.AuthorId, ticket.CounterpartsOf(actorId));
     }
 }

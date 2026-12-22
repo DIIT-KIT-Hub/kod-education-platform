@@ -65,4 +65,54 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int EmailConfirmations { get; set; } = 5;
+
+    /// <summary>
+    /// Gets or sets the comments and replies under the news per person in a minute (audit RATE-05).
+    /// </summary>
+    [Range(1, 10_000)]
+    public int NewsComments { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets the comments and replies under the news per person in a day.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int NewsCommentsPerDay { get; set; } = 200;
+
+    /// <summary>
+    /// Gets or sets the reactions to the news and their comments per person in a minute.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int NewsReactions { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets the new requests to the support per person in an hour: every one is an e-mail to every handler (audit
+    /// RATE-10).
+    /// </summary>
+    [Range(1, 10_000)]
+    public int Tickets { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets the new requests to the support per person in a day.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int TicketsPerDay { get; set; } = 30;
+
+    /// <summary>
+    /// Gets or sets the messages in the requests to the support per person in a minute.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int TicketMessages { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets the messages to chats (a forward counts as one) per person in a minute.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int ChatMessages { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets how many times an hour one person sends the same document for signing again: every time its signers are
+    /// notified anew (audit OBJ-04).
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DocumentSubmissions { get; set; } = 5;
 }

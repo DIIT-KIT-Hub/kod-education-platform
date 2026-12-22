@@ -13,6 +13,12 @@ public static class RateLimitPolicies
     public const string Activation = "activation";
 
     /// <summary>
+    /// The messages a person sends to chats, forwarded ones too: at most <see cref="RateLimitOptions.ChatMessages"/> requests
+    /// a minute.
+    /// </summary>
+    public const string ChatMessages = "chat-messages";
+
+    /// <summary>
     /// The codes that confirm a changed address: one person asks for at most
     /// <see cref="RateLimitOptions.EmailConfirmations"/> an hour, since every one is an e-mail.
     /// </summary>
@@ -22,6 +28,19 @@ public static class RateLimitPolicies
     /// The messages of the signing relay: at most <see cref="RateLimitOptions.EuSignProxy"/> per person in a minute.
     /// </summary>
     public const string EuSignProxy = "eusign-proxy";
+
+    /// <summary>
+    /// The comments and replies under the news: every reply notifies someone, and everyone reads them. At most
+    /// <see cref="RateLimitOptions.NewsComments"/> per person in a minute and
+    /// <see cref="RateLimitOptions.NewsCommentsPerDay"/> in a day.
+    /// </summary>
+    public const string NewsComments = "news-comments";
+
+    /// <summary>
+    /// The reactions to the news and their comments: at most <see cref="RateLimitOptions.NewsReactions"/> per person in a
+    /// minute.
+    /// </summary>
+    public const string NewsReactions = "news-reactions";
 
     /// <summary>
     /// The people pickers that reach other organizations: at most <see cref="RateLimitOptions.PeopleSearch"/> searches per
@@ -41,6 +60,19 @@ public static class RateLimitPolicies
     /// server.
     /// </summary>
     public const string TaxNumberConfirmations = "tax-number-confirmations";
+
+    /// <summary>
+    /// The messages in the requests to the support: at most <see cref="RateLimitOptions.TicketMessages"/> per person in a
+    /// minute.
+    /// </summary>
+    public const string TicketMessages = "ticket-messages";
+
+    /// <summary>
+    /// The new requests to the support: every one is an e-mail to every handler. At most
+    /// <see cref="RateLimitOptions.Tickets"/> per person in an hour and <see cref="RateLimitOptions.TicketsPerDay"/> in a
+    /// day.
+    /// </summary>
+    public const string Tickets = "tickets";
 
     /// <summary>
     /// The import of people: one person imports (or tries a file) at most <see cref="RateLimitOptions.UserImports"/> times

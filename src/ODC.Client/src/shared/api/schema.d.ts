@@ -2751,7 +2751,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query: {
+                    before: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketHistoryDto"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -3003,6 +3026,46 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["NewsDiscussionDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/{articleId}/comments/{commentId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after: string;
+                };
+                header?: never;
+                path: {
+                    articleId: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsRepliesDto"];
                     };
                 };
             };
@@ -6414,6 +6477,8 @@ export interface components {
             combinedSignatureId: null | string;
             /** @description The signatures that no longer count because the document changed after them. */
             annulledSignatures: components["schemas"]["AnnulledSignatureItemDto"][];
+            /** @description The refusals of people who were taken off the route or asked again since. */
+            refusals: components["schemas"]["DocumentRefusalItemDto"][];
             archivedFrom: null | components["schemas"]["DocumentStatus"];
         };
         /** @description The current data of a document opened in the editor. */
@@ -6509,6 +6574,28 @@ export interface components {
              */
             authorPhotoId: null | string;
             archivedFrom: null | components["schemas"]["DocumentStatus"];
+        };
+        /** @description A refusal to sign that no longer stands on the route. */
+        DocumentRefusalItemDto: {
+            /**
+             * Format: uuid
+             * @description The refusal.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Who refused.
+             */
+            userId: string;
+            /** @description Their name. */
+            fullName: string;
+            /** @description The reason they gave. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When they refused.
+             */
+            refusedAt: string;
         };
         /** @enum {unknown} */
         DocumentScope: "Accessible" | "AwaitingMe" | "Authored" | "Involved" | "SignedByMe" | "Archive";
@@ -6809,12 +6896,17 @@ export interface components {
             replyCount: number;
             /** @description The direct replies, oldest first, each with its own branch. */
             replies: components["schemas"]["NewsCommentDto"][];
+            /**
+             * @description Of a top-level comment whose thread has more replies than the answer holds: where the next part begins (the parameter
+             *     `after` of the replies of the thread); `null` when the whole branch is here.
+             */
+            moreAfter: null | string;
         };
         /** @description The reactions and one page of comment threads under an article. */
         NewsDiscussionDto: {
             /** @description The reactions to the article. */
             reactions: components["schemas"]["ReactionSummaryDto"];
-            /** @description The top-level comments of the page, each with its whole branch of replies. */
+            /** @description The top-level comments of the page, each with its branch of replies (the first ones of a long branch). */
             comments: components["schemas"]["NewsCommentDto"][];
             /**
              * Format: int32
@@ -6896,6 +6988,16 @@ export interface components {
             viewCount: number;
             /** @description Gets the URL of a small cover for cards (the thumbnail of the cover image). */
             coverThumbnailUrl?: null | string;
+        };
+        /**
+         * @description The next part of the replies of one thread, in the order they were written (a flat list: the comment a reply answers may
+         *     be in an earlier part).
+         */
+        NewsRepliesDto: {
+            /** @description The replies at any depth of the thread, oldest first; none carries its own branch. */
+            replies: components["schemas"]["NewsCommentDto"][];
+            /** @description Where the next part begins, or `null` after the last one. */
+            moreAfter: null | string;
         };
         /** @description Body of `POST /api/v1/news` and `PUT /api/v1/news/{id}`. */
         NewsRequestDto: {
@@ -8419,8 +8521,11 @@ export interface components {
              * @description The moment of the last message or change.
              */
             lastActivityAt: string;
-            /** @description The history, oldest first (the first message is the description). */
+            description: null | components["schemas"]["TicketMessageDto"];
+            /** @description The newest entries of the history, oldest first; a history that fits begins with the description. */
             messages: components["schemas"]["TicketMessageDto"][];
+            /** @description Whether the history has entries before these (read with the history of the request). */
+            hasEarlier: boolean;
             /** @description Whether the current user submitted it. */
             isMine: boolean;
             /** @description Whether the current user handles requests (state, handler, category). */
@@ -8429,6 +8534,13 @@ export interface components {
             canReply: boolean;
             /** @description Whether the current user may close it. */
             canClose: boolean;
+        };
+        /** @description A part of the history of a request. */
+        TicketHistoryDto: {
+            /** @description The entries, oldest first. */
+            messages: components["schemas"]["TicketMessageDto"][];
+            /** @description Whether the request has entries before these. */
+            hasEarlier: boolean;
         };
         /** @description The request a call created. */
         TicketIdResponseDto: {
@@ -9160,6 +9272,7 @@ export type DocumentEditModelDto = components['schemas']['DocumentEditModelDto']
 export type DocumentFileInfoDto = components['schemas']['DocumentFileInfoDto'];
 export type DocumentKind = components['schemas']['DocumentKind'];
 export type DocumentListItemDto = components['schemas']['DocumentListItemDto'];
+export type DocumentRefusalItemDto = components['schemas']['DocumentRefusalItemDto'];
 export type DocumentScope = components['schemas']['DocumentScope'];
 export type DocumentSignatureItemDto = components['schemas']['DocumentSignatureItemDto'];
 export type DocumentSignerItemDto = components['schemas']['DocumentSignerItemDto'];
@@ -9184,6 +9297,7 @@ export type NewsCategoryDto = components['schemas']['NewsCategoryDto'];
 export type NewsCommentDto = components['schemas']['NewsCommentDto'];
 export type NewsDiscussionDto = components['schemas']['NewsDiscussionDto'];
 export type NewsListItemDto = components['schemas']['NewsListItemDto'];
+export type NewsRepliesDto = components['schemas']['NewsRepliesDto'];
 export type NewsRequestDto = components['schemas']['NewsRequestDto'];
 export type NewsViewCountDto = components['schemas']['NewsViewCountDto'];
 export type NotificationDto = components['schemas']['NotificationDto'];
@@ -9260,6 +9374,7 @@ export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];
 export type TicketClassificationRequestDto = components['schemas']['TicketClassificationRequestDto'];
 export type TicketDetailsDto = components['schemas']['TicketDetailsDto'];
+export type TicketHistoryDto = components['schemas']['TicketHistoryDto'];
 export type TicketIdResponseDto = components['schemas']['TicketIdResponseDto'];
 export type TicketListItemDto = components['schemas']['TicketListItemDto'];
 export type TicketMessageDto = components['schemas']['TicketMessageDto'];

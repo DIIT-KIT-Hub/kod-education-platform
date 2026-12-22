@@ -1,14 +1,17 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
 using ODC.Modules.Communication.News.Discussion.Commands.EditNewsComment;
 using ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
+using ODC.Modules.Communication.News.Discussion.Queries.GetNewsReplies;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel.Results;
 
@@ -21,7 +24,7 @@ namespace ODC.Modules.Communication.News.Discussion.Controllers;
 internal sealed class NewsDiscussionController : ApiControllerBase
 {
     /// <summary>
-    /// Gets the reactions to an article and one page of its comment threads, each with its whole branch of replies.
+    /// Gets the reactions to an article and one page of its comment threads, each with its branch of replies (the first ones of a long branch).
     /// </summary>
     /// <param name="articleId">The article.</param>
     /// <param name="handler">The handler.</param>
@@ -41,6 +44,24 @@ internal sealed class NewsDiscussionController : ApiControllerBase
         => (await handler.HandleAsync(new GetNewsDiscussionQuery(articleId, page, pageSize, sort), cancellationToken)).ToOk();
 
     /// <summary>
+    /// Gets the next part of the replies of a long thread, in the order they were written.
+    /// </summary>
+    /// <param name="articleId">The article.</param>
+    /// <param name="commentId">The top-level comment of the thread.</param>
+    /// <param name="after">Where the part begins (<c>moreAfter</c> of the thread or of the part before).</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The replies.</returns>
+    [HttpGet("comments/{commentId:guid}/replies")]
+    public async Task<Results<Ok<NewsRepliesDto>, ProblemHttpResult>> GetNewsRepliesAsync(
+        Guid articleId,
+        Guid commentId,
+        [FromQuery] string after,
+        IRequestHandler<GetNewsRepliesQuery, Result<NewsRepliesDto>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new GetNewsRepliesQuery(articleId, commentId, after), cancellationToken)).ToOk();
+
+    /// <summary>
     /// Adds a comment or a reply.
     /// </summary>
     /// <param name="articleId">The article.</param>
@@ -49,6 +70,7 @@ internal sealed class NewsDiscussionController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the new identifier.</returns>
     [HttpPost("comments")]
+    [EnableRateLimiting(RateLimitPolicies.NewsComments)]
     public async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> CommentOnNewsAsync(
         Guid articleId,
         CommentRequestDto comment,
@@ -100,6 +122,7 @@ internal sealed class NewsDiscussionController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the article.</returns>
     [HttpPost("reactions/{kind}")]
+    [EnableRateLimiting(RateLimitPolicies.NewsReactions)]
     public async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ReactToNewsAsync(
         Guid articleId,
         ReactionKind kind,
@@ -117,6 +140,7 @@ internal sealed class NewsDiscussionController : ApiControllerBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the comment.</returns>
     [HttpPost("comments/{commentId:guid}/reactions/{kind}")]
+    [EnableRateLimiting(RateLimitPolicies.NewsReactions)]
     public async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ReactToNewsCommentAsync(
         Guid articleId,
         Guid commentId,
