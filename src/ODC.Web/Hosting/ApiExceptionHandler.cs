@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Errors;
@@ -61,6 +62,8 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
         var problem = new ProblemDetails { Status = status, Detail = detail };
         problem.Extensions["code"] = code;
+        problem.Extensions["traceId"] = OdcTelemetry.CurrentTraceId() ?? httpContext.TraceIdentifier;
+        RequestStatistics.Current?.Answered(code);
 
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext

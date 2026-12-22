@@ -47,7 +47,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | Package | License |
 | --- | --- |
 | Microsoft ASP.NET Core, Entity Framework Core, Identity, OpenAPI, IdentityModel | MIT |
-| Npgsql, Npgsql.EntityFrameworkCore.PostgreSQL | PostgreSQL License |
+| Npgsql, Npgsql.EntityFrameworkCore.PostgreSQL, Npgsql.OpenTelemetry | PostgreSQL License |
 | EFCore.NamingConventions | Apache-2.0 |
 | NetVips | MIT |
 | NetVips.Native (libvips and the libraries it bundles) | LGPL-2.1-or-later (libvips); see "Native image libraries" below |
@@ -60,6 +60,8 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | Scalar.AspNetCore | MIT |
 | Serilog, Serilog.AspNetCore | Apache-2.0 |
 | Serilog.Sinks.Postgresql.Alternative | MIT |
+| Serilog.Sinks.OpenTelemetry | Apache-2.0 |
+| OpenTelemetry (`OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol`, `.Instrumentation.AspNetCore`, `.Instrumentation.Http`, `.Instrumentation.Runtime`) | Apache-2.0 |
 
 ### Client (npm)
 

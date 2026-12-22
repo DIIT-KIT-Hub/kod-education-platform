@@ -28,6 +28,11 @@ public sealed class OutboxMessage
     public const int MaxTypeLength = 200;
 
     /// <summary>
+    /// The length of a W3C <c>traceparent</c> (version 00).
+    /// </summary>
+    public const int TraceParentLength = 55;
+
+    /// <summary>
     /// How long the dispatcher leaves a new message to the request that wrote it.
     /// </summary>
     public static readonly TimeSpan Grace = TimeSpan.FromMinutes(1);
@@ -45,8 +50,10 @@ public sealed class OutboxMessage
     /// <param name="occurredAt">When it was written.</param>
     /// <param name="batch">The messages written with it (<see langword="null"/>: a batch of its own).</param>
     /// <param name="goesFirst">Whether the others of its batch wait for it.</param>
-    public OutboxMessage(string type, string payload, DateTimeOffset occurredAt, Guid? batch = null, bool goesFirst = false)
+    /// <param name="traceParent">The W3C <c>traceparent</c> of the work that wrote it, or null.</param>
+    public OutboxMessage(string type, string payload, DateTimeOffset occurredAt, Guid? batch = null, bool goesFirst = false, string? traceParent = null)
     {
+        TraceParent = traceParent is { Length: TraceParentLength } ? traceParent : null;
         Type = type;
         Payload = payload;
         OccurredAt = occurredAt;
@@ -94,6 +101,13 @@ public sealed class OutboxMessage
     /// <see cref="IntegrationEventAttribute.First"/>): while it is neither processed nor dead they wait.
     /// </summary>
     public bool GoesFirst { get; private set; }
+
+    /// <summary>
+    /// Gets the W3C <c>traceparent</c> of the request or reaction that wrote it: its delivery, however late, continues
+    /// that trace, so the spans, log lines and audit entries of the reactions share the trace identifier of the request
+    /// that caused them (OpenTelemetry messaging conventions). Null when it was written outside a trace.
+    /// </summary>
+    public string? TraceParent { get; private set; }
 
     /// <summary>
     /// Gets the failed deliveries so far.

@@ -5,6 +5,7 @@ using ODC.SharedKernel.Localization;
 using ODC.Web.Composition;
 using ODC.Web.Hosting;
 using ODC.Web.Logging;
+using ODC.Web.Telemetry;
 using Serilog;
 
 // Ukrainian outside of requests too (background services, startup), whatever the server OS language is.
@@ -26,6 +27,7 @@ try
 
     var builder = WebApplication.CreateBuilder(hostArguments);
     builder.AddApplicationLogging();
+    builder.AddApplicationTelemetry();
 
     // The modules of the cabinet: the platform takes their data, services, seeds and endpoints from them.
     ModuleCatalog.Use(ApplicationModules.All);

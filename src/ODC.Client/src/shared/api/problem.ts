@@ -1,3 +1,6 @@
+import { i18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+
 /**
  * An RFC 9457 problem returned by the API. `detail` is already in the user's language; `code` identifies the case
  * (e.g. `validation`, `locked_out`).
@@ -9,12 +12,15 @@ export class ApiError extends Error {
      * @param code The application error code.
      * @param detail The message for the user.
      * @param path The API path that answered (empty when unknown).
+     * @param traceId The trace identifier of the request (32 hexadecimal digits; empty when unknown): the key to its log
+     * lines and audit entries on the server, which a person quotes to the support.
      */
     constructor(
         readonly status: number,
         readonly code: string,
         readonly detail: string,
         readonly path = "",
+        readonly traceId = "",
     ) {
         super(detail);
         this.name = "ApiError";
@@ -29,6 +35,21 @@ interface ProblemBody {
     readonly title?: string;
     readonly detail?: string;
     readonly code?: string;
+    readonly traceId?: string;
+}
+
+/**
+ * Reads the trace identifier of a problem: 32 hexadecimal digits, or the middle of a W3C `traceparent`.
+ * @param value The `traceId` member of the problem.
+ * @returns The identifier in lower case, or an empty string.
+ */
+export function traceIdOf(value: unknown): string {
+    if (typeof value !== "string") {
+        return "";
+    }
+
+    const match = /^(?:00-)?([0-9a-f]{32})(?:-[0-9a-f]{16}-[0-9a-f]{2})?$/i.exec(value.trim());
+    return match?.[1]?.toLowerCase() ?? "";
 }
 
 /**
@@ -67,6 +88,7 @@ export async function unwrap<T>(result: Promise<FetchResult<T>>): Promise<T> {
         // Without a problem body (a proxy, a dropped connection) there is no message for the user: callers fall back.
         problem?.detail ?? problem?.title ?? "",
         response.url ? new URL(response.url).pathname : "",
+        traceIdOf(problem?.traceId),
     );
 }
 
@@ -77,7 +99,19 @@ export async function unwrap<T>(result: Promise<FetchResult<T>>): Promise<T> {
  * @returns The message.
  */
 export function describeError(error: unknown, fallback: string): string {
-    return error instanceof ApiError && error.detail ? error.detail : fallback;
+    return error instanceof ApiError && error.detail ? withSupportCode(error, error.detail) : fallback;
+}
+
+/**
+ * Adds the code of the request to the message of a failure of the server (5xx): the person quotes it to the support,
+ * who finds the request's log lines and audit entries by it. A refusal (4xx) explains itself and gets none.
+ * @param error The failure.
+ * @param message The message shown for it.
+ * @returns The message, with the code when there is one to quote.
+ */
+export function withSupportCode(error: ApiError, message: string): string {
+    const code = error.traceId;
+    return error.status >= 500 && code ? `${message} ${i18n._(msg`Код запиту для підтримки: ${code}`)}` : message;
 }
 
 /**

@@ -5812,6 +5812,13 @@ export interface components {
             organizationCode: null | string;
             /** @description What the action changed: each entity before and after (empty for an entry without a record). */
             changes: components["schemas"]["AuditChangeDto"][];
+            /**
+             * @description The trace identifier of the request that wrote the entry (32 hexadecimal digits: the
+             *                 `traceId` of its answer and the key of its log lines), or null.
+             */
+            traceId: null | string;
+            /** @description The client's user agent, or null. */
+            userAgent: null | string;
         };
         /** @description A person of the audit trail as they are now: who acted, or whose data an action changed. */
         AuditPersonDto: {

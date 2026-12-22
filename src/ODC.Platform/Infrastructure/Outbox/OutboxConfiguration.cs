@@ -18,6 +18,7 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
         builder.Property(static m => m.Type).HasMaxLength(OutboxMessage.MaxTypeLength);
         builder.Property(static m => m.Payload).HasColumnType("jsonb");
         builder.Property(static m => m.Error).HasMaxLength(OutboxMessage.MaxErrorLength);
+        builder.Property(static m => m.TraceParent).HasMaxLength(OutboxMessage.TraceParentLength);
 
         // The dispatcher takes the due messages that are neither processed nor dead, oldest first.
         // The dispatcher's sweep counts the waiting and the dead ones with them; the cleanup removes by both moments.

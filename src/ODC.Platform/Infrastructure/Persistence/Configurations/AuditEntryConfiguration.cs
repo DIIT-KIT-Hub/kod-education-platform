@@ -20,10 +20,15 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(static e => e.EntityId).HasMaxLength(64);
         builder.Property(static e => e.Details).HasMaxLength(2000);
         builder.Property(static e => e.IpAddress).HasMaxLength(64);
+        builder.Property(static e => e.TraceId).HasMaxLength(AuditEntry.TraceIdLength).UseCollation("C");
+        builder.Property(static e => e.UserAgent).HasMaxLength(AuditEntry.MaxUserAgentLength);
         builder.Property(static e => e.Changes).HasColumnType("jsonb");
         builder.HasIndex(static e => e.OccurredAt);
         builder.HasIndex(static e => e.Action);
         builder.HasIndex(static e => e.UserId);
+
+        // The trace identifier a person reports (the traceId of an answer) finds the entries of that request.
+        builder.HasIndex(static e => e.TraceId).HasFilter("trace_id IS NOT NULL");
 
         // The search of the trail (ListAuditEntries: the name, the details or the address contain the term) reads these
         // instead of the whole trail, the largest table of every database.

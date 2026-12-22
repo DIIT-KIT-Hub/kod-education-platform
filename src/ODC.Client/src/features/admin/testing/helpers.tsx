@@ -408,6 +408,8 @@ export function makeAuditEntry(overrides: Partial<Schemas["AuditEntryDto"]> = {}
         person: null,
         organizationCode: null,
         changes: [],
+        traceId: null,
+        userAgent: null,
         ...overrides,
     };
 }

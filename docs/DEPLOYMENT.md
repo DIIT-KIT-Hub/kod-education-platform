@@ -53,6 +53,12 @@
 }
 ```
 
+**Спостережуваність** (docs/OBSERVABILITY.md). Кожен запит має ідентифікатор трасування W3C (32 шістнадцяткові цифри): він стоїть у кожному рядку логу (файл, консоль, таблиця `logs` — стовпці `trace_id`, `span_id` з індексом), у кожному записі журналу аудиту, який запит залишив (`audit_entries.trace_id`; пошук журналу аудиту знаходить за ним усі події запиту), і як `traceId` у кожній відповіді з помилкою (клієнт показує його як «Код запиту для підтримки»). Отже, за кодом, який людина назвала підтримці, знайдіть її запит: `SELECT * FROM logs WHERE trace_id = '<код>' ORDER BY timestamp;`.
+- `Logs:FileFormat`: `Text` (типово, рядки для читання) або `Json` (компактний JSON, CLEF — подія з усіма властивостями на рядок) для збирача логів (Vector, Fluent Bit, Promtail, Filebeat).
+- **OpenTelemetry**: задайте стандартні змінні середовища — `OTEL_EXPORTER_OTLP_ENDPOINT` (наприклад, `http://otel-collector:4317`; без неї нічого не надсилається), за потреби `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` (тоді порт 4318), `OTEL_EXPORTER_OTLP_HEADERS` (ключ колектора; це секрет — лише в середовищі), `OTEL_SERVICE_NAME` (типово `odc`), `OTEL_RESOURCE_ATTRIBUTES`. Тоді в колектор ідуть трасування (запити API, кожна команда й запит конвеєра, доставки outbox, запити до PostgreSQL і вихідні HTTP-виклики), метрики (ASP.NET Core, Kestrel, середовище .NET, HttpClient, Npgsql, EF Core, Identity і власні `odc.*`: тривалість команд і запитів, доставки outbox, надіслані й «мертві» листи, записи аудиту, збої запису логу) і логи від рівня `Logs:CollectorMinimumLevel` (типово Information). Ставте колектор (OpenTelemetry Collector, Grafana Alloy) поруч із сервером, а не в інтернеті.
+- `Telemetry:TraceSamplingRatio` (0–1, типово 1) — частка нових трасувань, які записуються; `Telemetry:TrustIncomingTraceContext` (типово `false`): заголовок `traceparent` вхідного запиту продовжує трасування лише тоді, коли його ставить ваш шлюз, а не браузер; назовні (надавачам підпису, видавцеві списку довіри) кабінет контекст трасування не передає ніколи. Текст SQL з паролями ролей (`CREATE/ALTER ROLE … PASSWORD`) у трасування не потрапляє.
+- Якщо лог не вдається записати (база логу недоступна, диск заповнено, колектор відмовляє), повідомлення йде в потік помилок (журнал systemd), метрику `odc.log.failures`, а `/health/ready` чверть години відповідає `Degraded`.
+
 **Публікація**: `dotnet publish src/ODC.Web -c Release -r linux-x64 -o /opt/odc` (збирає й клієнт у `ClientApp`, копіює модулі ІІТ платформи в `iit/`).
 
 **systemd** (`/etc/systemd/system/odc.service`):

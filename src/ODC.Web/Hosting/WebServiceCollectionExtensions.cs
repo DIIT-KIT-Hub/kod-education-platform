@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -46,7 +47,18 @@ internal static class WebServiceCollectionExtensions
             services.AddApiControllers(ModuleCatalog.Assemblies);
             services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(static options => ConfigureJson(options.JsonSerializerOptions));
             services.ConfigureHttpJsonOptions(static options => ConfigureJson(options.SerializerOptions));
-            services.AddProblemDetails();
+
+            // Every problem answer names its request by the trace identifier (32 hexadecimal digits, as the audit entries and
+            // the log lines keep it): the person reads it to the support, and it finds the request's every log line and
+            // audit entry. Its code goes to the request's log line.
+            services.AddProblemDetails(static options => options.CustomizeProblemDetails = static context =>
+            {
+                context.ProblemDetails.Extensions["traceId"] = OdcTelemetry.CurrentTraceId() ?? context.HttpContext.TraceIdentifier;
+                if (context.ProblemDetails.Extensions.TryGetValue("code", out var code) && code is string text)
+                {
+                    RequestStatistics.Current?.Answered(text);
+                }
+            });
 
             // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
             // server-side verification of signatures). The signing check keeps its answer, so it is one instance.

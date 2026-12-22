@@ -2,10 +2,16 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Npgsql;
 using NpgsqlTypes;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Web.Hosting;
 using ODC.Web.Realtime;
+using ODC.Web.Telemetry;
 using Serilog;
 using Serilog.Events;
+using Serilog.Formatting.Compact;
+using Serilog.Sinks.OpenTelemetry;
 using Serilog.Sinks.PostgreSQL.ColumnWriters;
 
 #pragma warning disable RS0030 // Banned API (src/BannedSymbols.Outside.txt): the host's own log table (ConnectionStrings:Logs, else the master) gets its index there, never in an organization's database
@@ -13,12 +19,25 @@ using Serilog.Sinks.PostgreSQL.ColumnWriters;
 namespace ODC.Web.Logging;
 
 /// <summary>
-/// Configures Serilog: the console, a daily rolling file and the <c>logs</c> table (warnings and errors only by default)
-/// of the database <c>ConnectionStrings:Logs</c> — a database of its own, kept out of the master's backups — or, without
-/// it, of the master database.
+/// Configures Serilog: the console, a daily rolling file (text or JSON), the <c>logs</c> table (warnings and errors only by
+/// default) of the database <c>ConnectionStrings:Logs</c> — a database of its own, kept out of the master's backups — or,
+/// without it, of the master database, and the OpenTelemetry collector when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> names one.
+/// Every event carries the trace and span of its request (W3C identifiers, Serilog reads them from the current activity),
+/// the same identifier the request's audit entries keep and its error answer gives as <c>traceId</c>: one value finds a
+/// failure in every sink.
 /// </summary>
 internal static partial class LoggingExtensions
 {
+    /// <summary>
+    /// The line of the text sinks: the time, the level, the source and the trace (empty outside a request).
+    /// </summary>
+    private const string TextTemplate = "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {TraceId}: {Message:lj}{NewLine}{Exception}";
+
+    /// <summary>
+    /// The longest user agent kept on a request line.
+    /// </summary>
+    private const int MaxUserAgentLength = 256;
+
     /// <param name="builder">The web application builder.</param>
     extension(WebApplicationBuilder builder)
     {
@@ -31,21 +50,61 @@ internal static partial class LoggingExtensions
             var options = builder.Configuration.GetSection(LoggingOptions.SectionName).Get<LoggingOptions>() ?? new LoggingOptions();
             var filePath = Path.GetFullPath(options.FilePath, builder.Environment.ContentRootPath);
             var connectionString = ConnectionStringOf(builder.Configuration);
+            var telemetry = builder.Configuration.GetSection(TelemetryOptions.SectionName).Get<TelemetryOptions>() ?? new TelemetryOptions();
+            var collector = OtlpSettings.Read(builder.Configuration);
+            var environment = builder.Environment.EnvironmentName;
+            builder.Services.AddHealthChecks().AddCheck<LogSinkHealth>("log", tags: [DatabaseHealthCheck.ReadyTag]);
 
             builder.Services.AddSerilog((services, logger) =>
             {
+                // A sink that cannot write says so on the error stream, in a metric and in the readiness.
+                LogSinkHealth.Listen(services.GetService<OdcMetrics>());
+
                 logger
                     .ReadFrom.Configuration(builder.Configuration)
                     .ReadFrom.Services(services)
                     .Enrich.FromLogContext()
                     .Enrich.WithProperty("Application", "ODC")
-                    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture)
-                    .WriteTo.File(
+                    .Enrich.WithProperty("Version", OdcTelemetry.Version)
+                    .Enrich.WithProperty("Environment", environment)
+                    .Enrich.WithProperty("MachineName", Environment.MachineName)
+                    .Enrich.WithProperty("ProcessId", Environment.ProcessId)
+                    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, outputTemplate: TextTemplate);
+
+                if (options.FileFormat == LogFileFormat.Json)
+                {
+                    logger.WriteTo.File(new CompactJsonFormatter(), filePath, rollingInterval: RollingInterval.Day, retainedFileCountLimit: options.RetainedFiles);
+                }
+                else
+                {
+                    logger.WriteTo.File(
                         filePath,
                         rollingInterval: RollingInterval.Day,
                         retainedFileCountLimit: options.RetainedFiles,
                         formatProvider: CultureInfo.InvariantCulture,
-                        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
+                        outputTemplate: TextTemplate);
+                }
+
+                if (collector is not null)
+                {
+                    logger.WriteTo.OpenTelemetry(
+                        sink =>
+                        {
+                            sink.Endpoint = collector.Endpoint.ToString();
+                            sink.Protocol = collector.HttpProtobuf ? OtlpProtocol.HttpProtobuf : OtlpProtocol.Grpc;
+                            sink.Headers = collector.Headers.ToDictionary(StringComparer.OrdinalIgnoreCase);
+                            sink.RestrictedToMinimumLevel = options.CollectorMinimumLevel;
+                            sink.FormatProvider = CultureInfo.InvariantCulture;
+                            sink.ResourceAttributes = new Dictionary<string, object>(StringComparer.Ordinal)
+                            {
+                                ["service.name"] = TelemetryExtensions.ServiceNameOf(builder.Configuration, telemetry),
+                                ["service.version"] = OdcTelemetry.Version,
+                                ["service.instance.id"] = Environment.MachineName,
+                                ["deployment.environment.name"] = environment,
+                            };
+                        },
+                        ignoreEnvironment: true);
+                }
 
                 if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(options.DatabaseTable))
                 {
@@ -60,6 +119,8 @@ internal static partial class LoggingExtensions
                             ["message_template"] = new MessageTemplateColumnWriter(NpgsqlDbType.Text),
                             ["exception"] = new ExceptionColumnWriter(NpgsqlDbType.Text),
                             ["properties"] = new PropertiesColumnWriter(NpgsqlDbType.Jsonb),
+                            ["trace_id"] = new TraceColumnWriter(span: false),
+                            ["span_id"] = new TraceColumnWriter(span: true),
                         },
                         restrictedToMinimumLevel: options.DatabaseMinimumLevel,
                         formatProvider: CultureInfo.InvariantCulture,
@@ -77,7 +138,8 @@ internal static partial class LoggingExtensions
     {
         /// <summary>
         /// Creates the log table, when the sink has not yet, with an index on the time (review L30): the sink deletes the
-        /// rows past their retention by time and would read the whole table otherwise. In the master database the
+        /// rows past their retention by time and would read the whole table otherwise. A table of an earlier version gets
+        /// the columns of the trace and the span, and the trace an index of the rows that have one. In the master database the
         /// application role gets nothing of it (reviews R5-Q05, R2-X01): the log is written and pruned as the owner, the
         /// owner leaves the role no default privileges, and every grant of the role's privileges — at a start and before
         /// every operator command — takes from it whatever it holds of a table outside the master's model
@@ -109,8 +171,10 @@ internal static partial class LoggingExtensions
                 await connection.OpenAsync(app.Lifetime.ApplicationStopping);
                 await using var command = new NpgsqlCommand(
                     $"""
-                    CREATE TABLE IF NOT EXISTS "{table}" (timestamp timestamptz, level varchar(50), message text, message_template text, exception text, properties jsonb);
+                    CREATE TABLE IF NOT EXISTS "{table}" (timestamp timestamptz, level varchar(50), message text, message_template text, exception text, properties jsonb, trace_id varchar(32), span_id varchar(16));
+                    {AddTraceColumns(table)}
                     CREATE INDEX IF NOT EXISTS "ix_{table}_timestamp" ON "{table}" (timestamp);
+                    CREATE INDEX IF NOT EXISTS "ix_{table}_trace_id" ON "{table}" (trace_id) WHERE trace_id IS NOT NULL;
                     {revoke}
                     """,
                     connection);
@@ -123,19 +187,38 @@ internal static partial class LoggingExtensions
         }
 
         /// <summary>
-        /// Logs one line per HTTP request. Static files and the real-time connection are logged at the Debug level, so the
+        /// Logs one line per HTTP request — a canonical line, as Stripe calls it: besides the method, path, status and
+        /// time it names the command or query that handled the request, the code of its error, how many database commands
+        /// it sent and how long they took, the route, the organization, the person, the address and the user agent, and
+        /// (as every event) its trace. Static files and the real-time connection are logged at the Debug level, so the
         /// Information log shows pages and API calls; slow requests are warnings and failures errors.
         /// </summary>
         /// <returns>The web application.</returns>
         public WebApplication UseRequestLogging()
         {
+            // The figures of the request (RequestStatistics): the pipeline and the database interceptors add to them.
+            app.Use(static (context, next) =>
+            {
+                RequestStatistics.Begin();
+                return next(context);
+            });
+
             app.UseSerilogRequestLogging(static options =>
             {
+                options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0} ms ({Handler} {ErrorCode}; {DbCommands} database commands, {DbMilliseconds:0.0} ms)";
                 options.GetLevel = static (context, elapsed, exception) => LevelOf(context, elapsed, exception);
                 options.EnrichDiagnosticContext = static (diagnostics, context) =>
                 {
+                    var statistics = RequestStatistics.Current;
                     diagnostics.Set("ClientIp", context.Connection.RemoteIpAddress?.ToString());
                     diagnostics.Set("UserId", context.User.FindFirst(ODC.Platform.Infrastructure.Identity.SignIn.AppClaimTypes.Subject)?.Value);
+                    diagnostics.Set("Handler", statistics?.Request);
+                    diagnostics.Set("ErrorCode", statistics?.ErrorCode);
+                    diagnostics.Set("DbCommands", statistics?.DatabaseCommands ?? 0);
+                    diagnostics.Set("DbMilliseconds", statistics?.DatabaseTime.TotalMilliseconds ?? 0d);
+                    diagnostics.Set("Route", (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText);
+                    diagnostics.Set("Organization", context.RequestServices.GetService<OrganizationContext>()?.Current?.Code);
+                    diagnostics.Set("UserAgent", UserAgentOf(context));
                 };
             });
 
@@ -160,6 +243,39 @@ internal static partial class LoggingExtensions
             END
             $revoke$;
             """;
+
+    /// <summary>
+    /// The statement that adds the columns of the trace and the span to a log table of an earlier version, and touches
+    /// nothing when they are there (an <c>ALTER TABLE</c> would lock the table at every start).
+    /// </summary>
+    /// <param name="table">The table (a plain name: <see cref="TableName"/>).</param>
+    /// <returns>The statement.</returns>
+    internal static string AddTraceColumns(string table)
+        => $"""
+            DO $columns$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('"{table}"') AND attname = 'trace_id' AND NOT attisdropped) THEN
+                    ALTER TABLE "{table}" ADD COLUMN trace_id varchar(32), ADD COLUMN span_id varchar(16);
+                END IF;
+            END
+            $columns$;
+            """;
+
+    /// <summary>
+    /// The user agent of a request, cut to a length a log line can carry.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns>The user agent, or null.</returns>
+    private static string? UserAgentOf(HttpContext context)
+    {
+        var agent = context.Request.Headers.UserAgent.ToString();
+        if (agent.Length == 0)
+        {
+            return null;
+        }
+
+        return agent.Length <= MaxUserAgentLength ? agent : agent[..MaxUserAgentLength];
+    }
 
     /// <summary>
     /// Logs that the log table could not be prepared.

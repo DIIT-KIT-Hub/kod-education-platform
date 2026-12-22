@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -19,7 +21,10 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// (<see cref="OrganizationScopes.RunAsServerAsync"/>), with the message's organization entered and its own database
 /// contexts, so whatever a handler leaves behind — a failed save, a cleared change tracker — never touches the
 /// bookkeeping or the other handlers. A second delivery runs only the handlers without an inbox row; a failed handler is
-/// tried again later, a cancellation (the server stops) is no failed attempt.
+/// tried again later, a cancellation (the server stops) is no failed attempt. Every message is delivered in a span of its
+/// own (<c>process {event}</c>, a consumer's) that continues the trace of the request that wrote it
+/// (<see cref="OutboxMessage.TraceParent"/>), so the reactions' log lines and audit entries carry that request's trace
+/// identifier, and its outcome is counted (<c>odc.outbox.deliveries</c>).
 /// </summary>
 /// <param name="provider">The scope's services.</param>
 /// <param name="ledger">The messages the request wrote.</param>
@@ -29,6 +34,7 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <param name="schedule">When each database's outbox may have a message due.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="metrics">The cabinet's metrics (none in a container without them).</param>
 internal sealed partial class OutboxDelivery(
     IServiceProvider provider,
     OutboxLedger ledger,
@@ -37,7 +43,8 @@ internal sealed partial class OutboxDelivery(
     EventHandlerCatalog catalog,
     OutboxSchedule schedule,
     TimeProvider time,
-    ILogger<OutboxDelivery> logger) : IIntegrationEventOutbox
+    ILogger<OutboxDelivery> logger,
+    OdcMetrics? metrics = null) : IIntegrationEventOutbox
 {
     /// <summary>
     /// How deep reactions to reactions are delivered at once; the messages of deeper ones wait for the dispatcher (a
@@ -204,6 +211,7 @@ internal sealed partial class OutboxDelivery(
                 continue;
             }
 
+            using var activity = StartDelivery(message, here);
             string? error;
             var interrupted = false;
             try
@@ -226,13 +234,18 @@ internal sealed partial class OutboxDelivery(
                 {
                     message.Processed(now);
                     processed++;
+                    metrics?.RecordDelivery(message.Type, "processed");
                 }
                 else if (message.Failed(now, error))
                 {
+                    OdcTelemetry.Fail(activity, "dead");
+                    metrics?.RecordDelivery(message.Type, "dead");
                     LogDead(logger, message.Type, message.Id, message.Attempts, error);
                 }
                 else
                 {
+                    OdcTelemetry.Fail(activity, "retried");
+                    metrics?.RecordDelivery(message.Type, "retried");
                     LogFailed(logger, message.Type, message.Id, message.Attempts, error);
                     schedule.Expect(key, message.NextAttemptAt);
                     if (message.GoesFirst)
@@ -252,6 +265,31 @@ internal sealed partial class OutboxDelivery(
         }
 
         return processed;
+    }
+
+    /// <summary>
+    /// Starts the span of a message's delivery: a child of the work that wrote it when its trace context was kept (else
+    /// of the current work), named by the event, which is a bounded set (OpenTelemetry messaging conventions).
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="here">The organization of its database, or none.</param>
+    /// <returns>The span, or null when nothing records it.</returns>
+    private static Activity? StartDelivery(OutboxMessage message, Organization? here)
+    {
+        var activity = ActivityContext.TryParse(message.TraceParent, null, out var parent)
+            ? OdcTelemetry.Source.StartActivity($"process {message.Type}", ActivityKind.Consumer, parent)
+            : OdcTelemetry.Source.StartActivity($"process {message.Type}", ActivityKind.Consumer);
+        if (activity is { IsAllDataRequested: true })
+        {
+            activity.SetTag("messaging.system", "odc.outbox");
+            activity.SetTag("messaging.operation.type", "process");
+            activity.SetTag("messaging.destination.name", message.Type);
+            activity.SetTag("messaging.message.id", message.Id.ToString());
+            activity.SetTag("odc.outbox.attempts", message.Attempts);
+            activity.SetTag(OdcTelemetry.Organization, here?.Code);
+        }
+
+        return activity;
     }
 
     /// <summary>

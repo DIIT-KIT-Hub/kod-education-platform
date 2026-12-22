@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { isCancelledError, QueryCache } from "@tanstack/react-query";
 import { toast } from "@/shared/ui/Toast";
-import { ApiError, endsSignIn } from "./problem";
+import { ApiError, endsSignIn, withSupportCode } from "./problem";
 
 /**
  * How a query reports a failed load: `toast` (the default) shows the reason as a toast; `refusal-is-content` does the
@@ -49,7 +49,7 @@ export function isRefusal(error: unknown): error is ApiError {
  */
 export function loadErrorMessage(error: unknown): string {
     if (error instanceof ApiError) {
-        return error.detail || i18n._(failed);
+        return error.detail ? withSupportCode(error, error.detail) : i18n._(failed);
     }
 
     return i18n._(isNetworkFailure(error) ? unreachable : failed);
@@ -59,7 +59,8 @@ export function loadErrorMessage(error: unknown): string {
  * The messages with which `fetch` rejects when no answer came at all (Chrome, Firefox, Safari, Node's undici); the
  * script's own mistakes are TypeErrors too, so the message decides.
  */
-const networkFailure = /failed to fetch|network error|networkerror|load failed|fetch failed|network request failed|network connection was lost/i;
+const networkFailure =
+    /failed to fetch|network error|networkerror|load failed|fetch failed|network request failed|network connection was lost/i;
 
 /**
  * Tells whether a request failed because nothing answered (no connection, a dropped connection, a server that is down),

@@ -4,10 +4,23 @@ using ODC.SharedKernel.Domain;
 namespace ODC.Platform.Shared.Domain.Audit;
 
 /// <summary>
-/// An immutable record of a security-relevant or business action.
+/// An immutable record of a security-relevant or business action: who (the account and its name then), what (the
+/// action, the entity, the details and the record of changes), when (UTC), from where (the client's address and user
+/// agent) and in which request (the trace identifier, which joins the entry to the request's log lines and spans and to
+/// the <c>traceId</c> of the answer the person saw: OWASP logging cheat sheet, NIST SP 800-53 AU-3, PCI DSS 10.2.2).
 /// </summary>
 public sealed class AuditEntry : Entity
 {
+    /// <summary>
+    /// The length of a trace identifier (32 hexadecimal digits, W3C Trace Context).
+    /// </summary>
+    public const int TraceIdLength = 32;
+
+    /// <summary>
+    /// The longest user agent kept.
+    /// </summary>
+    public const int MaxUserAgentLength = 512;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="AuditEntry"/> class.
     /// </summary>
@@ -19,6 +32,8 @@ public sealed class AuditEntry : Entity
     /// <param name="entityId">The affected entity identifier.</param>
     /// <param name="details">A short human-readable description.</param>
     /// <param name="ipAddress">The client IP address.</param>
+    /// <param name="traceId">The trace identifier of the request or reaction (32 hexadecimal digits), or null.</param>
+    /// <param name="userAgent">The client's user agent, or null.</param>
     public AuditEntry(
         DateTimeOffset occurredAt,
         string action,
@@ -27,7 +42,9 @@ public sealed class AuditEntry : Entity
         string? entityType,
         string? entityId,
         string? details,
-        string? ipAddress)
+        string? ipAddress,
+        string? traceId = null,
+        string? userAgent = null)
     {
         OccurredAt = occurredAt;
         Action = action;
@@ -37,6 +54,8 @@ public sealed class AuditEntry : Entity
         EntityId = entityId;
         Details = Fit(Unmarked(details));
         IpAddress = ipAddress;
+        TraceId = traceId is { Length: TraceIdLength } ? traceId : null;
+        UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent[..Math.Min(userAgent.Length, MaxUserAgentLength)];
     }
 
     /// <summary>
@@ -88,6 +107,18 @@ public sealed class AuditEntry : Entity
     public string? IpAddress { get; private set; }
 
     /// <summary>
+    /// Gets the trace identifier of the request or reaction that wrote the entry (W3C Trace Context, 32 hexadecimal
+    /// digits): the key to its log lines, its spans and the <c>traceId</c> of the answer; null for an entry written
+    /// outside a trace (an operator's command) or before the cabinet kept it.
+    /// </summary>
+    public string? TraceId { get; private set; }
+
+    /// <summary>
+    /// Gets the client's user agent (at most <see cref="MaxUserAgentLength"/> characters), or null.
+    /// </summary>
+    public string? UserAgent { get; private set; }
+
+    /// <summary>
     /// Gets the record of what the action changed: every entity it added, changed or removed with the entity before and
     /// after (JSON of <see cref="ODC.Platform.Shared.Auditing.AuditChange"/>; null when it changed nothing recorded).
     /// </summary>
@@ -108,7 +139,7 @@ public sealed class AuditEntry : Entity
     /// <returns>The copy.</returns>
     public AuditEntry CopyFor(string organizationCode)
     {
-        var copy = new AuditEntry(OccurredAt, Action, UserId, UserName, EntityType, EntityId, null, IpAddress);
+        var copy = new AuditEntry(OccurredAt, Action, UserId, UserName, EntityType, EntityId, null, IpAddress, TraceId, UserAgent);
         copy.Details = Fit(string.Create(CultureInfo.InvariantCulture, $"[{organizationCode}] {Details}"));
         copy.RecordChanges(Changes);
         return copy;

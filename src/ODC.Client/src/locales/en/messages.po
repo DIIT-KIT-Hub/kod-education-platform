@@ -2261,6 +2261,11 @@ msgstr "Audit log saved before the database was dropped"
 msgid "Журнал аудиту організації та записи журналу платформи про неї."
 msgstr "The organization's audit log and the platform's entries about it."
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Журнал аудиту переглянуто"
+msgstr "Audit log viewed"
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "з {count}"
 msgstr "of {count}"
@@ -3456,6 +3461,10 @@ msgstr "EDRPOU code"
 msgid "Код з автентифікатора"
 msgstr "Authenticator code"
 
+#: src/shared/api/problem.ts
+msgid "Код запиту для підтримки: {code}"
+msgstr "Request code for support: {code}"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код із застосунку"
 msgstr "Code from the app"
@@ -3711,8 +3720,8 @@ msgid "Користувач ще не підтвердив пошту й не з
 msgstr "The user has not confirmed the email or set a password yet"
 
 #: src/features/admin/pages/AuditPage.tsx
-msgid "Користувач, деталі або IP"
-msgstr "User, details or IP"
+msgid "Користувач, деталі, IP або код запиту"
+msgstr "User, details, IP or request code"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -6927,6 +6936,11 @@ msgstr "Select the permissions this role grants."
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Показано {0} з {1} за прізвищем."
 msgstr "Showing {0} of {1} by last name."
+
+#. placeholder {0}: entry.traceId
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Показати всі події запиту {0}"
+msgstr "Show every event of request {0}"
 
 #: src/shared/ui/PasswordInput.tsx
 msgid "Показати пароль"

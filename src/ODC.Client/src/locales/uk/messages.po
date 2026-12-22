@@ -2261,6 +2261,11 @@ msgstr "Журнал аудиту збережено перед видаленн
 msgid "Журнал аудиту організації та записи журналу платформи про неї."
 msgstr "Журнал аудиту організації та записи журналу платформи про неї."
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Журнал аудиту переглянуто"
+msgstr "Журнал аудиту переглянуто"
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "з {count}"
 msgstr "з {count}"
@@ -3456,6 +3461,10 @@ msgstr "Код ЄДРПОУ"
 msgid "Код з автентифікатора"
 msgstr "Код з автентифікатора"
 
+#: src/shared/api/problem.ts
+msgid "Код запиту для підтримки: {code}"
+msgstr "Код запиту для підтримки: {code}"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код із застосунку"
 msgstr "Код із застосунку"
@@ -3711,8 +3720,8 @@ msgid "Користувач ще не підтвердив пошту й не з
 msgstr "Користувач ще не підтвердив пошту й не задав пароль"
 
 #: src/features/admin/pages/AuditPage.tsx
-msgid "Користувач, деталі або IP"
-msgstr "Користувач, деталі або IP"
+msgid "Користувач, деталі, IP або код запиту"
+msgstr "Користувач, деталі, IP або код запиту"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -6927,6 +6936,11 @@ msgstr "Позначте дозволи, які надає роль."
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Показано {0} з {1} за прізвищем."
 msgstr "Показано {0} з {1} за прізвищем."
+
+#. placeholder {0}: entry.traceId
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Показати всі події запиту {0}"
+msgstr "Показати всі події запиту {0}"
 
 #: src/shared/ui/PasswordInput.tsx
 msgid "Показати пароль"

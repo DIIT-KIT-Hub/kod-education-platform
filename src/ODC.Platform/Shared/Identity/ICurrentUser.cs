@@ -26,6 +26,11 @@ public interface ICurrentUser
     string? IpAddress { get; }
 
     /// <summary>
+    /// Gets the user agent of the current request, if known (the audit trail keeps it).
+    /// </summary>
+    string? UserAgent => null;
+
+    /// <summary>
     /// Gets the effective permissions of the user.
     /// </summary>
     IReadOnlySet<string> Permissions { get; }

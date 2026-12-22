@@ -17,6 +17,9 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 /// <param name="OrganizationCode">The organization whose trail holds the entry, or <see langword="null"/> for the
 /// platform's trail (accounts, catalogs, requests to the support).</param>
 /// <param name="Changes">What the action changed: each entity before and after (empty for an entry without a record).</param>
+/// <param name="TraceId">The trace identifier of the request that wrote the entry (32 hexadecimal digits: the
+/// <c>traceId</c> of its answer and the key of its log lines), or null.</param>
+/// <param name="UserAgent">The client's user agent, or null.</param>
 public sealed record AuditEntryDto(
     Guid Id,
     DateTimeOffset OccurredAt,
@@ -29,4 +32,6 @@ public sealed record AuditEntryDto(
     string? IpAddress,
     AuditPersonDto? Person,
     string? OrganizationCode,
-    IReadOnlyList<AuditChangeDto> Changes);
+    IReadOnlyList<AuditChangeDto> Changes,
+    string? TraceId,
+    string? UserAgent);

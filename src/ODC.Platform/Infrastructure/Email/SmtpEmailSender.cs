@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
 
@@ -62,13 +63,15 @@ namespace ODC.Platform.Infrastructure.Email;
 /// <param name="environment">The host environment (the pickup folder).</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="metrics">The cabinet's metrics: e-mails accepted and dead (none in a container without them).</param>
 internal sealed partial class SmtpEmailSender(
     EmailQueue queue,
     IServiceScopeFactory scopes,
     IOptions<EmailOptions> options,
     IHostEnvironment environment,
     TimeProvider time,
-    ILogger<SmtpEmailSender> logger) : BackgroundService
+    ILogger<SmtpEmailSender> logger,
+    OdcMetrics? metrics = null) : BackgroundService
 {
     /// <summary>
     /// The most messages sent through one connection.
@@ -195,7 +198,12 @@ internal sealed partial class SmtpEmailSender(
                 }
                 else
                 {
+                    var dead = row.FailedAt is not null;
                     change(row, at);
+                    if (!dead && row.FailedAt is not null)
+                    {
+                        metrics?.RecordEmailDead();
+                    }
                 }
 
                 open.Remove(row);
@@ -588,6 +596,7 @@ internal sealed partial class SmtpEmailSender(
             }
 
             LogSent(logger, messages.Count);
+            metrics?.RecordEmailsSent(messages.Count);
             return;
         }
 
@@ -808,6 +817,7 @@ internal sealed partial class SmtpEmailSender(
         }
 
         LogSent(logger, sent);
+        metrics?.RecordEmailsSent(sent);
     }
 
     /// <summary>

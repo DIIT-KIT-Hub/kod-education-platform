@@ -39,6 +39,9 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
     public string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <inheritdoc />
+    public string? UserAgent => httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString() is { Length: > 0 } agent ? agent : null;
+
+    /// <inheritdoc />
     public IReadOnlySet<string> Permissions
     {
         get

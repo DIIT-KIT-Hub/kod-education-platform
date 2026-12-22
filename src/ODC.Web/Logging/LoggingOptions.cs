@@ -39,4 +39,17 @@ public sealed class LoggingOptions
     /// lines carry addresses and user identifiers, which need not live in a database for 90 days.
     /// </summary>
     public LogEventLevel DatabaseMinimumLevel { get; set; } = LogEventLevel.Warning;
+
+    /// <summary>
+    /// Gets or sets the form of the daily files: <see cref="LogFileFormat.Text"/> (lines to read, with the trace
+    /// identifier of each) or <see cref="LogFileFormat.Json"/> (one compact JSON object per event with every property,
+    /// for a shipper such as Vector, Fluent Bit or Promtail).
+    /// </summary>
+    public LogFileFormat FileFormat { get; set; } = LogFileFormat.Text;
+
+    /// <summary>
+    /// Gets or sets the lowest level sent to the OpenTelemetry collector (<c>OTEL_EXPORTER_OTLP_ENDPOINT</c>), when one
+    /// is configured.
+    /// </summary>
+    public LogEventLevel CollectorMinimumLevel { get; set; } = LogEventLevel.Information;
 }

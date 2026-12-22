@@ -306,7 +306,7 @@ test.describe("administration", () => {
         expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
 
         await page.goto("/admin/audit");
-        await search(page, "Користувач, деталі або IP", suffix);
+        await search(page, "Користувач, деталі, IP або код запиту", suffix);
         const entry = page.getByRole("row", { name: new RegExp(name) });
         await expect(entry).toContainText("Роль змінено");
 
@@ -332,7 +332,7 @@ test.describe("administration", () => {
         const id = (roles.body as unknown as { items: { id: string }[] }).items[0]?.id;
         expect((await callApi(page.request, "DELETE", `/api/v1/roles/${id}`)).status).toBeLessThan(300);
         await page.reload();
-        await search(page, "Користувач, деталі або IP", suffix);
+        await search(page, "Користувач, деталі, IP або код запиту", suffix);
         await expect(page.getByRole("row", { name: new RegExp(`Видалено роль «${name}»`) })).toContainText("Роль видалено");
     });
 });

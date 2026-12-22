@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -37,12 +38,14 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// <param name="scopes">Creates the scope of the master copy.</param>
 /// <param name="currentUser">The signed-in user (the author of an entry the command did not add).</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="metrics">The cabinet's metrics: the entries written (none in a container without them).</param>
 internal sealed class PendingAuditInterceptor(
     PendingAudit pending,
     OrganizationContext organization,
     IServiceScopeFactory scopes,
     ICurrentUser currentUser,
-    TimeProvider timeProvider) : SaveChangesInterceptor
+    TimeProvider timeProvider,
+    OdcMetrics? metrics = null) : SaveChangesInterceptor
 {
     /// <summary>
     /// The entries saved in an organization that the platform's trail still has to get.
@@ -115,6 +118,7 @@ internal sealed class PendingAuditInterceptor(
     /// <inheritdoc />
     public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
+        CountWritten(eventData);
         await CopyToPlatformAsync(cancellationToken);
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
@@ -122,6 +126,7 @@ internal sealed class PendingAuditInterceptor(
     /// <inheritdoc />
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
+        CountWritten(eventData);
         CopyToPlatformAsync(CancellationToken.None).GetAwaiter().GetResult();
         return base.SavedChanges(eventData, result);
     }
@@ -226,7 +231,23 @@ internal sealed class PendingAuditInterceptor(
             Fit(subject.Entity),
             Fit(subject.Key),
             first?.Details ?? command,
-            person ? currentUser.IpAddress : null);
+            person ? currentUser.IpAddress : null,
+            OdcTelemetry.CurrentTraceId(),
+            person ? currentUser.UserAgent : null);
+    }
+
+    /// <summary>
+    /// Counts the entries a save wrote (<c>odc.audit.entries</c>): a trail that stops growing while the cabinet is used
+    /// is a failure of the audit to look into.
+    /// </summary>
+    /// <param name="eventData">The save.</param>
+    private void CountWritten(SaveChangesCompletedEventData eventData)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        if (metrics is not null && _attached.Count > 0)
+        {
+            metrics.RecordAuditEntries(eventData.Context is OrganizationDbContext ? "organization" : "platform", _attached.Count);
+        }
     }
 
     /// <summary>

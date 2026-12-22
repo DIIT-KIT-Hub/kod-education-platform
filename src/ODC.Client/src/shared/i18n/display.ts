@@ -266,6 +266,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "signing.tax-number-taken": msg({ message: "Відмова: РНОКПП уже підтверджено в іншому обліковому записі", context: "audit" }),
     "signing.tax-number-evidence-read": msg({ message: "Підписані заяви про РНОКПП переглянуто", context: "audit" }),
     "audit.archived": msg({ message: "Журнал аудиту архівовано", context: "audit" }),
+    "audit.viewed": msg({ message: "Журнал аудиту переглянуто", context: "audit" }),
     "outbox.retried": msg({ message: "Подію повернуто в чергу", context: "audit" }),
     "outbox.discarded": msg({ message: "Подію вилучено з черги", context: "audit" }),
     "email.retried": msg({ message: "Лист повернуто в чергу", context: "audit" }),

@@ -213,6 +213,13 @@ public static class AuditActions
     public const string AuditArchived = "audit.archived";
 
     /// <summary>
+    /// Somebody read the audit log (PCI DSS 10.2.1.3: every access to the audit trail is itself audited): written to the
+    /// platform's trail at every read of a page, the details naming the trail, the filters (never the searched text) and
+    /// the page.
+    /// </summary>
+    public const string AuditViewed = "audit.viewed";
+
+    /// <summary>
     /// The operator brought a dead outbox message back (operator command <c>outbox retry</c>): its attempts start again
     /// and it is due at once. The entity is the message; the details name its event, its failed attempts and when it
     /// died, never its payload.

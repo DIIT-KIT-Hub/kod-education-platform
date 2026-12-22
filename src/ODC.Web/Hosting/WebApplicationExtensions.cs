@@ -77,9 +77,10 @@ internal static class WebApplicationExtensions
             // a fresh token, so a blocked user or an ended sign-in stops receiving chat messages.
             app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true);
 
-            // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details.
-            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
-            app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = static check => check.Tags.Contains(DatabaseHealthCheck.ReadyTag) }).AllowAnonymous();
+            // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details; their
+            // probes stay out of the HTTP metrics.
+            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().DisableHttpMetrics();
+            app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = static check => check.Tags.Contains(DatabaseHealthCheck.ReadyTag) }).AllowAnonymous().DisableHttpMetrics();
             app.MapSpaFallback();
 
             if (app.Environment.IsDevelopment())

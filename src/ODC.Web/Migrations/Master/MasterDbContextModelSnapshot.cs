@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221215021_InitialCreate";
+    public override string LastMigrationId => "20261222085017_TraceContext";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1195,6 +1195,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("processed_at");
 
+                b.Property<string>("TraceParent")
+                    .HasMaxLength(55)
+                    .HasColumnType("character varying(55)")
+                    .HasColumnName("trace_parent");
+
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1369,6 +1374,17 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_at");
 
+                b.Property<string>("TraceId")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("trace_id")
+                    .UseCollation("C");
+
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("user_agent");
+
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id")
@@ -1387,6 +1403,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("OccurredAt")
                     .HasDatabaseName("ix_audit_entries_occurred_at");
+
+                b.HasIndex("TraceId")
+                    .HasDatabaseName("ix_audit_entries_trace_id")
+                    .HasFilter("trace_id IS NOT NULL");
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_audit_entries_user_id");

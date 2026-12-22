@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
@@ -17,6 +18,7 @@ using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -96,6 +98,11 @@ public static class DependencyInjection
             services.AddSingleton<OrganizationCreationQueue>();
             services.AddSingleton<OrganizationCreationService>();
             services.AddHostedService(static provider => provider.GetRequiredService<OrganizationCreationService>());
+
+            // The cabinet's own metrics and the database commands of a request (its log line, OpenTelemetry).
+            services.AddMetrics();
+            services.TryAddSingleton<OdcMetrics>();
+            services.AddSingleton<DatabaseCommandCounter>();
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
             services.AddScoped<PendingAuditInterceptor>();
@@ -122,7 +129,8 @@ public static class DependencyInjection
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
                     provider.GetRequiredService<OutboxInterceptor>(),
-                    provider.GetRequiredService<MemberSync>()));
+                    provider.GetRequiredService<MemberSync>(),
+                    provider.GetRequiredService<DatabaseCommandCounter>()));
 
             // The database of the request's organization: none chosen, none opened (NoOrganizationException → 409). The EF
             // Core tools have no request; migrations never connect.
@@ -134,7 +142,8 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
-                    provider.GetRequiredService<OutboxInterceptor>()));
+                    provider.GetRequiredService<OutboxInterceptor>(),
+                    provider.GetRequiredService<DatabaseCommandCounter>()));
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>());
             services.AddScoped<IDomainEventSource>(static provider => new OrganizationEvents(provider));
 

@@ -1623,6 +1623,29 @@ code or personal data), then the outcome: a command at Information, a query at D
 type and code (a refusal, a limit or an unavailable service as a warning), anything over a second as a warning, an
 exception by its type (the exception handler logs it once). Domain event handlers are logged at Debug.
 
+**One identifier finds a request everywhere** (the audit of logging and audit of 2026-12-22, `docs/OBSERVABILITY.md`):
+the W3C trace of the request (32 hex digits, `OdcTelemetry.CurrentTraceId`) is in every log event (Serilog reads the
+current activity: `{TraceId}` in the text template, `@tr` in `Logs:FileFormat=Json`, the columns `trace_id`/`span_id`
+of the `logs` table with an index — `PrepareLogTableAsync` adds them to an older table), in every audit entry the
+request wrote (`AuditEntry.TraceId` and `UserAgent`, copied to the platform's copy; the audit page's search finds an entry
+by it and a button under the address shows every entry of that request) and in every problem answer as `traceId`
+(`CustomizeProblemDetails`, `ApiExceptionHandler`; the client's `ApiError.traceId`, shown after a 5xx message as «Код
+запиту для підтримки»). The request line is a canonical line (`UseRequestLogging`): the command or query that handled it,
+its error code, the number and time of its database commands (`RequestStatistics`, an `AsyncLocal` fed by
+`LoggingDecorator`, `DatabaseCommandCounter` — an interceptor of both contexts — and the problem answers), the route,
+the organization and the user agent. Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: the filters,
+never the searched text; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
+`ODC.Platform/Infrastructure/Telemetry`): the activity source and meter `ODC` (`OdcTelemetry`, `OdcMetrics`: `odc.request.duration`,
+`odc.outbox.deliveries`, `odc.email.sent`/`dead`, `odc.audit.entries`, `odc.log.failures`; bounded tags only, never a
+person or an organization on a metric), a span per command and query (`LoggingDecorator`) and per outbox delivery,
+continuing the trace of the change that raised the event (`OutboxMessage.TraceParent`); ASP.NET Core (the API only),
+HttpClient and Npgsql under them; a root client span (background polling, the log's sink) is never sampled
+(`ScopedSampler`); a statement with a password loses its text (`SecretStatementRedactor`); incoming `traceparent` is
+ignored unless `Telemetry:TrustIncomingTraceContext` and nothing propagates out (`ClosedPropagator`). The traces exist
+without a collector; `OTEL_EXPORTER_OTLP_ENDPOINT` sends traces, metrics and (Serilog's OTLP sink) logs. A sink that
+fails reports through `SelfLog` (`LogSinkHealth`: the error stream, `odc.log.failures`, `/health/ready` degraded for
+15 minutes). New spans: `OdcTelemetry.Source.StartActivity`, attributes by the semantic conventions or `odc.*`.
+
 ## Gotchas learned the hard way
 
 Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in `src/ODC.Client/CLAUDE.md`.

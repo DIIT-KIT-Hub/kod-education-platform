@@ -5,6 +5,7 @@ import type { AuditEntryDto } from "@/shared/api/schema";
 import { auditEntityNames } from "@/shared/i18n/auditNames";
 import { auditActionNames, auditCategories } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
+import { Button } from "@/shared/ui/Button";
 import layout from "@/shared/styles/layout.module.css";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
@@ -106,7 +107,27 @@ export function AuditPage() {
                   },
               ]
             : []),
-        { key: "ip", title: "IP", render: (entry) => entry.ipAddress ?? "—" },
+        {
+            key: "ip",
+            title: "IP",
+            render: (entry) => (
+                <span className={layout.stackSm}>
+                    <span title={entry.userAgent ?? undefined}>{entry.ipAddress ?? "—"}</span>
+                    {entry.traceId && (
+                        // The request that wrote the entry (the code a person reads in an error message): every event of it.
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className={layout.mono}
+                            title={t`Показати всі події запиту ${entry.traceId}`}
+                            onClick={() => setFilter("search", entry.traceId ?? "")}
+                        >
+                            {entry.traceId.slice(0, 8)}
+                        </Button>
+                    )}
+                </span>
+            ),
+        },
     ];
 
     return (
@@ -124,7 +145,7 @@ export function AuditPage() {
             <div className={[styles.toolbar, styles.rich].join(" ")}>
                 <SearchInput
                     value={list.search ?? ""}
-                    placeholder={t`Користувач, деталі або IP`}
+                    placeholder={t`Користувач, деталі, IP або код запиту`}
                     onSearch={(value) => setFilter("search", value)}
                 />
                 {everyTrail && (

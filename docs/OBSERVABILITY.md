@@ -1,0 +1,128 @@
+# Логи, журнал аудиту й OpenTelemetry
+
+Аудит логування й журналу аудиту КОД за практиками великих компаній і стандартами (2026-12-22) і що з нього зроблено.
+Мета — щоб за повідомленням людини («у мене помилка») можна було за хвилину знайти її запит у кожному джерелі: у лозі,
+у журналі аудиту, у трасуванні й метриках.
+
+## Як знайти запит
+
+У кожного запиту є ідентифікатор трасування W3C — 32 шістнадцяткові цифри (`4bf92f3577b34da6a3ce929d0e0e4736`). Він є:
+
+- у кожному рядку логу: у текстовому файлі після назви джерела, у JSON-файлі (`Logs:FileFormat=Json`) як `@tr`, у таблиці
+  `logs` у стовпці `trace_id` (з індексом; `span_id` поруч);
+- у кожному записі журналу аудиту, який запит залишив (`audit_entries.trace_id`, разом з `user_agent`);
+- у кожній відповіді API з помилкою як `traceId` (RFC 9457); клієнт після повідомлення про помилку сервера (5xx) показує
+  його як «Код запиту для підтримки»;
+- у трасуванні й логах колектора OpenTelemetry, якщо його налаштовано.
+
+Тож підтримка, отримавши код від людини:
+
+```sql
+SELECT timestamp, level, message, exception FROM logs WHERE trace_id = '4bf92f3577b34da6a3ce929d0e0e4736' ORDER BY timestamp;
+```
+
+а на сторінці «Журнал аудиту» вставляє код у пошук: знайдуться всі події цього запиту (кнопка з першими вісьмома
+знаками коду під IP-адресою запису робить те саме). Рядок запиту в лозі — «канонічний» (як у Stripe): метод, адреса,
+статус, час, команда чи запит конвеєра, що його обробили, код помилки, кількість команд до бази та їхній час, маршрут,
+організація, людина, IP і user agent — одного рядка досить, щоб зрозуміти, що сталося.
+
+## Що знайдено й що зроблено
+
+| # | Знахідка | Чому важливо | Зроблено |
+| --- | --- | --- | --- |
+| 1 | Лог, журнал аудиту й відповідь з помилкою не мали спільного ідентифікатора запиту | Підтримка не могла зв'язати скаргу людини з рядками логу й записами аудиту (OWASP Logging, NIST AU-3 «correlation») | Ідентифікатор трасування W3C у кожній події логу, кожному записі аудиту й кожній відповіді з помилкою; пошук журналу аудиту за ним |
+| 2 | Рядок запиту не називав обробника, коду помилки, роботи з базою | Найшвидший шлях до причини — один «широкий» рядок на запит (Stripe, Honeycomb, Amazon Builders' Library) | Канонічний рядок: `Handler`, `ErrorCode`, `DbCommands`, `DbMilliseconds`, `Route`, `Organization`, `UserAgent` (`RequestStatistics`, `DatabaseCommandCounter`) |
+| 3 | Не було розподіленого трасування й метрик | Без них не видно, де саме запит провів час, і немає сигналів для тривог (Google SRE «four golden signals») | OpenTelemetry: трасування (API, команди й запити конвеєра, доставки outbox, PostgreSQL, HttpClient), метрики ASP.NET Core / Kestrel / .NET / Npgsql / EF Core / Identity і власні `odc.*`, логи в OTLP через Serilog |
+| 4 | Доставка подій outbox губила зв'язок із запитом, що їх породив | Помилку обробника неможливо було пов'язати з дією людини | `outbox_messages.trace_parent`: доставка продовжує трасування зміни (span `process <подія>` типу consumer, атрибути `messaging.*`) |
+| 5 | Файл логу — лише текст без властивостей | Збирачі логів (Loki, Elastic) мають розбирати текст; властивості з контексту губляться | `Logs:FileFormat=Json` (CLEF з усіма властивостями); у текстовому шаблоні — ідентифікатор трасування |
+| 6 | Збій запису логу (база логу недоступна, колектор) був тихим | Лог зникає саме тоді, коли він потрібен (NIST AU-5 «response to audit logging process failures») | `SelfLog` → потік помилок, метрика `odc.log.failures`, `/health/ready` = Degraded на 15 хв (`LogSinkHealth`) |
+| 7 | Перегляд журналу аудиту не фіксувався | PCI DSS 10.2.1.3: доступ до журналів аудиту сам має бути в журналі | Подія `audit.viewed` (журнал, категорія, період, сторінка; ніколи — текст пошуку); у загальному списку прихована, видна в категорії «audit» |
+| 8 | Запис аудиту не мав user agent | OWASP Logging Vocabulary / NIST AU-3: «звідки» — це не лише IP | `audit_entries.user_agent` (до 512 знаків) |
+| 9 | Вхідний `traceparent` міг би задати будь-хто | Браузер чи зловмисник вибирав би ідентифікатори записів аудиту й примушував би вибірку (OTel security) | Вхідний контекст ігнорується (`Telemetry:TrustIncomingTraceContext=false`), назовні не передається нічого (`ClosedPropagator`), baggage не читається ніколи |
+| 10 | Npgsql записує текст кожної команди в span | `CREATE/ALTER ROLE … PASSWORD` розкрили б паролі ролей у колекторі (OTel «handling sensitive data») | `SecretStatementRedactor` прибирає текст таких команд до експорту |
+| 11 | Фонові служби опитують базу кожні кілька секунд | Тисячі кореневих span'ів без користі ховають запити й коштують грошей у бекенді | `ScopedSampler`: клієнтський span без батька не записується; фонова робота, варта уваги, відкриває свій span (доставка outbox) |
+| 12 | Людина бачила лише «Сталася помилка на сервері» | Нічого не можна передати підтримці (RFC 9457, практика Stripe/GitHub з request id) | «Код запиту для підтримки» в повідомленні про помилку 5xx |
+| 13 | Метрики могли б нести людину чи організацію | Висока кардинальність ламає сховища метрик (OTel naming, Grafana Loki labels) | Теги `odc.*` метрик — лише обмежені значення (тип запиту, результат, код помилки, тип події) |
+
+Що вже було добре й лишилося як є: журнал аудиту лише доповнюється (тригер `audit_entries_append_only`, окремі ролі
+застосунку без права змінювати й видаляти), кожна команда залишає запис зі змінами й маскуванням секретів, подвійний аудит
+дій адміністратора платформи, `[LoggerMessage]` для логів, жодного тексту запиту (паролі, коди, персональні дані) в лозі —
+лише безпечні значення (`RequestValues`), жодної адреси e-mail у лозі, коди помилок у кожній відповіді.
+
+## Налаштування
+
+- `Logs:FileFormat` — `Text` або `Json`; `Logs:CollectorMinimumLevel` — нижній рівень логів для колектора (Information).
+- `Telemetry:ServiceName` (`odc`), `Telemetry:TraceSamplingRatio` (0–1, типово 1), `Telemetry:TrustIncomingTraceContext`
+  (`false`; вмикайте лише за шлюзом, який сам ставить `traceparent`).
+- Куди надсилати — стандартні змінні OpenTelemetry: `OTEL_EXPORTER_OTLP_ENDPOINT` (без неї нічого не надсилається, але
+  ідентифікатори трасування є все одно), `OTEL_EXPORTER_OTLP_PROTOCOL` (`grpc` типово, `http/protobuf`),
+  `OTEL_EXPORTER_OTLP_HEADERS` (секрет: лише в середовищі), `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`.
+  Подробиці розгортання — `docs/DEPLOYMENT.md`, «Спостережуваність».
+
+Власні метрики (лічильник `odc` у `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
+результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
+`odc.email.sent`, `odc.email.dead`, `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`.
+Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.email.dead`, `odc.log.failures`, частці
+відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`.
+
+## Що лишилося на потім
+
+- **Захист журналу аудиту від підробки** (tamper evidence): ланцюжок хешів записів і підписані дайджести, що регулярно
+  виносяться за межі бази (як цілісність журналів AWS CloudTrail чи ledger SQL Server). Сьогодні журнал захищають права
+  й тригер; власник бази чи суперкористувач PostgreSQL усе ще можуть його змінити непомітно. Це окрема зміна схеми, прав
+  ролей і архівів оператора.
+- Хвостова вибірка (tail sampling) у колекторі — зберігати всі трасування з помилками й повільні, коли
+  `TraceSamplingRatio` < 1.
+- Панелі й тривоги в бекенді спостережуваності (Grafana, Prometheus, Tempo/Jaeger, Loki) — це робота оператора.
+
+## Джерела
+
+Логування й аудит:
+
+1. OWASP Logging Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+2. OWASP Logging Vocabulary Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Logging_Vocabulary_Cheat_Sheet.html
+3. OWASP Error Handling Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html
+4. NIST SP 800-92, Guide to Computer Security Log Management — https://csrc.nist.gov/pubs/sp/800/92/final
+5. NIST SP 800-53 Rev. 5, сімейство AU (AU-3, AU-5, AU-8, AU-9) — https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+6. PCI DSS v4.0, вимога 10 — https://www.pcisecuritystandards.org/document_library/
+7. Stripe, Canonical log lines — https://stripe.com/blog/canonical-log-lines
+8. Brandur Leach, Canonical log lines — https://brandur.org/canonical-log-lines
+9. Jeremy Morrell, A practitioner's guide to wide events — https://jeremymorrell.dev/blog/a-practitioners-guide-to-wide-events/
+10. Amazon Builders' Library, Instrumenting distributed systems for operational visibility — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/
+11. Google SRE Book, Monitoring Distributed Systems — https://sre.google/sre-book/monitoring-distributed-systems/
+12. Netflix Tech Blog, Edgar: Solving Mysteries Faster with Observability — https://netflixtechblog.com/edgar-solving-mysteries-faster-with-observability-e1a76302c71f
+13. Honeycomb, Observability engineering and structured events — https://www.honeycomb.io/what-is-observability
+14. Elastic Common Schema — https://www.elastic.co/guide/en/ecs/current/index.html
+15. Grafana Loki, Label best practices — https://grafana.com/docs/loki/latest/get-started/labels/bp-labels/
+16. Datadog, Correlating .NET logs and traces — https://docs.datadoghq.com/tracing/other_telemetry/connect_logs_and_traces/dotnet/
+17. Nicholas Blumhardt, Structured logging concepts in .NET — https://nblumhardt.com/2016/06/structured-logging-concepts-in-net-series-1/
+18. Serilog wiki, Writing log events — https://github.com/serilog/serilog/wiki/Writing-Log-Events
+19. Microsoft, Logging in .NET — https://learn.microsoft.com/dotnet/core/extensions/logging
+20. Microsoft, Compile-time logging source generation — https://learn.microsoft.com/dotnet/core/extensions/logger-message-generator
+21. Microsoft, HTTP logging in ASP.NET Core — https://learn.microsoft.com/aspnet/core/fundamentals/http-logging/
+22. Microsoft, Handle errors in ASP.NET Core APIs — https://learn.microsoft.com/aspnet/core/web-api/handle-errors
+23. RFC 9457, Problem Details for HTTP APIs — https://www.rfc-editor.org/rfc/rfc9457
+24. AWS CloudTrail, Validating log file integrity — https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html
+25. Microsoft, SQL Server ledger — https://learn.microsoft.com/sql/relational-databases/security/ledger/ledger-overview
+26. Transparency.dev, verifiable logs — https://transparency.dev/
+
+OpenTelemetry і трасування:
+
+27. W3C Trace Context — https://www.w3.org/TR/trace-context/
+28. OpenTelemetry, Logs data model — https://opentelemetry.io/docs/specs/otel/logs/data-model/
+29. OpenTelemetry, Exceptions in logs — https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/
+30. OpenTelemetry, Naming of attributes and metrics — https://opentelemetry.io/docs/specs/semconv/general/naming/
+31. OpenTelemetry, HTTP spans — https://opentelemetry.io/docs/specs/semconv/http/http-spans/
+32. OpenTelemetry, Database spans — https://opentelemetry.io/docs/specs/semconv/database/database-spans/
+33. OpenTelemetry, Messaging spans — https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/
+34. OpenTelemetry, Sampling — https://opentelemetry.io/docs/concepts/sampling/
+35. OpenTelemetry, SDK environment variables — https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/
+36. OpenTelemetry, Handling sensitive data — https://opentelemetry.io/docs/security/handling-sensitive-data/
+37. OpenTelemetry .NET, traces best practices — https://github.com/open-telemetry/opentelemetry-dotnet/tree/main/docs/trace
+38. OpenTelemetry .NET, metrics best practices — https://github.com/open-telemetry/opentelemetry-dotnet/tree/main/docs/metrics
+39. OpenTelemetry .NET, logs best practices — https://github.com/open-telemetry/opentelemetry-dotnet/tree/main/docs/logs
+40. Microsoft, Distributed tracing in .NET — https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing
+41. Microsoft, Creating metrics in .NET — https://learn.microsoft.com/dotnet/core/diagnostics/metrics-instrumentation
+42. Microsoft, ASP.NET Core built-in metrics — https://learn.microsoft.com/aspnet/core/log-mon/metrics/built-in
+43. Npgsql, Tracing with OpenTelemetry — https://www.npgsql.org/doc/diagnostics/tracing.html
+44. Serilog.Sinks.OpenTelemetry — https://github.com/serilog/serilog-sinks-opentelemetry

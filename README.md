@@ -21,6 +21,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | налаштування (`appsettings.json`) і логи |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | розгортання в продакшн: перелік, секрети, systemd, nginx, ключі |
 | [docs/ORGANIZATION-DATABASES.md](docs/ORGANIZATION-DATABASES.md) | бази організацій: ролі, створення, призупинення, міграції, резервні копії |
+| [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | логи, журнал аудиту й OpenTelemetry: як за кодом запиту знайти все про нього |
 | [docs/threat-model.md](docs/threat-model.md), [SECURITY.md](SECURITY.md) | модель загроз; як повідомити про вразливість |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md) | як пропонувати зміни; правила для розробки (і `CLAUDE.md` кожного проєкту) |
 

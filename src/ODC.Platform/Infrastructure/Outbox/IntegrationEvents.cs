@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
 using ODC.SharedKernel.Events;
@@ -54,7 +55,7 @@ public static class IntegrationEvents
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
         var type = integrationEvent.GetType();
-        return new OutboxMessage(NameOf(type), JsonSerializer.Serialize(integrationEvent, type, Json), now, batch, IntegrationEventOrder.IsFirst(type));
+        return new OutboxMessage(NameOf(type), JsonSerializer.Serialize(integrationEvent, type, Json), now, batch, IntegrationEventOrder.IsFirst(type), OdcTelemetry.CurrentTraceParent());
     }
 
     /// <summary>
