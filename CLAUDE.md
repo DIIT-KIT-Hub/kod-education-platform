@@ -1412,7 +1412,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   XAdES signature by the IIT library (`INationalSignatures.VerifyTimeStamp` over the signature value or the canonical
   `ds:SignatureValue`, review L12) —, else the signing-time attribute within ±10 minutes of the
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
-  clock moves a time without a stamp by minutes, not days), else the receipt), and checks the certificate: signing key usage, qualified statements,
+  clock moves a time without a stamp by minutes, not days), else the receipt), and checks the certificate: signing key usage, qualified statements (`QualifiedStatements`: the ETSI or the national one; a seal or a web site is `certificate_usage`; audit SIG-03),
   issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; the name decides nothing, and a certificate without a number is refused as `certificate_other_person`), in force at the signing time.
   **The number is mandatory and unique**: an account without one cannot take the signing turn, add a signature or keep
   a file of the signing tool (`SignerTaxNumbers`, 403 `tax_number_required`, before any key is read: the wizard says
@@ -1479,7 +1479,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899) and their addresses counted as proven (they get a
   password from the settings instead of the activation). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
-  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
+  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; `CertificateStatus` when `Signing:CheckRevocation`: an OCSP request of our own per signature, its nonce and age checked, a CRL of the last day only without an OCSP server — .NET on Linux took a cached CRL first, audit SIG-05 —; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate or a server of a provider (`CAs.json`: the hosts the relay and the library
   contact) nobody trusted before — not in the shipped copy, the current list or the operator's approvals — is held in
   `App_Data/eusign/pending` until the operator approves it (review R3-T06): `TrustDecisions` keeps the approvals in the
@@ -1534,9 +1534,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   method is refused (`signature_algorithm`). What the server cannot verify (a national algorithm without the
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
-  the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
+  the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work.
+  **From the audit of 2026-12-22**: the level is read from the signature (`SignatureLevels`: verified stamps, validation
+  data about the signer's own certificate), never taken from the request, kept as found and refused below the route's
+  (SIG-02); a CA certificate or a namesake of one a signature carries anywhere must be in the trust list byte for byte
+  (`CarriedCertificates`, `ListedCertificates.MayBeCarried`) before the IIT library gets anything, and an issuer is matched
+  by its key where the signature is SHA-2 (SIG-04); CMS signed attributes exactly once, the signing certificate named
+  (`CmsSignedAttributes`, SIG-06); ASiC entries only by the names the library writes (`AsicEntries`, SIG-07); keys and
+  digests by `SignatureAlgorithms` (SIG-08); one signature per person under way (policy `document-signatures`) and a
+  server-wide lane (`DocumentSignatureChecks`, `Signing:DocumentSignatures:*`), the turn checked before the upload is
+  read, everything awaited (RATE-02). `SignatureSampleTests` holds every rule to the real samples. Error codes:
   `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`,
-  `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
+  `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_level`, `signature_container`, `signature_algorithm`, `signature_time`, `signing_busy`, `document_changed`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`, `tax_number_required`,
   `tax_number_taken` (the number is bound to another account); administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one. A PDF is read in the cabinet
@@ -1626,7 +1635,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an
   `xmin` concurrency token; the `AddSignature` slice reloads on `DbUpdateConcurrencyException`, and a stale base is rejected
-  ("sign the latest version again").
+  ("sign the latest version again"). A verified signature stands only under the file it was verified against
+  (`SignedFileSha256`; else 409 `document_changed`), and after a reload access, turn and the bound number are checked
+  again; while another person holds the turn the author neither withdraws the document nor replaces its file, and a turn
+  is renewed for 30 min at most (`SignatureChain.LongestTurn`; audit SIG-01).
 - 2FA is mandatory; TOTP codes are single-use (the marker is saved through `AccountSaves`: after a lost race the code
   is checked again on the stored marker); secrets are encrypted with Data Protection. Authentication is JWT access
   tokens + rotating refresh tokens (see "Identity tables and authentication"): only ES256 with server-fixed
