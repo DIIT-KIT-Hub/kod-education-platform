@@ -12,4 +12,12 @@ public interface INewsImageAccess
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether they may.</returns>
     Task<bool> CanSeeAsync(Guid articleId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Determines whether an article is published: every signed-in person sees its images then.
+    /// </summary>
+    /// <param name="articleId">The article.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it is.</returns>
+    Task<bool> IsPublishedAsync(Guid articleId, CancellationToken cancellationToken);
 }

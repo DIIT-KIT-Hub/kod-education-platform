@@ -1194,6 +1194,11 @@ msgctxt "help"
 msgid "Відмова в підписанні"
 msgstr "Відмова в підписанні"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Відмова підписати документ"
+msgstr "Відмова підписати документ"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Відмова: РНОКПП уже підтверджено в іншому обліковому записі"
@@ -1614,6 +1619,10 @@ msgstr "Дані для перевірки"
 msgctxt "audit"
 msgid "Дані змінено"
 msgstr "Дані змінено"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Дата відмови"
+msgstr "Дата відмови"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Дата та час"
@@ -2438,6 +2447,10 @@ msgstr "Завантажити протокол {fileName}"
 #: src/shared/signing/KeyPanel.tsx
 msgid "Завантажити сертифікат {fileName}: {usage}"
 msgstr "Завантажити сертифікат {fileName}: {usage}"
+
+#: src/features/news/components/Discussion.tsx
+msgid "Завантажити ще відповіді цього обговорення: {remaining}"
+msgstr "Завантажити ще відповіді цього обговорення: {remaining}"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажте його зараз, щоб не втратити."
@@ -5266,6 +5279,10 @@ msgstr "Нові повідомлення"
 msgid "Нові повідомлення: {0}"
 msgstr "Нові повідомлення: {0}"
 
+#: src/features/chats/components/MembersDialog.tsx
+msgid "Нові учасники побачать усі попередні повідомлення та файли цього чату."
+msgstr "Нові учасники побачать усі попередні повідомлення та файли цього чату."
+
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Номер"
 msgstr "Номер"
@@ -6979,6 +6996,10 @@ msgstr "Показати підписані заяви"
 msgid "Показати підписані файли ({count})"
 msgstr "Показати підписані файли ({count})"
 
+#: src/features/tickets/components/TicketThread.tsx
+msgid "Показати раніші повідомлення"
+msgstr "Показати раніші повідомлення"
+
 #: src/features/home/pages/HomePage.tsx
 msgid "Показники"
 msgstr "Показники"
@@ -7042,6 +7063,10 @@ msgstr "Помилок не знайдено."
 #: src/features/news/components/ArticleBody.tsx
 msgid "Попереднє фото"
 msgstr "Попереднє фото"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Попередні відмови"
+msgstr "Попередні відмови"
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній місяць"
@@ -7406,6 +7431,10 @@ msgstr "Причина"
 msgctxt "audit-field"
 msgid "Причина"
 msgstr "Причина"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Причина відмови"
+msgstr "Причина відмови"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Причина не може бути довшою за 1000 символів."
@@ -9214,6 +9243,10 @@ msgctxt "audit-field"
 msgid "Фото"
 msgstr "Фото"
 
+#: src/shared/ui/LocationNotice.tsx
+msgid "Фото HEIC і відео надсилаються без змін: у них може бути записано місце зйомки."
+msgstr "Фото HEIC і відео надсилаються без змін: у них може бути записано місце зйомки."
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Фото в тексті"
 msgstr "Фото в тексті"
@@ -9244,6 +9277,10 @@ msgstr "Хмарні ключі й токени"
 msgctxt "help"
 msgid "Хто бачить чати і файли"
 msgstr "Хто бачить чати і файли"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Хто відмовився підписати документ, перш ніж автор змінив його або надіслав знову."
+msgstr "Хто відмовився підписати документ, перш ніж автор змінив його або надіслав знову."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -9342,6 +9379,11 @@ msgstr "Час анулювання"
 msgctxt "audit-field"
 msgid "Час виходу"
 msgstr "Час виходу"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час відмови"
+msgstr "Час відмови"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

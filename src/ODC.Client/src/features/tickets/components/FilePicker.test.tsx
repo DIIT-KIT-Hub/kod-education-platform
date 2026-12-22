@@ -147,4 +147,13 @@ describe("FilePicker", () => {
         expect(onChange).not.toHaveBeenCalled();
         expect(screen.queryByText("late.pdf")).not.toBeInTheDocument();
     });
+
+    it("warns about files that keep the place they were taken at", () => {
+        const { unmount } = renderPage(<Harness initial={[makeFile("photo.jpg")]} onChange={vi.fn()} />);
+        expect(screen.queryByText(/місце зйомки/)).not.toBeInTheDocument();
+        unmount();
+
+        renderPage(<Harness initial={[makeFile("photo.jpg"), makeFile("IMG_1.heic")]} onChange={vi.fn()} />);
+        expect(screen.getByText(/місце зйомки/)).toBeInTheDocument();
+    });
 });

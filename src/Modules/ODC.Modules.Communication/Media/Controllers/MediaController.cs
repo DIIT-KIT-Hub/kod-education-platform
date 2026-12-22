@@ -75,22 +75,26 @@ internal sealed class MediaController : ApiControllerBase
         => ServeAsync(id, thumbnail: true, storage, db, currentUser, news, cancellationToken);
 
     /// <summary>
-    /// Decides whether the current user may see an image.
+    /// Decides whether the current user may see an image, and how long their browser may keep it: what everyone may see for
+    /// good, a news image that is not published yet only with a new check every time (audit OBJ-08).
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="currentUser">The current user.</param>
     /// <param name="news">Who may read the article of a news image.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether they may.</returns>
-    private static async Task<bool> CanSeeAsync(MediaFile image, ICurrentUser currentUser, INewsImageAccess news, CancellationToken cancellationToken)
+    /// <returns>The cache policy, or <see langword="null"/> when the user may not see the image.</returns>
+    private static async Task<string?> GetCachePolicyAsync(MediaFile image, ICurrentUser currentUser, INewsImageAccess news, CancellationToken cancellationToken)
     {
-        if (image.Purpose != MediaPurpose.News || image.OwnerId == currentUser.Id)
+        if (image.Purpose != MediaPurpose.News
+            || (image.NewsArticleId is { } article && await news.IsPublishedAsync(article, cancellationToken)))
         {
-            return true;
+            return CachePolicies.PrivateImmutable;
         }
 
         // An image not yet in an article is its uploader's.
-        return image.NewsArticleId is { } articleId && await news.CanSeeAsync(articleId, cancellationToken);
+        var visible = image.OwnerId == currentUser.Id
+            || (image.NewsArticleId is { } draft && await news.CanSeeAsync(draft, cancellationToken));
+        return visible ? CachePolicies.PrivateRevalidated : null;
     }
 
     /// <summary>
@@ -107,7 +111,7 @@ internal sealed class MediaController : ApiControllerBase
     private async Task<IResult> ServeAsync(Guid id, bool thumbnail, IMediaStorage storage, MasterDbContext db, ICurrentUser currentUser, INewsImageAccess news, CancellationToken cancellationToken)
     {
         var image = await db.MediaFiles.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
-        if (image is null || !await CanSeeAsync(image, currentUser, news, cancellationToken))
+        if (image is null || await GetCachePolicyAsync(image, currentUser, news, cancellationToken) is not { } policy)
         {
             return Results.NotFound();
         }
@@ -118,7 +122,7 @@ internal sealed class MediaController : ApiControllerBase
             return Results.NotFound();
         }
 
-        Response.Headers.CacheControl = CachePolicies.PrivateImmutable;
+        Response.Headers.CacheControl = policy;
         var tag = new EntityTagHeaderValue($"\"{id:N}{(thumbnail ? "t" : "m")}\"");
         return Results.Stream(stream, MediaTypeNames.Image.Avif, entityTag: tag);
     }

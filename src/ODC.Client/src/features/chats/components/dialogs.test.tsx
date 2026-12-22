@@ -226,6 +226,7 @@ describe("MembersDialog", () => {
         await search(page, "Оле");
         expect(screen.queryByRole("button", { name: new RegExp(`^${maria.fullName}`) })).not.toBeInTheDocument();
         await page.user.click(await screen.findByRole("button", { name: new RegExp(olena.fullName) }));
+        expect(screen.getByText("Нові учасники побачать усі попередні повідомлення та файли цього чату.")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Додати" }));
         await waitFor(() => expect(added[0]?.body).toEqual({ userIds: [olena.id] }));
     });

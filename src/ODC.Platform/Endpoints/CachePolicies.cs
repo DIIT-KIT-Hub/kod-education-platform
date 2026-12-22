@@ -8,13 +8,14 @@ namespace ODC.Platform.Endpoints;
 public static class CachePolicies
 {
     /// <summary>
-    /// What never changes under its address (an image, the photo of a message): the browser keeps it for a year and asks
-    /// no more.
+    /// What never changes under its address and every signed-in person may see (an avatar, an image of a published article):
+    /// the browser keeps it for a year and asks no more.
     /// </summary>
     public const string PrivateImmutable = "private, max-age=31536000, immutable";
 
     /// <summary>
-    /// What changes under its address: the browser keeps it, but asks by its entity tag every time.
+    /// What changes under its address or may be taken from the reader (the photo of a chat or a request, an image of a
+    /// draft): the browser keeps it, but asks by its entity tag every time, and the access is checked again.
     /// </summary>
     public const string PrivateRevalidated = "private, no-cache";
 }

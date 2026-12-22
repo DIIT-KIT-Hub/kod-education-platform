@@ -31,6 +31,7 @@ import { sendLive } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
+import { LocationNotice } from "@/shared/ui/LocationNotice";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize, sendDraft } from "@/features/chats/lib/send";
@@ -393,6 +394,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     ))}
                 </ul>
             )}
+            <LocationNotice files={files} />
 
             <div className={styles.editorRow}>
                 <EditorContent editor={editor} className={styles.editor} />
