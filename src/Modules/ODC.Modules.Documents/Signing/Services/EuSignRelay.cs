@@ -43,6 +43,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal static partial class EuSignRelay
 {
     /// <summary>
+    /// The largest body the server reads for the relay: a little more than <see cref="MaxRequestLength"/>, which the relay
+    /// itself refuses with its own answer.
+    /// </summary>
+    public const long MaxBodyLength = MaxRequestLength + (1024 * 1024);
+
+    /// <summary>
     /// The named HTTP client.
     /// </summary>
     public const string HttpClientName = "eusign";

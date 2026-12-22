@@ -324,6 +324,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>The signature file.</returns>
     [HttpGet("{id:guid}/annulled-signatures/{signatureId:guid}/file")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledSignatureAsync(
         Guid id,
         Guid signatureId,
@@ -341,6 +342,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>The document version.</returns>
     [HttpGet("{id:guid}/annulled-signatures/{signatureId:guid}/document")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledVersionAsync(
         Guid id,
         Guid signatureId,
@@ -357,6 +359,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>The file.</returns>
     [HttpGet("{id:guid}/file")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadDocumentFileAsync(
         Guid id,
         IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>> handler,
@@ -373,6 +376,7 @@ internal sealed class DocumentsController : ApiControllerBase
     /// <returns>The signature file.</returns>
     [HttpGet("{id:guid}/signatures/{signatureId:guid}/file")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadDocumentSignatureAsync(
         Guid id,
         Guid signatureId,

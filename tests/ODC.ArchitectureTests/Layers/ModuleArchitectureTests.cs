@@ -62,6 +62,25 @@ public sealed class ModuleArchitectureTests
         Assert.Empty(failing);
     }
 
+    /// <summary>
+    /// Audit OPS-10: a handler taken by its class runs without the decorators — no permission is checked, nothing is audited —
+    /// so everything takes <c>IRequestHandler</c>, which resolves to the whole pipeline.
+    /// </summary>
+    [Fact]
+    public void A_handler_is_taken_only_by_its_interface()
+    {
+        var handlers = ServerAssemblies.Types()
+            .Where(static type => type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>)))
+            .ToHashSet();
+        Assert.NotEmpty(handlers);
+
+        Assert.Empty(ServerAssemblies.Types()
+            .SelectMany(static type => type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).Cast<MethodBase>()
+                .Concat(typeof(ApiControllerBase).IsAssignableFrom(type) ? type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) : []))
+            .Where(method => method.GetParameters().Any(p => handlers.Contains(p.ParameterType)))
+            .Select(static method => $"{method.DeclaringType!.FullName}.{method.Name}"));
+    }
+
     [Fact]
     public void Only_the_tests_see_the_internals_of_a_server_assembly()
     {

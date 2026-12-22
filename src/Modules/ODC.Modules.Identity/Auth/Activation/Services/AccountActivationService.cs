@@ -9,6 +9,7 @@ using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Persistence;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
@@ -88,6 +89,7 @@ namespace ODC.Modules.Identity.Auth.Activation.Services;
 /// <param name="dataProtection">Encrypts the codes and the cookie.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="lane">The passwords hashed at once.</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class AccountActivationService(
     MasterDbContext db,
@@ -98,6 +100,7 @@ public sealed partial class AccountActivationService(
     IDataProtectionProvider dataProtection,
     IAuditLogger audit,
     TimeProvider timeProvider,
+    PasswordLane lane,
     ILogger<AccountActivationService> logger)
 {
     /// <summary>
@@ -294,7 +297,10 @@ public sealed partial class AccountActivationService(
             return Error.Validation(string.Join(" ", errors.Select(static e => e.Description)), "identity");
         }
 
-        return await ModelRules.InTransactionAsync(db, ct => SetPasswordAsync(flow, password, ct), cancellationToken);
+        using var turn = await lane.EnterAsync(cancellationToken);
+        return turn is null
+            ? PasswordLane.Busy()
+            : await ModelRules.InTransactionAsync(db, ct => SetPasswordAsync(flow, password, ct), cancellationToken);
     }
 
     /// <summary>
@@ -307,13 +313,15 @@ public sealed partial class AccountActivationService(
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
 
     /// <summary>
-    /// Computes the stored form of a client's network: the hex SHA-256 of its key (an IPv4 address or an IPv6 /64, as the
-    /// sign-in throttle keys it), so the budgets of a network hold for every address of it and no address is stored.
+    /// Computes the stored form of a client's network: the hex SHA-256 of its key (an IPv4 address or an IPv6 /48, the most
+    /// one subscriber is given), so the budgets of a network hold for every address of it and no address is stored. By the
+    /// /64 one subscriber had thousands of budgets and reached the ceiling of an address alone (audit RATE-09); neighbours
+    /// of one /48 share a budget only for the very same e-mail address.
     /// </summary>
     /// <param name="source">The client's address, or <see langword="null"/> when unknown.</param>
     /// <returns>The hash.</returns>
     internal static string SourceOf(string? source)
-        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("odc-activation-source:" + ClientAddress.Key(source))));
+        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("odc-activation-source:" + ClientAddress.SubscriberKey(source))));
 
     /// <summary>
     /// Tells why a code check of an account compares no code (review R1-W04-3), for the audit trail: the person's answer
@@ -389,9 +397,10 @@ public sealed partial class AccountActivationService(
     /// <summary>
     /// The error of an address that asked for too many codes.
     /// </summary>
+    /// <param name="seconds">When the hour has room again.</param>
     /// <returns>The error.</returns>
-    private static Error TooManyCodes()
-        => new("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests);
+    private static Error TooManyCodes(int seconds)
+        => new("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests) { RetryAfter = TimeSpan.FromSeconds(seconds) };
 
     /// <summary>
     /// Creates a code: six random digits, or, after the ceiling of wrong codes, <see cref="LongCodeLength"/> random
@@ -857,6 +866,9 @@ public sealed partial class AccountActivationService(
         var sourceFull = ownCodes.Count >= Limits.MaxCodesPerHour;
         var addressFull = codes.Count >= Limits.MaxCodesPerAddressPerHour;
         var used = sourceFull || addressFull;
+        var hourLeft = Math.Max(
+            sourceFull ? HourLeft(ownCodes[Limits.MaxCodesPerHour - 1].CreatedAt, now) : 0,
+            addressFull ? HourLeft(codes[Limits.MaxCodesPerAddressPerHour - 1].CreatedAt, now) : 0);
 
         // During the pause the last code stays: it still works and no new e-mail goes out. So does a code that stands once
         // this network or the address used up the codes of the hour: a browser that did not ask for it still gets a
@@ -865,16 +877,7 @@ public sealed partial class AccountActivationService(
         var stands = latest is not null && latest.CreatedAt + Limits.CodeLifetime > now;
         if (stands && (latest!.CreatedAt + Limits.ResendInterval > now || used))
         {
-            var resendAfter = ResendAfter(latest.CreatedAt, now);
-            if (sourceFull)
-            {
-                resendAfter = Math.Max(resendAfter, HourLeft(ownCodes[Limits.MaxCodesPerHour - 1].CreatedAt, now));
-            }
-
-            if (addressFull)
-            {
-                resendAfter = Math.Max(resendAfter, HourLeft(codes[Limits.MaxCodesPerAddressPerHour - 1].CreatedAt, now));
-            }
+            var resendAfter = Math.Max(ResendAfter(latest.CreatedAt, now), hourLeft);
 
             // The same browser keeps its request (and its nonce): the one of the code, or its own one, while usable; a
             // request this very browser verified keeps its password step (only that browser can tell).
@@ -896,7 +899,8 @@ public sealed partial class AccountActivationService(
             // under a ceiling of the address.
             if (others.Count(o => o.Source == source) >= Limits.MaxOtherBrowsersPerHour || others.Count >= Limits.MaxOtherBrowsersPerAddressPerHour)
             {
-                return (TooManyCodes(), false, null);
+                // The oldest of them leaves the hour first.
+                return (TooManyCodes(HourLeft(others[^1].CreatedAt, now)), false, null);
             }
 
             var other = new ActivationChallenge(hash, null, _codeProtector.Protect(Encoding.UTF8.GetBytes(NewCode(false))), now, now + Limits.CodeLifetime, forOtherBrowser: true, source: source);
@@ -907,7 +911,7 @@ public sealed partial class AccountActivationService(
 
         if (used)
         {
-            return (TooManyCodes(), false, null);
+            return (TooManyCodes(hourLeft), false, null);
         }
 
         // An account whose codes were guessed too often gets none during its pause; the answer stays the same (no

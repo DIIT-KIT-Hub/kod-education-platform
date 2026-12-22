@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -14,6 +16,7 @@ namespace ODC.Modules.People.Audit.Controllers;
 /// The audit trail.
 /// </summary>
 [Route("api/v1/audit-entries")]
+[EnableRateLimiting(RateLimitPolicies.ExpensiveReads)]
 [RequirePermission(Permissions.Audit.View)]
 internal sealed class AuditEntriesController : ApiControllerBase
 {

@@ -26,6 +26,7 @@ public static class MessagingServiceCollectionExtensions
         /// </summary>
         /// <param name="assemblies">The assemblies with the handlers (the platform and the modules).</param>
         /// <returns>The service collection.</returns>
+        /// <exception cref="InvalidOperationException">A request states neither its permission nor why it needs none.</exception>
         public IServiceCollection AddMessaging(params IReadOnlyList<Assembly> assemblies)
         {
             ArgumentNullException.ThrowIfNull(assemblies);
@@ -52,8 +53,9 @@ public static class MessagingServiceCollectionExtensions
 
             foreach (var (handler, contract) in assemblies.SelectMany(FindHandlers))
             {
-                services.AddScoped(handler);
                 var arguments = contract.GetGenericArguments();
+                RequiredPermissions.EnsureStated(arguments[0]);
+                services.AddScoped(handler);
                 var factories = Pipeline
                     .Select(step => ActivatorUtilities.CreateFactory(step.MakeGenericType(arguments), [contract]))
                     .ToArray();

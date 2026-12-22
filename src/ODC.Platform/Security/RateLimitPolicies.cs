@@ -2,7 +2,7 @@ namespace ODC.Platform.Security;
 
 /// <summary>
 /// The names of the rate limit policies: an action names its policy (<c>[EnableRateLimiting]</c>), and the module of the
-/// action (the host for <see cref="PeopleSearch"/>) registers it under the same name with the limits of the settings.
+/// action (the host for <see cref="PeopleSearch"/> and <see cref="ExpensiveReads"/>) registers it under the same name with the limits of the settings.
 /// </summary>
 public static class RateLimitPolicies
 {
@@ -22,6 +22,12 @@ public static class RateLimitPolicies
     /// The messages of the signing relay: at most <see cref="RateLimitOptions.EuSignProxy"/> per person in a minute.
     /// </summary>
     public const string EuSignProxy = "eusign-proxy";
+
+    /// <summary>
+    /// The reads that cost the most (exports, the audit log): at most <see cref="RateLimitOptions.ExpensiveReads"/> per person
+    /// in a minute, two at the same time.
+    /// </summary>
+    public const string ExpensiveReads = "expensive-reads";
 
     /// <summary>
     /// The people pickers that reach other organizations: at most <see cref="RateLimitOptions.PeopleSearch"/> searches per

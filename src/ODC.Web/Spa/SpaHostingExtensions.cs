@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using ODC.Platform.Security;
 
 namespace ODC.Web.Spa;
 
@@ -62,9 +63,10 @@ internal static partial class SpaHostingExtensions
         {
             app.Map("/api/{**path}", static () => Results.Problem(statusCode: StatusCodes.Status404NotFound))
                 .AllowAnonymous()
+                .WithMetadata(new WithoutSignInAttribute())
                 .ExcludeFromDescription();
-            app.MapGet(FormerBasePath, FormerPage).AllowAnonymous().ExcludeFromDescription();
-            app.MapGet($"{FormerBasePath}/{{**path}}", FormerPage).AllowAnonymous().ExcludeFromDescription();
+            app.MapGet(FormerBasePath, FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
+            app.MapGet($"{FormerBasePath}/{{**path}}", FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
 
             if (app.SpaFiles() is { } files)
             {
@@ -73,7 +75,8 @@ internal static partial class SpaHostingExtensions
                     FileProvider = files,
                     OnPrepareResponse = static context => context.Context.Response.Headers.CacheControl = "no-cache",
                 })
-                .AllowAnonymous();
+                .AllowAnonymous()
+                .WithMetadata(new WithoutSignInAttribute());
             }
 
             return app;

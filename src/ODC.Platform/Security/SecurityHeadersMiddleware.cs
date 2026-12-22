@@ -11,24 +11,31 @@ namespace ODC.Platform.Security;
 /// response): the signing worker runs the IIT library only from <c>blob:</c> URLs of the bytes it checked against their
 /// SHA-256 (review I10), so nothing it did not check can be imported there. The worker that reads a PDF for the viewer
 /// (<c>/assets/pdf/</c>) gets a policy of its own too: it parses files people upload, so it may reach nothing at all.
+/// Browsers report what a policy stopped to <see cref="ReportPath"/> (audit WEB-07). Trusted Types are not asked for: the
+/// viewer and the signing start their workers from plain addresses, which <c>require-trusted-types-for</c> refuses.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
 {
     /// <summary>
+    /// Where the browsers report what a policy stopped (the host maps it).
+    /// </summary>
+    public const string ReportPath = "/csp-reports";
+
+    /// <summary>
     /// The Content-Security-Policy of every response.
     /// </summary>
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; " +
-        "font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; " +
-        "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+        "font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; " +
+        "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests; report-uri " + ReportPath;
 
     /// <summary>
     /// The Content-Security-Policy of the client's Web Workers: scripts only from <c>blob:</c> (the checked library),
     /// requests only to the site itself (the trust list, the relay), nothing else.
     /// </summary>
     public const string WorkerContentSecurityPolicy =
-        "default-src 'none'; script-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        "default-src 'none'; script-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri " + ReportPath;
 
     /// <summary>
     /// The folder of the client's Web Workers (the client's build writes them there: <c>vite.config.ts</c>).
@@ -41,7 +48,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// file and the decoders, so a PDF that took the worker over could neither send the document anywhere nor load code.
     /// </summary>
     public const string PdfWorkerContentSecurityPolicy =
-        "default-src 'none'; script-src 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        "default-src 'none'; script-src 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri " + ReportPath;
 
     /// <summary>
     /// The folder of the PDF viewer's worker and its data (the client's build writes them there: <c>vite.config.ts</c>).

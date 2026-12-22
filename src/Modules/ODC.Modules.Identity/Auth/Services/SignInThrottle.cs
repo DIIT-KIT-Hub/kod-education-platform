@@ -12,7 +12,8 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// address (the key of <see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.AddressKey"/>: Identity's
 /// normalization) and client (an IPv6 client by its /64): after <see cref="SignInThrottleOptions.FreeFailures"/> that source
 /// waits, twice as long after every further failure, up to <see cref="SignInThrottleOptions.MaxDelay"/> — the owner signing in
-/// from elsewhere is not affected. The account as a whole is guarded in the database
+/// from elsewhere is not affected. The wider networks of an IPv6 client count the same attempts with some times more free
+/// ones (<see cref="ClientAddress.WiderNetworks"/>, audit RATE-09): one subscriber changes /64 networks at will. The account as a whole is guarded in the database
 /// (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore"/>).
 /// </summary>
 /// <remarks>
@@ -74,7 +75,7 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
     /// <param name="wait">The time left.</param>
     /// <returns>The error.</returns>
     public static Error Delayed(TimeSpan wait)
-        => new(WaitCode, Texts.T("Забагато невдалих спроб входу. Спробуйте знову через {0} с.", (int)Math.Ceiling(wait.TotalSeconds)), ErrorType.TooManyRequests);
+        => new(WaitCode, Texts.T("Забагато невдалих спроб входу. Спробуйте знову через {0} с.", (int)Math.Ceiling(wait.TotalSeconds)), ErrorType.TooManyRequests) { RetryAfter = wait };
 
     /// <summary>
     /// Reserves an attempt of a source: refused while it waits, otherwise counted as a failure at once (so the next
@@ -87,42 +88,78 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
     public bool TryReserve(string addressKey, string? source, out TimeSpan wait)
     {
         var now = timeProvider.GetUtcNow();
-        var key = SourceKey(addressKey, source);
         var limits = Limits;
+        wait = TimeSpan.Zero;
         lock (_gate)
         {
-            var known = _sources.TryGetValue(key, out var counter) && counter.Expires > now;
-            if (known && counter.Until > now)
+            var counted = new List<(string Key, int Free, int Failures)>();
+            foreach (var (network, factor) in ClientAddress.Keys(source))
             {
-                wait = counter.Until - now;
+                var key = SourceKey(addressKey, network);
+                var known = _sources.TryGetValue(key, out var counter) && counter.Expires > now;
+                if (known && counter.Until - now > wait)
+                {
+                    wait = counter.Until - now;
+                }
+
+                counted.Add((key, limits.FreeFailures * factor, (known ? counter.Failures : 0) + 1));
+            }
+
+            // One network that waits refuses the attempt, and then none of them counts it.
+            if (wait > TimeSpan.Zero)
+            {
                 return false;
             }
 
-            var failures = (known ? counter.Failures : 0) + 1;
-            var until = failures < limits.FreeFailures
-                ? now
-                : now + Backoff.Doubling(limits.FirstDelay, failures - limits.FreeFailures, limits.MaxDelay);
-            if (!known)
+            foreach (var (key, free, failures) in counted)
             {
-                MakeRoom(now);
+                var until = failures < free ? now : now + Backoff.Doubling(limits.FirstDelay, failures - free, limits.MaxDelay);
+                if (!_sources.ContainsKey(key))
+                {
+                    MakeRoom(now);
+                }
+
+                _sources[key] = new Counter(failures, until, until + limits.SourceWindow);
             }
 
-            _sources[key] = new Counter(failures, until, until + limits.SourceWindow);
-            wait = TimeSpan.Zero;
             return true;
         }
     }
 
     /// <summary>
-    /// Forgets a source's failures after the right password.
+    /// Forgets a source's failures after the right password: all of its own, and as many of the wider networks', where
+    /// others may have failed too.
     /// </summary>
     /// <param name="addressKey">The key of the typed address.</param>
     /// <param name="source">The client's address.</param>
     public void Release(string addressKey, string? source)
     {
+        var keys = ClientAddress.Keys(source);
         lock (_gate)
         {
-            _sources.Remove(SourceKey(addressKey, source));
+            if (!_sources.Remove(SourceKey(addressKey, keys[0].Key), out var own))
+            {
+                return;
+            }
+
+            foreach (var (network, _) in keys.Skip(1))
+            {
+                var key = SourceKey(addressKey, network);
+                if (!_sources.TryGetValue(key, out var counter))
+                {
+                    continue;
+                }
+
+                if (counter.Failures > own.Failures)
+                {
+                    // The wait began with this attempt at the latest, and it turned out right.
+                    _sources[key] = counter with { Failures = counter.Failures - own.Failures, Until = timeProvider.GetUtcNow() };
+                }
+                else
+                {
+                    _sources.Remove(key);
+                }
+            }
         }
     }
 
@@ -130,9 +167,9 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
     /// Builds the key of a source.
     /// </summary>
     /// <param name="addressKey">The key of the typed address.</param>
-    /// <param name="source">The client's address.</param>
+    /// <param name="network">The key of the client's network.</param>
     /// <returns>The key.</returns>
-    private static string SourceKey(string addressKey, string? source) => addressKey + "|" + ClientAddress.Key(source);
+    private static string SourceKey(string addressKey, string network) => addressKey + "|" + network;
 
     /// <summary>
     /// Keeps the map below its bound before a new counter goes in: when it is full, the forgotten counters go first, then,

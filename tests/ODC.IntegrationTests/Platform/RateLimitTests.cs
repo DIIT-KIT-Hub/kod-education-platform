@@ -26,13 +26,14 @@ public sealed class RateLimitTests(OdcApplication app)
         using var client = app.CreateApiClient();
         await client.RefreshContextAsync();
         var statuses = new List<HttpStatusCode>();
-        for (var attempt = 0; attempt <= Limits.Account; attempt++)
+        for (var attempt = 0; attempt <= Limits.AnonymousAccount; attempt++)
         {
             using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
             statuses.Add(response.StatusCode);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(response));
+                Assert.InRange(response.Headers.RetryAfter?.Delta ?? default, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
             }
         }
 

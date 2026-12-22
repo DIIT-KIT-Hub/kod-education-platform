@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Modules.Identity.Auth.Dtos;
 
 /// <summary>
@@ -5,4 +7,4 @@ namespace ODC.Modules.Identity.Auth.Dtos;
 /// </summary>
 /// <param name="Code">The code.</param>
 /// <param name="RememberMe">Whether the sign-in survives closing the browser.</param>
-public sealed record CodeRequestDto(string Code, bool RememberMe);
+public sealed record CodeRequestDto([Display(Name = "Код")][MaxLength(64)] string Code, bool RememberMe);

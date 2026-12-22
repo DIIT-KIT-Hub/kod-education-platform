@@ -18,7 +18,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 /// person's default one (the earliest membership; for a platform administrator without memberships, the first
 /// organization). Decides why the person may act there (<see cref="OrganizationAccess"/>) and replaces the permissions of
 /// the request with those of that organization (<see cref="OrganizationPermissions"/>), so the permission policies and
-/// <c>ICurrentUser</c> work per organization. An unknown or suspended organization answers 404.
+/// <c>ICurrentUser</c> work per organization. An unknown or suspended organization answers 404 — to someone who is signed in;
+/// anybody else gets the answer of an existing one.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class OrganizationMiddleware(RequestDelegate next)
@@ -56,10 +57,19 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         var cancellationToken = context.RequestAborted;
         context.Items[ContextItem] = organization;
 
+        var user = context.User;
         Organization? chosen = null;
         if (context.Items[OrganizationPathMiddleware.CodeItem] is string code)
         {
             chosen = await registry.FindByCodeAsync(code, cancellationToken);
+            if (user.UserId is null && (chosen is not { IsActive: true } || !schema.IsCurrent(chosen)))
+            {
+                // Nobody signed in learns which codes exist (audit TEN-09): the request goes on as at the address of an
+                // organization that does, so the API asks for a sign-in and the sign-in itself works.
+                await next(context);
+                return;
+            }
+
             if (chosen is not { IsActive: true })
             {
                 await Results.Problem(Texts.T("Організацію не знайдено."), statusCode: StatusCodes.Status404NotFound, extensions: new Dictionary<string, object?> { ["code"] = "organization_not_found" })
@@ -74,7 +84,6 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             }
         }
 
-        var user = context.User;
         if (user.UserId is not { } userId)
         {
             if (chosen is not null)
@@ -184,6 +193,6 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     /// <param name="context">The HTTP context.</param>
     /// <returns>A task.</returns>
     private static Task UnavailableAsync(HttpContext context)
-        => Results.Problem(Texts.T("Організація тимчасово недоступна: її базу даних оновлюють."), statusCode: StatusCodes.Status503ServiceUnavailable, extensions: new Dictionary<string, object?> { ["code"] = "organization_unavailable" })
+        => Results.Problem(Texts.T("Організація тимчасово недоступна: її базу даних оновлюють."), statusCode: StatusCodes.Status503ServiceUnavailable, extensions: new Dictionary<string, object?> { ["code"] = "organization_unavailable", [RetryAfter.Member] = TimeSpan.FromSeconds(30) })
             .ExecuteAsync(context);
 }

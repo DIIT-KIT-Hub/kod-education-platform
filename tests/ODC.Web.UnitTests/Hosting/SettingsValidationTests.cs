@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
@@ -109,6 +111,36 @@ public sealed class SettingsValidationTests
         }
     }
 
+    [Theory]
+    [InlineData("Production", "odc.example.com", true)]
+    [InlineData("Production", "odc.example.com;*", false)]
+    [InlineData("Production", "*", false)]
+    [InlineData("Production", "", false)]
+    [InlineData("Development", "*", true)]
+    public void The_hosts_of_the_site_are_named_outside_development(string environment, string hosts, bool valid)
+    {
+        // Audit OPS-09.
+        var result = new SettingsValidation.HostSettings(Host(environment)).Validate(null, new HostFilteringOptions { AllowedHosts = [.. hosts.Split(';')] });
+
+        Assert.Equal(valid, result.Succeeded);
+        Assert.Equal(!valid, result.FailureMessage?.Contains("AllowedHosts", StringComparison.Ordinal) ?? false);
+    }
+
+    [Theory]
+    [InlineData("Production", 1, "", true)]
+    [InlineData("Production", 2, "", false)]
+    [InlineData("Production", 2, "/etc/odc/jwt.pem", true)]
+    [InlineData("Development", 2, "", true)]
+    public void Several_servers_sign_the_tokens_with_one_key(string environment, int servers, string key, bool valid)
+    {
+        // Audit OPS-09: each server made a key of its own, and a sign-in on one was refused by the other.
+        var organizations = Options.Create(new OrganizationOptions { Servers = servers });
+        var result = new SettingsValidation.SharedKeySettings(Host(environment), organizations).Validate(null, new JwtOptions { SigningKeyPath = key });
+
+        Assert.Equal(valid, result.Succeeded);
+        Assert.Equal(!valid, result.FailureMessage?.Contains("Authentication:Jwt:SigningKeyPath", StringComparison.Ordinal) ?? false);
+    }
+
     [Fact]
     public void Session_lifetimes_must_make_sense()
     {
@@ -208,6 +240,7 @@ public sealed class SettingsValidationTests
         new ConfigurationBuilder().AddInMemoryCollection(settings).Build().GetSection(RateLimitOptions.SectionName).Bind(limits, static binder => binder.ErrorOnUnknownConfiguration = true);
 
         Assert.True(limits.Account >= 600, $"The end-to-end server admits {limits.Account} requests of the account forms a minute.");
+        Assert.True(limits.AnonymousAccount >= 600, $"The end-to-end server admits {limits.AnonymousAccount} requests of a step of the sign-in a minute.");
         Validator.ValidateObject(limits, new ValidationContext(limits), validateAllProperties: true);
     }
 
@@ -346,6 +379,7 @@ public sealed class SettingsValidationTests
             .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
             .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))
             .Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName))
+            .Configure<HostFilteringOptions>(static options => options.AllowedHosts = ["odc.example.com"])
             .AddSettingsValidation()
             .BuildServiceProvider();
     }

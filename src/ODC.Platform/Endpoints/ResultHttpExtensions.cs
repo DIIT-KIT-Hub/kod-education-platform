@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -30,11 +31,17 @@ public static class ResultHttpExtensions
             _ => StatusCodes.Status400BadRequest,
         };
 
+        var members = new Dictionary<string, object?> { ["code"] = error.Code };
+        if (error.RetryAfter is { } after)
+        {
+            members[RetryAfter.Member] = after;
+        }
+
         return TypedResults.Problem(
             detail: error.Message,
             statusCode: status,
             title: error.Code,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+            extensions: members);
     }
 
     /// <summary>

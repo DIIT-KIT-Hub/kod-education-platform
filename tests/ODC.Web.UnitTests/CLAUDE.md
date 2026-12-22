@@ -1,6 +1,6 @@
 # CLAUDE.md — ODC.Web.UnitTests
 
-The tests of the host, `ODC.Web` (`Hosting/`, `Logging/`, `Realtime/`), and of what only the assembled cabinet shows,
+The tests of the host, `ODC.Web` (`Hosting/`, `Limits/`, `Logging/`, `Realtime/`, `Reports/`), and of what only the assembled cabinet shows,
 with every module in it (`Endpoints/`, `Auditing/`). The commands, the PostgreSQL databases, the helpers and the rules
 every test project shares are in `tests/CLAUDE.md`.
 
@@ -23,6 +23,11 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in
   every environment, the connection budget term by term, rate limit ranges and the limits `e2e-server.mjs` sets — R7-A02
   —, SCRAM verifiers of role passwords);
+- the rate limits (`GeneralRateLimitsTests`: who a request is counted for, the line of the requests under way, signing out,
+  the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), the kept readiness
+  (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every action with a file names its own),
+  a person's live connections and typing (`LiveLimitsTests`), the CSP reports (`CspReportsTests`), the text log
+  (`TextLogTests`: an event stays on its line, a full file is followed by another one);
 - the operator commands (`OperatorCommandTests`: the command and the host's settings apart, wrong arguments exit 2 with
   the usage — `audit-archive` too —, `trust-list` shows the held list and approves only by its tag, `outbox`, `email`
   and `platform-key` refuse wrong arguments and keep `--yes`, a cancelled command says that what was finished stays —

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
@@ -11,6 +12,7 @@ using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
+using ODC.Web.Logging;
 using ODC.Web.Spa;
 
 namespace ODC.Web.Hosting;
@@ -37,6 +39,8 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
         services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
         services.AddSingleton<IValidateOptions<OrganizationOptions>, OrganizationSettings>();
+        services.AddSingleton<IValidateOptions<JwtOptions>, SharedKeySettings>();
+        services.AddSingleton<IValidateOptions<HostFilteringOptions>, HostSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -50,6 +54,8 @@ public static class SettingsValidation
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<HostFilteringOptions>().ValidateOnStart();
         return services;
     }
 
@@ -189,6 +195,43 @@ public static class SettingsValidation
             return string.IsNullOrWhiteSpace(configuration.GetConnectionString("Administration"))
                 ? ValidateOptionsResult.Success
                 : ValidateOptionsResult.Fail("Organizations:SeparateRoles=false runs every organization's database as the master's owner (ConnectionStrings:Database), so that account creates and owns them: remove ConnectionStrings:Administration, or turn Organizations:SeparateRoles on. A database the administration account created would be its own, and on PostgreSQL 15+ the master's owner could not migrate it (docs/DEPLOYMENT.md).");
+        }
+    }
+
+    /// <summary>
+    /// The key that signs the access tokens on several servers (audit OPS-09): without <c>Authentication:Jwt:SigningKeyPath</c>
+    /// every server makes one of its own in its private folder, so a sign-in on one is refused by the other. Outside
+    /// Development more than one server (<c>Organizations:Servers</c>) needs a key they share.
+    /// </summary>
+    /// <param name="environment">The host environment.</param>
+    /// <param name="organizations">The number of servers.</param>
+    internal sealed class SharedKeySettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations) : IValidateOptions<JwtOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, JwtOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return environment.IsDevelopment() || organizations.Value.Servers <= 1 || !string.IsNullOrWhiteSpace(options.SigningKeyPath)
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail("Organizations:Servers is more than one, but Authentication:Jwt:SigningKeyPath is not set: every server would sign the access tokens with a key of its own and refuse the others' (docs/DEPLOYMENT.md). Give every server the same key.");
+        }
+    }
+
+    /// <summary>
+    /// The names the site answers to (audit OPS-09): outside Development <c>AllowedHosts</c> names them. Without them a request
+    /// may name any host, and what is built from the host of a request — a redirect to https, the check of a live
+    /// connection's origin — would follow it.
+    /// </summary>
+    /// <param name="environment">The host environment.</param>
+    internal sealed class HostSettings(IHostEnvironment environment) : IValidateOptions<HostFilteringOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, HostFilteringOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return environment.IsDevelopment() || (options.AllowedHosts.Count > 0 && !options.AllowedHosts.Any(static host => host.Trim() is "*" or "" or "[::]" or "0.0.0.0"))
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail("AllowedHosts must name the hosts of the site (odc.example.gov.ua; several with a semicolon), not every host (*).");
         }
     }
 

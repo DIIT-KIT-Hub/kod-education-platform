@@ -1,0 +1,246 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Security;
+using ODC.Web.Realtime;
+
+namespace ODC.Web.Limits;
+
+/// <summary>
+/// The general limits of the API, after the sign-in is known: the requests one person has under way at once, the requests
+/// that check passwords and codes, and all the others by the minute. They are asked in this order: a limit of time does not
+/// give back what a later one refuses, a limit of requests at once does.
+/// </summary>
+internal static class GeneralRateLimits
+{
+    /// <summary>
+    /// How many times <see cref="RateLimitOptions.ApiAtOnce"/> may wait for a turn.
+    /// </summary>
+    private const int QueueFactor = 5;
+
+    /// <summary>
+    /// How many times a minute the tokens of a bucket come back.
+    /// </summary>
+    private const int ReplenishmentsPerMinute = 12;
+
+    /// <summary>
+    /// The expensive reads of one person that run at the same time.
+    /// </summary>
+    private const int ExpensiveAtOnce = 2;
+
+    /// <summary>
+    /// The expensive reads of one person that wait for a turn.
+    /// </summary>
+    private const int ExpensiveQueue = 20;
+
+    /// <summary>
+    /// The key of the requests a limiter does not count.
+    /// </summary>
+    private const string Uncounted = "";
+
+    /// <summary>
+    /// The addresses that check passwords and codes.
+    /// </summary>
+    private static readonly PathString Auth = ApiRoutes.Root + "/auth";
+
+    /// <summary>
+    /// The security actions of a person's own account.
+    /// </summary>
+    private static readonly PathString Profile = ApiRoutes.Root + "/profile";
+
+    /// <summary>
+    /// Builds the limiter every request passes.
+    /// </summary>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The limiter.</returns>
+    public static PartitionedRateLimiter<HttpContext> Create(RateLimitOptions limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        return PartitionedRateLimiter.CreateChained(
+        [
+            PartitionedRateLimiter.Create<HttpContext, string>(context => ExpensiveAtOnceOf(context)),
+            PartitionedRateLimiter.Create<HttpContext, string>(context => AtOnceOf(context, limits)),
+            PartitionedRateLimiter.Create<HttpContext, string>(context => AccountOf(context, limits)),
+            .. ClientAddress.WiderNetworks.Select(network => PartitionedRateLimiter.Create<HttpContext, string>(context => WiderAccountOf(context, limits, network))),
+            .. ClientAddress.WiderNetworks.Select(network => PartitionedRateLimiter.Create<HttpContext, string>(context => WiderActivationOf(context, limits, network))),
+            PartitionedRateLimiter.Create<HttpContext, string>(context => ByMinuteOf(context, limits)),
+        ]);
+    }
+
+    /// <summary>
+    /// A bucket of requests a minute that fills up again every few seconds, never all at once: a person who used it up goes
+    /// on slower instead of waiting for the end of the minute and sending everything again.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="perMinute">The requests a minute.</param>
+    /// <returns>The partition.</returns>
+    public static RateLimitPartition<string> Bucket(string key, int perMinute)
+        => RateLimitPartition.GetTokenBucketLimiter(key, _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = perMinute,
+            TokensPerPeriod = Math.Max(1, perMinute / ReplenishmentsPerMinute),
+            ReplenishmentPeriod = TimeSpan.FromMinutes(1d / ReplenishmentsPerMinute),
+        });
+
+    /// <summary>
+    /// The limit of the expensive reads a person has under way at once.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> ExpensiveAtOnceOf(HttpContext context)
+        => context.User.UserId is { } person && PolicyOf(context) == RateLimitPolicies.ExpensiveReads
+            ? AtOnce(person.ToString(), ExpensiveAtOnce, ExpensiveQueue)
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+
+    /// <summary>
+    /// The limit of the API requests a person has under way at once: not the live connection, which stays open, nor a
+    /// download, which lasts as long as the person's network needs.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> AtOnceOf(HttpContext context, RateLimitOptions limits)
+    {
+        var path = context.Request.Path;
+        if (!path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments(LiveHub.Route, StringComparison.OrdinalIgnoreCase)
+            || context.GetEndpoint()?.Metadata.GetMetadata<LongAnswerAttribute>() is not null)
+        {
+            return RateLimitPartition.GetNoLimiter(Uncounted);
+        }
+
+        return context.User.UserId is { } person
+            ? AtOnce(person.ToString(), limits.ApiAtOnce, limits.ApiAtOnce * QueueFactor)
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+    }
+
+    /// <summary>
+    /// The limit of the requests that check a password or a code: a signed-in person's own, else the client address's for each
+    /// step of the sign-in.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> AccountOf(HttpContext context, RateLimitOptions limits)
+    {
+        if (StepOf(context) is not { } step)
+        {
+            return RateLimitPartition.GetNoLimiter(Uncounted);
+        }
+
+        return context.User.UserId is { } person
+            ? AMinute(person.ToString(), limits.Account)
+            : AMinute($"{step}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", limits.AnonymousAccount);
+    }
+
+    /// <summary>
+    /// The limit of the same requests for a wider network of an IPv6 client that is not signed in (audit RATE-09).
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <param name="network">The width of the network and how many times the limit of one client it may take.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> WiderAccountOf(HttpContext context, RateLimitOptions limits, (int Prefix, int Factor) network)
+    {
+        if (context.User.UserId is not null || StepOf(context) is not { } step)
+        {
+            return RateLimitPartition.GetNoLimiter(Uncounted);
+        }
+
+        return ClientAddress.Network(context.Connection.RemoteIpAddress, network.Prefix) is { } key
+            ? AMinute($"{step}:{key}", limits.AnonymousAccount * network.Factor)
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+    }
+
+    /// <summary>
+    /// The limit of the activation (the module's policy <see cref="RateLimitPolicies.Activation"/> counts each client) for a
+    /// wider network of an IPv6 client.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <param name="network">The width of the network and how many times the limit of one client it may take.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> WiderActivationOf(HttpContext context, RateLimitOptions limits, (int Prefix, int Factor) network)
+        => PolicyOf(context) == RateLimitPolicies.Activation && ClientAddress.Network(context.Connection.RemoteIpAddress, network.Prefix) is { } key
+            ? RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation * network.Factor, Window = TimeSpan.FromMinutes(10) })
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+
+    /// <summary>
+    /// The named policy of the endpoint a request goes to.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns>The name, or <see langword="null"/>.</returns>
+    private static string? PolicyOf(HttpContext context) => context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+    /// <summary>
+    /// The limit of all the other requests of the API, and of the images, by the minute.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> ByMinuteOf(HttpContext context, RateLimitOptions limits)
+    {
+        var key = context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
+        if (context.Request.Path.StartsWithSegments("/media", StringComparison.OrdinalIgnoreCase))
+        {
+            return Bucket("media:" + key, limits.Media);
+        }
+
+        return context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) && StepOf(context) is null
+            ? Bucket("api:" + key, limits.Api)
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+    }
+
+    /// <summary>
+    /// Which step of the sign-in a request belongs to: each has a limit of its own, so a flood of one keeps nobody from the
+    /// others. Signing out is none: it checks nothing, and a sign-out that is refused leaves a session open on a shared
+    /// computer (audit RATE-08).
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns>The step, or <see langword="null"/> for a request that checks no password or code.</returns>
+    private static string? StepOf(HttpContext context)
+    {
+        var path = context.Request.Path;
+        if (!HttpMethods.IsPost(context.Request.Method) || path.StartsWithSegments(Auth + "/logout", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (path.StartsWithSegments(Auth, StringComparison.OrdinalIgnoreCase, out var rest))
+        {
+            return rest switch
+            {
+                _ when rest.StartsWithSegments("/login/passkey", StringComparison.OrdinalIgnoreCase) => "passkey",
+                _ when rest.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase, out var second) => second.HasValue && second != "/" ? "code" : "password",
+                _ when rest.StartsWithSegments("/activation", StringComparison.OrdinalIgnoreCase) => "activation",
+                _ => "account",
+            };
+        }
+
+        return path.StartsWithSegments(Profile, StringComparison.OrdinalIgnoreCase) ? "account" : null;
+    }
+
+    /// <summary>
+    /// A number of requests under way at once with a line for the next ones.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="limit">The requests at once.</param>
+    /// <param name="queue">The requests that wait.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> AtOnce(string key, int limit, int queue)
+        => RateLimitPartition.GetConcurrencyLimiter(key, _ => new ConcurrencyLimiterOptions
+        {
+            PermitLimit = limit,
+            QueueLimit = queue,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+        });
+
+    /// <summary>
+    /// A number of requests in a minute.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="limit">The requests.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> AMinute(string key, int limit)
+        => RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
+}

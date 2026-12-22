@@ -90,6 +90,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         services.AddSingleton<TimeProvider>(_clock);
         services.Configure<EmailOptions>(static options => options.SiteUrl = "https://odc.test");
         services.Configure<ActivationOptions>(static options => options.MinimumRequestDuration = TimeSpan.Zero);
+        services.AddSingleton<PasswordLane>();
         services.AddScoped<AccountActivationService>();
         services.AddScoped<IActivationRequests, ActivationRequests>();
         _services = services.BuildServiceProvider();
@@ -974,15 +975,15 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
         for (var i = 0; i < limits.MaxCodesPerHour; i++)
         {
-            // Two addresses of one IPv6 /64 are one network.
-            var source = i % 2 == 0 ? "2001:db8:1:2::10" : "2001:db8:1:2::99";
+            // Two addresses of one IPv6 /48 are one network: one subscriber may have all of it (audit RATE-09).
+            var source = i % 2 == 0 ? "2001:db8:1:2::10" : "2001:db8:1:77::99";
             Assert.True((await activation.StartAsync("budget@example.com", null, source, TestContext.Current.CancellationToken)).IsSuccess);
             _clock.Advance(limits.ResendInterval + TimeSpan.FromSeconds(1));
         }
 
         Assert.Equal(limits.MaxCodesPerHour, _emails.Sent.Count);
         _clock.Advance(limits.CodeLifetime);
-        Assert.Equal("too_many_codes", (await activation.StartAsync("budget@example.com", null, "2001:db8:1:2::abc", TestContext.Current.CancellationToken)).Error?.Code);
+        Assert.Equal("too_many_codes", (await activation.StartAsync("budget@example.com", null, "2001:db8:1:3::abc", TestContext.Current.CancellationToken)).Error?.Code);
 
         // The owner, on another network, gets the next code at once, and it opens the password step.
         var owner = (await activation.StartAsync("budget@example.com", null, "198.51.100.20", TestContext.Current.CancellationToken)).Ok();

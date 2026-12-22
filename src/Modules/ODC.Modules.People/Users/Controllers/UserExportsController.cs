@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -15,6 +17,7 @@ namespace ODC.Modules.People.Users.Controllers;
 /// The export of people to a spreadsheet.
 /// </summary>
 [Route("api/v1/user-exports")]
+[EnableRateLimiting(RateLimitPolicies.ExpensiveReads)]
 [RequirePermission(Permissions.Users.Export)]
 internal sealed class UserExportsController : ApiControllerBase
 {

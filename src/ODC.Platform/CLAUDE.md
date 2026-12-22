@@ -23,7 +23,9 @@ Rules of this project:
   cannot be read answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
   (`RequestBindingTests`). What several controllers share has a place of its own, never a constant of a controller
   (`ControllerConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
-  `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules.
+  `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules. Marks an endpoint may carry
+  (`Security`): `[LongAnswer]` (a download), `WithoutSignInAttribute` (its cookies are not read). `AddMessaging` throws for a
+  request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news), `INewsImageAccess` (Communication: who sees the images of an article),
   `ICertificateTrust` (Documents: the trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR

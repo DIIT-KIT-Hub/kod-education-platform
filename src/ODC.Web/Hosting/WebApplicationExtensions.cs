@@ -1,11 +1,15 @@
+using System.Net.Mime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Localization;
+using ODC.Web.Limits;
 using ODC.Web.Logging;
 using ODC.Web.Realtime;
+using ODC.Web.Reports;
 using ODC.Web.Spa;
 using Scalar.AspNetCore;
 
@@ -38,6 +42,7 @@ internal static class WebApplicationExtensions
         {
             // First: the client address and scheme from trusted reverse proxies (rate limits, audit, session IPs, HTTPS).
             app.UseForwardedHeaders();
+            app.UseMiddleware<UntrustedProxyMiddleware>();
 
             // An organization's addresses (/o/{code}/…) are served as the plain ones with the organization remembered.
             app.UseMiddleware<OrganizationPathMiddleware>();
@@ -54,6 +59,9 @@ internal static class WebApplicationExtensions
             app.UseHttpsRedirection();
             app.UseSpaFiles();
 
+            // By the address alone, before the sign-in is read and for every path of the site (audit RATE-03); the client's own
+            // files, served above, are not counted, so an office behind one address loads the application freely.
+            app.UseMiddleware<AddressRateLimitMiddleware>();
             app.UseRouting();
             app.UseAuthentication();
 
@@ -61,7 +69,7 @@ internal static class WebApplicationExtensions
             // middleware, so its answers (organization_not_found, no_organization) speak the user's language.
             app.UseRequestLocalization();
 
-            // The limits count by the person (authenticated above) or the address, before any database is read for the
+            // These limits count by the person (authenticated above) or the address, before any database is read for the
             // organization of the request: a flood stops here (review I6).
             app.UseRateLimiter();
 
@@ -69,8 +77,9 @@ internal static class WebApplicationExtensions
             app.UseMiddleware<OrganizationMiddleware>();
             app.UseAuthorization();
             app.UseMiddleware<AccountSetupMiddleware>();
+            app.UseMiddleware<LiveConnectionLimitMiddleware>();
 
-            app.MapStaticAssets().AllowAnonymous();
+            app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutSignInAttribute());
             app.MapApiControllers();
 
             // SignalR checks the user only when connecting: closing at the token expiry makes the client reconnect with
@@ -78,9 +87,10 @@ internal static class WebApplicationExtensions
             app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true);
 
             // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details; their
-            // probes stay out of the HTTP metrics.
-            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().DisableHttpMetrics();
-            app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = static check => check.Tags.Contains(DatabaseHealthCheck.ReadyTag) }).AllowAnonymous().DisableHttpMetrics();
+            // probes stay out of the HTTP metrics. The readiness is kept for some seconds: anybody may ask it.
+            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics();
+            app.Map("/health/ready", GetReadinessAsync).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics().ExcludeFromDescription();
+            app.MapCspReports();
             app.MapSpaFallback();
 
             if (app.Environment.IsDevelopment())
@@ -91,5 +101,21 @@ internal static class WebApplicationExtensions
 
             return app;
         }
+    }
+
+    /// <summary>
+    /// Answers whether the cabinet is ready: the status word, as the health checks' own endpoint writes it.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="readiness">The readiness.</param>
+    /// <returns>The word: 200, or 503 when the cabinet is unhealthy.</returns>
+    private static async Task<IResult> GetReadinessAsync(HttpContext context, ReadinessReport readiness)
+    {
+        var status = await readiness.GetAsync(context.RequestAborted);
+        context.Response.Headers.CacheControl = "no-store, no-cache";
+        return TypedResults.Text(
+            status.ToString(),
+            MediaTypeNames.Text.Plain,
+            statusCode: status == HealthStatus.Unhealthy ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status200OK);
     }
 }

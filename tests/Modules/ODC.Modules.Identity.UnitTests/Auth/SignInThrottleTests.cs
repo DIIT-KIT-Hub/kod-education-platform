@@ -68,6 +68,43 @@ public sealed class SignInThrottleTests
     }
 
     [Fact]
+    public void A_subscriber_who_changes_ipv6_networks_waits_as_well()
+    {
+        // Audit RATE-09: a fresh /64 for every attempt never waited; a subscriber has 256 or 65 536 of them.
+        var throttle = Create();
+        var user = Key("user@example.com");
+        var passed = Enumerable.Range(0, 100).Count(i => throttle.TryReserve(user, $"2001:db8:1:{i:x}::1", out _));
+        Assert.Equal(_limits.FreeFailures * 3, passed);
+
+        // Across the /48 ten times as many; another subscriber and another account go on.
+        passed += Enumerable.Range(1, 200).Count(i => throttle.TryReserve(user, $"2001:db8:1:{i * 256:x}::1", out _));
+        Assert.Equal(_limits.FreeFailures * 10, passed);
+        Assert.True(throttle.TryReserve(user, "2001:db8:2::1", out _));
+        Assert.True(throttle.TryReserve(Key("other@example.com"), "2001:db8:1:1::1", out _));
+    }
+
+    [Fact]
+    public void The_right_password_takes_only_its_own_failures_from_the_wider_networks()
+    {
+        var throttle = Create();
+        var user = Key("user@example.com");
+        for (var i = 0; i < (_limits.FreeFailures * 3) - 2; i++)
+        {
+            Assert.True(throttle.TryReserve(user, $"2001:db8:1:{i:x}::1", out _));
+        }
+
+        // The owner, from a network of their own in the same /56, fails once and then is right.
+        Assert.True(throttle.TryReserve(user, "2001:db8:1:ff::1", out _));
+        Assert.True(throttle.TryReserve(user, "2001:db8:1:ff::1", out _));
+        throttle.Release(user, "2001:db8:1:ff::1");
+
+        // The guesses of the others stay counted: two more, and the /56 waits.
+        Assert.True(throttle.TryReserve(user, "2001:db8:1:a0::1", out _));
+        Assert.True(throttle.TryReserve(user, "2001:db8:1:a1::1", out _));
+        Assert.False(throttle.TryReserve(user, "2001:db8:1:a2::1", out _));
+    }
+
+    [Fact]
     public void Parallel_attempts_of_one_source_never_pass_more_than_the_free_failures()
     {
         // R1-T01: the wait was checked before hashing and the failure counted after it, so parallel requests passed

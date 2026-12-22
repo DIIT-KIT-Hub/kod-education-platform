@@ -1,7 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 
@@ -73,7 +76,7 @@ public sealed class ApiContractTests
     public async Task An_enum_of_a_contract_can_be_seen_to_be_missing()
     {
         await using var pipeline = new RealPipeline();
-        var contracts = BoundContracts(pipeline);
+        var contracts = BoundContracts(pipeline.Endpoints());
 
         // The scan must see bodies, forms and filters, and the lists inside them.
         Assert.Contains(typeof(NewsRequestDto), contracts);
@@ -84,6 +87,24 @@ public sealed class ApiContractTests
         Assert.Empty(contracts
             .SelectMany(static type => BoundArguments.Readable(type))
             .Where(static property => property.PropertyType.IsEnum)
+            .Select(static property => $"{property.DeclaringType!.Name}.{property.Name}"));
+    }
+
+    /// <summary>
+    /// Audit RATE-12: before the sign-in nobody is known who could be held to anything, so every text such a request holds has
+    /// a length — a password of a megabyte would be hashed.
+    /// </summary>
+    /// <returns>The task.</returns>
+    [Fact]
+    public async Task Every_text_of_an_anonymous_request_has_a_length()
+    {
+        await using var pipeline = new RealPipeline();
+        var contracts = BoundContracts(pipeline.Endpoints().Where(static e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null));
+        Assert.Contains(typeof(LoginRequestDto), contracts);
+
+        Assert.Empty(contracts
+            .SelectMany(static type => BoundArguments.Readable(type))
+            .Where(static property => property.PropertyType == typeof(string) && RequestContracts.AnnotationsOf<MaxLengthAttribute>(property).Count == 0)
             .Select(static property => $"{property.DeclaringType!.Name}.{property.Name}"));
     }
 
@@ -101,12 +122,12 @@ public sealed class ApiContractTests
     /// <summary>
     /// Finds the contracts the actions of the controllers take, with those nested in their fields and lists.
     /// </summary>
-    /// <param name="pipeline">The host.</param>
+    /// <param name="endpoints">The endpoints.</param>
     /// <returns>The contracts.</returns>
-    private static HashSet<Type> BoundContracts(RealPipeline pipeline)
+    private static HashSet<Type> BoundContracts(IEnumerable<RouteEndpoint> endpoints)
     {
         var contracts = new HashSet<Type>();
-        var waiting = new Stack<Type>(pipeline.Endpoints()
+        var waiting = new Stack<Type>(endpoints
             .SelectMany(ActionParameters.FromRequest)
             .Select(static parameter => parameter.ParameterType));
         while (waiting.TryPop(out var type))

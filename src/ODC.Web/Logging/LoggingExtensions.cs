@@ -6,6 +6,7 @@ using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Web.Hosting;
+using ODC.Web.Limits;
 using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
 using Serilog;
@@ -69,22 +70,9 @@ internal static partial class LoggingExtensions
                     .Enrich.WithProperty("Version", OdcTelemetry.Version)
                     .Enrich.WithProperty("Environment", environment)
                     .Enrich.WithProperty("MachineName", Environment.MachineName)
-                    .Enrich.WithProperty("ProcessId", Environment.ProcessId)
-                    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, outputTemplate: TextTemplate);
-
-                if (options.FileFormat == LogFileFormat.Json)
-                {
-                    logger.WriteTo.File(new CompactJsonFormatter(), filePath, rollingInterval: RollingInterval.Day, retainedFileCountLimit: options.RetainedFiles);
-                }
-                else
-                {
-                    logger.WriteTo.File(
-                        filePath,
-                        rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: options.RetainedFiles,
-                        formatProvider: CultureInfo.InvariantCulture,
-                        outputTemplate: TextTemplate);
-                }
+                    .Enrich.WithProperty("ProcessId", Environment.ProcessId);
+                SingleLineSink.Add(logger.WriteTo, static text => text.Console(formatProvider: CultureInfo.InvariantCulture, outputTemplate: TextTemplate));
+                AddFile(logger, options, filePath);
 
                 if (collector is not null)
                 {
@@ -228,6 +216,44 @@ internal static partial class LoggingExtensions
     }
 
     /// <summary>
+    /// Adds the daily file. A file that reached <see cref="LoggingOptions.MaxFileMegabytes"/> is followed by another one of
+    /// the same day (audit RATE-06): the sink's own limit of 1 GB ended the writing without a word until midnight, so a flood
+    /// of anonymous requests left the rest of the day without a file log. The files go after
+    /// <see cref="LoggingOptions.RetainedDays"/>, and at most <see cref="LoggingOptions.RetainedFiles"/> of them stay, which
+    /// bounds the disk they take.
+    /// </summary>
+    /// <param name="logger">The configuration of the logger.</param>
+    /// <param name="options">The options of the log.</param>
+    /// <param name="path">The path of the file, before its date.</param>
+    internal static void AddFile(LoggerConfiguration logger, LoggingOptions options, string path)
+    {
+        var limit = options.MaxFileMegabytes * 1024L * 1024L;
+        var age = TimeSpan.FromDays(options.RetainedDays);
+        if (options.FileFormat == LogFileFormat.Json)
+        {
+            logger.WriteTo.File(
+                new CompactJsonFormatter(),
+                path,
+                fileSizeLimitBytes: limit,
+                rollingInterval: RollingInterval.Day,
+                rollOnFileSizeLimit: true,
+                retainedFileCountLimit: options.RetainedFiles,
+                retainedFileTimeLimit: age);
+            return;
+        }
+
+        SingleLineSink.Add(logger.WriteTo, text => text.File(
+            path,
+            outputTemplate: TextTemplate,
+            formatProvider: CultureInfo.InvariantCulture,
+            fileSizeLimitBytes: limit,
+            rollingInterval: RollingInterval.Day,
+            rollOnFileSizeLimit: true,
+            retainedFileCountLimit: options.RetainedFiles,
+            retainedFileTimeLimit: age));
+    }
+
+    /// <summary>
     /// The statement that takes from a role whatever was granted to it on a table, and touches nothing when nothing was.
     /// </summary>
     /// <param name="table">The table (a plain name: <see cref="TableName"/>).</param>
@@ -326,6 +352,12 @@ internal static partial class LoggingExtensions
         if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
         {
             return LogEventLevel.Error;
+        }
+
+        // The limit of an address tells of its refusals once a minute (audit RATE-06).
+        if (AddressRateLimitMiddleware.Refused(context))
+        {
+            return LogEventLevel.Debug;
         }
 
         // The real-time connection (the client hub) stays open as long as its page: not slowness.

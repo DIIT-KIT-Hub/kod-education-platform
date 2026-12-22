@@ -24,10 +24,12 @@ namespace ODC.Modules.Identity.Auth.Commands.SignIn;
 /// (<see cref="SignInThrottle"/>: typed address and client, a growing wait), then by the address in the shared guard.
 /// Guessing from everywhere locks the address for unknown devices only, so nobody can lock the owner out of their own
 /// browser (review L2). The right password takes the reservations back; a refused attempt answers like a wrong password.
+/// Only so many attempts at once hash a password (<see cref="PasswordLane"/>); one that gets no turn is not counted.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="lane">The passwords hashed at once.</param>
 /// <param name="throttle">The wrong passwords of the sources.</param>
 /// <param name="guards">The wrong passwords of the addresses and known devices.</param>
 /// <param name="devices">The browsers that signed in successfully.</param>
@@ -37,6 +39,7 @@ internal sealed class SignInHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     IAuditLogger audit,
+    PasswordLane lane,
     SignInThrottle throttle,
     SignInGuardStore guards,
     KnownDevices devices,
@@ -61,6 +64,12 @@ internal sealed class SignInHandler(
         var normalized = userManager.NormalizeEmail(email) ?? string.Empty;
         var addressKey = SignInGuardStore.AddressKey(normalized);
         var user = email.Length == 0 ? null : await userManager.FindByEmailAsync(email);
+        using var turn = await lane.EnterAsync(cancellationToken);
+        if (turn is null)
+        {
+            return PasswordLane.Busy();
+        }
+
         var reservation = await ReserveDeviceAsync(user, cancellationToken);
         if (reservation is null)
         {

@@ -47,6 +47,21 @@ public sealed class OrganizationIsolationTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task Nobody_signed_in_learns_which_organizations_exist()
+    {
+        // Audit TEN-09: an unknown code answered 404 before anybody was asked to sign in.
+        using var anonymous = app.CreateApiClient();
+        foreach (var path in new[] { "/api/v1/documents", "/api/v1/auth/context", "/api/v1/nothing" })
+        {
+            using var known = await anonymous.GetAsync("/o/FUND" + path);
+            using var unknown = await anonymous.GetAsync("/o/NOWHERE" + path);
+
+            Assert.Equal(known.StatusCode, unknown.StatusCode);
+            Assert.Equal(await ApiClient.ProblemCodeAsync(known), await ApiClient.ProblemCodeAsync(unknown));
+        }
+    }
+
+    [Fact]
     public async Task A_person_of_one_organization_gets_nothing_of_another()
     {
         using var hr = await app.Accounts.SignInAsync(Demo.Hr);

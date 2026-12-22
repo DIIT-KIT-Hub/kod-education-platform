@@ -116,6 +116,7 @@ internal sealed class SigningController : ApiControllerBase
     [HttpGet("files/{id:guid}/signature")]
     [RequirePermission(Permissions.Signing.Use)]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadSignedFileSignatureAsync(
         Guid id,
         IRequestHandler<GetSignedFileQuery, Result<DownloadableFile>> handler,
@@ -133,6 +134,7 @@ internal sealed class SigningController : ApiControllerBase
     [HttpGet("files/{id:guid}/originals/{originalId:guid}")]
     [RequirePermission(Permissions.Signing.Use)]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadSignedFileOriginalAsync(
         Guid id,
         Guid originalId,
@@ -183,6 +185,7 @@ internal sealed class SigningController : ApiControllerBase
     /// </returns>
     [HttpPost("tax-number/confirmation")]
     [EnableRateLimiting(RateLimitPolicies.TaxNumberConfirmations)]
+    [RequestSizeLimit(ConfirmTaxNumberRequestDto.MaxRequestLength)]
     public async Task<Results<NoContent, ProblemHttpResult>> ConfirmTaxNumberAsync(
         ConfirmTaxNumberRequestDto body,
         IRequestHandler<ConfirmTaxNumberCommand, Result> handler,
@@ -215,6 +218,7 @@ internal sealed class SigningController : ApiControllerBase
     [HttpGet("tax-number-evidence/{userId:guid}/{id:guid}/signature")]
     [RequirePermission(Permissions.Administration.AllOrganizations)]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTaxNumberEvidenceAsync(
         Guid userId,
         Guid id,

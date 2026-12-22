@@ -12,6 +12,7 @@ using ODC.Modules.Communication.Tickets.Queries.GetTicket;
 using ODC.Modules.Communication.Tickets.Queries.ListTickets;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
@@ -186,6 +187,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <returns>The file stream.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Application.Octet)]
+    [LongAnswer]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTicketAttachmentAsync(
         Guid id,
         Guid attachmentId,
@@ -203,6 +205,7 @@ internal sealed class TicketsController : ApiControllerBase
     /// <returns>The thumbnail.</returns>
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}/thumb")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, MediaTypeNames.Image.Avif)]
+    [LongAnswer]
     public Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadTicketAttachmentThumbnailAsync(
         Guid id,
         Guid attachmentId,

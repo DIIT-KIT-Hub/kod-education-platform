@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Security;
 
 namespace ODC.ArchitectureTests.Api;
 
@@ -33,6 +34,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "HEAD /{*path:nonfile}",
         "* /health/live",
         "* /health/ready",
+        "POST /csp-reports",
         "GET /openapi/{documentName}.json",
         "GET /scalar/{documentName?}",
         "GET /scalar/scalar.js",
@@ -69,6 +71,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "* /api/v1/live/negotiate",
         "* /health/live",
         "* /health/ready",
+        "POST /csp-reports",
     ];
 
     /// <summary>
@@ -116,6 +119,21 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
             .ToHashSet();
 
         Assert.True(unprotected.SetEquals(WithoutAntiforgery), $"Unexpected: {string.Join(", ", unprotected.Except(WithoutAntiforgery))}; missing: {string.Join(", ", WithoutAntiforgery.Except(unprotected))}");
+    }
+
+    /// <summary>
+    /// Audit RATE-03: the cookies of a request to the client's page, a file or a health word are not read, so none of them
+    /// asks the database or renews a token. Everything else outside the API needs a reason to be on the list.
+    /// </summary>
+    [Fact]
+    public void The_pages_and_files_outside_the_api_read_no_sign_in()
+    {
+        var reading = Endpoints()
+            .Where(static e => e.Endpoint.Metadata.GetMetadata<WithoutSignInAttribute>() is null && e.Endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(static e => e.Name)
+            .Where(static name => !name.Contains(" /api/v1/auth/", StringComparison.Ordinal) && !name.Contains(" /openapi/", StringComparison.Ordinal) && !name.Contains(" /scalar/", StringComparison.Ordinal));
+
+        Assert.Empty(reading);
     }
 
     [Fact]

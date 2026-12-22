@@ -91,7 +91,10 @@ internal sealed class ConfirmEmailHandler(
         var reservation = await guards.ReserveAsync(GuardKey(user.Id), Limits, cancellationToken);
         if (!reservation.Allowed)
         {
-            return new Error(TooManyAttemptsCode, Texts.T("Забагато неправильних кодів. Спробуйте пізніше."), ErrorType.TooManyRequests);
+            return new Error(TooManyAttemptsCode, Texts.T("Забагато неправильних кодів. Спробуйте пізніше."), ErrorType.TooManyRequests)
+            {
+                RetryAfter = reservation.LockedUntil - timeProvider.GetUtcNow(),
+            };
         }
 
         if (!EmailConfirmations.Matches(confirmation, request.Code, timeProvider.GetUtcNow()))

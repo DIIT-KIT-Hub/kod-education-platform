@@ -43,6 +43,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<KnownDevices>();
         services.AddScoped<PasskeyCeremonies>();
         services.AddSingleton<SignInThrottle>();
+        services.AddSingleton<PasswordLane>();
         services.AddOptions<SignInThrottleOptions>().BindConfiguration(SignInThrottleOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SignInThrottleOptions>, SignInSettings>();
         services.AddOptions<ActivationOptions>().BindConfiguration(ActivationOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
@@ -51,7 +52,8 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddHostedService<ActivationCleanupService>();
 
-        // Activation codes: per address the database limits them; per client this stops sweeps over many addresses.
+        // Activation codes: per address the database limits them; per client this stops sweeps over many addresses (the wider
+        // networks of an IPv6 client are counted by the host's general limits).
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.Activation;

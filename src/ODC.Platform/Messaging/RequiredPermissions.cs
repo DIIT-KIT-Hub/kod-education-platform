@@ -21,4 +21,18 @@ internal static class RequiredPermissions
     /// <returns>The sets; empty when the request needs no permission.</returns>
     public static IReadOnlyList<string>[] Of(Type type)
         => Cache.GetOrAdd(type, static t => [.. t.GetCustomAttributes<RequirePermissionAttribute>(inherit: true).Select(static a => a.Permissions)]);
+
+    /// <summary>
+    /// Refuses a request type that states neither its permission nor why it needs none: the pipeline would let anybody
+    /// through (<see cref="Of"/> is empty for both), so the start stops instead (audit OPS-10).
+    /// </summary>
+    /// <param name="type">The request type.</param>
+    /// <exception cref="InvalidOperationException">The type has neither attribute.</exception>
+    public static void EnsureStated(Type type)
+    {
+        if (Of(type).Length == 0 && type.GetCustomAttribute<NoPermissionAttribute>(inherit: true) is null)
+        {
+            throw new InvalidOperationException($"{type.FullName} names neither the permission it needs ([RequirePermission]) nor why it needs none ([NoPermission]).");
+        }
+    }
 }

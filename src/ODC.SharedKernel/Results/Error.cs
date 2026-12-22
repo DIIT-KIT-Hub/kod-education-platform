@@ -11,6 +11,11 @@ namespace ODC.SharedKernel.Results;
 public sealed record Error(string Code, string Message, ErrorType Type)
 {
     /// <summary>
+    /// Gets when to try again (the header <c>Retry-After</c> of a 429 or 503), or <see langword="null"/> when it is not known.
+    /// </summary>
+    public TimeSpan? RetryAfter { get; init; }
+
+    /// <summary>
     /// Creates a validation error.
     /// </summary>
     /// <param name="message">The user-facing message.</param>

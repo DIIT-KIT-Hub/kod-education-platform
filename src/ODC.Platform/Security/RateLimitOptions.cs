@@ -5,7 +5,9 @@ namespace ODC.Platform.Security;
 /// <summary>
 /// The rate limits (section <c>RateLimits</c>): how many requests a client or a person may send in a window. The
 /// defaults suit one organization's staff behind one address; a large office behind one NAT may need more for
-/// <see cref="Account"/> and <see cref="Activation"/>. A refused request answers 429.
+/// <see cref="AnonymousAccount"/>, <see cref="AddressPerSecond"/> and <see cref="Activation"/>. What a limit gives a client
+/// address, the wider networks of an IPv6 one get some times over (<see cref="ClientAddress.WiderNetworks"/>). A refused
+/// request answers 429 with <c>Retry-After</c>.
 /// </summary>
 public sealed class RateLimitOptions
 {
@@ -15,17 +17,69 @@ public sealed class RateLimitOptions
     public const string SectionName = "RateLimits";
 
     /// <summary>
-    /// Gets or sets the POST requests to <c>/api/v1/auth</c> and <c>/api/v1/profile</c> (passwords, codes) per client
-    /// address in a minute.
+    /// Gets or sets all the requests of one client address in a second, whatever they ask for but the client's own files:
+    /// counted before the sign-in is read (audit RATE-03), so a flood reaches no database. Generous, since an office may
+    /// share one address; a person's own limits are below.
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int AddressPerSecond { get; set; } = 100;
+
+    /// <summary>
+    /// Gets or sets the requests one client address may send at once after a quiet time (<see cref="AddressPerSecond"/>
+    /// brings them back).
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int AddressBurst { get; set; } = 2000;
+
+    /// <summary>
+    /// Gets or sets the POST requests to <c>/api/v1/auth</c> and <c>/api/v1/profile</c> (passwords, codes) of one signed-in
+    /// person in a minute. Signing out is not among them.
     /// </summary>
     [Range(1, 100_000)]
     public int Account { get; set; } = 20;
 
     /// <summary>
-    /// Gets or sets the API requests per person (or client address before sign-in) in a minute.
+    /// Gets or sets the requests of one step of the sign-in (the password, the second factor, a passkey, the activation) per
+    /// client address in a minute, before anybody is signed in. It only stops a flood: guessing is stopped by the waits of a
+    /// source and the locks of an address, which count far fewer, so a neighbour behind the same address cannot use up the
+    /// sign-in of the office (audit RATE-08).
+    /// </summary>
+    [Range(1, 100_000)]
+    public int AnonymousAccount { get; set; } = 120;
+
+    /// <summary>
+    /// Gets or sets the API requests per person (or client address before sign-in) in a minute: all of them at once at most,
+    /// brought back a twelfth every five seconds.
     /// </summary>
     [Range(1, 1_000_000)]
     public int Api { get; set; } = 300;
+
+    /// <summary>
+    /// Gets or sets the API requests of one person under way at the same time (audit RATE-04); the next ones, up to five times
+    /// as many, wait for their turn, so the pages a browser opens together only load one after another. Downloads and the live
+    /// connection are not counted.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int ApiAtOnce { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets the reads that cost the most — the exports of people, the audit log, the search by a taxpayer number —
+    /// per person in a minute (<see cref="RateLimitPolicies.ExpensiveReads"/>); two of them run at the same time.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int ExpensiveReads { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets the images (<c>/media</c>) per person in a minute; the browser keeps those it has.
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int Media { get; set; } = 1200;
+
+    /// <summary>
+    /// Gets or sets the live connections (SignalR: one for each open page) of one person on one server (audit RATE-07).
+    /// </summary>
+    [Range(1, 10_000)]
+    public int LiveConnections { get; set; } = 10;
 
     /// <summary>
     /// Gets or sets the activation requests per client address in ten minutes.

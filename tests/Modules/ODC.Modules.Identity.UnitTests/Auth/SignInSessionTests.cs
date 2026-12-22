@@ -22,6 +22,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -92,6 +93,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
             options.AddInterceptors(_hook);
         });
         services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton<LogThrottle>();
         services.AddIdentityCore<User>(static options =>
             {
                 options.ClaimsIdentity.UserIdClaimType = AppClaimTypes.Subject;

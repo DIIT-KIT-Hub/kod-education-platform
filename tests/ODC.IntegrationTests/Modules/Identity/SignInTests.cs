@@ -358,7 +358,7 @@ public sealed class SignInTests(OdcApplication app)
 
         // Its allowance is used up: from now on it counts as unknown, slowed down like any source. The same browser goes on
         // from another address at each step (a laptop in another network): one address may post only so many sign-in
-        // requests a minute of real time (RateLimits:Account), which the test clock does not move.
+        // requests a minute of real time (RateLimits:AnonymousAccount), which the test clock does not move.
         using var second = await MovedElsewhereAsync(owner);
         await ExpectSourceWaitsAsync(second, email);
 

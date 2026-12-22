@@ -7,6 +7,8 @@ using Microsoft.IdentityModel.Tokens;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -62,6 +64,7 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="identityOptions">The Identity options (claim types).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="saves">The security stamps this request's own changes set; told which sign-in the request has.</param>
+/// <param name="throttle">Keeps rejected tokens from filling the log.</param>
 public sealed partial class JwtAuthenticationHandler(
     IOptionsMonitor<JwtAuthenticationOptions> options,
     ILoggerFactory logger,
@@ -72,13 +75,19 @@ public sealed partial class JwtAuthenticationHandler(
     IUserClaimsPrincipalFactory<User> claimsFactory,
     IOptions<IdentityOptions> identityOptions,
     IAuditLogger audit,
-    AccountSaves saves) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
+    AccountSaves saves,
+    LogThrottle throttle) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
 {
     /// <summary>
     /// Marks authentication properties that come from this handler: a sign-in with them continues the same sign-in
     /// (<see cref="SignInManager{TUser}.RefreshSignInAsync"/>) instead of starting a new one.
     /// </summary>
     private const string ContinuationItem = ".odc.continues";
+
+    /// <summary>
+    /// The kind of the log lines of rejected access tokens.
+    /// </summary>
+    private const string RejectedTokens = "jwt-rejected";
 
     /// <summary>
     /// The security stamp the request was authenticated under, when the database was asked (a changing request, a renewed
@@ -96,6 +105,12 @@ public sealed partial class JwtAuthenticationHandler(
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        // The client's page, its files and the health words answer everybody alike: no token is read or renewed for them.
+        if (Context.GetEndpoint()?.Metadata.GetMetadata<WithoutSignInAttribute>() is not null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         var accessToken = Request.Cookies[JwtDefaults.AccessTokenCookie];
         var refreshToken = Request.Cookies[JwtDefaults.RefreshTokenCookie];
         if (!string.IsNullOrEmpty(accessToken))
@@ -130,9 +145,10 @@ public sealed partial class JwtAuthenticationHandler(
                     return Success(validated.ClaimsIdentity, signIn, expires);
                 }
             }
-            else if (validated.Exception is not null and not SecurityTokenExpiredException)
+            else if (validated.Exception is not null and not SecurityTokenExpiredException && throttle.Count(RejectedTokens) is { } rejected)
             {
-                LogTokenRejected(Logger, validated.Exception);
+                var failure = validated.Exception.GetType().Name;
+                LogTokenRejected(Logger, failure, rejected);
             }
         }
 
@@ -247,12 +263,14 @@ public sealed partial class JwtAuthenticationHandler(
     };
 
     /// <summary>
-    /// Logs an access token rejected for another reason than expiry (a forged or foreign token, a replaced key).
+    /// Logs access tokens rejected for another reason than expiry (a forged or foreign token, a replaced key): the kind of the
+    /// newest failure without its stack, once a minute (anybody can send such a token: audit RATE-06).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="exception">The validation failure.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "A JWT access token was rejected")]
-    private static partial void LogTokenRejected(ILogger logger, Exception exception);
+    /// <param name="failure">The type of the validation failure.</param>
+    /// <param name="count">The tokens rejected since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "A JWT access token was rejected ({Failure}); {Count} since the last such line")]
+    private static partial void LogTokenRejected(ILogger logger, string failure, int count);
 
     /// <summary>
     /// Logs a sign-in that was not continued after a change of the request.
