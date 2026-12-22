@@ -10,6 +10,7 @@ using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Persistence;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;

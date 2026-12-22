@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
@@ -76,6 +79,26 @@ public static partial class PostgresReleases
                 int.Parse(match.Groups["major"].ValueSpan, CultureInfo.InvariantCulture),
                 match.Groups["minor"].Success ? int.Parse(match.Groups["minor"].ValueSpan, CultureInfo.InvariantCulture) : 0)
             : null;
+
+    /// <summary>
+    /// The version of the PostgreSQL server now (it may be updated while the cabinet works).
+    /// </summary>
+    /// <param name="master">The master context.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The version the server told as the session began.</returns>
+    public static async Task<Version> VersionOfAsync(MasterDbContext master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        await master.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            return ((NpgsqlConnection)master.Database.GetDbConnection()).PostgreSqlVersion;
+        }
+        finally
+        {
+            await master.Database.CloseConnectionAsync();
+        }
+    }
 
     /// <summary>
     /// The version in a tool's answer.

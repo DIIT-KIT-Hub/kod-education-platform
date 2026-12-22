@@ -104,7 +104,7 @@ public sealed class GeneralRateLimitsTests
         var network = 0;
         Assert.Equal(6, Passed(limiter, () => Post("/api/v1/auth/login", null, $"2001:db8:1:{network++ % 256:x}::1"), 50));
         network = 256;
-        Assert.Equal(20 - 6, Passed(limiter, () => Post("/api/v1/auth/login", null, $"2001:db8:1:{network++ * 256 % 65536:x}::1"), 50));
+        Assert.Equal(20 - 6, Passed(limiter, () => Post("/api/v1/auth/login", null, $"2001:db8:1:{(network++ * 256) % 65536:x}::1"), 50));
 
         // Another subscriber still has room.
         Assert.Equal(1, Passed(limiter, static () => Post("/api/v1/auth/login", null, "2001:db8:2::1"), 1));
@@ -167,7 +167,7 @@ public sealed class GeneralRateLimitsTests
     /// <param name="person">The person, or null before the sign-in.</param>
     /// <param name="address">The client's address.</param>
     /// <returns>The request.</returns>
-    private static HttpContext Post(string path, Guid? person, string address)
+    private static DefaultHttpContext Post(string path, Guid? person, string address)
     {
         var context = Get(path, person, address: address);
         context.Request.Method = HttpMethods.Post;

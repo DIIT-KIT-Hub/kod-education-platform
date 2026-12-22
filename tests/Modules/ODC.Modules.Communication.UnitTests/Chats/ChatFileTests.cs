@@ -56,7 +56,8 @@ public sealed class ChatFileTests : IClassFixture<PostgresDatabase>, IDisposable
         // The original goes: every copy still opens.
         Assert.True((await a.DeleteAsync(chat, original.Id, Token)).IsSuccess);
         Assert.Single(_world.Files.Stored);
-        var kept = await _world.Db.ChatAttachments.AsNoTracking().Where(f => f.MessageId == copies[^1]).Select(static f => f.Id).SingleAsync(Token);
+        var last = copies[^1];
+        var kept = await _world.Db.ChatAttachments.AsNoTracking().Where(f => f.MessageId == last).Select(static f => f.Id).SingleAsync(Token);
         Assert.True((await a.OpenAttachmentAsync(chat, kept, thumbnail: false, Token)).IsSuccess);
 
         foreach (var copy in copies.SkipLast(1))

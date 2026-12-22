@@ -85,6 +85,17 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
+    public void A_missing_key_of_an_organization_is_refused_and_none_is_made()
+    {
+        // Audit DB-01: a start gave an organization whose key was emptied a new one, and its files and backups were lost.
+        var organization = new Organization(Guid.NewGuid(), "K", "K", "odc_org_k");
+        var refused = Assert.Throws<OrganizationKeyMissingException>(() => _keys.Of(organization));
+
+        Assert.Contains("manifest.json", refused.Message, StringComparison.Ordinal);
+        Assert.Null(organization.FileKey);
+    }
+
+    [Fact]
     public async Task A_saved_file_gets_a_dated_key_its_size_and_SHA_256_and_reads_back()
     {
         var storage = Files(_a);

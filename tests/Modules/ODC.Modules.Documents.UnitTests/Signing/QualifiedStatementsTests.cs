@@ -2,6 +2,7 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;

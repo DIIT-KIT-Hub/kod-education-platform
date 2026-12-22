@@ -282,7 +282,7 @@ public sealed class PdfIncrementTests
         // B-LTA as the IIT library writes it: the validation data, a document time-stamp with its invisible field, the
         // validation data again; the time-stamp's range covers everything before it.
         var (pdf, range) = LongTermFile(LongTerm, Stamp(15), StoreAgain);
-        var (verdict, _, stamps) = Inspect(pdf, range);
+        var (verdict, _, stamps, _) = Inspect(pdf, range);
         Assert.Equal(PdfCheck.Accepted, verdict);
         var stamp = Assert.Single(stamps);
         Assert.Equal(LongTermFile(LongTerm, Stamp(15)).Pdf.Length, stamp.End);

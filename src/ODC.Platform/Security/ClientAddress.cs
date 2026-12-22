@@ -90,20 +90,6 @@ public static class ClientAddress
     }
 
     /// <summary>
-    /// Reads an address written as text.
-    /// </summary>
-    /// <param name="address">The text, or <see langword="null"/>.</param>
-    /// <returns>The address, or <see langword="null"/> when it is none.</returns>
-    private static IPAddress? Parse(string? address) => IPAddress.TryParse(address, out var parsed) ? parsed : null;
-
-    /// <summary>
-    /// The address without the IPv6 form of an IPv4 one.
-    /// </summary>
-    /// <param name="address">The address, or <see langword="null"/>.</param>
-    /// <returns>The address.</returns>
-    private static IPAddress? Plain(IPAddress? address) => address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
-
-    /// <summary>
     /// Whether two addresses certainly belong to different networks: both are known, of the same IP version and have
     /// different keys. A client of a network with both versions uses either, so an IPv4 and an IPv6 address tell nothing.
     /// </summary>
@@ -121,4 +107,18 @@ public static class ClientAddress
         other = other.IsIPv4MappedToIPv6 ? other.MapToIPv4() : other;
         return one.AddressFamily == other.AddressFamily && Key(one) != Key(other);
     }
+
+    /// <summary>
+    /// Reads an address written as text.
+    /// </summary>
+    /// <param name="address">The text, or <see langword="null"/>.</param>
+    /// <returns>The address, or <see langword="null"/> when it is none.</returns>
+    private static IPAddress? Parse(string? address) => IPAddress.TryParse(address, out var parsed) ? parsed : null;
+
+    /// <summary>
+    /// The address without the IPv6 form of an IPv4 one.
+    /// </summary>
+    /// <param name="address">The address, or <see langword="null"/>.</param>
+    /// <returns>The address.</returns>
+    private static IPAddress? Plain(IPAddress? address) => address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
 }

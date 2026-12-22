@@ -10,6 +10,11 @@ namespace ODC.Web.UnitTests.Logging;
 public sealed class TextLogTests : IDisposable
 {
     /// <summary>
+    /// Values with a line break and with a control sequence.
+    /// </summary>
+    private static readonly string[] Values = ["a\r\u2028b", "\u001b[31m\u202Ec"];
+
+    /// <summary>
     /// The folder of the log.
     /// </summary>
     private readonly string _folder = Directory.CreateTempSubdirectory("odc-log-").FullName;
@@ -22,7 +27,7 @@ public sealed class TextLogTests : IDisposable
     {
         Write(new LoggingOptions(), static logger =>
         {
-            logger.Information("GET {RequestPath} by {UserAgent}", "/x\n2026-12-22 10:00:00.000 +02:00 [INF] forged", new[] { "a\r\u2028b", "\u001b[31m\u202Ec" });
+            logger.Information("GET {RequestPath} by {UserAgent}", "/x\n2026-12-22 10:00:00.000 +02:00 [INF] forged", (object)Values);
             logger.Error(new InvalidOperationException("first\n2026-12-22 10:00:00.000 +02:00 [INF] forged"), "It failed");
         });
 

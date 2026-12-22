@@ -123,7 +123,7 @@ public static class AccountEmails
     public static EmailMessage SignInCopied(User user, bool ended, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Підозріле використання Вашого входу в КОД"),
             Texts.T("Безпека"),
             Texts.T("Вхід використано з двох місць"),

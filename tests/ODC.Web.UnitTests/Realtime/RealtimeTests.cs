@@ -270,16 +270,17 @@ public sealed class RealtimeTests
     /// <param name="members">The members of the chat asked about (null: the user is not a member).</param>
     /// <returns>The hub.</returns>
     private LiveHub Hub(FakeCallerContext context, IReadOnlyList<Guid>? members = null)
-        => new(new ServiceCollection()
+    {
+        var services = new ServiceCollection()
             .AddSingleton<IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>>(new Answer<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>(members))
-            .BuildServiceProvider(),
-            _connections,
-            _typing)
+            .BuildServiceProvider();
+        return new(services, _connections, _typing)
         {
             Context = context,
             Clients = new FakeClients(_sent, fail: false),
             Groups = new FakeGroups(_groups),
         };
+    }
 
     /// <summary>
     /// The hub context the senders use.

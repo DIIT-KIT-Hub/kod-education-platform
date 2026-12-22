@@ -337,7 +337,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
 
             // "Being deleted" without a decision, with another organization's, with one for another database.
             var now = DateTimeOffset.UtcNow;
-            string?[] forged = [null, "forged", secrets.SealDeletion(_world.B, now, now), secrets.SealDeletion(new Organization(id, "KEPT", "Лишається", name + "x"), now, now)];
+            string?[] forged = [null, "forged", secrets.SealDeletion(new Organization(_world.B.Id, "OTHER", "Інша", name), now, now), secrets.SealDeletion(new Organization(id, "KEPT", "Лишається", name + "x"), now, now)];
             foreach (var ticket in forged)
             {
                 await SetAsync(OrganizationState.Deleting, ticket);

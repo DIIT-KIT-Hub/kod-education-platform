@@ -3,7 +3,6 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
@@ -605,7 +604,7 @@ public sealed class XadesSignatureTests : IDisposable
         using var service = TimeStamps.Service(_authority, Now);
         var answer = StatusFixture.Basic(_authority, _authority.Root, _signer, Now);
         string Signature(bool stamped) => XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Stamp = stamped ? value => TimeStamps.Token(value, service, Now.AddMinutes(-1)) : null });
-        string Encapsulated(string property, string name, byte[] value) => $"<xades:{property}><xades:{name}>{Convert.ToBase64String(value)}</xades:{name}></xades:{property}>";
+        static string Encapsulated(string property, string name, byte[] value) => $"<xades:{property}><xades:{name}>{Convert.ToBase64String(value)}</xades:{name}></xades:{property}>";
         string Certificates() => Encapsulated("CertificateValues", "EncapsulatedX509Certificate", _authority.Root.RawData);
         string Answers() => $"<xades:RevocationValues>{Encapsulated("OCSPValues", "EncapsulatedOCSPValue", answer)}</xades:RevocationValues>";
         string With(params string[] properties) => Signature(stamped: true).Replace("</xades:UnsignedSignatureProperties>", string.Concat(properties) + "</xades:UnsignedSignatureProperties>", StringComparison.Ordinal);

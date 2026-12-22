@@ -1,7 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Outbox;
@@ -71,27 +69,8 @@ internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory, Org
             return HealthCheckResult.Degraded($"{deadEmails} e-mails died within the last day.");
         }
 
-        return PostgresReleases.WarningOf("PostgreSQL server", await VersionOfAsync(master, cancellationToken), options.Value.MinimumServerVersion) is { } outdated
+        return PostgresReleases.WarningOf("PostgreSQL server", await PostgresReleases.VersionOfAsync(master, cancellationToken), options.Value.MinimumServerVersion) is { } outdated
             ? HealthCheckResult.Degraded(outdated)
             : HealthCheckResult.Healthy();
-    }
-
-    /// <summary>
-    /// The version of the PostgreSQL server now (it may be updated while the cabinet works).
-    /// </summary>
-    /// <param name="master">The master context.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The version the server told as the session began.</returns>
-    private static async Task<Version> VersionOfAsync(MasterDbContext master, CancellationToken cancellationToken)
-    {
-        await master.Database.OpenConnectionAsync(cancellationToken);
-        try
-        {
-            return ((NpgsqlConnection)master.Database.GetDbConnection()).PostgreSqlVersion;
-        }
-        finally
-        {
-            await master.Database.CloseConnectionAsync();
-        }
     }
 }

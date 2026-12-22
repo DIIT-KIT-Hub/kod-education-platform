@@ -146,7 +146,9 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         var root = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
         var reply = (await a.SendAsync(new CommentOnNewsCommand(article.Id, root, "Помилкова відповідь"))).Ok();
         var before = (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items;
-        Assert.Equal(new[] { "Пароль 12345", "Помилкова відповідь" }.Order(), before.Select(static n => n.Preview).Order());
+        Assert.Equal(2, before.Count);
+        Assert.Contains(before, static n => n.Preview == "Пароль 12345");
+        Assert.Contains(before, static n => n.Preview == "Помилкова відповідь");
 
         Assert.True((await a.Chats.DeleteAsync(chat, secret.Id, CancellationToken.None)).IsSuccess);
         Assert.True((await a.SendAsync(new DeleteNewsCommentCommand(article.Id, reply))).IsSuccess);

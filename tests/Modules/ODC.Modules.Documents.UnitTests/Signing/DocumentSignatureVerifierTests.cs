@@ -6,7 +6,6 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
@@ -653,7 +652,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     public void The_signed_attributes_name_the_certificate_that_signed()
     {
         // Audit SIG-06: without the signing-certificate attribute a certificate of the same key can take another's place.
-        byte[] Sign(CmsSigner signer)
+        static byte[] Sign(CmsSigner signer)
         {
             var cms = new SignedCms(new ContentInfo(Document), detached: true);
             cms.ComputeSignature(signer);
@@ -916,7 +915,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="signature">The signature.</param>
     /// <param name="answer">The OCSP answer to keep, or <see langword="null"/> for none.</param>
     /// <param name="authority">The certificate of the authority to carry, or <see langword="null"/>.</param>
-    /// <returns>The signature.</returns>
+    /// <returns>The signature with the data.</returns>
     private static byte[] WithData(byte[] signature, byte[]? answer, X509Certificate2? authority = null) => Changed(signature, cms =>
     {
         var signer = cms.SignerInfos[0];

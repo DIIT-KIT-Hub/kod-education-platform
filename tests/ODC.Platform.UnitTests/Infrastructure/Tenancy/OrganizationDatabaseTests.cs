@@ -124,17 +124,6 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
-    public void A_missing_key_of_the_files_is_refused_and_none_is_made()
-    {
-        // Audit DB-01: a start gave an organization whose key was emptied a new one, and its files and backups were lost.
-        var organization = New();
-        var refused = Assert.Throws<OrganizationKeyMissingException>(() => new FileKeys(new OrganizationSecrets(new EphemeralDataProtectionProvider())).Of(organization));
-
-        Assert.Contains("manifest.json", refused.Message, StringComparison.Ordinal);
-        Assert.Null(organization.FileKey);
-    }
-
-    [Fact]
     public void The_size_of_an_active_organizations_database_is_read_as_its_application_role()
     {
         // Review R4-X07: a page of the administration needs the owner's password only for an organization that does not
