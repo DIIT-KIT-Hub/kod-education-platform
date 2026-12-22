@@ -21,12 +21,13 @@ public static class EmailLayout
     /// </summary>
     /// <param name="to">The address.</param>
     /// <param name="toName">The name of the recipient.</param>
+    /// <param name="priority">Which e-mails go first when many wait.</param>
     /// <param name="content">The content.</param>
     /// <returns>The e-mail with its HTML and plain text bodies.</returns>
-    public static EmailMessage Render(string to, string toName, EmailContent content)
+    public static EmailMessage Render(string to, string toName, EmailPriority priority, EmailContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return new EmailMessage(to, toName, content.Subject, Html(content), Text(content));
+        return new EmailMessage(to, toName, content.Subject, Html(content), Text(content), priority);
     }
 
     /// <summary>

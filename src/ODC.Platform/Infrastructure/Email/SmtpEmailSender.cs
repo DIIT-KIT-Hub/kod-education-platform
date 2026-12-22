@@ -79,6 +79,12 @@ internal sealed partial class SmtpEmailSender(
     public const int BatchSize = 50;
 
     /// <summary>
+    /// How many messages of a batch are simply the oldest waiting, whatever their priority (audit RATE-10): codes and
+    /// security notices go first, but while they keep coming the rest still moves.
+    /// </summary>
+    internal const int OldestInBatch = 10;
+
+    /// <summary>
     /// The fewest different recipients (for a refusal about a mailbox: domains) one refusal of a session must reach to be
     /// the server refusing the cabinet, not the recipients (review R4-V03).
     /// </summary>
@@ -171,13 +177,14 @@ internal sealed partial class SmtpEmailSender(
         // instance skips them, and a crash in the middle makes them due again only after the lease. The rows are chosen in
         // a materialized query, read once (review R4-A03): as "id IN (SELECT … FOR UPDATE SKIP LOCKED)" a plan may read it
         // again for every row, and each reading skips what the statement already claimed and takes the next ones, so one
-        // batch took the whole queue. RETURNING keeps no order (the query's only chooses the rows), so the batch is sorted
-        // here: oldest first. The last error goes with the claim, which is how "email resume" tells a message put off from
+        // batch took the whole queue. The most urgent come first (audit RATE-10), and a part of the
+        // batch is the oldest of the others. RETURNING keeps no order (the queries' only choose the rows), so the batch is
+        // sorted here, the urgent ones first too. The last error goes with the claim, which is how "email resume" tells a message put off from
         // a leased one (OutboxEmail.Waits).
         var leased = now + Lease;
-        var claimed = await master.OutboxEmails.FromSql($"WITH batch AS MATERIALIZED (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) UPDATE email_outbox AS e SET next_attempt_at = {leased}, last_error = NULL FROM batch WHERE e.id = batch.id RETURNING e.*")
+        var claimed = await master.OutboxEmails.FromSql($"WITH urgent AS MATERIALIZED (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY priority, created_at, id LIMIT {BatchSize - OldestInBatch} FOR UPDATE SKIP LOCKED), oldest AS MATERIALIZED (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} AND id NOT IN (SELECT id FROM urgent) ORDER BY created_at, id LIMIT {OldestInBatch} FOR UPDATE SKIP LOCKED), batch AS MATERIALIZED (SELECT id FROM urgent UNION ALL SELECT id FROM oldest) UPDATE email_outbox AS e SET next_attempt_at = {leased}, last_error = NULL FROM batch WHERE e.id = batch.id RETURNING e.*")
             .ToListAsync(cancellationToken);
-        var due = claimed.OrderBy(static r => r.CreatedAt).ThenBy(static r => r.Id).ToList();
+        var due = claimed.OrderBy(static r => r.Priority).ThenBy(static r => r.CreatedAt).ThenBy(static r => r.Id).ToList();
         if (due.Count == 0)
         {
             return 0;

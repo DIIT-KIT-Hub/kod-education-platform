@@ -931,6 +931,34 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_code_goes_before_a_flood_of_notices_which_still_moves()
+    {
+        // Audit RATE-10: two hundred notices about requests kept an activation code waiting past its ten minutes.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, [.. Enumerable.Range(0, 200).Select(static i => Message($"notice{i}@example.com"))]);
+        await QueueAsync(
+            services,
+            Smtp(server.Port),
+            clock,
+            Message("invitation@example.com") with { Priority = EmailPriority.Invitation },
+            Message("code@example.com") with { Priority = EmailPriority.Security });
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(SmtpEmailSender.BatchSize, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["code@example.com", "invitation@example.com", "notice0@example.com"], server.Delivered.Take(3));
+
+        // While codes keep coming, the oldest notices still get their part of every batch.
+        await QueueAsync(services, Smtp(server.Port), clock, [.. Enumerable.Range(0, SmtpEmailSender.BatchSize).Select(static i => Message($"code{i}@example.com") with { Priority = EmailPriority.Security })]);
+        var before = server.Delivered.Count(static to => to.StartsWith("notice", StringComparison.Ordinal));
+        Assert.Equal(SmtpEmailSender.BatchSize, await sender.SendDueAsync(Token));
+        Assert.Equal(before + SmtpEmailSender.OldestInBatch, server.Delivered.Count(static to => to.StartsWith("notice", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task Only_the_operator_ends_a_pause_not_a_message_that_comes_due()
     {
         // Review R4-A01: a message another server put off without an attempt looks, once its time has come, like one the

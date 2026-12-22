@@ -38,7 +38,7 @@ public static class AccountEmails
     public static EmailMessage Invitation(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Invitation, new EmailContent(
             Texts.T("Ваш обліковий запис у КОД створено"),
             Texts.T("Запрошення"),
             user.EmailConfirmed ? Texts.T("Вітаємо, {0}!", user.FirstName) : Texts.T("Вітаємо!"),
@@ -63,7 +63,7 @@ public static class AccountEmails
         ArgumentNullException.ThrowIfNull(user);
         if (!user.IsActive)
         {
-            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
                 Texts.T("Пароль до КОД скинуто"),
                 Texts.T("Безпека"),
                 Texts.T("Пароль скинуто"),
@@ -75,7 +75,7 @@ public static class AccountEmails
                 Texts.T("Якщо Ви цього не очікували, зверніться до адміністратора."))));
         }
 
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Пароль до КОД скинуто"),
             Texts.T("Безпека"),
             Texts.T("Задайте новий пароль"),
@@ -98,7 +98,7 @@ public static class AccountEmails
     public static EmailMessage AuthenticatorReset(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Автентифікатор КОД скинуто"),
             Texts.T("Безпека"),
             Texts.T("Автентифікатор скинуто"),
@@ -124,7 +124,7 @@ public static class AccountEmails
     public static EmailMessage PasskeyChanged(User user, string name, bool added, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             added ? Texts.T("До облікового запису КОД додано ключ доступу") : Texts.T("З облікового запису КОД видалено ключ доступу"),
             Texts.T("Безпека"),
             added ? Texts.T("Додано ключ доступу") : Texts.T("Видалено ключ доступу"),
@@ -152,7 +152,7 @@ public static class AccountEmails
         var minutes = ((int)Math.Ceiling(lifetime.TotalMinutes)).ToString(CultureInfo.InvariantCulture);
 
         // The code stays out of the subject, which lock screens and mail previews show to anyone nearby.
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Код активації облікового запису КОД"),
             Texts.T("Код підтвердження"),
             Texts.T("Ваш код активації"),
@@ -178,7 +178,7 @@ public static class AccountEmails
     {
         ArgumentNullException.ThrowIfNull(user);
         var minutes = ((int)Math.Ceiling(lifetime.TotalMinutes)).ToString(CultureInfo.InvariantCulture);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, string.Empty, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, string.Empty, EmailPriority.Security, new EmailContent(
             Texts.T("Код підтвердження адреси в КОД"),
             Texts.T("Код підтвердження"),
             Texts.T("Підтвердьте нову адресу"),
@@ -208,7 +208,7 @@ public static class AccountEmails
         ArgumentNullException.ThrowIfNull(user);
         if (!previousConfirmed)
         {
-            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, string.Empty, new EmailContent(
+            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, string.Empty, EmailPriority.Security, new EmailContent(
                 Texts.T("Адресу облікового запису КОД змінено"),
                 Texts.T("Безпека"),
                 Texts.T("Адресу облікового запису змінено"),
@@ -222,7 +222,7 @@ public static class AccountEmails
                 Texts.T("Якщо це Ваш обліковий запис і Ви цього не робили, негайно зверніться до адміністратора. Якщо Ви не користуєтеся КОД, просто проігноруйте лист."))));
         }
 
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, user.FullName, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, user.FullName, EmailPriority.Security, new EmailContent(
             Texts.T("Електронну пошту облікового запису КОД змінено"),
             Texts.T("Безпека"),
             Texts.T("Пошту облікового запису змінено"),
@@ -248,7 +248,7 @@ public static class AccountEmails
     public static EmailMessage SecondFactorLockout(User user, int failures, DateTimeOffset lockedUntil, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Вхід до КОД тимчасово заблоковано"),
             Texts.T("Безпека"),
             Texts.T("Забагато неправильних кодів"),
@@ -277,7 +277,7 @@ public static class AccountEmails
     public static EmailMessage TaxNumberConfirmedElsewhere(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), EmailPriority.Security, new EmailContent(
             Texts.T("Ваш РНОКПП підтверджено в іншому обліковому записі КОД"),
             Texts.T("Безпека"),
             Texts.T("РНОКПП підтверджено в іншому обліковому записі"),

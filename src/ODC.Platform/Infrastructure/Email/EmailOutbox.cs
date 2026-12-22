@@ -59,7 +59,7 @@ internal sealed partial class EmailOutbox(
             return;
         }
 
-        var row = new OutboxEmail(queue.Seal(message), time.GetUtcNow());
+        var row = new OutboxEmail(queue.Seal(message), time.GetUtcNow(), priority: message.Priority);
         master.OutboxEmails.Add(row);
         _enqueued.Add(row);
         if (!_wakesAfterSave)
@@ -140,7 +140,7 @@ internal sealed partial class EmailOutbox(
             }
         }
 
-        own.OutboxEmails.AddRange(rows.Select(r => new OutboxEmail(queue.Seal(r.Message), now, r.Id)));
+        own.OutboxEmails.AddRange(rows.Select(r => new OutboxEmail(queue.Seal(r.Message), now, r.Id, r.Message.Priority)));
         try
         {
             await own.SaveChangesAsync(cancellationToken);

@@ -78,7 +78,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         var messages = new List<EmailMessage>();
         foreach (var recipient in recipients)
         {
-            messages.Add(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, new EmailContent(
+            messages.Add(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, EmailPriority.Notice, new EmailContent(
                 Texts.T("Нове звернення № {0}: {1}", ticket.Number, ticket.Subject),
                 Texts.T("Нове звернення"),
                 ticket.Subject,

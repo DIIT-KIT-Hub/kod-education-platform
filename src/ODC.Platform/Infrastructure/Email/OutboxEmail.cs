@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Infrastructure.Email;
@@ -51,8 +52,10 @@ public sealed class OutboxEmail : Entity
     /// <param name="id">The identifier (also the e-mail's <c>Message-ID</c>): one derived from the outbox message whose
     /// reaction sends it, so a second delivery of that reaction queues nothing new and, should the first be sent already,
     /// sends the same e-mail (review R4-Q04); <see langword="null"/> for a new one.</param>
-    public OutboxEmail(byte[] payload, DateTimeOffset createdAt, Guid? id = null)
+    /// <param name="priority">Which e-mails go first when many wait.</param>
+    public OutboxEmail(byte[] payload, DateTimeOffset createdAt, Guid? id = null, EmailPriority priority = EmailPriority.Notice)
     {
+        Priority = (int)priority;
         Payload = payload ?? throw new ArgumentNullException(nameof(payload));
         CreatedAt = createdAt;
         NextAttemptAt = createdAt;
@@ -74,6 +77,12 @@ public sealed class OutboxEmail : Entity
     /// Gets the encrypted message.
     /// </summary>
     public byte[] Payload { get; private set; }
+
+    /// <summary>
+    /// Gets its place among the waiting messages (<see cref="EmailPriority"/>, kept as its number: the queue is ordered by
+    /// it).
+    /// </summary>
+    public int Priority { get; private set; }
 
     /// <summary>
     /// Gets when it was queued.
