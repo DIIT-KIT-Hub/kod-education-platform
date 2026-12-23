@@ -305,7 +305,7 @@ public sealed class FileKeys(
     /// Keeps the platform's keys in memory for a while.
     /// </summary>
     /// <param name="ring">The keys.</param>
-    /// <returns>The keys.</returns>
+    /// <returns>The same keys.</returns>
     private FileKeyRing Keep(FileKeyRing ring)
     {
         _platform = new PlatformKeys(ring, timeProvider.GetUtcNow() + PlatformLifetime);

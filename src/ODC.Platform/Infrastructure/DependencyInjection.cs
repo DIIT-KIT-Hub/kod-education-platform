@@ -294,7 +294,7 @@ public static class DependencyInjection
             var certificates = KeyProtectionCertificates.Load(configuration, environment);
             if (certificates.Current is { } certificate)
             {
-                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate([.. certificates.All]);
+                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate([.. certificates.List()]);
             }
             else if (environment.IsProduction())
             {

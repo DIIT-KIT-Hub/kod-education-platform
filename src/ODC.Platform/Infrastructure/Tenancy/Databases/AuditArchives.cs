@@ -312,25 +312,6 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
-    /// Keeps the whole audit trail of an organization whose database a restore is about to replace (audit finding DB-04):
-    /// every entry with its link and then every checkpoint, into an archive of its own encrypted with the platform's key
-    /// (the organization's administrators and its key have no part in it), read back and compared.
-    /// </summary>
-    /// <param name="organization">The organization.</param>
-    /// <param name="connectionString">The connection to its database (the owner's).</param>
-    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The archive (no file when the trail was empty; its count includes the checkpoints).</returns>
-    internal async Task<AuditArchive> KeepReplacedTrailAsync(Organization organization, string connectionString, MasterLock? held, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(organization);
-        var key = await keys.GetPlatformKeyAsync(cancellationToken);
-        DurableMoves.CreatePrivateFolder(Folder);
-        var name = string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}{ReplacedMark}{time.GetUtcNow():yyyyMMdd-HHmmss}-{organization.Id:N}{Extension}");
-        return await KeepTrailAsync(connectionString, key, Path.Combine(Folder, name), held, cancellationToken, checkpoints: true);
-    }
-
-    /// <summary>
     /// Gives the operator's archives of an organization's trail to the platform before the organization is deleted
     /// (review R5-Q01): every <c>…-before-…</c> archive the organization's key opens — named by its identifier, or written
     /// before archives were (review R5-V04: under any code the organization ever had, <see cref="ArchivesPossiblyOf"/>) —
@@ -774,6 +755,25 @@ public sealed class AuditArchives(
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Keeps the whole audit trail of an organization whose database a restore is about to replace (audit finding DB-04):
+    /// every entry with its link and then every checkpoint, into an archive of its own encrypted with the platform's key
+    /// (the organization's administrators and its key have no part in it), read back and compared.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="connectionString">The connection to its database (the owner's).</param>
+    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive (no file when the trail was empty; its count includes the checkpoints).</returns>
+    internal async Task<AuditArchive> KeepReplacedTrailAsync(Organization organization, string connectionString, MasterLock? held, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        var key = await keys.GetPlatformKeyAsync(cancellationToken);
+        DurableMoves.CreatePrivateFolder(Folder);
+        var name = string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}{ReplacedMark}{time.GetUtcNow():yyyyMMdd-HHmmss}-{organization.Id:N}{Extension}");
+        return await KeepTrailAsync(connectionString, key, Path.Combine(Folder, name), held, cancellationToken, checkpoints: true);
     }
 
     /// <summary>

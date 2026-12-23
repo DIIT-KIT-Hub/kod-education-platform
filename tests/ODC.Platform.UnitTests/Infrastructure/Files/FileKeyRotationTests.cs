@@ -297,7 +297,7 @@ public sealed class FileKeyRotationTests(PostgresDatabase database) : IClassFixt
     /// <summary>
     /// Reads an organization as the registry holds it now.
     /// </summary>
-    /// <param name="id">The organization.</param>
+    /// <param name="id">Its identifier.</param>
     /// <returns>The organization.</returns>
     private async Task<Organization> ReadAsync(Guid id)
     {

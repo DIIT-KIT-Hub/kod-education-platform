@@ -320,7 +320,7 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .Concat(await suspended.Members.ToListAsync(Token));
         Assert.All(copies, copy =>
         {
-            Assert.Equal((account.Email!, account.FullName), (copy.Email, copy.FullName));
+            Assert.Equal((account.Email, account.FullName), (copy.Email, copy.FullName));
             Assert.Null(copy.PhoneNumber);
             Assert.Null(copy.PhotoId);
         });

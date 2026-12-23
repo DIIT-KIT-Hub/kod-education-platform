@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -235,7 +234,8 @@ public sealed class FileKeyRotation(
                 {
                     if (verify)
                     {
-                        await content.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
+                        // Opens the first chunk, which only the right key does (an empty file has one too).
+                        _ = await content.ReadAsync(new byte[1].AsMemory(), cancellationToken);
                     }
 
                     return false;

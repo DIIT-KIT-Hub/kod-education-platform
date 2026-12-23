@@ -12,11 +12,6 @@ namespace ODC.Platform.Infrastructure.Files;
 internal sealed record KeyProtectionCertificates(X509Certificate2? Current, IReadOnlyList<X509Certificate2> Previous)
 {
     /// <summary>
-    /// Gets every certificate, the current one first.
-    /// </summary>
-    public IEnumerable<X509Certificate2> All => Current is null ? [] : [Current, .. Previous];
-
-    /// <summary>
     /// Loads the configured certificates (PFX files, their paths relative to the content root).
     /// </summary>
     /// <param name="configuration">The configuration.</param>
@@ -46,4 +41,10 @@ internal sealed record KeyProtectionCertificates(X509Certificate2? Current, IRea
             password,
             X509KeyStorageFlags.EphemeralKeySet);
     }
+
+    /// <summary>
+    /// Lists every certificate, the current one first.
+    /// </summary>
+    /// <returns>The certificates.</returns>
+    public IEnumerable<X509Certificate2> List() => Current is null ? [] : [Current, .. Previous];
 }

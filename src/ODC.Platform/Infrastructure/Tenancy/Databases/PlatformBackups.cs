@@ -6,7 +6,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
@@ -277,7 +276,7 @@ public sealed class PlatformBackups(
         var (content, format) = await BackupFolder.ReadManifestAsync(folder, cancellationToken);
         var signature = new FileInfo(Path.Combine(folder, SignatureFile)) is { Exists: true, Length: <= 4096 } file ? await File.ReadAllBytesAsync(file.FullName, cancellationToken) : [];
         byte[] signed = [.. SignatureContext, .. content];
-        var certificate = certificates.All.FirstOrDefault(candidate => IsSignedBy(candidate, signed, signature)) ?? throw new InvalidOperationException(
+        var certificate = certificates.List().FirstOrDefault(candidate => IsSignedBy(candidate, signed, signature)) ?? throw new InvalidOperationException(
             $"The manifest carries no signature of this installation's certificate: it is not a backup of the platform, it was changed, its {SignatureFile} is missing or of another backup, or it was made with a certificate that is not among DataProtection:PreviousCertificates.");
         if (format != Format)
         {

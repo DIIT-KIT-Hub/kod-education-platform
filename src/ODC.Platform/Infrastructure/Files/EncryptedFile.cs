@@ -129,7 +129,7 @@ internal static class EncryptedFile
     /// Opens an encrypted file for reading its content.
     /// </summary>
     /// <param name="source">The file (disposed with the returned stream); seekable for ranges.</param>
-    /// <param name="key">The key of the owner.</param>
+    /// <param name="keys">The keys of the owner; the file names the one it was written with.</param>
     /// <param name="binding">What the file is stored as (its storage key); a file written under another one does not open.</param>
     /// <returns>The content.</returns>
     public static Stream Read(Stream source, FileKeyRing keys, string binding)

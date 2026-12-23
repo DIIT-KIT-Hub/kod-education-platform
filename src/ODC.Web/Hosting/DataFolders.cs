@@ -121,13 +121,13 @@ internal static partial class DataFolders
             var folder = new DirectoryInfo(Directory.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path);
             for (var above = folder.Parent; above is not null; above = above.Parent)
             {
-                if ((File.GetUnixFileMode(above.FullName) & UnixFileMode.OtherExecute) == 0)
+                if ((File.GetUnixFileMode(above.FullName) & UnixFileMode.OtherExecute) == UnixFileMode.None)
                 {
                     return false;
                 }
             }
 
-            return (File.GetUnixFileMode(folder.FullName) & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite)) != 0;
+            return (File.GetUnixFileMode(folder.FullName) & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite)) != UnixFileMode.None;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
