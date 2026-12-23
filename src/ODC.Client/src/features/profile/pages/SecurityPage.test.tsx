@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { SecurityPage } from "./SecurityPage";
 
 /**
@@ -68,6 +68,93 @@ async function openCodesForm(page: ReturnType<typeof renderSecurity>): Promise<H
     await page.user.click(await screen.findByRole("button", { name: "Створити нові коди" }));
     return screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
 }
+
+/** The answer to the proof of the former second factor. */
+const draft: Schemas["AuthenticatorDraftDto"] = {
+    token: "draft-token",
+    expiresAt: "2026-12-23T10:15:00Z",
+    setup: { sharedKey: "JBSWY3DPEHPK3PXP", formattedKey: "jbsw y3dp ehpk 3pxp", qrCodeSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+};
+
+/**
+ * Opens the replacement of the authenticator and proves the former one.
+ * @param page The rendered page.
+ * @param code The code of the former authenticator or a recovery code.
+ */
+async function proveFormer(page: ReturnType<typeof renderSecurity>, code: string): Promise<void> {
+    await page.user.click(await screen.findByRole("button", { name: "Замінити автентифікатор" }));
+    await page.user.type(screen.getByLabelText("Код із попереднього автентифікатора або резервний код"), code);
+    await page.user.click(screen.getByRole("button", { name: "Продовжити" }));
+}
+
+describe("SecurityPage: a new authenticator (audit AUTH-01)", () => {
+    it("connects the new one after a recovery code and shows the new recovery codes once", async () => {
+        const proofs = mockApi("post", "/api/v1/profile/authenticator", draft);
+        const replaced = mockApi("put", "/api/v1/profile/authenticator", { codes: ["AAAA-1111-22222", "BBBB-3333-44444"] });
+        const page = renderSecurity();
+
+        await proveFormer(page, "GGGG-5555-66666");
+        expect(await screen.findByRole("img", { name: "QR-код для автентифікатора" })).toBeInTheDocument();
+        expect(screen.getByText("jbsw y3dp ehpk 3pxp")).toBeInTheDocument();
+        await page.user.type(screen.getByLabelText("Код із нового застосунку"), "123456");
+        await page.user.click(screen.getByRole("button", { name: "Підключити новий автентифікатор" }));
+
+        expect(await screen.findByText("AAAA-1111-22222")).toBeInTheDocument();
+        expect(screen.getByText("BBBB-3333-44444")).toBeInTheDocument();
+        expect(proofs[0]?.body).toEqual({ code: "GGGG-5555-66666" });
+        expect(replaced[0]?.body).toEqual({ token: "draft-token", code: "123456" });
+        expect(screen.queryByRole("img", { name: "QR-код для автентифікатора" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Замінити автентифікатор" })).toBeInTheDocument();
+    });
+
+    it("takes a refused code away and waits for another at both steps", async () => {
+        let proved = false;
+        mockApi("post", "/api/v1/profile/authenticator", () => (proved ? json(draft) : problem(400, "code_invalid", "Код неправильний.")));
+        const replaced = mockApi("put", "/api/v1/profile/authenticator", () => problem(400, "code_invalid", "Новий код неправильний."));
+        const page = renderSecurity();
+
+        await proveFormer(page, "000000");
+        expect(await screen.findByText("Код неправильний.")).toBeInTheDocument();
+        const former = screen.getByLabelText("Код із попереднього автентифікатора або резервний код");
+        expect(former).toHaveValue("");
+        proved = true;
+        await page.user.type(former, "123456");
+        await page.user.click(screen.getByRole("button", { name: "Продовжити" }));
+
+        const next = await screen.findByLabelText("Код із нового застосунку");
+        await page.user.type(next, "000000");
+        await page.user.click(screen.getByRole("button", { name: "Підключити новий автентифікатор" }));
+        expect(await screen.findByText("Новий код неправильний.")).toBeInTheDocument();
+        expect(next).toHaveValue("");
+        expect(replaced).toHaveLength(1);
+    });
+
+    it("begins anew when the key came out of date", async () => {
+        mockApi("post", "/api/v1/profile/authenticator", draft);
+        mockApi("put", "/api/v1/profile/authenticator", () => problem(409, "authenticator_draft_expired", "Почніть заміну спочатку."));
+        const page = renderSecurity();
+
+        await proveFormer(page, "123456");
+        await page.user.type(await screen.findByLabelText("Код із нового застосунку"), "654321");
+        await page.user.click(screen.getByRole("button", { name: "Підключити новий автентифікатор" }));
+
+        expect(await screen.findByText("Почніть заміну спочатку.")).toBeInTheDocument();
+        expect(screen.getByLabelText("Код із попереднього автентифікатора або резервний код")).toBeInTheDocument();
+    });
+
+    it("puts the form away on request and asks for a code before calling the server", async () => {
+        const proofs = mockApi("post", "/api/v1/profile/authenticator", draft);
+        const page = renderSecurity();
+
+        await page.user.click(await screen.findByRole("button", { name: "Замінити автентифікатор" }));
+        await page.user.click(screen.getByRole("button", { name: "Продовжити" }));
+        expect(await screen.findByText("Введіть код із застосунку або резервний код.")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Скасувати" }));
+
+        expect(screen.getByRole("button", { name: "Замінити автентифікатор" })).toHaveFocus();
+        expect(proofs).toHaveLength(0);
+    });
+});
 
 describe("SecurityPage", () => {
     it("shows the 2FA state, the recovery codes left and the password link", async () => {

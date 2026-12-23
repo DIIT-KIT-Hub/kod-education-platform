@@ -272,6 +272,20 @@ describe("UserEditorPage — an existing account", () => {
         expect([reset.length, authenticator.length, sessions.length]).toEqual([1, 1, 1]);
     });
 
+    it("sends one's own address, password and authenticator to the profile (audit AUTH-01)", async () => {
+        const self = { ...userWith(...Object.values(Permissions)), id: ids.user };
+        renderExisting(makeUserDetails({ id: ids.user }), self);
+
+        expect(await screen.findByRole("link", { name: "Змінити свій пароль або автентифікатор" })).toHaveAttribute(
+            "href",
+            "/profile/security",
+        );
+        expect(screen.getByRole("textbox", { name: /Електронна пошта/ })).toHaveAttribute("readonly");
+        expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути автентифікатор" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завершити всі сесії" })).toBeInTheDocument();
+    });
+
     it("does nothing when a security action is cancelled", async () => {
         const reset = mockApi("post", "/api/v1/users/{id}/password-resets");
         const page = renderExisting();

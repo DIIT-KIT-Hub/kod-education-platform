@@ -128,6 +128,26 @@ describe("PasskeysCard", () => {
         expect(await screen.findByText("Ключ доступу видалено")).toBeInTheDocument();
     });
 
+    it("removes a passkey once the person has confirmed with a code (audit AUTH-04)", async () => {
+        let confirmed = false;
+        const removed = mockApi("delete", "/api/v1/profile/passkeys/{id}", () =>
+            confirmed ? new Response(null, { status: 204 }) : problem(403, "step_up_required", "Підтвердьте, що це Ви."),
+        );
+        mockApi("post", "/api/v1/auth/step-up", () => {
+            confirmed = true;
+            return new Response(null, { status: 204 });
+        });
+        const { user } = renderCard();
+
+        await user.click(await screen.findByRole("button", { name: "Видалити ключ доступу «Телефон»" }));
+        const dialog = (await screen.findByRole("heading", { name: "Видалити ключ доступу «Телефон»?" })).closest("dialog") as HTMLElement;
+        await user.click(within(dialog).getByRole("button", { name: "Видалити ключ доступу" }));
+        await user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "123456");
+
+        expect(await screen.findByText("Ключ доступу видалено")).toBeInTheDocument();
+        expect(removed).toHaveLength(2);
+    });
+
     it("shows the server's refusal of a code", async () => {
         mockPasskeys();
         mockApi("post", "/api/v1/profile/passkeys/options", () => problem(400, "validation", "Код неправильний."));
