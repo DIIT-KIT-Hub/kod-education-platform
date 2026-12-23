@@ -10,8 +10,9 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 
 /// <summary>
 /// The Identity user store (users, roles, claims, logins, tokens) with encrypted secret tokens: the authenticator (TOTP)
-/// key and the recovery codes are never stored in plain text (see <see cref="UserTokenProtector"/>). Passkeys are the
-/// cabinet's own entity (<see cref="Passkey"/>) instead of Identity's JSON column.
+/// key and the recovery codes are never stored in plain text (see <see cref="UserTokenProtector"/>), and of the recovery
+/// codes only hashes are (<see cref="RecoveryCodeSet"/>, audit AUTH-09). Passkeys are the cabinet's own entity
+/// (<see cref="Passkey"/>) instead of Identity's JSON column.
 /// </summary>
 /// <param name="context">The database context.</param>
 /// <param name="protector">The token protector.</param>
@@ -42,6 +43,70 @@ internal sealed class ProtectedUserStore(MasterDbContext context, UserTokenProte
     {
         ArgumentNullException.ThrowIfNull(user);
         return protector.Unprotect(user.Id, loginProvider, name, await base.GetTokenAsync(user, loginProvider, name, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public override Task ReplaceCodesAsync(User user, IEnumerable<string> recoveryCodes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(recoveryCodes);
+        return SaveCodesAsync(user, RecoveryCodeSet.Of(recoveryCodes), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Saved with the account's concurrency stamp (<see cref="AccountSaves"/>): of two requests with one code the second
+    /// reads the codes again and finds it gone.
+    /// </remarks>
+    public override async Task<bool> RedeemCodeAsync(User user, string code, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(code);
+        if ((await ReadCodesAsync(user, cancellationToken)).Without(code) is not { } left)
+        {
+            return false;
+        }
+
+        await SaveCodesAsync(user, left, cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public override async Task<int> CountCodesAsync(User user, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return (await ReadCodesAsync(user, cancellationToken)).Count;
+    }
+
+    /// <summary>
+    /// Replaces the hash of the very same password by a stronger one (audit AUTH-07): one conditional statement that touches
+    /// neither the security stamp — no sign-in ends — nor the concurrency stamp, and nothing at all when the password was
+    /// changed or removed meanwhile. The request's copy of the account takes the new hash as the database's.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="former">The hash the password was checked against.</param>
+    /// <param name="hash">The new hash.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task ReplacePasswordHashAsync(User user, string former, string hash, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var replaced = await Context.Users
+            .Where(u => u.Id == user.Id && u.PasswordHash == former)
+            .ExecuteUpdateAsync(s => s.SetProperty(static u => u.PasswordHash, hash), cancellationToken);
+        if (replaced == 0)
+        {
+            return;
+        }
+
+        user.PasswordHash = hash;
+        var entry = Context.Entry(user);
+        if (entry.State != EntityState.Detached)
+        {
+            var property = entry.Property(static u => u.PasswordHash);
+            property.OriginalValue = hash;
+            property.IsModified = false;
+        }
     }
 
     /// <inheritdoc />
@@ -116,6 +181,25 @@ internal sealed class ProtectedUserStore(MasterDbContext context, UserTokenProte
         {
             Name = passkey.Name,
         };
+
+    /// <summary>
+    /// Reads the unused recovery codes of an account.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The codes.</returns>
+    private async Task<RecoveryCodeSet> ReadCodesAsync(User user, CancellationToken cancellationToken)
+        => RecoveryCodeSet.Parse(await GetTokenAsync(user, UserTokenProtector.IdentityProvider, UserTokenProtector.RecoveryCodes, cancellationToken));
+
+    /// <summary>
+    /// Keeps the unused recovery codes of an account; the next save of the account writes them.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="codes">The codes.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private Task SaveCodesAsync(User user, RecoveryCodeSet codes, CancellationToken cancellationToken)
+        => SetTokenAsync(user, UserTokenProtector.IdentityProvider, UserTokenProtector.RecoveryCodes, codes.Format(), cancellationToken);
 
     /// <summary>
     /// Finds a passkey of an account.

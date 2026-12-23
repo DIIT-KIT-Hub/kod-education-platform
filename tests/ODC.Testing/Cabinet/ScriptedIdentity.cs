@@ -16,6 +16,9 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     /// <summary>Gets or sets the authenticator code accepted by <see cref="VerifyAuthenticatorCodeAsync"/>.</summary>
     public string ValidCode { get; set; } = "123456";
 
+    /// <summary>Gets or sets the recovery code accepted by <see cref="UseRecoveryCodeAsync"/>.</summary>
+    public string ValidRecoveryCode { get; set; } = "AAAAA-11111";
+
     /// <summary>Gets or sets the result of the identity operations (validators, password rules).</summary>
     public Result Outcome { get; set; } = Result.Success();
 
@@ -131,10 +134,16 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword)
+    public Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword, Action? saving = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"ChangePassword {user.Email}");
+        if (Outcome.IsSuccess)
+        {
+            // What a refused change added is taken back, so only a saved one shows.
+            saving?.Invoke();
+        }
+
         return Task.FromResult(Outcome);
     }
 
@@ -184,11 +193,48 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user)
+    public Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user, Action? saving = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"GenerateRecoveryCodes {user.Email}");
+        if (NewRecoveryCodes.Count > 0)
+        {
+            saving?.Invoke();
+        }
+
         return Task.FromResult(NewRecoveryCodes);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> UseRecoveryCodeAsync(User user, string code, Action? saving = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        Calls.Add($"UseRecoveryCode {user.Email}");
+        if (code != ValidRecoveryCode)
+        {
+            return Task.FromResult(false);
+        }
+
+        saving?.Invoke();
+        return Task.FromResult(true);
+    }
+
+    /// <inheritdoc />
+    public string NewAuthenticatorKey() => "JBSWY3DPEHPK3PXP";
+
+    /// <inheritdoc />
+    public Task<(AuthenticatorReplacementOutcome Outcome, IReadOnlyList<string> RecoveryCodes)> ReplaceAuthenticatorAsync(User user, AuthenticatorReplacement replacement, Action? saving = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(replacement);
+        Calls.Add($"ReplaceAuthenticator {user.Email}");
+        if (replacement.Code != ValidCode)
+        {
+            return Task.FromResult<(AuthenticatorReplacementOutcome, IReadOnlyList<string>)>((AuthenticatorReplacementOutcome.WrongCode, []));
+        }
+
+        saving?.Invoke();
+        return Task.FromResult((AuthenticatorReplacementOutcome.Replaced, NewRecoveryCodes));
     }
 
     /// <inheritdoc />

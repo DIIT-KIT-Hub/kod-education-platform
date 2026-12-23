@@ -1,0 +1,20 @@
+using ODC.Platform.Security;
+using ODC.Platform.Shared.Identity;
+
+namespace ODC.Platform.Infrastructure.Identity.Tokens;
+
+/// <summary>
+/// <see cref="IStepUp"/> by the refresh token family of the request's sign-in: the moment of its last confirmation, read
+/// from the database for every request that asks (never from the token, which a parallel confirmation does not reach).
+/// </summary>
+/// <param name="currentUser">The current user (nobody in the server's own work).</param>
+/// <param name="httpContextAccessor">The current request (its token names the sign-in).</param>
+/// <param name="refreshTokens">The sign-ins.</param>
+internal sealed class StepUp(ICurrentUser currentUser, IHttpContextAccessor httpContextAccessor, RefreshTokenStore refreshTokens) : IStepUp
+{
+    /// <inheritdoc />
+    public async Task<bool> IsConfirmedAsync(CancellationToken cancellationToken)
+        => currentUser.Id is { } userId
+            && httpContextAccessor.HttpContext?.User.SignInId is { } familyId
+            && await refreshTokens.IsConfirmedAsync(familyId, userId, cancellationToken);
+}

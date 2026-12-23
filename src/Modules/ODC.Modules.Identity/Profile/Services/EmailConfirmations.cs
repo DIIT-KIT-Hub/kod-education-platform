@@ -29,6 +29,12 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     public const string Purpose = "ODC.Identity.EmailConfirmation.v1";
 
     /// <summary>
+    /// The Data Protection purpose of the tokens that let a new authenticator be connected after a reset (audit AUTH-02): a
+    /// code of one kind never serves for the other.
+    /// </summary>
+    public const string AuthenticatorPurpose = "ODC.Identity.AuthenticatorSetup.v1";
+
+    /// <summary>
     /// The number of digits of a code.
     /// </summary>
     public const int CodeLength = 6;
@@ -63,11 +69,6 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     /// How far ahead of the clock an issue moment may lie (another server's clock).
     /// </summary>
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    /// The protector of the tokens.
-    /// </summary>
-    private readonly IDataProtector _protector = dataProtection.CreateProtector(Purpose);
 
     /// <summary>
     /// Gets how long a token (and its code) is in force.
@@ -118,14 +119,15 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     /// <param name="userId">The account.</param>
     /// <param name="email">The address the code goes to.</param>
     /// <param name="previousToken">The token of the code the browser holds, or <see langword="null"/>.</param>
+    /// <param name="purpose">What the code is for (<see cref="Purpose"/> or <see cref="AuthenticatorPurpose"/>).</param>
     /// <returns>The opaque token and what it carries.</returns>
-    public (string Token, EmailConfirmation Confirmation) Issue(Guid userId, string email, string? previousToken = null)
+    public (string Token, EmailConfirmation Confirmation) Issue(Guid userId, string email, string? previousToken = null, string purpose = Purpose)
     {
         ArgumentException.ThrowIfNullOrEmpty(email);
         var now = timeProvider.GetUtcNow();
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var before = Read(previousToken) is { } held && held.UserId == userId && string.Equals(held.Email, email, StringComparison.Ordinal) ? held : null;
+        var before = Read(previousToken, purpose) is { } held && held.UserId == userId && string.Equals(held.Email, email, StringComparison.Ordinal) ? held : null;
         var confirmation = new EmailConfirmation(userId, email, code, issuedAt, before?.Code, before?.IssuedAt);
 
         var address = Encoding.UTF8.GetBytes(email);
@@ -141,7 +143,7 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
         }
 
         address.CopyTo(payload.AsSpan(FixedLength));
-        return (WebEncoders.Base64UrlEncode(_protector.Protect(payload)), confirmation);
+        return (WebEncoders.Base64UrlEncode(dataProtection.CreateProtector(purpose).Protect(payload)), confirmation);
     }
 
     /// <summary>
@@ -149,8 +151,9 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     /// not a token at all).
     /// </summary>
     /// <param name="token">The token.</param>
+    /// <param name="purpose">What the code is for.</param>
     /// <returns>The confirmation, or <see langword="null"/>.</returns>
-    public EmailConfirmation? Read(string? token)
+    public EmailConfirmation? Read(string? token, string purpose = Purpose)
     {
         if (string.IsNullOrWhiteSpace(token) || token.Length > MaxTokenLength)
         {
@@ -160,7 +163,7 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
         byte[] payload;
         try
         {
-            payload = _protector.Unprotect(WebEncoders.Base64UrlDecode(token));
+            payload = dataProtection.CreateProtector(purpose).Unprotect(WebEncoders.Base64UrlDecode(token));
         }
         catch (Exception exception) when (exception is CryptographicException or FormatException)
         {

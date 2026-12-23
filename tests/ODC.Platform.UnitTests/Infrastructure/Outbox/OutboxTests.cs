@@ -86,6 +86,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>(), _sql)
             .Options))
         .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>())
+        .AddSingleton<IStepUp, ScriptedStepUp>()
         .AddMessaging(typeof(OutboxTests).Assembly)
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 

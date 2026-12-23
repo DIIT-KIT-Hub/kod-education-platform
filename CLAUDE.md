@@ -1009,6 +1009,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   administrator's reset of the password or the authenticator removes them all in its first save
   (`IdentityService.RemovePasskeysAsync`); the owner's own password change and ended sessions keep them. The client's
   conversions are `shared/lib/passkeys.ts`; the integration tests' authenticator is `Clients/SoftwarePasskey`.
+- **Passwords** (audit AUTH-07, 08, 10): 12 to 128 characters of any Unicode in NFC (`PasswordText`), no rules of composition; refused when
+  known from a breach (`PwnedPasswordValidator`, skipped while the service is down) or made of at most three guessable
+  pieces (`CommonPasswords`: the embedded `common-passwords.txt`, runs, years, the person's and the organizations' names —
+  no network). `CabinetPasswordHasher`: PBKDF2-SHA512 with 220 000 iterations, an older hash costs the same to check;
+  `CabinetUserManager.CheckPasswordAsync` replaces it by one conditional statement, never with a new security stamp.
+  Recovery codes (AUTH-09; `RecoveryCodeSet`): 65 bits, only salted hashes kept (encrypted too); a set of an earlier
+  version works and is hashed by the first code used.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
   Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second

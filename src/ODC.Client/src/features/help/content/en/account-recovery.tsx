@@ -16,7 +16,7 @@ export function Content() {
                     On the code page, click <Ui>Sign in with a recovery code</Ui>.
                 </li>
                 <li>
-                    Enter the code in the <Ui>Recovery code</Ui> field (format <Code>XXXXX-XXXXX</Code>) and click <Ui>Sign in</Ui>.
+                    Enter the code in the <Ui>Recovery code</Ui> field (format <Code>XXXX-XXXX-XXXXX</Code>) and click <Ui>Sign in</Ui>.
                 </li>
                 <li>
                     Each recovery code works once. After signing in, create new codes in your profile (see “

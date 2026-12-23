@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using ODC.Modules.Identity.Auth.Commands.ConfirmStepUpWithPasskey;
 using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Profile.Commands.AddPasskey;
-using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Queries.ListPasskeys;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Users.Queries.GetUser;
@@ -140,6 +140,33 @@ public sealed class PasskeyTests(OdcApplication app)
             await client.PostAsync<PasskeyOptionsDto>("/api/v1/auth/login/passkey/options", null);
             Assert.Equal("passkey_failed", await ApiClient.ProblemCodeAsync(await client.PostAsync("/api/v1/auth/login/passkey", new PasskeySignInRequestDto(nonsense, RememberMe: false))));
         }
+    }
+
+    [Fact]
+    public async Task Removing_a_passkey_needs_a_fresh_confirmation_which_a_passkey_gives_too()
+    {
+        // Audit AUTH-04: a session left open was enough to take the owner's passkey away.
+        const string email = "passkey.step.up@odc.local";
+        await CreateAccountAsync(email);
+        using var owner = await app.Accounts.ActivateAsync(email, Password);
+        using var passkey = new SoftwarePasskey();
+        await AddAsync(owner, email, passkey);
+        var id = Assert.Single(await owner.GetAsync<List<PasskeyDto>>(Passkeys)).Id;
+        app.Clock.Advance(TimeSpan.FromMinutes(11));
+
+        using var refused = await owner.DeleteAsync($"{Passkeys}/{id}");
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("step_up_required", await ApiClient.ProblemCodeAsync(refused));
+
+        // The challenge of a sign-in confirms nothing here.
+        var signIn = await owner.PostAsync<PasskeyOptionsDto>("/api/v1/auth/login/passkey/options", null);
+        using var mixed = await owner.PostAsync("/api/v1/auth/step-up/passkey", new PasskeyStepUpRequestDto(passkey.SignIn(signIn.Options)));
+        Assert.Equal("passkey_failed", await ApiClient.ProblemCodeAsync(mixed));
+
+        var options = await owner.PostAsync<PasskeyOptionsDto>("/api/v1/auth/step-up/passkey/options", null);
+        await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/step-up/passkey", new PasskeyStepUpRequestDto(passkey.SignIn(options.Options))), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await owner.DeleteAsync($"{Passkeys}/{id}"), HttpStatusCode.NoContent);
+        Assert.Empty(await owner.GetAsync<List<PasskeyDto>>(Passkeys));
     }
 
     [Fact]

@@ -63,6 +63,12 @@ internal sealed class UpdateUserHandler(
             return Error.Validation(EmailAddress.Refusal(command.Email));
         }
 
+        // One's own address is the sign-in name: the profile asks for a code before it moves (audit AUTH-01).
+        if (id == currentUser.Id && !string.Equals(user.Value.Email, email, StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(Texts.T("Власну електронну пошту змінюйте в профілі: там потрібно підтвердити, що це Ви."), UserDirectory.OwnAccountCode);
+        }
+
         // Positions outside the managed organizations stay as they are; the command may only repeat them.
         var entity = user.Value;
         var member = await directory.GetMemberAsync(entity, cancellationToken);

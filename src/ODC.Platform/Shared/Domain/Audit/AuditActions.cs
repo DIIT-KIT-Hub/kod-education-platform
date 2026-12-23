@@ -23,6 +23,17 @@ public static class AuditActions
     /// <summary>Authenticator reset.</summary>
     public const string AuthenticatorReset = "auth.authenticator-reset";
 
+    /// <summary>
+    /// The code that lets a new authenticator be connected after a reset, e-mailed to the account's address (audit AUTH-02).
+    /// </summary>
+    public const string AuthenticatorCodeSent = "auth.authenticator-code-sent";
+
+    /// <summary>The owner moved the second factor to a new authenticator app in the profile.</summary>
+    public const string AuthenticatorReplaced = "auth.authenticator-replaced";
+
+    /// <summary>A sensitive action opened by a fresh confirmation with the second factor (audit AUTH-01).</summary>
+    public const string StepUpConfirmed = "auth.step-up";
+
     /// <summary>A passkey added by the owner.</summary>
     public const string PasskeyAdded = "auth.passkey-added";
 
@@ -31,6 +42,9 @@ public static class AuditActions
 
     /// <summary>Recovery codes regenerated.</summary>
     public const string RecoveryCodesGenerated = "auth.recovery-codes";
+
+    /// <summary>A recovery code used up instead of the authenticator.</summary>
+    public const string RecoveryCodeUsed = "auth.recovery-code-used";
 
     /// <summary>Password changed by the user.</summary>
     public const string PasswordChanged = "auth.password-changed";

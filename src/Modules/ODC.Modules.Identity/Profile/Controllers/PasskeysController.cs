@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Profile.Commands.AddPasskey;
-using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.RemovePasskey;
 using ODC.Modules.Identity.Profile.Commands.StartAddingPasskey;
 using ODC.Modules.Identity.Profile.Queries.ListPasskeys;
@@ -60,7 +59,8 @@ internal sealed class PasskeysController : ApiControllerBase
         => (await handler.HandleAsync(new AddPasskeyCommand(passkey.Credential, passkey.Name), cancellationToken)).ToNoContent();
 
     /// <summary>
-    /// Removes a passkey: it signs in no more.
+    /// Removes a passkey: it signs in no more. Needs a fresh confirmation with a second factor (403
+    /// <c>step_up_required</c>, audit AUTH-04).
     /// </summary>
     /// <param name="id">The passkey.</param>
     /// <param name="handler">The handler.</param>

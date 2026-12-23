@@ -1,11 +1,14 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -31,8 +34,12 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
 /// <param name="saves">Saves the account again after a lost race.</param>
-/// <param name="audit">Audits the locks a wrong answer starts.</param>
+/// <param name="audit">Audits the locks a wrong answer starts; what a change adds to its save is taken back when it is not
+/// saved.</param>
+/// <param name="outbox">The e-mails a change adds to its save, taken back the same way.</param>
 /// <param name="activationRequests">The activation's lock of an address (a change made again after a lost race).</param>
+/// <param name="store">The user store (several changes of the second factor in one save).</param>
+/// <param name="timeProvider">The clock (the codes of a new authenticator, the moment of a reset).</param>
 internal sealed class IdentityService(
     MasterDbContext db,
     UserManager<User> userManager,
@@ -40,8 +47,21 @@ internal sealed class IdentityService(
     AccountLockout lockout,
     AccountSaves saves,
     IAuditLogger audit,
-    IActivationRequests activationRequests) : IIdentityService
+    IEmailOutbox outbox,
+    IActivationRequests activationRequests,
+    IUserStore<User> store,
+    TimeProvider timeProvider) : IIdentityService
 {
+    /// <summary>
+    /// The number of recovery codes of a set.
+    /// </summary>
+    private const int RecoveryCodeCount = 10;
+
+    /// <summary>
+    /// Gets the store as the cabinet's own class: it keeps the second factor's parts, which only a save of the manager writes.
+    /// </summary>
+    private ProtectedUserStore Store => (ProtectedUserStore)store;
+
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
         => ToResult(await userManager.CreateAsync(user));
@@ -134,7 +154,7 @@ internal sealed class IdentityService(
     }
 
     /// <inheritdoc />
-    public async Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword)
+    public async Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword, Action? saving = null)
     {
         // Wrong current passwords count toward the lockout, so a stolen session cannot be used to guess the password; the
         // attempt is counted before the password is checked, so parallel requests cannot pass the limit together.
@@ -148,13 +168,28 @@ internal sealed class IdentityService(
         IdentityResult result;
         try
         {
-            result = await saves.SaveOwnAsync(user, () => userManager.ChangePasswordAsync(user, currentPassword, newPassword), continues: true, CancellationToken.None);
+            result = await saves.SaveOwnAsync(
+                user,
+                () =>
+                {
+                    AddTo(saving);
+                    return userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+                },
+                continues: true,
+                CancellationToken.None);
         }
         catch (SignInEndedException)
         {
             // Refused before a password was compared, or after the right one: the attempt does not count.
+            TakeBack(saving);
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
             throw;
+        }
+
+        if (!result.Succeeded)
+        {
+            // Before anything else is saved: the count of the attempt, a lock's notice and its entry.
+            TakeBack(saving);
         }
 
         if (!result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
@@ -174,33 +209,24 @@ internal sealed class IdentityService(
     public async Task<Result> ResetAuthenticatorAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var disabled = await saves.SaveOwnAsync(
+
+        // One save (audit AUTH-02: three of them left a reset half done when the process died in between): whatever the
+        // owner may have lost with the device goes together, and the new security stamp ends every sign-in.
+        return ToResult(await saves.SaveOwnAsync(
             user,
             async () =>
             {
-                // The passkeys go with the authenticator, in the same save: both prove a device the owner may have lost.
                 await RemovePasskeysAsync(user);
-                return await userManager.SetTwoFactorEnabledAsync(user, false);
+                await Store.SetTwoFactorEnabledAsync(user, false, CancellationToken.None);
+                await Store.ReplaceCodesAsync(user, [], CancellationToken.None);
+                await Store.SetAuthenticatorKeyAsync(user, NewAuthenticatorKey(), CancellationToken.None);
+
+                // From here the password alone connects no authenticator.
+                user.RecordAuthenticatorReset(timeProvider.GetUtcNow());
+                return await userManager.UpdateSecurityStampAsync(user);
             },
             continues: false,
-            CancellationToken.None);
-        if (!disabled.Succeeded)
-        {
-            return ToResult(disabled);
-        }
-
-        // Identity answers null only when its save of the (no) codes failed.
-        var dropped = await saves.SaveOwnAsync(
-            user,
-            async () => await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0) is null ? AccountSaves.Conflict : IdentityResult.Success,
-            continues: false,
-            CancellationToken.None);
-        if (!dropped.Succeeded)
-        {
-            return ToResult(dropped);
-        }
-
-        return ToResult(await saves.SaveOwnAsync(user, () => userManager.ResetAuthenticatorKeyAsync(user), continues: false, CancellationToken.None));
+            CancellationToken.None));
     }
 
     /// <inheritdoc />
@@ -222,47 +248,113 @@ internal sealed class IdentityService(
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(code);
-
-        // A sign-in that was ended uses up no code (review R1-A02); the change the code confirms asks again in its save.
-        await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
-
-        // Failed confirmations count toward the lockout like failed sign-ins, so a stolen session cannot guess codes; each
-        // is counted before it is checked (review R1-Q01).
-        var reservation = await lockout.ReserveAsync(user, CancellationToken.None);
-        if (!reservation.Allowed)
-        {
-            return false;
-        }
-
-        await RefreshIfChangedAsync(user, reservation);
-        var normalized = code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, normalized))
-        {
-            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
-            await saves.SaveAsync(user, () => userManager.ResetAccessFailedCountAsync(user), CancellationToken.None);
-            return true;
-        }
-
-        // A wrong code that locks the account tells the owner (review R1-V03) and is audited (review R1-W04).
-        await LockedAsync(user, reservation, "Неправильний код підтвердження");
-        return false;
+        return await ConfirmAsync(
+            user,
+            () => userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, DigitsOf(code)));
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user)
+    public async Task<bool> UseRecoveryCodeAsync(User user, string code, Action? saving = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(code);
+        return await ConfirmAsync(
+            user,
+            async () => (await saves.SaveOwnAsync(
+                user,
+                () =>
+                {
+                    AddTo(saving);
+                    return userManager.RedeemTwoFactorRecoveryCodeAsync(user, code);
+                },
+                continues: false,
+                CancellationToken.None)).Succeeded,
+            saving);
+    }
+
+    /// <inheritdoc />
+    public string NewAuthenticatorKey() => userManager.GenerateNewAuthenticatorKey();
+
+    /// <inheritdoc />
+    public async Task<(AuthenticatorReplacementOutcome Outcome, IReadOnlyList<string> RecoveryCodes)> ReplaceAuthenticatorAsync(User user, AuthenticatorReplacement replacement, Action? saving = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(replacement);
+        long? step = null;
+        var secret = Totp.DecodeBase32(replacement.Key);
+        var right = await ConfirmAsync(
+            user,
+            () =>
+            {
+                step = secret is null ? null : Totp.FindStep(secret, DigitsOf(replacement.Code), Totp.TimeStep(timeProvider.GetUtcNow()), long.MinValue);
+                return Task.FromResult(step is not null);
+            });
+        if (!right)
+        {
+            return (AuthenticatorReplacementOutcome.WrongCode, []);
+        }
+
+        IReadOnlyList<string> codes = [];
+        var saved = await saves.SaveOwnAsync(
+            user,
+            async () =>
+            {
+                // Decided on the account as it is now: a stamp set since the confirmation — a replacement made with the same
+                // key already, a new password, an administrator's reset — takes the confirmation with it, so a key opens
+                // an account once.
+                if (!user.TwoFactorEnabled || JwtTokenService.StampFingerprint(user.SecurityStamp) != replacement.StampFingerprint)
+                {
+                    return AccountSaves.Refused;
+                }
+
+                AddTo(saving);
+                codes = [.. Enumerable.Range(0, RecoveryCodeCount).Select(static _ => RecoveryCode.New())];
+                await Store.SetAuthenticatorKeyAsync(user, replacement.Key, CancellationToken.None);
+
+                // The code just used is not accepted again; the steps of the former key say nothing of the new one.
+                await Store.SetTokenAsync(
+                    user,
+                    ReplayProtectedAuthenticatorTokenProvider.MarkerProvider,
+                    ReplayProtectedAuthenticatorTokenProvider.MarkerName,
+                    step!.Value.ToString(CultureInfo.InvariantCulture),
+                    CancellationToken.None);
+                await Store.ReplaceCodesAsync(user, codes, CancellationToken.None);
+                return await userManager.UpdateSecurityStampAsync(user);
+            },
+            continues: true,
+            CancellationToken.None);
+        if (saved.Succeeded)
+        {
+            return (AuthenticatorReplacementOutcome.Replaced, codes);
+        }
+
+        TakeBack(saving);
+        return (AuthenticatorReplacementOutcome.Superseded, []);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user, Action? saving = null)
     {
         IReadOnlyList<string> codes = [];
         var saved = await saves.SaveOwnAsync(
             user,
             async () =>
             {
+                AddTo(saving);
+
                 // Identity answers null only when its save of the new codes failed.
-                codes = [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? []];
+                codes = [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount) ?? []];
                 return codes.Count > 0 ? IdentityResult.Success : AccountSaves.Conflict;
             },
             continues: false,
             CancellationToken.None);
-        return saved.Succeeded ? codes : [];
+        if (saved.Succeeded)
+        {
+            return codes;
+        }
+
+        TakeBack(saving);
+        return [];
     }
 
     /// <inheritdoc />
@@ -314,6 +406,83 @@ internal sealed class IdentityService(
         => result.Succeeded
             ? Result.Success()
             : Error.Validation(string.Join(" ", result.Errors.Select(static e => e.Description)), "identity");
+
+    /// <summary>
+    /// The digits of a code typed with spaces or dashes.
+    /// </summary>
+    /// <param name="code">The typed code.</param>
+    /// <returns>The code without them.</returns>
+    private static string DigitsOf(string code)
+        => code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Has the caller add what an attempt writes with its save, after what a former attempt added is taken back.
+    /// </summary>
+    /// <param name="saving">Adds it, or <see langword="null"/>.</param>
+    private void AddTo(Action? saving)
+    {
+        TakeBack(saving);
+        saving?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes back what the caller added to a save that was not made; without anything added, nothing of the request's.
+    /// </summary>
+    /// <param name="saving">What adds it, or <see langword="null"/>.</param>
+    private void TakeBack(Action? saving)
+    {
+        if (saving is not null)
+        {
+            outbox.Discard();
+            audit.Discard();
+        }
+    }
+
+    /// <summary>
+    /// Checks a code that confirms a sensitive action of the account's owner. A wrong one counts toward the lockout like a
+    /// failed sign-in, so a stolen session cannot guess codes; each is counted before it is checked (review R1-Q01).
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="check">Checks the code on the account as it is now.</param>
+    /// <param name="saving">What the check adds to its save, taken back when the code is wrong.</param>
+    /// <returns>Whether the code was right (<see langword="false"/> also while the account is locked out).</returns>
+    private async Task<bool> ConfirmAsync(User user, Func<Task<bool>> check, Action? saving = null)
+    {
+        // A sign-in that was ended uses up no code (review R1-A02); the change the code confirms asks again in its save.
+        await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
+        var reservation = await lockout.ReserveAsync(user, CancellationToken.None);
+        if (!reservation.Allowed)
+        {
+            return false;
+        }
+
+        await RefreshIfChangedAsync(user, reservation);
+        bool right;
+        try
+        {
+            right = await check();
+        }
+        catch (SignInEndedException)
+        {
+            // Refused before a code was compared, or after the right one: the attempt does not count.
+            TakeBack(saving);
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
+            throw;
+        }
+
+        if (right)
+        {
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
+            await saves.SaveAsync(user, () => userManager.ResetAccessFailedCountAsync(user), CancellationToken.None);
+            return true;
+        }
+
+        TakeBack(saving);
+
+        // A wrong code that locks the account tells the owner (review R1-V03) and is audited (review R1-W04).
+        await LockedAsync(user, reservation, "Неправильний код підтвердження");
+        return false;
+    }
 
     /// <summary>
     /// Marks every passkey of an account removed; the next save of the account removes them.

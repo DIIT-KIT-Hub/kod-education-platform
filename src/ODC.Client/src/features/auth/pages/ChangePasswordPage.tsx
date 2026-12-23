@@ -73,7 +73,7 @@ export function ChangePasswordPage() {
                 </Field>
                 <Field
                     label={t`Новий пароль`}
-                    hint={t`Щонайменше 12 символів: великі й малі латинські літери та цифри.`}
+                    hint={t`Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються.`}
                     error={formState.errors.newPassword?.message}
                 >
                     {(control) => <PasswordInput {...control} {...register("newPassword")} autoComplete="new-password" />}

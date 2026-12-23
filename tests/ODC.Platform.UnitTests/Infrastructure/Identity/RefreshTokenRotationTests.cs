@@ -353,6 +353,36 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task A_confirmation_holds_ten_minutes_in_its_own_sign_in_only()
+    {
+        // Audit AUTH-01: the sign-in itself is the first confirmation, whatever keeps the session alive later is none.
+        var signedIn = await SignInAsync();
+        var id = signedIn.SignIn!.Id;
+        Assert.True(await IsConfirmedAsync(id));
+        _clock.Advance(RefreshTokenStore.ConfirmationLifetime - TimeSpan.FromSeconds(1));
+        Assert.True(await IsConfirmedAsync(id));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(await IsConfirmedAsync(id));
+        await RefreshAsync(signedIn.Token!);
+        await _store.RecordActivityAsync(id, _userId, TimeSpan.Zero, CancellationToken.None);
+        Assert.False(await IsConfirmedAsync(id));
+
+        // Confirming one browser opens nothing to another, nor to somebody else.
+        var elsewhere = (await SignInAsync()).SignIn!.Id;
+        _clock.Advance(RefreshTokenStore.ConfirmationLifetime);
+        Assert.True(await _store.ConfirmAsync(id, _userId, CancellationToken.None));
+        Assert.True(await IsConfirmedAsync(id));
+        Assert.False(await IsConfirmedAsync(elsewhere));
+        Assert.False(await _store.IsConfirmedAsync(id, Guid.CreateVersion7(), CancellationToken.None));
+        Assert.False(await _store.ConfirmAsync(elsewhere, Guid.CreateVersion7(), CancellationToken.None));
+
+        // A sign-in that is over confirms nothing.
+        await _store.RevokeAsync(id);
+        Assert.False(await _store.ConfirmAsync(id, _userId, CancellationToken.None));
+        Assert.False(await IsConfirmedAsync(id));
+    }
+
+    [Fact]
     public async Task A_family_begins_only_under_the_accounts_current_stamp()
     {
         // Review R1-Z01: the last gap of the sign-in, between its final check and the insert of the family.
@@ -456,6 +486,13 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         change(await master.Users.SingleAsync(u => u.Id == _userId, TestContext.Current.CancellationToken));
         await master.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
+
+    /// <summary>
+    /// Whether a sign-in of the test user was confirmed lately enough.
+    /// </summary>
+    /// <param name="id">The sign-in.</param>
+    /// <returns>The result.</returns>
+    private Task<bool> IsConfirmedAsync(Guid id) => _store.IsConfirmedAsync(id, _userId, CancellationToken.None);
 
     /// <summary>
     /// Presents a refresh token.

@@ -6,6 +6,8 @@ using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
 using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Profile.Commands.ReplaceAuthenticator;
+using ODC.Modules.Identity.Profile.Commands.StartReplacingAuthenticator;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 
 namespace ODC.IntegrationTests.Clients;
@@ -120,6 +122,33 @@ public sealed class Accounts(OdcApplication app)
         var setup = await client.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator");
         _authenticators[email] = new Authenticator(setup.SharedKey);
         return (await client.PostAsync<RecoveryCodesResponseDto>("/api/v1/auth/login/authenticator", new CodeRequestDto(NextCode(email), RememberMe: false))).Codes;
+    }
+
+    /// <summary>
+    /// Confirms with a fresh code that it is the person (<c>[RequiresStepUp]</c>).
+    /// </summary>
+    /// <param name="client">The signed-in client.</param>
+    /// <param name="email">The person's e-mail.</param>
+    /// <returns>A task.</returns>
+    public async Task ConfirmAsync(ApiClient client, string email)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/step-up", new StepUpRequestDto(NextCode(email))), HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
+    /// Replaces the authenticator of a signed-in person in the profile: a code of the present one, then one of the new.
+    /// </summary>
+    /// <param name="client">The signed-in client.</param>
+    /// <param name="email">The person's e-mail.</param>
+    /// <returns>The new recovery codes.</returns>
+    public async Task<IReadOnlyList<string>> ReplaceAuthenticatorAsync(ApiClient client, string email)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        var draft = await client.PostAsync<AuthenticatorDraftDto>("/api/v1/profile/authenticator", new AuthenticatorProofRequestDto(NextCode(email)));
+        _authenticators[email] = new Authenticator(draft.Setup.SharedKey);
+        using var response = await client.PutAsync("/api/v1/profile/authenticator", new NewAuthenticatorRequestDto(draft.Token, NextCode(email)));
+        return (await ApiClient.ReadAsync<RecoveryCodesResponseDto>(response)).Codes;
     }
 
     /// <summary>

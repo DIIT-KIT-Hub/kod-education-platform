@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Shared.Domain.Users;
@@ -32,11 +31,6 @@ internal sealed class ReplayProtectedAuthenticatorTokenProvider(TimeProvider tim
     /// </summary>
     internal const string MarkerName = "AuthenticatorLastStep";
 
-    /// <summary>
-    /// The tolerated clock drift in steps.
-    /// </summary>
-    private const int Drift = 1;
-
     /// <inheritdoc />
     public async Task<bool> CanGenerateTwoFactorTokenAsync(UserManager<User> manager, User user)
     {
@@ -51,15 +45,10 @@ internal sealed class ReplayProtectedAuthenticatorTokenProvider(TimeProvider tim
     public async Task<bool> ValidateAsync(string purpose, string token, UserManager<User> manager, User user)
     {
         ArgumentNullException.ThrowIfNull(manager);
-        if (token is not { Length: 6 } || !int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var code))
-        {
-            return false;
-        }
-
         var now = Totp.TimeStep(timeProvider.GetUtcNow());
 
         // Every attempt reads the key and the marker as they are now: after a lost race, the account as the database holds it.
-        var saved = await saves.SaveAsync(user, () => AcceptAsync(manager, user, code, now), CancellationToken.None);
+        var saved = await saves.SaveAsync(user, () => AcceptAsync(manager, user, token, now), CancellationToken.None);
         return saved.Succeeded;
     }
 
@@ -72,7 +61,7 @@ internal sealed class ReplayProtectedAuthenticatorTokenProvider(TimeProvider tim
     /// <param name="code">The code.</param>
     /// <param name="now">The current time step.</param>
     /// <returns>The result of saving the marker, or a failure when the code is not accepted.</returns>
-    private static async Task<IdentityResult> AcceptAsync(UserManager<User> manager, User user, int code, long now)
+    private static async Task<IdentityResult> AcceptAsync(UserManager<User> manager, User user, string code, long now)
     {
         var key = await manager.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrWhiteSpace(key) || Totp.DecodeBase32(key) is not { } secret)
@@ -83,29 +72,8 @@ internal sealed class ReplayProtectedAuthenticatorTokenProvider(TimeProvider tim
         var lastStep = long.TryParse(await manager.GetAuthenticationTokenAsync(user, MarkerProvider, MarkerName), NumberStyles.None, CultureInfo.InvariantCulture, out var stored)
             ? stored
             : long.MinValue;
-        for (var step = now - Drift; step <= now + Drift; step++)
-        {
-            if (step > lastStep && Matches(Totp.Compute(secret, step), code))
-            {
-                return await manager.SetAuthenticationTokenAsync(user, MarkerProvider, MarkerName, step.ToString(CultureInfo.InvariantCulture));
-            }
-        }
-
-        return IdentityResult.Failed();
-    }
-
-    /// <summary>
-    /// Compares two codes in constant time.
-    /// </summary>
-    /// <param name="expected">The expected code.</param>
-    /// <param name="actual">The submitted code.</param>
-    /// <returns>The result.</returns>
-    private static bool Matches(int expected, int actual)
-    {
-        Span<byte> left = stackalloc byte[sizeof(int)];
-        Span<byte> right = stackalloc byte[sizeof(int)];
-        BitConverter.TryWriteBytes(left, expected);
-        BitConverter.TryWriteBytes(right, actual);
-        return CryptographicOperations.FixedTimeEquals(left, right);
+        return Totp.FindStep(secret, code, now, lastStep) is { } step
+            ? await manager.SetAuthenticationTokenAsync(user, MarkerProvider, MarkerName, step.ToString(CultureInfo.InvariantCulture))
+            : IdentityResult.Failed();
     }
 }

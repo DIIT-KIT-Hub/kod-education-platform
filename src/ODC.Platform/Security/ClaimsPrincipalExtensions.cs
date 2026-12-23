@@ -17,6 +17,12 @@ public static class ClaimsPrincipalExtensions
         public Guid? UserId => Guid.TryParse(principal.FindFirstValue(AppClaimTypes.Subject), out var id) ? id : null;
 
         /// <summary>
+        /// Gets the sign-in the request was authenticated with (its refresh token family), or <see langword="null"/> without
+        /// one.
+        /// </summary>
+        public Guid? SignInId => Guid.TryParse(principal.FindFirstValue(AppClaimTypes.SessionId), out var id) ? id : null;
+
+        /// <summary>
         /// Gets the full name of the user.
         /// </summary>
         public string FullName => principal.FindFirstValue(AppClaimTypes.FullName) ?? principal.Identity?.Name ?? string.Empty;

@@ -60,4 +60,11 @@ public static class AppClaimTypes
     /// Protection. It is saved to the account only once its first code is entered, so a key never waits on the account.
     /// </summary>
     public const string AuthenticatorDraft = "odc:authenticator_draft";
+
+    /// <summary>
+    /// A pending second-factor sign-in after an administrator's reset of the authenticator: the owner entered the code
+    /// e-mailed to the account's address (its key, <see cref="Guards.SignInGuardStore.AddressKey"/>, never the address), so
+    /// a new authenticator may be connected (audit AUTH-02).
+    /// </summary>
+    public const string MailboxProof = "odc:mailbox_proof";
 }

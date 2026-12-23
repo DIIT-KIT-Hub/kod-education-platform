@@ -60,6 +60,12 @@ public sealed class AccountLockout(
     TimeProvider timeProvider)
 {
     /// <summary>
+    /// How often at most the owner is told of a wrong code after the right password: their own typing errors in a new
+    /// browser must not become a stream of e-mails.
+    /// </summary>
+    public static readonly TimeSpan WrongCodeNoticeInterval = TimeSpan.FromDays(1);
+
+    /// <summary>
     /// Describes a lock for the audit trail: the wrong answers in a row and the end of the lock (review R1-V03).
     /// </summary>
     /// <param name="user">The account (with the values the lockout read from the database).</param>
@@ -200,6 +206,32 @@ public sealed class AccountLockout(
     }
 
     /// <summary>
+    /// Tells the owner by e-mail that somebody entered the right password but a wrong code in a browser the account never
+    /// signed in from (audit AUTH-03: they may know the password), at most once per <see cref="WrongCodeNoticeInterval"/>.
+    /// The moment is claimed on the account's row in the save that queues the notice, like that of a lock.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when a notice was queued.</returns>
+    public async Task<bool> NotifyWrongCodeAsync(User user, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (!outbox.IsEnabled || string.IsNullOrEmpty(user.Email))
+        {
+            return false;
+        }
+
+        return await ModelRules.InTransactionAsync(
+            db,
+            ct =>
+            {
+                outbox.Discard();
+                return ClaimWrongCodeNoticeAsync(user, ct);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Cuts a moment to the microseconds PostgreSQL keeps, so a value read back equals the one written.
     /// </summary>
     /// <param name="moment">The moment.</param>
@@ -271,6 +303,55 @@ public sealed class AccountLockout(
         }
 
         outbox.Enqueue(AccountEmails.SecondFactorLockout(user, failures, until, emailOptions.Value.SiteUrl));
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Claims the notice of a wrong code after the right password on the account's row, by the rules of
+    /// <see cref="ClaimNoticeAsync"/>, and queues the e-mail in the same save (inside a transaction).
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when a notice was queued.</returns>
+    private async Task<bool> ClaimWrongCodeNoticeAsync(User user, CancellationToken cancellationToken)
+    {
+        var now = Truncate(timeProvider.GetUtcNow());
+        var since = now - WrongCodeNoticeInterval;
+        var id = user.Id;
+        var known = KnownStamp(user);
+        var stamp = Guid.NewGuid().ToString();
+        var stale = Guid.NewGuid().ToString();
+        var claims = await db.Database.SqlQuery<NoticeClaim>($"""
+            WITH claimed AS (
+                UPDATE users AS u SET
+                    second_factor_notice_sent_at = {now},
+                    concurrency_stamp = CASE WHEN u.concurrency_stamp = {known} THEN {stamp} ELSE {stale} END
+                WHERE u.id = {id} AND (u.second_factor_notice_sent_at IS NULL OR u.second_factor_notice_sent_at <= {since})
+                RETURNING u.concurrency_stamp)
+            SELECT concurrency_stamp = {stamp} AS matched FROM claimed
+            """).ToListAsync(cancellationToken);
+        if (claims.Count == 0)
+        {
+            return false;
+        }
+
+        if (claims[0].Matched)
+        {
+            var entry = db.Entry(user);
+            if (entry.State == EntityState.Detached)
+            {
+                user.SecondFactorNoticeSentAt = now;
+                user.ConcurrencyStamp = stamp;
+            }
+            else
+            {
+                Adopt(entry.Property(static u => u.SecondFactorNoticeSentAt), (DateTimeOffset?)now);
+                Adopt(entry.Property(static u => u.ConcurrencyStamp), stamp);
+            }
+        }
+
+        outbox.Enqueue(AccountSecurityEmails.SecondFactorFailed(user, emailOptions.Value.SiteUrl));
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }

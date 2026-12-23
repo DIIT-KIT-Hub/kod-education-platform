@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -6,6 +7,7 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -16,18 +18,23 @@ namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 /// is held while the code is checked and redeemed before the authenticator is enabled, so it completes once (review I1).
 /// Enabling the authenticator gives the account a new security stamp: the sign-in goes on with the stamp this very request
 /// set, and every step before it only while the account has the stamp the password step was bound to (review R1-Z01).
+/// After an administrator's reset the code e-mailed to the account's address comes first (audit AUTH-02).
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="flow">The shared sign-in steps.</param>
 /// <param name="saves">Saves the account again after a parallel attempt changed it (review R1-V04).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="outbox">Queues the notice to the owner.</param>
+/// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
 internal sealed class EnrollAuthenticatorHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     SignInFlow flow,
     AccountSaves saves,
-    IAuditLogger audit) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
+    IAuditLogger audit,
+    IEmailOutbox outbox,
+    IOptions<EmailOptions> emailOptions) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
     public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
@@ -74,6 +81,11 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.LockedOut();
         }
 
+        if (await flow.NeedsMailboxProofAsync(user))
+        {
+            return SignInFlow.EmailCodeRequired();
+        }
+
         // The key of this pending sign-in goes to the account now; it is enabled only after the right code. (A save that
         // races a parallel attempt fails on the concurrency stamp the attempt changed: it never writes a count back.)
         if (await flow.UseAuthenticatorDraftAsync(pending, cancellationToken) is not { } key)
@@ -112,19 +124,36 @@ internal sealed class EnrollAuthenticatorHandler(
         // sign-in's draft key (its owner's code was checked against the key of this one) — nothing is enabled then.
         var enabled = await saves.SaveAsync(
             user,
-            async () => !user.TwoFactorEnabled && await flow.StandsAsync(pending) && await userManager.GetAuthenticatorKeyAsync(user) == key
-                ? await userManager.SetTwoFactorEnabledAsync(user, true)
-                : AccountSaves.Refused,
+            async () =>
+            {
+                outbox.Discard();
+                audit.Discard();
+                if (user.TwoFactorEnabled || !await flow.StandsAsync(pending) || await userManager.GetAuthenticatorKeyAsync(user) != key)
+                {
+                    return AccountSaves.Refused;
+                }
+
+                // The entry and the notice go with the change itself (audit AUTH-03); the first authenticator of a new account
+                // tells its owner nothing they do not know.
+                user.ForgetAuthenticatorReset();
+                audit.AddFor(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName);
+                if (outbox.IsEnabled && user.LastSignInAt is not null)
+                {
+                    outbox.Enqueue(AccountSecurityEmails.AuthenticatorConnected(user, replaced: false, emailOptions.Value.SiteUrl));
+                }
+
+                return await userManager.SetTwoFactorEnabledAsync(user, true);
+            },
             cancellationToken);
         if (!enabled.Succeeded)
         {
+            outbox.Discard();
+            audit.Discard();
             return AccountSaves.IsConflict(enabled) ? Error.Concurrency() : SignInFlow.NoPendingSignIn();
         }
 
         // The stamp the enrolment itself just set is the one the sign-in stands on from here.
         pending = pending with { Stamp = user.SecurityStamp! };
-        await audit.WriteAsync(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName, null, CancellationToken.None);
-
         IEnumerable<string> codes = [];
         var issued = await saves.SaveAsync(
             user,

@@ -13,8 +13,9 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Profile.Commands.RemovePasskey;
 
 /// <summary>
-/// Removes a passkey of the current user at once, without a code: it only takes a way in away, and the password with the
-/// authenticator stays. The sessions it began go on (the person ends them with "sign out on other devices").
+/// Removes a passkey of the current user, whose fresh confirmation the pipeline has checked (audit AUTH-04). The password
+/// with the authenticator stays, and the sessions the passkey began go on (the person ends them with "sign out on other
+/// devices").
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="account">The current user's account.</param>

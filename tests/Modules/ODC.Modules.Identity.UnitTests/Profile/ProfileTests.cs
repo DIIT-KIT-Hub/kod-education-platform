@@ -9,9 +9,12 @@ using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
+using ODC.Modules.Identity.Profile.Commands.RemovePasskey;
+using ODC.Modules.Identity.Profile.Commands.ReplaceAuthenticator;
 using ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
+using ODC.Modules.Identity.Profile.Commands.StartReplacingAuthenticator;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
@@ -23,6 +26,7 @@ using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -598,6 +602,72 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var codes = (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodesCommand("123456"))).Ok();
         Assert.Equal(2, codes.Count);
         Assert.Contains(AuditActions.RecoveryCodesGenerated, _audit.Actions());
+        Assert.Equal("Резервні коди КОД створено наново", Assert.Single(_world.Emails.Sent).Subject);
+    }
+
+    [Fact]
+    public async Task The_owner_replaces_the_authenticator_with_a_code_of_the_present_one_and_one_of_the_new()
+    {
+        Assert.Equal(ErrorType.Validation, (await AsReplacing().SendAsync(new StartReplacingAuthenticatorCommand("123456"))).Failure());
+        _world.EmployeeA.TwoFactorEnabled = true;
+        _world.Master.SaveChanges();
+        Assert.Equal("code_invalid", (await AsReplacing().SendAsync(new StartReplacingAuthenticatorCommand("000000"))).Error?.Code);
+        Assert.DoesNotContain(_identity.Calls, static c => c.StartsWith("ReplaceAuthenticator", StringComparison.Ordinal));
+
+        var draft = (await AsReplacing().SendAsync(new StartReplacingAuthenticatorCommand("123 456"))).Ok();
+        Assert.Contains("JBSW", draft.Setup.SharedKey, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_world.Emails.Sent);
+        Assert.Equal("code_invalid", (await AsReplacing().SendAsync(new ReplaceAuthenticatorCommand(draft.Token, "000000"))).Error?.Code);
+
+        Assert.Equal(2, (await AsReplacing().SendAsync(new ReplaceAuthenticatorCommand(draft.Token, "123456"))).Ok().Count);
+
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.AuthenticatorReplaced);
+        var notice = Assert.Single(_world.Emails.Sent);
+        Assert.Equal((_world.EmployeeA.Email, "До облікового запису КОД підключено новий автентифікатор"), (notice.To, notice.Subject));
+        Assert.DoesNotContain("JBSW", notice.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_recovery_code_stands_in_for_a_lost_phone_and_the_owner_is_told()
+    {
+        _world.EmployeeA.TwoFactorEnabled = true;
+        _world.Master.SaveChanges();
+
+        var result = await AsReplacing().SendAsync(new StartReplacingAuthenticatorCommand(_identity.ValidRecoveryCode));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Contains(AuditActions.RecoveryCodeUsed, _audit.Actions());
+        Assert.Equal("Використано резервний код КОД", Assert.Single(_world.Emails.Sent).Subject);
+    }
+
+    [Fact]
+    public async Task The_confirmation_of_a_replacement_is_its_owners_and_lasts_a_quarter_of_an_hour()
+    {
+        _world.EmployeeA.TwoFactorEnabled = true;
+        _world.EmployeeB.TwoFactorEnabled = true;
+        _world.Master.SaveChanges();
+        var draft = (await AsReplacing().SendAsync(new StartReplacingAuthenticatorCommand("123456"))).Ok();
+
+        var stranger = await AsReplacing(_world.EmployeeB).SendAsync(new ReplaceAuthenticatorCommand(draft.Token, "123456"));
+        var nonsense = await AsReplacing().SendAsync(new ReplaceAuthenticatorCommand("nonsense", "123456"));
+        _clock.Advance(AuthenticatorDrafts.Lifetime);
+        var late = await AsReplacing().SendAsync(new ReplaceAuthenticatorCommand(draft.Token, "123456"));
+
+        Error?[] refusals = [stranger.Error, nonsense.Error, late.Error];
+        Assert.All(refusals, static e => Assert.Equal("authenticator_draft_expired", e?.Code));
+        Assert.DoesNotContain(_identity.Calls, static c => c.StartsWith("ReplaceAuthenticator", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_passkey_is_not_removed_without_a_fresh_confirmation()
+    {
+        // Audit AUTH-04: whoever sat down at an open session took the owner's passkeys away.
+        var services = _world.As(_world.EmployeeA, static s => s.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false }));
+
+        var result = await services.SendAsync(new RemovePasskeyCommand(Guid.CreateVersion7()));
+
+        Assert.Equal(ErrorType.Forbidden, result.Failure());
+        Assert.Equal("step_up_required", result.Error?.Code);
     }
 
     [Fact]
@@ -764,6 +834,18 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         _identity.Register(services);
         _audit.Register(services);
         outbox.Register(services);
+    });
+
+    /// <summary>
+    /// The services of a person who replaces their authenticator: the scripted identity service, the shared Data Protection
+    /// keys and clock, the recorded audit and e-mails.
+    /// </summary>
+    /// <param name="user">The person (employee A when not given).</param>
+    /// <returns>The services.</returns>
+    private TwoOrganizations.Services AsReplacing(User? user = null) => _world.As(user ?? _world.EmployeeA, services =>
+    {
+        _identity.Register(services);
+        Confirming(services);
     });
 
     /// <summary>

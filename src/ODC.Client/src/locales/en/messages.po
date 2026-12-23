@@ -9909,13 +9909,10 @@ msgstr "The number must be confirmed before you can sign a document. First confi
 msgid "Щоб створити нові коди, введіть код із застосунку. Попередні коди перестануть діяти."
 msgstr "To create new codes, enter a code from your app. The previous codes will stop working."
 
-#: src/features/auth/pages/ChangePasswordPage.tsx
-msgid "Щонайменше 12 символів: великі й малі латинські літери та цифри."
-msgstr "At least 12 characters: uppercase and lowercase Latin letters and digits."
-
 #: src/features/auth/pages/ActivationPage.tsx
-msgid "Щонайменше 12 символів: великі й малі латинські літери та цифри. Паролі з відомих витоків не приймаються."
-msgstr "At least 12 characters: uppercase and lowercase Latin letters and digits. Passwords found in known data breaches are not accepted."
+#: src/features/auth/pages/ChangePasswordPage.tsx
+msgid "Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються."
+msgstr "At least 12 characters. A phrase of several words in any alphabet works best. Common passwords and passwords from known data breaches are not accepted."
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Я в маршруті"

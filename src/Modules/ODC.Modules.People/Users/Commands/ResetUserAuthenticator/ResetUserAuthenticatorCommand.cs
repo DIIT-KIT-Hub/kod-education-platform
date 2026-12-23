@@ -10,4 +10,5 @@ namespace ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 /// </summary>
 /// <param name="Id">The account.</param>
 [RequirePermission(Permissions.Users.Security)]
+[RequiresStepUp]
 public sealed record ResetUserAuthenticatorCommand(Guid Id) : ICommand<Result>;

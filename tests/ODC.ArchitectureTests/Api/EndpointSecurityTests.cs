@@ -49,6 +49,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /api/v1/auth/login/recovery",
         "GET /api/v1/auth/login/authenticator",
         "POST /api/v1/auth/login/authenticator",
+        "POST /api/v1/auth/login/authenticator/email-code",
+        "POST /api/v1/auth/login/authenticator/email-code/confirmation",
         "POST /api/v1/auth/logout",
         "PUT /api/v1/auth/language",
         "GET /api/v1/auth/activation",

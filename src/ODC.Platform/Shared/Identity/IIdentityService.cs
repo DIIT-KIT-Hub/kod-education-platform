@@ -57,11 +57,14 @@ public interface IIdentityService
     /// <param name="user">The user.</param>
     /// <param name="currentPassword">The current password.</param>
     /// <param name="newPassword">The new password.</param>
+    /// <param name="saving">Adds what the save of the change writes with it (the audit entry, the notice); called in every
+    /// attempt, and what it added to one that was not saved is taken back.</param>
     /// <returns>The result.</returns>
-    Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword);
+    Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword, Action? saving = null);
 
     /// <summary>
-    /// Disables two-factor authentication and resets the authenticator key; the user re-enrolls at the next sign-in.
+    /// Disables two-factor authentication, drops the recovery codes and the passkeys and resets the authenticator key, in one
+    /// save; the user re-enrolls at the next sign-in.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <returns>The result.</returns>
@@ -101,8 +104,36 @@ public interface IIdentityService
     /// Generates a new set of recovery codes.
     /// </summary>
     /// <param name="user">The user.</param>
+    /// <param name="saving">Adds what the save writes with the codes, like that of <see cref="ChangePasswordAsync"/>.</param>
     /// <returns>The recovery codes; none when they could not be saved (the former codes stay then).</returns>
-    Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user);
+    Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user, Action? saving = null);
+
+    /// <summary>
+    /// Uses up a recovery code as the confirmation of a sensitive action (the authenticator is lost), counted toward the
+    /// lockout like a code of the authenticator.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="code">The recovery code.</param>
+    /// <param name="saving">Adds what the save writes with the used code, like that of <see cref="ChangePasswordAsync"/>.</param>
+    /// <returns><see langword="true"/> when it was one of the unused codes.</returns>
+    Task<bool> UseRecoveryCodeAsync(User user, string code, Action? saving = null);
+
+    /// <summary>
+    /// Makes a key for a new authenticator; nothing is saved.
+    /// </summary>
+    /// <returns>The key (Base32).</returns>
+    string NewAuthenticatorKey();
+
+    /// <summary>
+    /// Moves the second factor of the request person's own account to a new authenticator with the first code of it: the key,
+    /// new recovery codes and a new security stamp in one save, so every other sign-in ends and this browser's goes on. The
+    /// code counts toward the lockout like any other. The passkeys stay: the owner lists and removes them.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="replacement">The new key, its first code and the security stamp the replacement was confirmed under.</param>
+    /// <param name="saving">Adds what the save writes with the key, like that of <see cref="ChangePasswordAsync"/>.</param>
+    /// <returns>The new recovery codes, or how the replacement was refused.</returns>
+    Task<(AuthenticatorReplacementOutcome Outcome, IReadOnlyList<string> RecoveryCodes)> ReplaceAuthenticatorAsync(User user, AuthenticatorReplacement replacement, Action? saving = null);
 
     /// <summary>
     /// Gets the number of unused recovery codes.

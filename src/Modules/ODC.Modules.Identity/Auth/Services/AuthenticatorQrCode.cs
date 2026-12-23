@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.SharedKernel.Localization;
 using QRCoder;
 
@@ -11,6 +12,14 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// </summary>
 internal static class AuthenticatorQrCode
 {
+    /// <summary>
+    /// Describes a new key for the person who connects their application.
+    /// </summary>
+    /// <param name="email">The account name.</param>
+    /// <param name="key">The Base32 shared key.</param>
+    /// <returns>The key, for copying and typing, and its QR code.</returns>
+    public static AuthenticatorSetupResponseDto Describe(string email, string key) => new(key, FormatKey(key), RenderSvg(BuildUri(email, key)));
+
     /// <summary>
     /// Builds the provisioning URI (RFC 6238 key URI format).
     /// </summary>

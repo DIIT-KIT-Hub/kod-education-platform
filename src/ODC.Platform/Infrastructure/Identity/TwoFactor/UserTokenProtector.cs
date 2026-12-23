@@ -16,6 +16,11 @@ public sealed class UserTokenProtector(IDataProtectionProvider dataProtection)
     public const string IdentityProvider = "[AspNetUserStore]";
 
     /// <summary>
+    /// The token name of the recovery codes (Identity's).
+    /// </summary>
+    public const string RecoveryCodes = "RecoveryCodes";
+
+    /// <summary>
     /// The prefix of encrypted values.
     /// </summary>
     private const string Prefix = "dp1:";
@@ -23,7 +28,7 @@ public sealed class UserTokenProtector(IDataProtectionProvider dataProtection)
     /// <summary>
     /// The token names that hold secrets.
     /// </summary>
-    private static readonly string[] SecretNames = ["AuthenticatorKey", "RecoveryCodes"];
+    private static readonly string[] SecretNames = ["AuthenticatorKey", RecoveryCodes];
 
     /// <summary>
     /// The root protector.

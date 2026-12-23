@@ -176,7 +176,9 @@ public static class DependencyInjection
             services.AddHttpClient(PwnedPasswordValidator.HttpClientName, static client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(5);
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("ODC-organizational-documents");
+
+                // The service asks for any name: one that does not tell which system stands behind the address (audit AUTH-11).
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("password-check");
             });
 
             services.Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName));
@@ -223,6 +225,11 @@ public static class DependencyInjection
             // there is none.
             services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
             services.AddSingleton<StoredAddresses>();
+
+            // Before Identity too: the cost of a hash and the one form of a password (audit AUTH-07, AUTH-08).
+            services.Configure<PasswordHasherOptions>(static options => options.IterationCount = CabinetPasswordHasher.Iterations);
+            services.AddScoped<IPasswordHasher<User>, CabinetPasswordHasher>();
+            services.AddSingleton<CommonPasswords>();
             services.AddIdentityCore<User>(static options =>
                 {
                     // Registered JWT claim names keep the access tokens compact (RFC 7519 §4.1, OpenID Connect).
@@ -234,11 +241,13 @@ public static class DependencyInjection
                     options.User.RequireUniqueEmail = true;
                     options.SignIn.RequireConfirmedAccount = false;
 
+                    // The length and the lists of common and breached passwords, no rules of composition (audit AUTH-08;
+                    // NIST SP 800-63B-4 §3.1.1.2): Identity knows only Latin letters, so they refused good phrases.
                     options.Password.RequiredLength = 12;
-                    options.Password.RequiredUniqueChars = 5;
-                    options.Password.RequireDigit = true;
-                    options.Password.RequireLowercase = true;
-                    options.Password.RequireUppercase = true;
+                    options.Password.RequiredUniqueChars = 1;
+                    options.Password.RequireDigit = false;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
                     options.Password.RequireNonAlphanumeric = false;
 
                     options.Lockout.AllowedForNewUsers = true;
@@ -247,14 +256,15 @@ public static class DependencyInjection
                 })
                 .AddEntityFrameworkStores<MasterDbContext>()
 
-                // The ASP.NET managers pass the request's cancellation token to the stores (the plain ones of
-                // AddIdentityCore pass none), so Identity queries stop when the client gives up.
-                .AddUserManager<AspNetUserManager<User>>()
+                // An ASP.NET manager passes the request's cancellation token to the stores (the plain one of
+                // AddIdentityCore passes none), so Identity queries stop when the client gives up.
+                .AddUserManager<CabinetUserManager>()
                 .AddUserStore<ProtectedUserStore>()
                 .AddSignInManager<AppSignInManager>()
                 .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>()
                 .AddErrorDescriber<UkrainianIdentityErrorDescriber>()
                 .AddPasswordValidator<MaximumLengthPasswordValidator>()
+                .AddPasswordValidator<CommonPasswordValidator>()
                 .AddPasswordValidator<PwnedPasswordValidator>()
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<ReplayProtectedAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider);
@@ -269,6 +279,7 @@ public static class DependencyInjection
             services.AddSingleton<JwtTokenService>();
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
+            services.AddScoped<IStepUp, StepUp>();
             services.AddSingleton<TwoFactorRedemptions>();
             services.AddHostedService<RefreshTokenCleanupService>();
             services.AddSingleton<SignInGuardStore>();

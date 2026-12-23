@@ -35,6 +35,7 @@ public sealed class DomainEventTests : IDisposable
             .AddSingleton<Journal>()
             .AddScoped<Tracked>()
             .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<Tracked>())
+            .AddSingleton<IStepUp, ScriptedStepUp>()
             .AddMessaging(typeof(DomainEventTests).Assembly)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         _scope = _provider.CreateScope();

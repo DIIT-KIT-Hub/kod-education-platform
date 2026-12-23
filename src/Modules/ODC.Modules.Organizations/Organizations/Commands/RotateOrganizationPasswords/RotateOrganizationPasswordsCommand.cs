@@ -10,4 +10,5 @@ namespace ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPas
 /// </summary>
 /// <param name="Id">The organization.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
+[RequiresStepUp]
 public sealed record RotateOrganizationPasswordsCommand(Guid Id) : ICommand<Result>;

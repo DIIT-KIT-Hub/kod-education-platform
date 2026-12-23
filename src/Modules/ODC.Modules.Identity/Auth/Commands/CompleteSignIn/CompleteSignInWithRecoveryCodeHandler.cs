@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -6,6 +7,7 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -22,7 +24,10 @@ namespace ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 /// <param name="flow">The shared sign-in steps.</param>
 /// <param name="saves">Saves the redemption again after a lost race.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> signInManager, UserManager<User> userManager, SignInFlow flow, AccountSaves saves, IAuditLogger audit) : IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result>
+/// <param name="outbox">Queues the notice to the owner.</param>
+/// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
+internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> signInManager, UserManager<User> userManager, SignInFlow flow, AccountSaves saves, IAuditLogger audit, IEmailOutbox outbox, IOptions<EmailOptions> emailOptions)
+    : IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(CompleteSignInWithRecoveryCodeCommand request, CancellationToken cancellationToken)
@@ -69,8 +74,33 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
         }
 
         // Every attempt asks whether the sign-in still stands: one an administrator ended meanwhile uses no code up
-        // (review R1-Z01).
+        // (review R1-Z01). The owner is told in the save that uses the code up (audit AUTH-03).
         async Task<IdentityResult> RedeemAsync()
-            => await flow.StandsAsync(pending) ? await userManager.RedeemTwoFactorRecoveryCodeAsync(pending.User, (request.Code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal)) : AccountSaves.Refused;
+        {
+            outbox.Discard();
+            audit.Discard();
+            if (!await flow.StandsAsync(pending))
+            {
+                return AccountSaves.Refused;
+            }
+
+            var user = pending.User;
+            audit.AddFor(AuditActions.RecoveryCodeUsed, user.Id, user.FullName, "Вхід");
+            if (outbox.IsEnabled)
+            {
+                var left = Math.Max(0, await userManager.CountRecoveryCodesAsync(user) - 1);
+                outbox.Enqueue(AccountSecurityEmails.RecoveryCodeUsed(user, left, emailOptions.Value.SiteUrl));
+            }
+
+            var redeemed = await userManager.RedeemTwoFactorRecoveryCodeAsync(user, (request.Code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal));
+            if (!redeemed.Succeeded)
+            {
+                // Before the wrong code is counted and its lock told: those saves must not carry this notice.
+                outbox.Discard();
+                audit.Discard();
+            }
+
+            return redeemed;
+        }
     }
 }

@@ -32,6 +32,7 @@ public sealed class IdentityModule : IModule
     {
         services.AddScoped<ProfileAccount>();
         services.AddSingleton<EmailConfirmations>();
+        services.AddSingleton<AuthenticatorDrafts>();
 
         // The codes that confirm a changed address: per person, each is an e-mail (review R1-X01).
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>

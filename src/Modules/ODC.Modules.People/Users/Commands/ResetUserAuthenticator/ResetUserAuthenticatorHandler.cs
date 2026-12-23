@@ -21,7 +21,7 @@ internal sealed class ResetUserAuthenticatorHandler(IIdentityService identity, U
     public async Task<Result> HandleAsync(ResetUserAuthenticatorCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var user = await directory.LoadForSecurityAsync(request.Id, cancellationToken);
+        var user = await directory.LoadForResetAsync(request.Id, cancellationToken);
         if (!user.IsSuccess)
         {
             return user.Error;

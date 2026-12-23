@@ -10,4 +10,5 @@ namespace ODC.Modules.People.Users.Commands.ResetUserPassword;
 /// </summary>
 /// <param name="Id">The account.</param>
 [RequirePermission(Permissions.Users.Security)]
+[RequiresStepUp]
 public sealed record ResetUserPasswordCommand(Guid Id) : ICommand<Result>;

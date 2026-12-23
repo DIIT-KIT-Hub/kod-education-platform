@@ -10,4 +10,5 @@ namespace ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
 /// </summary>
 /// <param name="Id">The organization.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
+[RequiresStepUp]
 public sealed record SuspendOrganizationCommand(Guid Id) : ICommand<Result>;

@@ -30,7 +30,7 @@ internal sealed class ResetUserPasswordHandler(IIdentityService identity, UserDi
             return PlatformAdministrators.Busy();
         }
 
-        var user = await directory.LoadForSecurityAsync(request.Id, cancellationToken);
+        var user = await directory.LoadForResetAsync(request.Id, cancellationToken);
         if (!user.IsSuccess)
         {
             return user.Error;

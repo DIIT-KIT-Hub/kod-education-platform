@@ -13,7 +13,7 @@ namespace ODC.Platform.Infrastructure.Identity.Passwords;
 /// Rejects passwords that appear in known data breaches (OWASP ASVS 2.1.7), using the k-anonymity range API of
 /// Have I Been Pwned: only the first five characters of the password's SHA-1 hash leave the server, and responses are
 /// padded so the request does not reveal the result. When the service is unreachable the check is skipped (logged),
-/// so an outage does not block password changes.
+/// so an outage does not block password changes: <see cref="CommonPasswordValidator"/> asks nobody and always checks.
 /// </summary>
 /// <param name="clientFactory">The HTTP client factory.</param>
 /// <param name="options">The options.</param>
@@ -43,7 +43,7 @@ internal sealed partial class PwnedPasswordValidator(
         // The validator interface takes no token: the request's own one stops the lookup when the client gives up.
         var aborted = httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
 #pragma warning disable S4790 // The service's lookup is by SHA-1; nothing is protected by it.
-        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));
+        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(PasswordText.Normalize(password))));
 #pragma warning restore S4790
         var (prefix, suffix) = (hash[..5], hash[5..]);
         try
