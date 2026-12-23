@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -23,9 +25,11 @@ describe("SignedInOutlet", () => {
         queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(makeUser({ fullName: "Олена Коваль" })));
         const router = createMemoryRouter([{ Component: SignedInOutlet, children: [{ path: "/", Component: Page }] }]);
         render(
-            <QueryClientProvider client={queryClient}>
-                <RouterProvider router={router} />
-            </QueryClientProvider>,
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <RouterProvider router={router} />
+                </QueryClientProvider>
+            </I18nProvider>,
         );
         expect(await screen.findByText("Олена Коваль")).toBeInTheDocument();
 

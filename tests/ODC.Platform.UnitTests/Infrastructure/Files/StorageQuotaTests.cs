@@ -61,7 +61,9 @@ public sealed class StorageQuotaTests(PostgresDatabase database) : IClassFixture
         // An upload whose process died gives its space back by itself.
         clock.Advance(TimeSpan.FromHours(1));
         Assert.True((await quota.ReserveAsync(db, Kept(0), person, Megabyte, Token)).IsSuccess);
-        Assert.Single(await db.Set<StorageReservation>().AsNoTracking().ToListAsync(Token));
+
+        // Only this area's: the documents' one waits for the next upload of a document.
+        Assert.Single(await db.Set<StorageReservation>().AsNoTracking().Where(static r => r.Area == StorageArea.Chats).ToListAsync(Token));
     }
 
     [Fact]

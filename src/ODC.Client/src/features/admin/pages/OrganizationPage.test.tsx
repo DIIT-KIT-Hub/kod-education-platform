@@ -453,7 +453,7 @@ describe("OrganizationPage — states and details", () => {
         expect(assign).toHaveBeenLastCalledWith("/o/ORG/admin/users");
     });
 
-    it("deletes a suspended organization and leaves its page", async () => {
+    it("deletes a suspended organization at once and leaves its page", async () => {
         mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Suspended", content: null }));
         const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
         const page = renderOrganization();
@@ -461,6 +461,9 @@ describe("OrganizationPage — states and details", () => {
         await page.user.click(await screen.findByRole("button", { name: "Видалити" }));
         const dialog = (await screen.findByRole("heading", { name: "Видалити організацію назавжди?" })).closest("dialog") as HTMLElement;
         await page.user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації \(ORG\)/ }), "org");
+        // Without the choice the deletion is only decided: it waits for the days of grace.
+        expect(within(dialog).getByRole("button", { name: "Призначити видалення" })).toBeEnabled();
+        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити негайно/ }));
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
         await findToast("Організацію «Перша організація» видалено");

@@ -167,10 +167,12 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         // Review R4-V04: every attempt exports the whole trail; here every attempt fails (no database server answers).
         var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
         b.Suspend();
-        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var services = As(_world.Admin);
         Decide(services, b);
         _world.Master.SaveChanges();
+
+        // After the decision, which is due from its own moment on.
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var background = new OrganizationCreationService(services.Get<IServiceScopeFactory>(), new OrganizationCreationQueue(), time, NullLogger<OrganizationCreationService>.Instance);
         var token = TestContext.Current.CancellationToken;
 

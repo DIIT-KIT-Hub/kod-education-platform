@@ -28,7 +28,7 @@ public sealed class PasskeyTests(OdcApplication app)
     /// <summary>
     /// The password of the accounts.
     /// </summary>
-    private const string Password = "Passkey-Owner-2026";
+    private const string Password = "Passkey-Lantern-Harbour-26";
 
     [Fact]
     public async Task A_passkey_signs_in_without_the_password_and_the_code()

@@ -27,7 +27,11 @@ public sealed class DocumentReadTests(PostgresDatabase database) : DocumentTestB
         var details = (await World.As(World.AuthorA, db).SendAsync(new GetDocumentQuery(id))).Ok();
 
         Assert.Equal(2, details.Signers.Count);
-        var reads = sql.Executions.Where(static e => e.Text.Contains("FROM documents", StringComparison.Ordinal)).ToList();
+
+        // The check of the access answers one value and joins no collection: its sub-queries multiply nothing.
+        var reads = sql.Executions
+            .Where(static e => e.Text.Contains("FROM documents", StringComparison.Ordinal) && !e.Text.StartsWith("SELECT EXISTS", StringComparison.Ordinal))
+            .ToList();
 
         // Never two collections in one statement (their product), and every part in the same transaction.
         Assert.All(reads, static e => Assert.True(Collections.Count(c => e.Text.Contains(c, StringComparison.Ordinal)) <= 1, e.Text));

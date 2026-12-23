@@ -22,7 +22,7 @@ public sealed class AccountTests(OdcApplication app)
     public async Task A_recovery_code_stands_in_for_the_authenticator_once()
     {
         const string email = "recovery.codes@odc.local";
-        const string password = "Recovery-Codes-2026";
+        const string password = "Recovery-Lantern-Harbour-26";
         await CreateAccountAsync(email);
 
         using var first = app.CreateApiClient();
@@ -72,14 +72,14 @@ public sealed class AccountTests(OdcApplication app)
 
         const string email = "language.choice@odc.local";
         await CreateAccountAsync(email);
-        using (var user = await app.Accounts.ActivateAsync(email, "Language-Choice-2026"))
+        using (var user = await app.Accounts.ActivateAsync(email, "Language-Lantern-Harbour-26"))
         {
             await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequestDto("EN")), HttpStatusCode.NoContent);
             Assert.Equal("en", (await user.RefreshContextAsync()).Language);
         }
 
         // Another browser of the same person follows the profile, not a cookie.
-        using var elsewhere = await app.Accounts.SignInAsync(email, "Language-Choice-2026");
+        using var elsewhere = await app.Accounts.SignInAsync(email, "Language-Lantern-Harbour-26");
         Assert.Equal("en", elsewhere.Context?.Language);
         using var english = await elsewhere.GetAsync($"/api/v1/documents/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, english.StatusCode);
@@ -90,7 +90,7 @@ public sealed class AccountTests(OdcApplication app)
     public async Task The_colours_of_the_interface_are_kept_in_the_profile_and_follow_the_person()
     {
         const string email = "interface.colors@odc.local";
-        const string password = "Interface-Colors-2026";
+        const string password = "Colours-Lantern-Harbour-26";
         var ocean = new PaletteDto("#0B5CAD", "#eaf2fb", "#ffffff", "#0b1f33");
         using var visitor = app.CreateApiClient();
         await visitor.RefreshContextAsync();

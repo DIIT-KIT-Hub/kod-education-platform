@@ -576,7 +576,7 @@ public sealed class MasterRoleTests
     }
 
     /// <summary>
-    /// Whether a connection string signs in (a refused password answers no).
+    /// Whether a connection string signs in (a refused password or a missing CONNECT answers no).
     /// </summary>
     /// <param name="connectionString">The connection string.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -589,7 +589,7 @@ public sealed class MasterRoleTests
             await connection.OpenAsync(cancellationToken);
             return true;
         }
-        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification or PostgresErrorCodes.InsufficientPrivilege)
         {
             return false;
         }

@@ -50,7 +50,7 @@ public sealed class OperatorCommandTests(OdcApplication app)
 
         Assert.Equal((1, 1, 2), (withoutTrail.Code, fileKey.Code, usage.Code));
         Assert.StartsWith("FAILED: ", withoutTrail.Error, StringComparison.Ordinal);
-        Assert.StartsWith("No organization with the code NOWHERE", fileKey.Error, StringComparison.Ordinal);
+        Assert.StartsWith("No organization with the code nowhere", fileKey.Error, StringComparison.Ordinal);
     }
 
     [Fact]

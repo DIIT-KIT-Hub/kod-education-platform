@@ -43,11 +43,6 @@ public sealed partial class SignatureSampleTests : IDisposable
     private readonly TemporaryFolder _folder = new();
 
     /// <summary>
-    /// An authority the samples have nothing to do with: the trust of SHA-2 certificates is not under test.
-    /// </summary>
-    private readonly TestAuthority _authority = new();
-
-    /// <summary>
     /// What the IIT library logged (its errors name why a signature could not be verified).
     /// </summary>
     private readonly RecordingLogger<IitSignatureVerifier> _libraryLog = new();
@@ -82,7 +77,6 @@ public sealed partial class SignatureSampleTests : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _authority.Dispose();
         _folder.Dispose();
     }
 
@@ -102,10 +96,11 @@ public sealed partial class SignatureSampleTests : IDisposable
         Assert.True(certificate is not null, $"{name}: no certificate with a taxpayer number in the file.");
         var taxNumber = DocumentSignatureVerifier.TaxNumberOf(certificate)!;
 
-        var library = Library();
+        var store = Store();
+        var library = Library(store);
         var (_, ready, detail) = await library.StateAsync(TestContext.Current.CancellationToken);
         Assert.True(ready, detail);
-        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
+        var verifier = new DocumentSignatureVerifier(new BundledTrust(store.Current), library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
         // The certificate's status is not asked for (CheckRevocation is off in Library()): a sample is checked at the
         // moment it was signed, and no test depends on a provider's OCSP server.
@@ -354,15 +349,39 @@ public sealed partial class SignatureSampleTests : IDisposable
     private static partial Regex PdfContents();
 
     /// <summary>
-    /// The IIT library on the test folder with the bundled trust list, no revocation check and no download (a sample is
-    /// checked at the moment it was signed, whenever the test runs).
+    /// The settings of a check: no revocation check and no download (a sample is checked at the moment it was signed, whenever
+    /// the test runs).
     /// </summary>
+    /// <returns>The options.</returns>
+    private static IOptions<SigningOptions> Settings()
+        => Options.Create(new SigningOptions { CheckRevocation = false, Iit = new IitOptions { StorePath = "iit" }, TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.Zero } });
+
+    /// <summary>
+    /// The bundled trust list in the test folder.
+    /// </summary>
+    /// <returns>The store.</returns>
+    private TrustListStore Store() => new(new WebEnvironment(_folder.Path), Settings(), new RecordingLogger<TrustListStore>());
+
+    /// <summary>
+    /// The IIT library on the test folder with a trust list.
+    /// </summary>
+    /// <param name="store">The trust list.</param>
     /// <returns>The verifier.</returns>
-    private IitSignatureVerifier Library()
+    private IitSignatureVerifier Library(TrustListStore store) => new(store, Settings(), new WebEnvironment(_folder.Path), _libraryLog);
+
+    /// <summary>
+    /// The trust of the bundled list, as the server's, without asking the authorities for a status: the signatures of the
+    /// long-term levels carry the authorities' own certificates, which only the list tells from forged ones (audit SIG-04).
+    /// </summary>
+    /// <param name="list">The trust list.</param>
+    private sealed class BundledTrust(TrustList list) : ICertificateTrust
     {
-        var options = Options.Create(new SigningOptions { CheckRevocation = false, Iit = new IitOptions { StorePath = "iit" }, TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.Zero } });
-        var environment = new WebEnvironment(_folder.Path);
-        return new IitSignatureVerifier(new TrustListStore(environment, options, new RecordingLogger<TrustListStore>()), options, environment, _libraryLog);
+        /// <inheritdoc />
+        public Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
+            => Task.FromResult(CertificateChains.Check(certificate, extra, ListedCertificates.Of(list).Authorities, at).Result);
+
+        /// <inheritdoc />
+        public bool MayBeCarried(X509Certificate2 certificate) => ListedCertificates.Of(list).MayBeCarried(certificate);
     }
 
     /// <summary>

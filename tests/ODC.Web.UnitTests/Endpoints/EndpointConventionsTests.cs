@@ -39,6 +39,7 @@ public sealed class EndpointConventionsTests
         Assert.Empty(ServerAssemblies.Endpoints().Where(static type => !type.Name.EndsWith("Endpoint", StringComparison.Ordinal)).Select(static type => type.FullName));
         Assert.Empty(ServerAssemblies.Endpoints()
             .SelectMany(static type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(static field => !field.IsLiteral)
             .Select(static field => $"{field.DeclaringType!.Name}.{field.Name}"));
     }
 

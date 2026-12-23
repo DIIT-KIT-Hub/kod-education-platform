@@ -91,7 +91,9 @@ test.describe("sign-in", () => {
         await signInPage(page, accounts.deputy);
         const other = await browser.newContext();
         await signIn(other, accounts.deputy);
-        expect((await callApi(other.request, "PUT", "/api/v1/auth/language", { language: "uk" })).status).toBeLessThan(300);
+        // A change only a signed-in person makes (a visitor may choose a language too).
+        const change = () => callApi(other.request, "PUT", "/api/v1/auth/session/activity", { secondsAgo: 0 });
+        expect((await change()).status).toBeLessThan(300);
 
         await page.goto("/profile/security");
         await page.getByRole("button", { name: "Вийти на інших пристроях" }).click();
@@ -102,8 +104,8 @@ test.describe("sign-in", () => {
         await expect(page.getByText("Входи на інших пристроях завершено", { exact: true })).toBeVisible();
 
         // The revoked sign-in is anonymous now: its antiforgery token or its authentication is refused.
-        expect([400, 401]).toContain((await callApi(other.request, "PUT", "/api/v1/auth/language", { language: "uk" })).status);
-        expect((await callApi(page.request, "PUT", "/api/v1/auth/language", { language: "uk" })).status).toBeLessThan(300);
+        expect([400, 401]).toContain((await change()).status);
+        expect((await callApi(page.request, "PUT", "/api/v1/auth/session/activity", { secondsAgo: 0 })).status).toBeLessThan(300);
         await other.close();
     });
 

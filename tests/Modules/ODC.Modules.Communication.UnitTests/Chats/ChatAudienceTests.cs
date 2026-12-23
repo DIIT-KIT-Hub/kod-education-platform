@@ -87,6 +87,9 @@ public sealed class ChatAudienceTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task A_guest_hears_while_they_are_admitted_and_hold_the_right_where_they_work()
     {
         var guest = _world.AddPerson("guest@example.com", (_world.BProj, _world.Employee, true));
+
+        // A colleague while the chat is opened: opening one with anybody else would admit them.
+        _world.WorksElsewhere(guest, _world.A.Id);
         var chat = (await _world.As(_world.EmployeeA).Chats.OpenDirectAsync(guest.Id, Token)).Ok();
         _world.Db.StaffPositions.RemoveRange(_world.PositionsOf(guest));
         await _world.Db.SaveChangesAsync(Token);

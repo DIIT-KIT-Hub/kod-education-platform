@@ -350,6 +350,15 @@ public sealed class SignInTests(OdcApplication app)
         await CreateAccountAsync(email);
         using var owner = await app.Accounts.ActivateAsync(email, password);
 
+        // Signed out, the browser stays known. (The attempts of a signed-in person count against RateLimits:Account, 20 a
+        // minute of real time, wherever they come from.)
+        using (var signOut = await owner.PostAsync("/api/v1/auth/logout", null))
+        {
+            await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
+        }
+
+        await owner.RefreshContextAsync();
+
         // The known browser: ten wrong passwords, none of them waits.
         for (var i = 0; i < 10; i++)
         {
@@ -364,7 +373,6 @@ public sealed class SignInTests(OdcApplication app)
         await ExpectSourceWaitsAsync(second, email);
 
         // An hour later (and the source's wait over) it is still unknown: the allowance does not come back.
-        // (The session of that browser ended meanwhile: a new antiforgery token for the visitor.)
         app.Clock.Advance(TimeSpan.FromHours(2));
         using var third = await MovedElsewhereAsync(second);
         await ExpectSourceWaitsAsync(third, email);

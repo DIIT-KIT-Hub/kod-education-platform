@@ -74,7 +74,9 @@ public sealed class StepUpTests(OdcApplication app)
     public async Task After_a_reset_the_password_needs_the_code_e_mailed_to_the_account_before_a_new_authenticator()
     {
         const string email = "reset.authenticator@odc.local";
-        const string password = "Reset-Authenticator-2026";
+
+        // Nothing of the address: a password made of the account's own words is refused (CommonPasswords).
+        const string password = "Quiet-Lantern-Harbour-58";
         var id = await CreateAccountAsync(email);
         using (await app.Accounts.ActivateAsync(email, password))
         {

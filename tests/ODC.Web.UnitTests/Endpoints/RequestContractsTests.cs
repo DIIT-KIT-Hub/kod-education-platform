@@ -79,7 +79,7 @@ public sealed class RequestContractsTests
     public void A_number_that_names_no_choice_cannot_be_read()
     {
         Assert.Null(RequestContracts.Check(DocumentKind.Order));
-        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check((DocumentKind)99)?.Code);
+        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check((DocumentKind)1000)?.Code);
         Assert.Null(RequestContracts.Check(new UserFilterDto { Status = null }));
         Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check(new UserFilterDto { Status = (UserStatusFilter)99 })?.Code);
     }

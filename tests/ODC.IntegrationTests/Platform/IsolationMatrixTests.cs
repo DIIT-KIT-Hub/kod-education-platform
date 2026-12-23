@@ -868,6 +868,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 path = path.Replace($"{{{parameter.Name}}}", Uri.EscapeDataString(value), StringComparison.Ordinal);
             }
 
+            var query = Query(route);
+
             // The permission policies of the endpoint (its own and its group's): each needs one of its permissions.
             var permissions = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>().Select(static a => a.Permissions).ToList();
             foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
@@ -882,7 +884,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                     }
                 }
 
-                attempts.Add(new Attempt(new HttpMethod(method), path, body, permissions));
+                attempts.Add(new Attempt(new HttpMethod(method), method == HttpMethods.Get ? path + query : path, body, permissions));
             }
         }
 
@@ -923,6 +925,17 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The query a read requires (without it the request is refused before the object is looked for).
+    /// </summary>
+    /// <param name="route">The route.</param>
+    /// <returns>The query, or an empty text.</returns>
+    private static string Query(string route) => route switch
+    {
+        "/api/v1/tickets/{id}/messages" => $"?before={Guid.NewGuid()}",
+        _ => string.Empty,
+    };
 
     /// <summary>
     /// A valid body of a request that takes one (a refusal of its content would hide a missing check of the object).

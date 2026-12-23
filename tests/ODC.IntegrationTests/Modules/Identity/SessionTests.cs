@@ -193,6 +193,9 @@ public sealed class SessionTests(OdcApplication app)
         const string email = "former.admin@odc.local";
         using var admin = await app.Accounts.AdminAsync();
         var id = await UserAdministration.CreateUserAsync(admin, email, "FUND-PROJ", SystemRoles.Administrator, "FUND");
+
+        // The invitation first: the next e-mail is the one with the code.
+        await app.Mailbox.WaitForAsync(email);
         using var former = await app.Accounts.ActivateAsync(email, "Former-Admin-Pass-42");
         var units = await former.GetAsync<List<UnitOptionDto>>("/o/FUND/api/v1/users/units");
         var employee = (await former.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles")).Single(static r => r.Code == SystemRoles.Employee);

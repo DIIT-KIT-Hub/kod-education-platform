@@ -98,7 +98,7 @@ public sealed class ActivationTests(OdcApplication app)
         }
 
         await app.Mailbox.WaitForAsync(email);
-        using var client = await app.Accounts.ActivateAsync(email, "Nowhere-Password-2026");
+        using var client = await app.Accounts.ActivateAsync(email, "Nowhere-Lantern-Harbour-26");
         await client.RefreshContextAsync();
 
         Assert.NotNull(client.Context?.User?.PhotoId);

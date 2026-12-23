@@ -14,6 +14,7 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -119,6 +120,18 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var cut = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-30), TimeSpan.Zero);
         var trails = app.Services.GetRequiredService<AuditTrails>();
         Assert.True((await trails.VerifyAsync(fund, full: true, byOperator: false, TestContext.Current.CancellationToken)).IsWhole);
+
+        // An entry of today stands in the fund's chain, whichever tests ran before this one.
+        await app.InScopeAsync(async services =>
+        {
+            await services.GetRequiredService<OrganizationScopes>().RunAsync(fund, async inside =>
+            {
+                var db = inside.GetRequiredService<OrganizationDbContext>();
+                db.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, AuditActions.SignIn, null, "Тест", null, null, "Сьогоднішній запис", null));
+                await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            });
+            return true;
+        });
         await using (var owner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(fund)) { Pooling = false }.ConnectionString))
         {
             await owner.OpenAsync(TestContext.Current.CancellationToken);
@@ -193,6 +206,11 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         // The repair at a start never creates a missing database again (an empty one would hide the lost data).
         var lost = new Organization(Guid.CreateVersion7(), code, "Без бази", databases.NameFor(code));
+        var secrets = app.Services.GetRequiredService<OrganizationSecrets>();
+        lost.BeginCreation(
+            secrets.ProtectPassword(lost.Id, $"owner-{Guid.NewGuid():N}"),
+            secrets.ProtectPassword(lost.Id, $"app-{Guid.NewGuid():N}"),
+            app.Services.GetRequiredService<FileKeys>().NewFor(lost.Id));
         var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => app.Services.GetRequiredService<OrganizationDatabaseAdmin>().RepairAsync(lost, TestContext.Current.CancellationToken));
         Assert.Contains("missing", missing.Message, StringComparison.Ordinal);
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", lost.DatabaseName));
@@ -643,6 +661,10 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var registry = app.Services.GetRequiredService<OrganizationRegistry>();
         registry.Invalidate();
         var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+
+        // The chain of a new organization's trail begins with its first verification, which the background work makes in its
+        // own time.
+        Assert.True((await app.Services.GetRequiredService<AuditTrails>().VerifyAsync(organization, full: true, byOperator: false, TestContext.Current.CancellationToken)).IsWhole);
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
         var folder = await backups.BackupAsync(organization, null, TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(folder, OrganizationBackups.DumpFile)));

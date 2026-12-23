@@ -31,20 +31,23 @@ public sealed class RateLimitTests(OdcApplication app)
     {
         using var client = app.CreateApiClient();
         await client.RefreshContextAsync();
+
+        // A few at once: every attempt hashes a password, and one after another they may take longer than the minute.
         var statuses = new List<HttpStatusCode>();
-        for (var attempt = 0; attempt <= Limits.AnonymousAccount; attempt++)
+        foreach (var attempts in Enumerable.Range(0, Limits.AnonymousAccount).Chunk(4))
         {
-            using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
-            statuses.Add(response.StatusCode);
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            statuses.AddRange(await Task.WhenAll(attempts.Select(async attempt =>
             {
-                Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(response));
-                Assert.InRange(response.Headers.RetryAfter?.Delta ?? default, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
-            }
+                using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
+                return response.StatusCode;
+            })));
         }
 
-        Assert.All(statuses.SkipLast(1), static s => Assert.Equal(HttpStatusCode.BadRequest, s));
-        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
+        Assert.All(statuses, static s => Assert.Equal(HttpStatusCode.BadRequest, s));
+        using var refused = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto("sweep.last@odc.local", "Not-The-Password-1", RememberMe: false));
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(refused));
+        Assert.InRange(refused.Headers.RetryAfter?.Delta ?? default, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
 
         // Another address is not affected.
         using var other = app.CreateApiClient();

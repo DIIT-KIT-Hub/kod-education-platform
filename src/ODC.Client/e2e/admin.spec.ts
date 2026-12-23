@@ -278,11 +278,13 @@ test.describe("administration", () => {
             .click();
         await expect(page.getByRole("button", { name: "Видалити" })).toBeVisible();
 
-        // Deleting needs the code typed again.
+        // Deleting needs the code typed again, and waits for the days of grace unless it is asked for at once.
         await page.getByRole("button", { name: "Видалити" }).click();
         const dialog = page.getByRole("dialog", { name: "Видалити організацію назавжди?" });
-        await expect(dialog.getByRole("button", { name: "Видалити назавжди" })).toBeDisabled();
+        await expect(dialog.getByRole("button", { name: "Призначити видалення" })).toBeDisabled();
         await dialog.getByRole("textbox").fill(code);
+        await expect(dialog.getByRole("button", { name: "Призначити видалення" })).toBeEnabled();
+        await dialog.getByRole("checkbox", { name: /Видалити негайно/ }).check();
         await dialog.getByRole("button", { name: "Видалити назавжди" }).click();
         await expect(page).toHaveURL(/\/admin\/organizations$/, { timeout: 150_000 });
         await expect(page.getByRole("link", { name })).toHaveCount(0);

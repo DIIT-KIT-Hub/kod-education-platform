@@ -1211,7 +1211,8 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/signing/tax-number/challenge",
-                problem(403, "tax_number_required", "У Вашому обліковому записі не вказано РНОКПП."),
+                // Made anew for each request: happy-dom loses the body of an answer cloned twice (here and by the step-up).
+                () => problem(403, "tax_number_required", "У Вашому обліковому записі не вказано РНОКПП."),
             );
             const kept = mockApi("post", "/api/v1/signing/files", json({}));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);

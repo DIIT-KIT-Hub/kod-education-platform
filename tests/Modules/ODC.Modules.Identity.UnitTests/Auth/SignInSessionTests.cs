@@ -422,6 +422,8 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var code = CodeIn(Assert.Single(await MailsAsync()));
         Assert.True((await ConfirmCodeAsync(sent.Token, code)).IsSuccess);
 
+        // The time step of the sign-in above is used up.
+        _clock.Advance(Totp.Step);
         Assert.True((await EnrollAsync(await DraftAsync())).IsSuccess);
 
         var notice = Assert.Single(await MailsAsync(), static m => m.Subject == "До облікового запису КОД підключено новий автентифікатор");
