@@ -29,7 +29,7 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
   — computed by reflection, parameters included — and every overload of a banned member, a new constructor of
   `OrganizationDbContext` say, is banned too, with a check of the check on a type of its own: review R7-Q02);
 - `DataPlacementTests` (every entity placed in one database, each model holds exactly its entities, no foreign key or
-  table shared across the databases);
+  table shared across the databases, what is only added or counts as work placed in its database);
 - `EndpointSecurityTests` (every endpoint of `RealPipeline`: anonymous only on the list — sign-in, activation, the
   client's page, health, OpenAPI —, the signing library's public files under `/lib/eusign/` only, antiforgery on every
   state-changing method; an endpoint mapped without methods counts as `*`);

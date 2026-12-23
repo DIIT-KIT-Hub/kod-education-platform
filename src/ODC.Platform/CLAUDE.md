@@ -13,18 +13,19 @@ Rules of this project:
 - **It knows no module.** No reference to a module project, no module namespace in its code (the compiler sees to it:
   `ModuleArchitectureTests.Every_project_references_only_what_its_layer_may_use`). The host passes the modules to
   `ModuleCatalog.Use` (the tests' `TestEnvironment` too) before `AddApplication`; `DataPlacement` takes their entities
-  from `IModule.Data`, `ModelRules` applies the configurations of `ModuleCatalog.Assemblies`, the pipeline and the
-  controllers are found in the same assemblies, the outbox finds integration events in `ModuleCatalog.WithContracts`.
-  Reading the catalog before `Use` throws.
-- **The controllers** (`Endpoints/`, ADR 0006): `ApiControllerBase` (`[ApiController]`, `[Authorize]`) and `ApiControllers`
-  (`AddApiControllers`: MVC without views and data annotations, with the cabinet's reading of a request —
-  `PlainNamesConvention`, `RequestMetadata`, `InvariantFormValues` — and its description — `ContractDescriptions`,
-  `FormModelsConvention` —; `MapApiControllers`: the antiforgery token, U+0000, the contracts' annotations). A request that
-  cannot be read answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
-  (`RequestBindingTests`). What several controllers share has a place of its own, never a constant of a controller
-  (`ControllerConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
+  from `IModule.Data`, `ModelRules` applies the configurations of `ModuleCatalog.Assemblies`, the
+  handlers are found in the same assemblies, a module maps its endpoints itself (`IModule.MapEndpoints`), the outbox finds integration events in `ModuleCatalog.WithContracts`.
+  Reading the catalog before `Use` throws. Nor does it name a table, a folder or a policy of a module in a constant: the
+  module declares it (`ModuleData.AppendOnly`, `Work`, `PlatformFileCategories`), and the names of the tables come from the EF
+  model (`MasterTables`), where an entity without a table stops the start.
+- **The endpoints** (`Endpoints/`, ADR 0007): `IEndpoint` (an address of a slice) and `ApiEndpoints` (`MapModules`: one
+  group for every address of the modules — a signed-in person, the antiforgery token, U+0000, the contracts' annotations and
+  the refusals of a body, `RequestBodies` —; `MapEndpoint<T>`, `RequirePermission`, `LimitRequestSize`, `WithLongAnswer`). A request that
+  cannot be read, also a number that names no value of an enum, answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
+  (`RequestBindingTests`). What several endpoints share has a place of its own, never a constant of an endpoint
+  (`EndpointConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
   `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules. Marks an endpoint may carry
-  (`Security`): `[LongAnswer]` (a download), `WithoutSignInAttribute` (its cookies are not read). `AddMessaging` throws for a
+  (`Security`): `LongAnswerAttribute` (a download: `WithLongAnswer`), `WithoutSignInAttribute` (its cookies are not read). `AddMessaging` throws for a
   request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news), `INewsImageAccess` (Communication: who sees the images of an article),

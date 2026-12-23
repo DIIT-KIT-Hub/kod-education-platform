@@ -16,15 +16,15 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   contracts' interfaces: `DocumentFacts`, `CommunicationFacts`, `TicketFactsReader`). The main feature has a folder of
   its own like the others: `Documents/Documents`, `Notifications/Notifications`, `Organizations/Organizations`.
 - A feature folder holds only:
-  - `Commands/<UseCase>/` and `Queries/<UseCase>/`: a slice with the types only it uses (its request and response
-    DTOs, `SendChatMessage`);
+  - `Commands/<UseCase>/` and `Queries/<UseCase>/`: a slice: its request, its handler, its address (`<UseCase>Endpoint`) and
+    the types only it uses (its request and response DTOs, `SendChatMessage`);
   - `Dtos/`: types several slices or a service share, enums of filters included;
   - `Domain/`: entities, their values and domain events;
   - `Persistence/`: EF Core configurations, `*Data` sets, the seed;
   - `Services/`: logic its handlers share, interfaces, background services;
   - `EventHandlers/`: `IDomainEventHandler<T>` reactions;
-  - `Controllers/`: the controllers of the feature (`ChatsController`, `UsersController` with `UserImportsController` and
-    `UserExportsController`): every address of the feature, its permission and its handler, in one place;
+  - `Endpoints/`: the groups of the feature's addresses (`ChatsEndpoints`, `UsersEndpoints` with `UserImportsEndpoints` and
+    `UserExportsEndpoints`): the shared beginning of the address, the tag, the shared permission and the list of the endpoints;
   - `Options/`: options classes;
   - sub-features laid out the same way (`News/Discussion`, `Auth/Activation`, `Structure/Units`).
 
@@ -45,8 +45,10 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   `ModuleArchitectureTests.The_host_takes_a_module_only_through_its_module_class`) registers its services, the
   implementations of its contracts and of the platform's ports, its options with their validation, its background
   services, its seed and its rate limit policies (`AddServices`), declares its entities per database (`Data`:
-  `ModuleData`). The host lists it in `ApplicationModules.All` in the order of
-  the dependencies; handlers, controllers and EF configurations are found in its assembly (`ModuleCatalog`).
+  `ModuleData`, which also says what the platform must know of them without naming them: rows that are only added —
+  `AppendOnly` —, rows that are somebody's work — `Work` — and the storage categories of the platform's files) and maps its
+  groups of endpoints (`MapEndpoints`). The host lists it in `ApplicationModules.All` in the order of
+  the dependencies; handlers and EF configurations are found in its assembly (`ModuleCatalog`), endpoints are listed by hand.
 - Reads and writes its entities with `db.Set<T>()` (the contexts keep only the platform's sets; an extension property
   cannot appear in a query's expression tree). Another module's entities cannot be named.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).

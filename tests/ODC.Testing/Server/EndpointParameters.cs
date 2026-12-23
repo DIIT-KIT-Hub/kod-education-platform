@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ODC.Testing.Server;
@@ -29,13 +28,6 @@ internal static class EndpointParameters
         return (HandlerOf(endpoint)?.GetParameters() ?? [])
             .Where(p => !OfTheRequest.Contains(p.ParameterType) && !registered.IsService(p.ParameterType));
     }
-
-    /// <summary>
-    /// Whether an endpoint reads a body: JSON, a form or its files.
-    /// </summary>
-    /// <param name="endpoint">The endpoint.</param>
-    /// <returns>True when it does.</returns>
-    public static bool ReadsBody(Endpoint endpoint) => endpoint.Metadata.GetMetadata<IAcceptsMetadata>() is not null;
 
     /// <summary>
     /// Finds the method that answers an endpoint of a module.

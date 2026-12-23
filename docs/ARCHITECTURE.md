@@ -20,7 +20,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 | Проєкт | Що в ньому | На що посилається |
 | --- | --- | --- |
-| `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute` і `BindNever`) |
+| `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute`) |
 | `src/Modules/ODC.Modules.<Module>.Contracts` (6) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
 | `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро |
 | `src/Modules/ODC.Modules.<Module>` (6) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується |
@@ -30,7 +30,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 Спільне для платформи й модулів (ASP.NET Core і глобальні `using` веб-SDK) — `src/ODC.Server.props`. **Простір імен —
 назва збірки й далі тек** (`ODC.Modules.Communication.Chats`, `ODC.Platform.Infrastructure.Tenancy`). **Внутрішнє будь-якої
 збірки бачать лише тести** (`InternalsVisibleTo`): хост складає модулі через їхній публічний `IModule` (служби, сутності,
-засів) і публічні типи платформи; те, що потрібно модулям
+засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
 автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (`activation`,
 `eusign-proxy`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR;
@@ -41,7 +41,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | Модуль | Що входить | База | Контракти для інших |
 | --- | --- | --- | --- |
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
-| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptions` (дерево підрозділів для фільтрів; поки що ним користуються лише контролери People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
+| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptions` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, профіль, фото, коди відновлення | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
 | **Documents** | документи й маршрути підпису, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довірених, головна сторінка | org | `IDocumentFacts`, подія `documents.signing-progressed` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
@@ -200,16 +200,17 @@ flowchart LR
 ## 6. Код усередині модуля: CQRS, імена, журнал, аудит
 
 Рішення — [ADR 0003](adr/0003-cqrs-layout-and-naming.md), [ADR 0004](adr/0004-audit-change-record.md) і
-[ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки в контролерах —
-[ADR 0006](adr/0006-controllers.md).
+[ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки у слайсах —
+[ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)).
 
 ```
 ODC.Modules.<Module>/
-  <Module>Module.cs                        IModule: сервіси, дані, політики обмеження частоти
+  <Module>Module.cs                        IModule: сервіси, дані, політики обмеження частоти, групи кінцевих точок
   PublicApi/                               реалізації інтерфейсів контрактів (DocumentFacts, …)
   <Feature>/                               і головна функція: Documents/Documents, Notifications/Notifications
     Commands/<UseCase>/<UseCase>Command.cs record : ICommand<Result<…>> + [RequirePermission] / [NoPermission]
                        <UseCase>Handler.cs internal sealed class : IRequestHandler<…>
+                       <UseCase>Endpoint.cs internal sealed class : IEndpoint — адреса, її дозвіл і ліміти
                        <Name>Dto.cs        запит і відповідь, потрібні лише цьому сценарію
     Queries/<UseCase>/…                    так само
     Dtos/<Name>Dto.cs                      типи, спільні для кількох сценаріїв чи сервісу
@@ -217,7 +218,7 @@ ODC.Modules.<Module>/
     Persistence/                           конфігурації EF Core, множини контекстів, засів
     Services/                              логіка кількох обробників, інтерфейси, фонові служби
     EventHandlers/                         реакції на події
-    Controllers/<Name>Controller.cs        internal sealed class : ApiControllerBase — усі адреси функції
+    Endpoints/<Name>Endpoints.cs           спільне для адрес функції (початок, тег, дозвіл) і їх перелік
     Options/                               параметри
     <SubFeature>/                          той самий устрій (News/Discussion, Auth/Activation)
 ODC.Modules.<Module>.Contracts/
@@ -226,9 +227,9 @@ ODC.Modules.<Module>.Contracts/
 
 - **Медіатор власний** (`ODC.Platform/Messaging`, як у LMS): обробник `IRequestHandler<TRequest, TResponse>`
   впроваджується напряму, без MediatR; декоратори `Logging(Authorization(AuditScope(DomainEvents(handler))))`. Команда змінює
-  (`ICommand<T>`), запит лише читає (`IQuery<T>`); відповідь — `Result` / `Result<T>` з `Error` (тип і код), дія
-  контролера перетворює її на HTTP (`ToOk`, `ToNoContent`, problem details).
-- **Імена** (`NamingConventionTests`): `…Command` / `…Query` у теці свого сценарію, `…Handler` поруч із запитом,
+  (`ICommand<T>`), запит лише читає (`IQuery<T>`); відповідь — `Result` / `Result<T>` з `Error` (тип і код), кінцева
+  точка перетворює її на HTTP (`ToOk`, `ToNoContent`, problem details).
+- **Імена** (`NamingConventionTests`): `…Command` / `…Query` у теці свого сценарію, `…Handler` і `…Endpoint` поруч із запитом,
   `…Dto` — кожен тип, який читає чи пише API (так звуться й схеми OpenAPI, якими користується клієнт), `Async` у кінці
   кожного методу, що повертає задачу; методи сервісів починаються з дієслова (Get, List, Find, Create, Add, Update, Save,
   Delete, Remove, Set, Check, Ensure, Send, …).
@@ -266,16 +267,17 @@ ODC.Modules.<Module>.Contracts/
 | `ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly` | `InternalsVisibleTo` лише для тестів |
 | `ModuleArchitectureTests.Every_module_project_is_a_registered_module_with_its_contracts` | кожен проєкт модуля зареєстровано, у кожного є контракти, простір імен і збірка відповідають назві |
 | `ModuleArchitectureTests.Every_type_lives_in_the_namespace_of_its_assembly` | простір імен типу починається з назви збірки |
-| `ModuleArchitectureTests` (решта) | обробники й контролери модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію; `Domain/` без EF, HTTP, конвеєра й інших модулів |
+| `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію; `Domain/` без EF, HTTP, конвеєра й інших модулів |
 | `LayerArchitectureTests` | усередині платформи: `Shared` знає з інфраструктури лише контексти, `Shared` і `Infrastructure` не знають `Endpoints` |
 | `TenancyArchitectureTests` | правила тенантності тримає компілятор (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `src/BannedSymbols.txt` і `src/BannedSymbols.Outside.txt`; виняток — `#pragma warning disable RS0030` з причиною): базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, до приватної теки веде лише сховище, модулі й хост не знають з'єднань і секретів; тест перевіряє, що кожен проєкт читає списки і що кожен запис називає наявний символ |
-| `DataPlacementTests` | кожна сутність має базу; лише аудит і outbox в обох базах |
+| `DataPlacementTests` | кожна сутність має базу; лише аудит, outbox і резерв місця в обох базах; те, що лише додається (`AppendOnly`) чи є чиєюсь роботою (`Work`), — у своїй базі |
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації, допуск перед рештою партії (і на сторінці диспетчера), команди оператора для мертвих повідомлень |
 | `EmailTests`, `SmtpRefusalTests` | лист у збереженні зміни, `Discard`, оренда й повтор, класи відмов SMTP |
 | `AuditArchiveTests` | архів журналу оператором, тригер лише доповнюваного журналу, архів видаленої організації та перешифрування її архівів |
 | `IsolationMatrixTests`, `OrganizationLifecycleTests` | межі організацій (головна сітка безпеки, не змінювалася) |
 | `NamingConventionTests` | розкладка CQRS і імена: `…Command`/`…Query` у теці сценарію, `…Handler` поруч, `…Dto` для API, `Async` для задач |
-| `FolderLayoutTests` | простір імен = збірка + теки; корінь модуля — лише `<Module>Module.cs`, функції й `PublicApi`; у функції лише сценарії, теки одного виду й підфункції; контракти за видом; у ядрі, платформі, хості й тестових проєктах тека містить файли або теки, не те й інше; сутність у `Domain`, конфігурація в `Persistence`, реакція в `EventHandlers`, контролер у `Controllers`, `…Options` в `Options`, `…Dto` у `Dtos` чи сценарії |
+| `FolderLayoutTests` | простір імен = збірка + теки; корінь модуля — лише `<Module>Module.cs`, функції й `PublicApi`; у функції лише сценарії, теки одного виду й підфункції; контракти за видом; у ядрі, платформі, хості й тестових проєктах тека містить файли або теки, не те й інше; сутність у `Domain`, конфігурація в `Persistence`, реакція в `EventHandlers`, кінцева точка у сценарії, група — в `Endpoints`, `…Options` в `Options`, `…Dto` у `Dtos` чи сценарії |
+| `EndpointConventionsTests` | кожен клас кінцевої точки відображено рівно один раз, без стану, з розділом API; тіло іншого типу й завелике мають свої коди |
 | `RequestLoggingTests` | scope запиту, рівні за наслідком, код помилки, без тексту запиту |
 | `AuditChangesTests` | «до / після» для доданого, зміненого й видаленого, маскування секретів, обидві бази, тимчасові ключі |
 

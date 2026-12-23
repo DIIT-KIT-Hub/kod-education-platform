@@ -34,10 +34,10 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   and `platform-key` refuse wrong arguments and keep `--yes`, a cancelled command says that what was finished stays —
   R5-W03 —, SIGTERM, SIGHUP and SIGQUIT cancel like Ctrl+C and a second one ends the process — R5-N08 —, also when the
   terminal they are told to is gone — R5-Z04 —, settings the start would refuse named without a stack trace — R4-W05);
-- the conventions of the controllers (`ControllerConventionsTests`: form values whatever the language, a 413 that stays
-  one, every public method mapped, form models described whole);
+- the conventions of the endpoints (`EndpointConventionsTests`: every class mapped once and without state, a tag for each, a
+  body of another media type and a 413 that keep their codes);
 - request contracts (`RequestContractsTests`: every annotation with its message in both languages, nested contracts and
-  lists, the handler never called);
+  lists, a number that names no value of an enum, the handler never called);
 - the audit writer and its record of changes (`AuditChangesTests`: a save that lost a race, was cancelled or refused and
   is made again writing its entry once, an attempt the command threw away or took back (`IAuditLogger.Discard`) leaving
   none — reviews R1-Y04, R1-Z02, R2-Z02 —, added, changed and removed entities before and after, masked secrets and

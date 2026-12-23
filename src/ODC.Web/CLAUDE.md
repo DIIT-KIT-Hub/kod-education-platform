@@ -5,8 +5,8 @@ The host of the server and the guide to its code. The server is several projects
 platform (`src/ODC.Platform`) and a project per module with its contracts (`src/Modules/ODC.Modules.<Module>`,
 `src/Modules/CLAUDE.md`). The code is organized as **vertical slices** with CQRS everywhere: every use case is a folder
 (`<Feature>/Commands/<UseCase>/` or `<Feature>/Queries/<UseCase>/`) with its request (`<UseCase>Command` /
-`<UseCase>Query`) and its handler (`<UseCase>Handler`), a file each; the HTTP side of a feature is in its controllers
-(`<Feature>/Controllers/`, ADR 0006). REST API under `/api/v1`, the SignalR hub, JWT authentication,
+`<UseCase>Query`), its handler (`<UseCase>Handler`) and its address (`<UseCase>Endpoint`, a minimal API endpoint: ADR 0007), a
+file each; `<Feature>/Endpoints/` lists the addresses of a feature. REST API under `/api/v1`, the SignalR hub, JWT authentication,
 security middleware, images, the signing proxy and trust list, and hosting of the React client (`src/ODC.Client`) at
 `/`. No server-rendered pages. The rules below (slices, domain, persistence) hold in every server project; a namespace
 is the project's assembly name followed by its folders. The host sees no project's internals: it composes the modules
@@ -18,7 +18,7 @@ through their public `IModule` and the platform's public types.
 | --- | --- |
 | **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddApplication` → `AddInfrastructure` → `AddWebServices`, the settings check, the operator commands |
 | `Composition/ApplicationModules.cs` | the six modules in the order of their dependencies (services and seeds go in this order) |
-| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiControllers()`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
+| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapModules(…)`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, operator commands |
 | `Limits/` | the rate limits of the host: `AddressRateLimitMiddleware` (by the address, before the sign-in), `GeneralRateLimits` (by the person), `TooManyRequests` (the answer), `UntrustedProxyMiddleware` (the warning of an unconfigured proxy) |
 | `Reports/` | `CspReports`: `POST /csp-reports` |
 | `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`, `LiveConnections` with `LiveConnectionLimitMiddleware` and `TypingSignals` (a person's connections and typing signals); the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
@@ -28,15 +28,15 @@ through their public `IModule` and the platform's public types.
 | `Migrations/Master`, `Migrations/Organization` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
 | `wwwroot/lib/eusign`, `Native/iit` | the vendored IIT signing library (16 MB, do not edit); the vendor's IIT library for the server-side verification of the national algorithms (the build copies the target platform's to `iit/` next to the app) |
 | **`src/Modules/ODC.Modules.<Module>`** | A module (docs/ARCHITECTURE.md): `<Module>Module.cs` (`IModule`: its services, the implementations of its contracts, its entities in `Data`) and its features; its contracts are the project `…<Module>.Contracts`; it references the platform and the contracts it uses (`src/Modules/CLAUDE.md`) |
-| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …) with the DTOs only they use, `Dtos/` (records several slices share, named `…Dto`: the OpenAPI schema names the client uses), `Services/` (the logic several of its handlers share: `DocumentService`, `TicketService`, `ChatService`, `NewsService`, `UserDirectory`), `Domain/` (the feature's own entities and domain events), `Persistence/` (their EF Core configurations), `EventHandlers/`, `Controllers/` (every address of the feature), `Options/` and sub-features (`src/Modules/CLAUDE.md`, "Folders") |
+| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …) with the DTOs only they use, `Dtos/` (records several slices share, named `…Dto`: the OpenAPI schema names the client uses), `Services/` (the logic several of its handlers share: `DocumentService`, `TicketService`, `ChatService`, `NewsService`, `UserDirectory`), `Domain/` (the feature's own entities and domain events), `Persistence/` (their EF Core configurations), `EventHandlers/`, `Endpoints/` (the groups that list the addresses), `Options/` and sub-features (`src/Modules/CLAUDE.md`, "Folders") |
 | `PublicApi/` of a module | The implementations of its contracts' interfaces (`DocumentFacts`, `CommunicationFacts`, `TicketFactsReader`) |
 | `ODC.Modules.Notifications/Notifications/EventHandlers/` | Event handlers that turn the events of the other modules into notifications |
 | **`src/ODC.SharedKernel`** | `Domain/` (`Entity`, `AuditableEntity`, `Guard`, `DomainException`), `Results/` (`Result`/`Result<T>`/`Error`/`IOutcome`), `Events/` (`IDomainEvent`, `IIntegrationEvent`), `Messaging/` (the request markers), `Access/` and `Security/` (the permission catalog and attributes), `Localization/` (`Texts`, `Languages`), `Dtos/`, `Paging/`, `Media/` (`src/ODC.SharedKernel/CLAUDE.md`) |
 | **`src/ODC.Platform`** `Shared/Domain/` | The platform's entities, which the infrastructure and every module use: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Tenancy`, `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
 | `Shared/…` | Cross-module services and ports: `Access` (`IAccessScope`, `AdministrationScope`, `PermissionResolver`, `PermissionHolders`, `Catalog`, `PositionDirectory`), `Identity` (`ICurrentUser`, `IIdentityService`), `Email` (`EmailLayout`, `AccountEmails`, `IEmailOutbox`), `Files` (`FileRules`, `AttachmentStore`), `Media` (`MediaLibrary`), `Realtime` (`ILiveMessages`), `Errors` (`DomainErrors`), `Text`, `Signatures`, `Localization` (`LanguageCultureProvider`, the translations `en/*.json`) |
-| `Modules/` | `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, `AddApplication()` (the pipeline, the shared services, every module's `AddServices`) |
+| `Modules/` | `IModule`, `ModuleData` (the entities of a module and what the platform must know of them), `ModuleCatalog`, `IModuleSeed`, `AddApplication()` (the pipeline, the shared services, every module's `AddServices`) |
 | `Messaging/` | Our own mediator (no MediatR): `IRequestHandler<,>`, the decorators, domain event delivery, `AddMessaging(assemblies)` (the request markers are in the shared kernel) |
-| `Endpoints/` | `ApiControllerBase`, `ApiControllers` (`AddApiControllers`, `MapApiControllers`: secure by default), the conventions of reading and describing a request, `RequirePermission`, `ResultHttpExtensions` (`ToOk`, `ToCreated`, `ToNoContent`, `ToFile`, `ToProblem`), `NonNullableEnumSchemaTransformer` |
+| `Endpoints/` | `IEndpoint`, `ApiEndpoints` (`MapModules`: secure by default; `MapEndpoint`, `RequirePermission`, `LimitRequestSize`, `WithLongAnswer`), the filters of a request (`AntiforgeryEndpointFilter`, `NulCharacters`, `RequestContracts`), `RequestBodies` (the refusals of a body), `ResultHttpExtensions` (`ToOk`, `ToCreated`, `ToNoContent`, `ToFile`, `ToProblem`), `NonNullableEnumSchemaTransformer` |
 | `Infrastructure/` | Implementations: `Persistence` (`Contexts/`: `MasterDbContext`, `OrganizationDbContext` — the platform's sets only —, `DataPlacement`, `ModelRules`; `Interceptors/`: `MemberSync`, `AuditableEntityInterceptor`; `Configurations/`; `Seeding/DatabaseInitializer`), `Tenancy` (`Routing/` — the organization of a request —, `Authorization/` — permissions per organization —, `Registry/`, `Databases/` — roles, connections, backups —, `Lifecycle/` — creation and removal —, `Members/` — memberships, member copies, guests —, `Across/` — work across organizations), `Identity` (`SignIn/` — sign-in manager, claims —, `Accounts/`, `Passwords/`, `TwoFactor/`, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Text`, `Auditing`, `Outbox`; `AddInfrastructure()` |
 | `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions`, `ClientAddress` |
 
@@ -52,46 +52,51 @@ public sealed record RenameChatCommand(Guid ChatId, string? Title) : ICommand<Re
 internal sealed class RenameChatHandler(ChatService chats)            // RenameChatHandler.cs: rules, EF Core, Result
     : IRequestHandler<RenameChatCommand, Result> { … }
 
-// ODC.Modules.Communication/Chats/Controllers/ChatsController.cs: every address of the feature
-[Route("api/v1/chats")]
-[RequirePermission(Permissions.Chats.Use)]                                   // all actions; one may add its own
-internal sealed class ChatsController : ApiControllerBase
+internal sealed class RenameChatEndpoint : IEndpoint                  // RenameChatEndpoint.cs: HTTP ↔ command, nothing else
 {
-    [HttpPut("{id:guid}/title")]
-    public async Task<Results<NoContent, ProblemHttpResult>> RenameChatAsync(
-        Guid id, ChatTitleRequestDto body, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new RenameChatCommand(id, body.Title), cancellationToken)).ToNoContent();
+    public static void Map(IEndpointRouteBuilder group)
+        => group.MapPut("{id:guid}/title", HandleAsync);              // + its own permission, rate limit, request size
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
+        Guid id, ChatTitleRequestDto title, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new RenameChatCommand(id, title.Title), cancellationToken)).ToNoContent();
 }
+
+// ODC.Modules.Communication/Chats/Endpoints/ChatsEndpoints.cs: what the addresses of the feature share, and their list
+public static void MapChats(this IEndpointRouteBuilder endpoints)
+    => endpoints.MapGroup($"{ApiRoutes.Root}/chats").WithTags("Chats").RequirePermission(Permissions.Chats.Use)
+        .MapEndpoint<RenameChatEndpoint>()…;                          // called by CommunicationModule.MapEndpoints
 ```
 
-- **To find an endpoint**: its tag in `docs/API.md` and OpenAPI is its controller (`Chats` → `ChatsController`), and an
-  action is named after its use case (`RenameChatAsync` → `Commands/RenameChat/`). An action only turns the request into
-  a command or a query and the result into HTTP; rules live in the handler. A controller declares no constants and keeps
-  no static state (`ControllerConventionsTests`): the root of the addresses, cache headers, rate limit policies and
-  request sizes come from the platform (`ApiRoutes`, `CachePolicies`, `RateLimitPolicies`, `UploadRequestLimits`), what
-  one use case needs lives in its service (`ActivationCookie`).
+- **To find an endpoint**: its tag in `docs/API.md` and OpenAPI is its group (`Chats` → `ChatsEndpoints`), which lists the
+  endpoint classes; each stands in its use case (`RenameChatEndpoint` → `Commands/RenameChat/`) and begins with its method and address in the
+  documentation. An endpoint only turns the request into a command or a query and the result into HTTP; rules live in the
+  handler. Its class keeps no state, and one nobody lists in a group fails `EndpointConventionsTests`. The root of the
+  addresses, cache headers and the general rate limits come from the platform (`ApiRoutes`, `CachePolicies`,
+  `RateLimitPolicies`), what one use case needs lives in its slice or its service (`ActivationCookie`). A command with two
+  addresses has two endpoint classes in its folder; an address without a command (`GetSessionEndpoint`) has a folder like any other.
 
 - A command changes something (`ICommand<T>`, under `Commands/`), a query only reads (`IQuery<T>`, under `Queries/`).
   A slice with several requests of one screen keeps them in one folder (`Queries/ListTickets/`: `ListMyTicketsQuery`,
   `ListAllTicketsQuery`, `ListTicketHandlersQuery` and their handlers). Constants a slice needs
   live on its handler (`AddSignatureHandler.AllowedClockSkew`).
 
-- An action takes the handler interface as a parameter (no dispatcher, no `ISender`): the dependency stands beside the
+- An endpoint takes the handler interface as a parameter (no dispatcher, no `ISender`): the dependency stands beside the
   address that uses it. A handler may call another slice's public request the same way (`ListNews` from the home page, the hub's
   `GetChatMemberIds`); a request of another module must come from its contracts.
 - The interface resolves to `Logging(Authorization(AuditScope(DomainEvents(handler))))`:
   - `LoggingDecorator` logs the request name, the time and the error code of a failed result — never the request
     itself (it may hold passwords, codes or personal data);
   - `AuthorizationDecorator` checks `[RequirePermission(…)]` on the request type (defence in depth behind the
-    action's `[RequirePermission]`; object-level checks stay in the handler), then `[RequiresStepUp]`: a second factor
+    endpoint's `RequirePermission`; object-level checks stay in the handler), then `[RequiresStepUp]`: a second factor
     confirmed in this sign-in within ten minutes, else 403 `step_up_required` (root `CLAUDE.md`, "Dangerous changes");
   - `AuditScopeDecorator` marks a command's scope for the audit: every save in it that changes data leaves an entry
     (root `CLAUDE.md`, "Every command is audited");
   - `DomainEventsDecorator` delivers domain events after the handler succeeded (below).
 - Contracts: records; validation attributes on the primary constructor parameters (`[Required] string Email`), never
-  `[property: …]`. The platform's `RequestContracts` (a filter of every controller, after the antiforgery token and
+  `[property: …]`. The platform's `RequestContracts` (a filter of every endpoint, after the antiforgery token and
   U+0000) checks every bound contract of every module, nested ones too, and answers 400 `validation` with the message
-  `Guard` would give; the framework's `AddValidation` is not used (its generator sees only the assembly that calls it).
+  `Guard` would give (400 `bad_request` for a number that names no value of an enum); the framework's `AddValidation` is not used (its generator sees only the assembly that calls it).
   Every annotated field has a Ukrainian `[Display(Name = "…")]` (translated in the message: add it to a catalog), only
   annotations the filter knows (`IsSupported`) and no `ErrorMessage`; a `[Required]` value type is nullable (an
   identifier may stay `Guid`: an empty one counts as missing), so is every enum (left out, it would arrive as its first
@@ -101,21 +106,21 @@ internal sealed class ChatsController : ApiControllerBase
   `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier
   (`.ThenById()` on an EF query, `ThenBy(x => x.Id)` in memory), so equal keys never repeat or skip a row between
   pages. A list merged from several databases (audit, notifications) reads every row up to the end of the page in
-  each, so a page past `PageRequest.MaxMergedRows` in one database or, after the first page, `MaxMergedRowsInAll` in all of them is refused (`TooFarForMerge`, 400 `page_too_far`). Every public
-  property of a `[FromQuery]`/`[FromForm]` type shows up in the OpenAPI document, so computed values are methods
-  (`PhotoCropFormDto.ToCrop()`) or carry `[BindNever]`. Files are separate
-  `IFormFile`/`IFormFileCollection?` parameters; a size limit is `[RequestSizeLimit(…)]` on the action (one that follows the
-  settings is added by a convention: `SignedFileRequestLimit`).
+  each, so a page past `PageRequest.MaxMergedRows` in one database or, after the first page, `MaxMergedRowsInAll` in all of them is refused (`TooFarForMerge`, 400 `page_too_far`). A filter is bound
+  with `[AsParameters]`, a form with `[FromForm]`; their computed values are get-only properties or methods
+  (`PhotoCropFormDto.ToCrop()`). Files are separate
+  `IFormFile`/`IFormFileCollection` parameters; a larger request is allowed by `LimitRequestSize(…)` in the endpoint's `Map` (one that
+  follows the settings reads them there: `SaveSignedFileEndpoint`).
 - Results: return `Result`/`Result<T>` from handlers (never throw for expected failures) and turn them into HTTP with
   `ToOk`/`ToCreated`/`ToNoContent`/`ToProblem`. Problem details carry `code` (= error code); the client switches on it,
   keep codes stable; `ApiExceptionHandler` gives every unexpected exception a code too (`validation`, `bad_request`,
   `forbidden`, `concurrency` and `duplicate` 409 for a row version or a unique key another request wrote first,
   `database_busy` 503 for a database that timed out or broke off, `internal_error`). `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
   error through `DomainErrors.RunGuardedAsync`.
-- Security is on by default: every controller requires a signed-in user and the `X-CSRF-TOKEN` header for every
-  state-changing method (`MapApiControllers`); an anonymous action says `[AllowAnonymous]` and must be on
-  the list in `EndpointSecurityTests`. Permission checks: `[RequirePermission(Permissions.…)]` on the action (or its
-  controller) plus the same on the request; a request that needs none says why with `[NoPermission("…")]`
+- Security is on by default: every endpoint requires a signed-in user and the `X-CSRF-TOKEN` header for every
+  state-changing method (`ApiEndpoints.MapModules`); an anonymous one says `.AllowAnonymous()` and must be on
+  the list in `EndpointSecurityTests`. Permission checks: `.RequirePermission(Permissions.…)` on the endpoint (or its
+  group) plus `[RequirePermission(…)]` on the request; a request that needs none says why with `[NoPermission("…")]`
   (`ModuleArchitectureTests` fails for a request with neither). Data visibility goes through `IAccessScope` /
   `AdministrationScope` — administration is scoped to the organizations of the admin's positions; only
   `roles.manage` is cabinet-wide (`audit.view` reads the organization's own trail; every trail needs
@@ -124,7 +129,7 @@ internal sealed class ChatsController : ApiControllerBase
 - Services (`<Feature>/Services/<Feature>Service`) are `internal sealed` classes shared by the handlers of **one** module
   (loading with access checks, mapping, file handling); a handler never calls another handler for that. Another module
   cannot even see them; it uses the module's contracts or an integration event.
-- Names (`NamingConventionTests`): `…Command` / `…Query` / `…Handler` in their use case folder, `…Controller` in `Controllers`, `…Dto` for
+- Names (`NamingConventionTests`): `…Command` / `…Query` / `…Handler` and `…Endpoint` in their use case folder, `…Endpoints` in `Endpoints`, `…Dto` for
   every type the API reads or writes, `Async` at the end of every method that returns a task, and methods named by a
   verb (`Get`, `List`, `Find`, `Create`, `Add`, `Update`, `Save`, `Delete`, `Remove`, `Set`, `Is`/`Can` for a
   question, …).
@@ -206,8 +211,8 @@ internal sealed class ChatsController : ApiControllerBase
   `openapi-typescript <file> --root-types --root-types-no-schema-prefix`) and make the client typecheck.
 - Rate limits: the general ones in `Limits/` (host; root `CLAUDE.md`, "Hosting") with the numbers from `RateLimits:*`
   (`RateLimitOptions`, platform), the policies `people-search` (the pickers) and `expensive-reads` (exports, the audit
-  log) per person in `AddRateLimiting()`; an action that streams a file carries `[LongAnswer]` (not counted among the
-  requests under way at once), one that takes more than 1 MB `[RequestSizeLimit]`; a module adds the named policies of its own endpoints in `AddServices`
+  log) per person in `AddRateLimiting()`; an endpoint that streams a file says `WithLongAnswer()` (not counted among the
+  requests under way at once), one that takes more than 1 MB `LimitRequestSize(…)`; a module adds the named policies of its own endpoints in `AddServices`
   (`activation` — Identity, `eusign-proxy` — Documents, `user-imports` — People: imports and trial imports per person,
   `RateLimits:UserImports`) and applies them with `RequireRateLimiting`.
 - Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is
@@ -216,7 +221,7 @@ internal sealed class ChatsController : ApiControllerBase
   `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands (a command ends
   with exit 2 and the messages: `OperatorCommands.CheckSettingsAsync`, review R4-W05).
 - Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`; token cookies are written only by the JWT handler / sign-in
-  manager, the activation cookie by `AccountActivationController`.
+  manager, the activation cookie by the endpoints of the activation (`ActivationCookie`).
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`
   (the file names still follow the former projects: `domain`, `application`, `infrastructure`, `web`, `common`). Guard
   field names (`Guard.Text(value, max, "Назва")`) are translated too. A new permission: `Permissions` module class

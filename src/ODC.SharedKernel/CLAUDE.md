@@ -20,7 +20,7 @@ Rules:
 
 - **No reference to another project of the cabinet and no package**
   (`ModuleArchitectureTests.Every_project_references_only_what_its_layer_may_use`). The framework reference to ASP.NET
-  Core is there only for `AuthorizeAttribute` and `BindNever`; a type that needs EF Core, the request or a service
+  Core is there only for `AuthorizeAttribute`; a type that needs EF Core, the request or a service
   belongs to the platform (`DomainErrors`, `ICurrentUser`).
 - Nothing a single module owns: an event, a request or a value of a module lives in that module's contracts.
 - The same StyleCop, analyzers and XML documentation rules as everywhere (`Directory.Build.props`); a `Texts.T(…)`

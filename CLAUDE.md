@@ -171,9 +171,10 @@ Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Window
 The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, six modules — business
 capabilities, each an assembly of its own with a contracts assembly —, the platform and the host. Inside every project
 the code is organized by feature (vertical slices with CQRS): a use case is a folder `Commands/<UseCase>/` or
-`Queries/<UseCase>/` with its request and handler, a file each (and the DTOs only it uses); the addresses of a feature are
-in one place, its controllers (`<Feature>/Controllers/<Name>Controller.cs`, ASP.NET Core MVC: ADR 0006), and a feature folder holds nothing but slices, folders of one kind (`Dtos`, `Domain`, `Persistence`, `Services`,
-`EventHandlers`, `Controllers`, `Options`) and sub-features (ADR 0005, `FolderLayoutTests`). The client is sliced by
+`Queries/<UseCase>/` with its request and handler, a file each (and the DTOs only it uses); its address is
+a minimal API endpoint in the same folder (`<UseCase>Endpoint`, ADR 0007), and `<Feature>/Endpoints/<Name>Endpoints.cs` lists the
+addresses of a feature with what they share. A feature folder holds nothing but slices, folders of one kind (`Dtos`, `Domain`, `Persistence`, `Services`,
+`EventHandlers`, `Endpoints`, `Options`) and sub-features (ADR 0005, `FolderLayoutTests`). The client is sliced by
 feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide of each project.
 
 ```
@@ -819,7 +820,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `WithoutSignInAttribute` (the client's page, static files, `/health`, `/csp-reports`): its cookies are not read and no
   token is renewed. `/health/ready` is worked out once in 5 s (`ReadinessReport`). `X-Forwarded-For` from an address that
   is no trusted proxy is a warning once an hour (`UntrustedProxyMiddleware`). A request body is at most 1 MB
-  (`WebServiceCollectionExtensions.MaxRequestSize`) unless its action has `[RequestSizeLimit]`; every text of an anonymous
+  (`WebServiceCollectionExtensions.MaxRequestSize`) unless its endpoint says `LimitRequestSize`; every text of an anonymous
   contract has `[MaxLength]` (audit RATE-12).
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
@@ -1206,9 +1207,10 @@ when it was never activated, else the notice of the reset with its button; its w
   once (503 `import_busy` after 10 s). CSV export quotes every field and neutralizes formulas after any separator
   except plain phone numbers (WEB-05); Markdown renders without raw HTML or generic attributes and through the sanitizer,
   which tells a link of the cabinet from another site's by the address resolved as a browser does it (`//host`, `/\host`: WEB-06).
-  `MapApiControllers` holds every bound request to the annotations of its contract (`RequestContracts`, 400
-  `validation` naming the field by its `[Display]`; not `AddValidation`, whose generator sees only one assembly) and
-  refuses U+0000 in every value an action binds (`NulCharacters`, 400 `invalid_characters`;
+  `ApiEndpoints.MapModules` holds every bound request to the annotations of its contract (`RequestContracts`, 400
+  `validation` naming the field by its `[Display]`; not `AddValidation`, whose generator sees only one assembly), refuses a
+  number that names no value of an enum (400 `bad_request`: the framework takes any) and
+  U+0000 in every value an endpoint binds (`NulCharacters`, 400 `invalid_characters`;
   PostgreSQL cannot store it), and `ApiExceptionHandler` maps a refused character from PostgreSQL to the same answer.
 - **Profile photo is mandatory**: claim `odc:photo` (claims factory) → `AccountSetupMiddleware` (API 403) and the client
   guard `requireReadyUser` (→ `/account/photo`). The photo goes to `PUT /api/v1/profile/photo` (multipart, crop fractions
@@ -1451,7 +1453,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `signing.signed-file-expired`); audit `signing.files-signed` / `signing.signed-file-deleted` (their details give
   the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
-- **The relay** (`EuSignRelay`, the action of `EuSignController`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
+- **The relay** (`EuSignRelay`, called by `RelayMessageEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
   requests, `sendTokenToRelay`), contacts only hosts of the trust list, the providers' known servers (`SigningOptions.KnownHosts`, in the code) or
   `Signing:AllowedHosts` (DNS names with a dot; the operator's list only adds: review R7-W08)
   on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and
@@ -1815,7 +1817,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   rotation (RFC 9700 §2.2.2 MUST for browser-held refresh tokens). Re-issuing the tokens of the current browser:
   `SignInManager.RefreshSignInAsync(user)` (password, language, photo, sign-out elsewhere) — it keeps `auth_time`, so it
   never extends the absolute lifetime.
-- State-changing API requests need the `X-CSRF-TOKEN` header (`AntiforgeryEndpointFilter`, which `MapApiControllers` puts on every controller; the token comes with the auth
+- State-changing API requests need the `X-CSRF-TOKEN` header (`AntiforgeryEndpointFilter`, which `ApiEndpoints.MapModules` puts on every address; the token comes with the auth
   context and is bound to the identity).
 - Private files (documents, signatures) live outside `wwwroot` (`App_Data/storage`) and are served only through the API
   after an access check.
@@ -1924,19 +1926,19 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   A PDF without `/ByteRange` has no signatures (the library would report "damaged data").
 - The audit log category filter uses the address parameter `category` (the API's `Action` prefix), not `action`; the
   trail filter uses `trail` (`platform` or an organization's code: its trail and the platform's entries about it).
-- **A controller's action**: never read the body before it is needed — an action that reads it itself takes no parameters
-  and its controller gets the services in the constructor (`EuSignController`), and a service in an action's parameters
-  must be registered, else MVC takes it for the body. `IFormFileCollection? files` holds only the files of the field
-  `files`.
+- **An endpoint's parameters**: never read the body before it is needed — an endpoint that reads it itself binds nothing of
+  it (`RelayMessageEndpoint`), and a service among the parameters must be registered, else the framework takes it for the
+  body. `IFormFileCollection` holds every file of the form, whatever its field is called: take those of a field with
+  `GetFiles("files")`. A required value left out is a `BadHttpRequestException` (`RouteHandlerOptions.ThrowOnBadRequest`), which
+  `ApiExceptionHandler` turns into 400 `bad_request`.
 - **Record contracts**: validation attributes go on the primary constructor parameters (`[Required] string Body`), never
   `[property: Required]`. An enum of a request contract is nullable (`[Required]` where the request must name it): one left
   out would arrive as its first value. `[MaxLength]`/`[MinLength]` only on a text or a list with a count
   (`RequestContracts.Applies`; review R4-A02). `ApiContractTests` checks every contract.
 - **API JSON**: enums are serialized as names and numbers strictly as numbers, a property named twice is refused (400; audit WEB-09), for endpoints, SignalR and
   the OpenAPI document alike (`ConfigureJson` in `WebServiceCollectionExtensions`); otherwise the generated types say
-  `number | string`. MVC describes every public property of a `[FromQuery]`/`[FromForm]` contract: a computed value is a
-  method or carries `[BindNever]` (left out by `ContractDescriptions`, which also keeps a form model whole), an optional
-  filter is nullable, and enum schemas stay free of `null` (`NonNullableEnumSchemaTransformer`).
+  `number | string`. An optional
+  filter of an `[AsParameters]` contract is nullable, a computed value is a get-only property or a method, and enum schemas stay free of `null` (`NonNullableEnumSchemaTransformer`).
 - **React Compiler runs before the Lingui macro** (`vite.config.ts`): a static element inside `<Trans>` (e.g.
   `<strong>Microsoft Authenticator</strong>`) can be hoisted into a memoized value, so the runtime message id no longer
   matches the catalog and the page shows an id like `OFoRj4`. Keep `<Trans>` children dynamic or use a plain `t`.
