@@ -449,6 +449,10 @@ public static class AuditChain
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await ExecuteAsync(connection, transaction, "SET TRANSACTION READ ONLY", cancellationToken);
 
+        // The application role ends a statement after two minutes (OrganizationDatabaseAdmin.ApplicationRoleSettings), less
+        // than a whole read of a large trail takes; the limit is this transaction's alone.
+        await ExecuteAsync(connection, transaction, string.Create(CultureInfo.InvariantCulture, $"SET LOCAL statement_timeout = '{CommandTimeoutSeconds}s'"), cancellationToken);
+
         // What the operator accepted ends the verification of what came before it (the key that sealed it is this one), so
         // only the checkpoints since then are read.
         var accepted = await LastSealedAsync(connection, transaction, "kind = 'Accepted'", key, trail, cancellationToken);

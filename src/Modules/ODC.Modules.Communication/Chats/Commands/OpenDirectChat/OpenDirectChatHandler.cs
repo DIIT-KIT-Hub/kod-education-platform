@@ -52,7 +52,7 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
         {
             // The other person opened the same chat at the same moment.
             db.DiscardChanges();

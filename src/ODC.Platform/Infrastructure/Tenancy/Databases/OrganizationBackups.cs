@@ -296,6 +296,15 @@ public sealed partial class OrganizationBackups(
 
             // A backup of an older schema is brought up to date before it is put in place (the registry names the latest).
             await admin.MigrateAsync(organization, database, cancellationToken);
+            try
+            {
+                await admin.AnalyzeAsync(organization, database, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // The data is whole without the statistics; autovacuum gathers them later.
+                LogNotAnalyzed(logger, organization.Code, exception);
+            }
 
             if (Directory.Exists(staged))
             {
@@ -441,6 +450,15 @@ public sealed partial class OrganizationBackups(
     /// <param name="marker">The marker found.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "A restore of the organization {Code} was interrupted while its database and files replaced the old ones ({Marker}); the replacement is finished now")]
     private static partial void LogFinishingRestore(ILogger logger, string code, string marker);
+
+    /// <summary>
+    /// Logs that the statistics of a restored database were not gathered.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The restored database of the organization {Code} was not analyzed: its queries may be slow until autovacuum gathers the statistics (or run ANALYZE there as its owner)")]
+    private static partial void LogNotAnalyzed(ILogger logger, string code, Exception exception);
 
     /// <summary>
     /// Logs a restore that goes on without the current audit trail, as the operator allowed.

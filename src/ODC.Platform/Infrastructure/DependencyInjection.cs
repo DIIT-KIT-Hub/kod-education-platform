@@ -141,7 +141,7 @@ public static class DependencyInjection
             services.AddDbContext<MasterDbContext>((provider, options) => options
                 .UseNpgsql(EF.IsDesignTime ? connectionString : master.ApplicationConnectionString, npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
-                    .EnableRetryOnFailure(maxRetryCount: 3))
+                    .ExecutionStrategy(static dependencies => new DatabaseExecutionStrategy(dependencies)))
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
@@ -157,7 +157,7 @@ public static class DependencyInjection
             services.AddDbContext<OrganizationDbContext>((provider, options) => options
                 .UseNpgsql(EF.IsDesignTime ? connectionString : provider.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(provider.GetRequiredService<OrganizationContext>().Require()), npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
-                    .EnableRetryOnFailure(maxRetryCount: 3))
+                    .ExecutionStrategy(static dependencies => new DatabaseExecutionStrategy(dependencies)))
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),

@@ -18,9 +18,21 @@ public sealed class DatabaseOptions
 {
     /// <summary>
     /// The name the cabinet's connections give the server (<c>application_name</c> in <c>pg_stat_activity</c> and the
-    /// server's log) unless the connection string names one.
+    /// server's log) unless the connection string names one. Npgsql names its pools by it in the metrics too
+    /// (<c>db.client.connection.pool.name</c>), so the pools of different work add a suffix.
     /// </summary>
     public const string ApplicationName = "odc";
+
+    /// <summary>
+    /// What the log's pool adds to the name.
+    /// </summary>
+    public const string LogSuffix = "-log";
+
+    /// <summary>
+    /// What the pools of the organizations' databases add to the name: one name for all of them, since a metric never names
+    /// an organization (<c>datname</c> of <c>pg_stat_activity</c> tells them apart).
+    /// </summary>
+    public const string OrganizationSuffix = "-org";
 
     /// <summary>
     /// The name of the sessions that hold the cabinet's advisory locks (<see cref="MasterLocks"/>).
@@ -127,20 +139,27 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
+    /// The name of a pool's connections.
+    /// </summary>
+    /// <param name="configured">The name the connection string gives, if any.</param>
+    /// <param name="suffix">What the pool adds to it, if anything.</param>
+    /// <returns>The name.</returns>
+    public static string NameOf(string? configured, string? suffix)
+        => (string.IsNullOrEmpty(configured) ? ApplicationName : configured) + suffix;
+
+    /// <summary>
     /// Limits the pool of a connection string (a smaller minimum pool is lowered to fit). The same string and limit
     /// always give the same text, so two users of one database share one pool.
     /// </summary>
     /// <param name="connectionString">The connection string.</param>
     /// <param name="maxPoolSize">The largest pool.</param>
+    /// <param name="nameSuffix">What the pool adds to the connections' name (<see cref="LogSuffix"/>), if anything.</param>
     /// <returns>The connection string with the limit.</returns>
-    public static string Pooled(string connectionString, int maxPoolSize)
+    public static string Pooled(string connectionString, int maxPoolSize, string? nameSuffix = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var builder = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize };
-        if (string.IsNullOrEmpty(builder.ApplicationName))
-        {
-            builder.ApplicationName = ApplicationName;
-        }
+        builder.ApplicationName = NameOf(builder.ApplicationName, nameSuffix);
 
         if (builder.MinPoolSize > maxPoolSize)
         {

@@ -39,8 +39,8 @@ internal sealed class DocumentConfiguration :
         builder.HasIndex(static d => d.RegistrationNumber).IsUnique();
 
         // The search of the list (the title or the number contains the term) reads these, not the table.
-        builder.HasIndex(static d => d.Title, "ix_documents_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex(static d => d.RegistrationNumber, "ix_documents_registration_number_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static d => d.Title, "ix_documents_title_trgm").HasDatabaseName("ix_documents_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static d => d.RegistrationNumber, "ix_documents_registration_number_trgm").HasDatabaseName("ix_documents_registration_number_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
         builder.HasIndex(static d => d.AuthorId);
         builder.HasIndex(static d => d.OrganizationUnitId);
         builder.HasIndex(static d => new { d.Status, d.CreatedAt });

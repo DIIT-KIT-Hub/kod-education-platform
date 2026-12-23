@@ -27,6 +27,6 @@ internal sealed class ListMyTicketsHandler(MasterDbContext db, ICurrentUser curr
             return PagedResult<TicketListItemDto>.Empty(request);
         }
 
-        return await desk.MapToListItems(TicketService.Filter(db.Tickets.AsNoTracking().Where(t => t.AuthorId == me), request, me)).ToPagedResultAsync(request, cancellationToken);
+        return await TicketService.Filter(db.Tickets.AsNoTracking().Where(t => t.AuthorId == me), request, me).ToPagedResultAsync(desk.MapToListItems, request, cancellationToken);
     }
 }

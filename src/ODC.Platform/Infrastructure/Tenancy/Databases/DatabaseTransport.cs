@@ -62,7 +62,8 @@ public static class DatabaseTransport
     /// The variables that make <c>pg_dump</c> and <c>pg_restore</c> protect their connection exactly as the cabinet
     /// protects its own: the mode, the root certificate — of the connection string, else of <c>PGSSLROOTCERT</c>, which
     /// Npgsql reads too, else with <c>verify-full</c> the system's store, as Npgsql does (libpq would look for a file in
-    /// the home folder and fail) —, the client certificate and channel binding.
+    /// the home folder and fail) —, the client certificate, channel binding and, only when the connection asks for it, the
+    /// direct start of TLS (PostgreSQL 17+; an older libpq does not know the variable and ignores it).
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="variable">Reads a variable of the server's environment.</param>
@@ -92,6 +93,11 @@ public static class DatabaseTransport
         Add(RootCertificateVariable, connection.RootCertificate, connection.SslMode == SslMode.VerifyFull ? "system" : null);
         Add("PGSSLCERT", connection.SslCertificate, null);
         Add("PGSSLKEY", connection.SslKey, null);
+        if (connection.SslNegotiation == SslNegotiation.Direct)
+        {
+            environment["PGSSLNEGOTIATION"] = "direct";
+        }
+
         return environment;
 
         void Add(string name, string? value, string? fallback)

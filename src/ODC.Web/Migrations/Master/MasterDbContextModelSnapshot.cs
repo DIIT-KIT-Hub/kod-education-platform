@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223070031_SecurityAudit";
+    public override string LastMigrationId => "20261223091014_PostgresPractices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1406,7 +1406,8 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("processed_at IS NULL AND dead_at IS NULL");
 
                 b.HasIndex("ProcessedAt")
-                    .HasDatabaseName("ix_outbox_messages_processed_at");
+                    .HasDatabaseName("ix_outbox_messages_processed_at")
+                    .HasFilter("processed_at IS NOT NULL");
 
                 b.ToTable("outbox_messages");
 
@@ -1592,23 +1593,24 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_audit_entries_trace_id")
                     .HasFilter("trace_id IS NOT NULL");
 
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_audit_entries_user_id");
+                b.HasIndex("EntityId", "OccurredAt")
+                    .HasDatabaseName("ix_audit_entries_organization")
+                    .HasFilter("entity_type = 'Organization'");
 
                 var index = b.HasIndex(new[] { "Details" }, "ix_audit_entries_details_trgm")
-                    .HasDatabaseName("ix_audit_entries_details");
+                    .HasDatabaseName("ix_audit_entries_details_trgm");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
 
                 var index0 = b.HasIndex(new[] { "IpAddress" }, "ix_audit_entries_ip_address_trgm")
-                    .HasDatabaseName("ix_audit_entries_ip_address");
+                    .HasDatabaseName("ix_audit_entries_ip_address_trgm");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
 
                 var index1 = b.HasIndex(new[] { "UserName" }, "ix_audit_entries_user_name_trgm")
-                    .HasDatabaseName("ix_audit_entries_user_name");
+                    .HasDatabaseName("ix_audit_entries_user_name_trgm");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index1, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });

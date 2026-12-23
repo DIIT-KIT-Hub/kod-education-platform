@@ -20,6 +20,11 @@ public sealed class ApiExceptionHandlerTests
     [InlineData("sign-in-ended", 401, "unauthenticated")]
     [InlineData("concurrency", 409, "concurrency")]
     [InlineData("duplicate", 409, "duplicate")]
+    [InlineData("command-timeout", 503, "database_busy")]
+    [InlineData("statement-timeout", 503, "database_busy")]
+    [InlineData("deadlock", 503, "database_busy")]
+    [InlineData("syntax", 500, "internal_error")]
+    [InlineData("cancelled", 500, "internal_error")]
     [InlineData("other", 500, "internal_error")]
     public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status, string code)
     {
@@ -31,6 +36,11 @@ public sealed class ApiExceptionHandlerTests
             "sign-in-ended" => new SignInEndedException("secret account"),
             "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
             "duplicate" => new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", new Npgsql.PostgresException("duplicate key secret", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.UniqueViolation)),
+            "command-timeout" => new Npgsql.NpgsqlException("reading from secret", new TimeoutException()),
+            "statement-timeout" => Refused(Npgsql.PostgresErrorCodes.QueryCanceled),
+            "deadlock" => new Microsoft.EntityFrameworkCore.Storage.RetryLimitExceededException("secret", new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", Refused(Npgsql.PostgresErrorCodes.DeadlockDetected))),
+            "syntax" => Refused(Npgsql.PostgresErrorCodes.SyntaxError),
+            "cancelled" => new OperationCanceledException("secret", Refused(Npgsql.PostgresErrorCodes.QueryCanceled)),
             _ => new InvalidOperationException("Connection string password=secret"),
         };
         var context = Request("/api/v1/roles");
@@ -62,6 +72,13 @@ public sealed class ApiExceptionHandlerTests
 
         Assert.False(handled);
     }
+
+    /// <summary>
+    /// A refusal of PostgreSQL.
+    /// </summary>
+    /// <param name="state">The SQLSTATE.</param>
+    /// <returns>The exception.</returns>
+    private static Npgsql.PostgresException Refused(string state) => new("refused secret", "ERROR", "ERROR", state);
 
     /// <summary>
     /// Builds a request whose services write problem details.

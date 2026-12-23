@@ -327,10 +327,10 @@ internal static partial class LoggingExtensions
         var pools = DatabaseOptions.Read(configuration);
         if (configuration.GetConnectionString("Logs") is { Length: > 0 } logs)
         {
-            return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize);
+            return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize, DatabaseOptions.LogSuffix);
         }
 
-        return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.LogsMaxPoolSize) : null;
+        return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.LogsMaxPoolSize, DatabaseOptions.LogSuffix) : null;
     }
 
     /// <summary>

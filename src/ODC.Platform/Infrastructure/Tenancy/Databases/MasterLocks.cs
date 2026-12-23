@@ -45,13 +45,16 @@ internal static class MasterLocks
     public const int KeepAliveSeconds = 30;
 
     /// <summary>
-    /// The settings of a lock's session: no idle or statement timeouts (the application role has its own:
-    /// <see cref="OrganizationDatabaseAdmin.ApplicationRoleSettings"/>, and a wait for a lock is one statement), and the
+    /// The settings of a lock's session: no timeouts of idling, of a statement, of a wait for a lock or of a transaction,
+    /// whatever the role or the server sets (the application role has its own:
+    /// <see cref="OrganizationDatabaseAdmin.ApplicationRoleSettings"/>, and a wait for a lock is one statement;
+    /// <c>transaction_timeout</c> exists since PostgreSQL 17, so it is set only where the server knows it), and the
     /// server's own TCP keepalive (<c>@keepalive</c> seconds; a Unix domain socket ignores it).
     /// </summary>
     private const string Settings = """
         SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false),
-               set_config('statement_timeout', '0', false),
+               set_config('statement_timeout', '0', false), set_config('lock_timeout', '0', false),
+               (SELECT set_config(s.name, '0', false) FROM pg_settings s WHERE s.name = 'transaction_timeout'),
                set_config('tcp_keepalives_idle', @keepalive, false), set_config('tcp_keepalives_interval', @keepalive, false)
         """;
 

@@ -90,8 +90,9 @@ internal sealed class ListDocumentsHandler(
             _ => documents.OrderByDescending(static d => d.CreatedAt),
         }).ThenById();
 
-        return await documents
-            .Select(d => new DocumentListItemDto(
+        // The counts of the signers are read for the page's rows only.
+        return await documents.ToPagedResultAsync(
+            rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
                 d.RegistrationNumber,
                 d.Title,
@@ -107,7 +108,8 @@ internal sealed class ListDocumentsHandler(
                         && (d.SigningMode == SigningMode.Parallel
                             || !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Order < s.Order))),
                 d.Author.PhotoId,
-                d.ArchivedFrom))
-            .ToPagedResultAsync(request, cancellationToken);
+                d.ArchivedFrom)),
+            request,
+            cancellationToken);
     }
 }

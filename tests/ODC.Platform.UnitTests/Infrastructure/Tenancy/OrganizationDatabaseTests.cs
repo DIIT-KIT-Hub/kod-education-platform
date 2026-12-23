@@ -76,7 +76,8 @@ public sealed class OrganizationDatabaseTests
         var named = new OrganizationOptions();
         named.DatabasesWithoutRoles.Add(emptied.DatabaseName);
         Assert.False(Databases(named).HasRoles(emptied));
-        Assert.Equal("odc", new NpgsqlConnectionStringBuilder(Databases(named).ConnectionStringOf(emptied)).Username);
+        var asOwner = new NpgsqlConnectionStringBuilder(Databases(named).ConnectionStringOf(emptied));
+        Assert.Equal(("odc", "odc-org"), (asOwner.Username, asOwner.ApplicationName));
         Assert.False(Databases(new OrganizationOptions { SeparateRoles = false }).HasRoles(emptied));
 
         // One password of two is nobody's setting.

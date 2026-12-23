@@ -104,7 +104,9 @@ public sealed class StorageQuota(IOptions<StorageQuotaOptions> options, ICurrent
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockKey + (long)area})", cancellationToken);
         var now = timeProvider.GetUtcNow();
         var held = db.Set<StorageReservation>();
-        await held.Where(r => r.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+
+        // Only this area's: the lock is the area's, and two areas removing one another's rows could wait for each other.
+        await held.Where(r => r.Area == area && r.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
 
         // Everything is theirs to administer: a quota never stands in a platform administrator's way.
         if (currentUser.Has(Permissions.Administration.AllOrganizations))

@@ -25,15 +25,18 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(static e => e.Changes).HasColumnType("jsonb");
         builder.HasIndex(static e => e.OccurredAt);
         builder.HasIndex(static e => e.Action);
-        builder.HasIndex(static e => e.UserId);
+
+        // The card of an organization reads the platform's entries about it, newest first.
+        builder.HasIndex(static e => new { e.EntityId, e.OccurredAt }).HasFilter("entity_type = 'Organization'").HasDatabaseName("ix_audit_entries_organization");
 
         // The trace identifier a person reports (the traceId of an answer) finds the entries of that request.
         builder.HasIndex(static e => e.TraceId).HasFilter("trace_id IS NOT NULL");
 
         // The search of the trail (ListAuditEntries: the name, the details or the address contain the term) reads these
-        // instead of the whole trail, the largest table of every database.
-        builder.HasIndex(static e => e.UserName, "ix_audit_entries_user_name_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex(static e => e.Details, "ix_audit_entries_details_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex(static e => e.IpAddress, "ix_audit_entries_ip_address_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        // instead of the whole trail, the largest table of every database. The names are given twice: the naming convention
+        // would replace the model's name in the database.
+        builder.HasIndex(static e => e.UserName, "ix_audit_entries_user_name_trgm").HasDatabaseName("ix_audit_entries_user_name_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static e => e.Details, "ix_audit_entries_details_trgm").HasDatabaseName("ix_audit_entries_details_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(static e => e.IpAddress, "ix_audit_entries_ip_address_trgm").HasDatabaseName("ix_audit_entries_ip_address_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
     }
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -165,6 +166,14 @@ internal sealed class IdentityService(
         }
 
         await RefreshIfChangedAsync(user, reservation);
+
+        // The service of breached passwords is asked now (the validator remembers its answer): inside the save it would be
+        // asked with the account's row locked in an open transaction.
+        foreach (var breaches in userManager.PasswordValidators.OfType<PwnedPasswordValidator>())
+        {
+            await breaches.ValidateAsync(userManager, user, newPassword);
+        }
+
         IdentityResult result;
         try
         {

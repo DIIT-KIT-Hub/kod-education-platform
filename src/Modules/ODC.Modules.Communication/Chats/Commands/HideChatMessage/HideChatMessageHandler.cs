@@ -51,10 +51,16 @@ internal sealed class HideChatMessageHandler(OrganizationDbContext db, IChatEven
             {
                 await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException exception) when (DatabaseErrors.IsRace(exception))
             {
                 // Another page of the user hid it at the same moment.
                 db.DiscardChanges();
+            }
+            catch (DbUpdateException exception) when (DatabaseErrors.IsForeignKeyViolation(exception))
+            {
+                // The message, or its chat, was deleted meanwhile.
+                db.DiscardChanges();
+                return Error.NotFound(Texts.T("Повідомлення не знайдено."));
             }
         }
 

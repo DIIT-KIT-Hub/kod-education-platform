@@ -21,7 +21,9 @@ namespace ODC.Web.Hosting;
 /// (an optimistic concurrency token) 409 <c>concurrency</c> and a row another request wrote first (a unique key) 409
 /// <c>duplicate</c>, a pending sign-in another request completed first 401 <c>no_pending_sign_in</c> (review R1-Q05; the sign-in
 /// slices answer it themselves, this covers every other path that ends a pending sign-in), a change of one's own account by
-/// a sign-in that was ended meanwhile 401 <c>unauthenticated</c> like any request of it (review R1-A02). Every answer carries a <c>code</c>.
+/// a sign-in that was ended meanwhile 401 <c>unauthenticated</c> like any request of it (review R1-A02), and a database
+/// that did not answer in time, refused the connection or gave up a statement 503 <c>database_busy</c> with
+/// <c>Retry-After</c> (logged as an error all the same). Every answer carries a <c>code</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="logger">The logger.</param>
@@ -52,6 +54,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
+            _ when IsDatabaseBusy(exception) => (StatusCodes.Status503ServiceUnavailable, Texts.T("База даних зараз перевантажена або недоступна. Спробуйте ще раз за кілька секунд."), "database_busy"),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася помилка на сервері. Спробуйте пізніше."), "internal_error"),
         };
 
@@ -84,6 +87,25 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire or PostgresErrorCodes.UntranslatableCharacter })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the database failed in a way that passes by itself, at any depth: no answer in time, no free connection, a
+    /// broken or refused one, a deadlock, a statement past the role's <c>statement_timeout</c>. A cancelled request is none.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The result.</returns>
+    private static bool IsDatabaseBusy(Exception exception)
+    {
+        for (Exception? current = exception; current is not null and not OperationCanceledException; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } or NpgsqlException { IsTransient: true })
             {
                 return true;
             }

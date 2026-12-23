@@ -28,6 +28,6 @@ internal sealed class ListAllTicketsHandler(MasterDbContext db, ICurrentUser cur
             return Error.Forbidden();
         }
 
-        return await desk.MapToListItems(TicketService.Filter(db.Tickets.AsNoTracking(), request, me)).ToPagedResultAsync(request, cancellationToken);
+        return await TicketService.Filter(db.Tickets.AsNoTracking(), request, me).ToPagedResultAsync(desk.MapToListItems, request, cancellationToken);
     }
 }

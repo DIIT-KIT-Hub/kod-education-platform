@@ -293,6 +293,23 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task Old_rows_are_deleted_batch_by_batch_and_only_the_chosen_ones()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 3, 0, 0, TimeSpan.Zero);
+        for (var day = 1; day <= 5; day++)
+        {
+            _world.Db.Add(new Notification(_world.EmployeeA.Id, NotificationKind.DocumentToSign, _world.EmployeeB.Id, Guid.NewGuid(), "Наказ", null, null, "/documents", now.AddDays(-day)));
+        }
+
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await using var db = new OrganizationDbContext(_database.OrganizationOptions);
+        var before = now.AddDays(-1);
+        Assert.Equal(4, await db.Set<Notification>().Where(n => n.CreatedAt < before).OrderBy(static n => n.CreatedAt).ExecuteDeleteInBatchesAsync(2, TestContext.Current.CancellationToken));
+        Assert.Equal(before, await db.Set<Notification>().Select(static n => n.CreatedAt).SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Read_notifications_go_after_their_retention_and_unread_ones_after_the_longer_one()
     {
         var now = new DateTimeOffset(2026, 12, 8, 3, 0, 0, TimeSpan.Zero);

@@ -102,7 +102,17 @@ internal sealed class SignedFileQuota(OrganizationDbContext db, IOptions<Signing
 
         var reservation = new SignedFileReservation(ownerId, size, now + ReservationLifetime);
         db.SignedFileReservations.Add(reservation);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The execution strategy may run this again: the row of the failed attempt must not be saved with the next one.
+            db.Entry(reservation).State = EntityState.Detached;
+            throw;
+        }
+
         return reservation;
     }
 }

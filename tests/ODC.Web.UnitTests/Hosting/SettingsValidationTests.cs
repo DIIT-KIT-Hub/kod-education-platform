@@ -354,6 +354,18 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public void Every_kind_of_pool_has_a_name_of_its_own()
+    {
+        // Npgsql tags the metrics of a pool with its application name: under one name the log's and the master's were one.
+        static string Name(string connectionString, string? suffix) => new Npgsql.NpgsqlConnectionStringBuilder(DatabaseOptions.Pooled(connectionString, 5, suffix)).ApplicationName!;
+
+        Assert.Equal("odc", Name("Host=db;Database=odc", null));
+        Assert.Equal("odc-log", Name("Host=db;Database=odc", DatabaseOptions.LogSuffix));
+        Assert.Equal("cabinet-log", Name("Host=db;Database=odc;Application Name=cabinet", DatabaseOptions.LogSuffix));
+        Assert.Equal("odc-org", DatabaseOptions.NameOf(null, DatabaseOptions.OrganizationSuffix));
+    }
+
+    [Fact]
     public void The_connections_of_every_server_follow_the_documented_formula()
     {
         var organizations = new OrganizationOptions { MaxPoolSize = 10, Servers = 2, MigrationParallelism = 4 };

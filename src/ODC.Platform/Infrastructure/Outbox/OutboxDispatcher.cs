@@ -338,8 +338,9 @@ internal sealed partial class OutboxDispatcher(
 
         var processedBefore = now - KeepProcessed;
         var deadBefore = now - KeepDead;
-        await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
         var messages = database.Set<OutboxMessage>();
+        await messages.Where(m => m.ProcessedAt != null && m.ProcessedAt < processedBefore).OrderBy(static m => m.ProcessedAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
+        await messages.Where(m => m.DeadAt != null && m.DeadAt < deadBefore).OrderBy(static m => m.DeadAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
         await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore && !messages.Any(m => m.Id == i.MessageId)).ExecuteDeleteAsync(cancellationToken);
         _cleaned[key] = now;
     }

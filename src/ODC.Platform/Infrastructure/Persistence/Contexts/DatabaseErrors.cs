@@ -38,6 +38,14 @@ public static class DatabaseErrors
             && string.Equals(postgres.ConstraintName, constraint, StringComparison.Ordinal);
 
     /// <summary>
+    /// Whether a save failed because a row it points at is gone (PostgreSQL 23503): another request deleted it meanwhile.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns><see langword="true"/> for a foreign key violation.</returns>
+    public static bool IsForeignKeyViolation(DbUpdateException exception)
+        => exception?.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
+
+    /// <summary>
     /// Whether a save raced another request: the same unique key written, or a row to change or delete already gone.
     /// </summary>
     /// <param name="exception">The failure.</param>

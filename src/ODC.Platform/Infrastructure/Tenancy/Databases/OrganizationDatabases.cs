@@ -143,11 +143,7 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
                 MaxPoolSize = MaxPoolSize,
                 ConnectionIdleLifetime = 60,
             };
-            if (string.IsNullOrEmpty(builder.ApplicationName))
-            {
-                builder.ApplicationName = DatabaseOptions.ApplicationName;
-            }
-
+            builder.ApplicationName = DatabaseOptions.NameOf(builder.ApplicationName, DatabaseOptions.OrganizationSuffix);
             if (separate)
             {
                 builder.Username = AppRole(organization.DatabaseName);

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Options;
@@ -44,13 +43,13 @@ internal sealed partial class NotificationRetentionService(
         if (retention.ReadDays > 0)
         {
             var read = now.AddDays(-retention.ReadDays);
-            deleted += await db.Set<Notification>().Where(n => n.ReadAt != null && n.ReadAt < read).ExecuteDeleteAsync(cancellationToken);
+            deleted += await db.Set<Notification>().Where(n => n.ReadAt != null && n.ReadAt < read).OrderBy(static n => n.ReadAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
         }
 
         if (retention.UnreadDays > 0)
         {
             var unread = now.AddDays(-retention.UnreadDays);
-            deleted += await db.Set<Notification>().Where(n => n.ReadAt == null && n.CreatedAt < unread).ExecuteDeleteAsync(cancellationToken);
+            deleted += await db.Set<Notification>().Where(n => n.ReadAt == null && n.CreatedAt < unread).OrderBy(static n => n.CreatedAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
         }
 
         return deleted;

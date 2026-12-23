@@ -54,10 +54,16 @@ internal sealed class ReactToChatMessageHandler(OrganizationDbContext db, TimePr
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (DatabaseErrors.IsRace(exception))
         {
             // A double click from two tabs: the other request has already saved the reaction.
             db.DiscardChanges();
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsForeignKeyViolation(exception))
+        {
+            // The message, or its chat, was deleted meanwhile.
+            db.DiscardChanges();
+            return Error.NotFound(Texts.T("Повідомлення не знайдено."));
         }
 
         return await room.PublishChangedMessageAsync(chatId, messageId, cancellationToken);

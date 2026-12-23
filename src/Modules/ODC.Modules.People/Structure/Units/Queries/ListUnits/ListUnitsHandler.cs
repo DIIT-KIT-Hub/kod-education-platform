@@ -58,8 +58,9 @@ internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog
             _ => units.OrderByDirection(static u => u.Name, request.IsDescending),
         }).ThenById();
 
-        var page = await units
-            .Select(u => new
+        // The staff is counted for the page's rows only.
+        var page = await units.ToPagedResultAsync(
+            rows => rows.Select(u => new
             {
                 u.Id,
                 u.Code,
@@ -68,8 +69,9 @@ internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog
                 Parent = u.Parent != null ? u.Parent.Name : null,
                 u.IsActive,
                 StaffCount = db.StaffPositions.Count(p => p.OrganizationUnitId == u.Id),
-            })
-            .ToPagedResultAsync(request, cancellationToken);
+            }),
+            request,
+            cancellationToken);
         return new PagedResult<UnitListItemDto>(
             [.. page.Items.Select(u => new UnitListItemDto(u.Id, u.Code, u.Name, CatalogUnitType.RefOf(types, u.TypeId), u.Parent, u.IsActive, u.StaffCount))],
             page.Page,

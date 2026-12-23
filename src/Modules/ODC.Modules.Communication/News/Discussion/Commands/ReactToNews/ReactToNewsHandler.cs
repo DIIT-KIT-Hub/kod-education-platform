@@ -61,10 +61,16 @@ internal sealed class ReactToNewsHandler(MasterDbContext db, ICurrentUser curren
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (DatabaseErrors.IsRace(exception))
         {
             // A double click from two tabs: the other request has already saved the reaction.
             db.DiscardChanges();
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsForeignKeyViolation(exception))
+        {
+            // The article or the comment was deleted meanwhile.
+            db.DiscardChanges();
+            return commentId is null ? DiscussionAccess.ArticleNotFound() : DiscussionAccess.CommentNotFound();
         }
 
         var counts = await db.NewsReactions

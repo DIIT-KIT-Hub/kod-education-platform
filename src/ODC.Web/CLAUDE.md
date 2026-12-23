@@ -110,7 +110,7 @@ internal sealed class ChatsController : ApiControllerBase
   `ToOk`/`ToCreated`/`ToNoContent`/`ToProblem`. Problem details carry `code` (= error code); the client switches on it,
   keep codes stable; `ApiExceptionHandler` gives every unexpected exception a code too (`validation`, `bad_request`,
   `forbidden`, `concurrency` and `duplicate` 409 for a row version or a unique key another request wrote first,
-  `internal_error`). `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
+  `database_busy` 503 for a database that timed out or broke off, `internal_error`). `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
   error through `DomainErrors.RunGuardedAsync`.
 - Security is on by default: every controller requires a signed-in user and the `X-CSRF-TOKEN` header for every
   state-changing method (`MapApiControllers`); an anonymous action says `[AllowAnonymous]` and must be on

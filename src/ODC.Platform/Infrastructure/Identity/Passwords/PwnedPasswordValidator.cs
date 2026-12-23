@@ -14,6 +14,8 @@ namespace ODC.Platform.Infrastructure.Identity.Passwords;
 /// Have I Been Pwned: only the first five characters of the password's SHA-1 hash leave the server, and responses are
 /// padded so the request does not reveal the result. When the service is unreachable the check is skipped (logged),
 /// so an outage does not block password changes: <see cref="CommonPasswordValidator"/> asks nobody and always checks.
+/// The answer about the last password is remembered for the scope, so a caller may ask before it opens a transaction and
+/// the check Identity makes inside it waits for no other server while the account's row is locked.
 /// </summary>
 /// <param name="clientFactory">The HTTP client factory.</param>
 /// <param name="options">The options.</param>
@@ -30,6 +32,11 @@ internal sealed partial class PwnedPasswordValidator(
     /// </summary>
     public const string HttpClientName = "pwned-passwords";
 
+    /// <summary>
+    /// The hash of the last password checked in this scope and whether it is in a breach (an unavailable service: no).
+    /// </summary>
+    private (string Hash, bool Breached)? _last;
+
     /// <inheritdoc />
     [SuppressMessage("Security", "CA5350:Do Not Use Weak Cryptographic Algorithms", Justification = "The range API is keyed by SHA-1 prefixes; the hash is a lookup key, not a security control.")]
     public async Task<IdentityResult> ValidateAsync(UserManager<User> manager, User user, string? password)
@@ -45,6 +52,38 @@ internal sealed partial class PwnedPasswordValidator(
 #pragma warning disable S4790 // The service's lookup is by SHA-1; nothing is protected by it.
         var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(PasswordText.Normalize(password))));
 #pragma warning restore S4790
+        if (_last is not { } last || !string.Equals(last.Hash, hash, StringComparison.Ordinal))
+        {
+            last = (hash, await IsBreachedAsync(settings, hash, aborted));
+            _last = last;
+        }
+
+        return last.Breached
+            ? IdentityResult.Failed(new IdentityError
+            {
+                Code = "PasswordBreached",
+                Description = Texts.T("Цей пароль трапляється у відомих витоках даних. Оберіть інший."),
+            })
+            : IdentityResult.Success;
+    }
+
+    /// <summary>
+    /// Logs a skipped check.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Breached password check skipped: the service is unavailable")]
+    private static partial void LogUnavailable(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Asks the service whether a password is in a breach.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="hash">The password's hash.</param>
+    /// <param name="aborted">Cancelled when the client gives up.</param>
+    /// <returns>Whether it is; <see langword="false"/> while the service is unavailable.</returns>
+    private async Task<bool> IsBreachedAsync(PasswordSecurityOptions settings, string hash, CancellationToken aborted)
+    {
         var (prefix, suffix) = (hash[..5], hash[5..]);
         try
         {
@@ -62,11 +101,7 @@ internal sealed partial class PwnedPasswordValidator(
                     && int.TryParse(line.AsSpan(separator + 1), CultureInfo.InvariantCulture, out var count)
                     && count > 0)
                 {
-                    return IdentityResult.Failed(new IdentityError
-                    {
-                        Code = "PasswordBreached",
-                        Description = Texts.T("Цей пароль трапляється у відомих витоках даних. Оберіть інший."),
-                    });
+                    return true;
                 }
             }
         }
@@ -75,14 +110,6 @@ internal sealed partial class PwnedPasswordValidator(
             LogUnavailable(logger, exception);
         }
 
-        return IdentityResult.Success;
+        return false;
     }
-
-    /// <summary>
-    /// Logs a skipped check.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">The exception.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Breached password check skipped: the service is unavailable")]
-    private static partial void LogUnavailable(ILogger logger, Exception exception);
 }

@@ -184,6 +184,7 @@ public sealed partial class DatabaseInitializer(
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
         await ReportLocaleAsync(cancellationToken);
+        await ReportUnsafeSettingsAsync(cancellationToken);
         ReportBackupRoot();
 
         // The key of the platform's files exists, or is created now (audited) before anything encrypts with it; a master
@@ -292,6 +293,15 @@ public sealed partial class DatabaseInitializer(
             await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
             await held.EnsureHeldAsync(cancellationToken);
             await owner.Database.MigrateAsync(cancellationToken);
+            try
+            {
+                // A dump carries no statistics of the planner.
+                await owner.Database.ExecuteSqlRawAsync("ANALYZE", cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogNotAnalyzed(logger, exception);
+            }
         }
 
         await PrepareMasterRoleAsync(cancellationToken);
@@ -397,6 +407,22 @@ public sealed partial class DatabaseInitializer(
     /// <param name="database">The master database.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The master database {Database} is not in UTF8 or its locale (LC_CTYPE) does not fold Ukrainian letters: names, codes and addresses compare case-sensitively in Cyrillic and their unique indexes admit «ІТ» beside «іт». Create the cluster with a UTF-8 locale (initdb --locale-provider=icu --icu-locale=uk-UA, docs/DEPLOYMENT.md)")]
     private static partial void LogLocaleFoldsNothing(ILogger logger, string database);
+
+    /// <summary>
+    /// Logs settings of the PostgreSQL server that endanger the data.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="settings">The settings that are off.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PostgreSQL server runs with {Settings} off: a power cut may damage the databases (fsync, full_page_writes), or they bloat until the transaction identifiers run out (autovacuum, track_counts). Turn them on in postgresql.conf (docs/DEPLOYMENT.md)")]
+    private static partial void LogUnsafeSettings(ILogger logger, string settings);
+
+    /// <summary>
+    /// Logs that the statistics of the restored master database were not gathered.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The restored master database was not analyzed: its queries may be slow until autovacuum gathers the statistics (or run ANALYZE there as its owner)")]
+    private static partial void LogNotAnalyzed(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs a PostgreSQL server without the known security fixes.
@@ -647,6 +673,27 @@ public sealed partial class DatabaseInitializer(
         if (changed is not null)
         {
             LogCollationChanged(logger, changed);
+        }
+    }
+
+    /// <summary>
+    /// Warns when the PostgreSQL server runs with a protection of the data turned off: without <c>fsync</c> or
+    /// <c>full_page_writes</c> a power cut may leave a database that cannot be read, without <c>autovacuum</c> (or
+    /// <c>track_counts</c>, which it needs) the queues bloat and the transaction identifiers run out.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportUnsafeSettingsAsync(CancellationToken cancellationToken)
+    {
+        var off = await db.Database
+            .SqlQueryRaw<string?>("""
+                SELECT string_agg(name, ', ' ORDER BY name) AS "Value" FROM pg_settings
+                WHERE name IN ('autovacuum', 'fsync', 'full_page_writes', 'track_counts') AND setting = 'off'
+                """)
+            .SingleAsync(cancellationToken);
+        if (off is not null)
+        {
+            LogUnsafeSettings(logger, off);
         }
     }
 

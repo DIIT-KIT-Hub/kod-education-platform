@@ -298,6 +298,21 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         => MigrateAsync(organization, null, cancellationToken);
 
     /// <summary>
+    /// Gathers the planner's statistics of a database of the organization as its owner: a dump carries none of what
+    /// <c>ANALYZE</c> found, so until autovacuum comes round the plans of a restored database are guesses.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when every table is analyzed.</returns>
+    public async Task AnalyzeAsync(Organization organization, string database, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        await using var db = OwnerContext(organization, database);
+        await db.Database.ExecuteSqlRawAsync("ANALYZE", cancellationToken);
+    }
+
+    /// <summary>
     /// Brings a database of the organization (its own or the one a backup is restored into) to the latest migration as
     /// its owner and keeps its audit trail append-only for the application role.
     /// </summary>
@@ -990,7 +1005,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         return new(new DbContextOptionsBuilder<OrganizationDbContext>()
             .UseNpgsql(connectionString.ConnectionString, npgsql => npgsql
                 .MigrationsAssembly(ModelRules.MigrationsAssembly)
-                .EnableRetryOnFailure(maxRetryCount: 3)
+                .ExecutionStrategy(static dependencies => new DatabaseExecutionStrategy(dependencies))
                 .CommandTimeout((int)databases.MigrationTimeout.TotalSeconds))
             .UseSnakeCaseNamingConvention()
             .Options);

@@ -18,6 +18,7 @@
   "Документ не можна перевести в цей статус.": "The document cannot be given this status.",
   "Запит некоректний. Оновіть сторінку та спробуйте ще раз.": "The request is invalid. Refresh the page and try again.",
   "Сталася помилка на сервері. Спробуйте пізніше.": "Something went wrong on the server. Try again later.",
+  "База даних зараз перевантажена або недоступна. Спробуйте ще раз за кілька секунд.": "The database is overloaded or unavailable right now. Try again in a few seconds.",
   "КОД REST API": "ODC REST API",
   "Додайте фото профілю, щоб користуватися кабінетом.": "Add a profile photo to use the cabinet.",
   "Час на підтвердження входу минув. Увійдіть знову.": "The time to confirm the sign-in has run out. Sign in again.",

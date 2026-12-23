@@ -83,6 +83,23 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_verification_has_a_time_limit_of_its_own_and_leaves_the_sessions_alone()
+    {
+        // The application role ends a statement after two minutes: whole reads of a large trail never finished.
+        await PrepareAsync();
+        await WriteAsync(2);
+        await using var connection = Connection();
+        await connection.OpenAsync(Token);
+        await RunAsync(connection, "SET statement_timeout = '2min'");
+
+        var report = await AuditChain.VerifyAsync(connection, _key, Trail, Anchors.Read(Trail, _key.Id), full: true, Token);
+
+        Assert.True(report.IsWhole, report.Describe());
+        await using var command = new NpgsqlCommand("SHOW statement_timeout", connection);
+        Assert.Equal("2min", await command.ExecuteScalarAsync(Token));
+    }
+
+    [Fact]
     public async Task Entries_written_before_the_chain_began_are_taken_in_by_their_moments()
     {
         // Nothing is linked before the beginning, so the entries of an earlier version come first and the archive can take

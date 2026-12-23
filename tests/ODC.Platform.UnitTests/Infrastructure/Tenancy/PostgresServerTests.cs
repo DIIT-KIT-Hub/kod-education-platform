@@ -67,6 +67,10 @@ public sealed class PostgresServerTests
 
         Assert.Equal(("verify-full", "/etc/odc/pg-ca.pem", "require"), (environment["PGSSLMODE"], environment["PGSSLROOTCERT"], environment["PGCHANNELBINDING"]));
         Assert.False(environment.ContainsKey("PGSSLCERT"));
+        Assert.False(environment.ContainsKey("PGSSLNEGOTIATION"));
+
+        connection.SslNegotiation = SslNegotiation.Direct;
+        Assert.Equal("direct", DatabaseTransport.ToolEnvironment(connection, static _ => null)["PGSSLNEGOTIATION"]);
     }
 
     [Fact]

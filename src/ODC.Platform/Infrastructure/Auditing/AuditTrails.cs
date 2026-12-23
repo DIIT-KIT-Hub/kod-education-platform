@@ -80,29 +80,34 @@ public sealed partial class AuditTrails(
     /// <param name="full">Whether to verify whole.</param>
     /// <param name="byOperator">Whether the operator asked (a whole chain is then audited too).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The reports, the platform's first; an organization that could not be verified has none.</returns>
+    /// <returns>The reports, the platform's first; a trail that could not be verified has none.</returns>
     public async Task<IReadOnlyList<(string Name, AuditChainReport? Report)>> VerifyAllAsync(bool full, bool byOperator, CancellationToken cancellationToken)
     {
-        List<(string, AuditChainReport?)> reports = [(AuditChain.PlatformTrail, await VerifyAsync(null, full, byOperator, cancellationToken))];
+        List<(string, AuditChainReport?)> reports = [];
+        await VerifyOneAsync(AuditChain.PlatformTrail, null);
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
-            if (!organization.IsActive || !schema.IsReady(organization))
+            if (organization.IsActive && schema.IsReady(organization))
             {
-                continue;
-            }
-
-            try
-            {
-                reports.Add((organization.Code, await VerifyAsync(organization, full, byOperator, cancellationToken)));
-            }
-            catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
-            {
-                LogUnverified(logger, organization.Code, exception);
-                reports.Add((organization.Code, null));
+                await VerifyOneAsync(organization.Code, organization);
             }
         }
 
         return reports;
+
+        // One trail that cannot be read — the platform's too — never keeps the others from being verified.
+        async Task VerifyOneAsync(string name, Organization? organization)
+        {
+            try
+            {
+                reports.Add((name, await VerifyAsync(organization, full, byOperator, cancellationToken)));
+            }
+            catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
+            {
+                LogUnverified(logger, name, exception);
+                reports.Add((name, null));
+            }
+        }
     }
 
     /// <summary>
@@ -302,13 +307,13 @@ public sealed partial class AuditTrails(
     private static partial void LogAnchorsRestored(ILogger logger, string trail, int count, string file);
 
     /// <summary>
-    /// Logs an organization whose trail could not be verified.
+    /// Logs a trail that could not be verified.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="organization">The organization's code.</param>
+    /// <param name="trail">The organization's code, or <c>platform</c>.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The audit trail of the organization {Organization} could not be verified")]
-    private static partial void LogUnverified(ILogger logger, string organization, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The audit trail {Trail} could not be verified")]
+    private static partial void LogUnverified(ILogger logger, string trail, Exception exception);
 
     /// <summary>
     /// The connection string of a trail's database (its application role, which may read the trail and add to it).
