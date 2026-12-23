@@ -21,15 +21,15 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
     public const int MaxRepeats = 300;
 
     /// <summary>
+    /// The time a count lasts, from the first renewal in it.
+    /// </summary>
+    public static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// The sign-ins counted at once. Each must have renewed its tokens within a minute, so a server never gets near it;
     /// beyond it a further sign-in is served uncounted rather than refused.
     /// </summary>
     private const int MaxSignIns = 100_000;
-
-    /// <summary>
-    /// The time a count lasts, from the first renewal in it.
-    /// </summary>
-    public static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// Guards the counts.

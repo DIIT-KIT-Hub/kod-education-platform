@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Errors;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -44,9 +45,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
                 return false;
             }
 
-            if (throttle.Count("unreadable-request") is { } count)
+            var count = throttle.Count("unreadable-request");
+            if (count is not null && logger.IsEnabled(LogLevel.Information))
             {
-                LogUnreadable(logger, httpContext.Request.Path, unreadable.StatusCode, count);
+                LogUnreadable(logger, httpContext.Request.Path, unreadable.StatusCode, count.Value);
             }
         }
 
@@ -78,6 +80,12 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = OdcTelemetry.CurrentTraceId() ?? httpContext.TraceIdentifier;
         RequestStatistics.Current?.Answered(code);
+
+        if (exception is SignInEndedException)
+        {
+            // The browser whose sign-in ended forgets what it kept, as after the handler's own 401 (review JWT-N3).
+            ClearSiteData.Write(httpContext.Response);
+        }
 
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
