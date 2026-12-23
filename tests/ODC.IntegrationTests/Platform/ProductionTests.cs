@@ -30,11 +30,11 @@ public sealed class ProductionTests(OdcApplication app)
             Assert.False(context.Headers.Contains("Server"));
         }
 
-        // The API description is for Development only: in Production nothing maps it, and an address no endpoint serves
-        // falls under the fallback policy (a signed-in user), as in Development it is open to everyone.
+        // The API description is for Development only: in Production nothing maps it, and an address nothing answers at
+        // is not found, for a visitor and a signed-in person alike (no token is read for it: review PIPE-03).
         using (var openApi = await client.GetAsync("/openapi/v1.json"))
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, openApi.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, openApi.StatusCode);
         }
 
         // Another host name is refused (AllowedHosts), so links and redirects are never built from a forged Host.

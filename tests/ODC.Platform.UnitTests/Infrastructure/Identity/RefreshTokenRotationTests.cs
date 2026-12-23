@@ -406,6 +406,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
 
         var current = await SignInAsync();
         var id = current.SignIn!.Id;
+
         // The password changed in this browser: the family follows the new stamp, the old stamp no longer matches.
         Assert.Equal(Stamp, await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
         await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");

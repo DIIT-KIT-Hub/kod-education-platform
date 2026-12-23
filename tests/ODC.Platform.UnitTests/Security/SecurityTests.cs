@@ -53,6 +53,30 @@ public sealed class SecurityTests
     }
 
     [Theory]
+    [InlineData(StatusCodes.Status401Unauthorized, null, BearerChallenge.Plain)]
+    [InlineData(StatusCodes.Status401Unauthorized, BearerChallenge.InvalidToken, BearerChallenge.InvalidToken)]
+    [InlineData(StatusCodes.Status403Forbidden, null, "")]
+    [InlineData(StatusCodes.Status200OK, null, "")]
+    public async Task Every_401_names_its_challenge_and_no_other_answer_does(int status, string? written, string expected)
+    {
+        var context = Context("/api/v1/documents", https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(_ =>
+        {
+            context.Response.StatusCode = status;
+            if (written is not null)
+            {
+                context.Response.Headers.WWWAuthenticate = written;
+            }
+
+            return Task.CompletedTask;
+        }).InvokeAsync(context);
+        await StartResponse(context);
+
+        Assert.Equal(expected, context.Response.Headers.WWWAuthenticate.ToString());
+    }
+
+    [Theory]
     [InlineData(true, false, "odc.example.com", true, "max-age=31536000; includeSubDomains")]
     [InlineData(true, true, "odc.example.com", true, "max-age=31536000; includeSubDomains; preload")]
     [InlineData(false, false, "odc.example.com", true, "max-age=31536000")]

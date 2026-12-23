@@ -13,7 +13,7 @@ Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — re
 `docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
-(namespaces too), and every runtime identifier uses the same prefix: cookies `__Host-odc.*`, claim types `odc:*`, JWT
+(namespaces too), and every runtime identifier uses the same prefix: cookies `__Host-Http-odc.*`, claim types `odc:*`, JWT
 issuer `urn:odc`, Data Protection application `ODC` and purposes `ODC.*`, the embedded translation prefix `odc-i18n:`,
 the user-secrets id `odc-web-…`, log files `odc-*.log`, the database `odc`, demo accounts `@odc.local`. The old `kod`
 names are gone (only the git branch `KOD/full-refactoring` and the repository folder keep them). Changing any of these
@@ -339,7 +339,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   between loses nothing: it is delivered again, and only a message that went dead leaves the participation out until
   the route or the chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves, and only a member
   (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person, and adds
-  nobody to a group chat, the organization's own people included (`AddChatMembersHandler`, review TEN-N3).
+  nobody to a group chat, the organization's own people included, and begins no group (`AddChatMembersHandler`,
+  `CreateGroupChatHandler`, review TEN-N3).
   `EnsurePresentAsync` copies the profile and records a participation that is no admission
   (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for
   a platform administrator at work there (middleware); an admission turns it into one. `Memberships.ParticipateAsync` writes a
@@ -800,7 +801,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 
 - `SpaHostingExtensions`: static files of `Spa:Root` (`../ODC.Client/dist` in development, `ClientApp` when published;
   `/assets/*` cached for a year, the rest revalidated) and `index.html` as the fallback of every route without a file
-  extension. Unknown `/api/*` addresses answer 404 problem details; the former `/app/*` addresses redirect to the root.
+  extension. Unknown `/api/*` addresses answer 404 problem details, any other address nothing answers at (a file that does
+  not exist) a plain 404 to everybody — no token is read for it, so the fallback policy would otherwise challenge it —; the
+  former `/app/*` addresses redirect to the root.
 - Errors answer with problem details (`ApiExceptionHandler`, RFC 9457), each with a `code`: also the answers of the
   pipeline — `unauthenticated` (401), `permission_required` (a policy's 403, before any data is read),
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
@@ -824,7 +827,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   handler clears the others): `SecurityHeadersMiddleware`, `StrictTransportSecurityMiddleware` (HSTS).
 - **The limits over time are the cabinet's**: a server enforces its share, the limit divided by `Organizations:Servers` and
   rounded up (`RateLimitShare`, applied by `RateLimitOptions.ShareAmong` as the options are read and by
-  `PersonRateLimits.Within`; review RATE-N1); the requests under way at once are each server's own.
+  `PersonRateLimits.Within`, and by `SubmissionLimits`; review RATE-N1); the requests under way at once are each server's own, and
+  `ForeignAddresses`, which the master database counts for every server, stays whole.
 - **Rate limits come in two layers** (`src/ODC.Web/Limits`, `RateLimitOptions`; the limits of one module are in its own
   options of the same section `RateLimits`). First `AddressRateLimitMiddleware`, by the
   client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):
@@ -844,7 +848,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`; a
   start they refuse exits 2, which systemd does not repeat):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
-  not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`),
+  not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`), `Security:Hsts:Preload` needs `IncludeSubDomains` (in every environment),
   `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` (audit OPS-09; in every environment), PostgreSQL on
   another machine needs `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail
   server TLS. Production needs a Data Protection
@@ -878,7 +882,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `App_Data/keys` encrypted with Data Protection; one it cannot read is replaced, logged as critical and audited as
   `auth.signing-key-replaced` by `JwtKeyMonitor`, which also warns of a file older than `SigningKeyLongestAge`, a year, and
   of no `SigningKeyPath` outside Development). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
-  read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), and its claims are
+  read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), its key is the one whose
+  identifier is exactly that `kid` (`IssuerSigningKeyResolver`: left to itself the library accepted a token whose `kid` did not match exactly, `JwtForgeryTests`), and its claims are
   required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
   code. The kinds: access `at+jwt` (5 min; only the claims `JwtTokenService` lists: `sub`, `sid`, `auth_time`, `amr`, language, photo and
   permissions — never a name or an address, which the handler adds to the request's identity from the database: JWT-09)
@@ -895,8 +900,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   cancelled (JWT-02). **Idle means the person** (JWT-03): a rotation moves no end, only `PUT /api/v1/auth/session/activity`
   does (`RecordActivityAsync`, `LastActivityAt`), which the client sends for the pointer and the keyboard
   (`shared/session/sessionWatch.ts`); whatever a page sends by itself counts for nothing.
-  `JwtAuthenticationHandler` (scheme `Jwt`, `AppSignInManager.AuthenticationScheme`) reads `__Host-odc.at`, falls back to
-  `__Host-odc.rt` (rotates, re-reads the user: active + stamp, rebuilds claims) only when the response can still set
+  `JwtAuthenticationHandler` (scheme `Jwt`, `AppSignInManager.AuthenticationScheme`) reads `__Host-Http-odc.at`, falls back to
+  `__Host-Http-odc.rt` (rotates, re-reads the user: active + stamp, rebuilds claims) only when the response can still set
   cookies, and answers 401 / 403 (never redirects: the client handles sign-in). The token cookies are written as the
   response starts (`OnStarting`), so an exception's answer, which clears the headers, still carries the rotated token
   (JWT-05), and only while the sign-in stands. **Their contents are encrypted** (`TokenCookies`, RFC 10017 §6.1.3.2: a Data
@@ -969,7 +974,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   counts together (the Kelvin sign, a decomposed accent). The account is looked up first, then the attempt goes one
   of two ways:
   - a **known device** (a browser the account completed a sign-in on keeps a device cookie: `KnownDevices`,
-    `__Host-odc.device`, Data Protection, up to 5 accounts, a nonce each, 180 days; the OWASP device cookie) is judged
+    `__Host-Http-odc.device`, Data Protection, up to 5 accounts, a nonce each, 180 days; the OWASP device cookie) is judged
     by its own guard only, never by the source's pause (review R1-Q03): `KnownDeviceLockThreshold` (10) wrong passwords
     over the nonce's whole life (`DeviceLimits`: window and lock = `KnownDeviceLifetime`), after which it counts as
     unknown until a sign-in completes on it again and issues a new nonce — a stolen cookie buys at most ten guesses,
@@ -1057,7 +1062,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   and the code (`POST /api/v1/auth/login/passkey/options`, then `/login/passkey`: `SignInFlow.CompleteWithPasskeyAsync`,
   `amr` mfa), since the device must verify the person. `PasskeySettings` fixes the host and the one accepted origin by
   `Email:SiteUrl` (another host makes every passkey useless; a local server must be opened at exactly that address).
-  `PasskeyCeremonies` keeps the challenge in `__Host-odc.passkey` (5 min, its purpose and account, redeemed once through
+  `PasskeyCeremonies` keeps the challenge in `__Host-Http-odc.passkey` (5 min, its purpose and account, redeemed once through
   `TwoFactorRedemptions`). Adding one (`/api/v1/profile/passkeys/options`, then `POST /api/v1/profile/passkeys`) needs the
   authenticator's code; at most `Passkey.MaxPerAccount` (10); the notice and the audit entry are in the save. Every
   refusal of a sign-in answers `passkey_failed`; no lock counts it and the second factor's lock does not stop it. An
@@ -1169,7 +1174,7 @@ when it was never activated, else the notice of the reset with its button; its w
   cut off in between leaves nothing half done and an account changed meanwhile is decided on as it is.
 - State: `ActivationChallenge` rows (`activation_challenges`: SHA-256 of the address, nullable user, code encrypted with
   Data Protection, expiry, failed attempts, `VerifiedAt`, `VerifiedBrowser`, `xmin`), bound to the browser by the
-  encrypted cookie `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
+  encrypted cookie `__Host-Http-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
   nonce of its own: the right code records the SHA-256 of that nonce, and only that browser sees the password step and
   may set the password (another browser holding a ticket of the same request gets `activation_expired`). Codes of one
   address are issued and checked one at a time (`pg_advisory_xact_lock` of the address inside a transaction). Only the
@@ -1464,7 +1469,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   Ukrainian source is `Source*` (used for seeding). Seeded role and unit-type names are translated in display-only DTOs
   via `StoredText.Display` (never in edit models — a translated name must not be saved back).
 - Database data (audit details, user-entered names, seed data) is not translated.
-- Culture: `LanguageCultureProvider` (claim `odc:lang` from the profile, then cookie `__Host-odc.lang`, else uk-UA);
+- Culture: `LanguageCultureProvider` (claim `odc:lang` from the profile, then cookie `__Host-Http-odc.lang`, else uk-UA);
   `UseRequestLocalization` runs **after** authentication. Language switch, only in the profile (like the theme, kept per browser): `PUT /api/v1/auth/language` (saves the
   profile, sets the cookie, re-issues the tokens).
 - **React client**: Lingui with Ukrainian source texts — ``t`Зберегти` `` / `<Trans>` from `@lingui/react/macro`,

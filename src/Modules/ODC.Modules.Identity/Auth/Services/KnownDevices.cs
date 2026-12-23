@@ -7,7 +7,7 @@ using ODC.Modules.Identity.Auth.Options;
 namespace ODC.Modules.Identity.Auth.Services;
 
 /// <summary>
-/// The browsers that signed in successfully (OWASP device cookies, review L2): the <c>__Host-odc.device</c> cookie,
+/// The browsers that signed in successfully (OWASP device cookies, review L2): the <c>__Host-Http-odc.device</c> cookie,
 /// encrypted with Data Protection, holds a random nonce per account that completed a sign-in there (at most
 /// <see cref="MaxAccounts"/>, the newest kept) with the moment it was issued. A password typed on such a browser is
 /// guarded per device (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.DeviceKey"/>) and by
@@ -35,7 +35,7 @@ internal sealed class KnownDevices(
     /// <summary>
     /// The name of the cookie.
     /// </summary>
-    public const string CookieName = "__Host-odc.device";
+    public const string CookieName = "__Host-Http-odc.device";
 
     /// <summary>
     /// The most accounts one browser remembers (a shared computer).

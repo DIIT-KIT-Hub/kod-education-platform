@@ -51,7 +51,7 @@ public sealed class CookieTests(OdcApplication app)
         Assert.All(cookies, static cookie =>
         {
             var attributes = cookie.Split(';').Skip(1).Select(static part => part.Trim().ToLowerInvariant()).ToList();
-            Assert.StartsWith("__Host-", cookie, StringComparison.Ordinal);
+            Assert.StartsWith("__Host-Http-odc.", cookie, StringComparison.Ordinal);
             Assert.Contains("path=/", attributes);
             Assert.Contains("secure", attributes);
             Assert.Contains("httponly", attributes);

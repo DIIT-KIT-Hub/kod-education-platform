@@ -22,7 +22,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
 
     /// <summary>
     /// The endpoints open to anonymous visitors: the sign-in and the account activation, the client's page and its
-    /// former addresses, the 404 of unknown API addresses, the health status words and, in Development, the OpenAPI
+    /// former addresses, the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
     /// document with its reference page.
     /// </summary>
     private static readonly HashSet<string> Anonymous =
@@ -32,6 +32,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "GET /app/{**path}",
         "GET /{*path:nonfile}",
         "HEAD /{*path:nonfile}",
+        "* /{**path}",
         "* /health/live",
         "* /health/ready",
         "POST /csp-reports",
@@ -61,7 +62,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     ];
 
     /// <summary>
-    /// State-changing endpoints without the antiforgery token: the 404 of unknown API addresses and the health status
+    /// State-changing endpoints without the antiforgery token: the 404 of unknown addresses and the health status
     /// words (any method; nothing changes); the SignalR hub,
     /// which accepts connections of the own origin only and through which the client changes nothing (every change goes
     /// through the API; the only call is the typing signal).
@@ -69,6 +70,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     private static readonly HashSet<string> WithoutAntiforgery =
     [
         "* /api/{**path}",
+        "* /{**path}",
         "* /api/v1/live",
         "* /api/v1/live/negotiate",
         "* /health/live",

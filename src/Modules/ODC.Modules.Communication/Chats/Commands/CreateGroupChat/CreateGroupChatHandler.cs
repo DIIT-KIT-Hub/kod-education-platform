@@ -2,20 +2,24 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 
 /// <summary>
-/// Handles the request.
+/// Handles the request. Only a member of the organization begins a group: a guest, who adds nobody to a group they were
+/// let into, brings nobody together in a new one either (review TEN-N3); they still write to a person one to one.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="events">Delivers changes to the members' pages.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="organization">Why the user acts in the organization.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, ChatService room) : IRequestHandler<CreateGroupChatCommand, Result<Guid>>
+internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, OrganizationContext organization, ChatService room) : IRequestHandler<CreateGroupChatCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(CreateGroupChatCommand request, CancellationToken cancellationToken)
@@ -27,6 +31,11 @@ internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEven
         if (room.Me is not { } me)
         {
             return Error.Forbidden();
+        }
+
+        if (organization.Access == OrganizationAccess.Guest)
+        {
+            return Error.Validation(Texts.T("Гість організації не може створювати групові чати. Попросіть про це когось із її працівників."));
         }
 
         var invalid = await room.CheckPeopleAsync(memberIds, cancellationToken);

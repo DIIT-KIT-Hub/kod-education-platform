@@ -84,7 +84,8 @@ function signingKey() {
     const file = join(state, "jwt-signing-key.pem");
     if (!existsSync(file)) {
         const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-        writeFileSync(file, privateKey.export({ type: "pkcs8", format: "pem" }));
+        // Only this account reads it: the server refuses a signing key the group or others can read.
+        writeFileSync(file, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
     }
 
     return file;

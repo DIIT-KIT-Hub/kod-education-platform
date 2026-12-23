@@ -20,8 +20,8 @@ export function Content() {
             <p>You stay signed in in this browser. Other devices lose access within seconds, and you have to sign in there again.</p>
             <h2>How to end one sign-in</h2>
             <p>
-                The “Active sign-ins” card shows every sign-in in force: the browser and system, the IP address, and the times of the sign-in
-                and of the last activity. The one you are using now is marked “This device”.
+                The “Active sign-ins” card shows every sign-in in force: the browser and system, the IP address, and the times of the
+                sign-in and of the last activity. The one you are using now is marked “This device”.
             </p>
             <Steps>
                 <li>

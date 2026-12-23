@@ -38,11 +38,15 @@ export function Content() {
                     </td>
                 </tr>
                 <tr>
-                    <th scope="row">
-                        The person stayed signed in on someone else's device, or is locked out after failed sign-in attempts
-                    </th>
+                    <th scope="row">The person stayed signed in on someone else's device</th>
                     <td>
                         <Ui>Sign out all sessions</Ui>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">The owner made mistakes when signing in and is waiting for the lock to end</th>
+                    <td>
+                        <Ui>Lift the sign-in lock</Ui>
                     </td>
                 </tr>
                 <tr>
@@ -90,8 +94,13 @@ export function Content() {
             </p>
             <h2>Signing out all sessions</h2>
             <p>
-                The person is signed out on all devices; the password and authenticator don't change. This action also lifts a sign-in lock
-                after failed attempts.
+                The person is signed out on all devices; the password and authenticator don't change. This action doesn't lift a sign-in
+                lock after failed attempts.
+            </p>
+            <h2>Lifting the sign-in lock</h2>
+            <p>
+                The button <Ui>Lift the sign-in lock</Ui> is on the card while a lock is in force. The count of failed attempts starts over,
+                and the person's sessions go on. First make sure the owner made the mistakes, not somebody else.
             </p>
             <h2>Sending the invitation again</h2>
             <p>
@@ -107,12 +116,12 @@ export function Content() {
                 <tr>
                     <th scope="row">Sign-in locked until</th>
                     <td>Wrong authenticator codes or a wrong current password.</td>
-                    <td>“Sign out all sessions”</td>
+                    <td>“Lift the sign-in lock”</td>
                 </tr>
                 <tr>
                     <th scope="row">Sign-in from new devices locked until</th>
                     <td>Many wrong passwords from unfamiliar devices. On their own devices, the person signs in as usual.</td>
-                    <td>“Sign out all sessions”</td>
+                    <td>“Lift the sign-in lock”</td>
                 </tr>
                 <tr>
                     <th scope="row">Activation paused until</th>

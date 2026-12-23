@@ -9,7 +9,7 @@ internal static class ActivationCookie
     /// <summary>
     /// The name of the cookie.
     /// </summary>
-    public const string Name = "__Host-odc.activation";
+    public const string Name = "__Host-Http-odc.activation";
 
     /// <summary>
     /// Reads the ticket of this browser.

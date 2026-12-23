@@ -53,9 +53,13 @@ public sealed class SessionTests(OdcApplication app)
         using var response = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(ClearSiteData.Value, Assert.Single(response.Headers.GetValues(ClearSiteData.Header)));
+        Assert.Equal(BearerChallenge.InvalidToken, Assert.Single(response.Headers.WwwAuthenticate).ToString());
         using var stranger = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, stranger.StatusCode);
         Assert.False(stranger.Headers.Contains(ClearSiteData.Header));
+
+        // Every 401 names its challenge (RFC 9110 §15.5.2); invalid_token only where a sign-in was presented.
+        Assert.Equal(BearerChallenge.Plain, Assert.Single(stranger.Headers.WwwAuthenticate).ToString());
     }
 
     [Fact]

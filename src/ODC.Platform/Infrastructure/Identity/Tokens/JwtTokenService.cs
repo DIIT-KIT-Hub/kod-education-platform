@@ -442,7 +442,10 @@ public sealed class JwtTokenService
         LifetimeValidator = LifetimeOn(timeProvider),
         ValidIssuer = _options.Issuer,
         ValidAudience = audience,
-        IssuerSigningKeys = _key.VerificationKeys,
+
+        // The key is the one the token's kid names, exactly (RFC 7515 §4.1.4): given the keys alone, the library also looks
+        // one up by other values of the header (the thumbprint of a certificate, x5t), and a token with another kid passed.
+        IssuerSigningKeyResolver = (_, _, kid, _) => _key.VerificationKeys.Where(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal)),
         AlgorithmValidator = static (algorithm, key, _, _) => IsAlgorithmOfKey(algorithm, key),
         TypeValidator = TypeOf(type),
         ValidateIssuer = true,

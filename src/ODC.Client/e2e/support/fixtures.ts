@@ -29,6 +29,11 @@ async function watch(page: Page, problems: Problems, allowed: RegExp[]): Promise
     await page.exposeFunction("reportCspViolation", (text: string) => problems.violations.push(text));
     await page.addInitScript(() => {
         document.addEventListener("securitypolicyviolation", (event) => {
+            // A policy that only reports (Trusted Types for now) blocks nothing: its findings go to the server's log.
+            if (event.disposition === "report") {
+                return;
+            }
+
             const report = (window as unknown as { reportCspViolation: (text: string) => void }).reportCspViolation;
             report(`${event.violatedDirective} blocked ${event.blockedURI || "inline"} at ${event.sourceFile}:${event.lineNumber}`);
         });
@@ -37,7 +42,13 @@ async function watch(page: Page, problems: Problems, allowed: RegExp[]): Promise
     page.on("console", (message) => {
         // A refused request is logged by the browser as a failed resource: the pages show those as toasts themselves.
         const text = message.text();
-        if (message.type() === "error" && !text.startsWith("Failed to load resource") && !allowed.some((pattern) => pattern.test(text))) {
+        const reportOnly = text.startsWith("[Report Only]");
+        if (
+            message.type() === "error" &&
+            !reportOnly &&
+            !text.startsWith("Failed to load resource") &&
+            !allowed.some((pattern) => pattern.test(text))
+        ) {
             problems.errors.push(`console: ${text}`);
         }
     });

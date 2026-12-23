@@ -117,7 +117,7 @@ internal static class WebServiceCollectionExtensions
             services.AddAntiforgery(static options =>
             {
                 options.HeaderName = "X-CSRF-TOKEN";
-                options.Cookie.Name = "__Host-odc.af";
+                options.Cookie.Name = "__Host-Http-odc.af";
 
                 // Without it the path is the request's PathBase, /o/{code} at an organization's address, and a browser throws
                 // away a __Host- cookie of any path but "/" (review PIPE-01): nobody could sign in there.

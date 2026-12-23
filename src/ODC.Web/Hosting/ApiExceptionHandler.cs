@@ -45,10 +45,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
                 return false;
             }
 
-            var count = throttle.Count("unreadable-request");
-            if (count is not null && logger.IsEnabled(LogLevel.Information))
+            if (throttle.Count("unreadable-request") is { } count)
             {
-                LogUnreadable(logger, httpContext.Request.Path, unreadable.StatusCode, count.Value);
+                var path = httpContext.Request.Path.Value ?? string.Empty;
+                LogUnreadable(logger, path, unreadable.StatusCode, count);
             }
         }
 
@@ -85,6 +85,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         {
             // The browser whose sign-in ended forgets what it kept, as after the handler's own 401 (review JWT-N3).
             ClearSiteData.Write(httpContext.Response);
+            BearerChallenge.Write(httpContext.Response, tokenRefused: true);
         }
 
         httpContext.Response.StatusCode = status;

@@ -35,7 +35,8 @@ public sealed class RateLimitShareTests
         alone.ShareAmong(1);
         shared.ShareAmong(4);
 
-        string[] own = [nameof(RateLimitOptions.ApiAtOnce), nameof(RateLimitOptions.LiveConnections)];
+        // Under way at once: each server's own. The refused addresses: counted by the master database for every server.
+        string[] own = [nameof(RateLimitOptions.ApiAtOnce), nameof(RateLimitOptions.LiveConnections), nameof(RateLimitOptions.ForeignAddresses)];
         Assert.All(typeof(RateLimitOptions).GetProperties(), property =>
         {
             var limit = (int)property.GetValue(whole)!;

@@ -8,7 +8,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 
 /// <summary>
 /// Keeps the challenge of a passkey between the two requests of a ceremony (the options, then the browser's answer) in
-/// the cookie <c>__Host-odc.passkey</c>, encrypted with Data Protection: what it was issued for, for which account, until
+/// the cookie <c>__Host-Http-odc.passkey</c>, encrypted with Data Protection: what it was issued for, for which account, until
 /// when, and Identity's state with the random challenge. A challenge answers once (<see cref="TwoFactorRedemptions"/>, for
 /// every server), so a recorded answer opens nothing again, and one issued for a sign-in never adds a passkey.
 /// </summary>
@@ -25,7 +25,7 @@ internal sealed class PasskeyCeremonies(
     /// <summary>
     /// The name of the cookie.
     /// </summary>
-    public const string CookieName = "__Host-odc.passkey";
+    public const string CookieName = "__Host-Http-odc.passkey";
 
     /// <summary>
     /// The error code of every refused passkey, at the sign-in and at the confirmation of a sensitive action.

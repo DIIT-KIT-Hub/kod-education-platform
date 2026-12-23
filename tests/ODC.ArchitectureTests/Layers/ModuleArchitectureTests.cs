@@ -36,6 +36,7 @@ public sealed class ModuleArchitectureTests
         "CreateUserCommand",
         "DeleteOrganizationCommand",
         "DeleteRoleCommand",
+        "EndSessionCommand",
         "ImportUsersCommand",
         "RemovePasskeyCommand",
         "ResetUserAuthenticatorCommand",

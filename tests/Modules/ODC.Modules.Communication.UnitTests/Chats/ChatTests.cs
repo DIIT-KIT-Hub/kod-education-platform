@@ -347,6 +347,12 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.StartsWith("Гість організації не може додавати людей", refused.Error?.Message, StringComparison.Ordinal);
         Assert.False(await _world.Db.ChatMembers.AnyAsync(m => m.ChatId == group && m.UserId == _world.HrA.Id, TestContext.Current.CancellationToken));
 
+        // Nor does a guest bring them together in a new group, while writing to one person stays open.
+        var group2 = await guest.CreateGroupAsync("Група гостя", [_world.HrA.Id], CancellationToken.None);
+        Assert.Equal(ErrorType.Validation, group2.Failure());
+        Assert.StartsWith("Гість організації не може створювати групові чати", group2.Error?.Message, StringComparison.Ordinal);
+        Assert.False(await _world.Db.Chats.AnyAsync(c => c.Title == "Група гостя", TestContext.Current.CancellationToken));
+
         // A chat the guest is not in stays unknown to them.
         Assert.Equal(ErrorType.NotFound, (await guest.AddMembersAsync(others, [_world.HrA.Id], CancellationToken.None)).Failure());
 

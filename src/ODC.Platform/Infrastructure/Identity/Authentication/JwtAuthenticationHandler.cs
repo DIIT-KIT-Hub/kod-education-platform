@@ -302,6 +302,9 @@ public sealed partial class JwtAuthenticationHandler(
             ClearSiteData.Write(Response);
         }
 
+        // RFC 9068 §4, RFC 6750 §3: the challenge, with invalid_token only for a sign-in that was presented.
+        BearerChallenge.Write(Response, _signInEnded);
+
         // The pages are the client application: every protected address is an API or a resource, so no redirects.
         return TypedResults.Problem(
             detail: Texts.T("Увійдіть, щоб продовжити."),

@@ -99,6 +99,11 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     private const string NoSuchParent = "Батьківський підрозділ не знайдено.";
 
     /// <summary>
+    /// The refusal of a guest who begins a group chat (<c>CreateGroupChatHandler</c>, review TEN-N3).
+    /// </summary>
+    private const string NoGroupOfAGuest = "Гість організації не може створювати групові чати. Попросіть про це когось із її працівників.";
+
+    /// <summary>
     /// The refusal of a person one may not chat with here (<c>ChatService.CheckPeopleAsync</c>).
     /// </summary>
     private const string NotToBeWritten = "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено.";
@@ -305,7 +310,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         // A guest admits nobody: a third person, even a colleague of their own organization, stays out of the fund.
         await RefusedAsync("guest: a chat in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats/direct", Refusal.Invalid(NotToBeWritten), () => clerk.PostAsync("/o/FUND/api/v1/chats/direct", new OpenDirectChatRequestDto(engineer.Context!.User!.Id)));
-        await RefusedAsync("guest: a group in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats", Refusal.Invalid(NotToBeWritten), () => clerk.PostAsync("/o/FUND/api/v1/chats", new CreateGroupChatRequestDto("Гість і третій", [head.Context!.User!.Id, engineer.Context!.User!.Id])));
+        await RefusedAsync("guest: a group in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats", Refusal.Invalid(NoGroupOfAGuest), () => clerk.PostAsync("/o/FUND/api/v1/chats", new CreateGroupChatRequestDto("Гість і третій", [head.Context!.User!.Id, engineer.Context!.User!.Id])));
         await RefusedAsync("guest: a document in a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => clerk.SendFormAsync(
             HttpMethod.Post,
             "/o/FUND/api/v1/documents",

@@ -110,7 +110,8 @@ public sealed class RateLimitOptions
 
     /// <summary>
     /// Turns the cabinet's limits over time into one server's share of them (<see cref="RateLimitShare"/>). The requests
-    /// under way at once (<see cref="ApiAtOnce"/>) and the open connections (<see cref="LiveConnections"/>) stay whole.
+    /// under way at once (<see cref="ApiAtOnce"/>) and the open connections (<see cref="LiveConnections"/>) stay whole, and
+    /// so do the refused addresses (<see cref="ForeignAddresses"/>): the master database counts them for every server.
     /// </summary>
     /// <param name="servers">The servers of the cabinet.</param>
     public void ShareAmong(int servers)
@@ -124,6 +125,5 @@ public sealed class RateLimitOptions
         Media = RateLimitShare.Of(Media, servers);
         Activation = RateLimitShare.Of(Activation, servers);
         PeopleSearch = RateLimitShare.Of(PeopleSearch, servers);
-        ForeignAddresses = RateLimitShare.Of(ForeignAddresses, servers);
     }
 }

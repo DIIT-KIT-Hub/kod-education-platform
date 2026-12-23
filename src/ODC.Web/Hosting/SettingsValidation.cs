@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.HostFiltering;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
@@ -42,6 +43,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtSettings>();
         services.AddSingleton<IValidateOptions<OrganizationOptions>, OrganizationSettings>();
         services.AddSingleton<IValidateOptions<HostFilteringOptions>, HostSettings>();
+        services.AddSingleton<IValidateOptions<HstsOptions>, HstsSettings>();
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
@@ -59,6 +61,7 @@ public static class SettingsValidation
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
+        services.AddOptions<HstsOptions>().ValidateOnStart();
         return services;
     }
 
@@ -253,6 +256,22 @@ public static class SettingsValidation
             return environment.IsDevelopment() || (options.AllowedHosts.Count > 0 && !options.AllowedHosts.Any(static host => host.Trim() is "*" or "" or "[::]" or "0.0.0.0"))
                 ? ValidateOptionsResult.Success
                 : ValidateOptionsResult.Fail("AllowedHosts must name the hosts of the site (odc.example.gov.ua; several with a semicolon), not every host (*).");
+        }
+    }
+
+    /// <summary>
+    /// The policy of HTTPS only: the browsers' preload list takes only a policy that covers the subdomains, so asking for the
+    /// list without them is a mistake the operator learns of at the start, not from a refused submission.
+    /// </summary>
+    internal sealed class HstsSettings : IValidateOptions<HstsOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, HstsOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return options.Preload && !options.IncludeSubDomains
+                ? ValidateOptionsResult.Fail("Security:Hsts:Preload needs Security:Hsts:IncludeSubDomains: the preload list takes only a policy that covers the subdomains.")
+                : ValidateOptionsResult.Success;
         }
     }
 

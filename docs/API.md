@@ -251,6 +251,8 @@
 | `/profile/passkeys/{id}` | `DELETE` |
 | `/profile/photo` | `PUT` |
 | `/profile/recovery-codes` | `POST` |
+| `/profile/sessions` | `GET` |
+| `/profile/sessions/{id}` | `DELETE` |
 | `/profile/sign-out-everywhere` | `POST` |
 | `/profile/tax-number` | `PUT` |
 

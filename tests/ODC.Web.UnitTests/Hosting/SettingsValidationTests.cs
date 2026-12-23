@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.HostFiltering;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -176,6 +177,19 @@ public sealed class SettingsValidationTests
 
         Assert.Equal(valid, result.Succeeded);
         Assert.Equal(!valid, result.FailureMessage?.Contains("AllowedHosts", StringComparison.Ordinal) ?? false);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    public void The_preload_list_is_asked_for_only_with_the_subdomains(bool subdomains, bool preload, bool valid)
+    {
+        var result = new SettingsValidation.HstsSettings().Validate(null, new HstsOptions { IncludeSubDomains = subdomains, Preload = preload });
+
+        Assert.Equal(valid, result.Succeeded);
+        Assert.Equal(!valid, result.FailureMessage?.Contains("Security:Hsts:Preload", StringComparison.Ordinal) ?? false);
     }
 
     [Fact]

@@ -95,6 +95,9 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         var http = (HttpContext)state;
         var headers = http.Response.Headers;
 
+        // Every 401 names its challenge (RFC 9110 §15.5.2), whoever wrote it.
+        BearerChallenge.Complete(http.Response);
+
         var policy = PolicyOf(http.Request.Path);
         headers.ContentSecurityPolicy = policy;
         if (policy == ContentSecurityPolicy)

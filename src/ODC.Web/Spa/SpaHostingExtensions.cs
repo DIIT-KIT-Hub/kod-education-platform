@@ -56,7 +56,9 @@ internal static partial class SpaHostingExtensions
 
         /// <summary>
         /// Maps <c>index.html</c> as the fallback of every client-side route. Unknown API addresses stay 404 problem
-        /// details, and the former <c>/app/…</c> addresses redirect to the same page at the root.
+        /// details, and the former <c>/app/…</c> addresses redirect to the same page at the root. Any other address
+        /// nothing answers at (a file that does not exist) is 404 for everybody: no token is read for it (review PIPE-03),
+        /// so without an endpoint of its own the fallback policy would challenge it, signed in or not.
         /// </summary>
         /// <returns>The web application.</returns>
         public WebApplication MapSpaFallback()
@@ -67,6 +69,11 @@ internal static partial class SpaHostingExtensions
                 .ExcludeFromDescription();
             app.MapGet(FormerBasePath, FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
             app.MapGet($"{FormerBasePath}/{{**path}}", FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
+
+            app.MapFallback("{**path}", static () => Results.StatusCode(StatusCodes.Status404NotFound))
+                .AllowAnonymous()
+                .WithMetadata(new WithoutSignInAttribute())
+                .ExcludeFromDescription();
 
             if (app.SpaFiles() is { } files)
             {

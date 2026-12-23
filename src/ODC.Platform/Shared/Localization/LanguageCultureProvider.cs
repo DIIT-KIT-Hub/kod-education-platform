@@ -16,7 +16,7 @@ public sealed class LanguageCultureProvider : RequestCultureProvider
     /// <summary>
     /// The cookie that remembers the language in this browser.
     /// </summary>
-    public const string CookieName = "__Host-odc.lang";
+    public const string CookieName = "__Host-Http-odc.lang";
 
     /// <summary>
     /// Stores the language in the browser cookie.

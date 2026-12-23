@@ -123,10 +123,10 @@ public sealed class PasskeyTests(OdcApplication app)
         var answer = new PasskeySignInRequestDto(passkey.SignIn(options), RememberMe: false);
         using var other = app.CreateApiClient();
         Assert.Equal("passkey_failed", await ApiClient.ProblemCodeAsync(await other.PostAsync("/api/v1/auth/login/passkey", answer)));
-        var cookie = mine.Cookies.GetCookies(new Uri("https://localhost"))["__Host-odc.passkey"]!.Value;
+        var cookie = mine.Cookies.GetCookies(new Uri("https://localhost"))["__Host-Http-odc.passkey"]!.Value;
         await ApiClient.ExpectAsync(await mine.PostAsync("/api/v1/auth/login/passkey", answer), HttpStatusCode.NoContent);
         using var copy = app.CreateApiClient();
-        copy.Cookies.Add(new Uri("https://localhost"), new Cookie("__Host-odc.passkey", cookie, "/") { Secure = true });
+        copy.Cookies.Add(new Uri("https://localhost"), new Cookie("__Host-Http-odc.passkey", cookie, "/") { Secure = true });
         Assert.Equal("passkey_failed", await ApiClient.ProblemCodeAsync(await copy.PostAsync("/api/v1/auth/login/passkey", answer)));
 
         passkey.Counter = 7;

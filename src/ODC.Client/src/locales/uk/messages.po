@@ -498,6 +498,10 @@ msgstr "Активний стан"
 msgid "Активні"
 msgstr "Активні"
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Активні входи"
+msgstr "Активні входи"
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Активувати"
 msgstr "Активувати"
@@ -714,6 +718,10 @@ msgctxt "audit-field"
 msgid "Блокування ввімкнено"
 msgstr "Блокування ввімкнено"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Блокування входу знято"
+msgstr "Блокування входу знято"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Блокування та скидання доступу"
@@ -722,6 +730,10 @@ msgstr "Блокування та скидання доступу"
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Браузер читає файл прямо з Вашого пристрою й нікуди його не завантажує."
 msgstr "Браузер читає файл прямо з Вашого пристрою й нікуди його не завантажує."
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Браузери, у яких відкрито Ваш кабінет. Якщо не впізнаєте вхід, завершіть його й змініть пароль."
+msgstr "Браузери, у яких відкрито Ваш кабінет. Якщо не впізнаєте вхід, завершіть його й змініть пароль."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а люди втратять доступ до неї. Повернути все це можна лише з резервної копії оператора."
@@ -1569,6 +1581,14 @@ msgstr "Встановіть Google чи Microsoft Authenticator."
 msgid "Вхід"
 msgstr "Вхід"
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Вхід {started} · Остання активність {active}"
+msgstr "Вхід {started} · Остання активність {active}"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Вхід {started} · Остання активність {active} · IP-адреса {address}"
+msgstr "Вхід {started} · Остання активність {active} · IP-адреса {address}"
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Вхід без пароля й коду: за відбитком пальця, обличчям або PIN-кодом пристрою. На підробленому сайті такий ключ (passkey) не спрацює."
 msgstr "Вхід без пароля й коду: за відбитком пальця, обличчям або PIN-кодом пристрою. На підробленому сайті такий ключ (passkey) не спрацює."
@@ -1612,6 +1632,10 @@ msgstr "Вхід заблоковано до"
 msgctxt "audit"
 msgid "Вхід заблоковано після невдалих спроб"
 msgstr "Вхід заблоковано після невдалих спроб"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Вхід завершено"
+msgstr "Вхід завершено"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -2588,6 +2612,10 @@ msgstr "Завантажуємо підпис заяви…"
 msgid "Завершено"
 msgstr "Завершено"
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Завершити"
+msgstr "Завершити"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Завершити всі сесії"
 msgstr "Завершити всі сесії"
@@ -2595,6 +2623,18 @@ msgstr "Завершити всі сесії"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Завершити всі сесії користувача?"
 msgstr "Завершити всі сесії користувача?"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Завершити вхід"
+msgstr "Завершити вхід"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Завершити вхід «{device}»"
+msgstr "Завершити вхід «{device}»"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Завершити вхід «{device}»?"
+msgstr "Завершити вхід «{device}»?"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -3169,6 +3209,14 @@ msgstr "Значення"
 msgid "Знімки екрана, документи, архіви — до {maxFiles} файлів, кожен до {0}."
 msgstr "Знімки екрана, документи, архіви — до {maxFiles} файлів, кожен до {0}."
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Зняти блокування входу"
+msgstr "Зняти блокування входу"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Зняти блокування входу?"
+msgstr "Зняти блокування входу?"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зняти з публікації"
 msgstr "Зняти з публікації"
@@ -3534,6 +3582,11 @@ msgstr "Ключ ланцюжків журналу аудиту створено
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ключ не призначений для підпису"
 msgstr "ключ не призначений для підпису"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ підпису токенів замінено"
+msgstr "Ключ підпису токенів замінено"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -4099,6 +4152,10 @@ msgstr "Лише підрозділи організацій, структуро
 #: src/features/profile/lib/palettes.ts
 msgid "Ліс"
 msgstr "Ліс"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Лічильник невдалих спроб почнеться спочатку. Переконайтеся, що помилявся власник облікового запису, а не хтось інший."
+msgstr "Лічильник невдалих спроб почнеться спочатку. Переконайтеся, що помилявся власник облікового запису, а не хтось інший."
 
 #: src/shared/i18n/display.ts
 msgid "Любов"
@@ -4717,6 +4774,10 @@ msgstr "Не вдалося експортувати користувачів. �
 msgid "Не вдалося завантажити {0} ({1})."
 msgstr "Не вдалося завантажити {0} ({1})."
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Не вдалося завантажити активні входи."
+msgstr "Не вдалося завантажити активні входи."
+
 #: src/shared/signing/client.ts
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося завантажити бібліотеку підпису."
@@ -4765,6 +4826,10 @@ msgstr "Не вдалося завантажити фото."
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Не вдалося завантажити шаблон. Спробуйте ще раз."
 msgstr "Не вдалося завантажити шаблон. Спробуйте ще раз."
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Не вдалося завершити вхід. Спробуйте ще раз."
+msgstr "Не вдалося завершити вхід. Спробуйте ще раз."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Не вдалося зберегти документ. Спробуйте ще раз."
@@ -5094,6 +5159,10 @@ msgstr "Невдалі спроби підтвердження"
 msgctxt "help"
 msgid "Невдалі спроби та блокування"
 msgstr "Невдалі спроби та блокування"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Невідомий браузер"
+msgstr "Невідомий браузер"
 
 #: src/shared/signing/client.ts
 msgid "Невідомий рівень підпису {0} для формату {1}."
@@ -9140,8 +9209,8 @@ msgid "У Вас немає доступу до цього розділу"
 msgstr "У Вас немає доступу до цього розділу"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "У зазначений час обмеження зникне автоматично. «Завершити всі сесії» знімає блокування входу одразу, «Надіслати запрошення ще раз» — обмеження активації."
-msgstr "У зазначений час обмеження зникне автоматично. «Завершити всі сесії» знімає блокування входу одразу, «Надіслати запрошення ще раз» — обмеження активації."
+msgid "У зазначений час обмеження зникне автоматично. «Зняти блокування входу» знімає його одразу, «Надіслати запрошення ще раз» — обмеження активації."
+msgstr "У зазначений час обмеження зникне автоматично. «Зняти блокування входу» знімає його одразу, «Надіслати запрошення ще раз» — обмеження активації."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "У картці немає РНОКПП, а сервер звіряє його з РНОКПП у сертифікаті ключа. Внесіть номер у поле «РНОКПП» нижче."
@@ -9696,6 +9765,10 @@ msgstr "Цей браузер не підтримує ключі доступу.
 msgid "Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти."
 msgstr "Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти."
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Цей пристрій"
+msgstr "Цей пристрій"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Цей РНОКПП уже вказано в іншому обліковому записі."
 msgstr "Цей РНОКПП уже вказано в іншому обліковому записі."
@@ -10228,6 +10301,10 @@ msgstr "Щоб надіслати документ, додайте хоча б �
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Щоб підписати документ, номер треба підтвердити. Спершу підтвердьте електронну пошту в профілі."
 msgstr "Щоб підписати документ, номер треба підтвердити. Спершу підтвердьте електронну пошту в профілі."
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Щоб працювати в тому браузері далі, доведеться ввійти знову."
+msgstr "Щоб працювати в тому браузері далі, доведеться ввійти знову."
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Щоб створити нові коди, введіть код із застосунку. Попередні коди перестануть діяти."

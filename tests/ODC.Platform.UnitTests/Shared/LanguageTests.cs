@@ -56,11 +56,11 @@ public sealed class LanguageTests
         LanguageCultureProvider.Remember(http.Response, "en");
 
         var cookie = http.Response.Headers.SetCookie.ToString();
-        Assert.StartsWith("__Host-odc.lang=en", cookie, StringComparison.Ordinal);
+        Assert.StartsWith("__Host-Http-odc.lang=en", cookie, StringComparison.Ordinal);
         Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("max-age=31536000", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
     }

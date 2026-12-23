@@ -239,9 +239,7 @@ export function ActivationPage() {
                     </>
                 ))}
 
-            {stage.kind === "recovery" && (
-                <RecoveryCodes codes={stage.codes} continueText={t`Далі`} onContinue={afterSignIn} />
-            )}
+            {stage.kind === "recovery" && <RecoveryCodes codes={stage.codes} continueText={t`Далі`} onContinue={afterSignIn} />}
 
             {stage.kind === "photo" && (
                 <>
