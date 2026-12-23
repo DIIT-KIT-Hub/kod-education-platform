@@ -27,6 +27,10 @@ export function Content() {
                 ask an administrator to reset it.
             </p>
             <p>
+                When the right password and a wrong code are entered in a browser you have never signed in from, an email comes after the
+                first such mistake already (at most once a day).
+            </p>
+            <p>
                 For security reasons, the sign-in page gives the same answer to any error: “Incorrect email or password. After several
                 failed attempts, sign-in is temporarily locked.” — so outsiders cannot find out whether an account exists. If you are sure
                 of your password but cannot sign in, wait 15 minutes or try from another device.

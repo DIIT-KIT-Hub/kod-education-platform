@@ -46,6 +46,11 @@ export function Content() {
                 allowed drift is up to 30 seconds.
             </p>
             <p>
+                Has the administrator reset your authenticator? After the password the page <Ui>Confirm that it is you</Ui> opens:
+                click <Ui>Send the code</Ui>, enter the code from the email and link the new app. If you have no access to that mailbox, the
+                administrator first changes the address of your account.
+            </p>
+            <p>
                 After signing in you return to the page that redirected you to sign in, or to <Ui>Home</Ui>.
             </p>
         </>

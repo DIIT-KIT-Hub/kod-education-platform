@@ -73,6 +73,11 @@ export function Content() {
                     Important actions (signing out, deleting, generating new recovery codes, etc.) are confirmed in a dialog: its button
                     names the action itself (for example, <Ui>Delete</Ui>), and <Ui>Cancel</Ui> closes the dialog without changes.
                 </li>
+                <li>
+                    Before actions that affect security (changes to accounts and roles, importing users, managing organizations, removing a
+                    passkey) the cabinet may open the dialog <Ui>Confirm that it is you</Ui>: enter a code from the authenticator app or use
+                    a passkey. The confirmation lasts 10 minutes in this browser; a sign-in with a code or a passkey counts as one too.
+                </li>
                 <li>Form errors are shown in red under the corresponding field.</li>
             </ul>
             <h2>Tables</h2>

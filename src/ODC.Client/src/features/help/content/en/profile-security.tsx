@@ -24,8 +24,31 @@ export function Content() {
             </p>
             <h2>Two-factor authentication</h2>
             <p>
-                Shows the status: <Ui>Enabled</Ui> or <Ui>Not set up</Ui>. Changed your phone? Ask the administrator to reset your
-                authenticator — you will set up the new one the next time you sign in.
+                Shows the status: <Ui>Enabled</Ui> or <Ui>Not set up</Ui>. Changed your phone? Move the sign-in to the new one yourself:
+            </p>
+            <Steps>
+                <li>
+                    Click <Ui>Replace the authenticator</Ui>.
+                </li>
+                <li>
+                    Enter a code from the previous authenticator. If the old phone is gone, enter one of the recovery codes. Click{" "}
+                    <Ui>Continue</Ui>.
+                </li>
+                <li>
+                    Scan the QR code with the new app and enter its first code in the <Ui>Code from the new app</Ui> field. You have 15
+                    minutes; until then the previous authenticator works.
+                </li>
+                <li>
+                    Click <Ui>Link the new authenticator</Ui> and save the 10 new recovery codes.
+                </li>
+            </Steps>
+            <p>
+                The previous authenticator and the old recovery codes stop working, the sign-ins on other devices end, and the passkeys
+                stay. You get an email about the replacement.
+            </p>
+            <p>
+                Neither the old phone nor recovery codes? Ask the administrator to reset the authenticator. At the next sign-in the cabinet
+                first sends a code to your email and only then lets you link a new one: the password alone is not enough.
             </p>
             <h2>Passkeys</h2>
             <p>
@@ -55,6 +78,9 @@ export function Content() {
                 Lost a device? Remove its passkey from the list and click <Ui>Sign out on other devices</Ui>. When an administrator resets
                 the password or the authenticator, all passkeys are removed: add them again after signing in.
             </p>
+            <p>
+                Before a passkey is removed the cabinet may ask for the second factor: a code from the app or another passkey.
+            </p>
             <h2>Recovery codes</h2>
             <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, create a new set:</p>
             <Steps>
@@ -76,6 +102,12 @@ export function Content() {
             <p>
                 A wrong code shows the message “The code is incorrect or has already been used. Enter the next code from the app.” Wrong
                 codes count towards the failed attempts limit (5 attempts — blocked for 15 minutes, each next lockout twice as long).
+            </p>
+            <h2>Emails about changes</h2>
+            <p>
+                The cabinet emails you when the password is changed, an authenticator is linked or reset, recovery codes are created or
+                used, a passkey is added or removed, and when your right password and a wrong code are entered in a browser you have never
+                signed in from (at most once a day). If it was not you, change the password and contact the administrator.
             </p>
         </>
     );
