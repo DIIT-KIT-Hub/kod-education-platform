@@ -1,9 +1,11 @@
 using System.Buffers;
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
@@ -23,11 +25,6 @@ namespace ODC.Platform.Infrastructure.Files;
 /// </summary>
 internal sealed partial class LocalFileStorage : IFileStorage
 {
-    /// <summary>
-    /// The categories of the platform's files.
-    /// </summary>
-    public static readonly IReadOnlySet<string> PlatformCategories = new HashSet<string>(StringComparer.Ordinal) { "tickets" };
-
     /// <summary>
     /// The absolute root folder.
     /// </summary>
@@ -66,6 +63,12 @@ internal sealed partial class LocalFileStorage : IFileStorage
         _organization = organization;
         _keys = keys;
     }
+
+    /// <summary>
+    /// Gets the categories of the platform's files, as the modules declare them (<see cref="ModuleData.PlatformFileCategories"/>).
+    /// </summary>
+    public static IReadOnlySet<string> PlatformCategories
+        => field ??= ModuleCatalog.All.SelectMany(static m => m.Data.PlatformFileCategories).ToFrozenSet(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public async Task<StoredBlob> SaveAsync(Stream content, string category, long maxSize, CancellationToken cancellationToken)

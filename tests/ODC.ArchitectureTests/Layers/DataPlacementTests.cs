@@ -56,6 +56,18 @@ public sealed class DataPlacementTests
         Assert.Empty(master.Intersect(organization));
     }
 
+    [Fact]
+    public void What_is_only_added_or_counts_as_work_is_placed_in_its_database()
+    {
+        // OrganizationDatabaseAdmin takes the tables' names from the model: an entity of the other database would stop the start.
+        Assert.Empty(DataPlacement.AppendOnly.Except(DataPlacement.Master).Select(static t => t.Name));
+        Assert.Empty(DataPlacement.Work.Except(DataPlacement.Organization).Select(static t => t.Name));
+
+        // A database with people, documents or entries of the trail is never removed by a creation that failed (audit DB-01).
+        var model = Model(new OrganizationDbContext(Options<OrganizationDbContext>()));
+        Assert.Equal(["audit_entries", "documents", "members"], DataPlacement.Work.Select(type => model.FindEntityType(type)!.GetTableName()!).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>
     /// Checks that a model has the placed entities and nothing else (owned and complex types aside), and that every
     /// relationship stays inside it.

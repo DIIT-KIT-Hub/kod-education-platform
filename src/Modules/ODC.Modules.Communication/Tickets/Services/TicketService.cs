@@ -36,9 +36,9 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     public const int HistoryPageSize = 100;
 
     /// <summary>
-    /// The storage folder of request files.
+    /// The storage folder of request files: the platform's (<c>CommunicationModule.Data</c> declares it).
     /// </summary>
-    private const string StorageCategory = "tickets";
+    public const string StorageCategory = "tickets";
 
     /// <summary>
     /// Gets a value indicating whether the current user handles requests.

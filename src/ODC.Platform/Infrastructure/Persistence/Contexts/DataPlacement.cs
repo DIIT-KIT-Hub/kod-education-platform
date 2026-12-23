@@ -77,6 +77,25 @@ public static class DataPlacement
         typeof(StorageReservation));
 
     /// <summary>
+    /// Gets the platform's entities of the master database whose rows the requests only read and add: the audit trail with its
+    /// chain, the Data Protection key ring and the platform's secrets.
+    /// </summary>
+    public static FrozenSet<Type> PlatformAppendOnly { get; } = FrozenSet.Create(
+        typeof(AuditEntry),
+        typeof(AuditLink),
+        typeof(AuditCheckpoint),
+        typeof(QuarantinedAuditLink),
+        typeof(DataProtectionKey),
+        typeof(PlatformSecret));
+
+    /// <summary>
+    /// Gets the platform's entities of an organization's database whose rows are somebody's work: its people and its trail.
+    /// </summary>
+    public static FrozenSet<Type> PlatformWork { get; } = FrozenSet.Create(
+        typeof(Member),
+        typeof(AuditEntry));
+
+    /// <summary>
     /// Gets the entities of the master database: the platform's and the modules'.
     /// </summary>
     public static FrozenSet<Type> Master => field ??= [.. PlatformMaster.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.Master))];
@@ -85,6 +104,18 @@ public static class DataPlacement
     /// Gets the entities of every organization's database: the platform's and the modules'.
     /// </summary>
     public static FrozenSet<Type> Organization => field ??= [.. PlatformOrganization.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.Organization))];
+
+    /// <summary>
+    /// Gets the entities of the master database whose rows the requests only read and add: the platform's and the modules'
+    /// (<see cref="ModuleData.AppendOnly"/>).
+    /// </summary>
+    public static FrozenSet<Type> AppendOnly => field ??= [.. PlatformAppendOnly.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.AppendOnly))];
+
+    /// <summary>
+    /// Gets the entities of an organization's database whose rows are somebody's work: the platform's and the modules'
+    /// (<see cref="ModuleData.Work"/>).
+    /// </summary>
+    public static FrozenSet<Type> Work => field ??= [.. PlatformWork.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.Work))];
 
     /// <summary>
     /// Whether a configuration class configures only entities of a database (a class may configure several entities).

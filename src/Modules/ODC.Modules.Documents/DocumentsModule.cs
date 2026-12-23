@@ -47,7 +47,11 @@ public sealed class DocumentsModule : IModule
             builder.Properties<TrustApprovalKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignatureCheck>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AnnulmentReason>().HaveConversion<string>().HaveMaxLength(32);
-        });
+        })
+    {
+        AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
+        Work = [typeof(Document)],
+    };
 
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)

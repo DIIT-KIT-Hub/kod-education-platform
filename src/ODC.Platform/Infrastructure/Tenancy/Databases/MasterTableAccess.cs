@@ -18,7 +18,7 @@ public enum MasterTableAccess
 
     /// <summary>
     /// Reads and adds rows, never changes or removes one: the platform's audit trail, the Data Protection key ring, the
-    /// platform's secrets, the evidence of the bound taxpayer numbers and the operator's approvals of trust lists (review
+    /// platform's secrets and the modules' evidence and decisions (<see cref="Modules.ModuleData.AppendOnly"/>, review
     /// R2-Y05).
     /// </summary>
     ReadAndAdd,

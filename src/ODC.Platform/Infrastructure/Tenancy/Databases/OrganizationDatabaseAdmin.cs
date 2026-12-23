@@ -102,25 +102,10 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     private const string MigrationsHistory = "__EFMigrationsHistory";
 
     /// <summary>
-    /// The tables of an organization's database that hold somebody's work: a creation that failed removes a database only
-    /// while they are empty (<see cref="HoldsWorkAsync"/>).
-    /// </summary>
-    private static readonly string[] WorkTables = ["members", "audit_entries", "documents"];
-
-    /// <summary>
     /// The tables of an organization's database its application role only reads and adds: the audit trail and its chain
     /// (the links, those set aside and the sealed checkpoints, <c>AuditChain</c>).
     /// </summary>
     private static readonly string[] AppendOnlyTables = ["audit_entries", "audit_links", "audit_checkpoints", "audit_links_quarantine"];
-
-    /// <summary>
-    /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
-    /// the platform's audit trail (review R5-Q05) with its chain, the Data Protection key ring and the platform's secrets (review R2-X02:
-    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once, <c>AuditChainKeys</c> the
-    /// chain's key once), the signed statements that bound a taxpayer number to its account and the operator's approvals of trust
-    /// lists (review R2-Y05: evidence and decisions are only ever added).
-    /// </summary>
-    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "audit_checkpoints", "audit_links", "audit_links_quarantine", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"];
 
     /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
@@ -128,7 +113,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <returns>The migration identifier.</returns>
     public static string LatestMigration()
     {
-        using var db = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql("Host=localhost", static npgsql => npgsql.MigrationsAssembly(ModelRules.MigrationsAssembly)).UseSnakeCaseNamingConvention().Options);
+        using var db = Unconnected();
         return db.Database.GetMigrations().Last();
     }
 
@@ -174,8 +159,9 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
 
     /// <summary>
     /// What the master database's application role may do with a table of the master: the tables of the master's model
-    /// read and write, but for the platform's audit trail, the Data Protection key ring, the platform's secrets, the
-    /// evidence of bound taxpayer numbers and the approvals of trust lists, which it only reads and adds to (reviews
+    /// read and write, but for the platform's audit trail with its chain, the Data Protection key ring, the platform's
+    /// secrets and what a module declares as only added (<see cref="Modules.ModuleData.AppendOnly"/>: the evidence of bound
+    /// taxpayer numbers, the approvals of trust lists), which it only reads and adds to (reviews R5-Q05,
     /// R2-X02, R2-Y05: a changed or removed key would forge a session key or destroy the key ring, changed evidence would
     /// bind a number to another account, a changed approval would trust another authority; nothing of the cabinet updates
     /// or deletes any of them), the registry of organizations, of which it changes only
@@ -185,7 +171,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <param name="table">The table's name (in the schema <c>public</c>).</param>
     /// <param name="model">The tables of the master's model.</param>
     /// <returns>The access.</returns>
-    public static MasterTableAccess MasterAccessOf(string table, IReadOnlySet<string> model)
+    public static MasterTableAccess MasterAccessOf(string table, MasterTables model)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(model);
@@ -194,7 +180,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             return MasterTableAccess.Read;
         }
 
-        if (!model.Contains(table))
+        if (!model.All.Contains(table))
         {
             return MasterTableAccess.None;
         }
@@ -204,7 +190,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             return MasterTableAccess.Registry;
         }
 
-        return MasterReadAndAddTables.Contains(table, StringComparer.Ordinal) ? MasterTableAccess.ReadAndAdd : MasterTableAccess.ReadAndWrite;
+        return model.AppendOnly.Contains(table) ? MasterTableAccess.ReadAndAdd : MasterTableAccess.ReadAndWrite;
     }
 
     /// <summary>
@@ -551,7 +537,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
 
     /// <summary>
     /// Whether anybody worked in the organization's database, or in one a restore left beside it (audit DB-01): it holds
-    /// people, documents or entries of the audit trail. A creation that failed left none; a registry row somebody set back
+    /// people, entries of the audit trail or what a module declares as work (<see cref="Modules.ModuleData.Work"/>). A creation that failed left none; a registry row somebody set back
     /// to <see cref="OrganizationState.Creating"/> names a database that does, and that one is never removed.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -560,6 +546,12 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     public async Task<bool> HoldsWorkAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        IReadOnlyList<string> tables;
+        await using (var context = Unconnected())
+        {
+            tables = MasterTables.NamesOf(context.Model, DataPlacement.Work);
+        }
+
         List<string> existing = [];
         await using (var connection = await OpenAsync(null, cancellationToken))
         {
@@ -575,7 +567,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         foreach (var database in existing)
         {
             await using var inside = await OpenAsync(database, cancellationToken);
-            foreach (var table in WorkTables)
+            foreach (var table in tables)
             {
                 if (await ExecuteScalarAsync<bool>(inside, "SELECT to_regclass(@name) IS NOT NULL", cancellationToken, ("name", "public." + table))
                     && await ExecuteScalarAsync<bool>(inside, $"SELECT EXISTS (SELECT 1 FROM public.{Quote(table)})", cancellationToken))
@@ -870,13 +862,10 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         var role = master.ApplicationRole;
         var app = Quote(role);
         var appParameter = ("app", (object)role);
-        IReadOnlySet<string> model;
+        MasterTables model;
         await using (var context = master.OwnerContext(databases.MigrationTimeout))
         {
-            model = context.Model.GetRelationalModel().Tables
-                .Where(static t => t.Schema is null or "public")
-                .Select(static t => t.Name)
-                .ToHashSet(StringComparer.Ordinal);
+            model = MasterTables.Of(context.Model);
         }
 
         await using var connection = await OpenMasterAsync(master, cancellationToken);
@@ -1010,6 +999,13 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             .UseSnakeCaseNamingConvention()
             .Options);
     }
+
+    /// <summary>
+    /// A context of an organization's database that is never connected: its migrations and its model.
+    /// </summary>
+    /// <returns>The context (the caller disposes it).</returns>
+    private static OrganizationDbContext Unconnected()
+        => new(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql("Host=localhost", static npgsql => npgsql.MigrationsAssembly(ModelRules.MigrationsAssembly)).UseSnakeCaseNamingConvention().Options);
 
     /// <summary>
     /// Quotes an identifier.

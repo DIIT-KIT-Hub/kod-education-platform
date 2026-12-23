@@ -151,7 +151,17 @@ public sealed class MasterDatabaseTests
     [Fact]
     public void The_application_role_writes_only_the_models_tables_and_only_adds_to_the_trail_and_the_keys()
     {
-        var model = new HashSet<string>(["users", "organizations", "audit_entries", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"], StringComparer.Ordinal);
+        MasterTables model;
+        using (var context = new MasterDatabase(Owner, new DatabaseOptions()).OwnerContext(TimeSpan.FromSeconds(30)))
+        {
+            model = MasterTables.Of(context.Model);
+        }
+
+        // Exactly these, whatever the entities are called: one missing here would let the requests change evidence or keys.
+        Assert.Equal(
+            ["audit_checkpoints", "audit_entries", "audit_links", "audit_links_quarantine", "data_protection_keys", "platform_secrets", "tax_number_confirmations", "trust_list_approvals"],
+            model.AppendOnly.Order(StringComparer.Ordinal));
+        Assert.Subset(model.All.ToHashSet(StringComparer.Ordinal), model.AppendOnly.ToHashSet(StringComparer.Ordinal));
 
         Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("users", model));
 

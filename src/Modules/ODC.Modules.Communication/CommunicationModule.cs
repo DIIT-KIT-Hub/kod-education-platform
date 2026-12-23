@@ -51,7 +51,10 @@ public sealed class CommunicationModule : IModule
             builder.Properties<ChatMessageKind>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ChatEvent>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ChatAttachmentKind>().HaveConversion<string>().HaveMaxLength(16);
-        });
+        })
+    {
+        PlatformFileCategories = [TicketService.StorageCategory],
+    };
 
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)

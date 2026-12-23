@@ -31,4 +31,22 @@ public sealed class ModuleData(IReadOnlyCollection<Type> master, IReadOnlyCollec
     /// Gets the module's model conventions, if any.
     /// </summary>
     public Action<ModelConfigurationBuilder>? Conventions { get; } = conventions;
+
+    /// <summary>
+    /// Gets the entities of <see cref="Master"/> that are evidence or decisions: the role serving the requests only reads
+    /// them and adds new ones (<c>OrganizationDatabaseAdmin.MasterAccessOf</c>).
+    /// </summary>
+    public IReadOnlyCollection<Type> AppendOnly { get; init; } = [];
+
+    /// <summary>
+    /// Gets the entities of <see cref="Organization"/> whose rows are somebody's work: a creation that failed never removes
+    /// a database that holds any (<c>OrganizationDatabaseAdmin.HoldsWorkAsync</c>).
+    /// </summary>
+    public IReadOnlyCollection<Type> Work { get; init; } = [];
+
+    /// <summary>
+    /// Gets the storage categories of the module's files that belong to the platform, not to an organization: they are kept
+    /// in the platform's folder with the platform's key (<c>IPlatformFileReferences</c> names their rows).
+    /// </summary>
+    public IReadOnlyCollection<string> PlatformFileCategories { get; init; } = [];
 }
