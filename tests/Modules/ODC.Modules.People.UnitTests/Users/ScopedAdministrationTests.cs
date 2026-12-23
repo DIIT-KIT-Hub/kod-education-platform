@@ -123,6 +123,21 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.Equal(_world.AHr.Name, Assert.Single(result.Ok().Items).Unit);
     }
 
+    [Theory]
+    [InlineData("Тест shared")]
+    [InlineData("shared  тест")]
+    [InlineData("Тест shared@example.com")]
+    public async Task Accounts_are_searched_by_the_last_and_the_first_name_together(string term)
+    {
+        var hr = _world.As(_world.HrA);
+
+        var found = (await hr.SendAsync(new ListUsersQuery(new UserFilterDto { Search = term }))).Ok();
+        var nobody = (await hr.SendAsync(new ListUsersQuery(new UserFilterDto { Search = "Тест невідомий" }))).Ok();
+
+        Assert.Equal(_world.Shared.Id, Assert.Single(found.Items).Id);
+        Assert.Empty(nobody.Items);
+    }
+
     [Fact]
     public async Task Unit_filter_includes_nested_units()
     {

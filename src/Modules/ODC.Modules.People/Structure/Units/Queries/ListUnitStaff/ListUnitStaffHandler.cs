@@ -31,10 +31,9 @@ internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog cat
         var roles = await catalog.GetRolesAsync(cancellationToken);
         var leaders = roles.Values.Where(static r => r.IsLeadership).Select(static r => r.Id).ToList();
         var positions = db.StaffPositions.AsNoTracking().Where(p => p.OrganizationUnitId == request.UnitId && p.Member!.IsActive);
-        if (request.Paging.Search is { } search)
+        foreach (var word in SearchPattern.WordsOf(request.Paging.Search ?? string.Empty))
         {
-            var term = search;
-            positions = positions.Where(p => p.Member!.LastName.Contains(term) || p.Member.FirstName.Contains(term));
+            positions = positions.Where(p => p.Member!.LastName.Contains(word) || p.Member.FirstName.Contains(word) || (p.Member.MiddleName != null && p.Member.MiddleName.Contains(word)));
         }
 
         var page = await positions

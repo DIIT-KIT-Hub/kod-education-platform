@@ -138,6 +138,20 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(2, page.TotalPages);
     }
 
+    [Theory]
+    [InlineData("Тест steward.a")]
+    [InlineData("steward  тест")]
+    public async Task The_staff_is_searched_by_the_last_and_the_first_name_together(string term)
+    {
+        var steward = _world.As(_world.StewardA);
+
+        var found = (await steward.SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest { Search = term }))).Ok();
+        var nobody = (await steward.SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest { Search = "Тест невідомий" }))).Ok();
+
+        Assert.Equal(_world.StewardA.Id, Assert.Single(found.Items).UserId);
+        Assert.Empty(nobody.Items);
+    }
+
     [Fact]
     public async Task The_staff_of_an_unknown_unit_is_not_found()
     {

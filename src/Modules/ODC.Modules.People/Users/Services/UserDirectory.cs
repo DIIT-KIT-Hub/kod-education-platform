@@ -264,14 +264,13 @@ internal sealed class UserDirectory(
             users = users.Where(u => u.Positions.Any(p => p.RoleId == roleId));
         }
 
-        if (filter.Search is { } search)
+        foreach (var word in SearchPattern.WordsOf(filter.Search ?? string.Empty))
         {
-            var term = search;
-            var address = EmailAddress.SearchTerm(term);
+            var address = EmailAddress.SearchTerm(word);
             users = users.Where(u =>
-                u.LastName.Contains(term)
-                || u.FirstName.Contains(term)
-                || (u.MiddleName != null && u.MiddleName.Contains(term))
+                u.LastName.Contains(word)
+                || u.FirstName.Contains(word)
+                || (u.MiddleName != null && u.MiddleName.Contains(word))
                 || u.Email.Contains(address));
         }
 

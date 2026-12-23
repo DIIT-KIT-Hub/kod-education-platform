@@ -104,10 +104,24 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
         if (query.Search is { } search)
         {
             var term = search.TrimStart('#', '№').Trim();
-            var address = EmailAddress.SearchTerm(term);
-            tickets = int.TryParse(term, CultureInfo.InvariantCulture, out var number)
-                ? tickets.Where(t => t.Number == number || t.Subject.Contains(term))
-                : tickets.Where(t => t.Subject.Contains(term) || t.Author!.LastName.Contains(term) || t.Author.FirstName.Contains(term) || t.Author.Email!.Contains(address));
+            if (int.TryParse(term, CultureInfo.InvariantCulture, out var number))
+            {
+                tickets = tickets.Where(t => t.Number == number || t.Subject.Contains(term));
+            }
+            else
+            {
+                // Every word stands in the subject or in the author's name or address, so both names together find the author.
+                foreach (var word in SearchPattern.WordsOf(term))
+                {
+                    var address = EmailAddress.SearchTerm(word);
+                    tickets = tickets.Where(t =>
+                        t.Subject.Contains(word)
+                        || t.Author!.LastName.Contains(word)
+                        || t.Author.FirstName.Contains(word)
+                        || (t.Author.MiddleName != null && t.Author.MiddleName.Contains(word))
+                        || t.Author.Email!.Contains(address));
+                }
+            }
         }
 
         // Enums are stored as names: the urgency and the state are ordered by their meaning, not alphabetically.

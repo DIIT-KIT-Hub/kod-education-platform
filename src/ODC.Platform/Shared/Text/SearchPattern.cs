@@ -8,6 +8,23 @@ namespace ODC.Platform.Shared.Text;
 public static class SearchPattern
 {
     /// <summary>
+    /// The most words of one search that are looked for: each adds a condition to the query.
+    /// </summary>
+    public const int MaxWords = 10;
+
+    /// <summary>
+    /// The words of a search for a person, each of which must match a part of their name or address, so a last and a first
+    /// name typed together find the person in either order.
+    /// </summary>
+    /// <param name="term">The typed term.</param>
+    /// <returns>The words, at most <see cref="MaxWords"/>.</returns>
+    public static IReadOnlyList<string> WordsOf(string term)
+    {
+        ArgumentNullException.ThrowIfNull(term);
+        return [.. term.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(MaxWords)];
+    }
+
+    /// <summary>
     /// The pattern of the texts that contain <paramref name="term"/>.
     /// </summary>
     /// <param name="term">The typed term.</param>

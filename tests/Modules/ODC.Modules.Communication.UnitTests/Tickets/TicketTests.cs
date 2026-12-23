@@ -62,6 +62,21 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Single((await _world.As(_world.HelpDeskB).SendAsync(new ListAllTicketsQuery())).Ok().Items);
     }
 
+    [Theory]
+    [InlineData("Тест employee.a", true)]
+    [InlineData("employee.a  тест", true)]
+    [InlineData("Не відкривається документ", true)]
+    [InlineData("документ employee.a", true)]
+    [InlineData("Тест employee.b", false)]
+    public async Task Requests_are_searched_by_both_names_of_the_author_and_the_words_of_the_subject(string term, bool isFound)
+    {
+        await SubmitAsync();
+
+        var found = (await _world.As(_world.HelpDeskB).SendAsync(new ListAllTicketsQuery { Search = term })).Ok();
+
+        Assert.Equal(isFound ? 1 : 0, found.TotalCount);
+    }
+
     [Fact]
     public async Task Every_handler_hears_about_a_new_request()
     {
