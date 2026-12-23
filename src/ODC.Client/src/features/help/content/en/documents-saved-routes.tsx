@@ -1,4 +1,3 @@
-import savedRoutesImage from "@/features/help/images/en/documents-saved-routes.webp";
 import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,26 +11,20 @@ export function Content() {
                 If the same people often sign your documents, save them as a route. It remembers the signers, their order and the signature
                 format, and you choose all of it with one click.
             </p>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Route</th>
-                        <th>Who uses it</th>
-                        <th>Who creates and changes it</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Base</td>
-                        <td>Everyone who creates documents in the organization</td>
-                        <td>Users with the “Base routes of the organization” permission</td>
-                    </tr>
-                    <tr>
-                        <td>Your own</td>
-                        <td>Only you</td>
-                        <td>Only you</td>
-                    </tr>
-                </tbody>
+            <Table
+                caption="Route, Who uses it, Who creates and changes it"
+                columns={["Route", "Who uses it", "Who creates and changes it"]}
+            >
+                <tr>
+                    <td>Base</td>
+                    <td>Everyone who creates documents in the organization</td>
+                    <td>Users with the “Base routes of the organization” permission</td>
+                </tr>
+                <tr>
+                    <td>Your own</td>
+                    <td>Only you</td>
+                    <td>Only you</td>
+                </tr>
             </Table>
             <h2>Choose a route in a document</h2>
             <Steps>
@@ -88,7 +81,7 @@ export function Content() {
                 a document, <Ui>Update route</Ui> appears next to its name.
             </p>
             <Figure
-                src={savedRoutesImage}
+                name="documents-saved-routes"
                 alt="The page of the saved routes"
                 caption="The base routes of the organization; your own are on the “Mine” tab."
             />

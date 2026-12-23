@@ -1,4 +1,3 @@
-import newsManageImage from "@/features/help/images/en/news-manage.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 cabinet, including drafts — only people with the “Manage news” permission can see them. The permission applies to the whole
                 cabinet: a published post is seen by every user in every organization.
             </p>
-            <Figure src={newsManageImage} alt="Managing the news" caption="Managing the news: drafts, published and pinned posts." />
+            <Figure name="news-manage" alt="Managing the news" caption="Managing the news: drafts, published and pinned posts." />
             <ul>
                 <li>Search — by title or summary.</li>
                 <li>

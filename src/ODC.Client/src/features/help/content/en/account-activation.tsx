@@ -1,7 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
-import activationImage from "@/features/help/images/en/activation.webp";
 
 /**
  * The manual page "account-activation" (English).
@@ -16,7 +15,7 @@ export function Content() {
                 neither issue nor see passwords. Activation takes 5–7 minutes.
             </p>
             <Figure
-                src={activationImage}
+                name="activation"
                 alt="The account activation page"
                 caption="Activation: enter your work email and a code will arrive there."
             />

@@ -1,4 +1,3 @@
-import signingFilesImage from "@/features/help/images/en/signing-files.webp";
 import { Code, Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -16,7 +15,7 @@ export function Content() {
                 Your <Ui>Taxpayer ID</Ui> and its status are always shown above the steps: <Ui>Confirmed</Ui>, <Ui>Not confirmed</Ui> or{" "}
                 <Ui>Not entered</Ui>, with what to do about it. The signing window of a document shows the same.
             </p>
-            <Figure src={signingFilesImage} alt="Signing files" caption="The “File signing” page: sign any files on your computer." />
+            <Figure name="signing-files" alt="Signing files" caption="The “File signing” page: sign any files on your computer." />
             <h2>Step 1. Files</h2>
             <Steps>
                 <li>

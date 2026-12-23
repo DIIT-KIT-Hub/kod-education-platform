@@ -1,5 +1,3 @@
-import newsListImage from "@/features/help/images/uk/news-list.webp";
-import newsArticleImage from "@/features/help/images/uk/news-article.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,8 +11,8 @@ export function Content() {
                 Новини — це оголошення самого кабінету: нові можливості, оновлення й планові роботи. Їх пишуть адміністратори кабінету, а
                 бачать усі користувачі, однаково в кожній організації. Відкрийте <Ui>Новини</Ui> у меню.
             </p>
-            <Figure src={newsListImage} alt="Стрічка новин" caption="Стрічка новин із категоріями; закріплені новини — першими." />
-            <Figure src={newsArticleImage} alt="Сторінка новини" caption="Сторінка новини з реакціями та обговоренням." />
+            <Figure name="news-list" alt="Стрічка новин" caption="Стрічка новин із категоріями; закріплені новини — першими." />
+            <Figure name="news-article" alt="Сторінка новини" caption="Сторінка новини з реакціями та обговоренням." />
             <ul>
                 <li>
                     Вкладки категорій: <Ui>Усі</Ui>, «Нові можливості», «Технічні роботи», «Інструкції», «Безпека», «Законодавство» й

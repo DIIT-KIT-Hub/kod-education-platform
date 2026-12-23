@@ -1,5 +1,3 @@
-import requestsListImage from "@/features/help/images/en/requests-list.webp";
-import requestsCardImage from "@/features/help/images/en/requests-card.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -14,9 +12,9 @@ export function Content() {
                 changes of the status or the assignee. Under the subject are the status, the category and the creation date. On the right
                 are the <Ui>Details</Ui>: the author, the assignee, the priority and the time of the last change.
             </p>
-            <Figure src={requestsListImage} alt="My requests" caption="My requests with their statuses." />
+            <Figure name="requests-list" alt="My requests" caption="My requests with their statuses." />
             <Figure
-                src={requestsCardImage}
+                name="requests-card"
                 alt="A request with its messages"
                 caption="A request: the messages, the files and the current status."
             />

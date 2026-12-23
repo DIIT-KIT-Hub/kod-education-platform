@@ -1,7 +1,6 @@
 import { Menu } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
-import structureImage from "@/features/help/images/en/structure.webp";
 
 /**
  * The manual page "structure-view" (English).
@@ -15,11 +14,7 @@ export function Content() {
                 <strong>organizations</strong> are at the top level, and below them are their units of any depth (departments, directorates,
                 divisions, sectors, branches, etc.).
             </p>
-            <Figure
-                src={structureImage}
-                alt="The tree of organizations and units"
-                caption="Structure: the tree of organizations and units."
-            />
+            <Figure name="structure" alt="The tree of organizations and units" caption="Structure: the tree of organizations and units." />
             <ul>
                 <li>Expand and collapse branches to see nested units.</li>
                 <li>

@@ -26,6 +26,8 @@ export interface HelpTopic {
     readonly id: string;
     /** The title in the heading and the table of contents. */
     readonly title: MessageDescriptor;
+    /** What the reader finds on the page, in one sentence: under its title, on the page of its chapter and in the search. */
+    readonly summary: MessageDescriptor;
     /** Permissions of which one is needed to use the feature; empty: those of its chapter. */
     readonly permissions: readonly string[];
 }
@@ -56,130 +58,292 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "intro",
         title: msg({ message: "Початок роботи", context: "help" }),
         icon: Sparkles,
-        summary: msg({ message: "Що таке КОД, як влаштований інтерфейс і від чого залежить, що Ви бачите.", context: "help" }),
+        summary: msg({ message: "Що таке КОД, як улаштовано інтерфейс і від чого залежить, що Ви бачите.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "intro-about", title: msg({ message: "Що таке Кабінет організаційних документів", context: "help" }), permissions: [] },
-            { id: "intro-interface", title: msg({ message: "Інтерфейс: меню та сповіщення", context: "help" }), permissions: [] },
-            { id: "intro-access", title: msg({ message: "Ролі та доступ", context: "help" }), permissions: [] },
             {
-                id: "intro-organizations",
-                title: msg({ message: "Організації: перемикач і робота в кількох організаціях", context: "help" }),
+                id: "intro-about",
+                title: msg({ message: "Що таке Кабінет організаційних документів", context: "help" }),
+                summary: msg({ message: "Що можна робити в кабінеті та з чого почати новому користувачу.", context: "help" }),
                 permissions: [],
             },
-            { id: "intro-glossary", title: msg({ message: "Словник термінів", context: "help" }), permissions: [] },
+            {
+                id: "intro-interface",
+                title: msg({ message: "Як улаштовано інтерфейс", context: "help" }),
+                summary: msg({ message: "Меню, мова й тема, таблиці, дати та підтвердження дій.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "intro-access",
+                title: msg({ message: "Ролі та доступ", context: "help" }),
+                summary: msg({ message: "Від чого залежить, які розділи й документи Вам відкрито.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "intro-organizations",
+                title: msg({ message: "Робота в кількох організаціях", context: "help" }),
+                summary: msg({ message: "Як перемикатися між організаціями та що Ви бачите в кожній із них.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "intro-glossary",
+                title: msg({ message: "Словник термінів", context: "help" }),
+                summary: msg({ message: "Що означають слова, які трапляються в кабінеті та довідці.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "account",
         title: msg({ message: "Вхід і безпека облікового запису", context: "help" }),
         icon: ShieldCheck,
-        summary: msg({
-            message: "Активація облікового запису, двофакторна автентифікація, резервні коди, паролі та вихід із кабінету.",
-            context: "help",
-        }),
+        summary: msg({ message: "Активація, вхід, резервні коди, паролі та вихід із кабінету.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "account-activation", title: msg({ message: "Активація облікового запису", context: "help" }), permissions: [] },
-            { id: "account-sign-in", title: msg({ message: "Звичайний вхід", context: "help" }), permissions: [] },
-            { id: "account-recovery", title: msg({ message: "Вхід за резервним кодом", context: "help" }), permissions: [] },
-            { id: "account-lockout", title: msg({ message: "Невдалі спроби та блокування", context: "help" }), permissions: [] },
-            { id: "account-forgot", title: msg({ message: "Забули пароль або змінили телефон", context: "help" }), permissions: [] },
-            { id: "account-change-password", title: msg({ message: "Зміна пароля", context: "help" }), permissions: [] },
-            { id: "account-sessions", title: msg({ message: "Тривалість входу та вихід із кабінету", context: "help" }), permissions: [] },
-            { id: "account-security-tips", title: msg({ message: "Поради з безпеки", context: "help" }), permissions: [] },
+            {
+                id: "account-activation",
+                title: msg({ message: "Активація облікового запису", context: "help" }),
+                summary: msg({
+                    message: "Як увійти вперше: код з електронної пошти, власний пароль, застосунок-автентифікатор і фото.",
+                    context: "help",
+                }),
+                permissions: [],
+            },
+            {
+                id: "account-sign-in",
+                title: msg({ message: "Вхід до кабінету", context: "help" }),
+                summary: msg({ message: "Вхід із паролем і кодом автентифікатора або з ключем доступу.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-recovery",
+                title: msg({ message: "Вхід за резервним кодом", context: "help" }),
+                summary: msg({ message: "Як увійти, коли телефону з автентифікатором немає під рукою.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-lockout",
+                title: msg({ message: "Невдалі спроби та блокування", context: "help" }),
+                summary: msg({ message: "Чому кабінет просить зачекати й коли можна спробувати знову.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-forgot",
+                title: msg({ message: "Якщо забули пароль або змінили телефон", context: "help" }),
+                summary: msg({ message: "До кого звернутися та що зробити, щоб повернути доступ.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-change-password",
+                title: msg({ message: "Зміна пароля", context: "help" }),
+                summary: msg({ message: "Яким має бути пароль і що станеться після зміни.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-sessions",
+                title: msg({ message: "Тривалість входу та вихід із кабінету", context: "help" }),
+                summary: msg({ message: "Скільки триває вхід, коли кабінет завершує його сам і як вийти.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "account-security-tips",
+                title: msg({ message: "Поради з безпеки", context: "help" }),
+                summary: msg({ message: "Як захистити обліковий запис і ключ підпису.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "home",
         title: msg({ message: "Головна сторінка", context: "help" }),
         icon: House,
-        summary: msg({ message: "Короткий огляд: що чекає на Вашу дію, ключові показники та свіжі новини.", context: "help" }),
+        summary: msg({ message: "Що чекає на Вашу дію, показники документів і свіжі новини.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "home-overview", title: msg({ message: "Що показує головна сторінка", context: "help" }), permissions: [] },
-            { id: "home-indicators", title: msg({ message: "Показники документів", context: "help" }), permissions: ["documents.view"] },
+            {
+                id: "home-overview",
+                title: msg({ message: "Що показує головна сторінка", context: "help" }),
+                summary: msg({ message: "Документи, що чекають на Ваш підпис, новини та швидкі дії.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "home-indicators",
+                title: msg({ message: "Показники документів", context: "help" }),
+                summary: msg({ message: "Що рахує кожен показник і куди він веде.", context: "help" }),
+                permissions: ["documents.view"],
+            },
         ],
     },
     {
         id: "documents",
         title: msg({ message: "Документи", context: "help" }),
         icon: FileText,
-        summary: msg({ message: "Створення документів, маршрут підписання, підписання, відмова та архівування.", context: "help" }),
+        summary: msg({ message: "Створення, маршрут підписання, підпис, відмова й архів.", context: "help" }),
         permissions: ["documents.view"],
         topics: [
             {
                 id: "documents-list",
-                title: msg({ message: "Реєстр документів: вкладки, пошук, фільтри", context: "help" }),
+                title: msg({ message: "Реєстр документів", context: "help" }),
+                summary: msg({ message: "Вкладки, пошук, фільтри та перехід до документа.", context: "help" }),
                 permissions: [],
             },
-            { id: "documents-lifecycle", title: msg({ message: "Статуси та життєвий цикл документа", context: "help" }), permissions: [] },
-            { id: "documents-create", title: msg({ message: "Створення документа", context: "help" }), permissions: ["documents.create"] },
-            { id: "documents-route", title: msg({ message: "Маршрут підписання", context: "help" }), permissions: ["documents.create"] },
+            {
+                id: "documents-lifecycle",
+                title: msg({ message: "Статуси документа", context: "help" }),
+                summary: msg({ message: "Що означає кожен статус і що можна зробити далі.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "documents-create",
+                title: msg({ message: "Створення документа", context: "help" }),
+                summary: msg({ message: "Як додати файл, заповнити реквізити й надіслати документ на підпис.", context: "help" }),
+                permissions: ["documents.create"],
+            },
+            {
+                id: "documents-route",
+                title: msg({ message: "Маршрут підписання", context: "help" }),
+                summary: msg({ message: "Хто підписує, у якому порядку та в якому форматі.", context: "help" }),
+                permissions: ["documents.create"],
+            },
             {
                 id: "documents-saved-routes",
                 title: msg({ message: "Збережені маршрути", context: "help" }),
+                summary: msg({ message: "Як зберегти список підписантів і використати його знову.", context: "help" }),
                 permissions: ["documents.create"],
             },
-            { id: "documents-card", title: msg({ message: "Картка документа", context: "help" }), permissions: [] },
+            {
+                id: "documents-card",
+                title: msg({ message: "Сторінка документа", context: "help" }),
+                summary: msg({ message: "Реквізити, файл, маршрут і підписи в одному місці.", context: "help" }),
+                permissions: [],
+            },
             {
                 id: "documents-edit",
                 title: msg({ message: "Редагування чернетки та відхиленого документа", context: "help" }),
+                summary: msg({ message: "Що можна змінити та що станеться з наявними підписами.", context: "help" }),
                 permissions: ["documents.create"],
             },
-            { id: "documents-sign", title: msg({ message: "Підписання документа", context: "help" }), permissions: ["documents.sign"] },
-            { id: "documents-reject", title: msg({ message: "Відмова в підписанні", context: "help" }), permissions: ["documents.sign"] },
+            {
+                id: "documents-sign",
+                title: msg({ message: "Підписання документа", context: "help" }),
+                summary: msg({ message: "Як підписати документ своїм ключем, коли настала Ваша черга.", context: "help" }),
+                permissions: ["documents.sign"],
+            },
+            {
+                id: "documents-reject",
+                title: msg({ message: "Відмова в підписанні", context: "help" }),
+                summary: msg({ message: "Як відмовитися підписувати документ і що буде далі.", context: "help" }),
+                permissions: ["documents.sign"],
+            },
             {
                 id: "documents-author",
-                title: msg({ message: "Надсилання, відкликання та повторне надсилання", context: "help" }),
+                title: msg({ message: "Надсилання та відкликання", context: "help" }),
+                summary: msg({
+                    message: "Як надіслати чернетку на підпис, відкликати документ або надіслати його знову.",
+                    context: "help",
+                }),
                 permissions: ["documents.create"],
             },
-            { id: "documents-files", title: msg({ message: "Завантаження файлу та підписів", context: "help" }), permissions: [] },
+            {
+                id: "documents-files",
+                title: msg({ message: "Завантаження файлу та підписів", context: "help" }),
+                summary: msg({ message: "Як отримати файл документа, окремий підпис або документ з усіма підписами.", context: "help" }),
+                permissions: [],
+            },
             {
                 id: "documents-archive",
                 title: msg({ message: "Архівування та видалення", context: "help" }),
+                summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),
                 permissions: ["documents.create", "documents.manage"],
             },
-            { id: "documents-visibility", title: msg({ message: "Чиї документи Ви бачите", context: "help" }), permissions: [] },
+            {
+                id: "documents-visibility",
+                title: msg({ message: "Хто бачить документ", context: "help" }),
+                summary: msg({ message: "Кому відкрито документ і чиї документи бачите Ви.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "signing",
         title: msg({ message: "Підписання та перевірка файлів", context: "help" }),
         icon: Signature,
-        summary: msg({ message: "Електронний підпис будь-яких файлів у браузері та перевірка підписів.", context: "help" }),
+        summary: msg({ message: "Підпис будь-яких файлів у браузері, формати, ключі та перевірка підписів.", context: "help" }),
         permissions: ["signing.use"],
         topics: [
-            { id: "signing-how", title: msg({ message: "Як працює електронний підпис у КОД", context: "help" }), permissions: [] },
-            { id: "signing-keys", title: msg({ message: "Ключі та надавачі", context: "help" }), permissions: [] },
+            {
+                id: "signing-how",
+                title: msg({ message: "Як працює електронний підпис", context: "help" }),
+                summary: msg({ message: "Що відбувається з ключем, файлом і РНОКПП під час підписання.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "signing-keys",
+                title: msg({ message: "Ключі та надавачі", context: "help" }),
+                summary: msg({ message: "Які ключі підходять, де їх отримати та як їх зберігати.", context: "help" }),
+                permissions: [],
+            },
             {
                 id: "signing-wizard",
-                title: msg({ message: "Підписання файлів: покроковий майстер", context: "help" }),
+                title: msg({ message: "Підписання файлів", context: "help" }),
+                summary: msg({ message: "Як підписати власні файли, які не є документами кабінету.", context: "help" }),
                 permissions: ["signing.use"],
             },
-            { id: "signing-formats", title: msg({ message: "Формати та рівні підпису", context: "help" }), permissions: [] },
-            { id: "signing-verify", title: msg({ message: "Перевірка підпису", context: "help" }), permissions: ["signing.use"] },
-            { id: "signing-problems", title: msg({ message: "Повідомлення про помилки та що робити", context: "help" }), permissions: [] },
+            {
+                id: "signing-formats",
+                title: msg({ message: "Формати та рівні підпису", context: "help" }),
+                summary: msg({ message: "Який формат і рівень обрати та чим вони відрізняються.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "signing-verify",
+                title: msg({ message: "Перевірка підпису", context: "help" }),
+                summary: msg({ message: "Як дізнатися, хто й коли підписав файл і чи чинний підпис.", context: "help" }),
+                permissions: ["signing.use"],
+            },
+            {
+                id: "signing-problems",
+                title: msg({ message: "Помилки підписання та перевірки", context: "help" }),
+                summary: msg({ message: "Що означає повідомлення про помилку та що робити.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "news",
         title: msg({ message: "Новини", context: "help" }),
         icon: Newspaper,
-        summary: msg({ message: "Новини та оголошення: читання, реакції й коментарі, створення, публікація.", context: "help" }),
+        summary: msg({ message: "Читання новин, обговорення та публікація.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "news-read", title: msg({ message: "Читання новин", context: "help" }), permissions: [] },
-            { id: "news-discussion", title: msg({ message: "Реакції та коментарі", context: "help" }), permissions: [] },
-            { id: "news-list", title: msg({ message: "Керування новинами", context: "help" }), permissions: ["news.manage"] },
+            {
+                id: "news-read",
+                title: msg({ message: "Читання новин", context: "help" }),
+                summary: msg({ message: "Де шукати новини та як відкрити фото на весь екран.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "news-discussion",
+                title: msg({ message: "Реакції та коментарі", context: "help" }),
+                summary: msg({ message: "Як відреагувати на новину, написати коментар або відповісти.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "news-list",
+                title: msg({ message: "Керування новинами", context: "help" }),
+                summary: msg({ message: "Чернетки, публікація, закріплення та видалення новин.", context: "help" }),
+                permissions: ["news.manage"],
+            },
             {
                 id: "news-editor",
                 title: msg({ message: "Створення та редагування новини", context: "help" }),
+                summary: msg({ message: "Як підготувати новину, переглянути її та опублікувати.", context: "help" }),
                 permissions: ["news.manage"],
             },
             {
                 id: "news-formatting",
                 title: msg({ message: "Форматування тексту, фото та галереї", context: "help" }),
+                summary: msg({ message: "Заголовки, списки, посилання, фото та галереї в тексті новини.", context: "help" }),
                 permissions: ["news.manage"],
             },
         ],
@@ -188,114 +352,166 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "chats",
         title: msg({ message: "Чати", context: "help" }),
         icon: MessagesSquare,
-        summary: msg({
-            message: "Особисті та групові чати з колегами в реальному часі: повідомлення, форматування, файли й фото.",
-            context: "help",
-        }),
+        summary: msg({ message: "Особисті та групові чати: повідомлення, файли, учасники.", context: "help" }),
         permissions: ["chats.use"],
         topics: [
-            { id: "chats-start", title: msg({ message: "Список чатів і новий чат", context: "help" }), permissions: ["chats.use"] },
+            {
+                id: "chats-start",
+                title: msg({ message: "Список чатів і новий чат", context: "help" }),
+                summary: msg({ message: "Як знайти чат і почати розмову з колегою.", context: "help" }),
+                permissions: ["chats.use"],
+            },
             {
                 id: "chats-write",
                 title: msg({ message: "Повідомлення, форматування та файли", context: "help" }),
+                summary: msg({ message: "Як форматувати текст і додавати файли та фото.", context: "help" }),
                 permissions: ["chats.use"],
             },
             {
                 id: "chats-actions",
-                title: msg({ message: "Реакції, пересилання, зміна та видалення, прочитання", context: "help" }),
+                title: msg({ message: "Дії з повідомленнями", context: "help" }),
+                summary: msg({ message: "Реакції, відповіді, пересилання, зміна та позначки прочитання.", context: "help" }),
                 permissions: ["chats.use"],
             },
-            { id: "chats-groups", title: msg({ message: "Групові чати та учасники", context: "help" }), permissions: ["chats.use"] },
+            {
+                id: "chats-groups",
+                title: msg({ message: "Групові чати та учасники", context: "help" }),
+                summary: msg({ message: "Як створити групу, додати людей і вийти з неї.", context: "help" }),
+                permissions: ["chats.use"],
+            },
             {
                 id: "chats-delete",
                 title: msg({ message: "Видалення чатів і повідомлень", context: "help" }),
+                summary: msg({ message: "Що зникає лише у Вас, а що — в усіх.", context: "help" }),
                 permissions: ["chats.use"],
             },
-            { id: "chats-privacy", title: msg({ message: "Хто бачить чати і файли", context: "help" }), permissions: ["chats.use"] },
+            {
+                id: "chats-privacy",
+                title: msg({ message: "Хто бачить чати і файли", context: "help" }),
+                summary: msg({ message: "Кому відкрито листування та вкладені файли.", context: "help" }),
+                permissions: ["chats.use"],
+            },
         ],
     },
     {
         id: "requests",
         title: msg({ message: "Підтримка", context: "help" }),
         icon: LifeBuoy,
-        summary: msg({
-            message: "Повідомлення про помилки, пропозиції та запитання до тих, хто опікується кабінетом, і листування з ними.",
-            context: "help",
-        }),
+        summary: msg({ message: "Як написати в підтримку та стежити за відповіддю.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "requests-new", title: msg({ message: "Нове звернення", context: "help" }), permissions: [] },
-            { id: "requests-follow", title: msg({ message: "Відповіді, статуси та закриття", context: "help" }), permissions: [] },
+            {
+                id: "requests-new",
+                title: msg({ message: "Нове звернення", context: "help" }),
+                summary: msg({ message: "Як повідомити про помилку, поставити запитання або щось запропонувати.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "requests-follow",
+                title: msg({ message: "Відповіді, статуси та закриття", context: "help" }),
+                summary: msg({ message: "Де читати відповіді, що означають статуси та як закрити звернення.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "notifications",
         title: msg({ message: "Сповіщення", context: "help" }),
         icon: Bell,
-        summary: msg({
-            message: "Дзвіночок з лічильником: відповіді на коментарі, документи на підпис, нові повідомлення й відповіді у зверненнях.",
-            context: "help",
-        }),
+        summary: msg({ message: "Про що повідомляє кабінет і як працювати зі сповіщеннями.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "notifications-kinds", title: msg({ message: "Про що приходять сповіщення", context: "help" }), permissions: [] },
-            { id: "notifications-panel", title: msg({ message: "Панель і сторінка сповіщень", context: "help" }), permissions: [] },
+            {
+                id: "notifications-kinds",
+                title: msg({ message: "Про що приходять сповіщення", context: "help" }),
+                summary: msg({ message: "Події, про які Ви отримуєте сповіщення.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "notifications-panel",
+                title: msg({ message: "Панель і сторінка сповіщень", context: "help" }),
+                summary: msg({ message: "Як прочитати, позначити прочитаними та видалити сповіщення.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "structure",
         title: msg({ message: "Структура", context: "help" }),
         icon: Network,
-        summary: msg({
-            message: "Організації, їхні підрозділи та працівники; власні типи підрозділів для будь-якої сфери.",
-            context: "help",
-        }),
+        summary: msg({ message: "Організації, підрозділи, працівники та типи підрозділів.", context: "help" }),
         permissions: ["structure.view", "structure.manage"],
         topics: [
             {
                 id: "structure-view",
                 title: msg({ message: "Дерево організацій і підрозділів", context: "help" }),
+                summary: msg({ message: "Як знайти підрозділ і побачити, що чому підпорядковано.", context: "help" }),
                 permissions: ["structure.view"],
             },
             {
                 id: "structure-organizations",
                 title: msg({ message: "Кілька організацій в одному кабінеті", context: "help" }),
+                summary: msg({ message: "Що спільне для всіх організацій, а що в кожної своє.", context: "help" }),
                 permissions: ["structure.view"],
             },
             {
                 id: "structure-unit",
                 title: msg({ message: "Сторінка підрозділу та працівники", context: "help" }),
+                summary: msg({ message: "Керівник, працівники та вкладені підрозділи.", context: "help" }),
                 permissions: ["structure.view"],
             },
             {
                 id: "structure-manage",
                 title: msg({ message: "Керування організаціями та підрозділами", context: "help" }),
+                summary: msg({ message: "Як створити, змінити, перенести або видалити підрозділ.", context: "help" }),
                 permissions: ["structure.manage"],
             },
-            { id: "structure-types", title: msg({ message: "Типи підрозділів", context: "help" }), permissions: ["structure.manage"] },
+            {
+                id: "structure-types",
+                title: msg({ message: "Типи підрозділів", context: "help" }),
+                summary: msg({ message: "Як назвати підрозділи так, як заведено у Вашій організації.", context: "help" }),
+                permissions: ["structure.manage"],
+            },
         ],
     },
     {
         id: "profile",
         title: msg({ message: "Профіль", context: "help" }),
         icon: User,
-        summary: msg({
-            message: "Особисті дані, фото, посади, дозволи, безпека облікового запису та входи на інших пристроях.",
-            context: "help",
-        }),
+        summary: msg({ message: "Особисті дані, фото, оформлення, способи входу та інші пристрої.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "profile-overview", title: msg({ message: "Мій профіль", context: "help" }), permissions: [] },
-            { id: "profile-photo", title: msg({ message: "Фото профілю", context: "help" }), permissions: [] },
-            { id: "profile-security", title: msg({ message: "Безпека: пароль, 2FA, резервні коди", context: "help" }), permissions: [] },
-            { id: "profile-sessions", title: msg({ message: "Вихід на інших пристроях", context: "help" }), permissions: [] },
+            {
+                id: "profile-overview",
+                title: msg({ message: "Мій профіль", context: "help" }),
+                summary: msg({ message: "Де змінити свої дані, мову, тему та кольори кабінету.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "profile-photo",
+                title: msg({ message: "Фото профілю", context: "help" }),
+                summary: msg({ message: "Як додати або замінити фото й обрати його частину.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "profile-security",
+                title: msg({ message: "Способи входу", context: "help" }),
+                summary: msg({ message: "Пароль, застосунок-автентифікатор, резервні коди та ключі доступу.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "profile-sessions",
+                title: msg({ message: "Вихід на інших пристроях", context: "help" }),
+                summary: msg({ message: "Як завершити вхід на всіх інших пристроях.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "admin",
         title: msg({ message: "Адміністрування", context: "help" }),
         icon: Shield,
-        summary: msg({ message: "Користувачі, імпорт та експорт, ролі й дозволи, структура, звернення, журнал аудиту.", context: "help" }),
+        summary: msg({ message: "Користувачі, ролі, організації, звернення та журнал аудиту.", context: "help" }),
         permissions: [
             "users.view",
             "users.import",
@@ -308,93 +524,149 @@ export const helpChapters: readonly HelpChapter[] = [
             "administration.all",
         ],
         topics: [
-            { id: "admin-overview", title: msg({ message: "Панель адміністрування", context: "help" }), permissions: [] },
+            {
+                id: "admin-overview",
+                title: msg({ message: "Панель адміністрування", context: "help" }),
+                summary: msg({ message: "Що є на панелі та які розділи Вам відкрито.", context: "help" }),
+                permissions: [],
+            },
             {
                 id: "admin-scope",
                 title: msg({ message: "Адміністрування в межах організацій", context: "help" }),
+                summary: msg({
+                    message: "Що може змінювати адміністратор однієї організації, а що — лише адміністратор платформи.",
+                    context: "help",
+                }),
                 permissions: ["users.view", "structure.manage"],
             },
-            { id: "admin-users-list", title: msg({ message: "Список користувачів", context: "help" }), permissions: ["users.view"] },
+            {
+                id: "admin-users-list",
+                title: msg({ message: "Список користувачів", context: "help" }),
+                summary: msg({ message: "Як знайти працівника, відфільтрувати список і відкрити картку.", context: "help" }),
+                permissions: ["users.view"],
+            },
             {
                 id: "admin-users-create",
                 title: msg({ message: "Створення облікового запису", context: "help" }),
+                summary: msg({ message: "Як додати працівника й надіслати запрошення.", context: "help" }),
                 permissions: ["users.manage"],
             },
-            { id: "admin-users-edit", title: msg({ message: "Особисті дані та посади", context: "help" }), permissions: ["users.manage"] },
+            {
+                id: "admin-users-edit",
+                title: msg({ message: "Особисті дані та посади", context: "help" }),
+                summary: msg({ message: "Як змінити дані, посади та ролі працівника.", context: "help" }),
+                permissions: ["users.manage"],
+            },
             {
                 id: "admin-users-overrides",
                 title: msg({ message: "Індивідуальні дозволи", context: "help" }),
+                summary: msg({ message: "Як надати або заборонити один дозвіл окремій людині.", context: "help" }),
                 permissions: ["roles.manage"],
             },
             {
                 id: "admin-users-security",
-                title: msg({ message: "Безпека облікового запису: блокування, пароль, 2FA, сесії", context: "help" }),
+                title: msg({ message: "Блокування та скидання доступу", context: "help" }),
+                summary: msg({
+                    message: "Що робити, коли людина втратила доступ, звільнилась або обліковий запис під загрозою.",
+                    context: "help",
+                }),
                 permissions: ["users.manage", "users.security"],
             },
-            { id: "admin-import", title: msg({ message: "Імпорт користувачів", context: "help" }), permissions: ["users.import"] },
-            { id: "admin-export", title: msg({ message: "Експорт користувачів", context: "help" }), permissions: ["users.export"] },
-            { id: "admin-roles", title: msg({ message: "Ролі та матриця дозволів", context: "help" }), permissions: ["roles.manage"] },
+            {
+                id: "admin-import",
+                title: msg({ message: "Імпорт користувачів", context: "help" }),
+                summary: msg({ message: "Як додати або оновити багатьох користувачів із файлу XLSX.", context: "help" }),
+                permissions: ["users.import"],
+            },
+            {
+                id: "admin-export",
+                title: msg({ message: "Експорт користувачів", context: "help" }),
+                summary: msg({ message: "Як вивантажити список користувачів у XLSX або CSV.", context: "help" }),
+                permissions: ["users.export"],
+            },
+            {
+                id: "admin-roles",
+                title: msg({ message: "Ролі та матриця дозволів", context: "help" }),
+                summary: msg({ message: "Як створити роль і вирішити, що вона дозволяє.", context: "help" }),
+                permissions: ["roles.manage"],
+            },
             {
                 id: "admin-organizations",
-                title: msg({ message: "Організації: бази, призупинення, видалення", context: "help" }),
+                title: msg({ message: "Призупинення та видалення організацій", context: "help" }),
+                summary: msg({ message: "Як перевірити стан організації, призупинити її, відновити або видалити.", context: "help" }),
                 permissions: ["administration.all"],
             },
-            { id: "admin-requests", title: msg({ message: "Опрацювання звернень", context: "help" }), permissions: ["tickets.manage"] },
-            { id: "admin-audit", title: msg({ message: "Журнал аудиту", context: "help" }), permissions: ["audit.view"] },
-            { id: "admin-hierarchy", title: msg({ message: "Межі повноважень адміністраторів", context: "help" }), permissions: [] },
+            {
+                id: "admin-requests",
+                title: msg({ message: "Опрацювання звернень", context: "help" }),
+                summary: msg({ message: "Як відповідати на звернення, призначати їх і змінювати статус.", context: "help" }),
+                permissions: ["tickets.manage"],
+            },
+            {
+                id: "admin-audit",
+                title: msg({ message: "Журнал аудиту", context: "help" }),
+                summary: msg({ message: "Як дізнатися, хто, що й коли змінив.", context: "help" }),
+                permissions: ["audit.view"],
+            },
+            {
+                id: "admin-hierarchy",
+                title: msg({ message: "Межі повноважень адміністраторів", context: "help" }),
+                summary: msg({ message: "Чому деякі облікові записи й дії недоступні адміністратору.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "roles",
         title: msg({ message: "Ролі та дозволи", context: "help" }),
         icon: KeyRound,
-        summary: msg({ message: "Довідник усіх дозволів і стандартних ролей.", context: "help" }),
+        summary: msg({ message: "Що дає кожен дозвіл і кожна стандартна роль.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "roles-permissions", title: msg({ message: "Перелік дозволів", context: "help" }), permissions: [] },
-            { id: "roles-system", title: msg({ message: "Стандартні ролі", context: "help" }), permissions: [] },
+            {
+                id: "roles-permissions",
+                title: msg({ message: "Перелік дозволів", context: "help" }),
+                summary: msg({ message: "Усі дозволи кабінету за розділами з позначкою тих, що маєте Ви.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "roles-system",
+                title: msg({ message: "Стандартні ролі", context: "help" }),
+                summary: msg({ message: "Ролі, з якими починає працювати кабінет, та їхні дозволи.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {
         id: "faq",
         title: msg({ message: "Запитання та відповіді", context: "help" }),
         icon: CircleHelp,
-        summary: msg({ message: "Відповіді на часті запитання та що робити, коли щось не працює.", context: "help" }),
+        summary: msg({ message: "Короткі відповіді та куди звернутися по допомогу.", context: "help" }),
         permissions: [],
         topics: [
-            { id: "faq-common", title: msg({ message: "Часті запитання", context: "help" }), permissions: [] },
-            { id: "faq-support", title: msg({ message: "Куди звертатися по допомогу", context: "help" }), permissions: [] },
+            {
+                id: "faq-common",
+                title: msg({ message: "Часті запитання", context: "help" }),
+                summary: msg({ message: "Відповіді на запитання, які ставлять найчастіше.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "faq-support",
+                title: msg({ message: "Куди звертатися по допомогу", context: "help" }),
+                summary: msg({ message: "Хто допоможе з доступом, підписом або помилкою.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
 ];
 
 /**
- * A chapter by its anchor, with its number.
- * @param id The anchor.
- * @returns The chapter and its 1-based number.
+ * Finds a chapter.
+ * @param id The chapter.
+ * @returns The chapter, or undefined for an unknown one.
  */
-export function chapterOf(id: string): { readonly chapter: HelpChapter; readonly number: number } {
-    const index = helpChapters.findIndex((chapter) => chapter.id === id);
-    const chapter = helpChapters[index];
-    if (!chapter) {
-        throw new Error(`Unknown manual chapter ${id}.`);
-    }
-
-    return { chapter, number: index + 1 };
-}
-
-/**
- * A topic by its anchor.
- * @param id The anchor.
- * @returns The topic.
- */
-export function topicOf(id: string): HelpTopic {
-    const topic = helpChapters.flatMap((chapter) => chapter.topics).find((item) => item.id === id);
-    if (!topic) {
-        throw new Error(`Unknown manual topic ${id}.`);
-    }
-
-    return topic;
+export function findChapter(id: string): HelpChapter | undefined {
+    return helpChapters.find((chapter) => chapter.id === id);
 }
 
 /**
@@ -442,11 +714,10 @@ export function neighboursOf(id: string): { readonly previous?: HelpEntry; reado
 }
 
 /**
- * The address of a manual page. A chapter leads to its first page.
+ * The address of a page of the manual: a topic, or the list of a chapter's topics.
  * @param id The topic or the chapter.
  * @returns The address.
  */
 export function topicPath(id: string): string {
-    const chapter = helpChapters.find((item) => item.id === id);
-    return `/help/${chapter?.topics[0]?.id ?? id}`;
+    return `/help/${id}`;
 }

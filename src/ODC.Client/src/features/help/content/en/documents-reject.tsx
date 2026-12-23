@@ -1,4 +1,3 @@
-import documentsRejectImage from "@/features/help/images/en/documents-reject.webp";
 import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 document and can send it again.
             </p>
             <Figure
-                src={documentsRejectImage}
+                name="documents-reject"
                 alt="The decline window"
                 caption="Declining: give the reason; the author sees it on the document card."
             />

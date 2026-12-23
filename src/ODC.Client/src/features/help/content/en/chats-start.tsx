@@ -1,4 +1,3 @@
-import chatsImage from "@/features/help/images/en/chats.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -15,7 +14,7 @@ export function Content() {
                 opens on the right; on a phone it takes the whole screen and the <Ui>Back to chats</Ui> arrow returns to the list.
             </p>
             <Figure
-                src={chatsImage}
+                name="chats"
                 alt="The chats page with an open conversation"
                 caption="Chats: the conversations on the left, the open one on the right."
             />

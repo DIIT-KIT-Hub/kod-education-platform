@@ -1,4 +1,3 @@
-import adminUserEditImage from "@/features/help/images/en/admin-user-edit.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 “2FA enabled” / “2FA not set up”, “Awaiting activation” (the user hasn't chosen a password yet), “No photo”, “No taxpayer
                 ID” (cannot sign documents).
             </p>
-            <Figure src={adminUserEditImage} alt="A user card" caption="A user card: positions, permissions and account actions." />
+            <Figure name="admin-user-edit" alt="A user card" caption="A user card: positions, permissions and account actions." />
             <h2>Positions</h2>
             <p>The role of a position defines permissions; the unit defines the scope of access to documents.</p>
             <Steps>

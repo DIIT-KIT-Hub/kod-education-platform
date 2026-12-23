@@ -1,4 +1,3 @@
-import adminUnitsImage from "@/features/help/images/en/admin-units.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 The <Ui>Manage structure</Ui> button on the structure page (or <Ui>Administration</Ui> → <Ui>Organizations and units</Ui>)
                 opens the “Organizations and units” table.
             </p>
-            <Figure src={adminUnitsImage} alt="Managing the units" caption="Administration → Organizations and units." />
+            <Figure name="admin-units" alt="Managing the units" caption="Administration → Organizations and units." />
             <ul>
                 <li>
                     The table lists the organizations whose structure you manage (an administrator of all organizations sees the whole

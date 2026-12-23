@@ -1,4 +1,3 @@
-import documentsNewImage from "@/features/help/images/en/documents-new.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 signing route and the buttons that save.
             </p>
             <Figure
-                src={documentsNewImage}
+                name="documents-new"
                 alt="The new document form"
                 caption="A new document: the file, the details and the signing route."
             />

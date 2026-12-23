@@ -1,4 +1,3 @@
-import adminUsersImage from "@/features/help/images/uk/admin-users.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 імпортом. У списку — облікові записи Ваших організацій (адміністратор усіх організацій бачить увесь кабінет).
             </p>
             <Figure
-                src={adminUsersImage}
+                name="admin-users"
                 alt="Список користувачів"
                 caption="Користувачі: пошук, фільтри за статусом, підрозділом і роллю, експорт."
             />

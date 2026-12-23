@@ -1,7 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
-import activationImage from "@/features/help/images/uk/activation.webp";
 
 /**
  * The manual page "account-activation" (Ukrainian).
@@ -16,7 +15,7 @@ export function Content() {
                 паролів. Активація займе 5–7 хвилин.
             </p>
             <Figure
-                src={activationImage}
+                name="activation"
                 alt="Сторінка активації облікового запису"
                 caption="Активація: введіть робочу пошту, і на неї прийде код."
             />

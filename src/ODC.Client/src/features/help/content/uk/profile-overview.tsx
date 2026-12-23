@@ -1,4 +1,3 @@
-import profileImage from "@/features/help/images/uk/profile.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Натисніть своє ім'я внизу бічного меню, а на телефоні — <Ui>Профіль</Ui> на панелі внизу екрана. Профіль має дві вкладки:{" "}
                 <Ui>Профіль</Ui> і <Ui>Безпека</Ui>.
             </p>
-            <Figure src={profileImage} alt="Сторінка профілю" caption="Мій профіль: фото, контакти, посади, мова й тема." />
+            <Figure name="profile" alt="Сторінка профілю" caption="Мій профіль: фото, контакти, посади, мова й тема." />
             <p>
                 На вкладці <Ui>Профіль</Ui>:
             </p>

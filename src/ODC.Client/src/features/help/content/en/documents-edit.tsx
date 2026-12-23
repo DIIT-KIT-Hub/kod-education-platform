@@ -34,30 +34,22 @@ export function Content() {
             </Steps>
             <h2>What happens to signatures already applied</h2>
             <p>A rejected document may have signatures from those who signed before it was declined. When editing:</p>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>What changed</th>
-                        <th>Signatures</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Title, type, unit, description, order of signers</td>
-                        <td>Kept — these details are not part of the signed file.</td>
-                    </tr>
-                    <tr>
-                        <td>A signer was removed from the route</td>
-                        <td>Their signature is annulled (in the cumulative formats, so are the signatures added after it).</td>
-                    </tr>
-                    <tr>
-                        <td>The file was replaced</td>
-                        <td>
-                            <strong>All</strong> signatures are annulled: they were applied to the previous file. All signers will sign the
-                            new file.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="What changed, Signatures" columns={["What changed", "Signatures"]}>
+                <tr>
+                    <td>Title, type, unit, description, order of signers</td>
+                    <td>Kept — these details are not part of the signed file.</td>
+                </tr>
+                <tr>
+                    <td>A signer was removed from the route</td>
+                    <td>Their signature is annulled (in the cumulative formats, so are the signatures added after it).</td>
+                </tr>
+                <tr>
+                    <td>The file was replaced</td>
+                    <td>
+                        <strong>All</strong> signatures are annulled: they were applied to the previous file. All signers will sign the new
+                        file.
+                    </td>
+                </tr>
             </Table>
             <p>
                 The editor warns you in advance: signers whose signatures will be kept are marked <Ui>Signature kept</Ui>, and if saving

@@ -1,4 +1,3 @@
-import signingFilesImage from "@/features/help/images/uk/signing-files.webp";
 import { Code, Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -17,7 +16,7 @@ export function Content() {
                 <Ui>Не вказано</Ui>, а поруч — що з цим робити. Така сама позначка є у вікні підписання документа.
             </p>
             <Figure
-                src={signingFilesImage}
+                name="signing-files"
                 alt="Підписання файлів"
                 caption="Сторінка «Підписання файлів»: підпис будь-яких файлів на Вашому комп'ютері."
             />

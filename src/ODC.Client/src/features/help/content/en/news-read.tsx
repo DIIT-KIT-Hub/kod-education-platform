@@ -1,5 +1,3 @@
-import newsListImage from "@/features/help/images/en/news-list.webp";
-import newsArticleImage from "@/features/help/images/en/news-article.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,8 +11,8 @@ export function Content() {
                 The news section holds the cabinet's own announcements: new features, updates and planned maintenance. The administrators of
                 the cabinet write them, and every user reads the same news in every organization. Open <Ui>News</Ui> in the menu.
             </p>
-            <Figure src={newsListImage} alt="The news feed" caption="The news feed with categories; pinned news come first." />
-            <Figure src={newsArticleImage} alt="The page of a post" caption="The page of a post with reactions and the discussion." />
+            <Figure name="news-list" alt="The news feed" caption="The news feed with categories; pinned news come first." />
+            <Figure name="news-article" alt="The page of a post" caption="The page of a post with reactions and the discussion." />
             <ul>
                 <li>
                     Category tabs: <Ui>All</Ui>, “New features”, “Maintenance”, “Guides”, “Security”, “Legislation” and “Announcements”.

@@ -1,4 +1,3 @@
-import adminUsersImage from "@/features/help/images/en/admin-users.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 <Ui>Administration</Ui> → <Ui>Users</Ui>. Self-registration is disabled — all accounts are created here or by import. The
                 list shows the accounts of your organizations (an administrator of all organizations sees the whole cabinet).
             </p>
-            <Figure src={adminUsersImage} alt="The user list" caption="Users: search, filters by status, unit and role, export." />
+            <Figure name="admin-users" alt="The user list" caption="Users: search, filters by status, unit and role, export." />
             <ul>
                 <li>
                     Search by full name or email; filters: status (<Ui>All statuses</Ui> / <Ui>Active</Ui> / <Ui>Blocked</Ui> /{" "}

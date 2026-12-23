@@ -24,55 +24,49 @@ export function Content() {
                     cabinet. By default only the “System administrator” role has it; grant it only to administrators of the entire cabinet.
                 </li>
             </ul>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>What</th>
-                        <th>Organization administrator</th>
-                        <th>Administrator of all organizations</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>User list, user card, export</td>
-                        <td>
-                            Accounts that have at least one position in their organizations. The export includes only positions in these
-                            organizations.
-                        </td>
-                        <td>All accounts, including those without positions.</td>
-                    </tr>
-                    <tr>
-                        <td>Positions</td>
-                        <td>
-                            Assigns and changes positions only in units of their own organizations and only with roles whose every
-                            permission they hold there.
-                        </td>
-                        <td>In any unit.</td>
-                    </tr>
-                    <tr>
-                        <td>Personal data, email, blocking, password, 2FA, sessions, individual permissions</td>
-                        <td>Only for accounts whose positions are all in their organizations.</td>
-                        <td>
-                            For all accounts (subject to the “<Ref to="admin-hierarchy">authority limits</Ref>”).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Import</td>
-                        <td>
-                            Unit codes of their own organizations only; updates only accounts whose positions are all in their
-                            organizations; a new account must have a position.
-                        </td>
-                        <td>Without these restrictions.</td>
-                    </tr>
-                    <tr>
-                        <td>Organizations and units</td>
-                        <td>Creates, edits and moves units and subsidiary organizations within their own organizations.</td>
-                        <td>
-                            Also creates and moves top-level organizations, turns an organization into a regular unit and maintains the unit
-                            type catalog.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table
+                caption="What, Organization administrator, Administrator of all organizations"
+                columns={["What", "Organization administrator", "Administrator of all organizations"]}
+            >
+                <tr>
+                    <td>User list, user card, export</td>
+                    <td>
+                        Accounts that have at least one position in their organizations. The export includes only positions in these
+                        organizations.
+                    </td>
+                    <td>All accounts, including those without positions.</td>
+                </tr>
+                <tr>
+                    <td>Positions</td>
+                    <td>
+                        Assigns and changes positions only in units of their own organizations and only with roles whose every permission
+                        they hold there.
+                    </td>
+                    <td>In any unit.</td>
+                </tr>
+                <tr>
+                    <td>Personal data, email, blocking, password, 2FA, sessions, individual permissions</td>
+                    <td>Only for accounts whose positions are all in their organizations.</td>
+                    <td>
+                        For all accounts (subject to the “<Ref to="admin-hierarchy">authority limits</Ref>”).
+                    </td>
+                </tr>
+                <tr>
+                    <td>Import</td>
+                    <td>
+                        Unit codes of their own organizations only; updates only accounts whose positions are all in their organizations; a
+                        new account must have a position.
+                    </td>
+                    <td>Without these restrictions.</td>
+                </tr>
+                <tr>
+                    <td>Organizations and units</td>
+                    <td>Creates, edits and moves units and subsidiary organizations within their own organizations.</td>
+                    <td>
+                        Also creates and moves top-level organizations, turns an organization into a regular unit and maintains the unit
+                        type catalog.
+                    </td>
+                </tr>
             </Table>
             <h2>Account in several organizations</h2>
             <p>

@@ -1,8 +1,6 @@
 import { Bell, ChevronDown, ChevronLeft, Menu, Search } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
-import homeImage from "@/features/help/images/en/home.webp";
-import sidebarImage from "@/features/help/images/en/sidebar.webp";
 
 /**
  * The manual page "intro-interface" (English).
@@ -13,12 +11,12 @@ export function Content() {
         <>
             <h2>Menu</h2>
             <Figure
-                src={homeImage}
+                name="home"
                 alt="The home page of the cabinet with the menu on the left"
                 caption="The home page: the menu on the left, documents waiting for you and the news in the middle."
             />
             <Figure
-                src={sidebarImage}
+                name="sidebar"
                 alt="The main menu of the cabinet"
                 caption="The main menu: sections fold and unfold; your profile and sign-out are at the bottom."
             />

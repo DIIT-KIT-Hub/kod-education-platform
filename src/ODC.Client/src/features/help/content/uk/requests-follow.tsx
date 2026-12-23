@@ -1,5 +1,3 @@
-import requestsListImage from "@/features/help/images/uk/requests-list.webp";
-import requestsCardImage from "@/features/help/images/uk/requests-card.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -14,9 +12,9 @@ export function Content() {
                 статусу чи виконавця. Під темою — статус, категорія і дата створення. Праворуч — <Ui>Відомості</Ui>: автор, виконавець,
                 пріоритет і час останньої зміни.
             </p>
-            <Figure src={requestsListImage} alt="Список моїх звернень" caption="Мої звернення з їхнім статусом." />
+            <Figure name="requests-list" alt="Список моїх звернень" caption="Мої звернення з їхнім статусом." />
             <Figure
-                src={requestsCardImage}
+                name="requests-card"
                 alt="Сторінка звернення з перепискою"
                 caption="Сторінка звернення: переписка, файли й поточний статус."
             />

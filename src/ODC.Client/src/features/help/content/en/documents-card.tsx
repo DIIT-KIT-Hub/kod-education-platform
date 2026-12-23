@@ -1,4 +1,3 @@
-import documentsCardImage from "@/features/help/images/en/documents-card.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 the action buttons available to you right now.
             </p>
             <Figure
-                src={documentsCardImage}
+                name="documents-card"
                 alt="The card of a document in signing"
                 caption="The document card: actions at the top, the file and the details on the left, the signing route on the right."
             />

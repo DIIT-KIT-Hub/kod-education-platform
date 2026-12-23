@@ -1,4 +1,3 @@
-import signingVerifyImage from "@/features/help/images/en/signing-verify.webp";
 import { Code, Figure, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -48,7 +47,7 @@ export function Content() {
                 </li>
             </Steps>
             <Figure
-                src={signingVerifyImage}
+                name="signing-verify"
                 alt="Checking a signature"
                 caption="Checking a signature: add a signed file to see who signed it and when."
             />
@@ -65,81 +64,73 @@ export function Content() {
                 into pages: you can search it by name, and the <Ui>Needs attention</Ui> button leaves only the marked signatures. The same
                 details also appear right after signing — a document or files.
             </p>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Row</th>
-                        <th>What it means</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>
-                            <Ui>Signer</Ui> / <Ui>Electronic seal</Ui>
-                        </td>
-                        <td>
-                            Whose signature it is (the name from the certificate). “Electronic seal” is a signature with the key of an
-                            organization rather than a person. Several signatures are numbered: “Signer - 1”, “Signer - 2”…
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Full name</Ui>, <Ui>Country</Ui>, <Ui>Taxpayer ID</Ui>, <Ui>Organization (institution)</Ui>,{" "}
-                            <Ui>EDRPOU code</Ui>, <Ui>Position</Ui>
-                        </td>
-                        <td>The key owner's data written in the certificate.</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Signing time</Ui>
-                        </td>
-                        <td>
-                            When the signature was made and what attests it (in brackets). Most reliable: “confirmed by a qualified
-                            signature timestamp of the provider” or “…content timestamp of the provider”: the provider attested the time.
-                            Shown in red: a time only the signer's computer stated (“not confirmed by a qualified signature timestamp…”, as
-                            at the basic signature levels) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the
-                            signature holds no time.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Certificate issued by</Ui>, <Ui>Serial number</Ui>
-                        </td>
-                        <td>The provider that issued the key certificate, and the certificate's number.</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Signature algorithm</Ui>
-                        </td>
-                        <td>The key type: DSTU 4145, ECDSA or RSA.</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Signature type</Ui>
-                        </td>
-                        <td>
-                            <Ui>Qualified</Ui> — the certificate is qualified and the key is kept on a qualified signature creation device;
-                            otherwise <Ui>Advanced</Ui>.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Container type</Ui>, <Ui>Signature level</Ui>
-                        </td>
-                        <td>
-                            How the signature is kept with the data (for example “Signature and data in an archive (extended) (ASiC-E)”) and
-                            its level (see “<Ref to="signing-formats">Signature formats and levels</Ref>”).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <Ui>Certificate</Ui>
-                        </td>
-                        <td>
-                            <Ui>Qualified</Ui> or <Ui>Not qualified</Ui> (in red): whether the certificate was issued as a qualified one.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="Row, What it means" columns={["Row", "What it means"]}>
+                <tr>
+                    <td>
+                        <Ui>Signer</Ui> / <Ui>Electronic seal</Ui>
+                    </td>
+                    <td>
+                        Whose signature it is (the name from the certificate). “Electronic seal” is a signature with the key of an
+                        organization rather than a person. Several signatures are numbered: “Signer - 1”, “Signer - 2”…
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Full name</Ui>, <Ui>Country</Ui>, <Ui>Taxpayer ID</Ui>, <Ui>Organization (institution)</Ui>,{" "}
+                        <Ui>EDRPOU code</Ui>, <Ui>Position</Ui>
+                    </td>
+                    <td>The key owner's data written in the certificate.</td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Signing time</Ui>
+                    </td>
+                    <td>
+                        When the signature was made and what attests it (in brackets). Most reliable: “confirmed by a qualified signature
+                        timestamp of the provider” or “…content timestamp of the provider”: the provider attested the time. Shown in red: a
+                        time only the signer's computer stated (“not confirmed by a qualified signature timestamp…”, as at the basic
+                        signature levels) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the signature holds no
+                        time.
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Certificate issued by</Ui>, <Ui>Serial number</Ui>
+                    </td>
+                    <td>The provider that issued the key certificate, and the certificate's number.</td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Signature algorithm</Ui>
+                    </td>
+                    <td>The key type: DSTU 4145, ECDSA or RSA.</td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Signature type</Ui>
+                    </td>
+                    <td>
+                        <Ui>Qualified</Ui> — the certificate is qualified and the key is kept on a qualified signature creation device;
+                        otherwise <Ui>Advanced</Ui>.
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Container type</Ui>, <Ui>Signature level</Ui>
+                    </td>
+                    <td>
+                        How the signature is kept with the data (for example “Signature and data in an archive (extended) (ASiC-E)”) and its
+                        level (see “<Ref to="signing-formats">Signature formats and levels</Ref>”).
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <Ui>Certificate</Ui>
+                    </td>
+                    <td>
+                        <Ui>Qualified</Ui> or <Ui>Not qualified</Ui> (in red): whether the certificate was issued as a qualified one.
+                    </td>
+                </tr>
             </Table>
             <h2>Verification report</h2>
             <p>

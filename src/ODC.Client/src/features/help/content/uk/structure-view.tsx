@@ -1,7 +1,6 @@
 import { Menu } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
-import structureImage from "@/features/help/images/uk/structure.webp";
 
 /**
  * The manual page "structure-view" (Ukrainian).
@@ -15,7 +14,7 @@ export function Content() {
                 ). Сторінка показує дерево: на верхньому рівні — <strong>організації</strong>, під ними — їхні підрозділи будь-якої глибини
                 (департаменти, управління, відділи, сектори, філії тощо).
             </p>
-            <Figure src={structureImage} alt="Дерево організацій і підрозділів" caption="Структура: дерево організацій і підрозділів." />
+            <Figure name="structure" alt="Дерево організацій і підрозділів" caption="Структура: дерево організацій і підрозділів." />
             <ul>
                 <li>Розгортайте й згортайте гілки, щоб побачити вкладені підрозділи.</li>
                 <li>

@@ -1,4 +1,3 @@
-import documentsSignImage from "@/features/help/images/uk/documents-sign.webp";
 import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -9,11 +8,7 @@ export function Content() {
     return (
         <>
             <p>Підписати документ можна, коли зараз Ваша черга в маршруті й у Вас є дозвіл «Підписання документів».</p>
-            <Figure
-                src={documentsSignImage}
-                alt="Вікно підписання документа"
-                caption="Вікно підписання відкривається кнопкою «Підписати»."
-            />
+            <Figure name="documents-sign" alt="Вікно підписання документа" caption="Вікно підписання відкривається кнопкою «Підписати»." />
             <Steps>
                 <li>
                     Відкрийте документ (вкладка <Ui>Очікують мого підпису</Ui> або кнопка <Ui>Підписати</Ui> в реєстрі) і уважно прочитайте

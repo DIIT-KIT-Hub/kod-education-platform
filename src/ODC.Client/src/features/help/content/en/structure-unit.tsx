@@ -1,6 +1,5 @@
 import { Badge } from "@/shared/ui/Badge";
 import { Figure, Ui } from "@/features/help/components/Manual";
-import structureUnitImage from "@/features/help/images/en/structure-unit.webp";
 
 /**
  * The manual page "structure-unit" (English).
@@ -27,7 +26,7 @@ export function Content() {
                     inside the current one) and <Ui>Edit</Ui> buttons.
                 </li>
             </ul>
-            <Figure src={structureUnitImage} alt="A unit page with its staff" caption="A unit page: the child units and the staff." />
+            <Figure name="structure-unit" alt="A unit page with its staff" caption="A unit page: the child units and the staff." />
             <p>You can open your own positions right from your profile — each position links to the page of its unit.</p>
         </>
     );

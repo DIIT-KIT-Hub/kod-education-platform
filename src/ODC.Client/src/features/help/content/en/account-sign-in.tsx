@@ -1,4 +1,3 @@
-import loginImage from "@/features/help/images/en/login.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -25,7 +24,7 @@ export function Content() {
                 </li>
             </Steps>
             <Figure
-                src={loginImage}
+                name="login"
                 alt="The sign-in page"
                 caption="The sign-in page: email, password and, on the next step, the authenticator code."
             />

@@ -1,4 +1,3 @@
-import documentsCardImage from "@/features/help/images/uk/documents-card.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 Вам саме зараз.
             </p>
             <Figure
-                src={documentsCardImage}
+                name="documents-card"
                 alt="Картка документа на підписанні"
                 caption="Картка документа: дії вгорі, файл і відомості ліворуч, маршрут підписання праворуч."
             />

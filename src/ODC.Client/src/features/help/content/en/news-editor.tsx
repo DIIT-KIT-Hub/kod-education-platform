@@ -1,4 +1,3 @@
-import newsEditorImage from "@/features/help/images/en/news-editor.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -40,7 +39,7 @@ export function Content() {
                 </li>
             </Steps>
             <Figure
-                src={newsEditorImage}
+                name="news-editor"
                 alt="The news editor"
                 caption="The news editor: the title, the summary, the formatted text and the cover."
             />

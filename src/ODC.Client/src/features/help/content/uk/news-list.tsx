@@ -1,4 +1,3 @@
-import newsManageImage from "@/features/help/images/uk/news-manage.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 кабінету, зокрема чернетки — їх бачать лише ті, хто має дозвіл «Керування новинами». Дозвіл діє в усьому кабінеті:
                 опубліковану новину побачать усі користувачі в кожній організації.
             </p>
-            <Figure src={newsManageImage} alt="Керування новинами" caption="Керування новинами: чернетки, опубліковані й закріплені." />
+            <Figure name="news-manage" alt="Керування новинами" caption="Керування новинами: чернетки, опубліковані й закріплені." />
             <ul>
                 <li>Пошук — за заголовком або анонсом.</li>
                 <li>

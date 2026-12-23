@@ -1,4 +1,3 @@
-import adminImportImage from "@/features/help/images/en/admin-import.webp";
 import { Figure, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 <Ui>Administration</Ui> → <Ui>Import and export</Ui> (or <Ui>Import</Ui> in the user list). Import creates new accounts and
                 updates existing ones (matched by email).
             </p>
-            <Figure src={adminImportImage} alt="Importing users" caption="Import: download the template, fill it in and add the file." />
+            <Figure name="admin-import" alt="Importing users" caption="Import: download the template, fill it in and add the file." />
             <h2>Preparing the file</h2>
             <Steps>
                 <li>
@@ -24,75 +23,65 @@ export function Content() {
                     matter):
                 </li>
             </Steps>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Column</th>
-                        <th>Required</th>
-                        <th>What to enter</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Email</td>
-                        <td>yes</td>
-                        <td>The user's sign-in name. The headers “e-mail”, “пошта” and “електронна пошта” are also accepted.</td>
-                    </tr>
-                    <tr>
-                        <td>Прізвище</td>
-                        <td>yes</td>
-                        <td>Last name.</td>
-                    </tr>
-                    <tr>
-                        <td>Ім'я</td>
-                        <td>yes</td>
-                        <td>First name.</td>
-                    </tr>
-                    <tr>
-                        <td>По батькові</td>
-                        <td>no</td>
-                        <td>Middle name.</td>
-                    </tr>
-                    <tr>
-                        <td>Телефон</td>
-                        <td>no</td>
-                        <td>Phone number in the +380… format; an empty cell doesn't erase an existing number.</td>
-                    </tr>
-                    <tr>
-                        <td>Код підрозділу</td>
-                        <td>for a position</td>
-                        <td>Unit code from the structure (for example, SALES). Codes are unique across all organizations.</td>
-                    </tr>
-                    <tr>
-                        <td>Код ролі</td>
-                        <td>for a position</td>
-                        <td>Role code (for example, head-of-unit).</td>
-                    </tr>
-                    <tr>
-                        <td>Посада</td>
-                        <td>no</td>
-                        <td>Position title (for example, “Associate professor”).</td>
-                    </tr>
-                    <tr>
-                        <td>Статус</td>
-                        <td>no</td>
-                        <td>
-                            “заблокований”, “заблоковано”, “blocked”, “inactive”, “0”, “ні” or “no” — the account will be blocked; anything
-                            else or empty — active.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>РНОКПП</td>
-                        <td>no</td>
-                        <td>
-                            The taxpayer ID: 10 digits with a valid check digit (as on the employee card). Without it the person cannot
-                            sign. An empty cell keeps the number the account already has; exports leave this column empty. One taxpayer ID
-                            is one person: the same number in rows of two addresses or on another person's account is an error of the row.
-                            Before their first signature the person confirms their taxpayer ID with their own key; a changed number is
-                            confirmed again.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="Column, Required, What to enter" columns={["Column", "Required", "What to enter"]}>
+                <tr>
+                    <td>Email</td>
+                    <td>yes</td>
+                    <td>The user's sign-in name. The headers “e-mail”, “пошта” and “електронна пошта” are also accepted.</td>
+                </tr>
+                <tr>
+                    <td>Прізвище</td>
+                    <td>yes</td>
+                    <td>Last name.</td>
+                </tr>
+                <tr>
+                    <td>Ім'я</td>
+                    <td>yes</td>
+                    <td>First name.</td>
+                </tr>
+                <tr>
+                    <td>По батькові</td>
+                    <td>no</td>
+                    <td>Middle name.</td>
+                </tr>
+                <tr>
+                    <td>Телефон</td>
+                    <td>no</td>
+                    <td>Phone number in the +380… format; an empty cell doesn't erase an existing number.</td>
+                </tr>
+                <tr>
+                    <td>Код підрозділу</td>
+                    <td>for a position</td>
+                    <td>Unit code from the structure (for example, SALES). Codes are unique across all organizations.</td>
+                </tr>
+                <tr>
+                    <td>Код ролі</td>
+                    <td>for a position</td>
+                    <td>Role code (for example, head-of-unit).</td>
+                </tr>
+                <tr>
+                    <td>Посада</td>
+                    <td>no</td>
+                    <td>Position title (for example, “Associate professor”).</td>
+                </tr>
+                <tr>
+                    <td>Статус</td>
+                    <td>no</td>
+                    <td>
+                        “заблокований”, “заблоковано”, “blocked”, “inactive”, “0”, “ні” or “no” — the account will be blocked; anything else
+                        or empty — active.
+                    </td>
+                </tr>
+                <tr>
+                    <td>РНОКПП</td>
+                    <td>no</td>
+                    <td>
+                        The taxpayer ID: 10 digits with a valid check digit (as on the employee card). Without it the person cannot sign. An
+                        empty cell keeps the number the account already has; exports leave this column empty. One taxpayer ID is one person:
+                        the same number in rows of two addresses or on another person's account is an error of the row. Before their first
+                        signature the person confirms their taxpayer ID with their own key; a changed number is confirmed again.
+                    </td>
+                </tr>
             </Table>
             <ul>
                 <li>Several rows with the same email are several positions of one person. The first row sets the primary position.</li>

@@ -1,5 +1,3 @@
-import adminOrganizationImage from "@/features/help/images/uk/admin-organization.webp";
-import adminOrganizationsImage from "@/features/help/images/uk/admin-organizations.webp";
 import { Access, Figure, Note, Ref, Steps, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
@@ -29,7 +27,7 @@ export function Content() {
                 Перейти сюди можна також кнопкою <Ui>Усі організації</Ui> у смузі поточної організації вгорі кожної сторінки.
             </p>
             <Figure
-                src={adminOrganizationsImage}
+                name="admin-organizations"
                 alt="Сторінка «Організації»"
                 caption="Усі організації: статус, працівники й дата створення."
             />
@@ -65,7 +63,7 @@ export function Content() {
                 </li>
             </ul>
             <Figure
-                src={adminOrganizationImage}
+                name="admin-organization"
                 alt="Сторінка організації"
                 caption="Показники, адміністратори, база даних і люди організації."
             />

@@ -9,47 +9,38 @@ import { Code, Ref, Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Status</th>
-                        <th>What it means</th>
-                        <th>What's next</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Draft</td>
-                        <td>The document has been created but not sent for signing.</td>
-                        <td>The author edits it, sends it for signing or deletes it.</td>
-                    </tr>
-                    <tr>
-                        <td>Being signed</td>
-                        <td>The document is going through the signing route.</td>
-                        <td>
-                            Signers sign or decline. While there are no signatures yet, the author can withdraw the document back to drafts.
-                            A document in signing cannot be edited.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Signed</td>
-                        <td>All signers have signed. The “Completed” date is filled in.</td>
-                        <td>The document can no longer change. It can only be archived.</td>
-                    </tr>
-                    <tr>
-                        <td>Rejected</td>
-                        <td>One of the signers declined and gave a reason. The route is stopped.</td>
-                        <td>
-                            The author corrects the document (edits the file, details or route) and sends it again, or archives it. It can
-                            be deleted if it has no signatures.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Archived</td>
-                        <td>The document is out of the ordinary lists; it is on the “Archive” tab.</td>
-                        <td>The document can be restored from the archive — it gets its previous status back.</td>
-                    </tr>
-                </tbody>
+            <Table caption="Status, What it means, What's next" columns={["Status", "What it means", "What's next"]}>
+                <tr>
+                    <td>Draft</td>
+                    <td>The document has been created but not sent for signing.</td>
+                    <td>The author edits it, sends it for signing or deletes it.</td>
+                </tr>
+                <tr>
+                    <td>Being signed</td>
+                    <td>The document is going through the signing route.</td>
+                    <td>
+                        Signers sign or decline. While there are no signatures yet, the author can withdraw the document back to drafts. A
+                        document in signing cannot be edited.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Signed</td>
+                    <td>All signers have signed. The “Completed” date is filled in.</td>
+                    <td>The document can no longer change. It can only be archived.</td>
+                </tr>
+                <tr>
+                    <td>Rejected</td>
+                    <td>One of the signers declined and gave a reason. The route is stopped.</td>
+                    <td>
+                        The author corrects the document (edits the file, details or route) and sends it again, or archives it. It can be
+                        deleted if it has no signatures.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Archived</td>
+                    <td>The document is out of the ordinary lists; it is on the “Archive” tab.</td>
+                    <td>The document can be restored from the archive — it gets its previous status back.</td>
+                </tr>
             </Table>
             <p>
                 Signer statuses in the route: “Awaiting signature” (it is this person's turn), “Waiting for their turn”, “Signed”,

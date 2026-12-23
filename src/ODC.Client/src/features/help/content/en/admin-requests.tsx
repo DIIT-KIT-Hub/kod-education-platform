@@ -1,4 +1,3 @@
-import requestsAdminImage from "@/features/help/images/en/requests-admin.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 about every new request (see “<Ref to="notifications-kinds">What notifications are about</Ref>”).
             </p>
             <Figure
-                src={requestsAdminImage}
+                name="requests-admin"
                 alt="Requests for those who handle them"
                 caption="Handling requests: tabs, filters, assignees and statuses."
             />

@@ -1,4 +1,3 @@
-import profileSecurityImage from "@/features/help/images/en/profile-security.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 <Ref to="profile-sessions">Signing out on other devices</Ref>”.
             </p>
             <Figure
-                src={profileSecurityImage}
+                name="profile-security"
                 alt="Account security"
                 caption="Profile → Security: the password, passkeys, recovery codes and sign-ins on other devices."
             />

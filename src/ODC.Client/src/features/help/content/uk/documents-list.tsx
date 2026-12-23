@@ -1,4 +1,3 @@
-import documentsListImage from "@/features/help/images/uk/documents-list.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Відкрийте <Ui>Документи</Ui> у меню. Це реєстр усіх документів, до яких у Вас є доступ.
             </p>
             <Figure
-                src={documentsListImage}
+                name="documents-list"
                 alt="Реєстр документів з вкладками і фільтрами"
                 caption="Реєстр документів: вкладки зверху, під ними пошук і фільтри."
             />

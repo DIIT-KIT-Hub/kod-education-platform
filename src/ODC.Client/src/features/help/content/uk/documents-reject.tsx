@@ -1,4 +1,3 @@
-import documentsRejectImage from "@/features/help/images/uk/documents-reject.webp";
 import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 документ і зможе надіслати його знову.
             </p>
             <Figure
-                src={documentsRejectImage}
+                name="documents-reject"
                 alt="Вікно відмови в підписанні"
                 caption="Відмова: вкажіть причину — автор побачить її в картці документа."
             />

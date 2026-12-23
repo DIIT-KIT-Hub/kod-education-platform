@@ -1,4 +1,3 @@
-import adminAuditImage from "@/features/help/images/en/admin-audit.webp";
 import { Code, Figure, Table, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,11 +11,7 @@ export function Content() {
                 <Ui>Administration</Ui> → <Ui>Audit log</Ui> — a timeline of important events: who did what, when, and from which IP
                 address.
             </p>
-            <Figure
-                src={adminAuditImage}
-                alt="The audit log"
-                caption="The audit log: who did what and when; filters by category and dates."
-            />
+            <Figure name="admin-audit" alt="The audit log" caption="The audit log: who did what and when; filters by category and dates." />
             <ul>
                 <li>Search by user name, details or IP.</li>
                 <li>
@@ -45,103 +40,91 @@ export function Content() {
                     keys, hashes, codes) never reach the log or show as <Code>***</Code>.
                 </li>
             </ul>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Category</th>
-                        <th>Events</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Authentication</td>
-                        <td>
-                            Signed in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
-                            Passkey removed, Failed sign-in attempt, Sign-in locked after failed attempts, Signed out, Authenticator
-                            enrolled, Authenticator replaced, Authenticator reset, Authenticator setup code sent, Recovery codes
-                            regenerated, Recovery code used, Action confirmed with the second factor, Password changed, Password reset,
-                            Activation code sent, Wrong activation code, Activation locked after wrong codes, Account activated, Address
-                            confirmation code sent, Address confirmed, Sessions ended, Suspicious use of a sign-in (a sign-in token was
-                            copied or used twice).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Users</td>
-                        <td>
-                            User created, User updated, User status changed, Users imported, Users exported, Profile photo changed,
-                            Addresses of accounts elsewhere refused, The operator appointed a platform administrator, Account anonymized.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Roles</td>
-                        <td>Role changed, Role deleted.</td>
-                    </tr>
-                    <tr>
-                        <td>Structure</td>
-                        <td>Structure changed, Unit type changed, Unit type deleted.</td>
-                    </tr>
-                    <tr>
-                        <td>Documents</td>
-                        <td>
-                            Document created, Document updated (with the new file name and the number of annulled signatures), Document sent
-                            for signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing
-                            declined, Document archived, Document restored from the archive, Document deleted, Route saved, Saved route
-                            changed, Saved route deleted.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>News</td>
-                        <td>Post saved, Post deleted, Comment deleted.</td>
-                    </tr>
-                    <tr>
-                        <td>File signing</td>
-                        <td>
-                            Files signed, Signed file deleted, Signed file deleted after leaving the organization, Taxpayer ID confirmed by
-                            signature, Refused: the taxpayer ID is already confirmed in another account, Signed taxpayer ID statements
-                            viewed, Trust list approved.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Organizations</td>
-                        <td>
-                            Organization suspended, Organization resumed, Organization deletion scheduled, Organization deletion cancelled,
-                            Organization deleted, Organization database passwords changed, Organization creation failed, Audit log saved
-                            before the database was dropped, Damaged audit archive set aside on deletion, Organization restored from a
-                            backup.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Audit log</td>
-                        <td>
-                            Audit log viewed, Audit log archived, Audit chain key created, Audit log chain broken, Audit log chain verified:
-                            intact, Audit log accepted after a break.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Event queue</td>
-                        <td>Event returned to the queue, Event discarded from the queue.</td>
-                    </tr>
-                    <tr>
-                        <td>Email queue</td>
-                        <td>
-                            Email returned to the queue, Sending of the emails waiting in the queue resumed, Email discarded from the queue.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>File storage</td>
-                        <td>Platform file key created, Platform file key declared lost, File key added, Previous file key removed.</td>
-                    </tr>
-                    <tr>
-                        <td>Platform</td>
-                        <td>Platform restored from a backup.</td>
-                    </tr>
-                    <tr>
-                        <td>Other data changes</td>
-                        <td>
-                            Data changed — changes without a name of their own; the kinds of data that changed are named under the event.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="Category, Events" columns={["Category", "Events"]}>
+                <tr>
+                    <td>Authentication</td>
+                    <td>
+                        Signed in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
+                        Passkey removed, Failed sign-in attempt, Sign-in locked after failed attempts, Signed out, Authenticator enrolled,
+                        Authenticator replaced, Authenticator reset, Authenticator setup code sent, Recovery codes regenerated, Recovery
+                        code used, Action confirmed with the second factor, Password changed, Password reset, Activation code sent, Wrong
+                        activation code, Activation locked after wrong codes, Account activated, Address confirmation code sent, Address
+                        confirmed, Sessions ended, Suspicious use of a sign-in (a sign-in token was copied or used twice).
+                    </td>
+                </tr>
+                <tr>
+                    <td>Users</td>
+                    <td>
+                        User created, User updated, User status changed, Users imported, Users exported, Profile photo changed, Addresses of
+                        accounts elsewhere refused, The operator appointed a platform administrator, Account anonymized.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Roles</td>
+                    <td>Role changed, Role deleted.</td>
+                </tr>
+                <tr>
+                    <td>Structure</td>
+                    <td>Structure changed, Unit type changed, Unit type deleted.</td>
+                </tr>
+                <tr>
+                    <td>Documents</td>
+                    <td>
+                        Document created, Document updated (with the new file name and the number of annulled signatures), Document sent for
+                        signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing declined,
+                        Document archived, Document restored from the archive, Document deleted, Route saved, Saved route changed, Saved
+                        route deleted.
+                    </td>
+                </tr>
+                <tr>
+                    <td>News</td>
+                    <td>Post saved, Post deleted, Comment deleted.</td>
+                </tr>
+                <tr>
+                    <td>File signing</td>
+                    <td>
+                        Files signed, Signed file deleted, Signed file deleted after leaving the organization, Taxpayer ID confirmed by
+                        signature, Refused: the taxpayer ID is already confirmed in another account, Signed taxpayer ID statements viewed,
+                        Trust list approved.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Organizations</td>
+                    <td>
+                        Organization suspended, Organization resumed, Organization deletion scheduled, Organization deletion cancelled,
+                        Organization deleted, Organization database passwords changed, Organization creation failed, Audit log saved before
+                        the database was dropped, Damaged audit archive set aside on deletion, Organization restored from a backup.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Audit log</td>
+                    <td>
+                        Audit log viewed, Audit log archived, Audit chain key created, Audit log chain broken, Audit log chain verified:
+                        intact, Audit log accepted after a break.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Event queue</td>
+                    <td>Event returned to the queue, Event discarded from the queue.</td>
+                </tr>
+                <tr>
+                    <td>Email queue</td>
+                    <td>
+                        Email returned to the queue, Sending of the emails waiting in the queue resumed, Email discarded from the queue.
+                    </td>
+                </tr>
+                <tr>
+                    <td>File storage</td>
+                    <td>Platform file key created, Platform file key declared lost, File key added, Previous file key removed.</td>
+                </tr>
+                <tr>
+                    <td>Platform</td>
+                    <td>Platform restored from a backup.</td>
+                </tr>
+                <tr>
+                    <td>Other data changes</td>
+                    <td>Data changed — changes without a name of their own; the kinds of data that changed are named under the event.</td>
+                </tr>
             </Table>
             <p>
                 A series of “Failed sign-in attempt” events for one account from different IP addresses may indicate password guessing —

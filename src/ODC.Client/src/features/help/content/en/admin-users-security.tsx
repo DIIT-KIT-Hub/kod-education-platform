@@ -16,73 +16,66 @@ export function Content() {
                 after the second factor: a code from the app or a passkey. It protects saving the card, creating and importing users,
                 changes to roles and actions with organizations the same way.
             </p>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Required permission</th>
-                        <th>What happens</th>
-                        <th>When to use</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Block</td>
-                        <td>Manage users</td>
-                        <td>A new sign-in becomes impossible, the sign-ins on all devices end within seconds. “Account blocked”.</td>
-                        <td>Dismissal, long absence, suspected compromise.</td>
-                    </tr>
-                    <tr>
-                        <td>Unblock</td>
-                        <td>Manage users</td>
-                        <td>
-                            Sign-in is allowed again. An owner who has not activated the account yet, or whose password was reset meanwhile,
-                            gets an email with the activation button. “Account unblocked”.
-                        </td>
-                        <td>The employee returns.</td>
-                    </tr>
-                    <tr>
-                        <td>Send the invitation again</td>
-                        <td>Account security</td>
-                        <td>
-                            The user gets the invitation email with the “Activate the account” button again. The button is shown only for
-                            active accounts awaiting activation. “Invitation sent to …”.
-                        </td>
-                        <td>The user didn't receive or deleted the invitation email.</td>
-                    </tr>
-                    <tr>
-                        <td>Reset password</td>
-                        <td>Account security</td>
-                        <td>
-                            The password and the passkeys are removed, the sign-ins on all devices end within seconds. The user receives the
-                            email “Your ODC password has been reset” and sets a new password through the activation (email → code → password
-                            → code from the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
-                            administrator never sees the new password. “The password has been reset. The user will get an email with
-                            instructions.” The owner of a blocked account is only told: the activation does not work until the account is
-                            unblocked, and an email with the activation button follows then.
-                        </td>
-                        <td>The user forgot their password.</td>
-                    </tr>
-                    <tr>
-                        <td>Reset authenticator</td>
-                        <td>Account security</td>
-                        <td>
-                            2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
-                            seconds. At the next sign-in the user enters the password and a code sent to the account's email, then links a
-                            new phone. The owner is told of the reset by email. “Authenticator reset”.
-                        </td>
-                        <td>The user lost the phone and has no recovery codes. Everyone else replaces the authenticator in the profile.</td>
-                    </tr>
-                    <tr>
-                        <td>Sign out all sessions</td>
-                        <td>Account security</td>
-                        <td>
-                            All of the user's sign-ins on all devices end within seconds; the temporary lockout after failed sign-in
-                            attempts is also lifted. “Sessions signed out”.
-                        </td>
-                        <td>The user forgot to sign out on someone else's device; the account needs unlocking after failed sign-ins.</td>
-                    </tr>
-                </tbody>
+            <Table
+                caption="Button, Required permission, What happens, When to use"
+                columns={["Button", "Required permission", "What happens", "When to use"]}
+            >
+                <tr>
+                    <td>Block</td>
+                    <td>Manage users</td>
+                    <td>A new sign-in becomes impossible, the sign-ins on all devices end within seconds. “Account blocked”.</td>
+                    <td>Dismissal, long absence, suspected compromise.</td>
+                </tr>
+                <tr>
+                    <td>Unblock</td>
+                    <td>Manage users</td>
+                    <td>
+                        Sign-in is allowed again. An owner who has not activated the account yet, or whose password was reset meanwhile,
+                        gets an email with the activation button. “Account unblocked”.
+                    </td>
+                    <td>The employee returns.</td>
+                </tr>
+                <tr>
+                    <td>Send the invitation again</td>
+                    <td>Account security</td>
+                    <td>
+                        The user gets the invitation email with the “Activate the account” button again. The button is shown only for active
+                        accounts awaiting activation. “Invitation sent to …”.
+                    </td>
+                    <td>The user didn't receive or deleted the invitation email.</td>
+                </tr>
+                <tr>
+                    <td>Reset password</td>
+                    <td>Account security</td>
+                    <td>
+                        The password and the passkeys are removed, the sign-ins on all devices end within seconds. The user receives the
+                        email “Your ODC password has been reset” and sets a new password through the activation (email → code → password →
+                        code from the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
+                        administrator never sees the new password. “The password has been reset. The user will get an email with
+                        instructions.” The owner of a blocked account is only told: the activation does not work until the account is
+                        unblocked, and an email with the activation button follows then.
+                    </td>
+                    <td>The user forgot their password.</td>
+                </tr>
+                <tr>
+                    <td>Reset authenticator</td>
+                    <td>Account security</td>
+                    <td>
+                        2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
+                        seconds. At the next sign-in the user enters the password and a code sent to the account's email, then links a new
+                        phone. The owner is told of the reset by email. “Authenticator reset”.
+                    </td>
+                    <td>The user lost the phone and has no recovery codes. Everyone else replaces the authenticator in the profile.</td>
+                </tr>
+                <tr>
+                    <td>Sign out all sessions</td>
+                    <td>Account security</td>
+                    <td>
+                        All of the user's sign-ins on all devices end within seconds; the temporary lockout after failed sign-in attempts is
+                        also lifted. “Sessions signed out”.
+                    </td>
+                    <td>The user forgot to sign out on someone else's device; the account needs unlocking after failed sign-ins.</td>
+                </tr>
             </Table>
             <p>
                 After that nothing can be opened or changed on the user's devices. Only new messages on a page that is already open may keep

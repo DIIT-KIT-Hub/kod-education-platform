@@ -1,4 +1,3 @@
-import requestsNewImage from "@/features/help/images/uk/requests-new.webp";
 import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,11 +11,7 @@ export function Content() {
                 Знайшли помилку, маєте ідею, як зробити кабінет зручнішим, чи не знаєте, як щось зробити? Напишіть звернення — його побачать
                 ті, хто опікується кабінетом. Звернення доступні всім користувачам.
             </p>
-            <Figure
-                src={requestsNewImage}
-                alt="Форма нового звернення"
-                caption="Нове звернення: категорія, тема, опис, файли і пріоритет."
-            />
+            <Figure name="requests-new" alt="Форма нового звернення" caption="Нове звернення: категорія, тема, опис, файли і пріоритет." />
             <Steps>
                 <li>
                     Відкрийте <Ui>Підтримка</Ui> у меню (розділ <Ui>Спілкування</Ui>) і натисніть <Ui>Нове звернення</Ui>.

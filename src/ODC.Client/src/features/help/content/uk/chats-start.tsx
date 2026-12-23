@@ -1,4 +1,3 @@
-import chatsImage from "@/features/help/images/uk/chats.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -15,7 +14,7 @@ export function Content() {
                 він займає весь екран, а стрілка <Ui>До чатів</Ui> повертає до списку.
             </p>
             <Figure
-                src={chatsImage}
+                name="chats"
                 alt="Сторінка чатів з відкритою розмовою"
                 caption="Чати: список розмов ліворуч, відкрита розмова праворуч."
             />

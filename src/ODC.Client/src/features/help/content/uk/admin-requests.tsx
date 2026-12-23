@@ -1,4 +1,3 @@
-import requestsAdminImage from "@/features/help/images/uk/requests-admin.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 Ви отримуєте сповіщення (див. «<Ref to="notifications-kinds">Про що приходять сповіщення</Ref>»).
             </p>
             <Figure
-                src={requestsAdminImage}
+                name="requests-admin"
                 alt="Звернення для тих, хто їх опрацьовує"
                 caption="Опрацювання звернень: вкладки, фільтри, виконавці та статуси."
             />

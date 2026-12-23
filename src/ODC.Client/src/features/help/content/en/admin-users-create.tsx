@@ -1,4 +1,3 @@
-import adminUserNewImage from "@/features/help/images/en/admin-user-new.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -36,7 +35,7 @@ export function Content() {
                 </li>
             </Steps>
             <Figure
-                src={adminUserNewImage}
+                name="admin-user-new"
                 alt="The new user form"
                 caption="A new user: the details, positions and roles. No password: the person chooses their own."
             />

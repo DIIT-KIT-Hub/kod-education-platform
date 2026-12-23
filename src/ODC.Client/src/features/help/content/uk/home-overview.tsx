@@ -1,4 +1,3 @@
-import homeImage from "@/features/help/images/uk/home.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Головна відкривається одразу після входу, а також за посиланням <Ui>Головна</Ui> або логотипом «КОД». Вона збирає в одному
                 місці те, що потребує Вашої уваги.
             </p>
-            <Figure src={homeImage} alt="Головна сторінка" caption="Головна сторінка після входу." />
+            <Figure name="home" alt="Головна сторінка" caption="Головна сторінка після входу." />
             <ul>
                 <li>
                     <strong>Привітання</strong> залежно від часу доби («Доброго ранку», «Добрий день»…) з Вашим ім'ям. Рідкісне ім'я кабінет

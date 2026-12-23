@@ -1,4 +1,3 @@
-import profileImage from "@/features/help/images/en/profile.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Click your name at the bottom of the side menu or, on a phone, <Ui>Profile</Ui> in the bar at the bottom of the screen. The
                 profile has two tabs: <Ui>Profile</Ui> and <Ui>Security</Ui>.
             </p>
-            <Figure src={profileImage} alt="The profile page" caption="My profile: the photo, contacts, positions, language and theme." />
+            <Figure name="profile" alt="The profile page" caption="My profile: the photo, contacts, positions, language and theme." />
             <p>
                 On the <Ui>Profile</Ui> tab:
             </p>

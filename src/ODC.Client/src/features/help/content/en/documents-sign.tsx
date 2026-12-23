@@ -1,4 +1,3 @@
-import documentsSignImage from "@/features/help/images/en/documents-sign.webp";
 import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -9,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>You can sign a document when it's your turn in the route and you have the “Sign documents” permission.</p>
-            <Figure src={documentsSignImage} alt="The signing window" caption="The signing window opens with the “Sign” button." />
+            <Figure name="documents-sign" alt="The signing window" caption="The signing window opens with the “Sign” button." />
             <Steps>
                 <li>
                     Open the document (the <Ui>Awaiting my signature</Ui> tab or the <Ui>Sign</Ui> button in the registry) and read the file

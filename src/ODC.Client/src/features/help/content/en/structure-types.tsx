@@ -1,4 +1,3 @@
-import adminUnitTypesImage from "@/features/help/images/en/admin-unit-types.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 “Organization”, “Department”, “Directorate”, “Division”, “Sector”, “Service”, “Group / team”, “Branch / representative
                 office”. You can rename or delete them or add your own — “Faculty department”, “Ward”, “Workshop”, “Clinic”, “Chapter”, etc.
             </p>
-            <Figure src={adminUnitTypesImage} alt="Unit types" caption="Administration → Unit types." />
+            <Figure name="admin-unit-types" alt="Unit types" caption="Administration → Unit types." />
             <p>
                 The catalog is shared by all organizations in the cabinet, so only an administrator of all organizations can change it;
                 administrators of individual organizations see the catalog and use its types.

@@ -1,4 +1,3 @@
-import homeImage from "@/features/help/images/en/home.webp";
 import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 The home page opens right after you sign in, and also via the <Ui>Home</Ui> link or the “ODC” logo. It gathers in one place
                 everything that needs your attention.
             </p>
-            <Figure src={homeImage} alt="The home page" caption="The home page after signing in." />
+            <Figure name="home" alt="The home page" caption="The home page after signing in." />
             <ul>
                 <li>
                     <strong>A greeting</strong> depending on the time of day (“Good morning”, “Good afternoon”…) with your name.

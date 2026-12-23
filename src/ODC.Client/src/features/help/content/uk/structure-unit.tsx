@@ -1,6 +1,5 @@
 import { Badge } from "@/shared/ui/Badge";
 import { Figure, Ui } from "@/features/help/components/Manual";
-import structureUnitImage from "@/features/help/images/uk/structure-unit.webp";
 
 /**
  * The manual page "structure-unit" (Ukrainian).
@@ -27,7 +26,7 @@ export function Content() {
                 </li>
             </ul>
             <Figure
-                src={structureUnitImage}
+                name="structure-unit"
                 alt="Сторінка підрозділу з працівниками"
                 caption="Сторінка підрозділу: вкладені підрозділи та працівники."
             />

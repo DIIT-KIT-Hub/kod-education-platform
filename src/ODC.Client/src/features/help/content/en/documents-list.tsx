@@ -1,4 +1,3 @@
-import documentsListImage from "@/features/help/images/en/documents-list.webp";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Open <Ui>Documents</Ui> in the menu. This is the registry of all documents you have access to.
             </p>
             <Figure
-                src={documentsListImage}
+                name="documents-list"
                 alt="The document registry with tabs and filters"
                 caption="The document registry: tabs at the top, search and filters below."
             />

@@ -1,8 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Code, Figure, Steps, Ui } from "@/features/help/components/Manual";
-import adminRolesImage from "@/features/help/images/en/admin-roles.webp";
-import adminRoleEditImage from "@/features/help/images/en/admin-role-edit.webp";
 
 /**
  * The manual page "admin-roles" (English).
@@ -15,9 +13,9 @@ export function Content() {
                 <Ui>Administration</Ui> → <Ui>Roles and permissions</Ui>. A role is a set of permissions for a position; a user receives the
                 permissions of all their positions.
             </p>
-            <Figure src={adminRolesImage} alt="The roles" caption="Roles and permissions." />
+            <Figure name="admin-roles" alt="The roles" caption="Roles and permissions." />
             <Figure
-                src={adminRoleEditImage}
+                name="admin-role-edit"
                 alt="Editing a role"
                 caption="Editing a role: the permissions grouped by the parts of the cabinet."
             />

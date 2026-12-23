@@ -1,4 +1,3 @@
-import profileSecurityImage from "@/features/help/images/uk/profile-security.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 <Ref to="profile-sessions">Вихід на інших пристроях</Ref>».
             </p>
             <Figure
-                src={profileSecurityImage}
+                name="profile-security"
                 alt="Безпека облікового запису"
                 caption="Профіль → Безпека: пароль, ключі доступу, резервні коди та входи на інших пристроях."
             />

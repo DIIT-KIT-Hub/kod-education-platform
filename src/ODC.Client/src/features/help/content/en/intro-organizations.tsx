@@ -1,4 +1,3 @@
-import organizationBarImage from "@/features/help/images/en/organization-bar.webp";
 import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -20,7 +19,7 @@ export function Content() {
                 the administration are about this one.
             </p>
             <Figure
-                src={organizationBarImage}
+                name="organization-bar"
                 alt="The current organization"
                 caption="The current organization, the switcher and (for a platform administrator) the way to all organizations."
             />
@@ -34,33 +33,25 @@ export function Content() {
                 link to a colleague: it opens the page in that very organization. An address without a code opens your main organization.
             </p>
             <h2>How you work in an organization</h2>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>In the switcher</th>
-                        <th>What it means</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Your organization</td>
-                        <td>You hold a position there: the permissions of your positions in that organization apply.</td>
-                    </tr>
-                    <tr>
-                        <td>Guest</td>
-                        <td>
-                            You were added to the signing route of a document or to a chat of this organization. You see only these
-                            documents and chats, nothing else of the organization.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Administrator of all organizations</td>
-                        <td>
-                            A system administrator may work in any organization. Every action there is recorded both in the organization's
-                            log and in the platform's log.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="In the switcher, What it means" columns={["In the switcher", "What it means"]}>
+                <tr>
+                    <td>Your organization</td>
+                    <td>You hold a position there: the permissions of your positions in that organization apply.</td>
+                </tr>
+                <tr>
+                    <td>Guest</td>
+                    <td>
+                        You were added to the signing route of a document or to a chat of this organization. You see only these documents
+                        and chats, nothing else of the organization.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Administrator of all organizations</td>
+                    <td>
+                        A system administrator may work in any organization. Every action there is recorded both in the organization's log
+                        and in the platform's log.
+                    </td>
+                </tr>
             </Table>
             <h2>What is gathered from all organizations</h2>
             <ul>

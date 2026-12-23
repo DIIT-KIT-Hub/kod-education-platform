@@ -7,32 +7,22 @@ import { Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>When available</th>
-                        <th>What it does</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Send for signing</td>
-                        <td>The document is “Draft” or “Rejected” and has signers.</td>
-                        <td>
-                            The document gets the “Being signed” status at once. Message: “Document sent for signing”. The same document can
-                            be sent only a few times an hour.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Withdraw</td>
-                        <td>The document is “Being signed”, nobody has signed it yet and nobody is signing it right now.</td>
-                        <td>
-                            After confirming “Withdraw the document?”, the document returns to “Draft”. Message: “Document returned to
-                            drafts”.
-                        </td>
-                    </tr>
-                </tbody>
+            <Table caption="Button, When available, What it does" columns={["Button", "When available", "What it does"]}>
+                <tr>
+                    <td>Send for signing</td>
+                    <td>The document is “Draft” or “Rejected” and has signers.</td>
+                    <td>
+                        The document gets the “Being signed” status at once. Message: “Document sent for signing”. The same document can be
+                        sent only a few times an hour.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Withdraw</td>
+                    <td>The document is “Being signed”, nobody has signed it yet and nobody is signing it right now.</td>
+                    <td>
+                        After confirming “Withdraw the document?”, the document returns to “Draft”. Message: “Document returned to drafts”.
+                    </td>
+                </tr>
             </Table>
             <h2>Resending a rejected document</h2>
             <Steps>

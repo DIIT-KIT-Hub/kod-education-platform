@@ -1,8 +1,6 @@
 import { Bell, ChevronDown, ChevronLeft, Menu, Search } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
-import homeImage from "@/features/help/images/uk/home.webp";
-import sidebarImage from "@/features/help/images/uk/sidebar.webp";
 
 /**
  * The manual page "intro-interface" (Ukrainian).
@@ -13,12 +11,12 @@ export function Content() {
         <>
             <h2>Меню</h2>
             <Figure
-                src={homeImage}
+                name="home"
                 alt="Головна сторінка кабінету з меню ліворуч"
                 caption="Головна сторінка: меню ліворуч, у центрі — документи, що чекають на Вас, і новини."
             />
             <Figure
-                src={sidebarImage}
+                name="sidebar"
                 alt="Головне меню кабінету"
                 caption="Головне меню: розділи згортаються й розгортаються, внизу — Ваш профіль і вихід."
             />

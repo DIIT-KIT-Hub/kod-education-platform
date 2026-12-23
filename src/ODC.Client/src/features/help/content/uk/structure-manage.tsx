@@ -1,4 +1,3 @@
-import adminUnitsImage from "@/features/help/images/uk/admin-units.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,7 +11,7 @@ export function Content() {
                 Кнопка <Ui>Керувати структурою</Ui> на сторінці структури (або <Ui>Адміністрування</Ui> → <Ui>Організації та підрозділи</Ui>
                 ) відкриває таблицю «Організації та підрозділи».
             </p>
-            <Figure src={adminUnitsImage} alt="Керування підрозділами" caption="Адміністрування → Організації та підрозділи." />
+            <Figure name="admin-units" alt="Керування підрозділами" caption="Адміністрування → Організації та підрозділи." />
             <ul>
                 <li>
                     У таблиці — організації, структурою яких Ви керуєте (адміністратор усіх організацій бачить увесь кабінет). Пошук за

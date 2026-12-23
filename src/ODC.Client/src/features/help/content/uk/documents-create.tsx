@@ -1,4 +1,3 @@
-import documentsNewImage from "@/features/help/images/uk/documents-new.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -12,11 +11,7 @@ export function Content() {
                 Натисніть <Ui>Новий документ</Ui> у реєстрі або на головній. Ліворуч — файл і реквізити, праворуч — маршрут підписання й
                 кнопки збереження.
             </p>
-            <Figure
-                src={documentsNewImage}
-                alt="Форма створення документа"
-                caption="Новий документ: файл, реквізити й маршрут підписання."
-            />
+            <Figure name="documents-new" alt="Форма створення документа" caption="Новий документ: файл, реквізити й маршрут підписання." />
             <h2>Файл</h2>
             <Steps>
                 <li>

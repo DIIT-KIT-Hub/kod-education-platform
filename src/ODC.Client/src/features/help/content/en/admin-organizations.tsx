@@ -1,5 +1,3 @@
-import adminOrganizationImage from "@/features/help/images/en/admin-organization.webp";
-import adminOrganizationsImage from "@/features/help/images/en/admin-organizations.webp";
 import { Access, Figure, Note, Ref, Steps, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
@@ -33,7 +31,7 @@ export function Content() {
                 page.
             </p>
             <Figure
-                src={adminOrganizationsImage}
+                name="admin-organizations"
                 alt="The Organizations page"
                 caption="Every organization: status, employees and the date of creation."
             />
@@ -71,7 +69,7 @@ export function Content() {
                 </li>
             </ul>
             <Figure
-                src={adminOrganizationImage}
+                name="admin-organization"
                 alt="The page of an organization"
                 caption="Figures, administrators, database and people of an organization."
             />

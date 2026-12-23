@@ -1,8 +1,6 @@
 import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ui } from "@/features/help/components/Manual";
-import notificationsPanelImage from "@/features/help/images/en/notifications-panel.webp";
-import notificationsPageImage from "@/features/help/images/en/notifications-page.webp";
 
 /**
  * The manual page "notifications-panel" (English).
@@ -18,11 +16,11 @@ export function Content() {
                 to the full list.
             </p>
             <Figure
-                src={notificationsPanelImage}
+                name="notifications-panel"
                 alt="The notification panel"
                 caption="The notification panel opens with the bell in the menu."
             />
-            <Figure src={notificationsPageImage} alt="The notifications page" caption="The “Notifications” page with the whole history." />
+            <Figure name="notifications-page" alt="The notifications page" caption="The “Notifications” page with the whole history." />
             <p>
                 The <Ui>Notifications</Ui> page has the <Ui>All</Ui> and <Ui>Unread</Ui> tabs. The buttons next to each notification mark it
                 read or delete it <Icon icon={Trash2} />, and <Ui>Delete read</Ui> clears the read ones (on the <Ui>All</Ui> tab the button

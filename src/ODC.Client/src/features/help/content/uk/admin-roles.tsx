@@ -1,8 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Code, Figure, Steps, Ui } from "@/features/help/components/Manual";
-import adminRolesImage from "@/features/help/images/uk/admin-roles.webp";
-import adminRoleEditImage from "@/features/help/images/uk/admin-role-edit.webp";
 
 /**
  * The manual page "admin-roles" (Ukrainian).
@@ -15,8 +13,8 @@ export function Content() {
                 <Ui>Адміністрування</Ui> → <Ui>Ролі та дозволи</Ui>. Роль — набір дозволів для посади; користувач отримує дозволи всіх своїх
                 посад.
             </p>
-            <Figure src={adminRolesImage} alt="Список ролей" caption="Ролі та дозволи." />
-            <Figure src={adminRoleEditImage} alt="Редагування ролі" caption="Редагування ролі: дозволи згруповано за розділами кабінету." />
+            <Figure name="admin-roles" alt="Список ролей" caption="Ролі та дозволи." />
+            <Figure name="admin-role-edit" alt="Редагування ролі" caption="Редагування ролі: дозволи згруповано за розділами кабінету." />
             <ul>
                 <li>
                     Список: пошук за назвою або кодом, колонки «Роль», «Код», «Тип» («Системна» / «Власна», а також «Керівна»), «Дозволи»

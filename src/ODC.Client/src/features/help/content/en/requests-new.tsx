@@ -1,4 +1,3 @@
-import requestsNewImage from "@/features/help/images/en/requests-new.webp";
 import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -13,7 +12,7 @@ export function Content() {
                 who look after the cabinet will see it. Requests are available to every user.
             </p>
             <Figure
-                src={requestsNewImage}
+                name="requests-new"
                 alt="The new request form"
                 caption="A new request: the category, the subject, the description, files and the priority."
             />

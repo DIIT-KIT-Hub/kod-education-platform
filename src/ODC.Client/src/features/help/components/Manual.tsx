@@ -1,11 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import { CircleCheck, Info, Lightbulb, Lock, TriangleAlert, Users, X, ZoomIn, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Info, Lightbulb, Lock, TriangleAlert, X, ZoomIn, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/shared/ui/Badge";
 import { Disclosure } from "@/shared/ui/Disclosure";
 import { Icon } from "@/shared/ui/Icon";
-import { topicPath } from "@/features/help/lib/contents";
+import layout from "@/shared/styles/layout.module.css";
+import { findChapter, findEntry, topicPath } from "@/features/help/lib/contents";
+import { screenshotOf } from "@/features/help/lib/images";
 import styles from "./Manual.module.css";
 import { useManual } from "@/features/help/hooks/manualContext";
 
@@ -26,28 +28,17 @@ interface AccessProps {
 }
 
 /**
- * Tells who may use a feature: everyone, the reader (they hold one of the permissions) or the permissions they lack.
+ * Names the permission a page's feature needs when the reader lacks it. A page open to the reader says nothing: a badge on
+ * every page would soon stop being read.
  * @param props The permissions.
- * @returns The badge.
+ * @returns The badge, or nothing when the reader may use the feature.
  */
 export function Access({ permissions }: AccessProps) {
     const { t } = useLingui();
     const { permissionTitles, has } = useManual();
 
-    if (permissions.length === 0) {
-        return (
-            <Badge tone="dashed" icon={Users} className={styles.badge}>
-                {t`Для всіх користувачів`}
-            </Badge>
-        );
-    }
-
-    if (permissions.some(has)) {
-        return (
-            <Badge tone="inverse" icon={CircleCheck} className={styles.badge}>
-                {t`Доступно Вам`}
-            </Badge>
-        );
+    if (permissions.length === 0 || permissions.some(has)) {
+        return null;
     }
 
     const names = permissions.map((code) => permissionTitles.get(code) ?? code);
@@ -95,12 +86,54 @@ export function Code({ children }: ContentProps) {
 }
 
 /**
- * A link to another page of the manual.
+ * Props of a link to another page of the manual.
+ */
+interface RefProps extends ContentProps {
+    /** The topic or the chapter. */
+    readonly to: string;
+}
+
+/**
+ * A link to another page of the manual. Without a text of its own it reads as the title of that page.
  * @param props The topic and the link text.
  * @returns The link.
  */
-export function Ref({ to, children }: ContentProps & { readonly to: string }) {
-    return <Link to={topicPath(to)}>{children}</Link>;
+export function Ref({ to, children }: RefProps) {
+    const { t } = useLingui();
+    const title = findEntry(to)?.topic.title ?? findChapter(to)?.title;
+    return <Link to={topicPath(to)}>{children ?? (title ? t(title) : to)}</Link>;
+}
+
+/**
+ * Props of {@link Related}.
+ */
+interface RelatedProps {
+    /** The topics, the most useful first. */
+    readonly topics: readonly string[];
+}
+
+/**
+ * The pages to go on with, at the end of a page: their titles as links.
+ * @param props The topics.
+ * @returns The list.
+ */
+export function Related({ topics }: RelatedProps) {
+    const { t } = useLingui();
+    const title = useId();
+    return (
+        <nav className={styles.related} aria-labelledby={title}>
+            <p id={title} className={styles.relatedTitle}>
+                {t`Дивіться також`}
+            </p>
+            <ul>
+                {topics.map((topic) => (
+                    <li key={topic}>
+                        <Ref to={topic} />
+                    </li>
+                ))}
+            </ul>
+        </nav>
+    );
 }
 
 /**
@@ -113,24 +146,44 @@ export function Steps({ children }: ContentProps) {
 }
 
 /**
- * A table. On phones each row is a block of its own, its first cell the heading; the titles of the columns stand over the
- * other cells (`data-label`, read from the headings once they are drawn: a page writes plain rows).
- * @param props The rows.
+ * Props of {@link Table}.
+ */
+interface TableProps extends ContentProps {
+    /** What the table lists, for screen readers (the text around it says it to everybody else). */
+    readonly caption: string;
+    /** The titles of the columns. */
+    readonly columns: readonly string[];
+}
+
+/**
+ * A table of three facts or more about each thing (fewer read better as a list). Where the first cell names the row, a page
+ * writes it as `<th scope="row">`. On phones each row is a block of its own, its first cell the heading, and the titles of
+ * the columns stand over the other cells (`data-label`, set once the rows are drawn: a page writes plain rows).
+ * @param props What it lists, its columns and the rows.
  * @returns The table.
  */
-export function Table({ children }: ContentProps) {
-    const table = useRef<HTMLTableElement>(null);
+export function Table({ caption, columns, children }: TableProps) {
+    const body = useRef<HTMLTableSectionElement>(null);
     useEffect(() => {
-        const titles = [...(table.current?.querySelectorAll("thead th") ?? [])].map((cell) => cell.textContent);
-        for (const row of table.current?.querySelectorAll("tbody tr") ?? []) {
-            [...row.children].forEach((cell, index) => cell.setAttribute("data-label", titles[index] ?? ""));
+        for (const row of body.current?.rows ?? []) {
+            [...row.cells].forEach((cell, index) => cell.setAttribute("data-label", columns[index] ?? ""));
         }
     });
 
     return (
         <div className={styles.tableWrap}>
-            <table className={styles.table} ref={table}>
-                {children}
+            <table className={styles.table}>
+                <caption className={layout.visuallyHidden}>{caption}</caption>
+                <thead>
+                    <tr>
+                        {columns.map((column) => (
+                            <th key={column} scope="col">
+                                {column}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody ref={body}>{children}</tbody>
             </table>
         </div>
     );
@@ -184,13 +237,13 @@ function Callout({ kind, title, children }: ContentProps & { readonly kind: Call
     const { t } = useLingui();
     const titles: Record<CalloutKind, string> = { tip: t`Порада`, note: t`Зверніть увагу`, warning: t`Важливо` };
     return (
-        <aside className={styles.callout} data-kind={kind}>
+        <div role="note" className={styles.callout} data-kind={kind}>
             <Icon icon={calloutIcons[kind]} />
             <div>
                 <strong className={styles.calloutTitle}>{title ?? titles[kind]}</strong>
                 <div className={styles.calloutBody}>{children}</div>
             </div>
-        </aside>
+        </div>
     );
 }
 
@@ -237,22 +290,23 @@ export function Warning({ title, children }: ContentProps & { readonly title?: s
  * Props of a screenshot.
  */
 interface FigureProps {
-    /** The image (imported from `images/<language>`). */
-    readonly src: string;
-    /** What the image shows (for screen readers and when it cannot load). */
+    /** The file in `images/<language>` without its extension; the reader gets the one of their language. */
+    readonly name: string;
+    /** What the image shows (for screen readers and when it cannot load); never the same words as the caption. */
     readonly alt: string;
-    /** The caption under the image. */
+    /** The caption under the image: what to notice in it. */
     readonly caption?: ReactNode;
 }
 
 /**
- * A screenshot of the cabinet with a caption; a click opens it in full size.
+ * A screenshot of the cabinet with a caption, never drawn larger than it was taken; a click opens it on the whole screen.
  * @param props The image, its description and the caption.
  * @returns The figure.
  */
-export function Figure({ src, alt, caption }: FigureProps) {
-    const { t } = useLingui();
+export function Figure({ name, alt, caption }: FigureProps) {
+    const { t, i18n } = useLingui();
     const viewer = useRef<HTMLDialogElement>(null);
+    const { src, width, height } = screenshotOf(i18n.locale, name);
 
     return (
         <figure className={styles.figure}>
@@ -262,7 +316,7 @@ export function Figure({ src, alt, caption }: FigureProps) {
                 onClick={() => viewer.current?.showModal()}
                 aria-label={t`Збільшити зображення: ${alt}`}
             >
-                <img src={src} alt={alt} loading="lazy" decoding="async" className={styles.figureImage} />
+                <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" className={styles.figureImage} />
                 <span className={styles.figureZoom} aria-hidden="true">
                     <Icon icon={ZoomIn} />
                 </span>
@@ -283,7 +337,7 @@ export function Figure({ src, alt, caption }: FigureProps) {
                 <button type="button" className={styles.viewerClose} onClick={() => viewer.current?.close()} aria-label={t`Закрити`}>
                     <Icon icon={X} />
                 </button>
-                <img src={src} alt={alt} className={styles.viewerImage} />
+                <img src={src} alt={alt} loading="lazy" className={styles.viewerImage} />
             </dialog>
         </figure>
     );

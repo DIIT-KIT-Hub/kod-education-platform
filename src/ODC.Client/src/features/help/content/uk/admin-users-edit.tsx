@@ -1,4 +1,3 @@
-import adminUserEditImage from "@/features/help/images/uk/admin-user-edit.webp";
 import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
@@ -14,7 +13,7 @@ export function Content() {
                 РНОКПП» (не може підписувати документи).
             </p>
             <Figure
-                src={adminUserEditImage}
+                name="admin-user-edit"
                 alt="Картка користувача"
                 caption="Картка користувача: посади, дозволи та дії з обліковим записом."
             />
