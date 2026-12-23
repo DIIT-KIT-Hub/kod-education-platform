@@ -107,7 +107,7 @@ public sealed class DatabaseOptions
     /// <c>&lt;master&gt;_app</c> (review R5-Q05): it reads and writes the data and only reads and adds entries of the
     /// platform's audit trail, while the account of <c>ConnectionStrings:Database</c> owns the tables and runs the
     /// migrations. Off, or without a password in that connection string, the requests run as the owner, as before (the
-    /// start warns outside Development).
+    /// start warns, in every environment).
     /// </summary>
     public bool SeparateRole { get; set; } = true;
 

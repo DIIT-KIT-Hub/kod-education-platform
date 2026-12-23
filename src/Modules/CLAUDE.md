@@ -51,6 +51,13 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   the dependencies; handlers and EF configurations are found in its assembly (`ModuleCatalog`), endpoints are listed by hand.
 - Reads and writes its entities with `db.Set<T>()` (the contexts keep only the platform's sets; an extension property
   cannot appear in a query's expression tree). Another module's entities cannot be named.
+- **A constant stands beside the only code that uses it** and goes up only when several at that level do: a limit of one use
+  case in its slice (`ListChatsHandler.MaxChats`), of a feature in its `Domain` or `Services`
+  (`Attachments/Services/AttachmentRules`, `DocumentFileRules`, `Oids`), the length of a column on its entity
+  (`…MaxLength`, used by the EF configuration and the contract), an error code several slices answer on what refuses
+  (`TaxNumber.TakenCode`, `EmailCodeRefusal`). A closed set of values is an enum (`SignInStep`, `ContentKind`), stored and sent by
+  its name; an open vocabulary or a name that is part of a contract — permissions, audit events, claim types, policies —
+  stays a constant.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).
 
 ## A contract project

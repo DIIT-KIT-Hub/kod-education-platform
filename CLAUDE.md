@@ -807,7 +807,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
   Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
   `OrganizationMiddleware`, so its errors are translated.
-- **Rate limits come in two layers** (`src/ODC.Web/Limits`, `RateLimitOptions`). First `AddressRateLimitMiddleware`, by the
+- **Rate limits come in two layers** (`src/ODC.Web/Limits`, `RateLimitOptions`; the limits of one module are in its own
+  options of the same section `RateLimits`). First `AddressRateLimitMiddleware`, by the
   client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):
   `AddressPerSecond` 100 with a burst of `AddressBurst` 2000, so an office behind one address never meets it. Then
   `GeneralRateLimits`, by the person (the address before the sign-in): `ApiAtOnce` 20 requests under way with a line of
@@ -1261,14 +1262,14 @@ when it was never activated, else the notice of the reset with its button; its w
   forwarded message cannot be edited); the client picks the chat or a person in `ForwardDialog`.
   `ClientId` (unique per chat and author) makes a resend idempotent; the client shows the message at once as pending
   and offers "send again" with the same id. Bodies are sanitized by `IRichTextSanitizer.SanitizeMessage` (text
-  formatting and links only) and `ToText` gives previews. Attachments (`FileRules.ChatFileTypes` allow-list, 10 × 25 MB,
+  formatting and links only) and `ToText` gives previews. Attachments (`AttachmentRules.FileTypes` allow-list, 10 × 25 MB,
   50 MB per message) go to `IFileStorage` (`chats/…`); photos become AVIF (`MediaPurpose.Chat`) with a thumbnail; all
   are served by `GET /api/v1/chats/{id}/attachments/{attachmentId}` to members only, as downloads
   (a photo, there and in a request, `private, no-cache` with an entity tag, the access checked before every 304:
   `ToRevalidatedPhoto`, audit OBJ-08). A forwarded file is the same stored object (`ChatAttachment.Share`), deleted with
   its last reference (`ChatService.DeleteUnusedFilesAsync`): a forward locks the rows it takes files from
   (`LockAttachmentsAsync`), so no reference is added to a file being deleted, and one whose files exceed
-  `FileRules.MaxChatMessageSize` together is refused first (audit RATE-01). `ChatAudience` alone decides who receives a
+  `AttachmentRules.MaxMessageSize` together is refused first (audit RATE-01). `ChatAudience` alone decides who receives a
   chat, live and as notifications: its active members who hold `chats.use` in that organization and its admitted
   guests; the membership stays, so a permission given back returns the chats (audit OBJ-02). The client keeps
   each open conversation in the query cache (`threadQuery`, merged by `mergeMessages`), and `ChatSync` (mounted in the
@@ -1279,7 +1280,7 @@ when it was never activated, else the notice of the reset with its button; its w
   system administrator always holds every permission), changes state/category/priority. `Ticket.Comment` makes the
   automatic changes (first handler answer → In progress + assignee; author answer on Waiting/Resolved → In progress) and
   returns the history entries to add. `Number` is an identity column. Plain-text bodies; files go through
-  `AttachmentStore` (shared with chats: `FileRules.ChatFileTypes`, photos → AVIF + thumbnail) into `IFileStorage`
+  `AttachmentStore` (shared with chats: `AttachmentRules.FileTypes`, photos → AVIF + thumbnail) into `IFileStorage`
   (`tickets/…`), served only to the author and handlers. The card carries the newest `TicketService.HistoryPageSize` (100)
   entries with the description; `GET /api/v1/tickets/{id}/messages?before=` answers the earlier ones. Client allow-list: `shared/lib/attachments.ts`.
 - **E-mail** (`IEmailOutbox`, scoped: `Enqueue` adds the message to the master's unit of work, saved with the change

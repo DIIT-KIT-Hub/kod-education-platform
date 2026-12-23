@@ -71,7 +71,7 @@ public sealed class ActivationOptions
     public TimeSpan ResendInterval { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// Gets or sets how many codes one client network (an IPv4 address or an IPv6 /64) can request for one address per
+    /// Gets or sets how many codes one client network (an IPv4 address or an IPv6 /48) can request for one address per
     /// hour (review R1-N01: a stranger who uses up the codes of their own network never keeps the owner, elsewhere, from
     /// getting one).
     /// </summary>

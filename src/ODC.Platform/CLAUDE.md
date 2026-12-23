@@ -23,13 +23,15 @@ Rules of this project:
   the refusals of a body, `RequestBodies` —; `MapEndpoint<T>`, `RequirePermission`, `LimitRequestSize`, `WithLongAnswer`). A request that
   cannot be read, also a number that names no value of an enum, answers 400 `bad_request`, a media type that is not taken 415 `unsupported_media_type`
   (`RequestBindingTests`). What several endpoints share has a place of its own, never a constant of an endpoint
-  (`EndpointConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`),
-  `UploadRequestLimits` (`Shared/Files`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules. Marks an endpoint may carry
+  (`EndpointConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`) and
+  `UploadRequestLimits` (`Shared/Files`) here hold only what several modules use; a limit, a policy or a file rule of one
+  module is that module's (`src/Modules/CLAUDE.md`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules. Marks an endpoint may carry
   (`Security`): `LongAnswerAttribute` (a download: `WithLongAnswer`), `WithoutSignInAttribute` (its cookies are not read). `AddMessaging` throws for a
   request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
-  (Communication: the demo news), `INewsImageAccess` (Communication: who sees the images of an article),
-  `ICertificateTrust` (Documents: the trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
+  (Communication: the demo news), `IPlatformFileReferences` (Communication: the files of the requests),
+  `IParticipationEvidence` (what a guest still takes part in). A port nobody in the platform calls is no port: it belongs to the
+  module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it).
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates

@@ -73,7 +73,7 @@ public sealed class ActivationChallenge : Entity
 
     /// <summary>
     /// Gets the hex SHA-256 of the client network the request came from (the key of <c>ClientAddress</c>: an IPv4
-    /// address or an IPv6 /64; the address itself is not stored), or <see langword="null"/> for a request of an older
+    /// address or an IPv6 /48; the address itself is not stored), or <see langword="null"/> for a request of an older
     /// version. The codes of an hour are budgeted per network as well as per address (review R1-N01), so a stranger who
     /// uses up the codes of their own network never keeps the owner, elsewhere, from getting one.
     /// </summary>
