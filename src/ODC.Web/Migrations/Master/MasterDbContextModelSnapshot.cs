@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222105534_AuditChain";
+    public override string LastMigrationId => "20261223070031_SecurityAudit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -378,11 +378,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ParentId")
                     .HasDatabaseName("ix_news_comments_parent_id");
 
-                b.HasIndex("ArticleId", "RootId")
-                    .HasDatabaseName("ix_news_comments_article_id_root_id");
-
                 b.HasIndex("ArticleId", "ParentId", "CreatedAt")
                     .HasDatabaseName("ix_news_comments_article_id_parent_id_created_at");
+
+                b.HasIndex("ArticleId", "RootId", "CreatedAt", "Id")
+                    .HasDatabaseName("ix_news_comments_article_id_root_id_created_at_id");
 
                 b.ToTable("news_comments", t =>
                     {
@@ -967,6 +967,8 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_audit_checkpoints_kind", "\"kind\" IN ('Genesis', 'Periodic', 'Archive', 'Accepted')");
 
                         t.HasCheckConstraint("ck_audit_checkpoints_seal", "octet_length(seal) = 32");
+
+                        t.HasCheckConstraint("ck_audit_checkpoints_sequence", "sequence >= 0 AND sequence < 4611686018427387904");
                     });
             });
 
@@ -996,7 +998,41 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_links", t =>
                     {
                         t.HasCheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32");
+
+                        t.HasCheckConstraint("ck_audit_links_sequence", "sequence > 0 AND sequence < 4611686018427387904");
                     });
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.QuarantinedAuditLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id");
+
+                b.Property<byte[]>("Hash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("hash");
+
+                b.Property<DateTimeOffset>("QuarantinedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("quarantined_at");
+
+                b.Property<long>("Sequence")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_links_quarantine");
+
+                b.HasIndex("Sequence")
+                    .HasDatabaseName("ix_audit_links_quarantine_sequence");
+
+                b.ToTable("audit_links_quarantine");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
@@ -1031,13 +1067,21 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bytea")
                     .HasColumnName("payload");
 
+                b.Property<int>("Priority")
+                    .HasColumnType("integer")
+                    .HasColumnName("priority")
+                    .HasComment("0: codes and security notices, 1: invitations, 2: other notices (EmailPriority).");
+
                 b.HasKey("Id")
                     .HasName("pk_email_outbox");
 
                 b.HasIndex("FailedAt", "NextAttemptAt")
                     .HasDatabaseName("ix_email_outbox_failed_at_next_attempt_at");
 
-                b.ToTable("email_outbox");
+                b.ToTable("email_outbox", t =>
+                    {
+                        t.HasCheckConstraint("ck_email_outbox_priority", "priority BETWEEN 0 AND 2");
+                    });
 
                 b
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
@@ -1065,6 +1109,52 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_platform_secrets");
 
                 b.ToTable("platform_secrets");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.StorageReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Area")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("area");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id")
+                    .HasComment("The person who uploads: a member (an organization's database) or an account (the master); no foreign key, the row lives for the upload only.");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.HasKey("Id")
+                    .HasName("pk_storage_reservations");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_storage_reservations_expires_at");
+
+                b.HasIndex("Area", "OwnerId")
+                    .HasDatabaseName("ix_storage_reservations_area_owner_id");
+
+                b.ToTable("storage_reservations", t =>
+                    {
+                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+
+                        t.HasCheckConstraint("ck_storage_reservations_size", "size > 0");
+                    });
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Guards.SignInGuard", b =>
@@ -1106,10 +1196,18 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("AnomalyReportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("anomaly_reported_at");
+
                 b.Property<string>("AuthenticationMethod")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("authentication_method");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1132,6 +1230,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsPersistent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_persistent");
+
+                b.Property<DateTimeOffset>("LastActivityAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_activity_at");
 
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1689,6 +1791,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(57)")
                     .HasColumnName("database_name");
 
+                b.Property<DateTimeOffset?>("DeleteAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("delete_after");
+
                 b.Property<string>("DeletionError")
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
@@ -1698,10 +1804,19 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("deletion_failed_at");
 
+                b.Property<string>("DeletionTicket")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("deletion_ticket");
+
                 b.Property<string>("FileKey")
                     .HasMaxLength(1024)
                     .HasColumnType("character varying(1024)")
                     .HasColumnName("file_key");
+
+                b.Property<DateTimeOffset?>("FileKeyChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("file_key_changed_at");
 
                 b.Property<DateTimeOffset?>("MigratedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1727,6 +1842,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1024)
                     .HasColumnType("character varying(1024)")
                     .HasColumnName("pending_owner_password");
+
+                b.Property<string>("PreviousFileKey")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("previous_file_key");
 
                 b.Property<Guid?>("RequestedBy")
                     .HasColumnType("uuid")
@@ -1900,6 +2020,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("activation_paused_until");
 
+                b.Property<DateTimeOffset?>("AuthenticatorResetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("authenticator_reset_at");
+
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()
                     .HasColumnType("text")
@@ -1990,6 +2114,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("PhotoId")
                     .HasColumnType("uuid")
                     .HasColumnName("photo_id");
+
+                b.Property<DateTimeOffset?>("SecondFactorNoticeSentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("second_factor_notice_sent_at");
 
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("text")

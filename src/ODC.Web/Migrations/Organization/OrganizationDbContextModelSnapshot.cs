@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222105544_AuditChain";
+    public override string LastMigrationId => "20261223070038_SecurityAudit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -161,6 +161,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ChatId")
                     .HasDatabaseName("ix_chat_attachments_chat_id");
 
+                var index = b.HasIndex("StorageKey")
+                    .HasDatabaseName("ix_chat_attachments_storage_key");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "Size" });
+
                 b.HasIndex("MessageId", "ChatId")
                     .HasDatabaseName("ix_chat_attachments_message_id_chat_id");
 
@@ -280,6 +285,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("Id")
                     .HasName("pk_chat_messages");
@@ -630,6 +641,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signing_turn_expires_at");
 
+                b.Property<DateTimeOffset?>("SigningTurnStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signing_turn_started_at");
+
                 b.Property<Guid?>("SigningTurnUserId")
                     .HasColumnType("uuid")
                     .HasColumnName("signing_turn_user_id");
@@ -738,6 +753,42 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentRefusal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("reason");
+
+                b.Property<DateTimeOffset>("RefusedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("refused_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_refusals");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_document_refusals_document_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_document_refusals_user_id");
+
+                b.ToTable("document_refusals");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSignature", b =>
             {
                 b.Property<Guid>("Id")
@@ -788,6 +839,13 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("SignedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_at");
+
+                b.Property<string>("SignedFileSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("signed_file_sha256")
+                    .IsFixedLength();
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
@@ -1347,6 +1405,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("read_at");
 
+                b.Property<Guid?>("SourceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_id")
+                    .HasComment("The chat message (this database) or the comment under the news (the master) the preview quotes; no foreign key.");
+
                 b.Property<string>("Subject")
                     .IsRequired()
                     .HasMaxLength(300)
@@ -1373,6 +1436,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ReadAt")
                     .HasDatabaseName("ix_notifications_read_at")
                     .HasFilter("read_at IS NOT NULL");
+
+                b.HasIndex("SourceId")
+                    .HasDatabaseName("ix_notifications_source_id")
+                    .HasFilter("source_id IS NOT NULL");
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")
@@ -1451,6 +1518,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_audit_checkpoints_kind", "\"kind\" IN ('Genesis', 'Periodic', 'Archive', 'Accepted')");
 
                         t.HasCheckConstraint("ck_audit_checkpoints_seal", "octet_length(seal) = 32");
+
+                        t.HasCheckConstraint("ck_audit_checkpoints_sequence", "sequence >= 0 AND sequence < 4611686018427387904");
                     });
             });
 
@@ -1480,7 +1549,87 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_links", t =>
                     {
                         t.HasCheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32");
+
+                        t.HasCheckConstraint("ck_audit_links_sequence", "sequence > 0 AND sequence < 4611686018427387904");
                     });
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.QuarantinedAuditLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id");
+
+                b.Property<byte[]>("Hash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("hash");
+
+                b.Property<DateTimeOffset>("QuarantinedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("quarantined_at");
+
+                b.Property<long>("Sequence")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_links_quarantine");
+
+                b.HasIndex("Sequence")
+                    .HasDatabaseName("ix_audit_links_quarantine_sequence");
+
+                b.ToTable("audit_links_quarantine");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.StorageReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Area")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("area");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id")
+                    .HasComment("The person who uploads: a member (an organization's database) or an account (the master); no foreign key, the row lives for the upload only.");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.HasKey("Id")
+                    .HasName("pk_storage_reservations");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_storage_reservations_expires_at");
+
+                b.HasIndex("Area", "OwnerId")
+                    .HasDatabaseName("ix_storage_reservations_area_owner_id");
+
+                b.ToTable("storage_reservations", t =>
+                    {
+                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+
+                        t.HasCheckConstraint("ck_storage_reservations_size", "size > 0");
+                    });
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
@@ -2055,6 +2204,25 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("OrganizationUnit");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentRefusal", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany("Refusals")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_refusals_documents_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_refusals_members_user_id");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSignature", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
@@ -2218,6 +2386,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
                 b.Navigation("AnnulledSignatures");
+
+                b.Navigation("Refusals");
 
                 b.Navigation("Signatures");
 
