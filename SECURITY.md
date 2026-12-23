@@ -56,7 +56,7 @@ exploitable; then report it here as well.
 ## Secrets
 
 - The repository holds no secrets. Development secrets live in the user secrets of `src/ODC.Web`
-  (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`); production settings, the Data Protection certificate
+  (`ConnectionStrings:Database`, `ConnectionStrings:Administration`, `Seed:DemoPassword`, `Email:*`); production settings, the Data Protection certificate
   and the JWT signing key live on the server (systemd's encrypted credentials — `docs/DEPLOYMENT.md` —, environment variables or `appsettings.Production.json`, files outside
   the repository; see `docs/DEPLOYMENT.md`). `.gitignore` excludes `appsettings.Production.json`, `*.pfx`, `*.p12`,
   `*.pem`, `*.key`, `*.eml`, `.env*` and `App_Data/`. The application reads only `appsettings.json`,

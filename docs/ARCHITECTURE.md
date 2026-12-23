@@ -1,8 +1,7 @@
 # Архітектура: модульний моноліт
 
 Модульний моноліт збудовано 2026-12-06 за взірцем LMS (`military-faculty-lms`); код усередині модулів розкладено за
-CQRS (розділ 6), запити мають детальний журнал, а аудит — записи «до / після». Розділ 4 (outbox і пошта) звірено з
-кодом 2026-12-12. Рішення й причини — в [ADR](adr/). Подробиці коду — у `CLAUDE.md` кожного проєкту.
+CQRS (розділ 6), запити мають детальний журнал, а аудит — записи «до / після». Рішення й причини — в [ADR](adr/). Подробиці коду — у `CLAUDE.md` кожного проєкту.
 
 ## 1. Одним абзацом
 
@@ -32,19 +31,19 @@ CQRS (розділ 6), запити мають детальний журнал, 
 збірки бачать лише тести** (`InternalsVisibleTo`): хост складає модулі через їхній публічний `IModule` (служби, сутності,
 засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
-автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (`activation`,
-`eusign-proxy`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR;
-хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIds`).
+автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (наприклад,
+`activation`, `eusign-proxy`, `user-imports`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR;
+хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
 
 ## 3. Модулі
 
 | Модуль | Що входить | База | Контракти для інших |
 | --- | --- | --- | --- |
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
-| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptions` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
-| **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, профіль, фото, коди відновлення | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
-| **Documents** | документи й маршрути підпису, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довірених, головна сторінка | org | `IDocumentFacts`, подія `documents.signing-progressed` |
-| **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNews`, `GetChatMemberIds`, події `communication.*` |
+| **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptionsQuery` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
+| **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, ключі доступу, повторне підтвердження (step-up), профіль, фото, коди відновлення, кольори інтерфейсу | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
+| **Documents** | документи, маршрути підпису й збережені маршрути, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, подія `documents.signing-progressed` |
+| **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNewsQuery`, `GetChatMemberIdsQuery`, події `communication.*` |
 | **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
 
 ```mermaid
@@ -56,9 +55,9 @@ flowchart TB
     Communication["Communication<br/>чати, новини, звернення"]
     Notifications["Notifications<br/>сповіщення"]
 
-    Communication -->|ItemSeen, ItemDeleted, ContentDeleted, ItemWithheld| Notifications
-    Documents -->|ListNews| Communication
-    Documents -->|ItemSeen, ItemDeleted, ContentDeleted, ItemWithheld| Notifications
+    Communication -->|ItemSeen, ItemDeleted, ContentDeleted| Notifications
+    Documents -->|ListNewsQuery| Communication
+    Documents -->|ItemSeen, ItemDeleted, ItemWithheld| Notifications
     Notifications -->|ICommunicationFacts, INewsFacts, ITicketFacts| Communication
     Notifications -->|IDocumentFacts| Documents
     Documents -.->|IOrganizationContent| Organizations
@@ -73,8 +72,8 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Documents -- "documents.signing-progressed" --> OB[(outbox_messages)]
-    Communication -- "communication.chat-messages-posted<br/>communication.news-comment-posted<br/>communication.ticket-*" --> OB
+    Documents -- "documents.signing-progressed<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
+    Communication -- "communication.chat-messages-posted<br/>communication.news-comment-posted<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
     People -- "people.left-organization" --> OB
     DP["платформа: Departures (запуск)"] -- "people.left-organization" --> OB
     P["платформа: ExternalParticipants"] -- "organizations.guests-admitted" --> OB
@@ -86,13 +85,15 @@ flowchart LR
 ```
 
 Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `communication.chat-messages-posted`,
-`communication.news-comment-posted` і `communication.ticket-*` (подано, коментар, стан, виконавець); `TicketMail` — на
+`communication.news-comment-posted`, `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
+піднімають Documents і Communication: `notifications.item-deleted` (сповіщення про видалене зникають),
+`notifications.content-deleted` і `notifications.item-withheld` (цитата стирається); `TicketMail` — на
 `communication.ticket-submitted`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
 пішла) — на `people.left-organization`; `GuestAdmission` — на `organizations.guests-admitted`.
 
 - **Запис.** Подія, на яку реагує інший модуль, — інтеграційна (`IIntegrationEvent` +
   `[IntegrationEvent("module.event")]`). `OutboxInterceptor` пише її в `outbox_messages` тієї бази, яку зберігають
-  (база організації або master для звернень), у тому самому збереженні — і події сутностей, і ті, що слайс підняв
+  (база організації або master для звернень і новин), у тому самому збереженні — і події сутностей, і ті, що слайс підняв
   через `DomainEvents` перед збереженням (повідомлення чату). Лише вдале збереження передає свої повідомлення запиту
   (`OutboxLedger`); повідомлення збереження, що не вдалося, важать, лише якщо їх запише наступне. Подію, піднято після
   останнього збереження, `DomainEventsDecorator` пише окремим збереженням одразу після успішного запиту (слабша
@@ -186,16 +187,21 @@ flowchart LR
   (`DataPlacement`) і модулів (`IModule.Data`: сутності кожної бази), конфігурації беруть зі збірок
   `ModuleCatalog.Assemblies`. Модулі читають і пишуть свої сутності через `Set<T>()` (розширювальну властивість не можна
   вжити в дереві виразів запиту).
-- **Міграції** — у хості (`ModelRules.MigrationsAssembly = "ODC.Web"`), `InitialCreate` на кожен контекст і
-  додані після неї (2026-12-21: попередні зведено в одну, бази, створені раніше, не мігруються — їх видаляють і запуск створює нові);
+- **Міграції** — у хості (`ModelRules.MigrationsAssembly = "ODC.Web"`), `InitialCreate` на кожен контекст
+  (2026-12-23: попередні зведено в одну; бази, створені раніше, не мігруються — їх видаляють, і запуск створює нові) і
+  додані після неї;
   `has-pending-model-changes` для обох контекстів порожній (CI).
 - **Сутності платформи** лежать у `ODC.Platform/Shared/Domain`: облікові записи (`User`), копії профілів у базі
   організації (`Member`, посади, індивідуальні дозволи), ролі, підрозділи й типи, реєстр організацій, членства й участі,
   аудит, зображення, outbox. Від них залежать автентифікація, дозволи на організацію, `MemberSync`, засів і міграції.
   Сутності модуля чужий модуль навіть не може назвати.
-- **Порти платформи, які реалізують модулі:** засів демоданих (`IModuleSeed`: новини — Communication).
+- **Порти платформи, які реалізують модулі:** засів демоданих (`IModuleSeed`: новини — Communication), підстави участі
+  гостя (`IParticipationEvidence`: Documents, Communication, Notifications), посилання на файли платформи
+  (`IPlatformFileReferences`: звернення — Communication). У `ModuleData` модуль називає ще таблиці, які лише
+  доповнюються (`AppendOnly`), сутності, що є роботою людей (`Work`), і теки своїх файлів платформи
+  (`PlatformFileCategories`).
 - **Старт.** `DatabaseInitializer` платформи мігрує master і кожну організацію, створює дані платформи (ролі, типи
-  підрозділів, перша організація й адміністратор, демо-люди) і запускає засів модулів у порядку `ApplicationModules.All`.
+  підрозділів, перша організація й адміністратор, демо-люди) і, лише з `Seed:DemoData`, запускає засів модулів у порядку `ApplicationModules.All`.
 
 ## 6. Код усередині модуля: CQRS, імена, журнал, аудит
 
@@ -255,7 +261,9 @@ ODC.Modules.<Module>.Contracts/
   `<база>_owner`, у master — його власник `ConnectionStrings:Database`, тоді як запити master обслуговує роль
   `<master>_app` без права змінювати журнал; R5-Q05) старих записів в одній транзакції із записом
   `audit.archived` — так працює лише архів оператора (`audit-archive`, `AuditArchives`: зашифрований файл,
-  звірений, потім видалення; [ADR 0004](adr/0004-audit-change-record.md)).
+  звірений, потім видалення; [ADR 0004](adr/0004-audit-change-record.md)). Кожен запис зв'язано з попереднім ланцюжком
+  хешів із ключем (`AuditChain`), тож зміну журналу в обхід застосунку видно (`audit-verify`,
+  [ORGANIZATION-DATABASES.md](ORGANIZATION-DATABASES.md)).
 
 ## 7. Що перевіряють тести
 
@@ -267,10 +275,10 @@ ODC.Modules.<Module>.Contracts/
 | `ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly` | `InternalsVisibleTo` лише для тестів |
 | `ModuleArchitectureTests.Every_module_project_is_a_registered_module_with_its_contracts` | кожен проєкт модуля зареєстровано, у кожного є контракти, простір імен і збірка відповідають назві |
 | `ModuleArchitectureTests.Every_type_lives_in_the_namespace_of_its_assembly` | простір імен типу починається з назви збірки |
-| `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію; `Domain/` без EF, HTTP, конвеєра й інших модулів |
+| `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію, а обробник беруть лише за інтерфейсом; команди з `[RequiresStepUp]` — рівно названі в тесті, а адміністративна команда без нього має причину; `Domain/` без EF, HTTP, конвеєра й інших модулів |
 | `LayerArchitectureTests` | усередині платформи: `Shared` знає з інфраструктури лише контексти, `Shared` і `Infrastructure` не знають `Endpoints` |
 | `TenancyArchitectureTests` | правила тенантності тримає компілятор (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `src/BannedSymbols.txt` і `src/BannedSymbols.Outside.txt`; виняток — `#pragma warning disable RS0030` з причиною): базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, до приватної теки веде лише сховище, модулі й хост не знають з'єднань і секретів; тест перевіряє, що кожен проєкт читає списки і що кожен запис називає наявний символ |
-| `DataPlacementTests` | кожна сутність має базу; лише аудит, outbox і резерв місця в обох базах; те, що лише додається (`AppendOnly`) чи є чиєюсь роботою (`Work`), — у своїй базі |
+| `DataPlacementTests` | кожна сутність має базу; лише аудит із ланцюжком, outbox з inbox і резерв місця в обох базах; те, що лише додається (`AppendOnly`) чи є чиєюсь роботою (`Work`), — у своїй базі |
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації, допуск перед рештою партії (і на сторінці диспетчера), команди оператора для мертвих повідомлень |
 | `EmailTests`, `SmtpRefusalTests` | лист у збереженні зміни, `Discard`, оренда й повтор, класи відмов SMTP |
 | `AuditArchiveTests` | архів журналу оператором, тригер лише доповнюваного журналу, архів видаленої організації та перешифрування її архівів |

@@ -120,7 +120,7 @@ with a qualified key of a provider on the trust list (a person's key whose certi
 
 1. Sign `tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/dstu-sample.txt` as it is (do not open and save it: the bytes
    must not change) with the cabinet's file signing tool (or «ІІТ Користувач ЦСК»): format CAdES, detached signature,
-   level B-B or B-T, the key's ДСТУ 4145 signing key.
+   level CAdES-BES or CAdES-T, the key's ДСТУ 4145 signing key.
 2. Save the signature next to it as `dstu-sample.txt.p7s`. Any other document works too: save it there as
    `dstu-sample.<extension>` and its signature as `dstu-sample.<extension>.p7s` (the test takes the first such pair).
 3. Run `dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build -- --filter-class ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests`:
