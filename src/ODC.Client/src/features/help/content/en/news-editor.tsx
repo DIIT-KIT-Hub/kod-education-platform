@@ -1,4 +1,4 @@
-import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-editor" (English).
@@ -7,58 +7,72 @@ import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>Every user of the cabinet, in every organization, will see the post. Keep it as a draft until it is ready.</p>
             <Steps>
                 <li>
-                    Click <Ui>New post</Ui> (in the feed or on the management page). To change an existing post, click its title on the
-                    management page or <Ui>Edit</Ui> on its own page.
+                    On the <Ui>News</Ui> page, click <Ui>Manage</Ui>, then <Ui>New post</Ui>.
                 </li>
                 <li>
-                    Fill in the <Ui>Title</Ui> (up to 200 characters) and <Ui>Summary</Ui> (up to 500 characters, 1–2 sentences for the
-                    card).
+                    Fill in <Ui>Title</Ui> and <Ui>Summary</Ui>. The summary is the one or two sentences readers see on the news card.
                 </li>
                 <li>
-                    Write the <Ui>Text</Ui> in the visual editor (up to 50,000 characters) — headings, lists, tables, photos and galleries,
-                    see “<Ref to="news-formatting">Text formatting, photos and galleries</Ref>”.
+                    Write the text. To add photos, tables and links, see <Ref to="news-formatting" />.
                 </li>
                 <li>
-                    In the “Publishing” card, choose a <Ui>Category</Ui>: “New features” for what changed in the cabinet, “Maintenance” for
-                    when it will be unavailable, “Guides” for how to do something, “Security” for keys, passwords and sign-in, “Legislation”
-                    for changes in the rules on electronic documents and signatures, “Announcements” for everything else.{" "}
-                    <Ui>Pin to top</Ui> — the post will always be first. <Ui>Allow comments</Ui> (on) — readers can comment; reactions are
-                    always available.
+                    Choose the <Ui>Category</Ui>.
                 </li>
                 <li>
-                    Optionally add a cover image: <Ui>Choose an image</Ui> — JPEG, PNG, WebP, AVIF or GIF up to 15 MB, preferably with a
-                    16:9 aspect ratio (the cabinet makes the file smaller itself). To remove the current cover image, check{" "}
-                    <Ui>Remove cover image</Ui>.
+                    If you like, add a <Ui>Cover image</Ui>.
                 </li>
                 <li>
-                    Click <Ui>Publish</Ui> to show the post to every user of the cabinet in every organization, or <Ui>Save draft</Ui> to
-                    come back to it later. A published post has <Ui>Save changes</Ui> and <Ui>Unpublish</Ui> instead, and <Ui>View</Ui>{" "}
-                    opens it the way readers see it.
+                    Click <Ui>Publish</Ui> or <Ui>Save draft</Ui>.
                 </li>
             </Steps>
-            <Figure
-                name="news-editor"
-                alt="The news editor"
-                caption="The news editor: the title, the summary, the formatted text and the cover."
-            />
-            <ul>
-                <li>
-                    The post's address is generated from the title when it is created and never changes, so links to the post don't “break”
-                    after editing.
-                </li>
-                <li>If you unpublish a post and publish it again, the original publication date is kept.</li>
-                <li>If you leave the editor without saving the changes, the cabinet asks “Leave without saving?”.</li>
-                <li>
-                    <Ui>Delete</Ui> (for an existing post) — after the “Delete the post?” confirmation, the post is deleted forever together
-                    with its photos, comments and reactions. To just hide a post, click <Ui>Unpublish</Ui>: it becomes a draft.
-                </li>
-            </ul>
+            <p>After saving, you return to the list of posts.</p>
+            <Figure name="news-editor" alt="The post form: the title, the summary and the text editor with its toolbar" />
+            <h2>Which category to choose</h2>
+            <Table caption="News categories" columns={["Category", "What to write about"]}>
+                <tr>
+                    <th scope="row">New features</th>
+                    <td>What is new or has changed in the cabinet</td>
+                </tr>
+                <tr>
+                    <th scope="row">Maintenance</th>
+                    <td>When the cabinet will be unavailable and why</td>
+                </tr>
+                <tr>
+                    <th scope="row">Guides</th>
+                    <td>How to do something</td>
+                </tr>
+                <tr>
+                    <th scope="row">Security</th>
+                    <td>Keys, passwords and signing in</td>
+                </tr>
+                <tr>
+                    <th scope="row">Legislation</th>
+                    <td>Changes in the rules on electronic documents and signatures</td>
+                </tr>
+                <tr>
+                    <th scope="row">Announcements</th>
+                    <td>Everything else</td>
+                </tr>
+            </Table>
+            <h2>Cover image</h2>
             <p>
-                Possible errors: “Enter a title.”, “Enter a summary.”, “Write the text of the post.”, “Wait until the photos are uploaded.”,
-                “The image cannot be larger than 15 MB.”, “Choose a JPEG, PNG, WebP, AVIF or GIF photo.”
+                Use a JPEG, PNG, WebP, AVIF or GIF image of up to 15 MB, ideally with a 16:9 ratio. The cabinet makes it smaller for you. If
+                the cover could not be added, the post is still saved, and a message tells you why.
             </p>
+            <h2>Comments</h2>
+            <p>
+                Readers can comment on a new post. To turn the discussion off, clear <Ui>Allow comments</Ui>. Reactions stay available.
+            </p>
+            <h2>Changes after publishing</h2>
+            <p>
+                Open the post from the list, correct it and click <Ui>Save changes</Ui>. Readers see the new version at once. The{" "}
+                <Ui>View</Ui> button shows the post as readers see it and is available only for a published post.
+            </p>
+            <p>The link to the post stays the same even if you change the title.</p>
+            <Related topics={["news-formatting", "news-list"]} />
         </>
     );
 }

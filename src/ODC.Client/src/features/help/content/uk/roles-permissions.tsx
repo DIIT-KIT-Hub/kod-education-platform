@@ -1,6 +1,4 @@
-import { CircleCheck } from "lucide-react";
-import { Icon } from "@/shared/ui/Icon";
-import { Ref } from "@/features/help/components/Manual";
+import { Ref, Related, Ui } from "@/features/help/components/Manual";
 import { PermissionReference } from "@/features/help/components/RoleReference";
 
 /**
@@ -11,14 +9,15 @@ export function Content() {
     return (
         <>
             <p>
-                Дозвіл — право на конкретну дію. Нижче — усі дозволи кабінету, згруповані за розділами. Ваші власні дозволи позначено{" "}
-                <Icon icon={CircleCheck} />.
+                Дозвіл відкриває розділ або дію. Ви маєте дозволи ролей усіх своїх посад, а ще адміністратор може додати або забрати окремі
+                дозволи особисто для Вас. Стовпець <Ui>У Вас</Ui> показує, що з переліку Ви вже маєте.
+            </p>
+            <p>
+                Якщо потрібного дозволу немає, попросіть адміністратора організації додати його. Чиї документи відкриває кожен дозвіл на
+                перегляд, пояснює сторінка <Ref to="documents-visibility" />.
             </p>
             <PermissionReference />
-            <p>
-                Кілька дозволів документів визначають, <strong>чиї</strong> документи Ви бачите — див. «
-                <Ref to="documents-visibility">Чиї документи Ви бачите</Ref>».
-            </p>
+            <Related topics={["roles-system", "intro-access", "documents-visibility"]} />
         </>
     );
 }

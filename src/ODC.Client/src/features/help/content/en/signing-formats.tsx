@@ -1,4 +1,4 @@
-import { Code, Table, Tip, Ui } from "@/features/help/components/Manual";
+import { Code, Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-formats" (English).
@@ -8,161 +8,120 @@ export function Content() {
     return (
         <>
             <p>
-                The cabinet offers every format, type, level and algorithm of an electronic signature. First choose the format (
-                <Ui>Choose a signing format</Ui>), then, if needed, the <Ui>Signature algorithm</Ui>, the <Ui>Signature placement</Ui> and
-                the <Ui>Signature level</Ui>. When you sign files, these three fields are folded under <Ui>More settings</Ui>.
+                If the recipient hasn't named a format, keep the one the cabinet offers and its default level. Otherwise start with the
+                table.
             </p>
-            <h2>Format</h2>
-            <Table caption="Format, Result, When to choose it" columns={["Format", "Result", "When to choose it"]}>
+
+            <h2>Which format to choose</h2>
+            <Table caption="Signature formats for different needs" columns={["What you need", "Format", "What you get"]}>
                 <tr>
+                    <th scope="row">Sign one or several files of your own</th>
+                    <td>ASiC-E</td>
                     <td>
-                        <Ui>XAdES. Data and signature are stored in an XML file (*.xml)</Ui>
-                    </td>
-                    <td>
-                        <Code>*.xml</Code>
-                    </td>
-                    <td>
-                        An XML signature; several files can be signed at once. Needed when the recipient requires XML. It is not offered for
-                        a new document route: XAdES signatures are not gathered in one file.
+                        An <Code>.asice</Code> archive with the files and the signature
                     </td>
                 </tr>
                 <tr>
+                    <th scope="row">Sign a PDF that opens as an ordinary document</th>
+                    <td>PAdES</td>
                     <td>
-                        <Ui>PAdES. Data and signature are stored in a PDF file (*.pdf)</Ui>
-                    </td>
-                    <td>
-                        <Code>*.pdf</Code>
-                    </td>
-                    <td>The signature inside the PDF — the document opens in any PDF viewer. Only for a single PDF file.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>CAdES. Data and signature are stored in a CMS file (*.p7s)</Ui>
-                    </td>
-                    <td>
-                        <Code>*.p7s</Code>
-                    </td>
-                    <td>A universal format for any single file. The most common one in Ukraine.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>ASiC-E. Data and signature are stored in an archive (extended format)</Ui>
-                    </td>
-                    <td>
-                        <Code>*.asice</Code>
-                    </td>
-                    <td>
-                        A container (archive) with one or several files and the signature. The recommended format (marked “(recommended)” in
-                        the list): the file signing wizard chooses it first. In a document's route every next signature is added to the same
-                        container.
+                        A <Code>.pdf</Code> file with the signature inside
                     </td>
                 </tr>
                 <tr>
+                    <th scope="row">
+                        Send the <Code>.p7s</Code> signature the recipient asks for
+                    </th>
+                    <td>CAdES</td>
                     <td>
-                        <Ui>ASiC-S. Data and signature are stored in an archive (simple format)</Ui>
+                        A <Code>.p7s</Code> file for one file
                     </td>
+                </tr>
+                <tr>
+                    <th scope="row">Submit data to a registry or a program that works with XML</th>
+                    <td>XAdES</td>
                     <td>
-                        <Code>*.asics</Code>
+                        An <Code>.xml</Code> file for one or several files
                     </td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        Send the <Code>.asics</Code> archive the recipient asks for
+                    </th>
+                    <td>ASiC-S</td>
                     <td>
-                        A container (archive) with one file and the signature. No other signature can be added to a signed ASiC-S container,
-                        so this format is not offered for a new document route.
+                        An <Code>.asics</Code> archive with one file and the signature
                     </td>
                 </tr>
             </Table>
-            <h2>Signature algorithm</h2>
             <p>
-                <Ui>DSTU 4145 with DSTU 7564</Ui> (the default) or <Ui>DSTU 4145 with GOST 34.311</Ui> — the hash function a DSTU 4145 key
-                signs with. ECDSA and RSA keys sign with their own algorithm whatever is chosen. Every signer chooses the algorithm when
-                signing: for files under <Ui>More settings</Ui>, for a document under <Ui>Signature settings</Ui> of the signing window. A
-                document's route does not set it.
+                An ordinary PDF viewer may not recognize a signature made to the Ukrainian DSTU standard. That doesn't make it invalid:{" "}
+                <Ref to="signing-verify">verify the file in the cabinet</Ref>.
             </p>
-            <h2>Signature placement</h2>
+
+            <h2>Signature apart from the data or with it</h2>
+            <p>
+                For CAdES and XAdES, choose the <Ui>Signature placement</Ui>:
+            </p>
             <ul>
                 <li>
-                    For CAdES and XAdES: <Ui>Signature and data in separate files (detached)</Ui> — the signature file sits next to the
-                    original — or <Ui>Signature and data in one file (enveloped)</Ui> — one file holds both the document and the signature.
-                    In XAdES the second type places the signature inside the XML document itself, so it suits a single XML file only: for
-                    another file or several files an explanation appears under the field, and you cannot go on until you choose detached.
+                    <Ui>Signature and data in separate files (detached)</Ui> is the default. Send the recipient both files and don't change
+                    the original, or the signature will no longer be valid.
                 </li>
                 <li>
-                    For ASiC-E and ASiC-S — which signature the container holds: <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. The list of signature
-                    formats below depends on it. By default ASiC-E holds XAdES and ASiC-S holds CAdES.
+                    <Ui>Signature and data in one file (enveloped)</Ui> means you send only the signed file. In XAdES this works for a
+                    single XML file only.
                 </li>
-                <li>PAdES has no type: the signature is always inside the PDF.</li>
             </ul>
-            <h2>Signature level</h2>
-            <p>For CAdES (and CAdES in a container), the first one is the default:</p>
-            <Table caption="Signature level, What it contains" columns={["Signature level", "What it contains"]}>
+            <p>In PAdES, ASiC-E and ASiC-S the signature and the data are always in one file.</p>
+
+            <h2>Which level to choose</h2>
+            <p>
+                The level decides how long the signature can be reliably verified. Each level in the table adds data to the one before it.
+            </p>
+            <Table
+                caption="Signature levels from the simplest to the archival one"
+                columns={["What the signature contains", "Levels", "When to choose"]}
+            >
                 <tr>
-                    <td>
-                        <Ui>CAdES-X Long — long-term, with full CA data for verification</Ui>
-                    </td>
-                    <td>
-                        A timestamp, proof that the certificate was valid at the time of signing and the full data of the provider (CA) for
-                        verification: the signature can be verified years later, even after the certificate has expired.
-                    </td>
+                    <th scope="row">The signature only</th>
+                    <td>CAdES-BES, XAdES-B-B, PAdES-B-B</td>
+                    <td>The file will be verified soon. The signing time comes from your computer.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>CAdES-X Long — long-term, with full data for verification</Ui>
-                    </td>
-                    <td>A timestamp and the full data for verifying the signer's certificate.</td>
+                    <th scope="row">A timestamp</th>
+                    <td>CAdES-T, XAdES-B-T, PAdES-B-T</td>
+                    <td>You need to prove when the file was signed: the provider certifies the time.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>CAdES-C — references to the full verification data are added</Ui>
-                    </td>
-                    <td>A timestamp and references to the verification data (the data itself stays with the provider).</td>
+                    <th scope="row">References to the verification data</th>
+                    <td>CAdES-C</td>
+                    <td>The recipient explicitly requires this level.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>CAdES-T — a timestamp is added</Ui>
-                    </td>
-                    <td>A qualified timestamp from the provider: the exact, proven time of signing.</td>
+                    <th scope="row">Full verification data</th>
+                    <td>CAdES-X Long, XAdES-B-LT, PAdES-B-LT</td>
+                    <td>The default. The signature can be verified even after the certificate expires.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>CAdES-BES — basic verification of authenticity and integrity of the data</Ui>
-                    </td>
-                    <td>Only the signature and the certificate. The signing time comes from your computer's clock.</td>
-                </tr>
-            </Table>
-            <p>For XAdES (and XAdES in a container) and PAdES — the same four, with the format's name in front; B-LT is the default:</p>
-            <Table caption="Signature level, What it contains" columns={["Signature level", "What it contains"]}>
-                <tr>
-                    <td>
-                        <Ui>XAdES-B-LTA — signature for long-term (archival) storage</Ui>
-                    </td>
-                    <td>Everything of B-LT plus an archive timestamp for storage over many years.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>XAdES-B-LT — full verification data are added</Ui>
-                    </td>
-                    <td>
-                        A timestamp, proof that the certificate was valid at the time of signing and the certificate chain: the signature
-                        can be verified years later.
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>XAdES-B-T — a timestamp is added</Ui>
-                    </td>
-                    <td>A qualified timestamp from the provider.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>XAdES-B-B — basic verification of authenticity and integrity of the data</Ui>
-                    </td>
-                    <td>Only the signature and the certificate.</td>
+                    <th scope="row">An archival timestamp</th>
+                    <td>XAdES-B-LTA, PAdES-B-LTA</td>
+                    <td>The file will be stored for many years.</td>
                 </tr>
             </Table>
-            <Tip>
-                Unless the recipient requires something else, keep what is offered: ASiC-E for files, PAdES for a PDF in a route. The
-                summary before signing, the document card and the list of signed files show the signature level briefly: “CAdES-X Long (full
-                CA data)”, “CAdES-T”, “XAdES-B-LT”, “PAdES-B-LTA”.
-            </Tip>
+            <p>
+                CAdES-X Long comes in two variants. The default one, “with full CA data for verification”, also contains the provider's own
+                certificates.
+            </p>
+
+            <h2>Format of a document in the cabinet</h2>
+            <p>
+                The author chooses the format and level of a document's signature, and the signers can't change them. The cabinet offers
+                PAdES for a PDF and CAdES for other files, while ASiC-E suits any file. In these formats the signatures of everyone on the
+                route are gathered in one file.
+            </p>
+
+            <Related topics={["signing-wizard", "documents-route", "signing-verify"]} />
         </>
     );
 }

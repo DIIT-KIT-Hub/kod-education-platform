@@ -2,8 +2,10 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
-import { Access, Code, Faq, Figure, Kbd, Muted, Note, Question, Ref, Steps, Table, Tip, Ui, Warning } from "./Manual";
+import { Access, Code, Faq, Figure, Kbd, Muted, Note, Question, Ref, Related, Steps, Table, Tip, Ui, Warning } from "./Manual";
 import { ManualContext } from "@/features/help/hooks/manualContext";
+import sizes from "@/features/help/images/sizes.json";
+import { screenshotOf } from "@/features/help/lib/images";
 
 /** The titles of the permissions the badges name. */
 const titles = new Map([
@@ -28,16 +30,16 @@ function renderManual(content: ReactNode, held: readonly string[] = []) {
 }
 
 describe("Access", () => {
-    it("says a feature is for everyone when it needs no permission", () => {
+    it("says nothing about a feature that needs no permission", () => {
         renderManual(<Access permissions={[]} />);
 
-        expect(screen.getByText("Для всіх користувачів")).toBeInTheDocument();
+        expect(screen.queryByText(/Потрібен дозвіл/)).not.toBeInTheDocument();
     });
 
-    it("tells the reader who holds one of the permissions that it is available to them", () => {
+    it("says nothing to the reader who holds one of the permissions", () => {
         renderManual(<Access permissions={["documents.create", "users.manage"]} />, ["users.manage"]);
 
-        expect(screen.getByText("Доступно Вам")).toBeInTheDocument();
+        expect(screen.queryByText(/Потрібен дозвіл/)).not.toBeInTheDocument();
     });
 
     it("names the one missing permission", () => {
@@ -86,16 +88,27 @@ describe("inline building blocks", () => {
         expect(screen.getByText("(за потреби)")).toBeInTheDocument();
     });
 
-    it("links to the first page of a chapter and to a page by its own id", () => {
+    it("links to a chapter and to a page by its own id", () => {
         renderManual(
             <p>
                 <Ref to="intro">Вступ</Ref> <Ref to="intro-glossary">Словник</Ref> <Ref to="no-such-topic">Невідома</Ref>
             </p>,
         );
 
-        expect(screen.getByRole("link", { name: "Вступ" })).toHaveAttribute("href", "/help/intro-about");
+        expect(screen.getByRole("link", { name: "Вступ" })).toHaveAttribute("href", "/help/intro");
         expect(screen.getByRole("link", { name: "Словник" })).toHaveAttribute("href", "/help/intro-glossary");
         expect(screen.getByRole("link", { name: "Невідома" })).toHaveAttribute("href", "/help/no-such-topic");
+    });
+
+    it("names a link without a text by the title of its page or chapter", () => {
+        renderManual(
+            <p>
+                <Ref to="documents-create" /> <Ref to="documents" />
+            </p>,
+        );
+
+        expect(screen.getByRole("link", { name: "Створення документа" })).toHaveAttribute("href", "/help/documents-create");
+        expect(screen.getByRole("link", { name: "Документи" })).toHaveAttribute("href", "/help/documents");
     });
 });
 
@@ -117,26 +130,32 @@ describe("block building blocks", () => {
         ).toEqual(["Відкрийте сторінку.", "Натисніть кнопку."]);
     });
 
-    it("renders a table with its header and rows", () => {
+    it("renders a table with its caption, columns and the names of its rows", () => {
         renderManual(
-            <Table>
-                <thead>
-                    <tr>
-                        <th>Роль</th>
-                        <th>Дозвіл</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Секретар</td>
-                        <td>Створення документів</td>
-                    </tr>
-                </tbody>
+            <Table caption="Ролі кабінету" columns={["Роль", "Дозвіл"]}>
+                <tr>
+                    <th scope="row">Секретар</th>
+                    <td>Створення документів</td>
+                </tr>
             </Table>,
         );
 
-        expect(screen.getByRole("columnheader", { name: "Роль" })).toBeInTheDocument();
-        expect(screen.getByRole("cell", { name: "Секретар" })).toBeInTheDocument();
+        const table = within(screen.getByRole("table", { name: "Ролі кабінету" }));
+        expect(table.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Роль", "Дозвіл"]);
+        expect(table.getByRole("rowheader", { name: "Секретар" })).toHaveAttribute("data-label", "Роль");
+        // The stacked rows of a narrow page write the title of the column over the cell.
+        expect(table.getByRole("cell", { name: "Створення документів" })).toHaveAttribute("data-label", "Дозвіл");
+    });
+
+    it("lists the related pages by their titles", () => {
+        renderManual(<Related topics={["documents-sign", "documents-route"]} />);
+
+        const related = within(screen.getByRole("navigation", { name: "Дивіться також" }));
+        expect(related.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+            "/help/documents-sign",
+            "/help/documents-route",
+        ]);
+        expect(related.getByRole("link", { name: "Підписання документа" })).toBeInTheDocument();
     });
 
     it("keeps the answers of the FAQ folded until the question is opened", () => {
@@ -161,7 +180,7 @@ describe("block building blocks", () => {
     ] as const)("titles a %s callout by its kind", (_name, Callout, title) => {
         renderManual(<Callout>Текст зауваження.</Callout>);
 
-        const callout = screen.getByRole("complementary");
+        const callout = screen.getByRole("note");
         expect(within(callout).getByText(title)).toBeInTheDocument();
         expect(within(callout).getByText("Текст зауваження.")).toBeInTheDocument();
     });
@@ -175,23 +194,31 @@ describe("block building blocks", () => {
 });
 
 describe("Figure", () => {
-    it("shows the image with its description and caption", () => {
-        renderManual(<Figure src="/shot-uk.png" alt="Сторінка входу" caption="Вхід до кабінету" />);
+    it("shows the image of the reader's language in its own size, with its description and caption", () => {
+        const { container } = renderManual(<Figure name="login" alt="Сторінка входу" caption="Вхід до кабінету" />);
 
-        const images = screen.getAllByRole("img", { name: "Сторінка входу", hidden: true });
-        expect(images.map((image) => image.getAttribute("src"))).toEqual(["/shot-uk.png", "/shot-uk.png"]);
+        const [width, height] = sizes["uk/login"];
+        const image = container.querySelector("img");
+        expect(image).toHaveAttribute("src", expect.stringContaining("login"));
+        expect(image).toHaveAttribute("alt", "Сторінка входу");
+        expect(image).toHaveAttribute("width", String(width));
+        expect(image).toHaveAttribute("height", String(height));
         expect(screen.getByText("Вхід до кабінету").tagName).toBe("FIGCAPTION");
         expect(screen.getByRole("button", { name: "Збільшити зображення: Сторінка входу" })).toBeInTheDocument();
     });
 
+    it("fails for a screenshot the manual does not have", () => {
+        expect(() => screenshotOf("uk", "no-such-picture")).toThrow('The manual has no screenshot "uk/no-such-picture".');
+    });
+
     it("has no caption when none is given", () => {
-        const { container } = renderManual(<Figure src="/shot.png" alt="Сторінка входу" />);
+        const { container } = renderManual(<Figure name="login" alt="Сторінка входу" />);
 
         expect(container.querySelector("figcaption")).toBeNull();
     });
 
     it("enlarges the image on a click and closes it by the button, a click on the picture or the backdrop", async () => {
-        const { user, container } = renderManual(<Figure src="/shot.png" alt="Сторінка входу" />);
+        const { user, container } = renderManual(<Figure name="login" alt="Сторінка входу" />);
         const viewer = container.querySelector("dialog") as HTMLDialogElement;
         const zoom = () => user.click(screen.getByRole("button", { name: "Збільшити зображення: Сторінка входу" }));
         expect(viewer.open).toBe(false);

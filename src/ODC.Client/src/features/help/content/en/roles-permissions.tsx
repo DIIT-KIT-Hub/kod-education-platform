@@ -1,6 +1,4 @@
-import { CircleCheck } from "lucide-react";
-import { Icon } from "@/shared/ui/Icon";
-import { Ref } from "@/features/help/components/Manual";
+import { Ref, Related, Ui } from "@/features/help/components/Manual";
 import { PermissionReference } from "@/features/help/components/RoleReference";
 
 /**
@@ -11,14 +9,15 @@ export function Content() {
     return (
         <>
             <p>
-                A permission is the right to perform a specific action. Below are all permissions of the cabinet, grouped by section. Your
-                own permissions are marked <Icon icon={CircleCheck} />.
+                A permission opens a section or an action. You have the permissions of the roles of all your positions, and an administrator
+                can add or take away single permissions just for you. The <Ui>You have it</Ui> column shows which of them you already have.
+            </p>
+            <p>
+                If you lack a permission you need, ask your organization's administrator to add it. Whose documents each viewing permission
+                opens is explained on the page <Ref to="documents-visibility" />.
             </p>
             <PermissionReference />
-            <p>
-                Several document permissions determine <strong>whose</strong> documents you see — see “
-                <Ref to="documents-visibility">Whose documents you see</Ref>”.
-            </p>
+            <Related topics={["roles-system", "intro-access", "documents-visibility"]} />
         </>
     );
 }

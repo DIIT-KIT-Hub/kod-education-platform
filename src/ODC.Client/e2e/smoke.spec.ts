@@ -71,6 +71,8 @@ test.describe("smoke", () => {
             "/admin/requests",
             "/admin/audit",
             "/help",
+            "/help/documents",
+            "/help/documents-create",
         ];
         for (const route of routes) {
             await test.step(route, async () => {

@@ -1,4 +1,4 @@
-import { Table, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-security" (English).
@@ -8,100 +8,130 @@ export function Content() {
     return (
         <>
             <p>
-                The “Account security” card on the user's page. Every action except <Ui>Send the invitation again</Ui> requires
-                confirmation.
+                All access actions are on the user's card, in the “Account security” block. Open the card from the{" "}
+                <Ref to="admin-users-list">user list</Ref> and choose the action that fits the situation.
             </p>
-            <p>
-                If more than 10 minutes have passed since the sign-in or the last confirmation, the cabinet resets, blocks and unblocks only
-                after the second factor: a code from the app or a passkey. It protects saving the card, creating and importing users,
-                changes to roles and actions with organizations the same way.
-            </p>
-            <Table
-                caption="Button, Required permission, What happens, When to use"
-                columns={["Button", "Required permission", "What happens", "When to use"]}
-            >
+            <h2>Which action to choose</h2>
+            <Table caption="Access actions by situation" columns={["What happened", "What to click"]}>
                 <tr>
-                    <td>Block</td>
-                    <td>Manage users</td>
-                    <td>A new sign-in becomes impossible, the sign-ins on all devices end within seconds. “Account blocked”.</td>
-                    <td>Dismissal, long absence, suspected compromise.</td>
+                    <th scope="row">The person left, or someone else may have gained access</th>
+                    <td>
+                        <Ui>Block</Ui>
+                    </td>
                 </tr>
                 <tr>
-                    <td>Unblock</td>
-                    <td>Manage users</td>
+                    <th scope="row">The person is back at work</th>
                     <td>
-                        Sign-in is allowed again. An owner who has not activated the account yet, or whose password was reset meanwhile,
-                        gets an email with the activation button. “Account unblocked”.
+                        <Ui>Unblock</Ui>
                     </td>
-                    <td>The employee returns.</td>
                 </tr>
                 <tr>
-                    <td>Send the invitation again</td>
-                    <td>Account security</td>
+                    <th scope="row">The person forgot their password</th>
                     <td>
-                        The user gets the invitation email with the “Activate the account” button again. The button is shown only for active
-                        accounts awaiting activation. “Invitation sent to …”.
+                        <Ui>Reset password</Ui>
                     </td>
-                    <td>The user didn't receive or deleted the invitation email.</td>
                 </tr>
                 <tr>
-                    <td>Reset password</td>
-                    <td>Account security</td>
+                    <th scope="row">The person lost their phone and has no recovery codes</th>
                     <td>
-                        The password and the passkeys are removed, the sign-ins on all devices end within seconds. The user receives the
-                        email “Your ODC password has been reset” and sets a new password through the activation (email → code → password →
-                        code from the authenticator, which stays linked). Until then the account is marked “Awaiting activation”. The
-                        administrator never sees the new password. “The password has been reset. The user will get an email with
-                        instructions.” The owner of a blocked account is only told: the activation does not work until the account is
-                        unblocked, and an email with the activation button follows then.
+                        <Ui>Reset authenticator</Ui>
                     </td>
-                    <td>The user forgot their password.</td>
                 </tr>
                 <tr>
-                    <td>Reset authenticator</td>
-                    <td>Account security</td>
+                    <th scope="row">
+                        The person stayed signed in on someone else's device, or is locked out after failed sign-in attempts
+                    </th>
                     <td>
-                        2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
-                        seconds. At the next sign-in the user enters the password and a code sent to the account's email, then links a new
-                        phone. The owner is told of the reset by email. “Authenticator reset”.
+                        <Ui>Sign out all sessions</Ui>
                     </td>
-                    <td>The user lost the phone and has no recovery codes. Everyone else replaces the authenticator in the profile.</td>
                 </tr>
                 <tr>
-                    <td>Sign out all sessions</td>
-                    <td>Account security</td>
+                    <th scope="row">The person didn't get the invitation email</th>
                     <td>
-                        All of the user's sign-ins on all devices end within seconds; the temporary lockout after failed sign-in attempts is
-                        also lifted. “Sessions signed out”.
+                        <Ui>Send the invitation again</Ui>
                     </td>
-                    <td>The user forgot to sign out on someone else's device; the account needs unlocking after failed sign-ins.</td>
                 </tr>
             </Table>
             <p>
-                After that nothing can be opened or changed on the user's devices. Only new messages on a page that is already open may keep
-                appearing for up to 5 minutes.
+                Blocking and unblocking need the “Manage users” permission; the other actions need “Account security”. Sometimes the cabinet
+                also asks you to <Ref to="admin-overview">confirm that it is you</Ref>.
+            </p>
+            <Warning>
+                Before you reset a password or an authenticator, make sure the owner is asking for it. Call them on a number you already
+                knew.
+            </Warning>
+            <h2>Blocking</h2>
+            <p>
+                A blocked person can't sign in, and their sessions on all devices end within seconds. A page that is already open may show
+                new messages for up to 5 more minutes. The person's documents and signatures stay in the cabinet.
             </p>
             <p>
-                Before resetting a password or an authenticator, make sure the request really comes from the account owner (in person or via
-                a known phone number). If they have no access to their mailbox, change the address on the card first: a new authenticator
-                cannot be linked without the code from the email. Below the card are the “Created” and “Last sign-in” dates and, if the user
-                added any, the number of passkeys.
+                After you unblock the account, the person signs in as before. If the account still awaits activation, they get an email with
+                the activation button.
+            </p>
+            <h2>Resetting a password</h2>
+            <p>
+                The cabinet removes the password and passkeys, ends all sessions, and sends the email “Your ODC password has been reset”.
+                The button in the email lets the person <Ref to="account-forgot">set a new password</Ref>. The authenticator app stays
+                linked.
             </p>
             <p>
-                You cannot block your own account on the card, nor change its email, password or authenticator: that is done in the profile,
-                where the cabinet checks that it is you. Your own card has no reset buttons but the link{" "}
-                <Ui>Change your own password or authenticator</Ui>.
+                Until then, the account has the status “Awaiting activation”. You never see the new password. If the account is blocked, the
+                person can set a password only after you unblock it.
+            </p>
+            <h2>Resetting an authenticator</h2>
+            <p>
+                The cabinet unlinks the app, cancels the recovery codes and passkeys, ends all sessions, and tells the owner by email. At
+                the next sign-in, the person enters the password and a code from the email, then links a new app.
             </p>
             <p>
-                When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until when:{" "}
-                <Ui>Sign-in locked until</Ui> (wrong authenticator codes), <Ui>Sign-in from new devices locked until</Ui> (password guessing
-                from many places; on devices the user has signed in on before they sign in as usual), <Ui>Activation paused until</Ui>{" "}
-                (wrong activation codes) or <Ui>Long codes only: too many wrong attempts</Ui> (too many wrong activation codes in total:
-                from then on only 12-character codes that cannot be guessed are sent and there are no more pauses — an outsider cannot lock
-                the owner out). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui> the activation
-                limits; otherwise they end by themselves. The activation page does not tell the user about a pause, so an outsider cannot
-                find out whether the account exists.
+                If the person has lost access to their mailbox too, change the address on the card first. If they have recovery codes, no
+                reset is needed: they <Ref to="account-recovery">sign in with a code</Ref> and replace the authenticator in the profile.
             </p>
+            <h2>Signing out all sessions</h2>
+            <p>
+                The person is signed out on all devices; the password and authenticator don't change. This action also lifts a sign-in lock
+                after failed attempts.
+            </p>
+            <h2>Sending the invitation again</h2>
+            <p>
+                The button is there while an active account awaits activation. It sends the email again and lifts the activation limits. If
+                you see “Sending email is not configured.”, ask the person to click <Ui>Activate</Ui> on the sign-in page.
+            </p>
+            <h2>Limits after failed attempts</h2>
+            <p>
+                The badge “Sign-in limited” on the card means that someone made many mistakes when signing in or activating the account.
+                Every limit except long codes ends by itself at the time shown.
+            </p>
+            <Table caption="Sign-in and activation limits on a user's card" columns={["Label on the card", "Cause", "How to lift it now"]}>
+                <tr>
+                    <th scope="row">Sign-in locked until</th>
+                    <td>Wrong authenticator codes or a wrong current password.</td>
+                    <td>“Sign out all sessions”</td>
+                </tr>
+                <tr>
+                    <th scope="row">Sign-in from new devices locked until</th>
+                    <td>Many wrong passwords from unfamiliar devices. On their own devices, the person signs in as usual.</td>
+                    <td>“Sign out all sessions”</td>
+                </tr>
+                <tr>
+                    <th scope="row">Activation paused until</th>
+                    <td>Wrong activation codes.</td>
+                    <td>“Send the invitation again”</td>
+                </tr>
+                <tr>
+                    <th scope="row">Long codes only: too many wrong attempts</th>
+                    <td>A very large number of wrong activation codes. The person now gets 12-character codes.</td>
+                    <td>“Send the invitation again”</td>
+                </tr>
+            </Table>
+            <h2>Your own account</h2>
+            <p>
+                You can't block yourself or reset your own password on your card. It has the link{" "}
+                <Ui>Change your own password or authenticator</Ui> instead, which opens the <Ref to="profile-security">ways to sign in</Ref>{" "}
+                in your profile.
+            </p>
+            <Related topics={["account-forgot", "account-lockout", "account-activation", "admin-hierarchy"]} />
         </>
     );
 }

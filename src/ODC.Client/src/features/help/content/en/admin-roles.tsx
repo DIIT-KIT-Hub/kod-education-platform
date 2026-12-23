@@ -1,6 +1,4 @@
-import { TriangleAlert } from "lucide-react";
-import { Alert } from "@/shared/ui/Alert";
-import { Code, Figure, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Ref, Related, Steps, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-roles" (English).
@@ -10,60 +8,82 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Roles and permissions</Ui>. A role is a set of permissions for a position; a user receives the
-                permissions of all their positions.
+                A role is a set of permissions for a position. A person has the permissions of all their positions. Roles are shared by the
+                whole cabinet, so changing a role affects every organization.
             </p>
-            <Figure name="admin-roles" alt="The roles" caption="Roles and permissions." />
-            <Figure
-                name="admin-role-edit"
-                alt="Editing a role"
-                caption="Editing a role: the permissions grouped by the parts of the cabinet."
-            />
-            <ul>
-                <li>
-                    List: search by name or code, columns “Role”, “Code”, “Type” (“System” / “Custom”, and also “Leadership”), “Permissions”
-                    (count), “Users” (count). To configure a role, click its name.
-                </li>
-                <li>
-                    <Ui>New role</Ui> — create a custom role for the needs of your field (for example, “Project manager”, “Dean”, “Chief
-                    physician”).
-                </li>
-            </ul>
-            <h2>Configuring a role</h2>
+            <h2>Create a role</h2>
             <Steps>
                 <li>
-                    In the “Role” card, enter the <Ui>Code</Ui> (only when creating: lowercase Latin letters, digits and “-”, up to 64
-                    characters, for example <Code>project-manager</Code> — used in import), the <Ui>Name</Ui> (required) and the{" "}
-                    <Ui>Description</Ui>. The <Ui>Leadership position</Ui> checkbox lists holders of the role first among the unit's staff,
-                    with the “Head” badge.
+                    Open <Ui>Administration</Ui> → <Ui>Roles and permissions</Ui> and click <Ui>New role</Ui>.
                 </li>
-                <li>In the “Permissions” card, check the permissions you need — they are grouped by section, each with a description.</li>
                 <li>
-                    Click <Ui>Save</Ui> — “Role saved”. The changes take effect for all holders of the role within 5 minutes at most,
-                    without signing in again. If you took away a permission that applies to the whole cabinet (administering all
-                    organizations, managing roles, news or requests), all sign-ins of the role's holders end.
+                    Enter a <Ui>Code</Ui> in lowercase Latin letters, such as <Code>project-manager</Code>.
+                </li>
+                <li>
+                    Enter a <Ui>Name</Ui> and, if you need one, a <Ui>Description</Ui>.
+                </li>
+                <li>
+                    For the head of a unit, select <Ui>Leadership position</Ui>.
+                </li>
+                <li>In the “Permissions” card, select everything the role should allow.</li>
+                <li>
+                    Click <Ui>Save</Ui>.
                 </li>
             </Steps>
-            <ul>
-                <li>
-                    The names, descriptions and permissions of system roles can be changed (for example, rename “Head of organization” to
-                    “Rector” or “CEO”), but the system roles themselves can't be deleted. The “System administrator” role always has all
-                    permissions, so its page shows no list of them.
-                </li>
-                <li>
-                    <Ui>Delete role</Ui> — only for custom roles. While anyone holds the role, the button is disabled, and the text under it
-                    says that a role can be deleted once no user has it in any organization.
-                </li>
-            </ul>
-            <Alert
-                tone="outline"
-                icon={TriangleAlert}
-                title="Be careful with the “Manage roles” and “Administer all organizations” permissions"
-            >
-                Anyone with “Manage roles” can change the permissions of roles and assign any role, including system administrator.
-                “Administer all organizations” extends administrative permissions to the whole cabinet. Grant these permissions only to
-                administrators of the entire cabinet.
-            </Alert>
+            <p>
+                You see the message “Role saved”, and the role can be chosen for a position. The code is used to{" "}
+                <Ref to="admin-import">import users</Ref>, and you can't change it later. People in a leadership position come first among
+                the unit's staff, with the badge “Head”.
+            </p>
+            <Figure
+                name="admin-role-edit"
+                alt="Editing a role: code, name, description, the leadership checkbox, and permissions grouped by section of the cabinet"
+                caption="Each permission has a short description."
+            />
+            <h2>Change a role</h2>
+            <p>
+                Click the role's name in the list, make your changes, and save them. The new permissions take effect within 5 minutes for
+                everyone who has the role.
+            </p>
+            <p>
+                If you take away a permission that applies to the whole cabinet, these people's sessions end and they sign in again. These
+                permissions are administering all organizations, managing roles or news, and handling requests.
+            </p>
+            <h2>System and custom roles</h2>
+            <p>The list shows the code and type of each role, and the number of its permissions and users:</p>
+            <Table caption="Types of roles" columns={["Type", "What it is", "What you can do"]}>
+                <tr>
+                    <th scope="row">System</th>
+                    <td>
+                        A <Ref to="roles-system">standard role</Ref> that the cabinet has from the start.
+                    </td>
+                    <td>Change its name, description, and permissions, but not delete it.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Custom</th>
+                    <td>A role created by administrators.</td>
+                    <td>Change or delete it.</td>
+                </tr>
+            </Table>
+            <p>
+                For example, “Head of organization” can become “Rector”. The “System administrator” role always has every permission, so its
+                page has no list of permissions.
+            </p>
+            <Figure
+                name="admin-roles"
+                alt="The list of roles: the name, code, type, number of permissions, and number of users of each role"
+            />
+            <h2>Delete a role</h2>
+            <p>
+                Open a custom role and click <Ui>Delete role</Ui>. The button is unavailable while at least one user in any organization has
+                the role. Assign other roles to these people first.
+            </p>
+            <Warning title="Who should get broad permissions">
+                Anyone with the “Manage roles” permission can assign any role, including system administrator. “Administer all
+                organizations” extends administrative permissions to the whole cabinet. Give these permissions only to people responsible
+                for the cabinet as a whole.
+            </Warning>
+            <Related topics={["roles-permissions", "roles-system", "admin-users-overrides", "admin-hierarchy"]} />
         </>
     );
 }

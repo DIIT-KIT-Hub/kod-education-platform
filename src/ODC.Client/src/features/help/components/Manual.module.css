@@ -13,107 +13,122 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-4);
-    line-height: 1.65;
+    line-height: 1.6;
 }
 .prose > * {
     margin: 0;
 }
 .prose h2 {
-    scroll-margin-top: 1rem;
+    margin-top: var(--ds-space-5);
+    font-size: var(--ds-fs-xl);
+    line-height: 1.3;
+}
+.prose > h2:first-child {
+    margin-top: 0;
+}
+/* A heading with an icon (the modules of the permissions). */
+.prose h2:has(> svg) {
     display: flex;
     align-items: center;
     gap: var(--ds-space-2);
-    margin-top: var(--ds-space-4);
-    font-size: var(--ds-fs-xl);
-    font-weight: 750;
-    line-height: 1.25;
+}
+.prose p {
+    text-wrap: pretty;
 }
 .prose ul,
 .prose ol {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
     margin: 0;
     padding-left: 1.4rem;
 }
 .prose li::marker {
     color: var(--ds-color-text-muted);
-    font-weight: 700;
 }
 .prose strong {
-    font-weight: 750;
+    font-weight: 700;
 }
 .prose a {
-    color: var(--ds-color-text);
-    font-weight: 650;
-    text-underline-offset: 3px;
-}
-.prose p {
-    margin: 0;
+    font-weight: 600;
 }
 
-/* An interface label (button, field, menu item) written exactly as it appears on screen. */
+/* An interface label (button, field, menu item): the weight alone sets it apart, so a long one reads as a part of the sentence. */
 .ui {
-    /* Inline: a long label wraps within the sentence, each line framed. */
-    padding: 0 0.45em;
-    border: 1px solid var(--ds-color-border-strong);
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-    border-radius: 0.45em;
-    background: var(--ds-color-surface-2);
-    font-size: 0.92em;
     font-weight: 700;
-    line-height: 1.55;
 }
 
 .code {
-    padding: 0.15em 0.45em;
-    border-radius: 0.4rem;
-    background: var(--ds-color-surface-3);
+    padding: 0.1em 0.35em;
+    border-radius: 0.35em;
+    background: color-mix(in srgb, currentColor 8%, transparent);
     font-family: var(--ds-font-mono);
-    font-size: var(--ds-fs-sm);
+    font-size: 0.9em;
     overflow-wrap: anywhere;
+}
+
+/* A key or a combination of keys. */
+.kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0 0.4em;
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: 0.35em;
+    background: var(--ds-color-surface);
+    font-family: var(--ds-font-mono);
+    font-size: 0.85em;
+    line-height: 1.6;
+    text-align: center;
 }
 
 .muted {
     color: var(--ds-color-text-muted);
 }
 
-/* Numbered step-by-step instructions. */
+/* Steps: the number in a ring beside the text, whatever a step holds under it. */
 .prose .steps {
     counter-reset: step;
-    gap: var(--ds-space-3);
+    gap: var(--ds-space-4);
     padding: 0;
     list-style: none;
 }
-
 .steps > li {
     counter-increment: step;
     position: relative;
-    padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) 3.25rem;
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
+    min-height: 1.75rem;
+    padding: 0.075rem 0 0 2.75rem;
 }
-
 .steps > li::before {
     content: counter(step);
     position: absolute;
-    left: var(--ds-space-3);
-    top: var(--ds-space-3);
+    left: 0;
+    top: 0;
     display: grid;
     place-items: center;
     width: 1.75rem;
     height: 1.75rem;
+    border: 1px solid var(--ds-color-border-field);
     border-radius: 50%;
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
-    font-size: var(--ds-fs-xs);
-    font-weight: 800;
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+/* What stands under the sentence of a step: a picture, a list, a remark, another paragraph. */
+.prose .steps > li > :is(figure, ul, ol, div, p):not(:first-child) {
+    margin-top: var(--ds-space-3);
 }
 
+/* Tables ---------------------------------------------------------------------------------------------------------- */
+
+/* The table asks for its own room (it may stand in a step or in an answer), not for that of the window. */
 .tableWrap {
-    overflow-x: auto;
+    container: manual-table / inline-size;
+    overflow: hidden;
     border: 1px solid var(--ds-color-border);
     border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
 }
 
 .table {
@@ -125,165 +140,180 @@
 .table th,
 .table td {
     padding: var(--ds-space-3) var(--ds-space-4);
-    border-bottom: 1px solid var(--ds-color-border);
+    font-weight: 400;
     text-align: left;
     vertical-align: top;
 }
-.table th {
-    background: var(--ds-color-surface-2);
+.table thead th {
     color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
-    font-weight: 750;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
+    font-weight: 600;
 }
-.table tr:last-child td {
-    border-bottom: 0;
+.table tbody th {
+    font-weight: 650;
 }
-.table td:first-child {
-    font-weight: 700;
+.table tbody tr {
+    border-top: 1px solid var(--ds-color-border);
 }
 
-@media (max-width: 479.98px) {
+/* No room for columns: every row is a block, its name the heading and the titles of the columns over the other facts. */
+@container manual-table (max-width: 32rem) {
     .table thead {
         display: none;
     }
-    .table tbody,
-    .table tr,
-    .table td {
+    .table,
+    .table tbody {
         display: block;
     }
-    .table tr {
+    .table tbody tr {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--ds-space-2);
         padding: var(--ds-space-4);
-        border-bottom: 1px solid var(--ds-color-border);
     }
-    .table tr:last-child {
-        border-bottom: 0;
+    .table tbody tr:first-child {
+        border-top: 0;
     }
-    .table td {
+    .table tbody :is(th, td) {
+        display: block;
         padding: 0;
-        border: 0;
+        overflow-wrap: anywhere;
     }
-    .table td:not(:first-child)::before {
+    .table tbody th {
+        font-size: var(--ds-fs-md);
+        line-height: 1.35;
+    }
+    .table tbody :is(th, td):not(:first-child)::before {
         content: attr(data-label);
         display: block;
         color: var(--ds-color-text-muted);
-        font-size: var(--ds-fs-xs);
-        font-weight: 700;
+        font-weight: 600;
     }
 }
 
 .faq {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
 }
 
-.prose h3 {
-    margin-top: var(--ds-space-2);
-    font-size: var(--ds-fs-md);
-    font-weight: 750;
-}
-
-/* A key or a combination of keys. */
-.kbd {
-    display: inline-block;
-    min-width: 1.6em;
-    padding: 0 0.4em;
-    border: 1px solid var(--ds-color-border-strong);
-    border-bottom-width: 2px;
-    border-radius: 0.35em;
-    background: var(--ds-color-surface);
-    font-family: var(--ds-font-mono);
-    font-size: 0.85em;
-    font-weight: 700;
-    line-height: 1.6;
-    text-align: center;
-}
-
-/* Callouts: a tip, a note or a warning next to the text. */
+/* Callouts: a tip, a note or a warning next to the text; the icon carries the tone. */
 .callout {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--ds-space-3);
-    padding: var(--ds-space-4);
-    border: 1px solid var(--ds-color-border);
-    border-left-width: 4px;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    /* Seen only in high contrast themes, which drop the fill. */
+    border: 1px solid transparent;
     border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
+    background: var(--ds-color-surface-3);
 }
-.callout[data-kind="tip"] {
-    border-left-color: var(--ds-color-success);
+.callout > svg {
+    margin-top: 0.175em;
+    color: var(--ds-color-text-muted);
 }
-.callout[data-kind="note"] {
-    border-left-color: var(--ds-color-text-muted);
+.callout[data-kind="tip"] > svg {
+    color: var(--ds-color-success);
 }
 .callout[data-kind="warning"] {
-    border-left-color: var(--ds-color-warning);
     background: var(--ds-color-warning-surface);
+}
+.callout[data-kind="warning"] > svg {
+    color: var(--ds-color-warning);
 }
 .calloutTitle {
     display: block;
-    margin-bottom: var(--ds-space-1);
 }
 .calloutBody {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
 }
-.calloutBody > * {
+.calloutBody:has(> :is(p, ul, ol)) > * {
     margin: 0;
 }
 
-/* Screenshots: framed like a window, a click opens the full size. */
-.figure {
+/* Related pages, at the end of the text. */
+.related {
     display: grid;
     gap: var(--ds-space-2);
-    margin: var(--ds-space-2) 0;
+    margin-top: var(--ds-space-4);
+}
+.relatedTitle {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
+}
+.prose .related ul {
+    gap: 0;
+    padding: 0;
+    list-style: none;
+}
+.related a {
+    display: inline-block;
+    padding-block: var(--ds-space-1);
+}
+@media (pointer: coarse) {
+    .related a {
+        padding-block: var(--ds-space-2);
+    }
+}
+
+/* Screenshots ------------------------------------------------------------------------------------------------------ */
+
+/* The frame hugs the picture, which is never drawn larger than it was taken; a click opens it on the whole screen. */
+.figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--ds-space-2);
+    margin: 0;
 }
 .figureButton {
     position: relative;
     display: block;
+    max-width: 100%;
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-lg);
+    border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-2);
-    box-shadow: var(--ds-shadow-sm);
     cursor: zoom-in;
-    transition: box-shadow var(--ds-hover-duration) var(--ds-hover-ease);
-}
-.figureButton:hover {
-    box-shadow: var(--ds-shadow-md);
+    transition: border-color var(--ds-hover-duration) var(--ds-hover-ease);
 }
 .figureImage {
     display: block;
-    width: 100%;
+    max-width: 100%;
     height: auto;
 }
+/* Always there: a finger cannot hover to find out that the picture opens. */
 .figureZoom {
     position: absolute;
-    right: var(--ds-space-3);
-    bottom: var(--ds-space-3);
+    right: var(--ds-space-2);
+    bottom: var(--ds-space-2);
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--ds-color-border);
     border-radius: 50%;
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
-    opacity: 0;
-    transition: opacity var(--ds-hover-duration) var(--ds-hover-ease);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    transition: color var(--ds-hover-duration) var(--ds-hover-ease);
 }
-.figureButton:hover .figureZoom,
-.figureButton:focus-visible .figureZoom {
-    opacity: 1;
+@media (hover: hover) {
+    .figureButton:hover {
+        border-color: var(--ds-color-border-field);
+    }
+    .figureButton:hover .figureZoom {
+        color: var(--ds-color-text);
+    }
 }
 .figureCaption {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
-    text-align: center;
+    line-height: 1.5;
+    text-wrap: pretty;
 }
 
 .viewer {
@@ -313,6 +343,7 @@
 }
 .viewerClose {
     position: fixed;
+    z-index: 1;
     top: calc(var(--ds-space-4) + env(safe-area-inset-top));
     right: calc(var(--ds-space-4) + env(safe-area-inset-right));
     display: grid;
@@ -324,4 +355,34 @@
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
     cursor: pointer;
+}
+/* A picture of a whole window fitted to an upright phone is too small to read: it takes the height and is moved sideways. */
+@media (max-width: 767.98px) and (orientation: portrait) {
+    .viewer {
+        padding: calc(var(--ds-space-16) + env(safe-area-inset-top)) var(--ds-space-4) var(--ds-space-6);
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+    .viewerImage {
+        max-width: 60rem;
+        max-height: calc(100dvh - 7rem - env(safe-area-inset-top));
+    }
+}
+
+/* On paper: the text, the tables and the pictures. */
+@media print {
+    .figureZoom,
+    .viewer,
+    .related {
+        display: none;
+    }
+    .figure,
+    .callout,
+    .steps > li,
+    .table tbody tr {
+        break-inside: avoid;
+    }
+    .prose h2 {
+        break-after: avoid;
+    }
 }

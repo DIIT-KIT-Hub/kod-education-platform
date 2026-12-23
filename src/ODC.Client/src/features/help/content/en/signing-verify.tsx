@@ -1,4 +1,4 @@
-import { Code, Figure, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-verify" (English).
@@ -7,138 +7,78 @@ import { Code, Figure, Ref, Steps, Table, Ui } from "@/features/help/components/
 export function Content() {
     return (
         <>
+            <p>You can verify any signed file, including one made outside the cabinet. The file stays on your device.</p>
             <Steps>
                 <li>
-                    Open <Ui>Sign a file</Ui> → the <Ui>Verify</Ui> tab.
+                    Open <Ui>Document workflow</Ui> → <Ui>Sign a file</Ui> and go to the <Ui>Verify</Ui> tab.
                 </li>
                 <li>
-                    Drag in the signed file (<Code>*.p7s</Code>, <Code>*.pdf</Code>, <Code>*.xml</Code>, <Code>*.asics</Code>,{" "}
-                    <Code>*.asice</Code>). The files are checked as soon as you choose them.
+                    Drag the signed file into the area on the page, or click it. <Code>.p7s</Code>, <Code>.pdf</Code>, <Code>.xml</Code>,{" "}
+                    <Code>.asics</Code> and <Code>.asice</Code> files will do.
                 </li>
-                <li>
-                    A detached signature is checked together with the original file: choose both at once. If you chose only the signature (
-                    <Code>*.p7s</Code> or <Code>*.xml</Code>) and the check failed, the <Ui>Add the signed file</Ui> area appears — add the
-                    original there, and the files are checked again.
-                </li>
-                <li>
-                    If the signatures are valid, “Signatures are valid” appears with the format, container name and number of signatures,
-                    and below it the details of every signature (see below).
-                </li>
-                <li>
-                    To keep the result of the check, click the button{" "}
-                    <Ui>Report on the creation and verification of a qualified and advanced electronic signature of …</Ui> — the PDF file{" "}
-                    <Code>&lt;file name&gt;_Validation_Report.pdf</Code> is downloaded.
-                </li>
-                <li>
-                    If the signature contains the data inside, the <Ui>Download …</Ui> button lets you save the original document.
-                </li>
-                <li>
-                    If the file could not be checked or a signature is not valid, a message with the reason appears. To check the same files
-                    again, click <Ui>Verify again</Ui>; to check others, choose them in the same area.
-                </li>
-                <li>
-                    If something was appended to a PDF after its last signature, “The file was changed after the last signature” appears
-                    instead of “Signatures are valid”: the signatures cover only the earlier version of the file, and nobody signed what was
-                    added later. The details of the signatures are shown then too.
-                </li>
-                <li>
-                    If the browser could not read the PDF's structure (the file is encrypted, damaged or too complex), the warning “The
-                    PDF's structure could not be checked” appears instead of “Signatures are valid”: do not take such signatures as valid.
-                </li>
+                <li>If the signature is kept apart from the data, add the original too.</li>
             </Steps>
-            <Figure
-                name="signing-verify"
-                alt="Checking a signature"
-                caption="Checking a signature: add a signed file to see who signed it and when."
-            />
-            <p>
-                {" "}
-                Verification takes place in your browser — the file is not sent to the server. The folded guide <Ui>Security</Ui> under the
-                tool explains what the browser sees and what the server sees.{" "}
-            </p>
-            <h2>Signature details</h2>
-            <p>
-                For every signature in the file the same details as in Diia are shown. Rows the signature holds nothing about are left out.
-                With several signatures there is a list of the signers beside them: click a name to see the card of that signature; the
-                “Needs attention” mark points to a signature with something shown in red. With more than ten signatures the list is split
-                into pages: you can search it by name, and the <Ui>Needs attention</Ui> button leaves only the marked signatures. The same
-                details also appear right after signing — a document or files.
-            </p>
-            <Table caption="Row, What it means" columns={["Row", "What it means"]}>
+            <p>Verification starts at once. The cabinet shows the overall result and, below it, the details of every signer.</p>
+            <Figure name="signing-verify" alt="The Verify tab of the file signing page: the area for the signed file and the original" />
+
+            <h2>What the result means</h2>
+            <Table caption="Results of verifying a signed file" columns={["Result", "What it means"]}>
                 <tr>
-                    <td>
-                        <Ui>Signer</Ui> / <Ui>Electronic seal</Ui>
-                    </td>
-                    <td>
-                        Whose signature it is (the name from the certificate). “Electronic seal” is a signature with the key of an
-                        organization rather than a person. Several signatures are numbered: “Signer - 1”, “Signer - 2”…
-                    </td>
+                    <th scope="row">“Signatures are valid”</th>
+                    <td>The file hasn't been changed since it was signed. Next, check who signed it.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>Full name</Ui>, <Ui>Country</Ui>, <Ui>Taxpayer ID</Ui>, <Ui>Organization (institution)</Ui>,{" "}
-                        <Ui>EDRPOU code</Ui>, <Ui>Position</Ui>
-                    </td>
-                    <td>The key owner's data written in the certificate.</td>
+                    <th scope="row">“The file was changed after the last signature”</th>
+                    <td>Something was added to the file after it was signed. Ask the sender for the signed file again.</td>
                 </tr>
                 <tr>
-                    <td>
-                        <Ui>Signing time</Ui>
-                    </td>
-                    <td>
-                        When the signature was made and what attests it (in brackets). Most reliable: “confirmed by a qualified signature
-                        timestamp of the provider” or “…content timestamp of the provider”: the provider attested the time. Shown in red: a
-                        time only the signer's computer stated (“not confirmed by a qualified signature timestamp…”, as at the basic
-                        signature levels) or the document itself (“stated in the document…”), and <Ui>None</Ui> when the signature holds no
-                        time.
-                    </td>
+                    <th scope="row">“The PDF's structure could not be checked”</th>
+                    <td>The cabinet can't tell whether the PDF was changed after signing. Don't treat such a signature as valid.</td>
                 </tr>
                 <tr>
+                    <th scope="row">“Verification failed”</th>
                     <td>
-                        <Ui>Certificate issued by</Ui>, <Ui>Serial number</Ui>
-                    </td>
-                    <td>The provider that issued the key certificate, and the certificate's number.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>Signature algorithm</Ui>
-                    </td>
-                    <td>The key type: DSTU 4145, ECDSA or RSA.</td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>Signature type</Ui>
-                    </td>
-                    <td>
-                        <Ui>Qualified</Ui> — the certificate is qualified and the key is kept on a qualified signature creation device;
-                        otherwise <Ui>Advanced</Ui>.
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>Container type</Ui>, <Ui>Signature level</Ui>
-                    </td>
-                    <td>
-                        How the signature is kept with the data (for example “Signature and data in an archive (extended) (ASiC-E)”) and its
-                        level (see “<Ref to="signing-formats">Signature formats and levels</Ref>”).
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <Ui>Certificate</Ui>
-                    </td>
-                    <td>
-                        <Ui>Qualified</Ui> or <Ui>Not qualified</Ui> (in red): whether the certificate was issued as a qualified one.
+                        The reason is written next to it. What to do next: <Ref to="signing-problems" />.
                     </td>
                 </tr>
             </Table>
-            <h2>Verification report</h2>
+
+            <h2>What to look at</h2>
+            <p>A valid signature doesn't yet mean that the right person signed. Look through the signer's details:</p>
+            <ul>
+                <li>
+                    <Ui>Full name</Ui> and <Ui>Taxpayer ID</Ui> — is this the person you expected to sign;
+                </li>
+                <li>
+                    <Ui>Organization (institution)</Ui> and <Ui>Position</Ui> — does the person act for an organization, if the certificate
+                    says so;
+                </li>
+                <li>
+                    <Ui>Signing time</Ui> — is it confirmed by the provider's timestamp or taken from the signer's computer;
+                </li>
+                <li>
+                    <Ui>Signature type</Ui> — qualified or advanced, if you need one of them in particular;
+                </li>
+                <li>
+                    <Ui>Certificate issued by</Ui> — which provider vouched for the person's identity.
+                </li>
+            </ul>
             <p>
-                The report is a PDF file your browser writes: the date and time, the name and size of the signature file, the files checked,
-                the result of the check and every detail of each signature. When a signing time is not attested by a qualified timestamp,
-                the report warns about it: such a timestamp is required for keeping electronic documents permanently. The report is named
-                after the signed file (for several files, after the signature file) ending in <Code>_Validation_Report.pdf</Code>.
+                The mark “Needs attention” next to a signer means their details deserve a closer look. In a file with many signatures, find
+                a person by name or keep only the signatures that need attention in the list.
             </p>
+
+            <h2>Report and original</h2>
+            <p>
+                To prove the verification, download the report: its link carries the date of the check. It is a PDF file with the same
+                details.
+            </p>
+            <p>
+                If a <Code>.p7s</Code> file also contains the data itself, the cabinet offers the original without the signature for
+                download.
+            </p>
+
+            <Related topics={["signing-formats", "signing-problems", "documents-files"]} />
         </>
     );
 }

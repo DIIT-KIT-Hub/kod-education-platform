@@ -1,4 +1,4 @@
-import { Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-delete" (English).
@@ -7,31 +7,60 @@ import { Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>As in messengers, you delete either only for yourself or for everyone:</p>
+            <p>
+                You delete messages and chats either for everyone or only for yourself. Before you confirm, look at the check box in the
+                question.
+            </p>
+            <Warning>What is deleted for everyone cannot be restored, neither the text nor the files.</Warning>
+            <h2>Messages</h2>
+            <Steps>
+                <li>
+                    Open the <Ref to="chats-actions">message actions</Ref> and click <Ui>Delete</Ui>.
+                </li>
+                <li>
+                    To delete your own message for others too, keep <Ui>Also delete for the other person</Ui> selected. In a group the check
+                    box is called <Ui>Delete for all members</Ui>.
+                </li>
+                <li>To delete it only for yourself, clear the check box.</li>
+                <li>
+                    Click <Ui>Delete</Ui>.
+                </li>
+            </Steps>
+            <p>
+                “Message deleted” takes the place of a message deleted for everyone. Copies that someone has already forwarded to other
+                chats stay there.
+            </p>
+            <p>You can delete another person's message only for yourself. Its author and the other members still see it.</p>
+            <h2>One-to-one chats</h2>
+            <p>
+                Open the conversation, click <Ui>About the chat</Ui>, then <Ui>Delete chat</Ui>. The result depends on{" "}
+                <Ui>Also delete for the other person</Ui>:
+            </p>
             <ul>
                 <li>
-                    <Ui>Delete</Ui> next to your own message opens a confirmation with the <Ui>Also delete for the other person: …</Ui>{" "}
-                    check box (in a group chat <Ui>Delete for all members</Ui>). With the check box the message and its files disappear for
-                    everyone and “Message deleted” stays in its place; without it the message disappears only for you.
+                    If it is not selected, the history disappears only for you. When either of you writes again, the chat returns to your
+                    list with the new messages only.
+                </li>
+                <li>If it is selected, the chat with all its messages and files disappears for both of you.</li>
+            </ul>
+            <p>The check box is not selected at first.</p>
+            <h2>Group chats</h2>
+            <p>
+                Open the conversation and click <Ui>Members</Ui>. You have two options there:
+            </p>
+            <ul>
+                <li>
+                    <Ui>Clear history</Ui> removes the earlier messages only for you. You stay in the chat and get new ones.
                 </li>
                 <li>
-                    Someone else’s message (and a “Message deleted” line) can be deleted only for yourself — the other members still see it.
-                </li>
-                <li>
-                    <Ui>Delete chat</Ui> in the <Ui>About the chat</Ui> window of a one-to-one chat clears the history for you and removes
-                    the chat from your list until a new message arrives: then the chat comes back, but only with the new messages. With{" "}
-                    <Ui>Also delete for the other person: …</Ui> the chat with all its messages and files is deleted for both of you.
-                </li>
-                <li>
-                    <Ui>Clear history</Ui> in the <Ui>Chat members</Ui> window of a group chat removes the messages only for you; you stay a
-                    member and see new messages.
-                </li>
-                <li>
-                    Only the owner of a group can <Ui>Delete chat for everyone</Ui>: the chat with all its messages and files is deleted for
-                    all members. The others can <Ui>Leave the chat</Ui>; when the last one leaves, the chat is deleted too.
+                    <Ui>Delete chat for everyone</Ui> removes the chat with its messages and files for all members. Only the owner sees this
+                    button.
                 </li>
             </ul>
-            <p>What was deleted for everyone cannot be restored.</p>
+            <p>
+                To stop getting the group's messages, <Ref to="chats-groups">leave the chat</Ref>.
+            </p>
+            <Related topics={["chats-actions", "chats-groups", "chats-privacy"]} />
         </>
     );
 }

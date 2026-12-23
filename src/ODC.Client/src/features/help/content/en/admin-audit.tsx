@@ -1,4 +1,4 @@
-import { Code, Figure, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-audit" (English).
@@ -8,128 +8,121 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Audit log</Ui> — a timeline of important events: who did what, when, and from which IP
-                address.
+                The log keeps the important events of the cabinet: the action, who took it, when, and from which IP address. Open{" "}
+                <Ui>Administration</Ui> → <Ui>Audit log</Ui>. The newest events come first, and nobody can edit the entries.
             </p>
-            <Figure name="admin-audit" alt="The audit log" caption="The audit log: who did what and when; filters by category and dates." />
-            <ul>
-                <li>Search by user name, details or IP.</li>
+            <Figure
+                name="admin-audit"
+                alt="The audit log: search, category and date filters, and a table with the time, event, user, and IP address"
+                caption="The details of an event are below its name."
+            />
+            <h2>Find an event</h2>
+            <Steps>
+                <li>Type a user's name, a word from the details, or an IP address in the search field.</li>
                 <li>
-                    Log filter: <Ui>All logs</Ui>, <Ui>Platform</Ui> (accounts, catalogs, requests, organizations) or one organization — its
-                    log together with the platform's entries about it. The <Ui>Full log</Ui> button on an organization's page leads here.
+                    If you know what the event is about, choose a category in the <Ui>All events</Ui> filter.
                 </li>
                 <li>
-                    Category filter: <Ui>All events</Ui> or one category, from “Authentication” and “Documents” to “Other data changes”. The
-                    platform's categories (“Authentication”, “Roles”, “Organizations”, “Event queue”, “Email queue”, “File storage”,
-                    “Platform”) are shown only to the administrator of all organizations.
+                    To limit the period, fill in <Ui>From date</Ui> and <Ui>To date</Ui>.
                 </li>
-                <li>
-                    Period: <Ui>From date</Ui> and <Ui>To date</Ui> (inclusive). Dates are calendar days in Kyiv time, as are the event
-                    times in the table: “to 25.10” covers events up to 23:59 on October 25, Kyiv time. <Ui>Clear filters</Ui> removes every
-                    filter and the search.
-                </li>
-                <li>
-                    Columns “Time” (newest first), “Event” (with details), “User” (the photo, name and place of work: position, unit,
-                    organization), “IP” and, for the administrator of all organizations, “Log” (the platform or the organization's code).
-                    “System” is an action of the cabinet itself. There are 10 entries per page at first; you can change the number.
-                </li>
-                <li>
-                    The <Ui>Changes</Ui> button under an event shows what exactly the action changed: every record it added, changed or
-                    removed, with all its fields <Ui>Before</Ui> and <Ui>After</Ui>; the changed fields are highlighted and listed first.
-                    When a record is about a person, their photo, name and place of work are shown above it. Secrets (database passwords,
-                    keys, hashes, codes) never reach the log or show as <Code>***</Code>.
-                </li>
-            </ul>
-            <Table caption="Category, Events" columns={["Category", "Events"]}>
+            </Steps>
+            <p>
+                Both dates are included, and times are in Kyiv time. <Ui>Clear filters</Ui> brings back the whole log. If the user is
+                “System”, the cabinet itself took the action.
+            </p>
+            <h2>What exactly changed</h2>
+            <p>
+                Click <Ui>Changes</Ui> under an event. The cabinet shows every record that was added, modified, or deleted, with two
+                columns: “Before” and “After”. Changed fields come first.
+            </p>
+            <p>
+                Three asterisks <Code>***</Code> instead of a value mean that it is secret or private: a password, a key, or the text of a
+                message. The log records only that it changed.
+            </p>
+            <h2>Events of one request</h2>
+            <p>
+                One action can leave several entries. They share a request code, shown under the IP address. Click it to see all the related
+                events.
+            </p>
+            <p>
+                A user who ran into an error can send you the “Request code for support” from the message. Paste the whole code into the
+                search field.
+            </p>
+            <h2>Event categories</h2>
+            <Table caption="Categories of audit log events" columns={["Category", "What is recorded", "Who sees it"]}>
                 <tr>
-                    <td>Authentication</td>
-                    <td>
-                        Signed in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
-                        Passkey removed, Failed sign-in attempt, Sign-in locked after failed attempts, Signed out, Authenticator enrolled,
-                        Authenticator replaced, Authenticator reset, Authenticator setup code sent, Recovery codes regenerated, Recovery
-                        code used, Action confirmed with the second factor, Password changed, Password reset, Activation code sent, Wrong
-                        activation code, Activation locked after wrong codes, Account activated, Address confirmation code sent, Address
-                        confirmed, Sessions ended, Suspicious use of a sign-in (a sign-in token was copied or used twice).
-                    </td>
+                    <th scope="row">Documents</th>
+                    <td>Creating, changing, sending for signing, signatures, declines, archiving and deleting, and saved routes.</td>
+                    <td>Organization auditor</td>
                 </tr>
                 <tr>
-                    <td>Users</td>
-                    <td>
-                        User created, User updated, User status changed, Users imported, Users exported, Profile photo changed, Addresses of
-                        accounts elsewhere refused, The operator appointed a platform administrator, Account anonymized.
-                    </td>
+                    <th scope="row">Users</th>
+                    <td>Creating and changing accounts, imports, exports, blocking, and new photos.</td>
+                    <td>Organization auditor, except blocking and photos</td>
                 </tr>
                 <tr>
-                    <td>Roles</td>
-                    <td>Role changed, Role deleted.</td>
+                    <th scope="row">Structure</th>
+                    <td>Changes to units and unit types.</td>
+                    <td>Organization auditor, except unit types</td>
                 </tr>
                 <tr>
-                    <td>Structure</td>
-                    <td>Structure changed, Unit type changed, Unit type deleted.</td>
+                    <th scope="row">File signing</th>
+                    <td>Signed files, taxpayer ID confirmations, and approvals of the Trust list.</td>
+                    <td>Organization auditors see only signed files</td>
                 </tr>
                 <tr>
-                    <td>Documents</td>
-                    <td>
-                        Document created, Document updated (with the new file name and the number of annulled signatures), Document sent for
-                        signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing declined,
-                        Document archived, Document restored from the archive, Document deleted, Route saved, Saved route changed, Saved
-                        route deleted.
-                    </td>
+                    <th scope="row">Audit log</th>
+                    <td>Views of the log, archiving, and integrity checks.</td>
+                    <td>Organization auditor</td>
                 </tr>
                 <tr>
-                    <td>News</td>
-                    <td>Post saved, Post deleted, Comment deleted.</td>
+                    <th scope="row">Other data changes</th>
+                    <td>Changes that have no name of their own.</td>
+                    <td>Organization auditor</td>
                 </tr>
                 <tr>
-                    <td>File signing</td>
-                    <td>
-                        Files signed, Signed file deleted, Signed file deleted after leaving the organization, Taxpayer ID confirmed by
-                        signature, Refused: the taxpayer ID is already confirmed in another account, Signed taxpayer ID statements viewed,
-                        Trust list approved.
-                    </td>
+                    <th scope="row">Authentication</th>
+                    <td>Sign-ins and failed attempts, passwords, authenticators, passkeys, activation, and ended sessions.</td>
+                    <td>Platform administrator</td>
                 </tr>
                 <tr>
-                    <td>Organizations</td>
-                    <td>
-                        Organization suspended, Organization resumed, Organization deletion scheduled, Organization deletion cancelled,
-                        Organization deleted, Organization database passwords changed, Organization creation failed, Audit log saved before
-                        the database was dropped, Damaged audit archive set aside on deletion, Organization restored from a backup.
-                    </td>
+                    <th scope="row">Roles</th>
+                    <td>Changed and deleted roles.</td>
+                    <td>Platform administrator</td>
                 </tr>
                 <tr>
-                    <td>Audit log</td>
-                    <td>
-                        Audit log viewed, Audit log archived, Audit chain key created, Audit log chain broken, Audit log chain verified:
-                        intact, Audit log accepted after a break.
-                    </td>
+                    <th scope="row">News</th>
+                    <td>Saved and deleted posts, and deleted comments.</td>
+                    <td>Platform administrator</td>
                 </tr>
                 <tr>
-                    <td>Event queue</td>
-                    <td>Event returned to the queue, Event discarded from the queue.</td>
+                    <th scope="row">Organizations</th>
+                    <td>Suspending, resuming, and deleting organizations.</td>
+                    <td>Platform administrator</td>
                 </tr>
                 <tr>
-                    <td>Email queue</td>
-                    <td>
-                        Email returned to the queue, Sending of the emails waiting in the queue resumed, Email discarded from the queue.
-                    </td>
-                </tr>
-                <tr>
-                    <td>File storage</td>
-                    <td>Platform file key created, Platform file key declared lost, File key added, Previous file key removed.</td>
-                </tr>
-                <tr>
-                    <td>Platform</td>
-                    <td>Platform restored from a backup.</td>
-                </tr>
-                <tr>
-                    <td>Other data changes</td>
-                    <td>Data changed — changes without a name of their own; the kinds of data that changed are named under the event.</td>
+                    <th scope="row">Event queue, Email queue, File storage, Platform</th>
+                    <td>Technical maintenance of the cabinet.</td>
+                    <td>Platform administrator</td>
                 </tr>
             </Table>
+            <p>Viewing the log is recorded too. You see these events only when you choose the “Audit log” category.</p>
+            <h2>Whose events you see</h2>
             <p>
-                A series of “Failed sign-in attempt” events for one account from different IP addresses may indicate password guessing —
-                check whether the user has 2FA enabled and, if needed, reset the password: the user sets a new one through the activation.
+                An organization auditor is a person with the “Audit log” permission. They open the log of their organization together with
+                its subsidiaries. Platform events, including sign-ins, blocking, and password resets, aren't in this log.
             </p>
+            <p>
+                The platform administrator sees every log. The <Ui>All logs</Ui> filter narrows the list to the platform, or to one
+                organization with the platform's events about it.
+            </p>
+            <h2>Signs of password guessing</h2>
+            <p>
+                Watch for a series of “Failed sign-in attempt” events for one account from different addresses. The event “Suspicious use of
+                a sign-in” is a warning sign too. Contact the person and, if it wasn't them,{" "}
+                <Ref to="admin-users-security">reset the password or block the account</Ref>.
+            </p>
+            <Related topics={["admin-users-security", "admin-scope", "roles-permissions"]} />
         </>
     );
 }

@@ -165,7 +165,7 @@ interface TableProps extends ContentProps {
 export function Table({ caption, columns, children }: TableProps) {
     const body = useRef<HTMLTableSectionElement>(null);
     useEffect(() => {
-        for (const row of body.current?.rows ?? []) {
+        for (const row of body.current?.querySelectorAll("tr") ?? []) {
             [...row.cells].forEach((cell, index) => cell.setAttribute("data-label", columns[index] ?? ""));
         }
     });

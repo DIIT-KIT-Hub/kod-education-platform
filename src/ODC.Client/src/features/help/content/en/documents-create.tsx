@@ -1,4 +1,4 @@
-import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Table, Tip, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-create" (English).
@@ -7,73 +7,91 @@ import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>A document consists of a file, its details and a route — the list of people who will sign it. Start with a finished file.</p>
+            <Steps>
+                <li>
+                    Open <Ui>Document workflow</Ui> → <Ui>Documents</Ui> and click <Ui>New document</Ui>. The home page has the same button.
+                </li>
+                <li>Drag the file into the field at the top of the form, or click the field and choose a file.</li>
+                <li>Fill in the details: title, document type, unit and, if needed, a description.</li>
+                <li>
+                    Add <Ref to="documents-route">signers</Ref> or choose a <Ref to="documents-saved-routes">saved route</Ref>.
+                </li>
+                <li>
+                    Click <Ui>Create and send for signing</Ui>.
+                </li>
+            </Steps>
             <p>
-                Click <Ui>New document</Ui> in the registry or on the home page. On the left are the file and the details, on the right the
-                signing route and the buttons that save.
+                The cabinet opens the page of the new document and notifies the people who sign first. If the document isn't ready yet,
+                click <Ui>Save draft</Ui>. You can save a draft without signers.
             </p>
             <Figure
                 name="documents-new"
-                alt="The new document form"
-                caption="A new document: the file, the details and the signing route."
+                alt="The form of a new document: a field for the file and the details — title, document type, unit and description."
+                caption="If the title is empty, the cabinet fills it in from the file name."
             />
-            <h2>File</h2>
-            <Steps>
-                <li>
-                    Drag a file into the <Ui>Drag a file here or click to choose</Ui> area, or click it.
-                </li>
-                <li>
-                    Allowed types: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, ODT, ODS, RTF, TXT, XML, JPG, JPEG, PNG, ZIP; size — up to{" "}
-                    <strong>25 MB</strong>. If the document will be signed in PAdES format (signature inside the PDF), upload a PDF.
-                </li>
-                <li>If you haven't entered a title yet, it is filled in from the file name.</li>
-            </Steps>
+
+            <h2>Which files you can add</h2>
+            <p>One file of up to 25 MB. The cabinet accepts these types:</p>
+            <ul>
+                <li>PDF;</li>
+                <li>Microsoft Office documents: DOC, DOCX, XLS, XLSX, PPT, PPTX;</li>
+                <li>other documents and texts: ODT, ODS, RTF, TXT, XML;</li>
+                <li>JPG, JPEG and PNG images, and ZIP archives.</li>
+            </ul>
+            <Tip>Choose a PDF if you can. Signers can read it in the cabinet, while they have to download any other file.</Tip>
+
             <h2>Details</h2>
-            <ul>
-                <li>
-                    <Ui>Title</Ui> (required, up to 300 characters), for example “On approval of the vacation schedule”.
-                </li>
-                <li>
-                    <Ui>Document type</Ui> (required), “Memo” by default.
-                </li>
-                <li>
-                    <Ui>Unit</Ui> (required) — the unit on whose behalf the document is issued. It isn't the addressee: only the signers you
-                    add receive the document for signing, not the whole unit or organization. Besides the author and the signers, the
-                    document is visible to those who may view this unit's documents — usually its head, the head of the organization and the
-                    records clerk. The list contains the units of your positions and the units nested in them; with the “Organization
-                    documents” permission — all units of your organizations; with the “All documents” permission — all units of the current
-                    top-level organization. If there is only one such unit, it is selected automatically.
-                </li>
-                <li>
-                    <Ui>Description</Ui> (up to 4000 characters) — a short summary or a comment for the signers.
-                </li>
-            </ul>
-            <h2>Signing route</h2>
+            <p>All fields except the description are required.</p>
+            <Table caption="Details of a document" columns={["Field", "What to enter"]}>
+                <tr>
+                    <th scope="row">Title</th>
+                    <td>A short title that people will recognize in the list. Up to 300 characters.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Document type</th>
+                    <td>An order, a contract, an application or another type. “Memo” is selected at first.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Unit</th>
+                    <td>The unit on whose behalf you create the document. The unit of your main position is selected at first.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Description</th>
+                    <td>An explanation for the signers. Up to 4,000 characters.</td>
+                </tr>
+            </Table>
             <p>
-                Add signers — see “<Ref to="documents-route">Signing route</Ref>” — or choose a{" "}
-                <Ref to="documents-saved-routes">saved route</Ref>.
+                The unit isn't the addressee of the document. It affects <Ref to="documents-visibility">who can see the document</Ref>, and
+                only the people on the route sign it.
             </p>
-            <h2>Saving</h2>
-            <ul>
-                <li>
-                    <Ui>Create and send for signing</Ui> — the document immediately gets the “Being signed” status, and it becomes the first
-                    signers' turn. The button is enabled only when at least one signer has been added. Message: “Document created and sent
-                    for signing”.
-                </li>
-                <li>
-                    <Ui>Save draft</Ui> — the document is saved with the “Draft” status; you can send it later from its page. The signers
-                    see it only once it is sent. Message: “Draft saved”.
-                </li>
-            </ul>
-            <p>After saving, the document page opens. If you leave the page without saving, the cabinet asks “Leave without saving?”.</p>
-            <h2>Possible errors</h2>
-            <ul>
-                <li>
-                    “Choose the document file.”, “This file type is not supported.”, “The file is larger than 25 MB. Choose a smaller one.”
-                </li>
-                <li>“Enter the document title.”, “Select a unit.”, “Select a unit you belong to.”</li>
-                <li>“Your space for document files is used up…” — delete drafts you no longer need or contact the administrator.</li>
-                <li>“Some signers are blocked or no longer in the cabinet. Remove them from the route.”</li>
-            </ul>
+
+            <h2>If the document can't be saved</h2>
+            <p>The cabinet explains the reason under the field or in a message.</p>
+            <Table caption="Messages when you create a document" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“This file type is not supported.”</th>
+                    <td>Save the file as one of the types listed above, for example as a PDF.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The file is larger than 25 MB. Choose a smaller one.”</th>
+                    <td>Make the file smaller, for example by compressing its images.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The content of the file … does not match its type.”</th>
+                    <td>Open the file in your own program and save it again. Don't change the extension by hand.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Your space for document files is used up…”</th>
+                    <td>Delete drafts you no longer need or contact the administrator.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Some signers are blocked or no longer in the cabinet.”</th>
+                    <td>Remove these people from the route.</td>
+                </tr>
+            </Table>
+
+            <Related topics={["documents-route", "documents-saved-routes", "documents-author"]} />
         </>
     );
 }

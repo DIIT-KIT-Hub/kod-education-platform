@@ -1,4 +1,4 @@
-import { Ui } from "@/features/help/components/Manual";
+import { Kbd, Note, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-write" (English).
@@ -8,41 +8,67 @@ export function Content() {
     return (
         <>
             <p>
-                Type in the <Ui>Type a message</Ui> field at the bottom of the chat and press <kbd>Enter</kbd> or <Ui>Send</Ui>.{" "}
-                <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. On a phone, Enter starts a new line; the button sends the message. The
-                message appears at once marked “Sending…”, and for the other members without reloading the page. While you type, the others
-                see “… is typing…” under the messages.
+                <Kbd>Enter</Kbd> sends the message, and <Kbd>Shift + Enter</Kbd> starts a new line. On a phone or tablet, <Kbd>Enter</Kbd>{" "}
+                starts a new line and the <Ui>Send</Ui> button sends. A message can have up to 5,000 characters.
+            </p>
+            <p>
+                While the other person is typing, you see “is typing…”. Text you have not sent waits in the field if you switch to another
+                chat. It is lost when you reload the page or sign out.
+            </p>
+            <h2>Formatting</h2>
+            <p>
+                The <Ui>Formatting</Ui> button opens a panel with:
             </p>
             <ul>
-                <li>
-                    <strong>Formatting.</strong> The <Ui>Formatting</Ui> button (the letter T) opens the bar: <Ui>Bold</Ui>, <Ui>Italic</Ui>
-                    , <Ui>Underline</Ui>, <Ui>Strikethrough</Ui>, <Ui>Bulleted list</Ui>, <Ui>Numbered list</Ui>, <Ui>Quote</Ui>,{" "}
-                    <Ui>Inline code</Ui>, <Ui>Code block</Ui> and <Ui>Link</Ui>. While the bar is open, <kbd>Enter</kbd> starts a new line
-                    (handy for lists) and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends. The usual shortcuts work too: <kbd>Ctrl</kbd>+<kbd>B</kbd>
-                    , <kbd>Ctrl</kbd>+<kbd>I</kbd>, <kbd>Ctrl</kbd>+<kbd>U</kbd>, and “- ” or “1. ” at the start of a line begins a list.
-                </li>
-                <li>
-                    <strong>Links.</strong> An address you paste or type becomes a link by itself; the <Ui>Link</Ui> button turns the
-                    selected text into a link. Links open in a new tab.
-                </li>
-                <li>
-                    <strong>Files and photos.</strong> Click <Ui>Attach files</Ui> (the paper clip), drag files into the field or paste a
-                    screenshot (<kbd>Ctrl</kbd>+<kbd>V</kbd>). One message takes up to 10 files, each up to 25 MB, up to 50 MB in total.
-                    Photos (JPEG, PNG, WebP, AVIF) show in the chat and open full screen with a <Ui>Download</Ui> button; other files show
-                    as cards to download. You can send documents (PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT, CSV), signature
-                    files (P7S, ASiC), archives (ZIP, 7Z, RAR), audio and video; executables, pages and scripts cannot be sent. The space
-                    for files in chats is limited: when yours is used up, the cabinet asks you to delete messages with files you no longer
-                    need. When the server itself is running out of space, files are not accepted for a while, but messages without them are.
-                </li>
-                <li>
-                    Unsent text stays in the field while you open other chats, until you reload the page or sign out; attached files are not
-                    kept.
-                </li>
-                <li>
-                    If the connection dropped and a message did not get through, it is marked “Not sent” with the <Ui>Send again</Ui> and{" "}
-                    <Ui>Remove</Ui> buttons. Sending again never creates a duplicate.
-                </li>
+                <li>bold, italic, underlined and strikethrough text;</li>
+                <li>bulleted and numbered lists;</li>
+                <li>quotes, code and links.</li>
             </ul>
+            <p>
+                While the panel is open, <Kbd>Enter</Kbd> starts a new line and <Kbd>Ctrl + Enter</Kbd> sends. <Ui>Hide formatting</Ui>{" "}
+                closes the panel. Website addresses in the text become links on their own.
+            </p>
+            <h2>Files and photos</h2>
+            <p>
+                Click <Ui>Attach files</Ui> or drag files into the message field. <Kbd>Ctrl + V</Kbd> pastes a copied image.
+            </p>
+            <Table caption="Limits for files in chats" columns={["What", "Limit"]}>
+                <tr>
+                    <th scope="row">Number</th>
+                    <td>Up to 10 files in a message</td>
+                </tr>
+                <tr>
+                    <th scope="row">Size</th>
+                    <td>Up to 25 MB each and 50 MB together</td>
+                </tr>
+                <tr>
+                    <th scope="row">Documents</th>
+                    <td>PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT, CSV, MD, XML, JSON</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signed files and archives</th>
+                    <td>P7S, ASiC-S, ASiC-E, ZIP, 7Z, RAR</td>
+                </tr>
+                <tr>
+                    <th scope="row">Photos, audio and video</th>
+                    <td>JPEG, PNG, WebP, AVIF, GIF, HEIC, MP3, M4A, WAV, MP4, MOV, WebM</td>
+                </tr>
+            </Table>
+            <p>Click a photo to enlarge it. Other files are downloaded to the reader's device.</p>
+            <Note title="Where a photo was taken">
+                The cabinet removes the location from JPEG, PNG, WebP and AVIF photos. HEIC photos and videos are sent unchanged, so they
+                may still contain it.
+            </Note>
+            <h2>If a message was not sent</h2>
+            <p>
+                “Not sent” appears under it. Check your connection and click <Ui>Send again</Ui>: the message will not arrive twice. If you
+                no longer need it, click <Ui>Remove</Ui>.
+            </p>
+            <p>
+                When your space for files in chats is used up, the cabinet tells you. Delete messages with files you no longer need and try
+                again.
+            </p>
+            <Related topics={["chats-actions", "chats-delete", "chats-privacy"]} />
         </>
     );
 }

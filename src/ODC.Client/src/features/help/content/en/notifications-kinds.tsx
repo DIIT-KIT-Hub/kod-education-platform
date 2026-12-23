@@ -1,6 +1,4 @@
-import { Bell } from "lucide-react";
-import { Icon } from "@/shared/ui/Icon";
-import { Ref, Table } from "@/features/help/components/Manual";
+import { Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "notifications-kinds" (English).
@@ -9,51 +7,75 @@ import { Ref, Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>
-                Notifications arrive at once, without reloading the page: the number on the bell <Icon icon={Bell} /> grows and a short
-                message appears at the bottom of the screen (except new chat messages — they show in the chats themselves).
-            </p>
-            <Table caption="Notification, When it comes" columns={["Notification", "When it comes"]}>
+            <p>The cabinet tells you about events that concern you. You get no notifications about your own actions.</p>
+            <Table caption="Events you are notified about" columns={["Notification", "Who gets it", "Where it leads"]}>
                 <tr>
-                    <td>Reply to your comment</td>
-                    <td>Someone answered your comment on a post; the link leads straight to the reply.</td>
+                    <th scope="row">The document is awaiting your signature</th>
+                    <td>A signer, when their turn comes</td>
+                    <td>To the document</td>
                 </tr>
                 <tr>
-                    <td>Document awaits your signature</td>
+                    <th scope="row">All signers signed the document</th>
+                    <td>The author of the document</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">Document rejected</th>
+                    <td>The author of the document. The notification gives the reason.</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">New message</th>
+                    <td>Members of the chat, except the sender</td>
+                    <td>To the chat</td>
+                </tr>
+                <tr>
+                    <th scope="row">Reply to your comment</th>
+                    <td>The author of the comment on a post</td>
+                    <td>To the reply</td>
+                </tr>
+                <tr>
+                    <th scope="row">New reply in a request</th>
+                    <td>The author of the request or, when the author writes, the assignee</td>
+                    <td>To the request</td>
+                </tr>
+                <tr>
+                    <th scope="row">Request status</th>
+                    <td>The author of the request or, when the author closes it, the assignee</td>
+                    <td>To the request</td>
+                </tr>
+                <tr>
+                    <th scope="row">New request</th>
                     <td>
-                        It is your turn to sign a document (in a sequential route, once the previous signers have signed). Once per sending
-                        for signing.
+                        Everyone who <Ref to="admin-requests">handles requests</Ref>
                     </td>
+                    <td>To the request</td>
                 </tr>
                 <tr>
-                    <td>All signers signed the document / Document rejected</td>
-                    <td>For the author of a document: the route is complete or a signer declined (with the reason).</td>
-                </tr>
-                <tr>
-                    <td>New message</td>
-                    <td>
-                        A message in a chat. All unread messages of one chat collect in one notification with their number; when you read
-                        the chat, the notification becomes read by itself.
-                    </td>
-                </tr>
-                <tr>
-                    <td>New reply in a request / Request status</td>
-                    <td>
-                        An answer or a change of status in your request (see “<Ref to="requests-follow">Replies, statuses and closing</Ref>
-                        ”).
-                    </td>
-                </tr>
-                <tr>
-                    <td>New request / A request is assigned to you</td>
-                    <td>
-                        For the people who handle requests (see “<Ref to="admin-requests">Handling requests</Ref>”).
-                    </td>
+                    <th scope="row">A request is assigned to you</th>
+                    <td>The person assigned</td>
+                    <td>To the request</td>
                 </tr>
             </Table>
+            <p>If a request has no assignee yet, everyone who handles requests is told what its author does.</p>
+            <h2>How many notifications come</h2>
+            <ul>
+                <li>
+                    You are told about a document to sign once each time it is sent. If people sign in turn, the notification comes after
+                    the previous signer.
+                </li>
+                <li>Unread messages of one chat are gathered into one notification with their number.</li>
+            </ul>
+            <h2>How you notice them</h2>
             <p>
-                You never get notifications about your own actions. When you open a document, a chat or a request, the notifications about
-                it become read.
+                A notification arrives at once, without reloading the page. The number beside <Ui>Notifications</Ui> grows, and a short
+                message appears on the screen for a moment. For chats there is no such message, only the number changes.
             </p>
+            <p>
+                When you open a document, a request or a post's discussion, the notifications about it become read. So do those about a chat
+                you read to the end.
+            </p>
+            <Related topics={["notifications-panel", "documents-sign", "requests-follow"]} />
         </>
     );
 }

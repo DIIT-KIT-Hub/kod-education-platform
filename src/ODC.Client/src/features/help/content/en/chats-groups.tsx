@@ -1,4 +1,4 @@
-import { Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-groups" (English).
@@ -8,30 +8,63 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Members</Ui> button in the header of a group chat opens the <Ui>Chat members</Ui> window:
+                You <Ref to="chats-start">create a group chat</Ref> the same way as a one-to-one chat, but choose several people. A group
+                can have up to 250 members. The person who creates the chat becomes its owner.
             </p>
-            <ul>
-                <li>
-                    The list of members. Only the <Ui>Owner</Ui> — the person who created the chat — removes people (the button next to a
-                    name, with a confirmation). When the owner leaves, the longest-standing member becomes the owner.
-                </li>
-                <li>
-                    <Ui>Add people</Ui> — any member finds colleagues and clicks <Ui>Add</Ui>. New members see the whole history of the
-                    chat. A group can have up to 250 members.
-                </li>
-                <li>
-                    <Ui>Chat name</Ui> — any member can change or remove the name (<Ui>Save</Ui>).
-                </li>
-                <li>
-                    <Ui>Leave the chat</Ui> — the chat disappears from your list; you can come back only if someone adds you again. When the
-                    last member leaves, the chat is deleted with its messages and files.
-                </li>
-            </ul>
             <p>
-                These changes show as notes in the middle of the chat (“… added to the chat: …”). In a one-to-one chat the{" "}
-                <Ui>About the chat</Ui> button shows the other person, and <Ui>Create a group chat</Ui> starts a new group with them — the
-                one-to-one chat stays as it is.
+                To see who is in the group or change it, click <Ui>Members</Ui> at the top of the conversation.
             </p>
+            <Table caption="Who can do what in a group chat" columns={["Action", "Who can do it", "How"]}>
+                <tr>
+                    <th scope="row">Add people</th>
+                    <td>Any member</td>
+                    <td>
+                        Click <Ui>Add people</Ui>, choose colleagues and click <Ui>Add</Ui>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Rename the chat</th>
+                    <td>Any member</td>
+                    <td>
+                        Fill in <Ui>Chat name</Ui> and click <Ui>Save</Ui>. Without a name, the chat is called by the names of its members.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Remove a person</th>
+                    <td>Only the owner</td>
+                    <td>Click the remove button beside the name and confirm</td>
+                </tr>
+                <tr>
+                    <th scope="row">Leave</th>
+                    <td>Any member</td>
+                    <td>
+                        Click <Ui>Leave the chat</Ui> and confirm
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Delete the chat</th>
+                    <td>Only the owner</td>
+                    <td>
+                        More details: <Ref to="chats-delete" />
+                    </td>
+                </tr>
+            </Table>
+            <p>A short line in the conversation tells members when someone is added, is removed or leaves.</p>
+            <Note title="Before you add a person">
+                A new member sees the whole earlier conversation with its files. If it is not meant for them, create a separate chat.
+            </Note>
+            <h2>If you leave the chat</h2>
+            <p>You no longer see the chat or its messages. You can return only if one of the members adds you again.</p>
+            <p>
+                When the owner leaves, the person who has been in the chat the longest becomes the owner. When the last member leaves, the
+                chat is deleted.
+            </p>
+            <h2>Make a group from a one-to-one chat</h2>
+            <p>
+                Open the conversation, click <Ui>About the chat</Ui>, then <Ui>Create a group chat</Ui>. The one-to-one chat stays separate,
+                and the new members do not see it.
+            </p>
+            <Related topics={["chats-start", "chats-delete", "chats-privacy"]} />
         </>
     );
 }

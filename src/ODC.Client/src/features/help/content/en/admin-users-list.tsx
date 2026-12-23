@@ -1,4 +1,4 @@
-import { Figure, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-list" (English).
@@ -8,34 +8,77 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Users</Ui>. Self-registration is disabled — all accounts are created here or by import. The
-                list shows the accounts of your organizations (an administrator of all organizations sees the whole cabinet).
+                Open the list in <Ui>Administration</Ui> → <Ui>Users</Ui>. It shows the people who hold positions in the current
+                organization and its subsidiaries. To see the employees of another organization,{" "}
+                <Ref to="intro-organizations">switch to it</Ref> first.
             </p>
-            <Figure name="admin-users" alt="The user list" caption="Users: search, filters by status, unit and role, export." />
+            <h2>Find a person</h2>
+            <Steps>
+                <li>Type a last name, first name, or email in the search field.</li>
+                <li>If there are many matches, choose a status, unit, or role in the filters.</li>
+                <li>Click the person's name to open their card.</li>
+            </Steps>
+            <Figure
+                name="admin-users"
+                alt="The user list: search, filters by status, unit, and role, and a table with positions, statuses, and the last sign-in"
+                caption="A person's name is the link to their card."
+            />
+            <p>
+                The unit filter includes nested units. To see everyone in an organization, choose the organization itself.{" "}
+                <Ui>Clear filters</Ui> removes the filters together with the search.
+            </p>
+            <p>
+                If a person works in several organizations, the “Position” column shows their position in yours. Without the “Manage users”
+                permission, the card opens read-only.
+            </p>
+            <h2>Statuses and badges</h2>
+            <Table caption="Account statuses in the list" columns={["Status or badge", "What it means", "What to do"]}>
+                <tr>
+                    <th scope="row">Active</th>
+                    <td>The person can sign in to the cabinet.</td>
+                    <td>Nothing.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Awaiting activation</th>
+                    <td>The person hasn't set a password yet: the account is new, or the password was reset.</td>
+                    <td>If the email got lost, send the invitation again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Temporarily locked</th>
+                    <td>Too many wrong codes or passwords in a row.</td>
+                    <td>Wait: the lock ends by itself. If the person needs to sign in now, sign out all their sessions.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Blocked</th>
+                    <td>An administrator closed the access.</td>
+                    <td>Unblock the account when the person returns.</td>
+                </tr>
+                <tr>
+                    <th scope="row">No 2FA</th>
+                    <td>No authenticator app is linked, for example after a reset.</td>
+                    <td>Nothing: the cabinet asks for it at sign-in.</td>
+                </tr>
+            </Table>
+            <p>
+                You take all these actions on the person's card. Read more: <Ref to="admin-users-security" />.
+            </p>
+            <h2>Buttons above the list</h2>
+            <p>You see each button only if you have its permission:</p>
             <ul>
                 <li>
-                    Search by full name or email; filters: status (<Ui>All statuses</Ui> / <Ui>Active</Ui> / <Ui>Blocked</Ui> /{" "}
-                    <Ui>Awaiting activation</Ui>), <Ui>All units</Ui> (the selected unit together with all nested ones; select an
-                    organization to see all of its people), <Ui>All roles</Ui>. <Ui>Clear filters</Ui> removes them together with the
-                    search.
+                    <Ui>New user</Ui> — <Ref to="admin-users-create">create an account</Ref>;
                 </li>
                 <li>
-                    Columns: <strong>User</strong> (full name and email; click the name to open the card), <strong>Position</strong>{" "}
-                    (primary position and unit; for people in several organizations — the position in your organization),{" "}
-                    <strong>Status</strong>, <strong>Last sign-in</strong>.
+                    <Ui>Import</Ui> — <Ref to="admin-import">add or update many people</Ref> from a file;
                 </li>
                 <li>
-                    Statuses: “Active”, “Blocked” (by an administrator), “Temporarily locked” (after failed sign-in attempts), “Awaiting
-                    activation” — the user hasn't confirmed the email and chosen a password yet, and also “No 2FA” — the user hasn't set up
-                    an authenticator yet.
-                </li>
-                <li>
-                    At the top of the page are the <Ui>Import</Ui> and <Ui>New user</Ui> (a new account) buttons, and at the end of the row
-                    of filters <Ui>Export XLSX</Ui> and <Ui>Export CSV</Ui>, which export the list with the current filters. You see each
-                    button only if you have its permission.
+                    <Ui>Export XLSX</Ui> and <Ui>Export CSV</Ui> — <Ref to="admin-export">export the list</Ref> with the current filters.
                 </li>
             </ul>
-            <p>Without the “Manage users” permission, the user card opens read-only.</p>
+            <p>
+                The platform administrator also has the <Ui>Taxpayer ID</Ui> field. It starts searching once all 10 digits are entered.
+            </p>
+            <Related topics={["admin-users-create", "admin-users-edit", "admin-users-security", "admin-scope"]} />
         </>
     );
 }

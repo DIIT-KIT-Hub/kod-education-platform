@@ -1,0 +1,84 @@
+/* A chapter of the manual: its topics as the rows of one sheet. */
+
+.page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-6);
+    max-width: 48rem;
+}
+/* The header brings its own distance to what follows. */
+.page > header {
+    margin-bottom: 0;
+}
+
+.topics {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+    list-style: none;
+}
+
+.topic {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-4) var(--ds-space-5);
+    color: var(--ds-color-text-subtle);
+    transition: background-color var(--ds-hover-duration) var(--ds-hover-ease);
+}
+.topic:not(:first-child) {
+    border-top: 1px solid var(--ds-color-border);
+}
+
+@media (hover: hover) {
+    .topic:hover {
+        background: var(--ds-color-surface-2);
+    }
+    .topic:hover .title {
+        text-decoration: underline;
+    }
+}
+
+.text {
+    display: grid;
+    flex: 1;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.title {
+    color: var(--ds-color-text);
+    font-weight: 700;
+    line-height: 1.35;
+    text-decoration: none;
+}
+/* The whole row is the target of the link and carries its focus ring. */
+.title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+.title:focus-visible {
+    outline: none;
+}
+.title:focus-visible::after {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: -4px;
+    border-radius: var(--ds-radius-md);
+}
+
+.summary {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    text-wrap: pretty;
+}
+
+@media print {
+    .page nav {
+        display: none;
+    }
+}

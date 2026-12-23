@@ -1,4 +1,4 @@
-import { Figure, Ui } from "@/features/help/components/Manual";
+import { Figure, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "structure-types" (English).
@@ -8,48 +8,51 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Unit types</Ui> — the catalog of structure levels. On first launch, default types are created:
-                “Organization”, “Department”, “Directorate”, “Division”, “Sector”, “Service”, “Group / team”, “Branch / representative
-                office”. You can rename or delete them or add your own — “Faculty department”, “Ward”, “Workshop”, “Clinic”, “Chapter”, etc.
+                Open <Ui>Administration</Ui> → <Ui>Unit types</Ui>. All organizations share the catalog, so only an administrator of all
+                organizations changes it. Other administrators choose types from it for their units.
             </p>
-            <Figure name="admin-unit-types" alt="Unit types" caption="Administration → Unit types." />
             <p>
-                The catalog is shared by all organizations in the cabinet, so only an administrator of all organizations can change it;
-                administrators of individual organizations see the catalog and use its types.
+                The catalog starts with general types such as “Department”, “Division” and “Service”. You can rename them or add your own:
+                “Faculty department”, “Workshop”, “Ward”.
             </p>
-            <ul>
+            <Figure
+                name="admin-unit-types"
+                alt="The catalog of unit types: the name with its description and icon, the code, level and number of units"
+                caption="The last column shows how many units have this type."
+            />
+            <h2>How to add or change a type</h2>
+            <Steps>
                 <li>
-                    The table shows the type with its icon and description, the code, the level (“Organization” / “Unit”) and the number of
-                    units of this type.
+                    Click <Ui>New type</Ui> or the name of an existing type.
                 </li>
                 <li>
-                    To open or change a type, click its name; <Ui>New type</Ui> creates another one.
-                </li>
-            </ul>
-            <h2>Type fields</h2>
-            <ul>
-                <li>
-                    <Ui>Name</Ui> (required, up to 128 characters, unique) — what the level is called in your organization.
+                    Fill in <Ui>Name</Ui> and <Ui>Code</Ui>. A code takes Latin letters, digits, “-” and “_”.
                 </li>
                 <li>
-                    <Ui>Code</Ui> (required, up to 32 characters): Latin letters, digits, “-”, “_”; converted to uppercase.
+                    Choose an <Ui>Icon</Ui>. It will mark the type in the structure tree.
                 </li>
                 <li>
-                    <Ui>Description</Ui> — a hint for administrators; <Ui>Order in lists</Ui> — the type's position in selection lists.
+                    If the type is for organizations, tick <Ui>This is an organization</Ui>.
                 </li>
                 <li>
-                    <Ui>This is an organization</Ui> — units of this type can be at the top level and limit the “Organization documents”
-                    permission. The checkbox can be neither cleared nor set while any unit of any organization, a suspended one too, has
-                    this type: it decides whose administrators manage the unit.
+                    Click <Ui>Save</Ui>. The message “Unit type saved” appears.
                 </li>
-                <li>
-                    <Ui>Icon</Ui> — the icon that marks the type in the tree, tables and cards.
-                </li>
-            </ul>
+            </Steps>
             <p>
-                You can <Ui>Delete type</Ui> only when no unit uses it; otherwise, change the type of those units first. All type changes
-                are recorded in the audit log.
+                The number in the <Ui>Order in lists</Ui> field sets the place of the type when someone chooses it for a unit.
             </p>
+            <h2>What “This is an organization” changes</h2>
+            <p>Only units with this mark can be at the top level of the structure. It also decides whose administrators manage the unit.</p>
+            <p>
+                That's why you can't set or clear the mark while any unit has this type. Units of suspended organizations count too. If you
+                need the other setting, create a separate type.
+            </p>
+            <h2>How to delete a type</h2>
+            <p>
+                Open the type, click <Ui>Delete type</Ui> and confirm. If the button is unavailable, the type is still in use. Choose
+                another type for those units first.
+            </p>
+            <Related topics={["structure-manage", "structure-organizations"]} />
         </>
     );
 }

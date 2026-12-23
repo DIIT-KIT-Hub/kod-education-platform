@@ -1,55 +1,27 @@
-/* One page of the manual: the text in a readable column, "On this page" on wide screens. */
+/* One topic of the manual: the text in a readable column, "On this page" beside it on wide screens. */
 
 .layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 40rem);
     gap: var(--ds-space-10);
-    max-width: 66rem;
 }
 
 @media (min-width: 1280px) {
     .layout {
-        grid-template-columns: minmax(0, 43rem) 14rem;
-        justify-content: start;
+        grid-template-columns: minmax(0, 40rem) 14rem;
     }
 }
 
 .article {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: var(--ds-space-6);
     min-width: 0;
 }
-
-.breadcrumbs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ds-space-2);
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-sm);
-    font-weight: 600;
-}
-.breadcrumbs a {
-    color: inherit;
-    text-decoration: none;
-}
-.breadcrumbs a:hover {
-    color: var(--ds-color-text);
-    text-decoration: underline;
-}
-
-.header {
-    display: grid;
-    justify-items: start;
-    gap: var(--ds-space-3);
-}
-
-.title {
-    margin: 0;
-    font-size: var(--ds-fs-3xl);
-    line-height: 1.15;
-    letter-spacing: -0.01em;
+/* The header brings its own distance to what follows. */
+.article > header {
+    margin-bottom: 0;
 }
 
 /* On this page: a folding panel above the text, on wide screens a column beside it. */
@@ -74,8 +46,7 @@
 }
 
 .tocTitle {
-    margin: 0;
-    font-weight: 750;
+    font-weight: 700;
 }
 .contents {
     display: grid;
@@ -102,89 +73,62 @@
     color: var(--ds-color-text);
     font-weight: 700;
 }
+/* The list scrolls when it is long: a ring drawn outside would be cut. */
+.contents a:focus-visible {
+    outline-offset: -2px;
+}
 /* A finger's height for the links of the panel. */
 .folded .contents a {
-    padding-block: var(--ds-space-2);
+    padding-block: var(--ds-space-3);
+}
+
+/* High contrast themes draw transparent borders too: only the current section keeps its mark. */
+@media (forced-colors: active) {
+    .contents a:not([aria-current="location"]) {
+        border-left-color: Canvas;
+    }
+    .contents a[aria-current="location"] {
+        border-left-color: Highlight;
+    }
 }
 
 /* "Could not find the answer?" */
 .support {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ds-space-4);
-    margin-top: var(--ds-space-6);
-    padding: var(--ds-space-5);
-    border: 1px dashed var(--ds-color-border-strong);
-    border-radius: var(--ds-radius-lg);
+    justify-content: space-between;
+    gap: var(--ds-space-3) var(--ds-space-5);
+    margin-top: var(--ds-space-4);
+    padding-top: var(--ds-space-5);
+    border-top: 1px solid var(--ds-color-border);
 }
-.support p {
-    margin: var(--ds-space-1) 0 0;
-    color: var(--ds-color-text-muted);
-}
-.support > :last-child {
-    grid-column: 2;
-    justify-self: start;
-}
-
-@media (min-width: 768px) {
-    .support {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-    }
-    .support > :last-child {
-        grid-column: auto;
-    }
-}
-
-/* Previous / next */
-.neighbours {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-3);
-}
-
-@media (min-width: 768px) {
-    .neighbours {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.neighbour {
-    display: grid;
-    gap: var(--ds-space-1);
-    padding: var(--ds-space-4) var(--ds-space-5);
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-lg);
-    background: var(--ds-color-surface);
-    color: var(--ds-color-text);
-    text-decoration: none;
-    transition:
-        border-color var(--ds-hover-duration) var(--ds-hover-ease),
-        box-shadow var(--ds-hover-duration) var(--ds-hover-ease);
-}
-.neighbour:hover {
-    border-color: var(--ds-color-border-strong);
-    box-shadow: var(--ds-shadow-sm);
-}
-.neighbour[data-direction="next"] {
-    text-align: right;
-    justify-items: end;
-}
-.neighbourLabel {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ds-space-1);
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
+.supportTitle {
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
-.neighbourChapter {
+.supportText {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
 }
 
 .missing {
     max-width: 40rem;
+}
+
+/* On paper: the title, the text and the pictures. */
+@media print {
+    .layout,
+    .article {
+        display: block;
+    }
+    .article > header {
+        margin-bottom: var(--ds-space-6);
+        animation: none;
+    }
+    .article nav,
+    .toc,
+    .folded,
+    .support {
+        display: none;
+    }
 }

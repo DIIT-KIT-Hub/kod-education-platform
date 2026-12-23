@@ -1,4 +1,4 @@
-import { Ref, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "structure-organizations" (English).
@@ -8,40 +8,51 @@ export function Content() {
     return (
         <>
             <p>
-                One cabinet can serve <strong>several organizations</strong> — for example, a group of companies, a parent institution with
-                subsidiaries, or several independent organizations on a shared server.
+                Every top-level organization works on its own. Its documents never mix with those of the others, even if a person works in
+                several organizations.
             </p>
-            <ul>
-                <li>
-                    An <strong>organization</strong> is a unit whose type is marked “This is an organization”. Only such units can be at the
-                    top level of the tree.
-                </li>
-                <li>
-                    An organization can be nested in another one (for example, a subsidiary in a holding) — then it is also part of the
-                    “parent” organization.
-                </li>
-                <li>
-                    On the page of any unit, the <Ui>Organization: …</Ui> badge shows which organization it belongs to (the nearest one
-                    above it in the tree).
-                </li>
-                <li>
-                    The <strong>“Organization documents”</strong> permission opens the documents of the entire organization where you hold a
-                    position, with all its units, but not the documents of other organizations.
-                </li>
-                <li>
-                    Each organization manages its own users and structure: administrative permissions apply only in the organizations of
-                    your positions (see “<Ref to="admin-scope">Administration within organizations</Ref>”).
-                </li>
-            </ul>
+            <h2>Shared and separate</h2>
+            <Table caption="Which data the whole cabinet shares and which is separate" columns={["Data", "Who it belongs to"]}>
+                <tr>
+                    <th scope="row">Documents, chats, notifications</th>
+                    <td>Separate in every organization.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Structure, positions, audit log</th>
+                    <td>Separate. The organization's administrator maintains the structure and positions.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Account</th>
+                    <td>One for the whole cabinet, with the same email, password and photo.</td>
+                </tr>
+                <tr>
+                    <th scope="row">News</th>
+                    <td>Shared. Every user of the cabinet reads it.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Support requests</th>
+                    <td>Shared. The support team of the whole cabinet handles them.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Roles and unit types</th>
+                    <td>Shared. Organizations choose them from one list.</td>
+                </tr>
+            </Table>
+            <h2>Nested organizations</h2>
             <p>
-                Every top-level organization has <strong>its own database and an encrypted file storage</strong>: its documents, chats and
-                notifications never mix with the data of other organizations. Nested organizations are kept with their “parent”.
+                One organization can be part of another, such as a subsidiary in a group of companies. Its data is kept together with the
+                data of the main organization. That's why the switcher doesn't list it: look for it in the structure tree.
+            </p>
+            <p>On the page of every unit, the “Organization: …” label shows which organization it belongs to.</p>
+            <h2>Where your permissions apply</h2>
+            <p>
+                A permission applies in the organization of the position whose role grants it. For example, the “Organization documents”
+                permission opens the documents of that organization, not of every organization in the cabinet.
             </p>
             <p>
-                A person can hold positions in different organizations at the same time and switch between them (see “
-                <Ref to="intro-organizations">Organizations: the switcher and work in several organizations</Ref>”). The news, the roles and
-                the unit type catalog are shared by the whole cabinet; every organization has its own audit log.
+                How to go to another organization of yours: <Ref to="intro-organizations" />.
             </p>
+            <Related topics={["structure-view", "documents-visibility", "admin-scope"]} />
         </>
     );
 }

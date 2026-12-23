@@ -1,4 +1,4 @@
-import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Related, Steps, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "intro-organizations" (English).
@@ -7,81 +7,61 @@ import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/
 export function Content() {
     return (
         <>
+            <p>You have one account but may work in several organizations. Each has its own documents, chats, structure and permissions.</p>
+            <h2>How to switch to another organization</h2>
             <p>
-                Every organization of the cabinet has <strong>its own database and its own file storage</strong>: its documents, chats,
-                structure and notifications are kept apart from other organizations. You have one account — you sign in once and work in
-                every organization where you hold a position or where you were invited.
+                The name of the current organization is at the top of every page. If several organizations are open to you, there is a list
+                in its place.
             </p>
-            <h2>The current organization and the switcher</h2>
-            <p>
-                The line at the top of every page shows which organization you are working in: its name and, where you hold no position,
-                that you are a <Ui>Guest</Ui> or an <Ui>Administrator of all organizations</Ui>. The structure, the document registry and
-                the administration are about this one.
-            </p>
+            <Steps>
+                <li>Open the list with the name of the organization at the top of the page.</li>
+                <li>Choose the organization you need. The cabinet opens its home page.</li>
+            </Steps>
             <Figure
                 name="organization-bar"
-                alt="The current organization"
-                caption="The current organization, the switcher and (for a platform administrator) the way to all organizations."
+                alt="The line at the top of a page: the name of the current organization and the list for choosing another one"
             />
-            <Steps>
-                <li>Open the list in that line (it is there when several organizations are open to you).</li>
-                <li>Choose another organization.</li>
-                <li>The cabinet opens again in it: the menu, the pages and the permissions are those of that organization.</li>
-            </Steps>
             <p>
-                The address of another organization's page starts with its code, for example <Ui>/o/FUND/documents</Ui>. You can send such a
-                link to a colleague: it opens the page in that very organization. An address without a code opens your main organization.
+                The address of a page may contain the code of an organization, for example <Code>/o/FUND/documents</Code>. Such a link opens
+                the section of that very organization. An address without a code opens your main organization.
             </p>
-            <h2>How you work in an organization</h2>
-            <Table caption="In the switcher, What it means" columns={["In the switcher", "What it means"]}>
+            <h2>What you can do in an organization</h2>
+            <p>It depends on the label next to the name of the organization:</p>
+            <Table caption="How you work in an organization" columns={["Label", "Why it's there", "What is open to you"]}>
                 <tr>
-                    <td>Your organization</td>
-                    <td>You hold a position there: the permissions of your positions in that organization apply.</td>
+                    <th scope="row">No label</th>
+                    <td>You hold a position in this organization.</td>
+                    <td>Everything your positions in it allow.</td>
                 </tr>
                 <tr>
-                    <td>Guest</td>
-                    <td>
-                        You were added to the signing route of a document or to a chat of this organization. You see only these documents
-                        and chats, nothing else of the organization.
-                    </td>
+                    <th scope="row">Guest</th>
+                    <td>You were added as a signer of a document or a member of a chat.</td>
+                    <td>Only the documents sent to you for signing and the chats you were added to.</td>
                 </tr>
                 <tr>
-                    <td>Administrator of all organizations</td>
-                    <td>
-                        A system administrator may work in any organization. Every action there is recorded both in the organization's log
-                        and in the platform's log.
-                    </td>
+                    <th scope="row">Administrator of all organizations</th>
+                    <td>You administer the whole cabinet but hold no position in this organization.</td>
+                    <td>All sections. Your actions are recorded in the audit log of the organization and in that of the platform.</td>
                 </tr>
             </Table>
             <h2>What is gathered from all organizations</h2>
+            <p>You don't need to switch to see:</p>
             <ul>
-                <li>
-                    <strong>The home page</strong>: documents waiting for your signature in every organization.
-                </li>
-                <li>
-                    <strong>Notifications</strong>: the bell and its counter gather the notifications of all your organizations.
-                </li>
-                <li>
-                    <strong>Chats</strong>: the list shows all your chats, including those with people of other organizations.
-                </li>
+                <li>the documents waiting for your signature and the figures on the home page;</li>
+                <li>notifications;</li>
+                <li>the list of your chats.</li>
             </ul>
             <p>
-                An item of another organization carries its short name. It opens in its own organization: the cabinet switches to it for
-                you.
+                An item from another organization carries its name. Click the item, and the cabinet takes you to that organization. News is
+                shared by the whole cabinet and is the same everywhere.
             </p>
+            <h2>How to involve someone from another organization</h2>
             <p>
-                <strong>News</strong> belongs to no organization: these are the announcements of the cabinet itself, the same in every
-                organization.
+                A person from another organization can sign a document or join a chat. Enter their full email address in the search: the
+                cabinet won't find them by name or by a part of the address.
             </p>
-            <Note title="Colleagues from other organizations">
-                You can choose a person of another organization as a signer or a chat member. The search finds such a person only by their
-                whole email address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
-                and shows their organization instead of the position. They work with the document or the chat as a guest (see “
-                <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">The chat list and a new chat</Ref>”). A guest sees
-                only what they were brought into and cannot bring anyone else in. A person who loses their last position in an organization
-                leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can be sent,
-                until an employee starts the conversation again.
-            </Note>
+            <p>In your organization this person works as a guest. A guest can't invite anyone else.</p>
+            <Related topics={["documents-route", "chats-start", "structure-organizations"]} />
         </>
     );
 }

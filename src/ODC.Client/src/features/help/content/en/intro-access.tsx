@@ -1,6 +1,4 @@
-import { CircleCheck, Lock, Users } from "lucide-react";
-import { Badge } from "@/shared/ui/Badge";
-import { Ref, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "intro-access" (English).
@@ -10,45 +8,48 @@ export function Content() {
     return (
         <>
             <p>
-                What you can see and do in ODC is determined by <strong>permissions</strong>. Permissions are granted by a{" "}
-                <strong>role</strong>, which an administrator assigns together with a position in a unit (for example, “Lead engineer” in
-                the development department with the “Employee” role).
+                Every action in the cabinet needs its own permission. A set of permissions is called a role, and an administrator assigns it
+                together with a position.
             </p>
+            <h2>Where permissions come from</h2>
+            <p>Your permissions depend on:</p>
             <ul>
-                <li>A person can hold several positions in different units — the permissions of all their roles are then combined.</li>
                 <li>
-                    An administrator can also <strong>grant</strong> or <strong>deny</strong> a specific permission to a specific person.
+                    <strong>Your position.</strong> For example, a lead engineer in the development department may have the “Employee” role.
+                    If you hold several positions, the permissions of their roles add up.
                 </li>
                 <li>
-                    Permissions to manage users and structure apply only within the organizations of the positions whose roles grant them
-                    (see “<Ref to="admin-scope">Administration within organizations</Ref>”).
+                    <strong>Individual permissions.</strong> An administrator can grant or deny a single action to you alone.
                 </li>
                 <li>
-                    You can see your positions, roles and permissions in <Ui>Profile</Ui> (see “<Ref to="profile-overview">My profile</Ref>
-                    ”).
-                </li>
-                <li>
-                    At the beginning of each section of this manual there is a badge:{" "}
-                    <Badge tone="inverse" icon={CircleCheck}>
-                        Available to you
-                    </Badge>
-                    ,{" "}
-                    <Badge tone="dashed" icon={Users}>
-                        For all users
-                    </Badge>{" "}
-                    or{" "}
-                    <Badge tone="outline" icon={Lock}>
-                        Permission required
-                    </Badge>{" "}
-                    with the name of the required permission.
+                    <strong>The organization.</strong> A position counts in its own organization, so your permissions{" "}
+                    <Ref to="intro-organizations">in another one</Ref> may differ.
                 </li>
             </ul>
+            <h2>How to see your permissions</h2>
             <p>
-                The full list of roles and permissions is in the “<Ref to="roles">Roles and permissions</Ref>” chapter. If you need access
-                to a section of the cabinet, create a request (<Ui>Support</Ui>) or write to the administrator. Trying to open an
-                unavailable page shows “You don't have access to this section”.
+                Open <Ui>Profile</Ui> and expand <Ui>My permissions</Ui>. The same page shows your positions and roles. In this manual,
+                pages about actions you have no permission for are marked “Permission required” with its name.
             </p>
-            <p>Changes to permissions take effect within 5 minutes at most, without signing in again.</p>
+            <h2>Which documents you see</h2>
+            <p>
+                Access to the documents section doesn't open every document of the organization. You see your own documents and those sent
+                to you for signing. The rest depends on your permissions. More on this: <Ref to="documents-visibility" />.
+            </p>
+            <h2>If a section is missing</h2>
+            <p>
+                The menu doesn't show sections you have no access to. If you open one from a link, you see “You don't have access to this
+                section”.
+            </p>
+            <p>
+                To get access, write to the administrator of your organization or <Ref to="requests-new">create a request</Ref>. Describe
+                what you need to do.
+            </p>
+            <p>
+                A change takes effect within 5 minutes, and you don't need to sign in again. To see a new section in the menu, reload the
+                page in the browser.
+            </p>
+            <Related topics={["roles-permissions", "roles-system", "profile-overview"]} />
         </>
     );
 }

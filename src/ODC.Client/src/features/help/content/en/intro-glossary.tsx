@@ -1,4 +1,4 @@
-import { Table } from "@/features/help/components/Manual";
+import { Code, Ref, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "intro-glossary" (English).
@@ -7,100 +7,131 @@ import { Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table caption="Term, Meaning" columns={["Term", "Meaning"]}>
+            <p>The terms are in alphabetical order. The links lead to pages with a full explanation.</p>
+            <Table caption="Terms of the cabinet and their meanings" columns={["Term", "What it means"]}>
                 <tr>
-                    <td>QES (КЕП)</td>
-                    <td>Qualified electronic signature — the equivalent of a handwritten signature with the same legal force.</td>
+                    <th scope="row">Advanced electronic signature (УЕП)</th>
+                    <td>An electronic signature based on a qualified certificate. This is the kind a key file makes.</td>
                 </tr>
                 <tr>
-                    <td>AES (УЕП)</td>
-                    <td>Advanced electronic signature based on a qualified certificate — the kind of signature a file key makes.</td>
+                    <th scope="row">Audit log</th>
+                    <td>The record of who changed what in the cabinet and when.</td>
                 </tr>
                 <tr>
-                    <td>Private key</td>
+                    <th scope="row">Authenticator app</th>
                     <td>
-                        A file (for example, Key-6.dat) used to apply an electronic signature. It is protected by your password, which only
-                        you know.
+                        An app on your phone that shows 6-digit codes for signing in, such as Google Authenticator or Microsoft
+                        Authenticator.
                     </td>
                 </tr>
                 <tr>
-                    <td>QTSP / provider</td>
+                    <th scope="row">Base route</th>
                     <td>
-                        Qualified trust service provider that issued your key and certificate (the State Tax Service, Diia, banks, etc.).
+                        A <Ref to="documents-saved-routes">saved route</Ref> the organization has prepared for everyone who creates
+                        documents.
                     </td>
                 </tr>
                 <tr>
-                    <td>Certificate</td>
+                    <th scope="row">Certificate</th>
+                    <td>An electronic ID of a signing key: who owns it, who issued it and until when it is valid.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Key file</th>
                     <td>
-                        The public part of the key: who the owner is (full name, taxpayer ID, organization), who issued it and until when it
-                        is valid.
+                        A file from a provider that you sign documents with, for example <Code>Key-6.dat</Code>. A{" "}
+                        <Ref to="signing-keys">key password</Ref> protects it.
                     </td>
                 </tr>
                 <tr>
-                    <td>Signing route</td>
-                    <td>The list of people who must sign a document and the order of signing.</td>
-                </tr>
-                <tr>
-                    <td>Registration number</td>
-                    <td>A unique number the cabinet assigns to a document.</td>
-                </tr>
-                <tr>
-                    <td>SHA-256</td>
+                    <th scope="row">Organization</th>
                     <td>
-                        The “fingerprint” of a file. Any change to the file changes the fingerprint; before signing, the browser compares it
-                        with the registered one, so a modified document cannot be signed.
+                        A company, agency, institution or foundation with its own structure and documents.{" "}
+                        <Ref to="intro-organizations">One cabinet</Ref> can hold several.
                     </td>
                 </tr>
                 <tr>
-                    <td>2FA / authenticator</td>
+                    <th scope="row">Passkey</th>
                     <td>
-                        Two-factor authentication: in addition to the password, sign-in is confirmed with a one-time code from an app on
-                        your phone.
+                        A way to <Ref to="account-sign-in">sign in</Ref> without a password and a code: with a fingerprint, your face or the
+                        PIN of the device. It doesn't sign documents.
                     </td>
                 </tr>
                 <tr>
-                    <td>Passkey</td>
+                    <th scope="row">Permission</th>
                     <td>
-                        Signs you in without the password and the code: the device checks you by a fingerprint, your face or a PIN. Not to
-                        be confused with the private key of an electronic signature.
+                        The right to one action, such as creating documents. You get permissions <Ref to="intro-access">with a role</Ref>.
                     </td>
                 </tr>
                 <tr>
-                    <td>Recovery codes</td>
-                    <td>One-time codes for signing in without your phone.</td>
-                </tr>
-                <tr>
-                    <td>Session (sign-in)</td>
+                    <th scope="row">Provider</th>
                     <td>
-                        A sign-in from a particular browser on a particular device. It ends after 1 hour of inactivity, no later than 12
-                        hours after sign-in, or when you sign out. Sign-ins on other devices can be ended on the “Security” tab of your
-                        profile.
+                        The organization that issued your signing key and certificate. Its full name is a qualified trust service provider.
                     </td>
                 </tr>
                 <tr>
-                    <td>Role / permission</td>
+                    <th scope="row">Qualified electronic signature (КЕП)</th>
                     <td>
-                        A permission is the right to perform a specific action; a role is a set of permissions assigned together with a
-                        position.
+                        A signature made with a key on a protected device (a token). Support for such keys will be added to the cabinet
+                        later.
                     </td>
                 </tr>
                 <tr>
-                    <td>Organization</td>
+                    <th scope="row">Recovery code</th>
                     <td>
-                        A top-level (or nested) unit whose type is marked as an organization: a company, agency, institution, foundation.
-                        One cabinet can contain several.
+                        A one-time code that <Ref to="account-recovery">replaces your phone</Ref> when you sign in.
                     </td>
                 </tr>
                 <tr>
-                    <td>Unit / unit type</td>
+                    <th scope="row">Registration number</th>
+                    <td>The number the cabinet gives a document. You can find the document by it in the registry.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Request</th>
                     <td>
-                        A part of an organization (department, division, sector, branch…). The type sets the level name and icon and is
-                        configured by an administrator.
+                        A question, problem or suggestion you <Ref to="requests-new">send to support</Ref>.
                     </td>
                 </tr>
                 <tr>
-                    <td>Audit log</td>
-                    <td>A record of all important actions and security events: who did what and when.</td>
+                    <th scope="row">Role</th>
+                    <td>A set of permissions an administrator assigns together with a position.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signature format</th>
+                    <td>
+                        How a signature is stored: inside the PDF, in a separate file or in an archive with the document. More on this:{" "}
+                        <Ref to="signing-formats" />.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Signer</th>
+                    <td>A person the author added to the route to sign the document.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signing route</th>
+                    <td>
+                        The list of a document's signers and the <Ref to="documents-route">order</Ref> in which they sign.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Taxpayer ID</th>
+                    <td>
+                        The 10-digit number in the Ukrainian taxpayer register (РНОКПП). It must match the number in the certificate of your
+                        key.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Trust list</th>
+                    <td>
+                        The official list of trust service providers. The cabinet uses it to check whether a certificate can be trusted.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Two-factor authentication</th>
+                    <td>Signing in with two proofs: a password and a code from your phone. It is mandatory for everyone in the cabinet.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Unit</th>
+                    <td>A part of an organization: a department, division, branch and so on.</td>
                 </tr>
             </Table>
         </>

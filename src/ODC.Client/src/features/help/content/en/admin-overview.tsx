@@ -1,4 +1,4 @@
-import { Figure, Ref, Table, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-overview" (English).
@@ -8,76 +8,96 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Administration</Ui> menu item is visible to users with at least one administrative permission. If only one section
-                is open to you, it opens at once. Otherwise you see a page of tiles, each shown only if you have the matching permission:
+                The menu shows <Ui>Administration</Ui> if you have at least one administrative permission. The dashboard has only the tiles
+                your permissions open. If just one section is available to you, the cabinet opens it right away, without the dashboard.
             </p>
-            <Figure name="admin" alt="The administration page" caption="Administration: the sections your permissions open." />
-            <Table caption="Tile, What it contains, Required permission" columns={["Tile", "What it contains", "Required permission"]}>
+            <Figure
+                name="admin"
+                alt="The administration dashboard with tiles: users, roles and permissions, organizations, news, support requests, audit log"
+                caption="The set of tiles depends on your permissions."
+            />
+            <h2>Sections and permissions</h2>
+            <Table caption="Sections of the administration dashboard" columns={["Section", "What you do there", "Required permission"]}>
                 <tr>
-                    <td>Users</td>
-                    <td>Accounts, positions, blocking, password and 2FA resets.</td>
-                    <td>View users</td>
+                    <th scope="row">Users</th>
+                    <td>Create accounts, assign positions, block people and restore their access.</td>
+                    <td>“View users”, and “Manage users” to make changes</td>
                 </tr>
                 <tr>
-                    <td>Import and export</td>
-                    <td>Bulk adding of users from XLSX/CSV and exporting them.</td>
-                    <td>Import users or Export users (with “View users” there is no tile: import and export are in the user list)</td>
-                </tr>
-                <tr>
-                    <td>Roles and permissions</td>
-                    <td>The permission sets that positions give.</td>
-                    <td>Manage roles</td>
-                </tr>
-                <tr>
-                    <td>Organizations</td>
+                    <th scope="row">Import and export</th>
                     <td>
-                        Organizations' databases: status, suspension, deletion, passwords (see “
-                        <Ref to="admin-organizations">Organizations: databases, suspension, deletion</Ref>”).
+                        Add users from a file or export them to one. If you can see the user list, there is no tile: the buttons are in the
+                        list.
                     </td>
-                    <td>Administer all organizations</td>
+                    <td>“Import users” or “Export users”</td>
                 </tr>
                 <tr>
-                    <td>Organizations and units</td>
+                    <th scope="row">Roles and permissions</th>
+                    <td>Decide what each role allows.</td>
+                    <td>“Manage roles”</td>
+                </tr>
+                <tr>
+                    <th scope="row">Organizations</th>
                     <td>
-                        Organizations and their units: departments, divisions, branches (see “
-                        <Ref to="structure-manage">Managing organizations and units</Ref>”).
+                        <Ref to="admin-organizations">Suspend, resume, and delete</Ref> organizations.
                     </td>
-                    <td>Manage structure</td>
+                    <td>“Administer all organizations”</td>
                 </tr>
                 <tr>
-                    <td>Unit types</td>
+                    <th scope="row">Organizations and units</th>
                     <td>
-                        Names of the structure levels: organization, department, division, sector… (see “
-                        <Ref to="structure-types">Unit types</Ref>”).
+                        <Ref to="structure-manage">Create and change</Ref> organizations, divisions, branches, and other units.
                     </td>
-                    <td>Manage structure</td>
+                    <td>“Manage structure”</td>
                 </tr>
                 <tr>
-                    <td>News</td>
+                    <th scope="row">Unit types</th>
                     <td>
-                        Announcements of the cabinet that every user sees in every organization (see “
-                        <Ref to="news-list">Managing posts</Ref>”).
+                        Maintain the list of <Ref to="structure-types">structure levels</Ref>: department, division, sector.
                     </td>
-                    <td>Manage news</td>
+                    <td>“Manage structure”</td>
                 </tr>
                 <tr>
-                    <td>Requests</td>
-                    <td>Bugs, suggestions and questions from users: answers, assignees, status.</td>
-                    <td>Handling requests</td>
+                    <th scope="row">News</th>
+                    <td>
+                        Write and <Ref to="news-list">publish news</Ref> for the whole cabinet.
+                    </td>
+                    <td>“Manage news”</td>
                 </tr>
                 <tr>
-                    <td>Audit log</td> <td>Who changed what and when: permissions, accounts, documents.</td>
-                    <td>Audit log</td>
+                    <th scope="row">Support requests</th>
+                    <td>Answer questions and bug reports.</td>
+                    <td>“Handling requests”</td>
+                </tr>
+                <tr>
+                    <th scope="row">Audit log</th>
+                    <td>See who changed what and when.</td>
+                    <td>“Audit log”</td>
                 </tr>
             </Table>
             <p>
-                You manage users and structure only in the organizations of your positions — see “
-                <Ref to="admin-scope">Administration within organizations</Ref>”. The news is shared by the whole cabinet.
+                You change users and structure only in your own organizations. Read more: <Ref to="admin-scope" />. Roles, unit types, news,
+                and requests are shared by the whole cabinet.
             </p>
+            <h2>Confirming important actions</h2>
             <p>
-                If you have changed something on the page of a user, a role, a unit, a unit type or a post and leave it without saving, the
-                cabinet asks “Leave without saving?”.
+                Before an action that affects security, the cabinet may show the window “Confirm that it is you”. It appears when more than
+                10 minutes have passed since you signed in or last confirmed. Enter the code from your authenticator app or use a passkey.
             </p>
+            <p>These actions need the confirmation:</p>
+            <ul>
+                <li>creating or changing an account, blocking or unblocking it;</li>
+                <li>resetting a password or an authenticator;</li>
+                <li>checking an import file or importing users;</li>
+                <li>creating, changing, or deleting a role;</li>
+                <li>suspending, resuming, or deleting an organization.</li>
+            </ul>
+            <h2>Unsaved changes</h2>
+            <p>
+                If you leave an editor without saving, the cabinet asks “Leave without saving?”. This works on the pages of a user, a role,
+                a unit, a unit type, and a news post.
+            </p>
+            <Related topics={["admin-scope", "admin-hierarchy", "roles-permissions"]} />
         </>
     );
 }

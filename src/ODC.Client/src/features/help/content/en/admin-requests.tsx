@@ -1,4 +1,4 @@
-import { Figure, Ref, Ui } from "@/features/help/components/Manual";
+import { Figure, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-requests" (English).
@@ -8,46 +8,78 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Administration</Ui> → <Ui>Support requests</Ui> lists the requests of all users of the cabinet. You get a notification
-                about every new request (see “<Ref to="notifications-kinds">What notifications are about</Ref>”).
+                Requests come from users of all organizations. People with the “Handling requests” permission work on them and get a
+                notification about every new request.
             </p>
+            <h2>Answer a request</h2>
+            <Steps>
+                <li>
+                    Open <Ui>Administration</Ui> → <Ui>Support requests</Ui>.
+                </li>
+                <li>Click the subject of the request.</li>
+                <li>
+                    To become the assignee, click <Ui>Assign to me</Ui>.
+                </li>
+                <li>Write your answer in the field below the conversation and attach files if needed.</li>
+                <li>Send the answer.</li>
+            </Steps>
+            <p>
+                The author gets a notification. The first answer to a new request changes its status to “In progress”. If nobody was
+                assigned yet, you become the assignee.
+            </p>
+            <h2>Find a request</h2>
+            <p>
+                The page opens on the <Ui>Open</Ui> tab. <Ui>Assigned to me</Ui> shows your requests, and <Ui>All</Ui> adds the resolved and
+                closed ones. Search by number, subject, or author, or choose a status and category.
+            </p>
+            <p>The badge “Awaiting reply” means that the author wrote last and it is your turn.</p>
             <Figure
                 name="requests-admin"
-                alt="Requests for those who handle them"
-                caption="Handling requests: tabs, filters, assignees and statuses."
+                alt="The list of support requests: tabs, search, filters, and the author, priority, status, and assignee of each request"
             />
+            <h2>Assignee, category, and priority</h2>
+            <p>The “Handling” card on the request's page saves every change at once:</p>
             <ul>
                 <li>
-                    The <Ui>Open</Ui> (the page starts with it), <Ui>Assigned to me</Ui> and <Ui>All</Ui> tabs; search by number, subject or
-                    author, status and category filters. If a search on one tab finds nothing, the <Ui>Search all</Ui> button repeats it
-                    among all requests. The <Ui>Priority</Ui>, <Ui>Status</Ui> and <Ui>Updated</Ui> headers sort the list.
+                    <Ui>Assignee</Ui> — who works on the request. They get a notification, and later the author's replies. While there is no
+                    assignee, replies go to everyone who handles requests.
                 </li>
                 <li>
-                    The <Ui>Awaiting reply</Ui> mark next to the number means the author wrote last — it is your turn.
+                    <Ui>Category</Ui> and <Ui>Priority</Ui> — correct them if the author's choice wasn't accurate.
+                </li>
+                <li>
+                    <Ui>Status</Ui> — the stage the request is at. The author is notified of every status change.
                 </li>
             </ul>
-            <p>
-                On the page of a request the <Ui>Assign to me</Ui> button beside the subject makes you the assignee. On the right, above the{" "}
-                <Ui>Details</Ui>, is the <Ui>Handling</Ui> card:
-            </p>
-            <ul>
-                <li>
-                    <Ui>Status</Ui>: <Ui>New</Ui>, <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui>, <Ui>Resolved</Ui>, <Ui>Closed</Ui>
-                    . The author is notified about every change. A closed request can be opened again by changing its status.
-                </li>
-                <li>
-                    <Ui>Assignee</Ui> — who takes care of the request (only people with the “Handling requests” permission). Your first
-                    answer in a new request moves it to <Ui>In progress</Ui> and assigns you when nobody has it yet. From then on only the
-                    assignee gets the author's answers.
-                </li>
-                <li>
-                    <Ui>Category</Ui> and <Ui>Priority</Ui> — correct them if the author chose inaccurately.
-                </li>
-            </ul>
-            <p>
-                Write your answer in the box under the history, with files if needed; the author gets a notification. The “Handling
-                requests” permission applies to the whole cabinet; the system administrator always has it.
-            </p>
+            <h2>Statuses</h2>
+            <Table caption="Request statuses" columns={["Status", "When to set it", "What happens next"]}>
+                <tr>
+                    <th scope="row">New</th>
+                    <td>The request has just arrived.</td>
+                    <td>It becomes “In progress” after the first answer.</td>
+                </tr>
+                <tr>
+                    <th scope="row">In progress</th>
+                    <td>You are looking into the question.</td>
+                    <td>The status stays until you change it.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Waiting for the author</th>
+                    <td>You need more details.</td>
+                    <td>When the author replies, the status goes back to “In progress”.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Resolved</th>
+                    <td>The question is settled.</td>
+                    <td>If the author writes again, the status goes back to “In progress”.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Closed</th>
+                    <td>The conversation is over.</td>
+                    <td>Nobody can write in the request. To continue, change the status.</td>
+                </tr>
+            </Table>
+            <Related topics={["requests-follow", "notifications-kinds", "roles-permissions"]} />
         </>
     );
 }

@@ -1,4 +1,4 @@
-import { Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-edit" (English).
@@ -8,61 +8,84 @@ export function Content() {
     return (
         <>
             <p>
-                The author can change a document with the <strong>“Draft”</strong> or <strong>“Rejected”</strong> status — for example, to
-                fix a mistake pointed out by a signer.
+                Only the author can edit a document, and only while its status is “Draft” or “Rejected”. If the document is being signed,{" "}
+                <Ref to="documents-author">withdraw it</Ref> first.
             </p>
             <Steps>
                 <li>
-                    Open the document and click <Ui>Edit</Ui>. The “Edit document” page opens with the current data.
+                    Open the document and click <Ui>Edit</Ui>.
                 </li>
                 <li>
-                    Replace the file if needed: in the “File” card, click <Ui>Replace file</Ui> and select a new one. The current file is
-                    shown above the selection area.
+                    Make your changes. To add another file, click <Ui>Replace file</Ui>.
                 </li>
                 <li>
-                    Change the <Ui>Title</Ui>, <Ui>Document type</Ui>, <Ui>Unit</Ui> or <Ui>Description</Ui>.
-                </li>
-                <li>
-                    Change the route: add signers, take off unneeded ones with <Ui>Remove</Ui>, choose the <Ui>Signing order</Ui> (see “
-                    <Ref to="documents-route">Signing route</Ref>”).
-                </li>
-                <li>
-                    Click <Ui>Save changes</Ui> (the document keeps its current status) or <Ui>Save and send for signing</Ui>.{" "}
-                    <Ui>Cancel</Ui> returns to the document without changes: if you have already changed something, the cabinet first asks
-                    “Leave without saving?”.
+                    Click <Ui>Save and send for signing</Ui>.
                 </li>
             </Steps>
-            <h2>What happens to signatures already applied</h2>
-            <p>A rejected document may have signatures from those who signed before it was declined. When editing:</p>
-            <Table caption="What changed, Signatures" columns={["What changed", "Signatures"]}>
+            <p>
+                The signers get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the document's status
+                stays the same.
+            </p>
+
+            <h2>What happens to the signatures</h2>
+            <p>
+                A document that someone declined to sign may already have other people's signatures. Whether they're kept depends on what
+                you change.
+            </p>
+            <Table
+                caption="How changes affect existing signatures"
+                columns={["What you change", "What happens to the signatures", "Who signs next"]}
+            >
                 <tr>
-                    <td>Title, type, unit, description, order of signers</td>
-                    <td>Kept — these details are not part of the signed file.</td>
+                    <th scope="row">The title, type, unit or description</th>
+                    <td>They're kept</td>
+                    <td>Those who haven't signed yet</td>
                 </tr>
                 <tr>
-                    <td>A signer was removed from the route</td>
-                    <td>Their signature is annulled (in the cumulative formats, so are the signatures added after it).</td>
+                    <th scope="row">The signing order or the signature level</th>
+                    <td>They're kept</td>
+                    <td>Those who haven't signed yet</td>
                 </tr>
                 <tr>
-                    <td>The file was replaced</td>
-                    <td>
-                        <strong>All</strong> signatures are annulled: they were applied to the previous file. All signers will sign the new
-                        file.
-                    </td>
+                    <th scope="row">You add a signer or remove one who hasn't signed yet</th>
+                    <td>They're kept</td>
+                    <td>New signers and those who haven't signed yet</td>
+                </tr>
+                <tr>
+                    <th scope="row">You remove a person who has already signed</th>
+                    <td>All are annulled</td>
+                    <td>Everyone left on the route</td>
+                </tr>
+                <tr>
+                    <th scope="row">The document file</th>
+                    <td>All are annulled</td>
+                    <td>All signers</td>
+                </tr>
+                <tr>
+                    <th scope="row">The signature format or placement</th>
+                    <td>All are annulled</td>
+                    <td>All signers</td>
                 </tr>
             </Table>
             <p>
-                The editor warns you in advance: signers whose signatures will be kept are marked <Ui>Signature kept</Ui>, and if saving
-                would annul signatures, a red warning with their count appears.
+                In older documents in the XAdES and ASiC-S formats, every signature is separate. If you remove a person who signed such a
+                document, only their signature is annulled.
             </p>
+            <Warning>
+                Annulled signatures can't be restored. Even if you bring the former file back, people will have to sign the document again.
+            </Warning>
             <p>
-                Annulled signatures don't disappear: the document card lists them under “Annulled signatures” together with the version of
-                the file that was signed then, so you can always see who signed what before the change.
+                The form warns you about annulled signatures before you save. They stay on the document's page together with the version
+                they signed.
             </p>
+
+            <h2>If the document can't be changed</h2>
             <p>
-                The document's registration number doesn't change when it is edited. Every change is recorded in the audit log as “Document
-                updated” (with the new file name and the number of annulled signatures).
+                The page “The document cannot be changed” appears when the document has been sent for signing, signed or moved to the
+                archive. Until someone signs, you can withdraw the document. A signed document can't be changed: create a new one.
             </p>
+
+            <Related topics={["documents-author", "documents-route", "documents-reject"]} />
         </>
     );
 }

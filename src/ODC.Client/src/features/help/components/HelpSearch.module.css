@@ -2,7 +2,10 @@
 
 .dialog {
     width: min(42rem, calc(100vw - 2rem));
-    max-height: min(36rem, calc(100dvh - 6rem));
+    max-width: none;
+    /* A fixed height: the dialog does not jump while the results change at every key. */
+    height: min(36rem, calc(100dvh - 6rem));
+    max-height: none;
     margin: 4.5rem auto auto;
     padding: 0;
     overflow: hidden;
@@ -23,7 +26,7 @@
 .panel {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    max-height: inherit;
+    height: 100%;
 }
 
 .field {
@@ -45,8 +48,8 @@
     font-size: var(--ds-fs-lg);
     outline: none;
 }
-.field input::-webkit-search-cancel-button {
-    display: none;
+.field input::placeholder {
+    color: var(--ds-color-text-subtle);
 }
 
 .key {
@@ -80,12 +83,34 @@
     }
 }
 
+/* On a phone the search is a sheet of its own. */
+@media (max-width: 479.98px) {
+    .dialog {
+        width: 100%;
+        height: 100dvh;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+    }
+}
+
 .results {
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--ds-space-2);
 }
 
-.hint,
+.caption {
+    margin: 0;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.loading {
+    padding: var(--ds-space-3);
+}
+
 .empty {
     display: grid;
     justify-items: center;
@@ -98,6 +123,13 @@
 
 .empty p {
     margin: 0;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--ds-space-2);
 }
 
 .list {
@@ -121,17 +153,23 @@
     background: var(--ds-color-surface-2);
 }
 
+.hitIcon {
+    margin-top: 0.2rem;
+    color: var(--ds-color-text-muted);
+}
+
 .hitText {
     display: grid;
     gap: 0.15rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.hitTitle {
+    font-weight: 650;
 }
 .hitPath {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
-    font-weight: 700;
-}
-.hitTitle {
-    font-weight: 750;
 }
 .snippet {
     display: -webkit-box;
@@ -144,11 +182,24 @@
 }
 .snippet mark {
     border-radius: 0.2em;
-    background: var(--ds-color-warning-surface);
+    background: color-mix(in srgb, var(--ds-color-warning) 24%, transparent);
     color: var(--ds-color-text);
-    font-weight: 700;
+    font-weight: 650;
 }
+
+/* The place of the sign is always kept, so the text of the selected page does not move. */
 .enter {
     align-self: center;
     color: var(--ds-color-text-subtle);
+    visibility: hidden;
+}
+.hit[aria-selected="true"] .enter {
+    visibility: visible;
+}
+
+@media (forced-colors: active) {
+    .snippet mark {
+        background: Mark;
+        color: MarkText;
+    }
 }

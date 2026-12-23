@@ -1,4 +1,4 @@
-import { Ref, Table, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-problems" (English).
@@ -7,202 +7,265 @@ import { Ref, Table, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table caption="Message, What to do" columns={["Message", "What to do"]}>
+            <p>
+                Find your situation, then the text of the message in the table. Long messages are shortened: an ellipsis marks what is left
+                out.
+            </p>
+
+            <h2>Key and certificate</h2>
+            <Table caption="Messages about the key and its certificate, and what to do" columns={["Message", "What to do"]}>
                 <tr>
-                    <td>Wrong password or damaged key file.</td>
+                    <th scope="row">“Wrong password or damaged key file.”</th>
                     <td>
-                        Check the keyboard layout and Caps Lock, and select the right file (the key file itself, for example Key-6.dat, not
-                        a certificate).
+                        Check the keyboard layout, Caps Lock and that you chose the right file. Replace a damaged file with its backup copy.
                     </td>
                 </tr>
                 <tr>
-                    <td>Could not find the key certificate. Choose the provider manually or add certificate files.</td>
+                    <th scope="row">“Could not find the key certificate. …”</th>
                     <td>
-                        <Ui>Provider and certificates</Ui> unfolds under the password: select your provider there instead of “Detect
-                        automatically” or add the certificate files, then enter the password and read the key again.
+                        Choose the provider under <Ui>Provider and certificates</Ui>. If that doesn't help, add the certificate files the
+                        provider gave you there.
                     </td>
                 </tr>
                 <tr>
-                    <td>The key certificate has expired or is not yet valid.</td>
-                    <td>The key has expired — get a new one from your provider.</td>
+                    <th scope="row">
+                        “The key certificate has expired or is not yet valid.”
+                        <br />
+                        “The key certificate was not in force at the signing time. …”
+                    </th>
+                    <td>Sign with a key whose certificate is in force. If you have none, get a new key from your provider.</td>
                 </tr>
                 <tr>
-                    <td>The key certificate has been revoked (it is on the revocation list).</td>
-                    <td>The key has been blocked by the provider. Contact the provider to get a new one.</td>
+                    <th scope="row">
+                        “The key certificate has been revoked (it is on the revocation list).”
+                        <br />
+                        “The key certificate has been revoked or suspended. …”
+                        <br />
+                        “The provider replied that the key certificate is not valid (OCSP).”
+                    </th>
+                    <td>You can't sign with this key. Get a new one, or contact the provider if you didn't revoke the certificate.</td>
                 </tr>
                 <tr>
+                    <th scope="row">“The certificate's issuer is not on the trust list. …”</th>
                     <td>
-                        Could not obtain a timestamp. Try again later. For your own files you can also choose a format without one:
-                        CAdES-BES, XAdES-B-B or PAdES-B-B.
-                    </td>
-                    <td>
-                        The provider's timestamp server is temporarily unavailable. Try again in a few minutes. If you urgently sign your
-                        own files, choose a <Ui>Signature level</Ui> without a timestamp (“CAdES-BES — basic verification…”, “XAdES-B-B —
-                        basic verification…” or “PAdES-B-B — basic verification…”); for a document its author sets the format on the route.
-                    </td>
-                </tr>
-                <tr>
-                    <td>Could not check the certificate status (OCSP). Try again later.</td>
-                    <td>The provider's server is temporarily unavailable. Try again later.</td>
-                </tr>
-                <tr>
-                    <td>Can't reach the provider's (CA) server. Check your connection and try again.</td>
-                    <td>Check your internet connection and try again.</td>
-                </tr>
-                <tr>
-                    <td>Files over 25 MB were not added: …</td>
-                    <td>
-                        Make the named files smaller (for example, compress the PDF) or split them into parts and add them again. The other
-                        files you chose have been added.
+                        Get a key from a qualified provider: <Ref to="signing-keys" />.
                     </td>
                 </tr>
                 <tr>
+                    <th scope="row">“The certificate is not meant for signing: choose the signing key, not the encryption key.”</th>
+                    <td>Choose another key file: the provider may have issued separate keys for signing and for encryption.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The certificate was issued for an electronic seal or a website, not for a signature. …”</th>
+                    <td>Sign with a personal key issued in your name.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The certificate is not qualified. …”</th>
+                    <td>Ask the provider for a qualified certificate or sign with another key.</td>
+                </tr>
+            </Table>
+
+            <h2>Provider, network and server</h2>
+            <Table
+                caption="Messages about the connection to the provider and the server, and what to do"
+                columns={["Message", "What to do"]}
+            >
+                <tr>
+                    <th scope="row">“Could not obtain a timestamp. Try again later. …”</th>
                     <td>
-                        The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself: … /
-                        Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.
-                    </td>
-                    <td>
-                        Under the <Ui>Signature placement</Ui> field (in <Ui>More settings</Ui>): the enveloped option of XAdES suits a
-                        single XML file only. Choose <Ui>Signature and data in separate files (detached)</Ui> or another format (for example
-                        the recommended ASiC-E).
-                    </td>
-                </tr>
-                <tr>
-                    <td>Could not load the signing module: the cabinet may have been updated. Reload the page.</td>
-                    <td>The page was opened before the cabinet was updated. Reload it (F5) and start signing again.</td>
-                </tr>
-                <tr>
-                    <td>Could not load the signing library.</td>
-                    <td>Refresh the page. The library is several megabytes in size and loads when the signing panel opens.</td>
-                </tr>
-                <tr>
-                    <td>This is a detached signature: also add the file that was signed.</td>
-                    <td>
-                        Add the original document in the <Ui>Add the signed file</Ui> area that appeared during the check.
-                    </td>
-                </tr>
-                <tr>
-                    <td>No signatures found in the file.</td>
-                    <td>The selected file doesn't contain a signature — make sure you uploaded the signed file.</td>
-                </tr>
-                <tr>
-                    <td>Your account has no taxpayer ID, so you cannot sign: …</td>
-                    <td>
-                        The server ties a signature to you only by the taxpayer ID, so without one on your employee card you cannot sign
-                        (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your taxpayer
-                        ID. A system administrator who manages every organization enters their own taxpayer ID in the <Ui>Taxpayer ID</Ui>{" "}
-                        card of the profile.
+                        Sign again in a few minutes. For your own file you can choose a <Ref to="signing-formats">level</Ref> without a
+                        timestamp.
                     </td>
                 </tr>
                 <tr>
-                    <td>Confirm your taxpayer ID before you sign for the first time: …</td>
+                    <th scope="row">
+                        “Could not check the certificate status (OCSP). Try again later.”
+                        <br />
+                        “The certificate status could not be checked with its provider. Try again later.”
+                    </th>
+                    <td>The provider's server didn't answer. Try again in a few minutes.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“No connection to the provider's server. …”</th>
+                    <td>Check your internet connection. If other sites open, try again later.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The signature has the level …, while the document is signed at the level …”</th>
+                    <td>The provider didn't supply some of the data for the signature. Sign again a little later.</td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “Could not load the signing module: the cabinet may have been updated. …”
+                        <br />
+                        “Could not load the signing library.”
+                        <br />
+                        “The signing library is not running. …”
+                    </th>
+                    <td>Reload the page and choose the key again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “The server is checking many signatures now. …”
+                        <br />
+                        “The server is handling many signing requests right now. …”
+                    </th>
+                    <td>Wait a minute and sign again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The server cannot verify this signature now: …”</th>
+                    <td>Try again later. If the message comes back, tell your administrator.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The signing library file … does not match the checked version. …”</th>
+                    <td>Don't sign, and tell your administrator.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The signing library reported an unknown error. …”</th>
                     <td>
-                        Your taxpayer ID is not tied to your account yet (or it was changed). Click <Ui>Sign</Ui> again: the signing window
-                        first confirms the number with your key (see “<Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
-                        Sign with your own key, whose certificate carries the same taxpayer ID as your card.
-                    </td>
-                </tr>
-                <tr>
-                    <td>Your taxpayer ID has already been confirmed by a signature in another account of the cabinet: …</td>
-                    <td>
-                        The number is already bound to another account — one person signs from one account only. If you have another account
-                        in the cabinet, sign from it; otherwise contact the administrator of all organizations.
-                    </td>
-                </tr>
-                <tr>
-                    <td>First confirm your email address in your profile. …</td>
-                    <td>
-                        The taxpayer ID statement names your account by its email address, so its owner must have confirmed the address
-                        first. The signing window shows a warning with a link to the profile: there, in the <Ui>Confirm the address</Ui>{" "}
-                        card, ask for a code and enter it from the email (see “<Ref to="profile-overview">My profile</Ref>”), then click{" "}
-                        <Ui>Sign</Ui> again.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The taxpayer ID statement is invalid or has expired. Confirm your taxpayer ID again.</td>
-                    <td>
-                        A confirmation request is valid for a few minutes and was not signed in time (or the number on the card was
-                        changed). Click <Ui>Sign</Ui> again — the cabinet issues a new request.
-                    </td>
-                </tr>
-                <tr>
-                    <td>This taxpayer ID is already on another person's account: …</td>
-                    <td>
-                        When saving a taxpayer ID in the profile or on an employee card: another account already has this number. Check the
-                        digits; if the number is right, contact the administrator of all organizations.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The key certificate carries no taxpayer ID, so the signature cannot be tied to your account. …</td>
-                    <td>Sign with a key whose certificate carries your taxpayer ID (certificates issued to individuals carry it).</td>
-                </tr>
-                <tr>
-                    <td>
-                        The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the
-                        employee's card.
-                    </td>
-                    <td>
-                        Your card has a taxpayer ID, and the server accepts only a key with the same one. Choose your own key; if the number
-                        on your card is wrong, contact the administrator.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The certificate's issuer is not on the trust list. Sign with a key from a qualified trust service provider.</td>
-                    <td>Get a key from a qualified provider on the trust list and sign with it.</td>
-                </tr>
-                <tr>
-                    <td>The certificate is not meant for signing: choose the signing key, not the encryption key.</td>
-                    <td>The key file holds several keys — choose the signing key or contact the provider.</td>
-                </tr>
-                <tr>
-                    <td>The signature was made for another document: sign the current version of the document.</td>
-                    <td>The document changed while you were signing. Close the window, open the document again and sign once more.</td>
-                </tr>
-                <tr>
-                    <td>The server cannot verify this signature now: …</td>
-                    <td>
-                        Try again later or contact the administrator: the library that verifies the national algorithms is not working or
-                        busy on the server.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The file was changed after the last signature</td>
-                    <td>
-                        When verifying a PDF: something was appended after its last signature. The signatures cover the earlier version;
-                        take the signed PDF from the document card. The long-term validation data (levels B-LT and B-LTA) the signing tool
-                        appends after a signature and the archival document timestamps (B-LTA) do not count as a change.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The PDF's structure could not be checked</td>
-                    <td>
-                        When verifying a PDF: the library confirmed the signatures, but the browser could not read the file's structure (it
-                        is encrypted, damaged or too complex), so it cannot tell whether anything was appended after the signature. Do not
-                        take such signatures as valid; for a document of the cabinet, see the signature check on its card.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The structure of the latest signed version of the PDF could not be read, …</td>
-                    <td>
-                        When signing a PDF: the browser could not read the previous signed version, so it does not add your signature to it.
-                        Contact the document's author or an administrator.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The document timestamp is damaged or does not match the file.</td>
-                    <td>
-                        A B-LTA signature: the archival timestamp the signing tool appended after the signature does not match the file.
-                        Sign again; if the error repeats, choose the signature level B-LT for the route.
-                    </td>
-                </tr>
-                <tr>
-                    <td>The document timestamp was issued by an authority that is not on the trust list.</td>
-                    <td>
-                        The archival timestamp (B-LTA) comes from a timestamping server that is not on the trust list. Sign again through
-                        your qualified provider or choose the signature level B-LT.
+                        Try again. If the error comes back, <Ref to="requests-new">create a request</Ref>.
                     </td>
                 </tr>
             </Table>
+
+            <h2>Taxpayer ID</h2>
+            <p>
+                The taxpayer ID (РНОКПП, the number of your taxpayer registration card) ties your key to your account. Learn more:{" "}
+                <Ref to="signing-how" />.
+            </p>
+            <Table caption="Messages about the taxpayer ID, and what to do" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“Your account has no taxpayer ID, so you cannot sign: …”</th>
+                    <td>
+                        Ask your administrator to enter the number on your card. The administrator of all organizations enters their own in
+                        the profile.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“First confirm your email address in your profile. …”</th>
+                    <td>
+                        Open your profile, send yourself a code and enter it in the <Ui>Confirm the address</Ui> card. Then sign again.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“You did not sign the taxpayer ID statement, so the document was not signed.”</th>
+                    <td>
+                        Click <Ui>Sign</Ui> again, read the statement and sign it.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“The taxpayer ID statement is invalid or has expired. …”</th>
+                    <td>A statement is valid for 10 minutes. Start signing again: the cabinet prepares a new one.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The key certificate was issued to another person: …”</th>
+                    <td>Sign with your own key. If the key is yours, ask your administrator to check the taxpayer ID on your card.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The key certificate carries no taxpayer ID, …”</th>
+                    <td>Sign with another key, or get a certificate with your taxpayer ID from the provider.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Your taxpayer ID has already been confirmed by a signature in another account of the cabinet: …”</th>
+                    <td>Sign in to that account. If it isn't yours, contact the administrator of all organizations.</td>
+                </tr>
+            </Table>
+
+            <h2>Document and turn</h2>
+            <Table caption="Messages about the document and the signing turn, and what to do" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“… is signing the document right now. You can add your signature as soon as they finish.”</th>
+                    <td>Keep the window open: it continues by itself when your turn comes.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The document is not awaiting your signature now.”</th>
+                    <td>Reload the document's page. It may have been withdrawn or rejected, or your turn in the route hasn't come yet.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Another signer signed the document while you were signing. …”</th>
+                    <td>
+                        The cabinet has already loaded the latest version. Click <Ui>Sign</Ui> again.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“The author changed the document while you were signing. …”</th>
+                    <td>Open the document again, look through the changes and sign.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The file's checksum does not match the registered one, …”</th>
+                    <td>Don't sign this file, and tell your administrator.</td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “The PDF is too complex for the server to check: …”
+                        <br />
+                        “The structure of the PDF could not be read: the file is damaged. …”
+                    </th>
+                    <td>Ask the author to save the document as a new PDF, replace the file and send it for signing again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The structure of the latest signed version of the PDF could not be read, …”</th>
+                    <td>Tell the document's author: a signature can't be added to this version.</td>
+                </tr>
+            </Table>
+
+            <h2>Your own files</h2>
+            <Table caption="Messages while signing your own files, and what to do" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“Files over 25 MB were not added: …”</th>
+                    <td>Make the file smaller or split it into parts.</td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself: …”
+                        <br />
+                        “Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.”
+                    </th>
+                    <td>
+                        In the <Ui>Signature placement</Ui> field choose <Ui>Signature and data in separate files (detached)</Ui>.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“There is not enough space for your signed files: …”</th>
+                    <td>
+                        Delete the copies you don't need under <Ui>My signed files</Ui>, or sign without keeping a copy.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “The cabinet keeps a signature of several files only in the XAdES format or in an ASiC-E container.”
+                    </th>{" "}
+                    <td>To keep a copy, choose ASiC-E or XAdES.</td>
+                </tr>
+            </Table>
+
+            <h2>Verifying someone's signature</h2>
+            <Table caption="Messages while verifying a signed file, and what to do" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“This is a detached signature: also add the file that was signed.”</th>
+                    <td>The signature is kept apart from the data. Add the original, or ask the sender for it.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“No signatures found in the file.”</th>
+                    <td>Check that you chose the right file. Ask the sender for the signed file itself.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“This PDF has no signatures. …”</th>
+                    <td>
+                        You may have taken the original without signatures. On the document's page, download the signed PDF from the{" "}
+                        <Ui>Signatures</Ui> section.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        “The file was changed after the last signature”
+                        <br />
+                        “The PDF's structure could not be checked”
+                    </th>
+                    <td>Don't rely on such a file. Ask the sender for the signed file again.</td>
+                </tr>
+            </Table>
+
+            <Related topics={["signing-keys", "signing-how", "signing-verify", "faq-support"]} />
         </>
     );
 }

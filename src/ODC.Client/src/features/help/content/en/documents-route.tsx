@@ -1,4 +1,4 @@
-import { Code, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-route" (English).
@@ -7,74 +7,88 @@ import { Code, Ref, Steps, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>The author builds the route when creating or editing a document. The form has a “Signing route” card for this.</p>
+
+            <h2>Add signers</h2>
             <Steps>
                 <li>
-                    In the <Ui>Find a signer</Ui> box, start typing a last name, first name or email (at least 2 characters). Up to 10
-                    active employees with their primary positions appear.
+                    In the <Ui>Find a signer</Ui> field, type at least two letters of a last name or first name.
                 </li>
-                <li>
-                    Click an employee — they are added to the end of the route. Take one off with the cross button (<Ui>Remove</Ui>).
-                </li>
-                <li>
-                    With two or more signers, choose the <Ui>Signing order</Ui> under the list: <Ui>Sequential</Ui> (one after another, the
-                    default) or <Ui>Parallel</Ui> (in any order).
-                </li>
-                <li>
-                    In a sequential route the signers are numbered: change the order with the <Ui>Move up</Ui> and <Ui>Move down</Ui>{" "}
-                    buttons.
-                </li>
+                <li>Click the person in the list. The cabinet adds them to the end of the route.</li>
+                <li>Add the other signers the same way.</li>
+                <li>If there are two or more signers, choose the signing order.</li>
             </Steps>
+            <p>
+                Search by one thing at a time: a last name, a first name or an email address. A last name and first name typed together find
+                nothing. To take a person off the route, click <Ui>Remove</Ui> next to their name.
+            </p>
+            <p>A route can have up to 50 signers. Without any signers, you can save the document only as a draft.</p>
+
+            <h2>Signing order</h2>
+            <p>When there are several signers, choose one of two orders:</p>
             <ul>
                 <li>
-                    <strong>Sequential:</strong> only the first signer in line who hasn't signed yet can sign. The next one sees the
-                    document under “Awaiting my signature” after the previous signer has signed. Suitable for bottom-up approval (specialist
-                    → head of division → director of department → head of organization).
+                    <Ui>Sequential</Ui> — people sign one after another. The next person is notified once the previous one has signed.{" "}
+                    <Ui>Move up</Ui> and <Ui>Move down</Ui> change the order.
                 </li>
                 <li>
-                    <strong>Parallel:</strong> all signers can sign at the same time in any order. Suitable for documents signed by a
-                    committee.
+                    <Ui>Parallel</Ui> — everyone gets the document at once and signs in any order.
                 </li>
-                <li>A maximum of 50 signers, each person only once.</li>
-                <li>
-                    To avoid adding the same people every time, save them — see “<Ref to="documents-saved-routes">Saved routes</Ref>”.
-                </li>
-                <li>A document without signers can only be saved as a draft.</li>
             </ul>
+
+            <h2>A signer from another organization</h2>
+            <p>
+                Enter this person's whole email address: a search by name covers only the people of your organization. The person must have
+                permission to sign documents in their own organization. In yours, they'll see only the documents sent to them for signing.
+            </p>
+
             <h2>Signature format</h2>
             <p>
-                The format is already chosen to suit nearly every document. To change how every participant of the route signs, unfold{" "}
-                <Ui>Signature format for all signers</Ui> under the details: there are the format (<Ui>Choose a signing format</Ui>), the{" "}
-                <Ui>Signature placement</Ui> (for CAdES <Ui>Signature and data in separate files (detached)</Ui> or{" "}
-                <Ui>Signature and data in one file (enveloped)</Ui>; for ASiC-E the signature in the container, <Ui>CAdES</Ui> or{" "}
-                <Ui>XAdES</Ui>) and the <Ui>Signature level</Ui> (for CAdES “CAdES-X Long — long-term, with full CA data for verification”
-                by default, for PAdES and XAdES in a container B-LT). Signers do not choose the format themselves: each adds their signature
-                to the previous signer's file, so at the end of the route one file holds the document with everyone's signatures. The route
-                does not set the <Ui>Signature algorithm</Ui>: every signer chooses it when signing. What each option means — see “
-                <Ref to="signing-formats">Signature formats and levels</Ref>”.
+                Usually you don't need to change the format. The cabinet chooses PAdES for a PDF and CAdES for other files. Everyone signs
+                in the format set by the author, and the signatures gather in one file.
             </p>
+            <p>
+                If the recipient of the document requires something else, expand <Ui>Signature format for all signers</Ui> and change the
+                fields you need.
+            </p>
+            <Table caption="Signature format fields" columns={["Field", "What it sets"]}>
+                <tr>
+                    <th scope="row">Choose a signing format</th>
+                    <td>
+                        PAdES keeps signatures inside the PDF, CAdES in a <Code>.p7s</Code> file, ASiC-E in a container with the document.
+                        PAdES is only for PDF.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Signature placement</th>
+                    <td>Whether the document is in the same file as the signature or separate. The field is only there for CAdES.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signature format in the container</th>
+                    <td>CAdES or XAdES. The field is only there for ASiC-E.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signature level</th>
+                    <td>How much evidence of validity is kept with the signature.</td>
+                </tr>
+            </Table>
+            <p>
+                To choose a format and level, see <Ref to="signing-formats" />. If the document already has signatures, first check{" "}
+                <Ref to="documents-edit">whether they'll be kept</Ref>.
+            </p>
+
+            <h2>If the search doesn't find someone</h2>
+            <p>Check what the search shows:</p>
             <ul>
                 <li>
-                    <strong>PAdES</strong> — a signed PDF with the signatures embedded in the document itself (PDF only; the default for a
-                    PDF).
+                    “Nobody found” — check the spelling or type only the last name. For a person from another organization you need the
+                    whole address.
                 </li>
-                <li>
-                    <strong>CAdES</strong> — a <Code>.p7s</Code> signature file for any document (enveloped — the document inside the
-                    signature).
-                </li>
-                <li>
-                    <strong>ASiC-E</strong> — a container (archive) holding the document and every signature (CAdES or XAdES).
-                </li>
+                <li>“Everyone found is already on the route” — the person is already among the signers.</li>
+                <li>If everything is typed correctly, the person may not have permission to sign documents. Contact the administrator.</li>
             </ul>
-            <p>
-                XAdES and ASiC-S are not offered for a new route: no next signature can be added to them, so the participants' signatures
-                are independent and do not come together in one file. A route set to XAdES or ASiC-S earlier keeps its format: every
-                participant signs the document separately, and the card keeps each one's signature file. XAdES with the type{" "}
-                <Ui>Signature and data in one file (enveloped)</Ui> places the signature inside the document itself, so it needs an XML
-                document: for another file an explanation appears under the <Ui>Signature placement</Ui> field, and the document cannot be
-                saved until you choose another placement or format. Changing the format or placement of a document that already has
-                signatures (for a container, CAdES to XAdES or back) annuls them (they stay on the card), and every participant signs again;
-                another signature format of the same type keeps the existing signatures.
-            </p>
+
+            <Related topics={["documents-saved-routes", "documents-author", "signing-formats"]} />
         </>
     );
 }

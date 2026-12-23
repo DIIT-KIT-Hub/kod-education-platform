@@ -43,13 +43,14 @@ describe("PermissionReference", () => {
         mockApi("get", "/api/v1/permissions", permissions);
         renderManual(<PermissionReference />);
 
-        expect(await screen.findByRole("heading", { name: "Документообіг" })).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Чати" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { level: 2, name: "Документообіг" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 2, name: "Чати" })).toBeInTheDocument();
         const [documents, chats] = screen.getAllByRole("table");
         const view = within(documents as HTMLElement).getByRole("row", { name: /Перегляд документів/ });
         expect(within(view).getByRole("img", { name: "Є" })).toBeInTheDocument();
         const create = within(documents as HTMLElement).getByRole("row", { name: /Створення документів/ });
         expect(create).toHaveTextContent("Реєструвати документи—");
+        expect(within(create).getByRole("rowheader", { name: "Створення документів" })).toBeInTheDocument();
         expect(within(chats as HTMLElement).getAllByRole("row")).toHaveLength(2);
     });
 });
@@ -67,6 +68,7 @@ describe("SystemRoleReference", () => {
         );
 
         const employee = await screen.findByRole("row", { name: /Працівник/ });
+        expect(within(employee).getByRole("rowheader", { name: "Працівник" })).toBeInTheDocument();
         expect(employee).toHaveTextContent("Перегляд документів, Чати");
         // A permission the catalog does not name is shown by its code.
         expect(screen.getByRole("row", { name: /Системний адміністратор/ })).toHaveTextContent("administration.all");

@@ -1,19 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
-import { ArrowLeft, ArrowRight, ChevronRight, LifeBuoy, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { createElement, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { ButtonLink } from "@/shared/ui/Button";
 import { Disclosure } from "@/shared/ui/Disclosure";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { Icon } from "@/shared/ui/Icon";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonText } from "@/shared/ui/Skeleton";
-import { ButtonLink } from "@/shared/ui/Button";
-import { hasPage, lazyPage } from "@/features/help/lib/pages";
-import { findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/lib/contents";
 import { Access } from "@/features/help/components/Manual";
 import manual from "@/features/help/components/Manual.module.css";
-import { headingId } from "@/features/help/lib/search";
+import { Neighbours } from "@/features/help/components/Neighbours";
+import { findChapter, findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/lib/contents";
+import { hasPage, lazyPage } from "@/features/help/lib/pages";
+import { headingIds } from "@/features/help/lib/search";
+import { HelpChapterPage } from "./HelpChapterPage";
 import styles from "./HelpTopicPage.module.css";
+
+/** A page with fewer subheadings is short enough without "On this page". */
+const fewestHeadings = 3;
 
 /**
  * The content of a page (suspends until its module is loaded).
@@ -36,24 +41,55 @@ interface Heading {
 }
 
 /**
- * Runs once the page content is in place: gives the subheadings their anchors, reports them and, once the page shows
- * them, scrolls to the anchor of the address (a search result or a link to a section).
- * @param props The content element, the page, whether its headings are shown and where to report them (a state setter, so
- * it never changes).
+ * The subheadings found on a page.
+ */
+interface PageHeadings {
+    /** The page they belong to (language and topic). */
+    readonly page: string;
+    /** The subheadings in reading order. */
+    readonly items: readonly Heading[];
+}
+
+/**
+ * Gives the subheadings of a page their anchors and makes them able to take the focus of a link that leads to them.
+ * @param content The content of the page.
+ * @returns The subheadings.
+ */
+function readHeadings(content: HTMLElement): Heading[] {
+    const headings = [...content.querySelectorAll("h2")];
+    const texts = headings.map((heading) => heading.textContent.trim());
+    const ids = headingIds(texts);
+    return headings.map((heading, index) => {
+        const id = ids[index] ?? "";
+        heading.id = id;
+        heading.tabIndex = -1;
+        return { id, text: texts[index] ?? "" };
+    });
+}
+
+/**
+ * Props of {@link ContentReady}.
+ */
+interface ContentReadyProps {
+    /** The element that holds the content. */
+    readonly container: RefObject<HTMLDivElement | null>;
+    /** The page (language and topic). */
+    readonly page: string;
+    /** How many of its subheadings are shown in "On this page". */
+    readonly shown: number;
+    /** Where to report the subheadings: a state setter, so it never changes. */
+    readonly onHeadings: (update: (known: PageHeadings) => PageHeadings) => void;
+}
+
+/**
+ * Works on the content once it is in place: reports the subheadings, also those that come later (a page may load its
+ * tables from the server), and takes the reader to the section of the address (a search result or a link to a section).
+ * @param props The content element, the page and where to report its subheadings.
  * @returns Nothing visible.
  */
-function ContentReady({
-    container,
-    page,
-    reported,
-    onHeadings,
-}: {
-    readonly container: RefObject<HTMLDivElement | null>;
-    readonly page: string;
-    readonly reported: boolean;
-    readonly onHeadings: (headings: { readonly page: string; readonly items: Heading[] }) => void;
-}) {
+function ContentReady({ container, page, shown, onHeadings }: ContentReadyProps) {
     const location = useLocation();
+    const arrived = useRef("");
 
     // A passive effect: a layout effect of this child would run before React attaches the ref of the content element
     // around it (a page opened again renders in one commit), and would find no headings.
@@ -63,211 +99,210 @@ function ContentReady({
             return;
         }
 
-        const used = new Set<string>();
-        const headings = [...element.querySelectorAll("h2")].map((heading) => {
-            let id = headingId(heading.textContent);
-            for (let n = 2; used.has(id); n++) {
-                id = `${headingId(heading.textContent)}-${n}`;
-            }
-
-            used.add(id);
-            heading.id = id;
-            return { id, text: heading.textContent };
-        });
-        onHeadings({ page, items: headings });
+        const read = () => {
+            const items = readHeadings(element);
+            onHeadings((known) =>
+                known.page === page && known.items.map((item) => item.id).join() === items.map((item) => item.id).join()
+                    ? known
+                    : { page, items },
+            );
+        };
+        read();
+        const observer = new MutationObserver(read);
+        observer.observe(element, { childList: true, subtree: true });
+        return () => observer.disconnect();
     }, [container, page, onHeadings]);
 
-    // After the headings are shown: "On this page" above the text of a narrow window moves everything under it.
+    // Once per navigation, and only after the headings are shown: "On this page" above the text of a narrow window moves
+    // everything under it. The scroll of a page without a section is the router's (ScrollRestoration).
     useEffect(() => {
-        if (!reported) {
+        const target = decodeURIComponent(location.hash.slice(1));
+        if (shown === 0 || !target || arrived.current === location.key) {
             return;
         }
 
-        const target = decodeURIComponent(location.hash.slice(1));
-        if (target) {
-            document.getElementById(target)?.scrollIntoView({ block: "start" });
-        } else {
-            window.scrollTo({ top: 0 });
+        const section = document.getElementById(target);
+        if (section) {
+            arrived.current = location.key;
+            section.scrollIntoView({ block: "start" });
+            section.focus({ preventScroll: true });
         }
-    }, [reported, location.hash, location.pathname]);
+    }, [shown, location.hash, location.key]);
 
     return null;
 }
 
 /**
- * "On this page" of a window without room for a column beside the text: the subheadings in a folding panel above it. A
- * page of one or two is short enough without it.
+ * The links to the subheadings of the page. Each holds the whole address of its section, so it can be copied and sent.
+ * @param props The headings and the one being read.
+ * @returns The list.
+ */
+function SectionLinks({ headings, current }: { readonly headings: readonly Heading[]; readonly current?: string | null }) {
+    return (
+        <ul className={styles.contents}>
+            {headings.map((heading) => (
+                <li key={heading.id}>
+                    <Link to={{ hash: heading.id }} aria-current={heading.id === current ? "location" : undefined}>
+                        {heading.text}
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * "On this page" of a window without room for a column beside the text: the subheadings in a folding panel above it.
  * @param props The headings.
- * @returns The panel, or nothing for a short page.
+ * @returns The panel.
  */
 function FoldedContents({ headings }: { readonly headings: readonly Heading[] }) {
     const { t } = useLingui();
-    if (headings.length <= 2) {
-        return null;
-    }
-
     return (
         <div className={styles.folded}>
             <Disclosure title={t`На цій сторінці`} count={headings.length}>
-                <ul className={styles.contents}>
-                    {headings.map((heading) => (
-                        <li key={heading.id}>
-                            <a href={`#${heading.id}`}>{heading.text}</a>
-                        </li>
-                    ))}
-                </ul>
+                <SectionLinks headings={headings} />
             </Disclosure>
         </div>
     );
 }
 
 /**
+ * Finds the section being read: the last one whose heading is above the reading line (a little below the sticky
+ * header), and at the end of the page its last one, whose heading may never get that far.
+ * @param headings The headings.
+ * @returns The anchor of the section, or null above the first one.
+ */
+function sectionInSight(headings: readonly Heading[]): string | null {
+    const root = document.documentElement;
+    if (root.scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= root.scrollHeight - 2) {
+        return headings.at(-1)?.id ?? null;
+    }
+
+    const line = 7.5 * (Number.parseFloat(getComputedStyle(root).fontSize) || 16);
+    return (
+        headings.findLast((heading) => (document.getElementById(heading.id)?.getBoundingClientRect().top ?? Infinity) <= line)?.id ?? null
+    );
+}
+
+/**
  * "On this page" beside the text on wide screens: the subheadings of the page, the one being read marked.
  * @param props The headings.
- * @returns The list, or nothing for a page without subheadings.
+ * @returns The list.
  */
 function OnThisPage({ headings }: { readonly headings: readonly Heading[] }) {
     const { t } = useLingui();
     const [current, setCurrent] = useState<string | null>(null);
 
-    // The heading being read is the last one above the reading line (a little below the sticky header).
     useEffect(() => {
-        if (headings.length === 0) {
-            return;
-        }
-
-        function update(): void {
-            const line = 120;
-            let reading: string | null = null;
-            for (const heading of headings) {
-                const element = document.getElementById(heading.id);
-                if (element && element.getBoundingClientRect().top <= line) {
-                    reading = heading.id;
-                }
-            }
-
-            setCurrent(reading);
-        }
-
+        const update = () => setCurrent(sectionInSight(headings));
         update();
         window.addEventListener("scroll", update, { passive: true });
         return () => window.removeEventListener("scroll", update);
     }, [headings]);
 
-    if (headings.length === 0) {
-        return null;
-    }
-
     return (
         <nav className={styles.toc} aria-label={t`На цій сторінці`}>
             <p className={styles.tocTitle}>{t`На цій сторінці`}</p>
-            <ul className={styles.contents}>
-                {headings.map((heading) => (
-                    <li key={heading.id}>
-                        <a href={`#${heading.id}`} aria-current={heading.id === current ? "location" : undefined}>
-                            {heading.text}
-                        </a>
-                    </li>
-                ))}
-            </ul>
+            <SectionLinks headings={headings} current={current} />
         </nav>
     );
 }
 
 /**
- * A link to the previous or the next page.
- * @param props The page and the direction.
- * @returns The link.
- */
-function Neighbour({ entry, direction }: { readonly entry: HelpEntry; readonly direction: "previous" | "next" }) {
-    const { t } = useLingui();
-    return (
-        <Link to={topicPath(entry.topic.id)} className={styles.neighbour} data-direction={direction}>
-            <span className={styles.neighbourLabel}>
-                {direction === "previous" && <Icon icon={ArrowLeft} size="sm" />}
-                {direction === "previous" ? t`Попередня сторінка` : t`Наступна сторінка`}
-                {direction === "next" && <Icon icon={ArrowRight} size="sm" />}
-            </span>
-            <strong>{t(entry.topic.title)}</strong>
-            <span className={styles.neighbourChapter}>{t(entry.chapter.title)}</span>
-        </Link>
-    );
-}
-
-/**
- * One page of the manual.
+ * One topic of the manual.
+ * @param props The topic with its chapter and the language.
  * @returns The page.
  */
-export function HelpTopicPage() {
-    const { t, i18n } = useLingui();
-    const { topicId = "" } = useParams();
+function Topic({ entry, language }: { readonly entry: HelpEntry; readonly language: string }) {
+    const { t } = useLingui();
     const content = useRef<HTMLDivElement>(null);
-    const [headings, setHeadings] = useState<{ readonly page: string; readonly items: Heading[] }>({ page: "", items: [] });
-    const entry = findEntry(topicId);
-    const language = i18n.locale === "en" ? "en" : "uk";
-
-    if (!entry || !hasPage(language, topicId)) {
-        return (
-            <div className={styles.missing}>
-                <DocumentTitle>{t`Сторінку довідки не знайдено`}</DocumentTitle>
-                <EmptyState
-                    icon={SearchX}
-                    title={t`Такої сторінки в довідці немає`}
-                    text={t`Можливо, посилання застаріло. Скористайтеся пошуком або змістом ліворуч.`}
-                >
-                    <ButtonLink to="/help" variant="secondary">
-                        {t`До огляду довідки`}
-                    </ButtonLink>
-                </EmptyState>
-            </div>
-        );
-    }
-
+    const [headings, setHeadings] = useState<PageHeadings>({ page: "", items: [] });
     const { chapter, topic } = entry;
-    const { previous, next } = neighboursOf(topicId);
-    const permissions = requiredPermissions(entry);
-    const reported = headings.page === `${language}/${topicId}`;
-    const pageHeadings = reported ? headings.items : [];
+    const { previous, next } = neighboursOf(topic.id);
+    const page = `${language}/${topic.id}`;
+    const shown = headings.page === page ? headings.items : [];
+    const listed = shown.length >= fewestHeadings;
 
     return (
         <div className={styles.layout}>
             <article className={styles.article}>
-                <DocumentTitle>{`${t(topic.title)} · ${t`Довідка`}`}</DocumentTitle>
-                <nav aria-label={t`Навігаційний ланцюжок`} className={styles.breadcrumbs}>
-                    <Link to="/help">{t`Довідка`}</Link>
-                    <Icon icon={ChevronRight} size="sm" />
-                    <span>{t(chapter.title)}</span>
-                </nav>
-                <header className={styles.header}>
-                    <h1 className={styles.title}>{t(topic.title)}</h1>
-                    <Access permissions={permissions} />
-                </header>
-                <FoldedContents key={topicId} headings={pageHeadings} />
+                <PageHeader
+                    title={t(topic.title)}
+                    documentTitle={`${t(topic.title)} · ${t`Довідка`}`}
+                    subtitle={t(topic.summary)}
+                    breadcrumbs={[
+                        { text: t`Довідка`, to: "/help" },
+                        { text: t(chapter.title), to: topicPath(chapter.id) },
+                    ]}
+                >
+                    <Access permissions={requiredPermissions(entry)} />
+                </PageHeader>
+                {listed && <FoldedContents key={topic.id} headings={shown} />}
 
                 <div ref={content} className={manual.prose}>
                     <Suspense fallback={<SkeletonText lines={8} />}>
-                        <PageContent language={language} id={topicId} />
-                        <ContentReady container={content} page={`${language}/${topicId}`} reported={reported} onHeadings={setHeadings} />
+                        <PageContent language={language} id={topic.id} />
+                        <ContentReady container={content} page={page} shown={shown.length} onHeadings={setHeadings} />
                     </Suspense>
                 </div>
 
-                <aside className={styles.support}>
-                    <Icon icon={LifeBuoy} size="lg" />
+                <div className={styles.support}>
                     <div>
-                        <strong>{t`Не знайшли відповіді?`}</strong>
-                        <p>{t`Створіть звернення — його побачать ті, хто опрацьовує звернення, і відповідять у кабінеті.`}</p>
+                        <p className={styles.supportTitle}>{t`Не знайшли відповіді?`}</p>
+                        <p className={styles.supportText}>{t`Напишіть у підтримку — відповідь прийде в кабінет.`}</p>
                     </div>
                     <ButtonLink to="/requests/new" variant="secondary" size="sm">
                         {t`Створити звернення`}
                     </ButtonLink>
-                </aside>
+                </div>
 
-                <nav className={styles.neighbours} aria-label={t`Попередня й наступна сторінки`}>
-                    {previous ? <Neighbour entry={previous} direction="previous" /> : <span />}
-                    {next && <Neighbour entry={next} direction="next" />}
-                </nav>
+                <Neighbours
+                    previous={previous && { id: previous.topic.id, title: t(previous.topic.title) }}
+                    next={next && { id: next.topic.id, title: t(next.topic.title) }}
+                />
             </article>
-            <OnThisPage key={topicId} headings={pageHeadings} />
+            {listed && <OnThisPage key={topic.id} headings={shown} />}
         </div>
     );
+}
+
+/**
+ * The answer to an address the manual does not have.
+ * @returns The page.
+ */
+function MissingPage() {
+    const { t } = useLingui();
+    return (
+        <div className={styles.missing}>
+            <DocumentTitle>{t`Сторінку довідки не знайдено`}</DocumentTitle>
+            <EmptyState
+                page
+                icon={SearchX}
+                title={t`Такої сторінки в довідці немає`}
+                text={t`Можливо, посилання застаріло. Скористайтеся пошуком або відкрийте зміст довідки.`}
+            >
+                <ButtonLink to="/help" variant="secondary">
+                    {t`До огляду довідки`}
+                </ButtonLink>
+            </EmptyState>
+        </div>
+    );
+}
+
+/**
+ * A page of the manual by its address: a chapter with its topics, one topic, or word that there is no such page.
+ * @returns The page.
+ */
+export function HelpTopicPage() {
+    const { i18n } = useLingui();
+    const { topicId = "" } = useParams();
+    const language = i18n.locale === "en" ? "en" : "uk";
+    const chapter = findChapter(topicId);
+    if (chapter) {
+        return <HelpChapterPage chapter={chapter} />;
+    }
+
+    const entry = findEntry(topicId);
+    return entry && hasPage(language, topicId) ? <Topic entry={entry} language={language} /> : <MissingPage />;
 }

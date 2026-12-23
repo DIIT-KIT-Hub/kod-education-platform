@@ -1,6 +1,4 @@
-import { Info } from "lucide-react";
-import { Alert } from "@/shared/ui/Alert";
-import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-activation" (English).
@@ -10,133 +8,112 @@ export function Content() {
     return (
         <>
             <p>
-                There is no self-registration in ODC: accounts are created by the HR department or the system administrator — without a
-                password. You choose the password yourself during <strong>activation</strong>, so nobody but you knows it: administrators
-                neither issue nor see passwords. Activation takes 5–7 minutes.
+                An administrator creates your account, but without a password. You choose the password yourself, so nobody but you knows it.
             </p>
+            <h2>What to prepare</h2>
+            <p>You will need:</p>
+            <ul>
+                <li>access to your work email;</li>
+                <li>a phone with an authenticator app, such as Google Authenticator or Microsoft Authenticator;</li>
+                <li>a photo of yourself: the cabinet doesn't open without one.</li>
+            </ul>
+            <h2>Confirm your email</h2>
+            <Steps>
+                <li>
+                    In the email “Your ODC account has been created”, click <Ui>Activate the account</Ui>. If there is no email, click{" "}
+                    <Ui>Activate</Ui> on the sign-in page.
+                </li>
+                <li>
+                    Enter your work address and click <Ui>Send code</Ui>.
+                </li>
+                <li>
+                    Open the new email and enter the 6 digits in the <Ui>Code from the email</Ui> field. The cabinet checks the code as soon
+                    as you type the last digit.
+                </li>
+            </Steps>
             <Figure
                 name="activation"
-                alt="The account activation page"
-                caption="Activation: enter your work email and a code will arrive there."
+                alt="The first step of activation: the field for a work email, the button that sends a code and all the steps at the top"
             />
             <p>
-                As soon as the account is created, an email “Your ODC account has been created” with an <Ui>Activate the account</Ui> button
-                arrives at your work address. If there is no email, open the sign-in page and click <Ui>Activate</Ui> in the “New to ODC, or
-                your password was reset?” block — the result is the same.
+                The code is valid for 10 minutes and works only once. You can request a new one after a minute, and the previous one then
+                stops working.
             </p>
-            <p>
-                Have a smartphone ready with an authenticator app: <strong>Google Authenticator</strong>,{" "}
-                <strong>Microsoft Authenticator</strong> or any other app that supports TOTP one-time codes (for example, 1Password,
-                Bitwarden, Authy).
-            </p>
-            <p>
-                Activation is one form with the steps <strong>Email → Code → Password → Authenticator → Photo</strong>; the current step is
-                marked at the top of the page. It is tied to the browser where you started it: if you reload the page, you continue from the
-                same step.
-            </p>
-            <h2>Step 1. Email</h2>
+            <h2>Choose a password</h2>
             <Steps>
                 <li>
-                    In the <Ui>Email</Ui> field, enter your work address — the one the account was created for.
+                    Enter the same password in the <Ui>New password</Ui> and <Ui>Confirm password</Ui> fields. It needs at least 12
+                    characters; the other rules are on the page <Ref to="account-change-password" />.
                 </li>
                 <li>
-                    Click <Ui>Send code</Ui>.
+                    Click <Ui>Save password</Ui>.
                 </li>
             </Steps>
-            <h2>Step 2. Code</h2>
+            <p>You have 15 minutes for this step after entering the code. If the time runs out, start the activation again.</p>
+            <h2>Connect the authenticator</h2>
             <Steps>
+                <li>In the authenticator app on your phone, add a new account.</li>
                 <li>
-                    If the account is waiting for activation, an email with a <strong>6-digit one-time code</strong> arrives at that address
-                    (the code is not in the subject — open the email).
+                    Scan the QR code on the page “Secure your sign-in”. If you can't scan it, type the key shown on that page into the app.
                 </li>
                 <li>
-                    Enter the code in the <Ui>Code from the email</Ui> field and click <Ui>Confirm</Ui>.
-                </li>
-            </Steps>
-            <ul>
-                <li>
-                    The code is valid for <strong>10 minutes</strong> and works only once; after 5 wrong attempts it stops working — send a
-                    new one.
+                    Enter the 6-digit code from the app in the <Ui>Code from the app</Ui> field.
                 </li>
                 <li>
-                    You can enter the code in another browser or on your phone too: click <Ui>Send code</Ui> there as well — no new email
-                    arrives, but the code from the email works. After that it stops working everywhere except the browser where it was
-                    entered.
-                </li>
-                <li>
-                    If too many wrong codes were entered for the account, only long codes of 12 letters and digits arrive from then on (for
-                    example, <Code>ABCD-2345-WXYZ</Code>): click <Ui>The email has a 12-character code</Ui> and enter all of it — upper or
-                    lower case and dashes do not matter.
-                </li>
-                <li>
-                    <Ui>Send the code again</Ui> becomes available 60 seconds after the previous email; at most 5 codes per hour can be sent
-                    from one network, and at most 20 per hour to one address in all. A new code cancels all the previous ones.
-                </li>
-                <li>
-                    Mistyped the address — click <Ui>Use a different email</Ui> and start over.
-                </li>
-            </ul>
-            <Alert tone="outline" icon={Info} title="No email?">
-                For privacy reasons, the page gives the same answer for any address — so outsiders cannot find out whether an account
-                exists. Check the Spam folder and the address. If there is still no email, contact your administrator: perhaps the account
-                has not been created yet or is blocked. If you have already activated the account, no code is sent — just sign in with your
-                password.
-            </Alert>
-            <h2>Step 3. Password</h2>
-            <Steps>
-                <li>
-                    Enter a <Ui>New password</Ui> and <Ui>Confirm password</Ui>. The only requirement is 12 to 128 characters. A phrase of
-                    several words, in any language, is the strongest; capitals, digits and symbols are not required.
-                </li>
-                <li>
-                    Click <Ui>Save password</Ui>. If the password appears in known data breaches or is made only of common words, sequences,
-                    years or names, the cabinet asks you to choose another one — this protects you from guessing attacks based on “popular”
-                    passwords.
-                </li>
-            </Steps>
-            <p>
-                Set the password within <strong>15 minutes</strong> of entering the code; otherwise you will have to start the activation
-                again from the email step.
-            </p>
-            <h2>Step 4. Authenticator</h2>
-            <Steps>
-                <li>
-                    On the <Ui>Secure your sign-in</Ui> page, open the authenticator app on your phone and add a new account.
-                </li>
-                <li>
-                    Scan the QR code with your phone camera. If scanning is inconvenient, choose manual entry in the app and type the key
-                    shown under the QR code (the <Ui>Copy</Ui> button copies it).
-                </li>
-                <li>
-                    An “ODC” entry with a 6-digit code that changes every 30 seconds appears in the app. Enter the current code in the{" "}
-                    <Ui>Code from the app</Ui> field and click <Ui>Verify and sign in</Ui>.
-                </li>
-                <li>
-                    The cabinet shows <strong>10 recovery codes</strong>. Click <Ui>Copy codes</Ui> and keep them in a safe place (a
-                    password manager, a printed sheet in a safe). They will not be shown again.
+                    Click <Ui>Copy codes</Ui> and keep the 10 recovery codes in a password manager, or print them.
                 </li>
                 <li>
                     Click <Ui>Next</Ui>.
                 </li>
             </Steps>
+            <Warning>
+                The recovery codes are shown only once. Without them you can't sign in with your password when your phone isn't at hand.
+            </Warning>
+            <h2>Add a photo</h2>
             <p>
-                If an authenticator is already linked (for example, after a password reset), this step is shorter: enter the 6-digit code
-                from the app and click <Ui>Confirm</Ui>. No phone at hand — <Ui>Sign in with a recovery code</Ui>.
+                Choose a photo, place your face inside the circle and click <Ui>Save photo</Ui>. The cabinet opens with the message “Account
+                activated”.
             </p>
-            <h2>Step 5. Photo</h2>
-            <p>
-                On the <Ui>Add a profile photo</Ui> step, choose a photo, place the face inside the circle and click <Ui>Save photo</Ui>{" "}
-                (see “<Ref to="profile-photo">Profile photo</Ref>”). The cabinet cannot be used without a photo. Then the cabinet opens with
-                the message “Account activated”.
-            </p>
-            <Alert tone="outline" icon={Info} title="Why this is mandatory">
-                Two-factor authentication is mandatory for all accounts, including administrators. Even if someone learns your password,
-                they cannot sign in without your phone.
-            </Alert>
-            <p>
-                If you don't link the authenticator within 10 minutes of saving the password, the password already works: sign in on the
-                sign-in page with your new password — the cabinet continues with linking the authenticator.
-            </p>
+            <h2>If something goes wrong</h2>
+            <Table caption="Problems during activation and what to do" columns={["What happened", "What to do"]}>
+                <tr>
+                    <th scope="row">The email with the code didn't arrive</th>
+                    <td>
+                        Check the spam folder and the address you typed. Then contact your administrator: the account may not exist yet or
+                        may be blocked.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">You mistyped the address</th>
+                    <td>
+                        Click <Ui>Use a different email</Ui>.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">The code is refused</th>
+                    <td>
+                        After 5 mistakes a code stops working. Click <Ui>Send the code again</Ui> and enter the code from the newest email.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">The email has a long code of letters and digits</th>
+                    <td>
+                        Click <Ui>The email has a 12-character code</Ui> and enter all of it. Such codes are sent after many mistakes.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“Too many code requests for this address. Try again later.”</th>
+                    <td>Wait an hour. The last code you were sent stays valid for its 10 minutes.</td>
+                </tr>
+                <tr>
+                    <th scope="row">You closed the page halfway</th>
+                    <td>
+                        Open the activation in the same browser: it continues from the same step. If the password is already saved, sign in
+                        with it on the sign-in page.
+                    </td>
+                </tr>
+            </Table>
+            <Related topics={["account-sign-in", "profile-photo", "account-security-tips"]} />
         </>
     );
 }

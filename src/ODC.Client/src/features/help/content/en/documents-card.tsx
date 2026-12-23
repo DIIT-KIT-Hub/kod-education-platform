@@ -1,4 +1,4 @@
-import { Figure, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-card" (English).
@@ -8,59 +8,84 @@ export function Content() {
     return (
         <>
             <p>
-                To open a document, click its title in the registry. At the top are the number, title, status and type, and on the right —
-                the action buttons available to you right now.
+                To open the page, click a document's title in the list or a notification about it. At the top you see the title, status,
+                type and the buttons you can use now.
             </p>
             <Figure
                 name="documents-card"
-                alt="The card of a document in signing"
-                caption="The document card: actions at the top, the file and the details on the left, the signing route on the right."
+                alt="A document's page: title, status, action buttons, the file, the details, and the signing route with each person's status."
+                caption="The route shows who has signed and whom the document is waiting for."
             />
+
+            <h2>Cards on the page</h2>
+            <p>Signatures, annulled signatures and refusals have cards only when there are any.</p>
+            <Table caption="Cards on a document's page" columns={["Card", "What it holds"]}>
+                <tr>
+                    <th scope="row">Document file</th>
+                    <td>
+                        The original without signatures and the “Document with all signatures”. You can read a PDF right here in the
+                        cabinet.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Signing route</th>
+                    <td>The signing order and each person's position, status and signing date.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Details</th>
+                    <td>The registration number, unit, author, dates and description.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signatures</th>
+                    <td>Who signed, when and with which certificate, the result of the check, and the signature files.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Annulled signatures</th>
+                    <td>Signatures that no longer count, the reason, and the version of the document they signed.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Earlier refusals</th>
+                    <td>Refusals after which the author changed the document or sent it again.</td>
+                </tr>
+            </Table>
+
+            <h2>Action buttons</h2>
+            <p>The buttons depend on the document's status and your part in it:</p>
             <ul>
                 <li>
-                    <strong>Document file</strong> — the file name, size and type, the <Ui>Download</Ui> button and, for a PDF, also{" "}
-                    <Ui>View</Ui>, which opens the file right in the cabinet. Once there are signatures that gather in one file, “Document
-                    with all signatures” appears below it with a button of its own.
+                    a signer whose turn has come can <Ref to="documents-sign">sign the document</Ref> or{" "}
+                    <Ref to="documents-reject">decline</Ref>;
                 </li>
                 <li>
-                    <strong>Details</strong> — registration number, unit (a link to its page if you may view the structure), author, the
-                    “Created”, “Sent for signing” and “Completed” or “Rejected” dates, and the description. Only what already exists is
-                    shown. Unfold <Ui>Technical details</Ui> to see the signature format the author set and <strong>SHA-256</strong> — the
-                    file's “fingerprint”, used to verify that the file hasn't been changed.
+                    the author can <Ref to="documents-edit">edit the document</Ref> and{" "}
+                    <Ref to="documents-author">send it for signing or withdraw it</Ref>;
                 </li>
                 <li>
-                    <strong>Signatures</strong> (once there is at least one) — a table of the signatures applied: the full name and taxpayer
-                    ID / EDRPOU code from the certificate, the date, the signature format, level and type, the provider and the certificate
-                    number. A page holds ten signatures; when there are more, page links appear below the table and a search by name or
-                    number above it. The button at the end of a row downloads the <Ui>Signature file</Ui>, for PAdES the <Ui>Signed PDF</Ui>
-                    , and for cumulative signatures the <Ui>Version after this signature</Ui>. “Verified” means that the server checked the
-                    signature, the document and the qualified certificate. The server accepts only signatures it verified itself; “Not
-                    verified” marks only signatures that old versions of the cabinet accepted without that check.
-                </li>
-                <li>
-                    <strong>Annulled signatures</strong> (only when there are any) — signatures that stopped counting after the document
-                    changed: who, when and why, with the <Ui>Signed version</Ui> (the document file signed then) and <Ui>Signature file</Ui>{" "}
-                    buttons.
-                </li>
-                <li>
-                    <strong>Earlier refusals</strong> (only when there are any) — who declined to sign the document, when and why, before
-                    the author changed the route or sent it again.
-                </li>
-                <li>
-                    <strong>Signing route</strong> — a timeline: each signer's full name, position and unit, status and decision date. The
-                    steps are numbered only when the signers sign one after another. A long route is shown ten signers at a time, starting
-                    from the one the document is with now, and you can find a person by last name.
+                    the author and people who manage the organization's documents can{" "}
+                    <Ref to="documents-archive">archive or delete the document</Ref>.
                 </li>
             </ul>
+
+            <h2>The “Verified” mark</h2>
             <p>
-                If it's your turn now, the hint “The document is awaiting your signature” appears at the top. If the document was rejected,
-                “Document rejected” is there instead: who declined and why, and for the author also advice on what to do next. The author of
-                a draft or rejected document sees the <Ui>Edit</Ui> button.
+                “Verified” next to a signature means that the cabinet itself checked the signature, the document and the certificate. Only
+                old signatures, accepted without such a check, are “Not verified”. Download the file with such a signature and{" "}
+                <Ref to="signing-verify">verify it</Ref>.
             </p>
+
+            <h2>If there are many signers</h2>
             <p>
-                If the document doesn't exist or you don't have access to it, you'll see “Document not found” with a{" "}
-                <Ui>Back to documents</Ui> button.
+                The route and the signatures are shown ten at a time. To find a person on the route, type their name or position. Among the
+                signatures, type a last name, first name or taxpayer ID.
             </p>
+
+            <h2>If the document doesn't open</h2>
+            <p>
+                “Document not found” means that the document was deleted or you don't have access to it. Also check that you're in the right
+                organization.
+            </p>
+
+            <Related topics={["documents-files", "documents-lifecycle", "documents-visibility"]} />
         </>
     );
 }

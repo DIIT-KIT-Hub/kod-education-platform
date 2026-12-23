@@ -1,4 +1,4 @@
-import { Figure, Ref, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "requests-follow" (English).
@@ -8,35 +8,63 @@ export function Content() {
     return (
         <>
             <p>
-                The page of a request shows its whole history: your description, the answers (marked <Ui>Support</Ui>) and short notes about
-                changes of the status or the assignee. Under the subject are the status, the category and the creation date. On the right
-                are the <Ui>Details</Ui>: the author, the assignee, the priority and the time of the last change.
+                In the menu, open <Ui>Communication</Ui> → <Ui>Support</Ui> to see all your requests. Find one by its number or subject, or
+                use the <Ui>All statuses</Ui> filter to list requests with one status.
             </p>
-            <Figure name="requests-list" alt="My requests" caption="My requests with their statuses." />
+            <Figure
+                name="requests-list"
+                alt="The user's list of requests: number and subject, category, status and the date of the last update"
+            />
+            <h2>The conversation</h2>
+            <p>
+                Open a request to see its description, the replies and the status changes. Replies from support are marked “Support”. You
+                get a notification about every reply and status change.
+            </p>
+            <p>
+                To add something, fill in the field below the history and click <Ui>Send</Ui>. You can attach files to your reply.
+            </p>
             <Figure
                 name="requests-card"
-                alt="A request with its messages"
-                caption="A request: the messages, the files and the current status."
+                alt="The page of a request: the description, the conversation with support, the reply field, the assignee and the priority"
             />
-            <ul>
-                <li>
-                    Every answer and change of status brings a notification (see “<Ref to="notifications-kinds">Notifications</Ref>”); an
-                    open request page updates itself.
-                </li>
-                <li>
-                    Answer or add details in the box at the bottom, with files; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends.
-                </li>
-                <li>
-                    Statuses: <Ui>New</Ui> (not handled yet), <Ui>In progress</Ui>, <Ui>Waiting for the author</Ui> (you were asked
-                    something), <Ui>Resolved</Ui> and <Ui>Closed</Ui>. If the problem is still there after “Resolved”, just write — the
-                    request goes back to work.
-                </li>
-                <li>
-                    The <Ui>Close request</Ui> button closes it when the question is settled or no longer relevant. Nobody can write in a
-                    closed request — create a new one.
-                </li>
-            </ul>
-            <p>Only you and the people with the “Handling requests” permission see your request; only they can download its files.</p>
+            <p>Only you and the people who handle requests can see the request and its files.</p>
+            <h2>What the status means</h2>
+            <Table caption="Statuses of a request" columns={["Status", "What is happening", "What you do"]}>
+                <tr>
+                    <th scope="row">New</th>
+                    <td>Nobody has taken the request yet</td>
+                    <td>Wait for a reply</td>
+                </tr>
+                <tr>
+                    <th scope="row">In progress</th>
+                    <td>Support has replied or is working on it</td>
+                    <td>Wait or add details</td>
+                </tr>
+                <tr>
+                    <th scope="row">Waiting for the author</th>
+                    <td>Support needs information from you</td>
+                    <td>Reply: the request goes back to work on its own.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Resolved</th>
+                    <td>Support considers the question settled</td>
+                    <td>Check it. If the problem remains, reply and the work goes on.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Closed</th>
+                    <td>The conversation is over</td>
+                    <td>Create a new request for a new question</td>
+                </tr>
+            </Table>
+            <h2>Close a request</h2>
+            <p>
+                If the question is settled or no longer matters, click <Ui>Close request</Ui> and confirm. After that you cannot reply in
+                it, but the conversation stays in your list.
+            </p>
+            <p>
+                If you closed it by mistake, <Ref to="requests-new">create a new request</Ref> and mention the number of the earlier one.
+            </p>
+            <Related topics={["requests-new", "notifications-kinds"]} />
         </>
     );
 }

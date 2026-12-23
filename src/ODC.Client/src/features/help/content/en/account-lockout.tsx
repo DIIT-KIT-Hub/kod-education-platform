@@ -1,4 +1,4 @@
-import { Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Table, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-lockout" (English).
@@ -8,41 +8,64 @@ export function Content() {
     return (
         <>
             <p>
-                After <strong>5 wrong passwords</strong> from one device (network), sign-in to this account from it is slowed down: first
-                you wait 30 seconds, then twice as long after every further mistake, up to 15 minutes. The sign-in page tells you how long
-                to wait. On other devices you sign in as usual, so an outsider cannot lock you out by guessing your password. Only mass
-                attempts from many places (30 within an hour) lock sign-in for <strong>15 minutes</strong>, and only from new devices: a
-                browser you have signed in with before remembers it and lets you through.
+                After several mistakes in a row, the cabinet stops accepting sign-in attempts for a while. Find the message you see in the
+                table.
             </p>
+            <Table caption="Messages when a sign-in fails" columns={["Message", "What happened", "What to do"]}>
+                <tr>
+                    <th scope="row">“Too many failed sign-in attempts. Try again in … s.”</th>
+                    <td>A wrong password was entered several times from this device or network.</td>
+                    <td>Wait for the time shown. It doubles after every new mistake, up to 15 minutes.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Too many attempts”</th>
+                    <td>A wrong authenticator or recovery code was entered five times in a row.</td>
+                    <td>Wait 15 minutes. After another mistake the pause is twice as long: 30 minutes, an hour, at most a day.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“Incorrect email or password…”</th>
+                    <td>
+                        There is a mistake in what you typed, or sign-in is still locked. During a lockout the cabinet refuses even the
+                        right password.
+                    </td>
+                    <td>Check the address and the keyboard layout. If everything is right, wait 15 minutes and try again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“This account is blocked. Contact your administrator.”</th>
+                    <td>An administrator has blocked the account.</td>
+                    <td>Contact the administrator of your organization. This block doesn't go away by itself.</td>
+                </tr>
+            </Table>
+            <p>Mistakes in your profile count as wrong codes too: a wrong current password or a wrong confirmation code.</p>
+            <h2>How to sign in without waiting</h2>
+            <p>Try one of these:</p>
+            <ul>
+                <li>
+                    Sign in with a <Ref to="account-sign-in">passkey</Ref> if you have added one: a lockout after wrong codes doesn't affect
+                    it.
+                </li>
+                <li>
+                    Use a browser you have signed in from before: a lockout caused by someone else guessing your password usually doesn't
+                    affect it.
+                </li>
+                <li>Ask an administrator to lift the lockout.</li>
+                <li>
+                    If you have forgotten your password, don't guess it: <Ref to="account-forgot" />.
+                </li>
+            </ul>
+            <h2>If it wasn't you</h2>
             <p>
-                After <strong>5 wrong codes</strong> in a row (authenticator or recovery codes), sign-in is temporarily locked for{" "}
-                <strong>15 minutes</strong>. Every further mistake after a lockout locks it again, each time twice as long (30 minutes, an
-                hour and so on, at most <strong>a day</strong>), until you sign in successfully or an administrator lifts the lockout. A
-                wrong current password when changing your password and wrong verification codes in the profile also count towards this
-                limit.
+                The cabinet asks for an authenticator code only after the right password. That's why you get an email about such mistakes:
             </p>
-            <p>
-                You get an email “ODC sign-in temporarily locked” about every such lockout (at most once an hour). The authenticator code is
-                asked for only after the right password, so if it was not you, someone may know your password: change it in the profile or
+            <ul>
+                <li>“ODC sign-in temporarily locked” — several wrong codes in a row;</li>
+                <li>“A failed ODC sign-in with your password” — a wrong code in a browser you have never signed in from.</li>
+            </ul>
+            <Warning title="Someone may know your password">
+                If these attempts weren't yours, <Ref to="account-change-password">change your password</Ref> at once. If you can't sign in,
                 ask an administrator to reset it.
-            </p>
-            <p>
-                When the right password and a wrong code are entered in a browser you have never signed in from, an email comes after the
-                first such mistake already (at most once a day).
-            </p>
-            <p>
-                For security reasons, the sign-in page gives the same answer to any error: “Incorrect email or password. After several
-                failed attempts, sign-in is temporarily locked.” — so outsiders cannot find out whether an account exists. If you are sure
-                of your password but cannot sign in, wait 15 minutes or try from another device.
-            </p>
-            <p>
-                If your account has been <strong>blocked by an administrator</strong>, after entering the correct password you will see
-                “This account is blocked. Contact your administrator.”
-            </p>
-            <p>
-                An administrator sees on the user's page until when the lockout lasts and how many wrong codes were entered in a row, and
-                can lift it earlier with the <Ui>Sign out all sessions</Ui> button.
-            </p>
+            </Warning>
+            <Related topics={["account-sign-in", "account-forgot", "account-security-tips"]} />
         </>
     );
 }

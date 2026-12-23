@@ -1,4 +1,4 @@
-import { Code, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-export" (English).
@@ -7,27 +7,44 @@ import { Code, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>
+                You can export a filtered list or all users of the current organization at once. The file is good for checking data and for
+                making many changes through an import.
+            </p>
+            <h2>A filtered list</h2>
+            <Steps>
+                <li>
+                    Open <Ui>Administration</Ui> → <Ui>Users</Ui>.
+                </li>
+                <li>Find the people you need with the search or the status, unit, and role filters.</li>
+                <li>
+                    Click <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>.
+                </li>
+            </Steps>
+            <p>The file downloads by itself as soon as it is ready. Both formats open in Excel.</p>
+            <h2>All users</h2>
+            <p>
+                On the import page, click <Ui>XLSX</Ui> or <Ui>CSV</Ui> in the “Export” card. The filters of the list don't affect this
+                file.
+            </p>
+            <h2>What the file contains</h2>
             <ul>
                 <li>
-                    In the user list, the <Ui>Export XLSX</Ui> / <Ui>Export CSV</Ui> buttons at the end of the row of filters export users{" "}
-                    <strong>with the current filters applied</strong> (search, status, unit, role; for an administrator of all
-                    organizations, the taxpayer ID too).
+                    the same columns as an <Ref to="admin-import">import file</Ref>, with Ukrainian names;
                 </li>
-                <li>
-                    The <Ui>XLSX</Ui> and <Ui>CSV</Ui> buttons in the “Export” card on the import page export <strong>all</strong> users of
-                    your organizations.
-                </li>
+                <li>a separate row for each of the person's positions, the primary one first;</li>
+                <li>only positions in the current organization and its subsidiaries;</li>
+                <li>an empty “РНОКПП” (taxpayer ID) column: the cabinet doesn't export these numbers.</li>
             </ul>
             <p>
-                Only positions in your organizations are exported — so the export can be imported back without errors about other
-                organizations' units.
+                The file has no passwords. Every export is recorded in the <Ref to="admin-audit">audit log</Ref>.
             </p>
+            <h2>Change the file and bring it back</h2>
             <p>
-                The format matches the import (the same 10 columns, each position on a separate row, status “активний” / “заблокований”).
-                The taxpayer ID column stays empty, and passwords are not exported. So you can edit the export and import it back for bulk
-                changes. The file name is <Code>users-YYYYMMDD-HHMM.xlsx</Code> or <Code>.csv</Code> (CSV uses the “;” delimiter and opens
-                in Excel without any setup).
+                Correct the data in the file and <Ref to="admin-import">import</Ref> it. Don't delete rows with positions the person must
+                keep: the import replaces all their positions with those in the file. The empty “РНОКПП” column doesn't erase saved numbers.
             </p>
+            <Related topics={["admin-import", "admin-users-list", "admin-scope"]} />
         </>
     );
 }

@@ -1,3 +1,5 @@
+import { Related, Table } from "@/features/help/components/Manual";
+
 /**
  * The manual page "documents-visibility" (English).
  * @returns The page content.
@@ -5,30 +7,58 @@
 export function Content() {
     return (
         <>
+            <p>
+                You always see documents you created and documents sent to you for signing. Whether you see others depends on the
+                permissions of your position.
+            </p>
+            <Table caption="Permissions to view documents" columns={["Permission", "Documents it opens", "Who usually has it"]}>
+                <tr>
+                    <th scope="row">Unit documents</th>
+                    <td>Documents of the unit you work in and of all units within it.</td>
+                    <td>The head of a unit and their deputy</td>
+                </tr>
+                <tr>
+                    <th scope="row">Organization documents</th>
+                    <td>Documents of the whole organization where you hold a position, with all its units.</td>
+                    <td>The head of the organization, their deputy and records clerks</td>
+                </tr>
+                <tr>
+                    <th scope="row">All documents</th>
+                    <td>All documents of the current top-level organization and the organizations within it.</td>
+                    <td>System administrators</td>
+                </tr>
+            </Table>
+            <p>
+                If you hold several positions, each permission works only where the position grants it. Suppose you head one organization
+                and are a regular employee of another. In the second one, you see only your own documents and those sent to you for signing.
+            </p>
+
+            <h2>Who will see your document</h2>
+            <p>It depends on the route and on the “Unit” field:</p>
             <ul>
-                <li>
-                    You <strong>always</strong> see documents you are the author of and documents sent to you for signing. A draft whose
-                    route you were only added to stays hidden until its author sends it.
-                </li>
-                <li>
-                    With the <strong>“Unit documents”</strong> permission — also documents of the units of your positions and all nested
-                    units (for example, a department director sees the documents of the department and all its divisions and sectors).
-                </li>
-                <li>
-                    With the <strong>“Organization documents”</strong> permission — documents of the entire organization where you hold a
-                    position, with all its units (head of organization, deputies, records clerks). Documents of other organizations in the
-                    cabinet are not visible.
-                </li>
-                <li>
-                    Both of these permissions apply where the role of your position grants them. If you head one subsidiary organization and
-                    are a regular employee of another, in the other one you see only your own documents and those sent to you for signing.
-                </li>
-                <li>
-                    With the <strong>“All documents”</strong> permission — every document of the current top-level organization with all its
-                    nested organizations (usually only for system administrators and auditors).
-                </li>
+                <li>signers — from the moment you send the document for signing;</li>
+                <li>heads of the chosen unit and of the units it belongs to;</li>
+                <li>the management of the organization and records clerks;</li>
+                <li>system administrators.</li>
             </ul>
-            <p>A document you can't see is not shown in the registry, and a direct link to it shows “Document not found”.</p>
+            <p>
+                Heads and records clerks can see the document while it's still a draft. If you withdraw the document, the signers no longer
+                see it.
+            </p>
+
+            <h2>Signers from other organizations</h2>
+            <p>
+                A person from another organization sees only the documents sent to them for signing in yours. Your other documents, even
+                those of the same unit, stay closed to them.
+            </p>
+
+            <h2>If you can't see a document</h2>
+            <p>
+                A document you have no access to isn't in the list, and a direct link to it shows “Document not found”. Ask the author to
+                send you the file, or contact the administrator if you need access for your work.
+            </p>
+
+            <Related topics={["documents-list", "intro-access", "roles-permissions"]} />
         </>
     );
 }

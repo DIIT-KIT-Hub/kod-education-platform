@@ -1,6 +1,4 @@
-import { LogOut, Menu } from "lucide-react";
-import { Icon } from "@/shared/ui/Icon";
-import { Ref, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-sessions" (English).
@@ -9,40 +7,53 @@ import { Ref, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>A sign-in works in the browser on the device where you signed in, and it ends automatically:</p>
+            <p>A sign-in works only in the browser you signed in with. On another device you sign in separately.</p>
+            <h2>When a sign-in ends by itself</h2>
+            <p>The cabinet asks you to sign in again:</p>
             <ul>
                 <li>
-                    after <strong>1 hour of inactivity</strong> — when you do not move the pointer, touch the screen or type in any tab of
-                    the cabinet. An open page alone does not prolong the sign-in;
+                    <strong>After an hour of inactivity.</strong> Pointer movements, touches and key presses in any tab of the cabinet count
+                    as activity. An open page alone doesn't prolong the sign-in.
                 </li>
                 <li>
-                    no later than <strong>12 hours after sign-in</strong>, even if you have been working all the time — then just sign in
-                    again;
+                    <strong>12 hours after you signed in</strong>, even if you have been working all the time.
                 </li>
                 <li>
-                    when you close the browser, if you didn't check <Ui>Remember me on this device</Ui> when signing in.
+                    <strong>When you close the browser</strong>, if you didn't check <Ui>Remember me on this device</Ui> when signing in.
                 </li>
             </ul>
             <p>
-                Two minutes before an idle sign-in ends the cabinet asks <Ui>Are you still here?</Ui> — move the pointer or click{" "}
-                <Ui>Continue working</Ui>. Five minutes before the 12-hour limit it warns that the time is running out: save your work,
-                because this limit cannot be extended.
+                Two minutes before an inactive sign-in ends, the window “Are you still here?” appears. Move the pointer or click{" "}
+                <Ui>Continue working</Ui>.
             </p>
             <p>
-                To sign out, click the sign-out button <Icon icon={LogOut} /> next to your name at the bottom of the side menu (on a phone —
-                in the <Icon icon={Menu} /> menu) and confirm “Sign out of the cabinet?”. This signs you out of this browser only.
+                Five minutes before the 12-hour limit, the window “Your sign-in is about to end” appears. This limit can't be extended, so
+                save your work and sign in again.
             </p>
+            <h2>How to sign out</h2>
+            <Steps>
+                <li>
+                    Click <Ui>Sign out</Ui> next to your name at the bottom of the menu. On a phone or tablet, open <Ui>Menu</Ui> in the top
+                    bar first.
+                </li>
+                <li>
+                    In the window “Sign out of the cabinet?”, click <Ui>Sign out</Ui>.
+                </li>
+            </Steps>
             <p>
-                To end your sign-ins on other devices — for example, if you forgot to sign out on someone else's computer — click{" "}
-                <Ui>Sign out on other devices</Ui> in <Ui>Profile</Ui> → <Ui>Security</Ui> (see “
-                <Ref to="profile-sessions">Signing out on other devices</Ref>”).
+                This signs you out of this browser only. To end your other sign-ins, use the page <Ref to="profile-sessions" />.
             </p>
-            <p>
-                Sign-ins on other devices end <strong>within seconds</strong>: the device can no longer open or change anything. Only new
-                messages on a page that is already open may keep appearing for up to 5 minutes. This happens when you change your password
-                or sign out on other devices, and also when an administrator blocks the account, resets the password or the authenticator,
-                or signs out all of the user's sessions.
-            </p>
+            <Note title="If you see “Sign-out not finished”">
+                There is no connection to the server, so the sign-in in this browser still works. Don't close the tab: the cabinet finishes
+                signing out as soon as the connection is back.
+            </Note>
+            <h2>When sign-ins on other devices end</h2>
+            <p>Other devices lose access within seconds if:</p>
+            <ul>
+                <li>you changed your password, replaced the authenticator or signed out on other devices;</li>
+                <li>an administrator blocked your account, reset the password or the authenticator, or ended your sessions.</li>
+            </ul>
+            <Related topics={["profile-sessions", "account-sign-in", "account-security-tips"]} />
         </>
     );
 }

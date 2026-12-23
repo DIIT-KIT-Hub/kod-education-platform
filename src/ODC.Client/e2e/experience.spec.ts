@@ -49,7 +49,7 @@ test.describe("experience", () => {
 
         await page.getByRole("link", { name: "Довідка", exact: true }).first().click();
         await expect(page).toHaveURL(/\/help$/);
-        await expect(page.getByRole("heading", { name: "Довідка Кабінету організаційних документів" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: "Довідка", exact: true })).toBeVisible();
 
         // The manual's keyboard shortcut is attached by an effect after the heading shows (review R7-W07: a press right
         // after it was sometimes lost), so it is pressed again until the search opens — only while it is closed, so a
@@ -75,10 +75,11 @@ test.describe("experience", () => {
 
         // The address changes before the page is drawn: the links of the former page still show for a moment, and its
         // "previous" leads elsewhere, so the new heading is awaited too.
-        await page.getByRole("link", { name: /Наступна сторінка/ }).click();
+        const neighbours = page.getByRole("navigation", { name: "Попередня й наступна сторінки" });
+        await neighbours.getByRole("link", { name: /^Далі/ }).click();
         await expect.poll(() => placeOf(page)).not.toBe(topic);
         await expect(heading).not.toHaveText(title);
-        await page.getByRole("link", { name: /Попередня сторінка/ }).click();
+        await neighbours.getByRole("link", { name: /^Назад/ }).click();
         await expectPlace(page, topic);
 
         await page.getByRole("button", { name: "Повернутися до кабінету" }).click();

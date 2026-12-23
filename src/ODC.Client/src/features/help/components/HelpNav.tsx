@@ -1,30 +1,67 @@
 import { useLingui } from "@lingui/react/macro";
-import { ChevronRight, Lock } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { NavLink, useParams } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
 import { helpChapters, requiredPermissions, topicPath, type HelpChapter } from "@/features/help/lib/contents";
 import styles from "./HelpLayout.module.css";
-import { useManual } from "@/features/help/hooks/manualContext";
+import { LockMark } from "./LockMark";
 
 /**
- * The chapters of the manual with their pages. The chapter of the open page is unfolded; the reader may fold and
- * unfold the others. Pages of features the reader cannot use show a lock (they stay readable).
+ * Props of {@link HelpNav}.
+ */
+interface HelpNavProps {
+    /** Called when the reader chooses a page (the drawer closes). */
+    readonly onNavigate?: () => void;
+}
+
+/**
+ * The chapters of the manual with their pages: the title of a chapter opens its page, the button beside it unfolds its
+ * topics. The chapter of the open page is unfolded and that page is kept in sight; the reader may fold and unfold every
+ * chapter. Pages of features the reader cannot use show a lock (they stay readable).
+ * @param props What to do when a page is chosen.
  * @returns The navigation.
  */
-export function HelpNav() {
+export function HelpNav({ onNavigate }: HelpNavProps) {
     const { t } = useLingui();
-    const { topicId } = useParams();
-    const { has } = useManual();
-    const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
+    const { topicId = "" } = useParams();
+    const nav = useRef<HTMLElement>(null);
+    const prefix = useId();
+    const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+    // The page on which the reader folded its own chapter: on another page the chapter is unfolded again.
+    const [foldedOn, setFoldedOn] = useState<string | null>(null);
+
+    // Only the contents scroll: scrollIntoView would move the page too.
+    useEffect(() => {
+        const list = nav.current;
+        const link = list?.querySelector('[aria-current="page"]');
+        if (!list || !link) {
+            return;
+        }
+
+        const room = list.getBoundingClientRect();
+        const place = link.getBoundingClientRect();
+        if (place.top < room.top || place.bottom > room.bottom) {
+            list.scrollTop += place.top - room.top - (room.height - place.height) / 2;
+        }
+    }, [topicId]);
 
     /**
-     * Tells whether a chapter is unfolded: the reader's choice, else open when it holds the current page.
+     * Tells whether a chapter is the open page or holds it.
      * @param chapter The chapter.
-     * @returns Whether its pages show.
+     * @returns Whether it does.
+     */
+    function isCurrent(chapter: HelpChapter): boolean {
+        return chapter.id === topicId || chapter.topics.some((topic) => topic.id === topicId);
+    }
+
+    /**
+     * Tells whether the topics of a chapter show.
+     * @param chapter The chapter.
+     * @returns Whether they do.
      */
     function isOpen(chapter: HelpChapter): boolean {
-        return toggled.get(chapter.id) ?? chapter.topics.some((topic) => topic.id === topicId);
+        return isCurrent(chapter) ? foldedOn !== topicId : unfolded.has(chapter.id);
     }
 
     /**
@@ -32,43 +69,55 @@ export function HelpNav() {
      * @param chapter The chapter.
      */
     function toggle(chapter: HelpChapter): void {
-        setToggled(new Map(toggled).set(chapter.id, !isOpen(chapter)));
+        if (isCurrent(chapter)) {
+            setFoldedOn(isOpen(chapter) ? topicId : null);
+            return;
+        }
+
+        const next = new Set(unfolded);
+        if (!next.delete(chapter.id)) {
+            next.add(chapter.id);
+        }
+
+        setUnfolded(next);
     }
 
     return (
-        <nav className={styles.navInner}>
-            <NavLink to="/help" end className={styles.navHome}>
+        <nav ref={nav} className={styles.nav} aria-label={t`Зміст довідки`}>
+            <NavLink to="/help" end className={styles.navLink} onClick={onNavigate}>
                 {t`Огляд довідки`}
             </NavLink>
             <ul className={styles.chapters}>
                 {helpChapters.map((chapter) => {
-                    const open = isOpen(chapter);
+                    const title = t(chapter.title);
+                    const list = `${prefix}-${chapter.id}`;
                     return (
                         <li key={chapter.id}>
-                            <button
-                                type="button"
-                                className={styles.chapterButton}
-                                aria-expanded={open}
-                                aria-controls={`help-nav-${chapter.id}`}
-                                onClick={() => toggle(chapter)}
-                            >
-                                <Icon icon={chapter.icon} />
-                                <span>{t(chapter.title)}</span>
-                                <Icon icon={ChevronRight} className={styles.chevron} />
-                            </button>
-                            <ul id={`help-nav-${chapter.id}`} className={styles.topics} hidden={!open}>
-                                {chapter.topics.map((topic) => {
-                                    const permissions = requiredPermissions({ chapter, topic });
-                                    const locked = permissions.length > 0 && !permissions.some(has);
-                                    return (
-                                        <li key={topic.id}>
-                                            <NavLink to={topicPath(topic.id)} className={styles.topicLink}>
-                                                <span>{t(topic.title)}</span>
-                                                {locked && <Icon icon={Lock} size="sm" label={t`Потрібен дозвіл`} />}
-                                            </NavLink>
-                                        </li>
-                                    );
-                                })}
+                            <div className={styles.chapterRow}>
+                                <NavLink to={topicPath(chapter.id)} className={styles.navLink} onClick={onNavigate}>
+                                    <Icon icon={chapter.icon} />
+                                    <span>{title}</span>
+                                </NavLink>
+                                <button
+                                    type="button"
+                                    className={styles.chapterToggle}
+                                    aria-expanded={isOpen(chapter)}
+                                    aria-controls={list}
+                                    aria-label={t`Теми розділу «${title}»`}
+                                    onClick={() => toggle(chapter)}
+                                >
+                                    <Icon icon={ChevronRight} />
+                                </button>
+                            </div>
+                            <ul id={list} className={styles.topics} hidden={!isOpen(chapter)}>
+                                {chapter.topics.map((topic) => (
+                                    <li key={topic.id}>
+                                        <NavLink to={topicPath(topic.id)} className={styles.topicLink} onClick={onNavigate}>
+                                            <span>{t(topic.title)}</span>
+                                            <LockMark permissions={requiredPermissions({ chapter, topic })} />
+                                        </NavLink>
+                                    </li>
+                                ))}
                             </ul>
                         </li>
                     );

@@ -1,4 +1,4 @@
-import { Ref, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-security-tips" (English).
@@ -7,26 +7,49 @@ import { Ref, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>A password alone isn't enough to sign in, but part of the protection is up to you.</p>
+            <h2>Password and codes</h2>
             <ul>
-                <li>Don't use your ODC password for other services. A password manager is the most convenient way to store passwords.</li>
+                <li>Don't use your cabinet password in other services. Keep your passwords in a password manager.</li>
+                <li>Never share your password, codes from emails, codes from the app or recovery codes. ODC staff never ask for them.</li>
+                <li>Keep the recovery codes separately from your phone.</li>
                 <li>
-                    Never share your password, activation codes from emails, authenticator codes or recovery codes with anyone — ODC staff
-                    never ask for them.
-                </li>
-                <li>
-                    Add a <Ref to="profile-security">passkey</Ref>: it needs neither the password nor the code and does not work on a fake
-                    site. Don't add one on a shared computer.
-                </li>
-                <li>On shared computers, don't check “Remember me” and always sign out when you finish.</li>
-                <li>
-                    Forgot to sign out on someone else's computer or lost your phone — click <Ui>Sign out on other devices</Ui> on the{" "}
-                    <Ui>Security</Ui> tab of your profile and remove the passkey of the lost device.
-                </li>
-                <li>
-                    The private key of your electronic signature and its password are separate from your ODC account; they are never sent to
-                    the server (see the “<Ref to="signing">Sign and verify files</Ref>” chapter).
+                    Add a <Ref to="profile-security">passkey</Ref>: it doesn't work on a fake site.
                 </li>
             </ul>
+            <h2>Your signing key</h2>
+            <ul>
+                <li>Don't send the key file or its password to anyone, not even colleagues. Everyone signs with their own key.</li>
+                <li>Don't keep the password next to the key file.</li>
+                <li>If the key is lost or someone could have copied it, contact the provider at once to suspend the certificate.</li>
+            </ul>
+            <p>
+                When you sign, the key file and its password never leave your device. More on this: <Ref to="signing-how" />.
+            </p>
+            <h2>Someone else's or a shared computer</h2>
+            <ul>
+                <li>
+                    Don't check <Ui>Remember me on this device</Ui>.
+                </li>
+                <li>Don't add a passkey on it.</li>
+                <li>Don't leave your key file on it.</li>
+                <li>
+                    <Ref to="account-sessions">Sign out of the cabinet</Ref> when you finish.
+                </li>
+            </ul>
+            <h2>If someone may have used your account</h2>
+            <p>Act at once if you got an email about a change you didn't make, or lost a device:</p>
+            <Steps>
+                <li>
+                    <Ref to="account-change-password">Change your password</Ref>. Sign-ins on other devices end.
+                </li>
+                <li>
+                    On the <Ui>Security</Ui> tab of your profile, remove the passkeys you don't recognize and the one of the lost device.
+                </li>
+                <li>Create new recovery codes there: the previous ones stop working.</li>
+                <li>Tell the administrator of your organization.</li>
+            </Steps>
+            <Related topics={["profile-security", "profile-sessions", "signing-keys"]} />
         </>
     );
 }

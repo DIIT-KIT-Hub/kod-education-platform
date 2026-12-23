@@ -1,15 +1,19 @@
 // Takes the screenshots of the manual (src/features/help/images/<language>/<name>.webp) from a running cabinet with
-// demo data, in both languages, at 1440 × 900 in the light theme. It drives a headless Microsoft Edge (or Chrome) over
-// the DevTools protocol, so it needs no packages.
+// demo data, in both languages, in the light theme. Each shows only the part the page writes about (a window, a form, the
+// page without the menu), so its text stays readable in the column of the manual, at two pixels per CSS pixel for sharp
+// text; images/sizes.json gets the CSS size of each. It drives a headless Microsoft Edge (or Chrome) over the DevTools
+// protocol, so it needs no packages.
 //
 // Run it against your own verification instance (never the production one), with an account that holds every
 // permission:
 //   ODC_URL=https://localhost:7181 ODC_EMAIL=admin@odc.local ODC_PASSWORD=… ODC_TOTP_KEY="abcd efgh …" \
 //     node scripts/help-screenshots.mjs [name …]
+// (`scripts/help-demo.mjs` does it all against the server of the end-to-end tests: the demo data, the account, the run.)
+// An account that does not administer every organization takes only the pictures of its own requests (`authorShots`).
 // Names limit the run to some screenshots. The account's language is set back to Ukrainian at the end.
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,8 +24,23 @@ const password = process.env.ODC_PASSWORD ?? "";
 const totpKey = (process.env.ODC_TOTP_KEY ?? "").replace(/\s/g, "").toUpperCase();
 const only = new Set(process.argv.slice(2));
 const output = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "features", "help", "images");
-const width = 1440;
-const height = 900;
+const sizesFile = join(output, "sizes.json");
+/** The window: the narrowest one that shows the menu beside the page, so a page is little wider than the manual's text. */
+const width = 1024;
+const height = 820;
+/** Image pixels per CSS pixel. */
+const density = 2;
+/** The window of the lists (`wide`): their tables turn into cards in a narrower one. */
+const wideWidth = 1360;
+/** The page beside the menu, what most screenshots show: without the row that names the organization. */
+const pageArea = "#main";
+const organizationRow = "#main > div > section:first-child";
+/** The form of a visitor's page, without the photo beside it. */
+const visitorForm = "main > div:last-child";
+/** The document of the pictures: it waits for the person and a colleague. */
+const picturedDocument = "Наказ про затвердження графіка відпусток на 2027 рік";
+/** The CSS size of each screenshot taken in this run ("uk/home": [width, height]). */
+const sizes = new Map();
 
 if (!email || !password || !totpKey) {
     console.error("Set ODC_EMAIL, ODC_PASSWORD and ODC_TOTP_KEY (see the comment at the top of the script).");
@@ -29,16 +48,16 @@ if (!email || !password || !totpKey) {
 }
 
 /**
- * Computes the current authenticator code (RFC 6238, SHA-1, 30 s, 6 digits).
- * @param offset Steps to add (1 = the next code).
+ * Computes the authenticator code of a time step (RFC 6238, SHA-1, 30 s, 6 digits).
+ * @param step The time step.
  * @returns The code.
  */
-function totp(offset = 0) {
+function totp(step) {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     const bits = [...totpKey].map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0")).join("");
     const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
     const counter = Buffer.alloc(8);
-    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + offset));
+    counter.writeBigUInt64BE(BigInt(step));
     const hmac = createHmac("sha1", key).update(counter).digest();
     const at = hmac[hmac.length - 1] & 15;
     return ((hmac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
@@ -99,6 +118,19 @@ class Page {
     constructor(socket, sessionId) {
         this.socket = socket;
         this.sessionId = sessionId;
+    }
+
+    /**
+     * Sets the size of the window (at {@link density} pixels per CSS pixel).
+     * @param windowWidth Its width in CSS pixels.
+     * @param windowHeight Its height in CSS pixels.
+     * @returns A promise resolved when set.
+     */
+    async resize(windowWidth, windowHeight = height) {
+        this.width = windowWidth;
+        this.height = windowHeight;
+        const size = { width: windowWidth, height: windowHeight };
+        await this.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: density, mobile: false });
     }
 
     /**
@@ -166,36 +198,51 @@ class Page {
     }
 
     /**
-     * Saves a screenshot of the viewport or of an element.
+     * Saves a screenshot of an element as far as the window shows it, or of the whole window.
      * @param file The file.
-     * @param selector An element to crop to (with a margin), or null for the viewport.
-     * @returns A promise resolved when saved.
+     * @param selector The element, or null for the window.
+     * @param margin CSS pixels to keep around the element.
+     * @returns The size in CSS pixels.
      */
-    async capture(file, selector) {
-        let clip;
-        if (selector) {
-            const box = await this.evaluate(
-                `(() => { const r = document.querySelector(${literal(selector)})?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
-            );
-            if (!box) {
-                throw new Error(`No element ${selector}`);
-            }
-
-            const margin = 16;
-            const x = Math.max(0, box.x - margin);
-            const y = Math.max(0, box.y - margin);
-            clip = {
-                x,
-                y,
-                width: Math.min(width - x, box.width + 2 * margin),
-                height: Math.min(height - y, box.height + 2 * margin),
-                scale: 1,
-            };
+    async capture(file, selector, margin = 0) {
+        // The button that folds the menu overlaps the corner of the page beside it.
+        const onlyPage = String(selector === pageArea);
+        await this.evaluate(
+            `document.querySelector('button[aria-controls="app-sidebar"]')?.style.setProperty("visibility", ${onlyPage} ? "hidden" : "visible")`,
+        );
+        // Without the round corners of a window, behind which its backdrop shows, and the focus ring of its first button.
+        await this.evaluate(`(() => {
+            document.querySelector("dialog[open]")?.style.setProperty("border-radius", "0");
+            if (document.activeElement?.closest("dialog[open]")) document.activeElement.blur();
+        })()`);
+        const box = selector
+            ? await this.evaluate(`(() => {
+                const element = document.querySelector(${literal(selector)});
+                if (!element) return null;
+                const r = element.getBoundingClientRect();
+                // The page area is as tall as the window: it ends under the last thing it holds.
+                const last = element.matches(${literal(pageArea)}) ? Math.max(...[...element.querySelectorAll("*")].map((e) => e.getBoundingClientRect().bottom)) + 24 : r.bottom;
+                const row = element.matches(${literal(pageArea)}) ? document.querySelector(${literal(organizationRow)}) : null;
+                const top = row ? row.getBoundingClientRect().bottom : r.y;
+                const m = ${margin};
+                return { x: r.x - m, y: top - m, width: r.width + 2 * m, height: Math.min(r.bottom, last) - top + 2 * m };
+            })()`)
+            : { x: 0, y: 0, width: this.width, height: this.height };
+        if (!box) {
+            throw new Error(`No element ${selector}`);
         }
 
-        const { data } = await this.send("Page.captureScreenshot", { format: "webp", quality: 80, ...(clip ? { clip } : {}) });
+        const x = Math.max(0, Math.round(box.x));
+        const y = Math.max(0, Math.round(box.y));
+        const size = [Math.round(Math.min(this.width - x, box.width)), Math.round(Math.min(this.height - y, box.height))];
+        const { data } = await this.send("Page.captureScreenshot", {
+            format: "webp",
+            quality: 78,
+            clip: { x, y, width: size[0], height: size[1], scale: 1 },
+        });
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, Buffer.from(data, "base64"));
+        return size;
     }
 
     /**
@@ -304,29 +351,37 @@ async function signIn(page) {
     await page.fill('input[type="password"]', password);
     await page.evaluate(`document.querySelector('form button[type="submit"]').click()`);
     await page.waitFor(`location.pathname.includes("login-2fa")`);
-    // A code used in the last half minute is refused (replay protection): wait for a fresh one when needed.
-    if (30 - (Math.floor(Date.now() / 1000) % 30) < 5) {
-        await sleep(6000);
-    }
+    const home = `location.pathname === "/"`;
+    const step = Math.floor(Date.now() / 30_000);
+    await page.fill("input[autocomplete='one-time-code'], input[inputmode='numeric']", totp(step));
+    try {
+        await page.waitFor(home, 10_000);
+    } catch {
+        // The code of a step works once, and whoever filled the demo data may have just used it: the next one is fresh.
+        while (Math.floor(Date.now() / 30_000) === step) {
+            await sleep(500);
+        }
 
-    await page.fill("input[autocomplete='one-time-code'], input[inputmode='numeric']", totp());
-    await page.waitFor(`location.pathname === "/"`, 30_000);
+        await page.fill("input[autocomplete='one-time-code'], input[inputmode='numeric']", totp(Math.floor(Date.now() / 30_000)));
+        await page.waitFor(home, 30_000);
+    }
 }
 
 /**
  * Makes sure the demo data the screenshots show exists (a document waiting for the account's signature, a chat).
  * @param page The signed-in page.
+ * @param me The signed-in person.
  * @returns The identifiers the screenshots open.
  */
-async function prepare(page) {
-    const me = (await page.api("GET", "/api/v1/auth/context")).user;
+async function prepare(page, me) {
     // Without a taxpayer number the signing window shows only a refusal, never the key form (a made-up number of the demo).
     if (!(await page.api("GET", "/api/v1/profile")).taxNumber) {
         await page.api("PUT", "/api/v1/profile/tax-number", { taxNumber: "9876543215" });
     }
 
-    const documents = await page.api("GET", "/api/v1/documents?scope=AwaitingMe&page=1&pageSize=5");
-    let documentId = documents.items[0]?.id;
+    const documents = await page.api("GET", "/api/v1/documents?scope=AwaitingMe&page=1&pageSize=50");
+    // Two signers show what a route is: another document waiting for the person may have one.
+    let documentId = documents.items.find((document) => document.title === picturedDocument)?.id;
     if (!documentId) {
         const units = await page.api("GET", "/api/v1/documents/author-units");
         const colleague = (await page.api("GET", "/api/v1/documents/signers?term=" + encodeURIComponent("Бон")))[0];
@@ -336,7 +391,7 @@ async function prepare(page) {
             "POST",
             "/api/v1/documents",
             `form:(() => { const f = new FormData();
-                f.append("Title", "Наказ про затвердження графіка відпусток на 2027 рік");
+                f.append("Title", ${literal(picturedDocument)});
                 f.append("Description", "Прошу погодити графік відпусток працівників на наступний рік.");
                 f.append("Kind", "Order");
                 f.append("OrganizationUnitId", ${literal(units[0].id)});
@@ -387,21 +442,21 @@ async function prepare(page) {
     }
 
     const tickets = await page.api("GET", "/api/v1/tickets?page=1&pageSize=5");
-    let ticketId = tickets.items[0]?.id;
-    if (!ticketId) {
-        ticketId = (
-            await page.api(
-                "POST",
-                "/api/v1/tickets",
-                `form:(() => { const f = new FormData(); f.append("Category", "Question"); f.append("Priority", "Normal"); f.append("Subject", "Як додати заступника до маршруту підписання?"); f.append("Description", "Потрібно, щоб документи міг підписувати заступник під час моєї відпустки."); return f; })()`,
-            )
-        ).id;
+    if (tickets.items.length === 0) {
+        await page.api(
+            "POST",
+            "/api/v1/tickets",
+            `form:(() => { const f = new FormData(); f.append("Category", "Question"); f.append("Priority", "Normal"); f.append("Subject", "Як додати заступника до маршруту підписання?"); f.append("Description", "Потрібно, щоб документи міг підписувати заступник під час моєї відпустки."); return f; })()`,
+        );
     }
 
     const articles = await page.api("GET", "/api/v1/news?page=1&pageSize=5");
     const units = await page.api("GET", "/api/v1/organization-units/list?page=1&pageSize=50");
-    // The unit with the most people under the organization itself: an empty one shows nothing of its page.
-    const inner = (units.items ?? units).filter((unit) => unit.parentName).sort((a, b) => b.staffCount - a.staffCount);
+    // A unit under the organization with units and people of its own: another one leaves a part of the page out.
+    const allUnits = units.items ?? units;
+    const inner = allUnits
+        .filter((unit) => unit.parentName && allUnits.some((other) => other.parentName === unit.name))
+        .sort((a, b) => b.staffCount - a.staffCount);
     const users = await page.api("GET", "/api/v1/users?page=1&pageSize=5");
     const roles = await page.api("GET", "/api/v1/roles?Page=1&PageSize=20");
     const organizations = await page.api("GET", "/api/v1/organizations");
@@ -411,7 +466,6 @@ async function prepare(page) {
     return {
         documentId,
         chatId: chat.id,
-        ticketId,
         articleSlug: articles.items[0]?.slug,
         unitId: inner[0]?.id,
         userId: users.items.find((user) => user.id !== me.id)?.id ?? me.id,
@@ -421,21 +475,23 @@ async function prepare(page) {
 }
 
 /**
- * The screenshots: a name, the page, the text it shows when ready, an optional element to crop to and an optional
- * step before the capture. Texts are given per language.
+ * The screenshots: a name, the page, the text it shows when ready, the element to show (the page without the menu unless
+ * named, null for the whole window), the height of the window when the usual one cuts off what the page writes about,
+ * whether it needs the wide window of the lists and an optional step before the capture. Texts are given per language.
  * @param ids The identifiers of the demo data.
  * @returns The list.
  */
 function shots(ids) {
     return [
-        { name: "home", path: "/", ready: { uk: "Очікують мого підпису", en: "Awaiting my signature" } },
+        { name: "home", height: 1000, path: "/", ready: { uk: "Очікують мого підпису", en: "Awaiting my signature" }, crop: null },
         { name: "sidebar", path: "/", ready: { uk: "Головна", en: "Home" }, crop: "#app-sidebar" },
-        { name: "documents-list", path: "/documents", ready: { uk: "Документи", en: "Documents" } },
-        { name: "documents-new", path: "/documents/new", ready: { uk: "Новий документ", en: "New document" } },
+        { name: "documents-list", wide: true, path: "/documents", ready: { uk: "Документи", en: "Documents" } },
+        { name: "documents-new", height: 960, path: "/documents/new", ready: { uk: "Новий документ", en: "New document" } },
         { name: "documents-saved-routes", path: "/documents/routes", ready: { uk: "Договори", en: "Договори" } },
-        { name: "documents-card", path: `/documents/${ids.documentId}`, ready: { uk: "Маршрут", en: "route" } },
+        { name: "documents-card", height: 1020, path: `/documents/${ids.documentId}`, ready: { uk: "Маршрут", en: "route" } },
         {
             name: "documents-sign",
+            height: 1240,
             path: `/documents/${ids.documentId}`,
             ready: { uk: "Підписати", en: "Sign" },
             before: async (page, language) => {
@@ -443,6 +499,7 @@ function shots(ids) {
                 await page.waitFor(`document.querySelector("dialog[open]")`);
                 await page.settle();
             },
+            crop: "dialog[open]",
         },
         {
             name: "documents-reject",
@@ -453,18 +510,17 @@ function shots(ids) {
                 await page.waitFor(`document.querySelector("dialog[open]")`);
                 await page.settle();
             },
+            crop: "dialog[open]",
         },
         { name: "signing-files", path: "/signing", ready: { uk: "Підписання файлів", en: "File signing" } },
         { name: "signing-verify", path: "/signing/verify", ready: { uk: "Перевір", en: "Verif" } },
         { name: "news-list", path: "/news", ready: { uk: "Новини", en: "News" } },
-        { name: "news-article", path: `/news/${ids.articleSlug}`, ready: { uk: "Коментарі", en: "Comments" } },
-        { name: "news-manage", path: "/news/manage", ready: { uk: "Новини", en: "News" } },
+        { name: "news-article", height: 1360, path: `/news/${ids.articleSlug}`, ready: { uk: "Коментарі", en: "Comments" } },
+        { name: "news-manage", wide: true, path: "/news/manage", ready: { uk: "Новини", en: "News" } },
         { name: "news-editor", path: "/news/manage/new", ready: { uk: "Заголовок", en: "Title" } },
-        { name: "chats", path: `/chats/${ids.chatId}`, ready: { uk: "Дякую", en: "Дякую" } },
+        { name: "chats", wide: true, path: `/chats/${ids.chatId}`, ready: { uk: "Дякую", en: "Дякую" } },
         { name: "requests-new", path: "/requests/new", ready: { uk: "Нове звернення", en: "New request" } },
-        { name: "requests-list", path: "/requests", ready: { uk: "Підтримка", en: "Support" } },
-        { name: "requests-card", path: `/requests/${ids.ticketId}`, ready: { uk: "Опис звернення", en: "Description" } },
-        { name: "requests-admin", path: "/admin/requests", ready: { uk: "Звернення до підтримки", en: "Support requests" } },
+        { name: "requests-admin", wide: true, path: "/admin/requests", ready: { uk: "Звернення до підтримки", en: "Support requests" } },
         {
             name: "notifications-panel",
             path: "/",
@@ -475,23 +531,29 @@ function shots(ids) {
                 );
                 await page.settle();
             },
+            crop: "[popover]:popover-open",
         },
         { name: "notifications-page", path: "/notifications", ready: { uk: "Сповіщення", en: "Notifications" } },
         { name: "structure", path: "/structure", ready: { uk: "Структура", en: "Structure" } },
-        { name: "structure-unit", path: `/structure/${ids.unitId}`, ready: { uk: "Працівники", en: "Employees" } },
+        { name: "structure-unit", wide: true, path: `/structure/${ids.unitId}`, ready: { uk: "Працівники", en: "Employees" } },
         { name: "profile", path: "/profile", ready: { uk: "Мій профіль", en: "My profile" } },
         { name: "profile-security", path: "/profile/security", ready: { uk: "Безпека", en: "Security" } },
-        { name: "admin", path: "/admin", ready: { uk: "Адміністрування", en: "Administration" } },
-        { name: "admin-users", path: "/admin/users", ready: { uk: "Користувачі", en: "Users" } },
+        { name: "admin", height: 1000, path: "/admin", ready: { uk: "Адміністрування", en: "Administration" } },
+        { name: "admin-users", wide: true, path: "/admin/users", ready: { uk: "Користувачі", en: "Users" } },
         { name: "admin-user-new", path: "/admin/users/new", ready: { uk: "Новий користувач", en: "New user" } },
         { name: "admin-user-edit", path: `/admin/users/${ids.userId}`, ready: { uk: "Посади", en: "Positions" } },
         { name: "admin-import", path: "/admin/users/import", ready: { uk: "Імпорт", en: "Import" } },
-        { name: "admin-roles", path: "/admin/roles", ready: { uk: "Ролі", en: "Roles" } },
+        { name: "admin-roles", wide: true, path: "/admin/roles", ready: { uk: "Ролі", en: "Roles" } },
         { name: "admin-role-edit", path: `/admin/roles/${ids.roleId}`, ready: { uk: "Дозволи", en: "Permissions" } },
-        { name: "admin-units", path: "/admin/units", ready: { uk: "Новий підрозділ", en: "New unit" } },
-        { name: "admin-unit-types", path: "/admin/unit-types", ready: { uk: "Типи підрозділів", en: "Unit types" } },
-        { name: "admin-audit", path: "/admin/audit", ready: { uk: "Журнал аудиту", en: "Audit log" } },
-        { name: "admin-organizations", path: "/admin/organizations", ready: { uk: "Відкрийте організацію", en: "Open an organization" } },
+        { name: "admin-units", wide: true, path: "/admin/units", ready: { uk: "Новий підрозділ", en: "New unit" } },
+        { name: "admin-unit-types", wide: true, path: "/admin/unit-types", ready: { uk: "Типи підрозділів", en: "Unit types" } },
+        { name: "admin-audit", wide: true, path: "/admin/audit", ready: { uk: "Журнал аудиту", en: "Audit log" } },
+        {
+            name: "admin-organizations",
+            wide: true,
+            path: "/admin/organizations",
+            ready: { uk: "Відкрийте організацію", en: "Open an organization" },
+        },
         {
             name: "admin-organization",
             path: `/admin/organizations/${ids.organizationCode}`,
@@ -502,11 +564,23 @@ function shots(ids) {
 }
 
 /**
+ * The pages of a person who wrote to the support: a handler sees more of a request than its author.
+ * @param ticketId The person's request.
+ * @returns The list.
+ */
+function authorShots(ticketId) {
+    return [
+        { name: "requests-list", wide: true, path: "/requests", ready: { uk: "Підтримка", en: "Support" } },
+        { name: "requests-card", height: 1160, path: `/requests/${ticketId}`, ready: { uk: "Опис звернення", en: "Description" } },
+    ];
+}
+
+/**
  * The pages of a visitor: the sign-in and the activation.
  */
 const visitorShots = [
-    { name: "login", path: "/account/login", ready: { uk: "Вхід до кабінету", en: "Sign in" } },
-    { name: "activation", path: "/account/activate", ready: { uk: "Активація", en: "activation" } },
+    { name: "login", path: "/account/login", ready: { uk: "Вхід до кабінету", en: "Sign in" }, crop: visitorForm, margin: 32 },
+    { name: "activation", path: "/account/activate", ready: { uk: "Активація", en: "activation" }, crop: visitorForm, margin: 32 },
 ];
 
 /**
@@ -524,9 +598,11 @@ async function takeAll(page, language, list) {
         }
 
         try {
+            await page.resize(shot.wide ? wideWidth : width, shot.height);
             await page.open(shot.path, shot.ready[language]);
             await shot.before?.(page, language);
-            await page.capture(join(output, language, `${shot.name}.webp`), shot.crop ?? null);
+            const file = join(output, language, `${shot.name}.webp`);
+            sizes.set(`${language}/${shot.name}`, await page.capture(file, shot.crop === undefined ? pageArea : shot.crop, shot.margin));
             console.log(`  ${language}/${shot.name}`);
         } catch (error) {
             failed.push(`${language}/${shot.name}: ${error.message}`);
@@ -535,6 +611,17 @@ async function takeAll(page, language, list) {
     }
 
     return failed;
+}
+
+/**
+ * Writes the sizes of the new screenshots into the manifest, sorted; those of the others stay.
+ */
+function saveSizes() {
+    const all = { ...(existsSync(sizesFile) ? JSON.parse(readFileSync(sizesFile, "utf8")) : {}), ...Object.fromEntries(sizes) };
+    const lines = Object.keys(all)
+        .sort()
+        .map((key) => `  ${JSON.stringify(key)}: [${all[key].join(", ")}]`);
+    writeFileSync(sizesFile, `{\n${lines.join(",\n")}\n}\n`);
 }
 
 /**
@@ -554,13 +641,13 @@ async function main() {
             "--no-first-run",
             "--no-default-browser-check",
             "--hide-scrollbars",
-            "--force-device-scale-factor=1",
             `--window-size=${width},${height}`,
             "about:blank",
         ],
         { stdio: "ignore" },
     );
 
+    const exited = new Promise((resolve) => browser.once("exit", resolve));
     const failed = [];
     let socket;
     try {
@@ -578,7 +665,7 @@ async function main() {
         const page = new Page(socket, sessionId);
         await page.send("Page.enable");
         await page.send("Runtime.enable");
-        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+        await page.resize(width);
         await page.send("Emulation.setEmulatedMedia", {
             features: [
                 { name: "prefers-color-scheme", value: "light" },
@@ -597,22 +684,29 @@ async function main() {
         await page.api("PUT", "/api/v1/auth/language", { language: "uk" });
 
         await signIn(page);
-        const ids = await prepare(page);
+        const me = (await page.api("GET", "/api/v1/auth/context")).user;
+        const list = me.permissions.includes("administration.all")
+            ? shots(await prepare(page, me))
+            : authorShots((await page.api("GET", "/api/v1/tickets/mine?page=1&pageSize=5")).items[0]?.id);
         for (const language of ["uk", "en"]) {
             await page.api("PUT", "/api/v1/auth/language", { language });
-            failed.push(...(await takeAll(page, language, shots(ids))));
+            failed.push(...(await takeAll(page, language, list)));
         }
 
         await page.api("PUT", "/api/v1/auth/language", { language: "uk" });
+        saveSizes();
     } finally {
         // Asked to close, the browser ends all its processes: stopping the first one alone leaves the others running, with
         // the profile's files open and the port taken for the next run.
         await socket?.send("Browser.close").catch(() => undefined);
         socket?.close();
+        await Promise.race([exited, sleep(10_000)]);
         browser.kill();
-        await sleep(500);
-        // The browser's processes let go of their files a moment after it was stopped.
-        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+        try {
+            rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        } catch (error) {
+            console.warn(`The browser still holds ${profile}: delete it later (${error.code}).`);
+        }
     }
 
     if (failed.length > 0) {

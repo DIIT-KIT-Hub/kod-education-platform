@@ -1,0 +1,62 @@
+/* The previous and the next page of the manual: the whole surface is the target, the next one stands on the right. */
+.neighbours {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+}
+
+.neighbour {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-height: 3.5rem;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    text-decoration: none;
+    transition: border-color var(--ds-hover-duration) var(--ds-hover-ease);
+}
+.neighbour > svg {
+    flex: none;
+    color: var(--ds-color-text-muted);
+}
+.neighbour[data-next] {
+    text-align: right;
+}
+
+@media (hover: hover) {
+    .neighbour:hover {
+        border-color: var(--ds-color-border-field);
+    }
+}
+
+.text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+.label {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+.title {
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+@media (min-width: 768px) {
+    .neighbours {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .neighbour[data-next] {
+        grid-column: 2;
+    }
+}
+
+@media print {
+    .neighbours {
+        display: none;
+    }
+}

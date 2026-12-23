@@ -12,7 +12,8 @@ import { Muted, Table } from "./Manual";
 import { useManual } from "@/features/help/hooks/manualContext";
 
 /**
- * Every permission of the cabinet by module, with a mark for those the reader has (built from the server catalog).
+ * Every permission of the cabinet by module, with a mark for those the reader has (built from the server catalog). The
+ * modules are subheadings of the page, so "On this page" leads to them.
  * @returns The tables.
  */
 export function PermissionReference() {
@@ -30,27 +31,18 @@ export function PermissionReference() {
 
     return [...modules].map(([module, items]) => (
         <Fragment key={module}>
-            <h4>
+            <h2>
                 <Icon icon={moduleIcons[module]} />
                 {t(moduleNames[module])}
-            </h4>
-            <Table>
-                <thead>
-                    <tr>
-                        <th>{t`Дозвіл`}</th>
-                        <th>{t`Що дає`}</th>
-                        <th>{t`У Вас`}</th>
+            </h2>
+            <Table caption={t`Дозволи: ${t(moduleNames[module])}`} columns={[t`Дозвіл`, t`Що дає`, t`У Вас`]}>
+                {items.map((permission) => (
+                    <tr key={permission.code}>
+                        <th scope="row">{permission.title}</th>
+                        <td>{permission.description}</td>
+                        <td>{has(permission.code) ? <Icon icon={CircleCheck} label={t`Є`} /> : <Muted>—</Muted>}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    {items.map((permission) => (
-                        <tr key={permission.code}>
-                            <td>{permission.title}</td>
-                            <td>{permission.description}</td>
-                            <td>{has(permission.code) ? <Icon icon={CircleCheck} label={t`Є`} /> : <Muted>—</Muted>}</td>
-                        </tr>
-                    ))}
-                </tbody>
+                ))}
             </Table>
         </Fragment>
     ));
@@ -69,23 +61,14 @@ export function SystemRoleReference() {
     }
 
     return (
-        <Table>
-            <thead>
-                <tr>
-                    <th>{t`Роль`}</th>
-                    <th>{t`Призначення`}</th>
-                    <th>{t`Стандартні дозволи`}</th>
+        <Table caption={t`Стандартні ролі`} columns={[t`Роль`, t`Призначення`, t`Стандартні дозволи`]}>
+            {roles.data.map((role) => (
+                <tr key={role.code}>
+                    <th scope="row">{role.name}</th>
+                    <td>{role.description}</td>
+                    <td>{role.permissions.map((code) => permissionTitles.get(code) ?? code).join(", ")}</td>
                 </tr>
-            </thead>
-            <tbody>
-                {roles.data.map((role) => (
-                    <tr key={role.code}>
-                        <td>{role.name}</td>
-                        <td>{role.description}</td>
-                        <td>{role.permissions.map((code) => permissionTitles.get(code) ?? code).join(", ")}</td>
-                    </tr>
-                ))}
-            </tbody>
+            ))}
         </Table>
     );
 }

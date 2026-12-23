@@ -337,7 +337,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "news-editor",
                 title: msg({ message: "Створення та редагування новини", context: "help" }),
-                summary: msg({ message: "Як підготувати новину, переглянути її та опублікувати.", context: "help" }),
+                summary: msg({ message: "Як підготувати новину, опублікувати її та виправити.", context: "help" }),
                 permissions: ["news.manage"],
             },
             {
@@ -352,7 +352,7 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "chats",
         title: msg({ message: "Чати", context: "help" }),
         icon: MessagesSquare,
-        summary: msg({ message: "Особисті та групові чати: повідомлення, файли, учасники.", context: "help" }),
+        summary: msg({ message: "Спілкування наодинці та в групі: повідомлення, файли, учасники.", context: "help" }),
         permissions: ["chats.use"],
         topics: [
             {
@@ -370,7 +370,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "chats-actions",
                 title: msg({ message: "Дії з повідомленнями", context: "help" }),
-                summary: msg({ message: "Реакції, відповіді, пересилання, зміна та позначки прочитання.", context: "help" }),
+                summary: msg({ message: "Реакції, пересилання, зміна та позначки прочитання.", context: "help" }),
                 permissions: ["chats.use"],
             },
             {
@@ -418,7 +418,7 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "notifications",
         title: msg({ message: "Сповіщення", context: "help" }),
         icon: Bell,
-        summary: msg({ message: "Про що повідомляє кабінет і як працювати зі сповіщеннями.", context: "help" }),
+        summary: msg({ message: "Про що повідомляє кабінет, як переглянути й очистити список.", context: "help" }),
         permissions: [],
         topics: [
             {
@@ -463,7 +463,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "structure-manage",
                 title: msg({ message: "Керування організаціями та підрозділами", context: "help" }),
-                summary: msg({ message: "Як створити, змінити, перенести або видалити підрозділ.", context: "help" }),
+                summary: msg({ message: "Як створити, змінити, перенести або закрити підрозділ.", context: "help" }),
                 permissions: ["structure.manage"],
             },
             {
@@ -534,7 +534,7 @@ export const helpChapters: readonly HelpChapter[] = [
                 id: "admin-scope",
                 title: msg({ message: "Адміністрування в межах організацій", context: "help" }),
                 summary: msg({
-                    message: "Що може змінювати адміністратор однієї організації, а що — лише адміністратор платформи.",
+                    message: "Що може змінювати адміністратор однієї організації, а що — лише адміністратор усіх організацій.",
                     context: "help",
                 }),
                 permissions: ["users.view", "structure.manage"],
@@ -575,7 +575,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "admin-import",
                 title: msg({ message: "Імпорт користувачів", context: "help" }),
-                summary: msg({ message: "Як додати або оновити багатьох користувачів із файлу XLSX.", context: "help" }),
+                summary: msg({ message: "Як додати або оновити багатьох користувачів із файлу XLSX чи CSV.", context: "help" }),
                 permissions: ["users.import"],
             },
             {
@@ -586,14 +586,17 @@ export const helpChapters: readonly HelpChapter[] = [
             },
             {
                 id: "admin-roles",
-                title: msg({ message: "Ролі та матриця дозволів", context: "help" }),
+                title: msg({ message: "Ролі та їхні дозволи", context: "help" }),
                 summary: msg({ message: "Як створити роль і вирішити, що вона дозволяє.", context: "help" }),
                 permissions: ["roles.manage"],
             },
             {
                 id: "admin-organizations",
-                title: msg({ message: "Призупинення та видалення організацій", context: "help" }),
-                summary: msg({ message: "Як перевірити стан організації, призупинити її, відновити або видалити.", context: "help" }),
+                title: msg({ message: "Організації: створення, стан, видалення", context: "help" }),
+                summary: msg({
+                    message: "Як створити організацію, перевірити її стан, призупинити, відновити або видалити.",
+                    context: "help",
+                }),
                 permissions: ["administration.all"],
             },
             {

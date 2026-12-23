@@ -1,6 +1,6 @@
 /*
  * The manual looks like a documentation site of its own (it is still a page of the cabinet, for signed-in users):
- *   < 1024   header + a drawer with the chapters (menu button)
+ *   < 1024   header + a drawer with the chapters (menu button, HelpDrawer)
  *   1024+    header + the chapters as a sticky column on the left
  */
 
@@ -99,19 +99,27 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* The keys of the search, here and on the start page. */
 .searchKey {
+    flex: none;
     padding: 0.1rem 0.4rem;
     border: 1px solid var(--ds-color-border-strong);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface);
+    color: var(--ds-color-text-muted);
     font-family: var(--ds-font-mono);
     font-size: var(--ds-fs-xs);
 }
 
-@media (max-width: 767.98px) {
+/* No keyboard to press them on. */
+@media (hover: none), (max-width: 767.98px) {
     .searchKey {
         display: none;
     }
+}
+
+@media (max-width: 767.98px) {
     /* Only icons fit: their names stay for screen readers. */
     .brandText,
     .searchText,
@@ -125,8 +133,11 @@
         white-space: nowrap;
     }
     .searchButton {
-        width: auto;
+        justify-content: center;
         justify-self: end;
+        width: auto;
+        min-width: 2.75rem;
+        height: 2.75rem;
     }
 }
 
@@ -146,36 +157,65 @@
     animation: var(--ds-anim-fade-up-fast);
 }
 
-/* Chapters -------------------------------------------------------------------------------------------------------- */
+/* Chapters: a column beside the text, below 1024px a drawer ------------------------------------------------------- */
 
-.nav {
+.column {
+    display: none;
+}
+
+.drawer {
     position: fixed;
-    z-index: var(--ds-z-drawer);
-    top: calc(4rem + env(safe-area-inset-top));
-    bottom: 0;
-    left: 0;
-    width: min(20rem, 88vw);
-    overflow-y: auto;
-    border-right: 1px solid var(--ds-color-border);
+    inset: 0 auto 0 0;
+    width: min(22rem, 88vw);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0 var(--ds-radius-xl) var(--ds-radius-xl) 0;
     background: var(--ds-color-surface);
-    /* Closed, it is out of the tab order as well as out of sight. */
-    visibility: hidden;
-    transform: translateX(-100%);
-    transition:
-        transform var(--ds-duration-base) var(--ds-ease-out),
-        visibility var(--ds-duration-base);
-}
-.nav[data-open] {
-    visibility: visible;
-    transform: none;
+    color: var(--ds-color-text);
     box-shadow: var(--ds-shadow-lg);
+    overflow: hidden;
+}
+.drawer[open] {
+    animation: var(--ds-anim-slide-in-left);
+}
+.drawer::backdrop {
+    background: var(--ds-color-overlay);
+    animation: var(--ds-anim-fade-in);
+}
+/* The page behind the drawer stands still. */
+:global(html):has(.drawer[open]) {
+    overflow: hidden;
 }
 
-.scrim {
-    position: fixed;
-    z-index: calc(var(--ds-z-drawer) - 1);
-    inset: calc(4rem + env(safe-area-inset-top)) 0 0;
-    background: var(--ds-color-overlay);
+.drawerInner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-top: env(safe-area-inset-top);
+}
+.drawerHeader {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) var(--ds-space-6);
+}
+
+/* The list alone scrolls, in the drawer and in the column. */
+.nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    align-content: start;
+    gap: var(--ds-space-2);
+    min-height: 0;
+    padding: var(--ds-space-2) var(--ds-space-3) calc(var(--ds-space-8) + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 @media (min-width: 1024px) {
@@ -185,23 +225,15 @@
     .body {
         grid-template-columns: 18rem minmax(0, 1fr);
     }
-    .nav {
+    .column {
         position: sticky;
-        z-index: auto;
-        top: 4rem;
-        width: auto;
-        height: calc(100dvh - 4rem);
-        border-right: 0;
-        background: transparent;
-        visibility: visible;
-        transform: none;
-        transition: none;
+        top: calc(4rem + env(safe-area-inset-top));
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - 4rem - env(safe-area-inset-top));
     }
-    .nav[data-open] {
-        box-shadow: none;
-    }
-    .scrim {
-        display: none;
+    .column .nav {
+        padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-12);
     }
     .main {
         padding-left: var(--ds-space-8);
@@ -214,78 +246,74 @@
     }
 }
 
-.navInner {
-    display: grid;
-    gap: var(--ds-space-2);
-    padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-12);
-}
-
-.navHome {
-    padding: var(--ds-space-2) var(--ds-space-3);
-    border-radius: var(--ds-radius-md);
-    color: var(--ds-color-text);
-    font-weight: 700;
-    text-decoration: none;
-}
-.navHome:hover {
-    background: var(--ds-color-surface-2);
-}
-.navHome[aria-current="page"] {
-    background: var(--ds-color-surface-3);
-}
-
 .chapters,
 .topics {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.125rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.chapterButton {
+.chapterRow {
     display: flex;
+    align-items: stretch;
+    gap: 0.125rem;
+}
+
+.navLink {
+    display: flex;
+    flex: 1;
     align-items: center;
-    gap: var(--ds-space-2);
-    width: 100%;
-    padding: var(--ds-space-2) var(--ds-space-3);
-    border: 0;
-    border-radius: var(--ds-radius-md);
-    background: transparent;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: var(--ds-space-1) var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
     color: var(--ds-color-text);
-    font: inherit;
-    font-weight: 700;
-    text-align: left;
+    font-weight: 650;
+    line-height: 1.35;
+    text-decoration: none;
+}
+.navLink > span {
+    min-width: 0;
+}
+.navLink > svg {
+    color: var(--ds-color-text-muted);
+}
+
+.chapterToggle {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-color-text-subtle);
     cursor: pointer;
 }
-.chapterButton:hover {
-    background: var(--ds-color-surface-2);
-}
-.chapterButton > span {
-    flex: 1;
-}
-.chevron {
-    color: var(--ds-color-text-subtle);
+.chapterToggle > svg {
     transition: transform var(--ds-duration-fast) var(--ds-ease-out);
 }
-.chapterButton[aria-expanded="true"] .chevron {
+.chapterToggle[aria-expanded="true"] > svg {
     transform: rotate(90deg);
 }
 
 .topics {
-    margin: 0.125rem 0 var(--ds-space-2) 1.35rem;
+    margin: 0.125rem 0 var(--ds-space-2) 1.25rem;
     padding-left: var(--ds-space-3);
     border-left: 1px solid var(--ds-color-border);
-}
-.topics[hidden] {
-    display: none;
 }
 
 .topicLink {
     display: flex;
     align-items: center;
     gap: var(--ds-space-2);
-    padding: 0.4rem var(--ds-space-3);
+    min-height: 2rem;
+    padding: var(--ds-space-1) var(--ds-space-3);
     border-radius: var(--ds-radius-sm);
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
@@ -294,24 +322,60 @@
 }
 .topicLink > span {
     flex: 1;
+    min-width: 0;
 }
-.topicLink:hover {
-    background: var(--ds-color-surface-2);
-    color: var(--ds-color-text);
-}
+
+.navLink[aria-current="page"],
 .topicLink[aria-current="page"] {
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text);
     font-weight: 700;
 }
 
+/* The scrolling list would cut a ring drawn outside. */
+.navLink:focus-visible,
+.topicLink:focus-visible,
+.chapterToggle:focus-visible {
+    outline-offset: -2px;
+}
+
+@media (hover: hover) {
+    .navLink:not([aria-current="page"]):hover,
+    .topicLink:not([aria-current="page"]):hover,
+    .chapterToggle:hover {
+        background: color-mix(in srgb, var(--ds-color-text) 6%, transparent);
+        color: var(--ds-color-text);
+    }
+}
+
+@media (pointer: coarse) {
+    .navLink,
+    .topicLink {
+        min-height: 2.75rem;
+    }
+    .chapterToggle {
+        width: 2.75rem;
+    }
+}
+
+/* On paper: the page alone. */
 @media print {
+    .skip,
     .header,
-    .nav,
-    .scrim {
+    .column,
+    .drawer {
         display: none;
+    }
+    .layout {
+        min-height: 0;
+        background: none;
     }
     .body {
         display: block;
+        max-width: none;
+    }
+    .main {
+        padding: 0;
+        animation: none;
     }
 }

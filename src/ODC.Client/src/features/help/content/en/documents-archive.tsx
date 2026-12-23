@@ -1,4 +1,4 @@
-import { Table } from "@/features/help/components/Manual";
+import { Related, Steps, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-archive" (English).
@@ -7,44 +7,70 @@ import { Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table caption="Button, Who and when, What it does" columns={["Button", "Who and when", "What it does"]}>
+            <p>
+                The author can archive and delete a document. So can people with the “Manage documents” permission: usually the head of the
+                organization, records clerks and system administrators.
+            </p>
+            <Table caption="Differences between archiving and deleting" columns={["Action", "For which documents", "Can it be undone"]}>
                 <tr>
-                    <td>Move to the archive</td>
-                    <td>
-                        The author or a user with the “Manage documents” permission; the document is “Signed”, “Rejected” or a draft with
-                        annulled signatures.
-                    </td>
-                    <td>
-                        The status becomes “Archived” at once. The document leaves the other tabs of the registry and stays on the “Archive”
-                        tab. Nothing is deleted: the file, the signatures and the details stay. Message: “The document is archived. You can
-                        find and restore it on the “Archive” tab.”
-                    </td>
+                    <th scope="row">Archiving</th>
+                    <td>Signed and rejected documents, and drafts with annulled signatures.</td>
+                    <td>Yes, at any time. The files and signatures are kept.</td>
                 </tr>
                 <tr>
-                    <td>Restore from the archive</td>
-                    <td>The author or a user with the “Manage documents” permission; the document is “Archived”.</td>
-                    <td>
-                        The document at once gets back the status it had before and appears on its tabs again. Message: “Document restored
-                        from the archive”.
-                    </td>
-                </tr>
-                <tr>
-                    <td>Delete</td>
-                    <td>
-                        The author or “Manage documents”; nobody has ever signed the document (no signatures, no annulled ones) and it isn't
-                        archived.
-                    </td>
-                    <td>
-                        After confirming “Delete the document?”, the document is deleted together with its file. Message: “Document
-                        deleted”.
-                    </td>
+                    <th scope="row">Deleting</th>
+                    <td>Only documents that nobody has ever signed.</td>
+                    <td>No. The document and its file are gone for good.</td>
                 </tr>
             </Table>
+
+            <h2>Move to the archive</h2>
             <p>
-                A document with signatures cannot be deleted — only archived: “A document with signatures cannot be deleted — it can only be
-                archived.” The same goes for a draft whose signatures were annulled (its file replaced or a signer taken off the route): the
-                annulled signatures and the signed versions remain the evidence of what was signed, so such a draft can only be archived.
+                The archive takes finished documents off the working tabs of the list. Open the document and click{" "}
+                <Ui>Move to the archive</Ui>. The cabinet does it at once, without a question.
             </p>
+            <p>
+                From then on, the document is only on the <Ui>Archive</Ui> tab. The same people as before have access to it.
+            </p>
+
+            <h2>Restore from the archive</h2>
+            <Steps>
+                <li>
+                    On the “Documents” page, open the <Ui>Archive</Ui> tab.
+                </li>
+                <li>Find the document and click its title.</li>
+                <li>
+                    Click <Ui>Restore from the archive</Ui>.
+                </li>
+            </Steps>
+            <p>The document gets the status it had before the archive and returns to its tabs.</p>
+
+            <h2>Delete a document</h2>
+            <Steps>
+                <li>
+                    Open the document and click <Ui>Delete</Ui>.
+                </li>
+                <li>Confirm in the “Delete the document?” window.</li>
+            </Steps>
+            <Warning>A deleted document and its file can't be restored. If you may still need the file, download it first.</Warning>
+
+            <h2>If the button you need isn't there</h2>
+            <p>The buttons depend on the document and your permissions:</p>
+            <ul>
+                <li>
+                    There's no <Ui>Delete</Ui> button — someone has signed the document before, or it's in the archive.
+                </li>
+                <li>
+                    There's no <Ui>Move to the archive</Ui> button — the document is still being signed, or it's a draft without signatures.
+                    Delete such a draft.
+                </li>
+                <li>
+                    Both are missing — the document is still being signed or someone else created it. Wait until it's signed or contact its
+                    author.
+                </li>
+            </ul>
+
+            <Related topics={["documents-lifecycle", "documents-list", "documents-files"]} />
         </>
     );
 }

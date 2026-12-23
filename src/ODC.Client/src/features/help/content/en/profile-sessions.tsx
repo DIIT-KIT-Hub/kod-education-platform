@@ -1,4 +1,4 @@
-import { Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "profile-sessions" (English).
@@ -7,28 +7,28 @@ import { Ref, Steps, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <p>
-                The <Ui>Other devices</Ui> card on the <Ui>Security</Ui> tab ends all your sign-ins except this browser. You will need it if
-                you left yourself signed in on someone else's computer or lost your phone.
-            </p>
+            <p>Use this if you forgot to sign out on someone else's computer or lost your phone or laptop.</p>
             <Steps>
                 <li>
-                    Open <Ui>Profile</Ui> → the <Ui>Security</Ui> tab.
+                    Open your profile and the <Ui>Security</Ui> tab.
                 </li>
                 <li>
-                    In the <Ui>Other devices</Ui> card, click <Ui>Sign out on other devices</Ui> and confirm “Sign out on all other
-                    devices?”.
+                    In the “Other devices” card, click <Ui>Sign out on other devices</Ui>.
                 </li>
-                <li>The message “Sign-ins on other devices have ended” appears.</li>
+                <li>Confirm. The message “Sign-ins on other devices have ended” appears.</li>
             </Steps>
+            <p>You stay signed in in this browser. Other devices lose access within seconds, and you have to sign in there again.</p>
+            <h2>If someone knows your password</h2>
             <p>
-                You stay signed in in this browser. Other devices lose access <strong>within seconds</strong>. After that, a new sign-in is
-                needed on those devices.
+                Change the password: <Ref to="account-change-password" />. The sign-ins on other devices end by themselves, so you don't
+                need to sign out separately.
             </p>
+            <h2>If a device is lost</h2>
             <p>
-                If you suspect someone else knows your password, change it (see “
-                <Ref to="account-change-password">Changing your password</Ref>”) — this also ends the sign-ins on all other devices.
+                After you sign out, remove the passkey of that device. If it had your authenticator app, replace the authenticator:{" "}
+                <Ref to="profile-security" />.
             </p>
+            <Related topics={["account-sessions", "account-security-tips"]} />
         </>
     );
 }

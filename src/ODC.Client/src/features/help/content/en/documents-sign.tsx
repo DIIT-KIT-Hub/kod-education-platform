@@ -1,4 +1,4 @@
-import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Note, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-sign" (English).
@@ -7,82 +7,104 @@ import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual"
 export function Content() {
     return (
         <>
-            <p>You can sign a document when it's your turn in the route and you have the “Sign documents” permission.</p>
-            <Figure name="documents-sign" alt="The signing window" caption="The signing window opens with the “Sign” button." />
+            <p>
+                Have your <Ref to="signing-keys">key file</Ref> and its password ready. Your account must have your taxpayer ID, the same
+                one as in the key's certificate.
+            </p>
             <Steps>
                 <li>
-                    Open the document (the <Ui>Awaiting my signature</Ui> tab or the <Ui>Sign</Ui> button in the registry) and read the file
-                    carefully: a PDF with the <Ui>View</Ui> button in the “Document file” card, other formats with <Ui>Download</Ui> (see “
-                    <Ref to="documents-files">Downloading the file and signatures</Ref>”).
+                    On the “Documents” page, open the <Ui>Awaiting my signature</Ui> tab and click the document's title.
                 </li>
                 <li>
-                    Click <Ui>Sign</Ui> at the top of the page. The “Sign the document” window opens with the number and file name.
+                    Read the file: click <Ui>View</Ui> or <Ui>Download</Ui>.
                 </li>
                 <li>
-                    Everything happens in one window. First the browser downloads the file and compares its SHA-256 fingerprint with the
-                    registered one. If everything is fine — “Integrity confirmed”, and when somebody has already signed the document, a line
-                    saying that your signature will be added to the existing ones. If the fingerprint doesn't match — “The file's checksum
-                    does not match the registered one, so it cannot be signed. Tell your administrator.” You can read the checked PDF here
-                    too: <Ui>View</Ui> shows the very file you are about to sign. If your account has no taxpayer ID, the window says so at
-                    once, and you cannot sign until the number is entered (see “
-                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
+                    Click <Ui>Sign</Ui> at the top of the page. The “Sign the document” window opens.
+                </li>
+                <li>Choose the key file and enter its password.</li>
+                <li>
+                    Click <Ui>Read key</Ui> and check the owner's name.
                 </li>
                 <li>
-                    Once the file is checked and it is your turn, the key form appears. Select the key file, enter the <Ui>Key password</Ui>
-                    , click <Ui>Read key</Ui> and check the owner's details (the key card with its certificates is described in “
-                    <Ref to="signing-wizard">Signing files: the step-by-step wizard</Ref>”). More about keys — “
-                    <Ref to="signing-keys">Keys and providers</Ref>”.
-                </li>
-                <li>
-                    You don't choose the signature format, placement or level: the author set them on the route (see “
-                    <Ref to="documents-route">Signing route</Ref>”). To see them, unfold <Ui>Signature settings</Ui> under the key. There
-                    you can also choose the <Ui>Signature algorithm</Ui> — <Ui>DSTU 4145 with DSTU 7564</Ui> (the default) or{" "}
-                    <Ui>DSTU 4145 with GOST 34.311</Ui>; it applies to DSTU 4145 keys.
-                </li>
-                <li>
-                    Click <Ui>Sign</Ui> at the bottom of the window. The button is enabled when the file is checked, it is your turn and the
-                    key is read.
-                </li>
-                <li>
-                    If you sign for the first time (or your taxpayer ID was changed), the same key first confirms your taxpayer ID: the
-                    window shows a short statement of the cabinet (the cabinet's name and address, your taxpayer ID, the account's email and
-                    identifier, the time). Read it, tick <Ui>I have read the statement and am signing exactly this text</Ui> and click{" "}
-                    <Ui>Sign the statement</Ui>; the server checks that the certificate carries exactly your number. If you click{" "}
-                    <Ui>Cancel</Ui>, nothing is signed.
-                </li>
-                <li>
-                    “Document signed” appears — “The signature has been saved.”, and below it the details of your signature and the
-                    verification report button (see “<Ref to="signing-verify">Verifying a signature</Ref>”). The signature appears in the
-                    “Signatures” card, and your step in the route becomes “Signed”. The window stays open until you click <Ui>Done</Ui>;{" "}
-                    <Ui>Back to documents to sign</Ui> leads to the other documents awaiting your signature.
+                    Click <Ui>Sign</Ui> at the bottom of the window.
                 </li>
             </Steps>
             <p>
-                If you are the last signer, the document gets the “Signed” status. With sequential order, the next signer receives the
-                document in their queue.
+                The message “Document signed” means that your signature has been saved. To go on to the next document, click{" "}
+                <Ui>Back to documents to sign</Ui>. Once the last person signs, the document becomes “Signed” and the author is notified.
             </p>
+            <Figure
+                name="documents-sign"
+                alt="The window for signing a document: the state of the taxpayer ID, a field for the key file, a password field and “Read key”."
+            />
+            <Note title="Your key never leaves your device">
+                Only your browser uses the key file and password. The cabinet gets the finished signature, and once you close the window the
+                key has to be read again.
+            </Note>
+
+            <h2>First signature: the taxpayer ID statement</h2>
             <p>
-                <strong>All signatures in one file.</strong> Each next signer adds their signature to the file the previous signers signed:
-                CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC-E one container. The
-                signing window shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered for
-                a new route; in documents that were set to them earlier, every participant signs the document itself in a signature file of
-                their own.
+                Before your first signature, confirm that the taxpayer ID in the cabinet is yours. When you click <Ui>Sign</Ui>, the “Sign
+                the taxpayer ID statement?” window opens.
             </p>
+            <Steps>
+                <li>Read the statement.</li>
+                <li>
+                    Tick <Ui>I have read the statement and am signing exactly this text</Ui>.
+                </li>
+                <li>
+                    Click <Ui>Sign the statement</Ui>. The cabinet then signs the document itself too.
+                </li>
+            </Steps>
             <p>
-                <strong>Taking turns in a parallel route.</strong> While one signer is signing the document (up to 10 minutes), the others
-                see “… is signing the document right now” and wait — the window checks again every few seconds. This keeps two signatures
-                from landing on the same version. If someone signed the document in the meantime, you'll see “Another signer signed the
-                document while you were signing…”: the latest version is loaded, so just click <Ui>Sign</Ui> again.
+                You sign the statement once. You'll need it again only if the number changes. If you click <Ui>Cancel</Ui>, the document
+                stays unsigned.
             </p>
+            <p>The taxpayer ID line at the top of the signing window shows whether your number is ready:</p>
+            <ul>
+                <li>“Confirmed” — there's nothing to do;</li>
+                <li>
+                    “Not confirmed” — the statement will appear when you sign. If there's a <Ui>Confirm email</Ui> button, confirm your
+                    email address first;
+                </li>
+                <li>“Not entered” — ask the administrator to add the number to your user card.</li>
+            </ul>
+
+            <h2>If someone else is signing the document</h2>
             <p>
-                Closing the signing window (the close button or a click outside the window) releases the key — the next time you open it,
-                you'll need to read the key again.
+                Only one person signs a document at a time. If you see “Waiting for your turn”, don't close the window. It lets you sign as
+                soon as your colleague finishes.
             </p>
+            <p>If you decide not to sign, close the window so that you don't hold others up.</p>
+
+            <h2>Signature algorithm</h2>
             <p>
-                Possible errors: “The document is not awaiting your signature now.” (it isn't your turn yet or the document has changed —
-                refresh the page), “The PAdES format is available only for PDF documents.”, “Another user has just changed this data.
-                Refresh the page and try again.”, as well as key errors (see “<Ref to="signing-problems">Error messages</Ref>”).
+                The author of the document chooses the signature format. With some keys you can change the algorithm under{" "}
+                <Ui>Signature settings</Ui>. Keep the suggested one unless the recipient of the document requires another.
             </p>
+
+            <h2>If you can't sign</h2>
+            <p>
+                These messages are about the document itself. For problems with the key or certificate, see <Ref to="signing-problems" />.
+            </p>
+            <Table caption="Messages when you sign a document" columns={["Message", "What to do"]}>
+                <tr>
+                    <th scope="row">“Another signer signed the document while you were signing…”</th>
+                    <td>
+                        Click <Ui>Sign</Ui> again: the cabinet has already loaded the latest version.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">“The document is not awaiting your signature now.”</th>
+                    <td>Refresh the page. The document may have been withdrawn or rejected.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The file's checksum does not match the registered one…”</th>
+                    <td>Don't sign the document, and tell your administrator.</td>
+                </tr>
+            </Table>
+
+            <Related topics={["documents-reject", "signing-keys", "signing-problems"]} />
         </>
     );
 }

@@ -1,6 +1,4 @@
-import { Info } from "lucide-react";
-import { Alert } from "@/shared/ui/Alert";
-import { Code, Ref, Table } from "@/features/help/components/Manual";
+import { Code, Ref, Related, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-lifecycle" (English).
@@ -9,52 +7,90 @@ import { Code, Ref, Table } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <Table caption="Status, What it means, What's next" columns={["Status", "What it means", "What's next"]}>
+            <p>
+                You see the status in the document list and at the top of the document's page. It determines which buttons the author and
+                the signers have.
+            </p>
+            <Table caption="Document statuses" columns={["Status", "What it means", "What you can do"]}>
                 <tr>
-                    <td>Draft</td>
-                    <td>The document has been created but not sent for signing.</td>
-                    <td>The author edits it, sends it for signing or deletes it.</td>
+                    <th scope="row">Draft</th>
+                    <td>The document hasn't been sent to the signers yet.</td>
+                    <td>The author edits the document, sends it for signing or deletes it.</td>
                 </tr>
                 <tr>
-                    <td>Being signed</td>
-                    <td>The document is going through the signing route.</td>
-                    <td>
-                        Signers sign or decline. While there are no signatures yet, the author can withdraw the document back to drafts. A
-                        document in signing cannot be edited.
-                    </td>
+                    <th scope="row">Being signed</th>
+                    <td>The document has been sent, but not everyone has signed yet.</td>
+                    <td>A signer signs or declines. The author can withdraw the document until the first signature.</td>
                 </tr>
                 <tr>
-                    <td>Signed</td>
-                    <td>All signers have signed. The “Completed” date is filled in.</td>
-                    <td>The document can no longer change. It can only be archived.</td>
+                    <th scope="row">Signed</th>
+                    <td>All signers have signed. The document can no longer be changed.</td>
+                    <td>You can download the file and the signatures. The document can be moved to the archive.</td>
                 </tr>
                 <tr>
-                    <td>Rejected</td>
-                    <td>One of the signers declined and gave a reason. The route is stopped.</td>
-                    <td>
-                        The author corrects the document (edits the file, details or route) and sends it again, or archives it. It can be
-                        deleted if it has no signatures.
-                    </td>
+                    <th scope="row">Rejected</th>
+                    <td>One of the signers declined and gave a reason. The others can no longer sign.</td>
+                    <td>The author corrects the document and sends it again, or moves it to the archive.</td>
                 </tr>
                 <tr>
-                    <td>Archived</td>
-                    <td>The document is out of the ordinary lists; it is on the “Archive” tab.</td>
-                    <td>The document can be restored from the archive — it gets its previous status back.</td>
+                    <th scope="row">Archived</th>
+                    <td>The document is only on the “Archive” tab. Its files and signatures are kept.</td>
+                    <td>The document can be restored. It then gets its former status back.</td>
                 </tr>
             </Table>
+
+            <h2>What changes the status</h2>
+            <p>The status changes by itself after the author or a signer does something:</p>
+            <ul>
+                <li>
+                    the author <Ref to="documents-author">sent the document for signing</Ref> — “Being signed”;
+                </li>
+                <li>the last signer signed — “Signed”;</li>
+                <li>
+                    one of the signers <Ref to="documents-reject">declined</Ref> — “Rejected”;
+                </li>
+                <li>the author withdrew the document — “Draft” again;</li>
+                <li>
+                    the document was <Ref to="documents-archive">moved to the archive</Ref> — “Archived”.
+                </li>
+            </ul>
+
+            <h2>Status of a signer</h2>
+            <p>On the document's page, every signer has a status of their own.</p>
+            <Table caption="Statuses of a signer on the route" columns={["Status", "What it means"]}>
+                <tr>
+                    <th scope="row">Not sent yet</th>
+                    <td>The document is still a draft.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Awaiting signature</th>
+                    <td>The person can sign the document now.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Waiting for their turn</th>
+                    <td>People earlier on the route need to sign first.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Signed</th>
+                    <td>The signature has been added to the document.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Declined</th>
+                    <td>The person declined to sign.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Not signed</th>
+                    <td>The route stopped before the person signed.</td>
+                </tr>
+            </Table>
+
+            <h2>Registration number</h2>
             <p>
-                Signer statuses in the route: “Awaiting signature” (it is this person's turn), “Waiting for their turn”, “Signed”,
-                “Declined”; in a draft — “Not sent yet”, and once the route has stopped — “Not signed”.
+                Every document gets a number as soon as it's created, even as a draft. The number consists of the year and a sequence
+                number, for example <Code>2026/000123</Code>. It doesn't change when the document is edited or sent again.
             </p>
-            <p>
-                Each document automatically gets a <strong>registration number</strong> in the <Code>YYYY/NNNNNN</Code> format, for example{" "}
-                <Code>2026/000123</Code>.
-            </p>
-            <Alert tone="outline" icon={Info} title="When a document can be changed">
-                The author can edit a document while it is “Draft” or “Rejected”. A document that is in signing, signed or archived cannot
-                be changed — all signers sign the same file. For details, see “
-                <Ref to="documents-edit">Editing a draft or a rejected document</Ref>”.
-            </Alert>
+
+            <Related topics={["documents-list", "documents-card", "documents-author"]} />
         </>
     );
 }

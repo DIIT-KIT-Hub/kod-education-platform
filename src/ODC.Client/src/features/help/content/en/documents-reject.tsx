@@ -1,4 +1,4 @@
-import { Figure, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-reject" (English).
@@ -8,31 +8,45 @@ export function Content() {
     return (
         <>
             <p>
-                If the document contains a mistake or you disagree with it, decline to sign — the author will see the reason, correct the
-                document and can send it again.
+                Decline if you find a mistake in the document or don't agree with it. The <Ui>Decline</Ui> button is there when the document
+                is awaiting your signature.
             </p>
-            <Figure
-                name="documents-reject"
-                alt="The decline window"
-                caption="Declining: give the reason; the author sees it on the document card."
-            />
             <Steps>
                 <li>
-                    Open the document and click <Ui>Decline</Ui>.
+                    Open the document and click <Ui>Decline</Ui> at the top of the page.
                 </li>
                 <li>
-                    In the “Decline to sign?” window, enter the <Ui>Reason</Ui> (required, up to 1000 characters) — specifically what needs
-                    to be fixed.
+                    In the <Ui>Reason</Ui> field, explain what needs to be corrected. You can't decline without a reason.
                 </li>
                 <li>
-                    Click <Ui>Decline</Ui>. “Document rejected” appears.
+                    Click <Ui>Decline</Ui> in the window.
                 </li>
             </Steps>
+            <p>The document becomes “Rejected”, and everyone who has access to it can see the reason.</p>
+            <Figure
+                name="documents-reject"
+                alt="The “Decline to sign?” window with a field for the reason and the “Cancel” and “Decline” buttons."
+            />
+
+            <h2>What happens after you decline</h2>
+            <p>One refusal stops the signing for everyone:</p>
+            <ul>
+                <li>the author is notified and sees the reason at the top of the document's page;</li>
+                <li>the other signers can no longer sign this document;</li>
+                <li>signatures that were already added stay in the document.</li>
+            </ul>
             <p>
-                The very first decline stops the route: the document gets the “Rejected” status, and the other signers can no longer sign
-                it. Your name and the reason are shown at the top of the document card. The author will correct the document and send it
-                again — then it will reappear in your queue.
+                The author can correct the document or send it again unchanged. It will then await your signature again if you're still on
+                the route. Your earlier refusal is kept in the “Earlier refusals” card.
             </p>
+
+            <h2>If you declined by mistake</h2>
+            <p>
+                You can't take a refusal back. Ask the author to send the document for signing again, and sign it when you get the
+                notification.
+            </p>
+
+            <Related topics={["documents-sign", "documents-lifecycle", "documents-edit"]} />
         </>
     );
 }

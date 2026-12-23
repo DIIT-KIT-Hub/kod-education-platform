@@ -1,4 +1,4 @@
-import { Figure, Ref, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "profile-overview" (English).
@@ -8,77 +8,84 @@ export function Content() {
     return (
         <>
             <p>
-                Click your name at the bottom of the side menu or, on a phone, <Ui>Profile</Ui> in the bar at the bottom of the screen. The
-                profile has two tabs: <Ui>Profile</Ui> and <Ui>Security</Ui>.
-            </p>
-            <Figure name="profile" alt="The profile page" caption="My profile: the photo, contacts, positions, language and theme." />
-            <p>
-                On the <Ui>Profile</Ui> tab:
-            </p>
-            <ul>
-                <li>
-                    <strong>Card</strong> — full name, email, the <Ui>Two-factor authentication</Ui> badge and the time of your last
-                    sign-in.
-                </li>
-                <li>
-                    <strong>Confirm the address</strong> — this card appears while your email address is not confirmed (a new or changed
-                    one). Click <Ui>Send code</Ui>, enter the six-digit code from the email in <Ui>Code from the email</Ui> and click{" "}
-                    <Ui>Confirm</Ui>. The code is valid for 10 minutes; if you asked for a new one, the code from the previous email works
-                    too. Until the address is confirmed, the cabinet's emails to it do not contain your name, and your taxpayer ID cannot be
-                    confirmed by a signature.
-                </li>
-                <li>
-                    <strong>Contact details</strong> — <Ui>Email (sign-in name)</Ui> and <Ui>Phone</Ui>. Enter the number in the +380…
-                    format and click <Ui>Save</Ui> — “Changes saved” appears.
-                </li>
-                <li>
-                    <strong>Taxpayer ID</strong> — your taxpayer ID (RNOKPP), without which you cannot sign (or <Ui>Not entered</Ui>), and a
-                    badge: <Ui>Confirmed</Ui> — you have already confirmed the number with a signature of your key; <Ui>Not confirmed</Ui> —
-                    the signing window asks for it before your first signature (see “
-                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). The administrator enters the number on your
-                    employee card. A system administrator who manages every organization enters their own: type it in the{" "}
-                    <Ui>Number, 10 digits</Ui> field and click <Ui>Save</Ui>. A changed number must be confirmed by a signature again.
-                </li>
-                <li>
-                    <strong>Positions</strong> — all your positions: title, unit and role. Your primary position is marked <Ui>Primary</Ui>.
-                    If you may view the structure of the organization, a position leads to the unit's page. If you have no positions — “No
-                    positions assigned” and a hint who assigns them.
-                </li>
-                <li>
-                    <strong>My permissions</strong> — expand this row to see each permission with its description.
-                </li>
-            </ul>
-            <p>Beside these cards you choose the interface language, the theme and the colors — see below.</p>
-            <p>
-                Your name, email and positions are changed by the administrator of your organization or the HR department. If the data is
-                wrong or you lack access to a section, contact them or the system administrator.
+                To open your profile, click your name at the bottom of the side menu. On a phone, tap <Ui>Profile</Ui> in the bar at the
+                bottom of the screen.
             </p>
             <p>
-                A user administrator who works only in the organizations they manage (the system administrator always) sees{" "}
-                <Ui>Personal data</Ui> instead of the <Ui>Contact details</Ui> card and changes their own last name, first name, middle name
-                and email. The new email becomes the sign-in name at once, so the change is confirmed with a code from the authenticator app
-                (the <Ui>Code from the authenticator app</Ui> field appears under the email), and the previous address is told about the
-                change. Positions are changed in the user administration.
+                Your data and the look of the cabinet are on the <Ui>Profile</Ui> tab. The password and other ways to sign in are on the{" "}
+                <Ui>Security</Ui> tab: <Ref to="profile-security" />.
+            </p>
+            <Figure
+                name="profile"
+                alt="The Profile tab: the photo, the email, the time of the last sign-in and the form of personal details"
+                caption="To change the photo, click it in the first card."
+            />
+            <h2>Contact details and personal data</h2>
+            <p>
+                In the “Contact details” card, enter your <Ui>Phone</Ui> and click <Ui>Save</Ui>. The administrator of your organization
+                changes your name, email and positions.
             </p>
             <p>
-                <strong>Interface language.</strong> The cabinet is available in Ukrainian and English. In the <Ui>Interface language</Ui>{" "}
-                card, choose <Ui>Українська</Ui> or <Ui>English</Ui> — the language changes at once, without reloading the page. The
-                language is saved in your profile and applies on all your devices.
+                If you manage users yourself, the card may be called “Personal data”. There you also change your own name and email. A new
+                address needs a code from the authenticator app. After you save, sign in with the new address.
+            </p>
+            <h2>Confirming your address</h2>
+            <p>The “Confirm the address” card appears when your address is new or changed:</p>
+            <Steps>
+                <li>
+                    Click <Ui>Send code</Ui>.
+                </li>
+                <li>
+                    Enter the six digits in the <Ui>Code from the email</Ui> field. The code is valid for 10 minutes.
+                </li>
+                <li>
+                    Click <Ui>Confirm</Ui>. The message “Address confirmed” appears.
+                </li>
+            </Steps>
+            <p>
+                Until then, you can't confirm your taxpayer ID for the first signature. If you handle support requests, you get no emails
+                about new ones.
             </p>
             <p>
-                <strong>Theme.</strong> In the <Ui>Theme</Ui> card, choose <Ui>Light</Ui> or <Ui>Dark</Ui>. Your choice is remembered in
-                this browser; until you choose, the theme follows your device.
+                If the email doesn't come, click <Ui>Send the code again</Ui>. You can get up to 5 codes an hour.
+            </p>
+            <h2>Taxpayer ID</h2>
+            <p>
+                You can't sign documents without a taxpayer ID (RNOKPP, the Ukrainian taxpayer number). The administrator enters it. An
+                administrator of all organizations enters their own in this card.
             </p>
             <p>
-                <strong>Colors.</strong> In the <Ui>Colors</Ui> card, you can change the colors of the theme you are using: choose a
-                ready-made set (<Ui>Ocean</Ui>, <Ui>Forest</Ui>, <Ui>Lavender</Ui>, <Ui>Sunset</Ui>, <Ui>Sand</Ui>) or unfold{" "}
-                <Ui>Custom colors</Ui> and set the <Ui>Accent color</Ui>, <Ui>Page background</Ui>, <Ui>Card background</Ui> and{" "}
-                <Ui>Text color</Ui>, with the color picker or as a code such as #1f6feb. You see the changes at once; click{" "}
-                <Ui>Save colors</Ui> to keep them or <Ui>Cancel</Ui> to go back. Saved colors apply on all your devices, separately for the
-                light and the dark theme. If the chosen colors make the text or the buttons hard to see, <Ui>Save colors</Ui> shows warnings
-                under the fields and asks first; you can still keep them with <Ui>Save anyway</Ui>. To return to the usual look, choose{" "}
-                <Ui>Default</Ui> and save.
+                “Not confirmed” means that the cabinet will ask you to confirm the number when you first sign. More:{" "}
+                <Ref to="signing-how" />.
             </p>
+            <h2>Positions and permissions</h2>
+            <p>
+                The “Positions” card lists all your positions and marks the main one “Primary”. The “My permissions” card describes what you
+                can do in the cabinet. If you lack a permission, contact the administrator.
+            </p>
+            <h2>Language, theme and colors</h2>
+            <Table caption="Settings of the cabinet's look" columns={["Card", "What to choose", "Where it applies"]}>
+                <tr>
+                    <th scope="row">Interface language</th>
+                    <td>Ukrainian or English.</td>
+                    <td>On all your devices.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Theme</th>
+                    <td>Light or dark. At first, the cabinet follows the theme of your device.</td>
+                    <td>Only in this browser.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Colors</th>
+                    <td>A ready-made set or your own colors for the current theme.</td>
+                    <td>On all your devices.</td>
+                </tr>
+            </Table>
+            <p>
+                You see new colors at once, but they stay only after you click <Ui>Save colors</Ui>. If the text becomes hard to read, the
+                cabinet warns you. To return to the usual look, choose the <Ui>Default</Ui> set and save.
+            </p>
+            <Related topics={["profile-photo", "profile-security", "account-security-tips"]} />
         </>
     );
 }

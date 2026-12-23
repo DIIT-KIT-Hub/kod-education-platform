@@ -1,6 +1,4 @@
-import { Info } from "lucide-react";
-import { Alert } from "@/shared/ui/Alert";
-import { Code, Note, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Note, Ref, Related, Table, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-keys" (English).
@@ -9,57 +7,84 @@ import { Code, Note, Table, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
-            <h2>File keys</h2>
             <p>
-                <strong>File keys</strong> from all qualified trust service providers (QTSPs) on the trust list are supported: Diia, the
-                State Tax Service, PrivatBank, monobank, Vchasno, DepositSign and others.
+                To sign you need a key file and its password. A key from any qualified provider on the Ukrainian trust list will do, for
+                example the State Tax Service, PrivatBank, monobank or Vchasno.
             </p>
-            <Table caption="File type, Where it comes from" columns={["File type", "Where it comes from"]}>
+
+            <h2>Which files work</h2>
+            <Table caption="Kinds of key files" columns={["File", "What kind of key it is"]}>
                 <tr>
-                    <td>Key-6.dat</td>
-                    <td>
-                        The most common kind of key: the State Tax Service and many other providers name the file this way. The cabinet
-                        finds the certificates itself.
-                    </td>
+                    <th scope="row">
+                        <Code>Key-6.dat</Code>
+                    </th>
+                    <td>The most common kind: the State Tax Service and other providers issue such files.</td>
                 </tr>
                 <tr>
-                    <td>*.pfx, *.p12</td>
-                    <td>A PKCS#12 container: the key and its certificates can be in one file.</td>
+                    <th scope="row">
+                        <Code>.pfx</Code>, <Code>.p12</Code>
+                    </th>
+                    <td>The key and its certificates can be in one file.</td>
                 </tr>
                 <tr>
-                    <td>*.jks</td>
-                    <td>A Java key store. PrivatBank, among others, issues keys in this kind of file.</td>
+                    <th scope="row">
+                        <Code>.jks</Code>
+                    </th>
+                    <td>PrivatBank, among others, issues such keys.</td>
                 </tr>
                 <tr>
-                    <td>*.pk8</td>
-                    <td>A PKCS#8 container: the key only, without a certificate.</td>
+                    <th scope="row">
+                        <Code>.pk8</Code>
+                    </th>
+                    <td>The key only. The cabinet finds the certificate itself, or you add it separately.</td>
                 </tr>
                 <tr>
-                    <td>*.zs2</td>
-                    <td>A key format of certain providers, including the CA “Ukraine” (ЦСК «Україна»).</td>
+                    <th scope="row">
+                        <Code>.zs2</Code>
+                    </th>
+                    <td>A format of certain providers.</td>
                 </tr>
             </Table>
+            <Note title="Tokens and cloud keys">
+                Signing with keys on tokens, on smart cards and in the cloud will be added later. For now, get a key file from your
+                provider.
+            </Note>
+
+            <h2>If the key can't be read</h2>
             <p>
-                Usually leave the <Ui>Trust service provider</Ui> field set to <Ui>Detect automatically</Ui>. Select a specific provider
-                only if automatic detection didn't work.
+                The cabinet usually detects the provider and finds the certificate itself. If it couldn't,{" "}
+                <Ui>Provider and certificates</Ui> unfolds under the password. Choose your provider there and read the key again.
             </p>
             <p>
-                If the key could not be read, <Ui>Provider and certificates</Ui> unfolds under the password (you can also open it yourself).
-                Select the provider there, and if it doesn't support automatic certificate download, add the <Code>*.cer</Code>,{" "}
-                <Code>*.crt</Code> or <Code>*.p7b</Code> files it issued to you under <Ui>Certificate files</Ui>.
+                If that doesn't help, add the <Ui>Certificate files</Ui> you received with the key or from the provider's site. They end in{" "}
+                <Code>.cer</Code>, <Code>.crt</Code> or <Code>.p7b</Code>.
             </p>
-            <Note title="Qualified or advanced?">
-                By Ukrainian law a signature made with a file key is an advanced one (УЕП) based on a qualified certificate. A qualified one
-                (КЕП) is made with a key on a secure device. If the recipient requires КЕП specifically, ask whether they accept a signature
-                made with a file key.
-            </Note>
-            <Note title="Keys on tokens and smart cards">
-                Support for keys on hardware carriers (tokens, smart cards) will be added later. For now get a file key from your provider —
-                most of them, including Diia and the State Tax Service, issue it free of charge.
-            </Note>
-            <Alert tone="outline" icon={Info} title="Cloud keys">
-                Signing with cloud keys (Diia.Signature) will be added later. For now sign with a file key.
-            </Alert>
+
+            <h2>Advanced or qualified signature</h2>
+            <p>
+                With a key file you make an advanced electronic signature (УЕП) based on a qualified certificate. For a qualified one (КЕП)
+                the key must be kept on a secure device. If the recipient insists on a qualified signature, first ask whether they accept an
+                advanced one.
+            </p>
+
+            <h2>How to keep the key safe</h2>
+            <p>Anyone who has the key file and its password can sign in your name. To prevent that:</p>
+            <ul>
+                <li>keep the key file on your own storage device, not on a shared computer;</li>
+                <li>don't send the key or the password by email or in a chat;</li>
+                <li>don't tell anyone the password, not even an administrator or support;</li>
+                <li>watch the certificate's expiry date and get a new one in advance.</li>
+            </ul>
+            <Warning title="If the key is lost or stolen">
+                Contact the provider at once to have the certificate blocked. The cabinet can neither block it nor restore the key or its
+                password.
+            </Warning>
+
+            <p>
+                The cabinet accepts a document's signature only from a key with your taxpayer ID. Here is why: <Ref to="signing-how" />.
+            </p>
+
+            <Related topics={["signing-how", "documents-sign", "signing-problems"]} />
         </>
     );
 }

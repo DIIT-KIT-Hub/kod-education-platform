@@ -1,4 +1,4 @@
-import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Figure, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-saved-routes" (English).
@@ -8,87 +8,96 @@ export function Content() {
     return (
         <>
             <p>
-                If the same people often sign your documents, save them as a route. It remembers the signers, their order and the signature
-                format, and you choose all of it with one click.
+                Save a route if the same people sign your documents regularly. It remembers the signers, their order and, if needed, the
+                signature format.
             </p>
+
+            <h2>Choose a route for a document</h2>
+            <Steps>
+                <li>
+                    Open the form of a new document, or click <Ui>Edit</Ui> in a draft.
+                </li>
+                <li>
+                    In the “Signing route” card, click the route you need. If you don't see it, click <Ui>All</Ui> first.
+                </li>
+                <li>Check the list of signers and change it if needed.</li>
+            </Steps>
+            <p>
+                If the document already has signers, click <Ui>Choose a saved route</Ui>. The new route replaces them. To bring the former
+                list back, click <Ui>Undo choice</Ui>.
+            </p>
+            <p>The cabinet doesn't add people who can't sign now. It names them in the “Not everyone was added” message.</p>
+
+            <h2>Save a route from a document</h2>
+            <Steps>
+                <li>Add signers to the document and choose the signing order.</li>
+                <li>
+                    Click <Ui>Save as a route</Ui>.
+                </li>
+                <li>Enter a name you'll recognize, for example “HR orders”.</li>
+                <li>
+                    Click <Ui>Save route</Ui>.
+                </li>
+            </Steps>
+            <p>
+                If there's already a route with this name, the button says <Ui>Replace route</Ui>.
+            </p>
+
+            <h2>Base routes and your own</h2>
+            <p>Base routes are shared by the organization, while only you see your own.</p>
             <Table
-                caption="Route, Who uses it, Who creates and changes it"
-                columns={["Route", "Who uses it", "Who creates and changes it"]}
+                caption="Differences between base routes and your own"
+                columns={["Route", "Who uses it", "Who changes it", "How many there can be"]}
             >
                 <tr>
-                    <td>Base</td>
-                    <td>Everyone who creates documents in the organization</td>
-                    <td>Users with the “Base routes of the organization” permission</td>
+                    <th scope="row">Base</th>
+                    <td>Everyone who creates documents in the organization.</td>
+                    <td>
+                        People with the “Organization's base routes” permission. Usually the head of the organization, records clerks and
+                        system administrators.
+                    </td>
+                    <td>Up to 100 per organization</td>
                 </tr>
                 <tr>
-                    <td>Your own</td>
-                    <td>Only you</td>
-                    <td>Only you</td>
+                    <th scope="row">Your own</th>
+                    <td>Only you.</td>
+                    <td>Only you.</td>
+                    <td>Up to 50</td>
                 </tr>
             </Table>
-            <h2>Choose a route in a document</h2>
-            <Steps>
-                <li>
-                    In a new document the saved routes are at the top of the <Ui>Signing route</Ui> card: the base routes of the
-                    organization first, then yours. With more than four, the <Ui>All</Ui> button with their number opens the rest.
-                </li>
-                <li>Click a route — its signers appear in the document. Change them as usual if you need to.</li>
-                <li>
-                    If you chose the wrong route, click <Ui>Undo choice</Ui>: what was there before comes back.
-                </li>
-            </Steps>
             <p>
-                When the document already has signers, click <Ui>Choose a saved route</Ui> under the list: the new route replaces them. A
-                route does not change the format of a document that already has signatures.
+                If you have this permission, choose whom the route is for when you save it: <Ui>For myself</Ui> or <Ui>Base</Ui>.
             </p>
-            <Note>
-                Someone who cannot sign documents now (blocked or no longer working in the organization) is not added; the cabinet names
-                them next to the route.
-            </Note>
-            <h2>Save a route</h2>
-            <Steps>
-                <li>
-                    Add the signers in a document and click <Ui>Save as a route</Ui>. Or open <Ui>Saved routes</Ui> on the documents page
-                    and click <Ui>New route</Ui>.
-                </li>
-                <li>
-                    Enter the <Ui>Route name</Ui>, for example “HR orders”.
-                </li>
-            </Steps>
-            <h2>Base routes of the organization</h2>
+
+            <h2>Change or delete a route</h2>
             <p>
-                These are ready-made options for typical documents: nobody has to remember who signs and in which order. They are added by
-                users with the “Base routes of the organization” permission, usually the head of the organization, the records clerk and the
-                system administrator.
+                On the “Documents” page, click <Ui>Saved routes</Ui>. Each route has these actions:
             </p>
-            <Steps>
+            <ul>
                 <li>
-                    On the <Ui>Saved routes</Ui> page open the <Ui>Base</Ui> tab, click <Ui>New base route</Ui>, add the signers and a name,
-                    and save.
+                    <Ui>Create document</Ui> — start a new document with this route;
                 </li>
                 <li>
-                    A route of your own can become a base one too: edit it and choose <Ui>Base</Ui> under <Ui>Whom the route is for</Ui>.
+                    <Ui>Edit</Ui> — change the name, signers, order or format;
                 </li>
-            </Steps>
-            <p>
-                Without this permission you can choose a base route in a document, or click <Ui>Make a copy</Ui> and change the copy to suit
-                you.
-            </p>
-            <h2>Change or delete</h2>
-            <p>
-                The <Ui>Saved routes</Ui> page draws every route as a line: photos joined by a line sign one after another, separate ones in
-                any order. From here you can create a document, edit a route, copy it or delete it. If you change the chosen route right in
-                a document, <Ui>Update route</Ui> appears next to its name.
-            </p>
+                <li>
+                    <Ui>Make a copy</Ui> — create a new route based on this one;
+                </li>
+                <li>
+                    <Ui>Delete</Ui> — remove the route from the list.
+                </li>
+            </ul>
             <Figure
                 name="documents-saved-routes"
-                alt="The page of the saved routes"
-                caption="The base routes of the organization; your own are on the “Mine” tab."
+                alt="The page of saved routes: tabs for base routes and your own, a search field, and routes with their chains of signers."
+                caption="The tabs separate the organization's base routes from your own."
             />
             <p>
-                Documents already created do not change: each has a <Ref to="documents-route">signing route</Ref> of its own.
+                Changes to a route don't affect documents that already exist. If a base route doesn't suit you and you can't change it, make
+                a copy.
             </p>
-            <p>Everyone can have up to 50 routes of their own, an organization up to 100 base ones.</p>
+
+            <Related topics={["documents-route", "documents-create", "signing-formats"]} />
         </>
     );
 }

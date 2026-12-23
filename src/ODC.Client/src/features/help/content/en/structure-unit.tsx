@@ -1,5 +1,4 @@
-import { Badge } from "@/shared/ui/Badge";
-import { Figure, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "structure-unit" (English).
@@ -8,26 +7,39 @@ import { Figure, Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>
+                To open the page, click the name of a unit in the structure tree. For your own unit, the “Positions” card in your profile is
+                quicker.
+            </p>
+            <p>The top shows the unit's type, code and organization. Below are the cards of nested units and the list of employees.</p>
+            <Figure
+                name="structure-unit"
+                alt="A unit page: the name with the code at the top, cards of nested units and the table of employees"
+                caption="The head of the unit comes first in the list."
+            />
+            <h2>Who is on the list</h2>
+            <p>
+                Heads with the “Head” mark come first, then the other employees by last name. A person with two positions in the unit has
+                two rows. The “(secondary position)” label marks a position that isn't the primary one. Blocked employees aren't listed.
+            </p>
+            <p>
+                To find a person, type their last or first name in the <Ui>Search employees</Ui> box.
+            </p>
+            <h2>How to contact an employee</h2>
+            <p>In the employee's row, choose what suits you:</p>
             <ul>
+                <li>Click the address to write an email.</li>
+                <li>Click the phone number to call.</li>
                 <li>
-                    At the top — the path from the organization to the unit, the unit type, code, short name (if any), the organization it
-                    belongs to, and the “Inactive” badge.
-                </li>
-                <li>Cards of nested units with their type and number of employees.</li>
-                <li>
-                    The <strong>Employees</strong> block: search by last and first name, columns “Employee”, “Position”, “Email” (click to
-                    write an email), “Phone”. If you have chats, the <Ui>Message</Ui> button opens the one-to-one chat with the employee.
-                    Managers are listed first — holders of roles marked as “Leadership position” (with the{" "}
-                    <Badge tone="inverse">Head</Badge> badge next to the name), then everyone else by last name. A secondary position is
-                    marked “(secondary position)”.
-                </li>
-                <li>
-                    With the “Manage structure” permission, the pages of units in your organizations have <Ui>Add unit</Ui> (a new unit
-                    inside the current one) and <Ui>Edit</Ui> buttons.
+                    Click <Ui>Message</Ui> to open a one-to-one chat. You see the button if you have access to chats.
                 </li>
             </ul>
-            <Figure name="structure-unit" alt="A unit page with its staff" caption="A unit page: the child units and the staff." />
-            <p>You can open your own positions right from your profile — each position links to the page of its unit.</p>
+            <h2>How to change a unit</h2>
+            <p>
+                The <Ui>Add unit</Ui> and <Ui>Edit</Ui> buttons are visible to people who manage the organization's structure. Employees are
+                added in the person's account, not here: <Ref to="admin-users-edit" />.
+            </p>
+            <Related topics={["structure-view", "chats-start", "structure-manage"]} />
         </>
     );
 }

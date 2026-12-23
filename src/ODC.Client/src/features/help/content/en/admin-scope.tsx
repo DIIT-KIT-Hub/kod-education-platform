@@ -1,4 +1,4 @@
-import { Ref, Table } from "@/features/help/components/Manual";
+import { Ref, Related, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-scope" (English).
@@ -8,94 +8,66 @@ export function Content() {
     return (
         <>
             <p>
-                Several organizations can work in one cabinet, and each administers its own people and structure. That is why the
-                permissions “View users”, “Manage users”, “Import users”, “Export users”, “Account security” and “Manage structure” apply{" "}
-                <strong>only in the organizations of your positions</strong> — including all their units and nested (subsidiary)
-                organizations.
+                An administrator's permission applies in the organization of the position whose role grants it. It covers all units of that
+                organization and its nested organizations. For example, you manage users in one organization and have a regular position in
+                another. Then you don't change the people of the second one.
             </p>
-            <ul>
-                <li>
-                    A permission applies in the organization of the position whose role grants it. For example, an HR specialist of
-                    organization A who also holds a regular staff position in organization B manages accounts only in A. A permission
-                    granted individually applies in the organizations of all your positions.
-                </li>
-                <li>
-                    The <strong>“Administer all organizations”</strong> permission extends your administrative permissions to the whole
-                    cabinet. By default only the “System administrator” role has it; grant it only to administrators of the entire cabinet.
-                </li>
-            </ul>
+            <p>
+                The “Administer all organizations” permission removes this limit. Of the ready-made roles, only “System administrator” has
+                it.
+            </p>
+            <h2>Who can do what</h2>
             <Table
-                caption="What, Organization administrator, Administrator of all organizations"
-                columns={["What", "Organization administrator", "Administrator of all organizations"]}
+                caption="What an administrator of one organization and of all organizations can do"
+                columns={["Action", "Organization administrator", "Administrator of all organizations"]}
             >
                 <tr>
-                    <td>User list, user card, export</td>
-                    <td>
-                        Accounts that have at least one position in their organizations. The export includes only positions in these
-                        organizations.
-                    </td>
-                    <td>All accounts, including those without positions.</td>
+                    <th scope="row">View and export users</th>
+                    <td>Those who have a position in this organization.</td>
+                    <td>In every organization, and also those without any position.</td>
                 </tr>
                 <tr>
-                    <td>Positions</td>
-                    <td>
-                        Assigns and changes positions only in units of their own organizations and only with roles whose every permission
-                        they hold there.
-                    </td>
+                    <th scope="row">Assign positions</th>
+                    <td>In the units of their own organization.</td>
                     <td>In any unit.</td>
                 </tr>
                 <tr>
-                    <td>Personal data, email, blocking, password, 2FA, sessions, individual permissions</td>
-                    <td>Only for accounts whose positions are all in their organizations.</td>
-                    <td>
-                        For all accounts (subject to the “<Ref to="admin-hierarchy">authority limits</Ref>”).
-                    </td>
+                    <th scope="row">Change personal data, block, reset the password and authenticator</th>
+                    <td>If all positions of the person are in this organization.</td>
+                    <td>For people from all organizations.</td>
                 </tr>
                 <tr>
-                    <td>Import</td>
-                    <td>
-                        Unit codes of their own organizations only; updates only accounts whose positions are all in their organizations; a
-                        new account must have a position.
-                    </td>
-                    <td>Without these restrictions.</td>
+                    <th scope="row">Import users</th>
+                    <td>Only into the units of their own organization. Every new person must have a position.</td>
+                    <td>Into any units, also without positions.</td>
                 </tr>
                 <tr>
-                    <td>Organizations and units</td>
-                    <td>Creates, edits and moves units and subsidiary organizations within their own organizations.</td>
-                    <td>
-                        Also creates and moves top-level organizations, turns an organization into a regular unit and maintains the unit
-                        type catalog.
-                    </td>
+                    <th scope="row">Change the structure</th>
+                    <td>Units and subsidiary organizations within their own.</td>
+                    <td>Also creates top-level organizations and maintains the catalog of types.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Read the audit log</th>
+                    <td>The log of their own organization together with nested ones.</td>
+                    <td>The logs of all organizations and of the cabinet itself.</td>
                 </tr>
             </Table>
-            <h2>Account in several organizations</h2>
+            <h2>A person from several organizations</h2>
             <p>
-                If a person holds positions both in your organization and in another one, you see them in the list, and their card is marked
-                “Account in several organizations”. You change only their positions in your organizations; positions in other organizations
-                are shown but cannot be edited (“An administrator of the organization changes this position.”), and if the primary position
-                is there, it stays primary. The personal data, email, status, password and authenticator of such an account are changed only
-                by the administrator of all organizations. If you try, you will see: “The user also holds positions in organizations you
-                don't manage…”
+                The card of such a person is marked “Account in several organizations”. You change only their positions in your
+                organization. To change anything else, contact an administrator of all organizations.
             </p>
+            <h2>A person who is leaving</h2>
             <p>
-                An account without any position belongs to no organization, so only an administrator of all organizations can see it. An
-                organization administrator cannot leave a user without positions: “Assign at least one position in a unit of your
-                organization…” — to revoke access, block the account instead.
+                An organization administrator can't take away a person's last position. To end their access, block the account:{" "}
+                <Ref to="admin-users-security" />.
             </p>
+            <h2>Permissions for the whole cabinet</h2>
             <p>
-                At least one person with an activated account that is not blocked must always administer the platform. So the cabinet does
-                not let anyone take permissions away, block an account, reset a password or suspend an organization if no administrator of
-                all organizations would be left: “After this change nobody could administer the platform…”
+                The “Manage news”, “Handling requests” and “Manage roles” permissions apply in all organizations at once. Only someone who
+                has “Manage roles” can grant them.
             </p>
-            <p>
-                Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
-                top-level organization with all its subsidiaries, which share one log; the logs of other organizations and of the platform
-                are read only by the administrator of all organizations.
-            </p>
-            <p>
-                The “Manage news” and “Handling requests” permissions apply to the whole cabinet: every user reads the news, and requests
-                come from every organization. Only those who manage roles grant such permissions.
-            </p>
+            <Related topics={["admin-hierarchy", "admin-users-edit", "structure-organizations"]} />
         </>
     );
 }

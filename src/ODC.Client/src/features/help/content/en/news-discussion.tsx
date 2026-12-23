@@ -1,4 +1,4 @@
-import { Ui } from "@/features/help/components/Manual";
+import { Figure, Kbd, Related, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-discussion" (English).
@@ -7,45 +7,53 @@ import { Ui } from "@/features/help/components/Manual";
 export function Content() {
     return (
         <>
+            <p>The discussion is below the text of the post. Anyone who can read the post can react and comment.</p>
+            <Figure
+                name="news-article"
+                alt="A post: the text, the row of reactions, comments with replies and the field for a new comment"
+            />
+            <h2>Reactions</h2>
             <p>
-                Reactions and comments are below the text of a post. What other readers wrote while the page is open shows after{" "}
-                <Ui>Reload</Ui> above the comments or when you come back to the tab; your own comments and reactions appear at once.
+                Click <Ui>React</Ui> under a post or a comment and choose one of ten reactions. To join a reaction someone has already left,
+                click it.
             </p>
+            <p>
+                You have one reaction for each post and each comment. Another one replaces it, and clicking the same one again removes it.
+            </p>
+            <h2>Write a comment</h2>
             <ul>
                 <li>
-                    <strong>Reactions.</strong> Click <Ui>React</Ui> (the smiley with a plus) and choose an emotion: 👍 Like, 👎 Dislike, ❤️
-                    Love, 👏 Applause, 🎉 Congratulations, 😄 Funny, 😮 Wow, 🤔 Doubtful, 😢 Sad, 😡 Outrageous. Each reader has one
-                    reaction per post: another emotion replaces the previous one, clicking your own again removes it. Comments can be
-                    reacted to the same way.
+                    To comment on the post, fill in <Ui>Write a comment</Ui> below the discussion and click <Ui>Send</Ui>.
                 </li>
                 <li>
-                    <strong>Comment.</strong> Type in the “Write a comment…” field under the discussion (up to 2,000 characters) and click{" "}
-                    <Ui>Send</Ui> (or press Ctrl+Enter). Comments are shown as threads, 10 per page, in the order they were written: a new
-                    one comes last and the page goes to it. Choose another order in <Ui>Comment order</Ui>: <Ui>Oldest</Ui> (the default),{" "}
-                    <Ui>Newest</Ui> or <Ui>Best</Ui> (more reactions and replies).
-                </li>
-                <li>
-                    <strong>Reply.</strong> <Ui>Reply</Ui> under any comment opens a reply field — the reply goes under that very comment,
-                    so a thread can have several levels. Above a reply you see whom it answers (“in reply to: …”). The line to the left of a
-                    thread collapses it (<Ui>Collapse the thread</Ui>). The first 5 replies are shown under a comment, <Ui>More replies</Ui>{" "}
-                    opens the rest; very deep threads (on a phone, deeper than two levels) open on their own with{" "}
-                    <Ui>Continue this thread</Ui>, and <Ui>Back to all comments</Ui> returns to the discussion. Very long threads (over 500
-                    replies) load in parts with the button at the end of the thread.
-                </li>
-                <li>
-                    <strong>Your comment</strong> can be edited with <Ui>Edit</Ui> (it gets an “(edited)” mark) or deleted with{" "}
-                    <Ui>Delete</Ui>. If someone has already replied, “The comment was deleted.” stays in its place so the thread holds
-                    together; nobody can reply to it any more, and it goes away with its last reply.
-                </li>
-                <li>
-                    <strong>Moderation.</strong> People with the “Manage news” permission can delete any comment; such deletions are
-                    recorded in the audit log (“Comment deleted”).
+                    To answer a person, click <Ui>Reply</Ui> under their comment. They get a notification that links to your reply.
                 </li>
             </ul>
             <p>
-                Only published posts can be commented on. If the editor has turned comments off, the post shows “Comments on this post are
-                turned off.” — reactions still work.
+                A comment can have up to 2,000 characters. <Kbd>Ctrl + Enter</Kbd> sends it from the keyboard.
             </p>
+            <p>
+                New comments from other people do not appear on their own. Click <Ui>Reload</Ui> above the discussion to see them.
+            </p>
+            <h2>Long discussions</h2>
+            <p>
+                The oldest comments come first. To start with others, choose “Newest” or “Best” in the <Ui>Comment order</Ui> list.
+            </p>
+            <p>
+                You see the first five replies to a comment. <Ui>More replies</Ui> shows the rest, and <Ui>Continue this thread</Ui> opens a
+                very deep branch. From there, <Ui>Back to all comments</Ui> returns to the whole discussion.
+            </p>
+            <h2>Edit or delete a comment</h2>
+            <p>
+                Your own comments have the <Ui>Edit</Ui> and <Ui>Delete</Ui> buttons. An edited comment is marked “(edited)”.
+            </p>
+            <p>
+                If a deleted comment already has replies, “The comment was deleted.” takes its place and the replies stay. Only people with
+                the “Manage news” permission can delete other people's comments.
+            </p>
+            <h2>If there is no comment field</h2>
+            <p>“Comments on this post are turned off.” means the author of the post decided so. Reactions still work.</p>
+            <Related topics={["news-read", "notifications-kinds"]} />
         </>
     );
 }

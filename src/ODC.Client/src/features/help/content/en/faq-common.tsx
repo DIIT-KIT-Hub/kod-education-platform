@@ -6,109 +6,79 @@ import { Faq, Question, Ref, Ui } from "@/features/help/components/Manual";
  */
 export function Content() {
     return (
-        <>
-            <Faq>
-                <Question title="How do I get access to ODC?">
-                    <p>
-                        There is no self-registration. Contact the HR department or the system administrator — they will create an account
-                        for you, and an invitation email will arrive at your work address. You choose the password yourself: click the
-                        button in the email (or <Ui>Activate</Ui> in the “New to ODC, or your password was reset?” block on the sign-in
-                        page). Then see “<Ref to="account-activation">Account activation</Ref>”.
-                    </p>
-                </Question>
-                <Question title="The authenticator code is not accepted.">
-                    <p>The most common reasons:</p>
-                    <ul>
-                        <li>the time on your phone is inaccurate — turn on automatic date and time;</li>
-                        <li>the code has already been used — each code works once, wait for the next one (up to 30 seconds);</li>
-                        <li>
-                            the app has several “ODC” entries — use the newest one (after setting up the authenticator again, the old
-                            entries can be deleted).
-                        </li>
-                    </ul>
-                    <p>
-                        If nothing helps, sign in with a recovery code and replace the authenticator on the <Ui>Security</Ui> tab of your
-                        profile.
-                    </p>
-                </Question>
-                <Question title="I lost my phone or deleted the authenticator app.">
-                    <p>
-                        Sign in with a recovery code (<Ui>Sign in with a recovery code</Ui> on the code page) or a passkey and, on the{" "}
-                        <Ui>Security</Ui> tab of your profile, click <Ui>Replace the authenticator</Ui>: another recovery code serves
-                        instead of a code from the old phone. If you have no recovery codes, ask the administrator to reset the
-                        authenticator. After the reset you enter a code from an email when you sign in and link the new phone.
-                    </p>
-                </Question>
-                <Question title="Why was I signed out of the cabinet?">
-                    <ul>
-                        <li>an hour passed without activity or 12 hours since sign-in — this is a security limit, just sign in again;</li>
-                        <li>you closed the browser and didn't check “Remember me on this device” when signing in;</li>
-                        <li>
-                            you changed your password or clicked <Ui>Sign out on other devices</Ui> on another device — the sign-ins on the
-                            other devices end within seconds;
-                        </li>
-                        <li>
-                            an administrator blocked the account, reset the password or the authenticator, or signed out all your sessions
-                            (after a password reset you receive an email and set a new password through the activation).
-                        </li>
-                    </ul>
-                </Question>
-                <Question title="A section I need is missing from the menu.">
-                    <p>
-                        The menu shows only the sections you have permissions for. Check your permissions in <Ui>Profile</Ui> →{" "}
-                        <Ui>My permissions</Ui> and create a request (<Ui>Support</Ui>) or write to the administrator. Changes to
-                        permissions take effect within 5 minutes at most, without signing in again.
-                    </p>
-                </Question>
-                <Question title="My document was rejected. What should I do?">
-                    <p>
-                        Open the document, read the reason at the top of its card, click <Ui>Edit</Ui>, correct the file, the details or the
-                        route, and click <Ui>Save and send for signing</Ui>. Those who have already signed the current file don't sign
-                        again; if you replace the file, everyone will have to sign it. Details — “
-                        <Ref to="documents-edit">Editing a draft or a rejected document</Ref>”.
-                    </p>
-                </Question>
-                <Question title="Can I change a document that is already in signing?">
-                    <p>
-                        As long as nobody has signed it, the author can click <Ui>Withdraw</Ui> — the document returns to drafts and can be
-                        edited. If someone has already signed it, the document can be changed only after one of the signers declines.
-                    </p>
-                </Question>
-                <Question title="Is my key or key password sent to the server?">
-                    <p>
-                        No. The key is read only in your browser, in a separate protected part of the page, and is released from memory
-                        right after signing. Only the finished signature (for documents, and once the signature of the cabinet's short
-                        statement that confirms your taxpayer ID) and service requests to the provider reach the server: the certificate
-                        status check and the timestamp (only a hash of the data).
-                    </p>
-                </Question>
-                <Question title="Which signature format should I choose?">
-                    <p>
-                        Unless the recipient requires something else — the recommended <strong>ASiC-E</strong> (selected by default). For a
-                        PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format most common in
-                        Ukraine — <strong>CAdES</strong>. Details — “<Ref to="signing-formats">Signature formats and levels</Ref>”.
-                    </p>
-                </Question>
-                <Question title="My key is on a token (Almaz, Crystal) or in the cloud (Diia.Signature). Can I sign?">
-                    <p>
-                        Not yet: for now the cabinet signs with file keys (see “<Ref to="signing-keys">Keys and providers</Ref>”). Support
-                        for cloud keys and tokens will be added later. Most providers, including Diia and the State Tax Service, issue file
-                        keys free of charge.
-                    </p>
-                </Question>
-                <Question title="Can I sign a document from my phone?">
-                    <p>
-                        Yes, if the key file is on your phone: the interface fully works on mobile devices. Signing is done in the browser
-                        the same way as on a computer.
-                    </p>
-                </Question>
-                <Question title="How do I print or save a page of the manual?">
-                    <p>
-                        Open the page of the manual and press Ctrl + P (⌘ + P on a Mac): only the text of the page is printed, without the
-                        menu and the search. To keep it as a file, choose the “Save as PDF” printer.
-                    </p>
-                </Question>
-            </Faq>
-        </>
+        <Faq>
+            <Question title="How do I get access to the cabinet?">
+                <p>
+                    Contact HR or an administrator: there is no self-registration. Once your account is created, you get an invitation email
+                    and choose the password yourself. Learn more: <Ref to="account-activation" />.
+                </p>
+            </Question>
+            <Question title="What if I forgot my password?">
+                <p>
+                    Ask an administrator to reset it. Then set a new one with a code from an email. Learn more: <Ref to="account-forgot" />.
+                </p>
+            </Question>
+            <Question title="Why doesn't the cabinet accept the authenticator code?">
+                <p>
+                    Most often the time on the phone is off: turn on automatic date and time. Each code works once, so wait for the next one
+                    after a failed attempt. If the app has several entries for the cabinet, use the newest.
+                </p>
+            </Question>
+            <Question title="How do I sign in if I lost my phone?">
+                <p>
+                    Sign in with a recovery code or a passkey, then replace the authenticator in your profile. If you have neither, an
+                    administrator resets the authenticator. Learn more: <Ref to="account-recovery" />.
+                </p>
+            </Question>
+            <Question title="Why does the cabinet ask me to sign in again?">
+                <p>
+                    A sign-in ends after an hour without activity, and after 12 hours at the latest. The same happens if you closed the
+                    browser without ticking <Ui>Remember me on this device</Ui>, or changed the password on another device. Learn more:{" "}
+                    <Ref to="account-sessions" />.
+                </p>
+            </Question>
+            <Question title="Why is a section missing from the menu?">
+                <p>
+                    The menu shows only the sections you have permission for. Check <Ui>My permissions</Ui> in your profile and ask an
+                    administrator to add the one you need. Reload the page once they have done it. Learn more: <Ref to="intro-access" />.
+                </p>
+            </Question>
+            <Question title="Why can't I see a document I was told about?">
+                <p>
+                    Signers see a document only after its author sends it for signing. Seeing the documents of a unit or the whole
+                    organization takes a separate permission. Learn more: <Ref to="documents-visibility" />.
+                </p>
+            </Question>
+            <Question title="My document was rejected. What now?">
+                <p>
+                    Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who
+                    have already signed don't sign twice. Learn more: <Ref to="documents-edit" />.
+                </p>
+            </Question>
+            <Question title="Can I change a document already sent for signing?">
+                <p>
+                    Yes, as long as nobody has signed it: the author clicks <Ui>Withdraw</Ui> and edits the document. After the first
+                    signature it can be changed only if one of the signers declines. Learn more: <Ref to="documents-author" />.
+                </p>
+            </Question>
+            <Question title="Does my key or its password reach the server?">
+                <p>
+                    No. Only your browser uses the key file and the password, and the cabinet gets the finished signature. Learn more:{" "}
+                    <Ref to="signing-how" />.
+                </p>
+            </Question>
+            <Question title="Can I sign with a key on a token or in the cloud?">
+                <p>
+                    Not yet: this will be added later. For now you need a key file from your provider. Learn more: <Ref to="signing-keys" />
+                    .
+                </p>
+            </Question>
+            <Question title="Can I sign a document from my phone?">
+                <p>
+                    Yes, if the key file is saved on the phone. The steps are the same as on a computer. Learn more:{" "}
+                    <Ref to="documents-sign" />.
+                </p>
+            </Question>
+        </Faq>
     );
 }

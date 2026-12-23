@@ -1,4 +1,4 @@
-import { Figure, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "requests-new" (English).
@@ -8,41 +8,50 @@ export function Content() {
     return (
         <>
             <p>
-                Found a bug, have an idea how to make the cabinet better, or don't know how to do something? Write a request — the people
-                who look after the cabinet will see it. Requests are available to every user.
+                Write to support if something does not work, you lack access or you have an idea for improving the cabinet. Every user can
+                create a request.
             </p>
-            <Figure
-                name="requests-new"
-                alt="The new request form"
-                caption="A new request: the category, the subject, the description, files and the priority."
-            />
             <Steps>
                 <li>
-                    Open <Ui>Support</Ui> in the menu (the <Ui>Communication</Ui> section) and click <Ui>New request</Ui>.
+                    In the menu, open <Ui>Communication</Ui> → <Ui>Support</Ui> and click <Ui>New request</Ui>.
                 </li>
                 <li>
-                    In the <Ui>What is the request about?</Ui> card, choose <Ui>Bug</Ui>, <Ui>Suggestion</Ui>, <Ui>Question</Ui>,{" "}
-                    <Ui>Access and permissions</Ui> or <Ui>Other</Ui>.
+                    Under <Ui>What is the request about?</Ui>, choose “Bug”, “Suggestion”, “Question”, “Access and permissions” or “Other”.
                 </li>
                 <li>
-                    Fill in <Ui>Subject</Ui> (briefly, up to 200 characters) and <Ui>Description</Ui>: what you did, what you expected and
-                    what happened instead; for a bug, the steps to repeat it.
+                    Fill in <Ui>Subject</Ui> and <Ui>Description</Ui>.
                 </li>
                 <li>
-                    If needed, click <Ui>Attach files</Ui> or drop files on the button: screenshots, documents, archives — up to 10 files of
-                    up to 25 MB each, 50 MB in all (the same types as in chats). Photos show in the request as thumbnails. If the space for
-                    files is used up, send the request without them.
+                    If needed, click <Ui>Attach files</Ui>.
                 </li>
                 <li>
-                    Under the attachments, choose the <Ui>Priority</Ui> (<Ui>Low</Ui>, <Ui>Normal</Ui>, <Ui>High</Ui>, <Ui>Critical</Ui> —
-                    when work has stopped) and click <Ui>Send request</Ui>.
+                    Choose the <Ui>Priority</Ui>.
+                </li>
+                <li>
+                    Click <Ui>Send request</Ui>.
                 </li>
             </Steps>
+            <p>The page of the request opens with its number. The people who handle requests get a notification.</p>
+            <Figure name="requests-new" alt="The new request form: the choice of a category, the subject and the description" />
+            <h2>What to write</h2>
+            <p>A detailed description saves messages back and forth. If something does not work, include:</p>
+            <ul>
+                <li>what you were doing and on which page;</li>
+                <li>what you expected and what happened instead;</li>
+                <li>the exact text of the message, with the request code if it shows one.</li>
+            </ul>
+            <p>Do not include passwords or sign-in codes: support does not need them.</p>
+            <h2>Files</h2>
             <p>
-                The request gets a number (for example “No. 12”), and the people who handle requests get a notification about it in the
-                cabinet and an email with a link to the request (if the administrator has set up email). The list of your requests with
-                their statuses is on the <Ui>Support</Ui> page; search works by number or subject.
+                Attach a screenshot or the document that caused the problem. A request can have up to 10 files, each up to 25 MB and all
+                together up to 50 MB. The accepted types are the same as <Ref to="chats-write">in chats</Ref>.
             </p>
+            <h2>Which priority to choose</h2>
+            <p>
+                “Normal” is chosen at first and is enough in most cases. Keep “Critical” for when work has stopped. Support can change the
+                priority.
+            </p>
+            <Related topics={["requests-follow", "faq-support"]} />
         </>
     );
 }
