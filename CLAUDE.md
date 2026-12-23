@@ -872,9 +872,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`odc:permission` granted, `odc:permission.denied`); query them through `ClaimType`/`ClaimValue` in LINQ. Positions
   and individual permissions live in the organization's database (see "Databases"); `PermissionResolver` combines them
   with the role catalog.
-- **Stateless JWT access tokens + rotating refresh tokens (RFC 9700 §4.14.2).** `JwtTokenService` issues ES256 JWTs (key:
-  `JwtSigningKey`, PEM from `Authentication:Jwt:SigningKeyPath` or generated into `App_Data/keys` encrypted with Data
-  Protection): access `at+jwt` (5 min; only the claims `JwtTokenService` lists: `sub`, `sid`, `auth_time`, `amr`, language, photo and
+- **Stateless JWT access tokens + rotating refresh tokens (RFC 9700 §4.14.2).** `JwtTokenService` issues ES256 JWTs — RS256
+  with an RSA key — (key: `JwtSigningKey`, PEM from `Authentication:Jwt:SigningKeyPath`, P-256 or RSA of 2048 bits and more
+  (`JwtKeyFile`: on Unix the start exits 2 when the group or others may read or write it), or a P-256 key generated into
+  `App_Data/keys` encrypted with Data Protection; one it cannot read is replaced, logged as critical and audited as
+  `auth.signing-key-replaced` by `JwtKeyMonitor`, which also warns of a file older than `SigningKeyLongestAge`, a year, and
+  of no `SigningKeyPath` outside Development). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
+  read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), and its claims are
+  required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
+  code. The kinds: access `at+jwt` (5 min; only the claims `JwtTokenService` lists: `sub`, `sid`, `auth_time`, `amr`, language, photo and
   permissions — never a name or an address, which the handler adds to the request's identity from the database: JWT-09)
   and `2fa+jwt` (between password and code). Keys that are only accepted, by their `kid`, are
   `Authentication:Jwt:VerificationKeyPaths` (a rotation: docs/DEPLOYMENT.md); `Organizations:Servers` above 1 without
@@ -1846,8 +1852,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is renewed for 30 min at most (`SignatureChain.LongestTurn`; audit SIG-01).
 - 2FA is mandatory; TOTP codes are single-use (the marker is saved through `AccountSaves`: after a lost race the code
   is checked again on the stored marker); secrets are encrypted with Data Protection. Authentication is JWT access
-  tokens + rotating refresh tokens (see "Identity tables and authentication"): only ES256 with server-fixed
-  `typ`/`iss`/`aud`/`kid`/lifetime is accepted, tokens live in `__Host-` `HttpOnly` `Secure` `SameSite` cookies (never
+  tokens + rotating refresh tokens (see "Identity tables and authentication"): only ES256, or RS256 of a
+  configured RSA key, with server-fixed `typ`/`iss`/`aud`/`kid`/lifetime is accepted, tokens live in `__Host-` `HttpOnly` `Secure` `SameSite` cookies (never
   readable by scripts), refresh token reuse revokes the family, the security stamp stays on the server. Do not weaken
   rotation (RFC 9700 §2.2.2 MUST for browser-held refresh tokens). Re-issuing the tokens of the current browser:
   `SignInManager.RefreshSignInAsync(user)` (password, language, photo, sign-out elsewhere) — it keeps `auth_time`, so it

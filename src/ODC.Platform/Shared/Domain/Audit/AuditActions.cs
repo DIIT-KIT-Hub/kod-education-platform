@@ -81,6 +81,9 @@ public static class AuditActions
     /// <summary>A just-rotated refresh token accepted from another browser or network than the one it was rotated for.</summary>
     public const string SessionAnomaly = "auth.session-anomaly";
 
+    /// <summary>The generated signing key of the tokens could not be read, and the server made a new one.</summary>
+    public const string SigningKeyReplaced = "auth.signing-key-replaced";
+
     /// <summary>User created.</summary>
     public const string UserCreated = "users.created";
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -9,16 +10,19 @@ using ODC.Platform.Infrastructure.Identity.SignIn;
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
 /// <summary>
-/// Issues and validates the cabinet's JWTs: compact JWS (RFC 7515/7519) signed with ES256 and explicitly typed, so the
-/// two kinds can never stand in for each other (RFC 8725 §3.11–3.12):
+/// Issues and validates the cabinet's JWTs: compact JWS (RFC 7515/7519) signed with ES256 — or RS256 when the
+/// configured key is an RSA one — and explicitly typed, so the two kinds can never stand in for each other (RFC 8725 §3.11–3.12):
 /// <list type="bullet">
 /// <item><c>at+jwt</c> — the access token (RFC 9068 claims: <c>iss</c>, <c>aud</c>, <c>sub</c>, <c>iat</c>, <c>exp</c>,
-/// <c>jti</c>, <c>client_id</c>) with the sign-in (<c>sid</c>, <c>auth_time</c>, <c>amr</c>), the language, the photo's
+/// <c>jti</c>, <c>client_id</c>; <c>amr</c> an array, as OpenID Connect defines it) with the sign-in (<c>sid</c>, <c>auth_time</c>, <c>amr</c>), the language, the photo's
 /// identifier and the effective permissions — never a name or an address, which anyone who reads the cookie would see (NIST
 /// SP 800-63B-4 §5.1.1).</item>
 /// <item><c>2fa+jwt</c> — the sign-in between the password and the second factor.</item>
 /// </list>
-/// Validation fixes the algorithm, type, issuer, audience, key (<c>kid</c>) and lifetime on the server (RFC 8725 §3.1–3.10).
+/// Validation reads the form strictly (<see cref="JwtCompactForm"/>), finds the key by its <c>kid</c> among the server's own
+/// keys and nowhere else (never by <c>jwk</c>, <c>jku</c>, <c>x5u</c> or <c>x5c</c>), accepts that key's only algorithm,
+/// fixes the type, the issuer, the audience and the lifetime on the server (RFC 8725 §3.1–3.12) and requires the claims
+/// the cabinet issues. Requirement by requirement: <c>docs/JWT-CONFORMANCE.md</c>.
 /// Refresh tokens are not JWTs: they are opaque, rotated and checked against the server (<see cref="RefreshTokenStore"/>).
 /// </summary>
 public sealed class JwtTokenService
@@ -32,6 +36,16 @@ public sealed class JwtTokenService
     /// The only client of the cabinet's API (<c>client_id</c>, RFC 9068 §2.2).
     /// </summary>
     private const string ClientId = "odc-web";
+
+    /// <summary>
+    /// The claim of the client.
+    /// </summary>
+    private const string ClientIdClaim = "client_id";
+
+    /// <summary>
+    /// What a media type may leave out in <c>typ</c> (RFC 7515 §4.1.9): <c>at+jwt</c> and <c>application/at+jwt</c> are one.
+    /// </summary>
+    private const string MediaTypePrefix = "application/";
 
     /// <summary>
     /// What an access token takes from the principal of the claims factory: everything else — the names, the address, the
@@ -240,7 +254,7 @@ public sealed class JwtTokenService
 
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
         var expires = issuedAt + _options.TwoFactorTokenLifetime;
-        var carried = claims.Where(c => !ReservedClaimTypes.Contains(c.Type) && c.Type != _securityStampClaimType).Select(static c => new Claim(c.Type, c.Value));
+        var carried = claims.Where(c => !ReservedClaimTypes.Contains(c.Type) && c.Type != _securityStampClaimType).Select(static c => new Claim(c.Type, c.Value)).ToList();
         return (Create(JwtDefaults.TwoFactorTokenType, TwoFactorAudience, carried, issuedAt, expires), expires);
     }
 
@@ -249,18 +263,114 @@ public sealed class JwtTokenService
     /// </summary>
     /// <param name="token">The compact token.</param>
     /// <returns>The validation result.</returns>
-    public Task<TokenValidationResult> ValidateAccessTokenAsync(string token) => _handler.ValidateTokenAsync(token, _accessRules);
+    public Task<TokenValidationResult> ValidateAccessTokenAsync(string token) => ValidateAsync(token, _accessRules, FindAccessClaimProblem);
 
     /// <summary>
-    /// Validates a second-factor token.
+    /// Validates a second-factor token. Never throws for a bad token: the result carries the reason.
     /// </summary>
     /// <param name="token">The compact token.</param>
     /// <returns>The validation result.</returns>
-    public Task<TokenValidationResult> ValidateTwoFactorTokenAsync(string token) => _handler.ValidateTokenAsync(token, _twoFactorRules);
+    public Task<TokenValidationResult> ValidateTwoFactorTokenAsync(string token) => ValidateAsync(token, _twoFactorRules, FindCommonClaimProblem);
+
+    /// <summary>
+    /// Finds a claim every token of the cabinet carries that is missing or of another type.
+    /// </summary>
+    /// <param name="payload">The payload of a verified token.</param>
+    /// <returns>The claim's name, or <see langword="null"/>.</returns>
+    private static string? FindCommonClaimProblem(JsonElement payload)
+    {
+        if (!HasText(payload, JwtRegisteredClaimNames.Jti))
+        {
+            return JwtRegisteredClaimNames.Jti;
+        }
+
+        return HasMoment(payload, JwtRegisteredClaimNames.Iat) ? null : JwtRegisteredClaimNames.Iat;
+    }
+
+    /// <summary>
+    /// Finds a claim of an access token (RFC 9068 §2.2) that is missing, of another type or not the cabinet's.
+    /// </summary>
+    /// <param name="payload">The payload of a verified token.</param>
+    /// <returns>The claim's name, or <see langword="null"/>.</returns>
+    private static string? FindAccessClaimProblem(JsonElement payload)
+    {
+        if (!HasText(payload, AppClaimTypes.Subject))
+        {
+            return AppClaimTypes.Subject;
+        }
+
+        if (!payload.TryGetProperty(ClientIdClaim, out var client) || client.ValueKind != JsonValueKind.String || !client.ValueEquals(ClientId))
+        {
+            return ClientIdClaim;
+        }
+
+        if (!HasMoment(payload, AppClaimTypes.AuthenticationTime))
+        {
+            return AppClaimTypes.AuthenticationTime;
+        }
+
+        if (!HasText(payload, AppClaimTypes.SessionId))
+        {
+            return AppClaimTypes.SessionId;
+        }
+
+        // Left out only when the sign-in's method is not known; an array of names otherwise.
+        if (payload.TryGetProperty(AppClaimTypes.AuthenticationMethod, out var methods)
+            && (methods.ValueKind != JsonValueKind.Array || methods.GetArrayLength() == 0 || methods.EnumerateArray().Any(static m => m.ValueKind != JsonValueKind.String)))
+        {
+            return AppClaimTypes.AuthenticationMethod;
+        }
+
+        return FindCommonClaimProblem(payload);
+    }
+
+    /// <summary>
+    /// Whether a claim is a text that is not empty.
+    /// </summary>
+    /// <param name="payload">The payload.</param>
+    /// <param name="name">The claim.</param>
+    /// <returns>The result.</returns>
+    private static bool HasText(JsonElement payload, string name)
+        => payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !value.ValueEquals(string.Empty);
+
+    /// <summary>
+    /// Whether a claim is a moment as the cabinet writes it: whole seconds (NumericDate, RFC 7519 §2).
+    /// </summary>
+    /// <param name="payload">The payload.</param>
+    /// <param name="name">The claim.</param>
+    /// <returns>The result.</returns>
+    private static bool HasMoment(JsonElement payload, string name)
+        => payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var seconds) && seconds > 0;
+
+    /// <summary>
+    /// Accepts only the algorithm of the key the token's <c>kid</c> found (RFC 8725 §3.1), compared exactly: the names are
+    /// case-sensitive (RFC 7515 §4.1.1).
+    /// </summary>
+    /// <param name="algorithm">The token's <c>alg</c>.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>The result.</returns>
+    private static bool IsAlgorithmOfKey(string algorithm, SecurityKey key)
+        => JwtSigningKey.AlgorithmOf(key) is { } expected && string.Equals(algorithm, expected, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The check of <c>typ</c>: a media type, so in any case and with or without <c>application/</c> (RFC 7515 §4.1.9,
+    /// RFC 9068 §4).
+    /// </summary>
+    /// <param name="expected">The required type in its short form.</param>
+    /// <returns>The validator.</returns>
+    private static TypeValidator TypeOf(string expected)
+        => (type, _, _) =>
+        {
+            var name = type is not null && type.StartsWith(MediaTypePrefix, StringComparison.OrdinalIgnoreCase) ? type[MediaTypePrefix.Length..] : type;
+            return string.Equals(name, expected, StringComparison.OrdinalIgnoreCase)
+                ? expected
+                : throw new SecurityTokenInvalidTypeException("The token is of another type.") { InvalidType = type };
+        };
 
     /// <summary>
     /// The lifetime check on the clock tokens are issued with (the handler's own check reads the system clock). It throws
-    /// the handler's usual exceptions, so an expired token is still told apart from a forged one.
+    /// the handler's usual exceptions, so an expired token is still told apart from a forged one. A token ends at its very
+    /// <c>exp</c>, not after it (RFC 7519 §4.1.4: not accepted "on or after").
     /// </summary>
     /// <param name="timeProvider">The clock.</param>
     /// <returns>The validator.</returns>
@@ -278,13 +388,45 @@ public sealed class JwtTokenService
                 throw new SecurityTokenNotYetValidException("The token is not valid yet.") { NotBefore = start };
             }
 
-            if (expires.Value < now - parameters.ClockSkew)
+            if (expires.Value <= now - parameters.ClockSkew)
             {
                 throw new SecurityTokenExpiredException("The token has expired.") { Expires = expires.Value };
             }
 
             return true;
         };
+
+    /// <summary>
+    /// Validates a token: its form, then its signature, times, audience, issuer and type by the library, then its claims.
+    /// </summary>
+    /// <param name="token">The compact token.</param>
+    /// <param name="rules">The rules of its kind.</param>
+    /// <param name="findClaimProblem">Finds a required claim that is missing or wrong.</param>
+    /// <returns>The validation result.</returns>
+    private async Task<TokenValidationResult> ValidateAsync(string token, TokenValidationParameters rules, Func<JsonElement, string?> findClaimProblem)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(token) || token.Length > MaximumTokenSize)
+            {
+                throw new SecurityTokenException("The token is empty or too long.");
+            }
+
+            using var payload = JwtCompactForm.ReadPayload(token);
+            var result = await _handler.ValidateTokenAsync(token, rules);
+            if (result.IsValid && findClaimProblem(payload.RootElement) is { } claim)
+            {
+                throw new SecurityTokenValidationException($"The claim '{claim}' is missing or wrong.");
+            }
+
+            return result;
+        }
+        catch (Exception exception) when (exception is SecurityTokenException or InvalidOperationException)
+        {
+            // InvalidOperationException: a text of the token is no valid Unicode.
+            return new TokenValidationResult { IsValid = false, Exception = exception };
+        }
+    }
 
     /// <summary>
     /// Builds the validation rules of one token kind.
@@ -301,10 +443,11 @@ public sealed class JwtTokenService
         ValidIssuer = _options.Issuer,
         ValidAudience = audience,
         IssuerSigningKeys = _key.VerificationKeys,
-        ValidAlgorithms = [JwtSigningKey.Algorithm],
-        ValidTypes = [type],
+        AlgorithmValidator = static (algorithm, key, _, _) => IsAlgorithmOfKey(algorithm, key),
+        TypeValidator = TypeOf(type),
         ValidateIssuer = true,
         ValidateAudience = true,
+        IgnoreTrailingSlashWhenValidatingAudience = false,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
         RequireSignedTokens = true,
@@ -325,12 +468,19 @@ public sealed class JwtTokenService
     /// <param name="issuedAt">The issue moment.</param>
     /// <param name="expires">The expiry.</param>
     /// <returns>The compact token.</returns>
-    private string Create(string type, string audience, IEnumerable<Claim> claims, DateTimeOffset issuedAt, DateTimeOffset expires)
+    private string Create(string type, string audience, IReadOnlyCollection<Claim> claims, DateTimeOffset issuedAt, DateTimeOffset expires)
     {
         var registered = new Dictionary<string, object> { [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N") };
         if (type == JwtDefaults.AccessTokenType)
         {
-            registered["client_id"] = ClientId;
+            registered[ClientIdClaim] = ClientId;
+        }
+
+        // An array even of one name (OpenID Connect Core §2, which RFC 9068 §2.2.1 refers to): a single claim would become a string.
+        var methods = claims.Where(static c => c.Type == AppClaimTypes.AuthenticationMethod).Select(static c => c.Value).ToList();
+        if (methods.Count > 0)
+        {
+            registered[AppClaimTypes.AuthenticationMethod] = methods;
         }
 
         return _handler.CreateToken(new SecurityTokenDescriptor
@@ -341,7 +491,7 @@ public sealed class JwtTokenService
             IssuedAt = issuedAt.UtcDateTime,
             NotBefore = issuedAt.UtcDateTime,
             Expires = expires.UtcDateTime,
-            Subject = new ClaimsIdentity(claims),
+            Subject = new ClaimsIdentity(claims.Where(static c => c.Type != AppClaimTypes.AuthenticationMethod)),
             Claims = registered,
             SigningCredentials = _key.SigningCredentials,
         });

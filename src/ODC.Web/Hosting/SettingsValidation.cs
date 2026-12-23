@@ -291,7 +291,8 @@ public static class SettingsValidation
     /// <summary>
     /// The tokens: lifetimes that make sense, outside Development short ones (what is ended or taken away must reach every
     /// token soon). Several servers need one signing key in every environment: each would generate its own, and a token of
-    /// one would be renewed by every other at each request.
+    /// one would be renewed by every other at each request. A key file must hold a key the tokens can be signed with, and on
+    /// Unix nobody but its owner may read or write the private one (JWT-N2).
     /// </summary>
     /// <param name="environment">The host environment.</param>
     /// <param name="organizations">The number of servers.</param>
@@ -326,6 +327,16 @@ public static class SettingsValidation
                 && (options.AccessTokenLifetime > LongestAccessToken || options.ClockSkew > LongestSkew || options.RefreshTokenReuseInterval > LongestReuse))
             {
                 failures.Add("Authentication:Jwt: outside Development AccessTokenLifetime must be at most 15 minutes, ClockSkew at most 2 minutes and RefreshTokenReuseInterval at most 1 minute.");
+            }
+
+            if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) || options.SigningKeyLongestAge <= TimeSpan.Zero)
+            {
+                failures.Add("Authentication:Jwt: Issuer and Audience must not be empty and SigningKeyLongestAge must be positive.");
+            }
+
+            if (JwtKeyFile.FindProblem(options, environment.ContentRootPath) is { } problem)
+            {
+                failures.Add(problem);
             }
 
             if (organizations.Value.Servers > 1 && string.IsNullOrWhiteSpace(options.SigningKeyPath))

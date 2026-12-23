@@ -266,6 +266,12 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         await File.WriteAllBytesAsync(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0", "Adobe-Japan1-UCS2.bcmap"), [1, 2, 3], TestContext.Current.CancellationToken);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         await File.WriteAllTextAsync(Path.Combine(_folder, "jwt.pem"), key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            // The start refuses a private key other accounts may read (JwtKeyFile).
+            File.SetUnixFileMode(Path.Combine(_folder, "jwt.pem"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(_folder, "test-ca.pem"), Authority.Root.ExportCertificatePem(), TestContext.Current.CancellationToken);
         if (_environment == Environments.Production)
         {

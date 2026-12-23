@@ -265,24 +265,37 @@ public sealed class JwtTokenTests : IDisposable
     }
 
     [Fact]
-    public void A_pem_key_must_be_p256()
+    public void A_pem_key_must_be_p256_or_rsa_of_2048_bits()
     {
-        var path = Path.Combine(_root, "rsa.pem");
-        using (var rsa = RSA.Create(2048))
+        var path = Path.Combine(_root, "key.pem");
+#pragma warning disable CA5385, S4426 // A weak key on purpose: it must be refused.
+        using (var weak = RSA.Create(1024))
+#pragma warning restore CA5385, S4426
         {
-            File.WriteAllText(path, rsa.ExportPkcs8PrivateKeyPem());
+            File.WriteAllText(path, weak.ExportPkcs8PrivateKeyPem());
         }
 
-        Assert.ThrowsAny<Exception>(() => NewKey(_root, path).Dispose());
+        Assert.Throws<InvalidOperationException>(() => NewKey(_root, path).Dispose());
 
         using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         File.WriteAllText(path, p384.ExportPkcs8PrivateKeyPem());
         Assert.Throws<InvalidOperationException>(() => NewKey(_root, path).Dispose());
 
         using var p256 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        File.WriteAllText(path, p256.ExportSubjectPublicKeyInfoPem());
+        Assert.ThrowsAny<Exception>(() => NewKey(_root, path).Dispose());
+
         File.WriteAllText(path, p256.ExportEncryptedPkcs8PrivateKeyPem("secret", new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 100_000)));
         using var loaded = NewKey(_root, path, "secret");
-        Assert.False(string.IsNullOrEmpty(loaded.SecurityKey.KeyId));
+        Assert.Equal(SecurityAlgorithms.EcdsaSha256, loaded.SigningCredentials.Algorithm);
+
+        using var rsa = RSA.Create(2048);
+        foreach (var pem in new[] { rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportRSAPrivateKeyPem() })
+        {
+            File.WriteAllText(path, pem);
+            using var strong = NewKey(_root, path);
+            Assert.Equal(SecurityAlgorithms.RsaSha256, strong.SigningCredentials.Algorithm);
+        }
     }
 
     /// <summary>

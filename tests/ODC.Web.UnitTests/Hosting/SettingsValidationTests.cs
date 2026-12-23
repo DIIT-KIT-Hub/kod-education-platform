@@ -231,6 +231,74 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public void A_key_the_tokens_cannot_be_signed_with_stops_the_start()
+    {
+        using var folder = new TemporaryFolder();
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions()));
+        var path = Path.Combine(folder.Path, "jwt.pem");
+
+        using (var p256 = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+        {
+            WriteKey(p256.ExportPkcs8PrivateKeyPem());
+        }
+
+        Assert.True(validator.Validate(null, new JwtOptions { SigningKeyPath = path, VerificationKeyPaths = [path] }).Succeeded);
+
+#pragma warning disable CA5385, S4426 // A weak key on purpose: it must be refused.
+        using (var weak = RSA.Create(1024))
+#pragma warning restore CA5385, S4426
+        {
+            WriteKey(weak.ExportPkcs8PrivateKeyPem());
+        }
+
+        Assert.Contains("2048", validator.Validate(null, new JwtOptions { SigningKeyPath = path }).FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("VerificationKeyPaths", validator.Validate(null, new JwtOptions { VerificationKeyPaths = [path] }).FailureMessage, StringComparison.Ordinal);
+
+        WriteKey("no key");
+        Assert.Contains("SigningKeyPath", validator.Validate(null, new JwtOptions { SigningKeyPath = path }).FailureMessage, StringComparison.Ordinal);
+
+        Assert.False(validator.Validate(null, new JwtOptions { Issuer = " " }).Succeeded);
+        Assert.False(validator.Validate(null, new JwtOptions { Audience = string.Empty }).Succeeded);
+        Assert.False(validator.Validate(null, new JwtOptions { SigningKeyLongestAge = TimeSpan.Zero }).Succeeded);
+
+        void WriteKey(string pem)
+        {
+            File.WriteAllText(path, pem);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.None, true)]
+    [InlineData(UnixFileMode.GroupRead, false)]
+    [InlineData(UnixFileMode.GroupWrite, false)]
+    [InlineData(UnixFileMode.OtherRead, false)]
+    [InlineData(UnixFileMode.OtherWrite, false)]
+    public void A_signing_key_others_may_read_or_write_stops_the_start(UnixFileMode others, bool valid)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The modes of files are checked on Unix only.");
+            return;
+        }
+
+        using var folder = new TemporaryFolder();
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var path = Path.Combine(folder.Path, "jwt.pem");
+        File.WriteAllText(path, key.ExportPkcs8PrivateKeyPem());
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | others);
+
+        foreach (var environment in new[] { "Production", "Development" })
+        {
+            var validator = new SettingsValidation.JwtSettings(Host(environment), Options.Create(new OrganizationOptions()));
+            Assert.Equal(valid, validator.Validate(null, new JwtOptions { SigningKeyPath = path }).Succeeded);
+        }
+    }
+
+    [Fact]
     public void Outside_development_revocation_is_checked_and_no_ca_is_trusted_besides_the_trust_list()
     {
         var production = new SigningSettings(Host("Production"));

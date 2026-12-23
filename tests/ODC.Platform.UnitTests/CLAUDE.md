@@ -24,7 +24,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   a page of its other messages, the operator's list, retry and discard of dead messages (audited; a retry weeks later
   runs only the reactions that had not had it), cleanup, another server's lock, every integration event named and
   round-tripping its JSON, no reaction depending on `ICurrentUser`);
-- JWT tokens (the listed claims only, the change of the signing key) and refresh rotation on **PostgreSQL**
+- JWT tokens (the listed claims only, the change of the signing key; `JwtForgeryTests`: every token the standards refuse,
+  written by hand, RS256 beside ES256, what a start tells of the key: docs/JWT-CONFORMANCE.md) and refresh rotation on **PostgreSQL**
   (`RefreshTokenRotationTests`: a family rotated while it ends, idle time moved only by activity, a copied token reported
   once, what a read remembers of a sign-in; a family begun and bound again only
   under the stamp the account has and the request knew — review R1-Z01 —, or when it is bound to it already — R1-A03; too

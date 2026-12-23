@@ -44,6 +44,7 @@
 | `organizations.restored`, `platform.restored`, `users.anonymized`, `storage.file-key-added` | журнал платформи | будь-яка, якої ніхто не планував | хтось виконує команди оператора | А |
 | `storage.platform-key-created` після першого запуску, `storage.platform-key-lost`, `audit.chain-key-created` після першого запуску | журнал платформи | будь-яка | втрачено або підмінено майстер-базу | А, Є |
 | `signing.trust-list-approved` | журнал платформи | будь-яка, якої ніхто не планував | чужий CA-сертифікат у списку довіри | А |
+| `auth.signing-key-replaced` | журнал платформи; критичний рядок логу | будь-яка | згенерований ключ токенів не читається: втрачено ключі Data Protection або хтось змінив файл | А, Б |
 | Відповіді 403 і 429 | `http.server.request.duration` за кодом, журнал nginx | уп'ятеро більше за звичайне за 10 хв | перебір адрес, підбір, перевантаження | лог за IP |
 | `odc.outbox.deliveries` з `odc.outcome="dead"`, `odc.email.dead` | метрики | понад 0 | збій доставки подій чи пошти | `outbox dead`, `email dead` |
 | Вік найновішої копії в `Organizations:BackupRoot` (кожна організація й `platform-…`) | файлова система | понад 26 год | розклад копій зупинився | лог `backup`, місце на диску |
@@ -88,7 +89,7 @@ SELECT action, count(*), min(occurred_at), max(occurred_at)
 
   ```bash
   sudo sh -c 'umask 077; openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out /etc/odc/jwt-signing-key.new'
-  sudo chown root:odc /etc/odc/jwt-signing-key.new && sudo chmod 640 /etc/odc/jwt-signing-key.new
+  sudo chown odc:odc /etc/odc/jwt-signing-key.new && sudo chmod 600 /etc/odc/jwt-signing-key.new
   sudo mv /etc/odc/jwt-signing-key.new /etc/odc/jwt-signing-key.pem && sudo systemctl restart odc
   ```
 

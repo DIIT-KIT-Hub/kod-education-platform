@@ -278,6 +278,7 @@ public static class DependencyInjection
             services.AddScoped<AccountSaves>();
             services.AddSingleton<JwtSigningKey>();
             services.AddSingleton<JwtTokenService>();
+            services.AddHostedService<JwtKeyMonitor>();
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
             services.AddSingleton<TokenCookies>();
