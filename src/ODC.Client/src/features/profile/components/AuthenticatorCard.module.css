@@ -1,0 +1,32 @@
+/* One step of the replacement: what to do, the field and the buttons, one under another. */
+.form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    animation: var(--ds-anim-fade-in);
+}
+
+/* The QR code keeps its white quiet zone in both themes: cameras need it. */
+.qr {
+    display: grid;
+    place-items: center;
+    width: fit-content;
+    padding: var(--ds-space-2);
+    border-radius: var(--ds-radius-lg);
+    background: #fff;
+}
+
+.qr img {
+    width: 9rem;
+    height: 9rem;
+}
+
+/* The key for typing by hand, beside its button. */
+.key {
+    padding: 0.3em 0.6em;
+    border-radius: 0.4rem;
+    background: var(--ds-color-surface-3);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-xs);
+    overflow-wrap: anywhere;
+}

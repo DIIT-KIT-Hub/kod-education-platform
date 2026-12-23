@@ -7,6 +7,7 @@ import type { PasskeyDto } from "@/shared/api/schema";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
 import { createPasskey, passkeyRefusal, supportsPasskeys } from "@/shared/lib/passkeys";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { passkeysQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -18,7 +19,7 @@ import { List, ListItem } from "@/shared/ui/List";
 import { OtpInput } from "@/shared/ui/OtpInput";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { passkeysQuery, profileApi } from "@/features/profile/api/profileApi";
+import { profileApi } from "@/features/profile/api/profileApi";
 import styles from "./PasskeysCard.module.css";
 
 /**
@@ -104,7 +105,7 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
     const used = formatDateTime(passkey.lastUsedAt);
 
     /**
-     * Removes the passkey after a confirmation.
+     * Removes the passkey after a confirmation (the server also asks for a fresh second factor: `fetchWithStepUp`).
      */
     async function remove(): Promise<void> {
         const confirmed = await confirm({

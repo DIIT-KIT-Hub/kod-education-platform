@@ -17,3 +17,12 @@ export const profileQuery = queryOptions({
     queryKey: profileKeys.all,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/profile", { signal })),
 });
+
+/**
+ * The passkeys of the signed-in person (the security page lists them, the confirmation of a sensitive action offers them
+ * beside the code).
+ */
+export const passkeysQuery = queryOptions({
+    queryKey: [...profileKeys.all, "passkeys"] as const,
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/profile/passkeys", { signal })),
+});

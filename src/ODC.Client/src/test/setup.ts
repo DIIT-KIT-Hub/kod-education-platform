@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, vi } from "vitest";
+import { settleStepUp } from "@/shared/api/stepUp";
 import { activateLocale } from "@/shared/i18n/i18n";
 import { clearConfirm } from "@/shared/ui/ConfirmHost";
 import { clearToasts } from "@/shared/ui/Toast";
@@ -50,6 +51,7 @@ afterEach(() => {
     window.getSelection()?.removeAllRanges();
     clearToasts();
     clearConfirm();
+    settleStepUp(false);
     server.resetHandlers();
     window.history.replaceState(null, "", "/");
 });

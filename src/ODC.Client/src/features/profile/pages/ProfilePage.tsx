@@ -11,6 +11,7 @@ import type { ProfileDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
+import { isEmailCode, normalizeEmailCode } from "@/shared/lib/emailCode";
 import { setTheme, useTheme, type Theme } from "@/shared/lib/preferences";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
@@ -34,7 +35,6 @@ import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { ColorsCard } from "@/features/profile/components/ColorsCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
-import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCode";
 import styles from "./profile.module.css";
 
 /**

@@ -9,6 +9,7 @@ import { router } from "@/app/router/router";
 import { queryClient } from "@/app/providers/queryClient";
 import { onUnauthorized } from "@/shared/api/client";
 import { organizationBase } from "@/shared/api/organization";
+import { settleStepUp } from "@/shared/api/stepUp";
 import { activateLocale, i18n } from "@/shared/i18n/i18n";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
@@ -34,6 +35,7 @@ onUnauthorized(() => {
     }
 
     signingOut = true;
+    settleStepUp(false);
     void disconnectLive();
     const signIn = signInAfterExpiry(router.state.location, organizationBase);
     forgetSignedOut(queryClient);

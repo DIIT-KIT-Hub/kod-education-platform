@@ -1553,6 +1553,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/authenticator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewAuthenticatorRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecoveryCodesResponseDto"];
+                    };
+                };
+            };
+        };
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorProofRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthenticatorDraftDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile/passkeys": {
         parameters: {
             query?: never;
@@ -2002,6 +2064,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/step-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StepUpRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/step-up/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasskeyOptionsDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/step-up/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasskeyStepUpRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/context": {
         parameters: {
             query?: never;
@@ -2306,6 +2477,82 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["RecoveryCodesResponseDto"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/authenticator/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorCodeRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthenticatorCodeSentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/authenticator/email-code/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorCodeConfirmationDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -6042,6 +6289,48 @@ export interface components {
              */
             organizations: components["schemas"]["OrganizationSummaryDto"][];
         };
+        /** @description The code e-mailed before a new authenticator is connected after a reset. */
+        AuthenticatorCodeConfirmationDto: {
+            /** @description The token the code came with. */
+            token: string;
+            /** @description The code as typed. */
+            code: string;
+        };
+        /** @description A request for the code that lets a new authenticator be connected after a reset. */
+        AuthenticatorCodeRequestDto: {
+            /** @description The token of the code the browser holds, or `null`. */
+            previousToken: null | string;
+        };
+        /** @description A code e-mailed to the account's address. */
+        AuthenticatorCodeSentDto: {
+            /** @description The opaque token to send back with the code (the server keeps nothing). */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the code stops being valid.
+             */
+            expiresAt: string;
+        };
+        /**
+         * @description A new authenticator to connect: the browser sends the token back with the first code of the application
+         *             (`PUT /api/v1/profile/authenticator`).
+         */
+        AuthenticatorDraftDto: {
+            /** @description The opaque token (the server keeps nothing). */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When it stops being valid.
+             */
+            expiresAt: string;
+            /** @description The key and its QR code. */
+            setup: components["schemas"]["AuthenticatorSetupResponseDto"];
+        };
+        /** @description The proof that the owner replaces the authenticator. */
+        AuthenticatorProofRequestDto: {
+            /** @description The current code of the former authenticator, or a recovery code when it is lost. */
+            code: string;
+        };
         /** @description The key of a new authenticator. */
         AuthenticatorSetupResponseDto: {
             /** @description The Base32 key, for copying. */
@@ -6895,6 +7184,13 @@ export interface components {
              * @description The size of both renditions in bytes.
              */
             size: number;
+        };
+        /** @description The first code of the new authenticator. */
+        NewAuthenticatorRequestDto: {
+            /** @description The token `POST /api/v1/profile/authenticator` answered. */
+            token: string;
+            /** @description The code. */
+            code: string;
         };
         /** @description A new passkey. */
         NewPasskeyRequestDto: {
@@ -7925,6 +8221,11 @@ export interface components {
             credential: string;
             /** @description Whether the sign-in survives the browser session. */
             rememberMe: boolean;
+        };
+        /** @description The browser's answer to the options of a confirmation. */
+        PasskeyStepUpRequestDto: {
+            /** @description The answer as JSON (`AuthenticationResponseJSON`). */
+            credential: string;
         };
         /** @description A sign-in that passed the password step and waits for the second factor. */
         PendingSignInResponseDto: {
@@ -9379,6 +9680,11 @@ export type AuditChangeDto = components['schemas']['AuditChangeDto'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuditPersonDto = components['schemas']['AuditPersonDto'];
 export type AuthContextResponseDto = components['schemas']['AuthContextResponseDto'];
+export type AuthenticatorCodeConfirmationDto = components['schemas']['AuthenticatorCodeConfirmationDto'];
+export type AuthenticatorCodeRequestDto = components['schemas']['AuthenticatorCodeRequestDto'];
+export type AuthenticatorCodeSentDto = components['schemas']['AuthenticatorCodeSentDto'];
+export type AuthenticatorDraftDto = components['schemas']['AuthenticatorDraftDto'];
+export type AuthenticatorProofRequestDto = components['schemas']['AuthenticatorProofRequestDto'];
 export type AuthenticatorSetupResponseDto = components['schemas']['AuthenticatorSetupResponseDto'];
 export type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequestDto'];
 export type ChatAttachmentDto = components['schemas']['ChatAttachmentDto'];
@@ -9434,6 +9740,7 @@ export type LanguageRequestDto = components['schemas']['LanguageRequestDto'];
 export type LoginRequestDto = components['schemas']['LoginRequestDto'];
 export type LoginResponseDto = components['schemas']['LoginResponseDto'];
 export type MediaDto = components['schemas']['MediaDto'];
+export type NewAuthenticatorRequestDto = components['schemas']['NewAuthenticatorRequestDto'];
 export type NewPasskeyRequestDto = components['schemas']['NewPasskeyRequestDto'];
 export type NewPasswordRequestDto = components['schemas']['NewPasswordRequestDto'];
 export type NewsArticleDto = components['schemas']['NewsArticleDto'];
@@ -9472,6 +9779,7 @@ export type PaletteDto = components['schemas']['PaletteDto'];
 export type PasskeyDto = components['schemas']['PasskeyDto'];
 export type PasskeyOptionsDto = components['schemas']['PasskeyOptionsDto'];
 export type PasskeySignInRequestDto = components['schemas']['PasskeySignInRequestDto'];
+export type PasskeyStepUpRequestDto = components['schemas']['PasskeyStepUpRequestDto'];
 export type PendingSignInResponseDto = components['schemas']['PendingSignInResponseDto'];
 export type PermissionDto = components['schemas']['PermissionDto'];
 export type PhotoCropFormDto = components['schemas']['PhotoCropFormDto'];

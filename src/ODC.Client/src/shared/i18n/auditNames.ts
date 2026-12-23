@@ -66,6 +66,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     ArchivedFrom: msg({ message: "Статус до архіву", context: "audit-field" }),
     ArticleId: msg({ message: "Новина", context: "audit-field" }),
     AssigneeId: msg({ message: "Виконавець", context: "audit-field" }),
+    AuthenticatorResetAt: msg({ message: "Автентифікатор скинуто", context: "audit-field" }),
     AuthorId: msg({ message: "Автор", context: "audit-field" }),
     AwaitsActivation: msg({ message: "Очікує активації", context: "audit-field" }),
     Background: msg({ message: "Тло сторінки", context: "audit-field" }),

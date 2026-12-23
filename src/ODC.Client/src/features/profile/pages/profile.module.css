@@ -102,7 +102,7 @@
 
 .codes {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
     gap: var(--ds-space-2);
     margin: 0;
     padding: 0;

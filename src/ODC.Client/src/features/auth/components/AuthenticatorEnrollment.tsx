@@ -19,6 +19,7 @@ import { completeSignIn } from "@/features/auth/lib/flow";
 import { useRefusedCode } from "@/features/auth/lib/refusedCode";
 import styles from "@/features/auth/pages/auth.module.css";
 import { AuthHeader } from "./AuthHeader";
+import { MailboxCode } from "./MailboxCode";
 
 /**
  * Props of {@link LinkAuthenticator}.
@@ -34,7 +35,8 @@ export interface LinkAuthenticatorProps {
 
 /**
  * Links the authenticator app of a sign-in waiting for the second factor: QR code or key, then the first code. The
- * user is signed in when the code is right; after a refused one the field is empty and ready for the next.
+ * user is signed in when the code is right; after a refused one the field is empty and ready for the next. After an
+ * administrator's reset the key is given only once the code e-mailed to the owner is entered ({@link MailboxCode}).
  * @param props The props.
  * @returns The step.
  */
@@ -77,6 +79,17 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
     }
 
     const submit = handleSubmit(enroll);
+
+    if (key.data === null) {
+        return (
+            <MailboxCode
+                badge={badge}
+                onConfirmed={async () => {
+                    await key.refetch();
+                }}
+            />
+        );
+    }
 
     return (
         <>
