@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Profile.Services;
-using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -10,6 +10,7 @@ using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Text;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
@@ -22,23 +23,27 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 /// the whole change is decided and made afterwards on the account as the database holds it, and made again on it when
 /// its save loses a race (<see cref="IIdentityService.UpdateAsync(User, Func{Task{Result}})"/>, review R1-Y04: the values
 /// were decided before the check and written over whatever it read). Both are saved only while the sign-in of the request
-/// stands (review R1-A02).
+/// stands (review R1-A02). Whether the new address is taken is asked only after a right code and answered by the rule of the
+/// user card (<see cref="AccountAddresses"/>, review SF-1): a stolen session learned without any code who has an account in
+/// the cabinet, and nothing counted or recorded it.
 /// </summary>
-/// <param name="db">The database context.</param>
 /// <param name="account">The current user's account.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="outbox">Queues the notice to the former address with the change.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
 /// <param name="activationRequests">The activation requests (closed when the address changes).</param>
+/// <param name="addresses">What a typed address tells of the accounts elsewhere.</param>
+/// <param name="accessScope">The administration scopes.</param>
 internal sealed class UpdateProfileHandler(
-    MasterDbContext db,
     ProfileAccount account,
     IIdentityService identity,
     IAuditLogger audit,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
-    IActivationRequests activationRequests) : IRequestHandler<UpdateProfileCommand, Result>
+    IActivationRequests activationRequests,
+    AccountAddresses addresses,
+    IAccessScope accessScope) : IRequestHandler<UpdateProfileCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateProfileCommand request, CancellationToken cancellationToken)
@@ -78,12 +83,6 @@ internal sealed class UpdateProfileHandler(
             return Error.Forbidden(Texts.T("ПІБ та електронну пошту змінює адміністратор Вашої організації або відділ кадрів."));
         }
 
-        var normalizedEmail = email.ToUpperInvariant();
-        if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != user.Id, cancellationToken))
-        {
-            return Error.Conflict(Texts.T("Користувач із такою електронною поштою вже існує."));
-        }
-
         // The e-mail is the sign-in name and the address of the activation codes: a stolen session must not move it.
         var steppedUp = false;
         if (!string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
@@ -92,6 +91,13 @@ internal sealed class UpdateProfileHandler(
             {
                 await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний код підтвердження (зміна пошти)", cancellationToken);
                 return StepUpRequired();
+            }
+
+            // Without the right code a free and a taken address answer alike; with it, as on the card of a user.
+            var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
+            if (await addresses.CheckIsFreeAsync(email, scope, "Зміна власної пошти в профілі", cancellationToken) is { } taken)
+            {
+                return taken;
             }
 
             steppedUp = true;

@@ -1,17 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Users.Dtos;
-using ODC.Modules.People.Users.Options;
-using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
-using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
-using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
@@ -38,9 +34,6 @@ namespace ODC.Modules.People.Users.Services;
 /// <param name="permissions">Resolves effective permissions.</param>
 /// <param name="accountPermissions">The permissions of an account in every organization it works in.</param>
 /// <param name="accessScope">The administration scopes.</param>
-/// <param name="guards">Counts the refused addresses of a person.</param>
-/// <param name="limits">How many addresses of other organizations' accounts a person may be refused in a day.</param>
-/// <param name="audit">Records the refused addresses.</param>
 /// <param name="outbox">The e-mail outbox.</param>
 /// <param name="emailOptions">The e-mail settings (site address for the links).</param>
 /// <param name="domainEvents">The domain events of the request (a person who left the organization).</param>
@@ -56,9 +49,6 @@ internal sealed class UserDirectory(
     IPermissionResolver permissions,
     IAccountPermissions accountPermissions,
     IAccessScope accessScope,
-    SignInGuardStore guards,
-    IOptions<UserRateLimitOptions> limits,
-    IAuditLogger audit,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
     DomainEvents domainEvents,
@@ -90,21 +80,6 @@ internal sealed class UserDirectory(
     /// account by its e-mail (review R2-V03), since they see every account anyway.
     /// </summary>
     public const string TaxNumberTakenByMessage = "Цей РНОКПП уже вказано в обліковому записі {0}: одна людина має один обліковий запис, і підпис її ключем належить лише йому.";
-
-    /// <summary>
-    /// The error shown when an account the administrator may not see holds the typed address (audit finding TEN-05).
-    /// </summary>
-    public const string AddressUnavailableMessage = "Цю адресу не можна використати. Якщо вона належить людині, яку Ви додаєте, зверніться до адміністратора платформи.";
-
-    /// <summary>
-    /// The error code of an address that cannot be used.
-    /// </summary>
-    public const string AddressUnavailableCode = "address_unavailable";
-
-    /// <summary>
-    /// The error code of a person who used up the refused addresses of a day.
-    /// </summary>
-    public const string TooManyAddressesCode = "too_many_addresses";
 
     /// <summary>
     /// The error code of a change of one's own account that goes through the profile.
@@ -193,13 +168,6 @@ internal sealed class UserDirectory(
             ? Error.Conflict(Texts.T(TaxNumberTakenByMessage, holderEmail), TaxNumber.TakenCode)
             : Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumber.TakenCode);
     }
-
-    /// <summary>
-    /// The refusal of any new address once the day's refusals are used up.
-    /// </summary>
-    /// <returns>The error.</returns>
-    public static Error TooManyForeignAddresses()
-        => new(TooManyAddressesCode, Texts.T("За останню добу забагато адрес не вдалося використати. Спробуйте завтра або зверніться до адміністратора платформи."), ErrorType.TooManyRequests);
 
     /// <summary>
     /// Leaves out the copies of people who work elsewhere and hold no position here: a platform administrator at work
@@ -608,93 +576,6 @@ internal sealed class UserDirectory(
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Checks that a typed address is free for an account (audit finding TEN-05). The addresses of accounts are unique in
-    /// the whole cabinet, so a taken one has to be refused in the end; what the refusal says depends on what the
-    /// administrator may see anyway: a platform administrator, and whoever has the person among the people of their
-    /// organizations, is told that the user exists; for any other account — of another organization, or without a position
-    /// anywhere — the answer only says that the address cannot be used, is recorded in the platform's trail and counts
-    /// against the person's daily limit (<see cref="RefuseForeignAddressesAsync"/>). Call it last, once the rest of the
-    /// form is valid: a form refused for another reason tells nothing about its address.
-    /// </summary>
-    /// <param name="email">The normalized address.</param>
-    /// <param name="scope">The administration scope of the change.</param>
-    /// <param name="operation">What is being done, for the audit entry.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>An error or <see langword="null"/>.</returns>
-    public async Task<Error?> CheckAddressIsFreeAsync(string email, AdministrationScope scope, string operation, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(email);
-        ArgumentNullException.ThrowIfNull(scope);
-        if (await CheckAddressLimitAsync(scope, cancellationToken) is { } spent)
-        {
-            return spent;
-        }
-
-        var normalized = email.ToUpperInvariant();
-        var holder = await db.Users.AsNoTracking().Where(u => u.NormalizedEmail == normalized).Select(static u => (Guid?)u.Id).FirstOrDefaultAsync(cancellationToken);
-        if (holder is not { } id)
-        {
-            return null;
-        }
-
-        return scope.IsCabinetWide || scope.Overlaps((await GetPositionUnitsAsync([id], cancellationToken)).GetValueOrDefault(id) ?? [])
-            ? Error.Conflict(Texts.T("Користувач із такою електронною поштою вже існує."))
-            : await RefuseForeignAddressesAsync(1, operation, cancellationToken) ?? Error.Conflict(Texts.T(AddressUnavailableMessage), AddressUnavailableCode);
-    }
-
-    /// <summary>
-    /// Refuses further addresses to a person who used up the day's refusals (<see cref="RefuseForeignAddressesAsync"/>):
-    /// asked before an address is looked up, so a free and a taken one answer alike. A platform administrator sees every
-    /// account and is not limited.
-    /// </summary>
-    /// <param name="scope">The administration scope of the change.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The refusal or <see langword="null"/>.</returns>
-    public async Task<Error?> CheckAddressLimitAsync(AdministrationScope scope, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        return !scope.IsCabinetWide && currentUser.Id is { } me && await guards.LockedUntilAsync(SignInGuardStore.ForeignAddressesKey(me), cancellationToken) is not null
-            ? TooManyForeignAddresses()
-            : null;
-    }
-
-    /// <summary>
-    /// Counts addresses refused because an account the person may not see holds them, and records the refusal in the
-    /// platform's trail (who, in which organization, how many; never the addresses: the trail is no list of whose they
-    /// are). At most <see cref="UserRateLimitOptions.ForeignAddresses"/> a day are answered; past it nothing more is told until
-    /// a day later. A trial import counts like a real one.
-    /// </summary>
-    /// <param name="count">The addresses refused.</param>
-    /// <param name="operation">What was being done.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The refusal to answer at all when they pass the day's limit, else <see langword="null"/>.</returns>
-    public async Task<Error?> RefuseForeignAddressesAsync(int count, string operation, CancellationToken cancellationToken)
-    {
-        if (currentUser.Id is not { } me)
-        {
-            return TooManyForeignAddresses();
-        }
-
-        // The guard locks at its threshold: the one past the limit locks it and is not answered any more.
-        var day = TimeSpan.FromDays(1);
-        var limit = new SignInGuardLimits(limits.Value.ForeignAddresses + 1, day, day);
-        var passed = false;
-        for (var counted = 0; counted < count && !passed; counted++)
-        {
-            var reservation = await guards.ReserveAsync(SignInGuardStore.ForeignAddressesKey(me), limit, cancellationToken);
-            passed = !reservation.Allowed || reservation.Locks;
-        }
-
-        await audit.WriteAsync(
-            AuditActions.UserAddressesRefused,
-            me,
-            currentUser.DisplayName,
-            $"{operation} в організації {context.Require().Code}: адрес, що належать обліковим записам поза організаціями адміністратора, — {count}{(passed ? "; денний ліміт вичерпано" : string.Empty)}",
-            cancellationToken);
-        return passed ? TooManyForeignAddresses() : null;
     }
 
     /// <summary>

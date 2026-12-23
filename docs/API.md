@@ -204,6 +204,7 @@
 | `/users/{id}` | `GET`, `PUT` |
 | `/users/{id}/authenticator` | `DELETE` |
 | `/users/{id}/invitations` | `POST` |
+| `/users/{id}/lockout` | `DELETE` |
 | `/users/{id}/password-resets` | `POST` |
 | `/users/{id}/sessions` | `DELETE` |
 | `/users/{id}/status` | `PUT` |

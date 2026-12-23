@@ -982,7 +982,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     attempt): 30 failures within an hour from unknown devices lock **new devices** for 15 min, and while the failures
     stay at the threshold every further one locks again (one try per lock). Guessing from everywhere never locks the
     owner out of their own browser. Unknown addresses get guard rows too (same timing).
-  An administrator's "end all sessions" (`IIdentityService.UnlockAsync`) forgets the lock; the user card shows
+  An administrator's unlock (`DELETE /api/v1/users/{id}/lockout`, `UnlockUser`, with a fresh confirmation; `IIdentityService.UnlockAsync`)
+  forgets the lock, "end all sessions" does not (review SF-3: it needs no confirmation); the user card shows
   `NewDevicesLockedUntil` and `LockedOutUntil`. `SignInGuardCleanupService` removes stale rows.
   Identity's own lockout (`AccessFailedCount`, `LockoutEnd`: 5 failures, 15 min) is fed only by wrong second-factor
   codes and wrong current passwords, counted by `AccountLockout` (platform, review R1-Q01): every attempt is
@@ -1072,16 +1073,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   version works and is hashed by the first code used.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
-  Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second
-  factor is enabled only while the account still holds the key the code was checked against.
+  The code is checked against the draft itself (`NewAuthenticator.FindStep`, counted by `AccountLockout` like every code), and one
+  save writes the key, the step its code used up and the enabling (review SF-8); every attempt of that save refuses once
+  another sign-in enrolled an authenticator (review R1-Z03).
 - **Dangerous changes ask for the second factor again** (step-up, audit AUTH-01; OWASP ASVS 5.0 §7.5.3): a command
   marked `[RequiresStepUp]` (shared kernel) runs only within ten minutes of a confirmation in this very sign-in
   (`IStepUp` → `StepUp`: `RefreshTokenFamily.ConfirmedAt`; a completed second factor or passkey counts), checked by
   `AuthorizationDecorator` after the permission; else 403 `step_up_required` (`StepUpRefusal`). The person confirms at
   `/api/v1/auth/step-up` with the authenticator's code (counted by `AccountLockout`) or a passkey, audited as
   `auth.step-up`. Marked: accounts (create, change, status, both resets, import), roles, an organization's life and
-  passwords, removing a passkey, ending another sign-in of one's own. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
-  list and the reasons of the administrative commands left out: a new one goes into either. The profile's own
+  passwords, lifting the locks of a sign-in, one's own new password, removing a passkey, ending another sign-in of one's own. Creating or changing a **root unit** (a whole
+  organization) asks in its handler (`IStepUp.RefusalAsync`, review SF-2), an ordinary unit does not. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
+  list and the reasons of the commands on people, roles, organizations, the structure and the profile left out: a new one goes into either. The profile's own
   `step_up_required` (400, the e-mail change) is another answer: the code travels with that request.
 - **One's own account is changed in the profile, not on the card** (AUTH-01): the card refuses one's own password reset,
   authenticator reset and new address (400 `own_account`), whatever permissions one holds. **Replacing the authenticator**: `POST` then
@@ -1092,7 +1095,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **After an administrator's reset of the authenticator the password alone enrols nothing** (AUTH-02):
   `User.AuthenticatorResetAt` makes `login/authenticator` answer 403 `email_code_required` until the code e-mailed to
   the account's address is entered in that pending sign-in (`login/authenticator/email-code`, `…/confirmation`;
-  `EmailConfirmations` with a purpose of its own, at most 5 e-mails an hour, the check counted by a guard of its own). The
+  `EmailConfirmations` with a purpose of its own, at most 5 e-mails an hour, the check counted by a guard of its own; both by
+  the account and the client's network, with a ceiling of 20 an hour per account, `SignInGuardStore.ReserveBothAsync`, and both
+  forgotten by a new reset, a password reset and an unlock: review SF-4). The
   address may be unproven (the e-mail names nobody then); without e-mail configured it answers 503 `email_unavailable` and
   nothing is enrolled. An activation (it proved the address) and an enrolment clear the mark. An account that never had an
   authenticator still enrols by the password alone.
@@ -1882,7 +1887,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   saved. A new path of that kind does the same. A cabinet already locked out: `grant-administrator`
   (`AdministratorGrants`).
 - **An address used elsewhere tells nothing more than that it cannot be used** (audit finding TEN-05;
-  `UserDirectory.CheckAddressIsFreeAsync`, the import): looked up after everything else is valid; held by an account
+  `AccountAddresses` of the platform: the card, the import and one's own profile, there only after the right code of the
+  authenticator, review SF-1): looked up after everything else is valid; held by an account
   without a position in the administrator's organizations it answers `address_unavailable`, audited as
   `users.addresses-refused` in the platform's trail (never the address), at most `RateLimits:ForeignAddresses` (100) a
   day per person, then 429 `too_many_addresses` for every address.

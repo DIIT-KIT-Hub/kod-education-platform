@@ -14,8 +14,9 @@ namespace ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
 /// E-mails a six-digit code to the address the account has now: the same codes and tokens as the confirmation of an address
 /// (<see cref="EmailConfirmations"/>), of a purpose of their own. An address the owner never proved gets it as well, naming
 /// nobody: the password is still needed besides, so a stranger's mailbox opens nothing, and an administrator who corrects the
-/// address moves the code with it. At most <see cref="MailLimits"/> an hour, counted before the code is made, whoever
-/// passed the password step: the answers tell nothing the password step did not.
+/// address moves the code with it. At most <see cref="MailLimits"/> an hour from one network and <see cref="MailCeiling"/>
+/// of the account (review SF-4: whoever knew the password used up the owner's e-mails too), counted before the code is made,
+/// whoever passed the password step: the answers tell nothing the password step did not.
 /// </summary>
 /// <param name="flow">The pending sign-in.</param>
 /// <param name="confirmations">Issues the code.</param>
@@ -32,9 +33,14 @@ internal sealed class SendAuthenticatorCodeHandler(
     IAuditLogger audit) : IRequestHandler<SendAuthenticatorCodeCommand, Result<AuthenticatorCodeSentDto>>
 {
     /// <summary>
-    /// The budget of an account: five e-mails an hour, then one an hour while they go on.
+    /// The budget of one network: five e-mails an hour, then one an hour while they go on.
     /// </summary>
     public static readonly SignInGuardLimits MailLimits = new(5, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+
+    /// <summary>
+    /// The ceiling of an account over every network, as of the codes of an activation: a mailbox is never flooded.
+    /// </summary>
+    public static readonly SignInGuardLimits MailCeiling = new(20, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
 
     /// <inheritdoc />
     public async Task<Result<AuthenticatorCodeSentDto>> HandleAsync(SendAuthenticatorCodeCommand request, CancellationToken cancellationToken)
@@ -50,12 +56,17 @@ internal sealed class SendAuthenticatorCodeHandler(
             return new Error(EmailOptions.UnavailableCode, Texts.T("Надсилання листів не налаштовано, тому підключити новий автентифікатор зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
-        var reservation = await guards.ReserveAsync(SignInGuardStore.AuthenticatorCodeMailKey(user.Id), MailLimits, cancellationToken);
+        var reservation = await guards.ReserveBothAsync(
+            SignInGuardStore.AuthenticatorCodeMailKey(user.Id, flow.Source),
+            MailLimits,
+            SignInGuardStore.AuthenticatorCodeMailKey(user.Id, source: null),
+            MailCeiling,
+            cancellationToken);
         if (!reservation.Allowed)
         {
             return new Error(SignInFlow.TooManyCodesCode, Texts.T("Забагато запитів на код. Спробуйте пізніше."), ErrorType.TooManyRequests)
             {
-                RetryAfter = reservation.LockedUntil - timeProvider.GetUtcNow(),
+                RetryAfter = reservation.Deciding.LockedUntil - timeProvider.GetUtcNow(),
             };
         }
 

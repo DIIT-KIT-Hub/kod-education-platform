@@ -15,7 +15,8 @@ namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 
 /// <summary>
 /// Verifies the code (wrong codes count toward the lockout), enables the second factor and signs in. The pending sign-in
-/// is held while the code is checked and redeemed before the authenticator is enabled, so it completes once (review I1).
+/// is held while the code is checked and redeemed before the authenticator is enabled, so it completes once (review I1). The
+/// key stays in the pending sign-in until its first right code: a wrong one leaves nothing on the account (review SF-8).
 /// Enabling the authenticator gives the account a new security stamp: the sign-in goes on with the stamp this very request
 /// set, and every step before it only while the account has the stamp the password step was bound to (review R1-Z01).
 /// After an administrator's reset the code e-mailed to the account's address comes first (audit AUTH-02).
@@ -86,16 +87,22 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.EmailCodeRequired();
         }
 
-        // The key of this pending sign-in goes to the account now; it is enabled only after the right code. (A save that
-        // races a parallel attempt fails on the concurrency stamp the attempt changed: it never writes a count back.)
-        if (await flow.UseAuthenticatorDraftAsync(pending, cancellationToken) is not { } key)
+        if (await flow.ReadAuthenticatorDraftAsync() is not { } key)
         {
             return SignInFlow.NoPendingSignIn();
         }
 
         // Counted on the account before the code is checked, like every second factor (review R1-Q01).
         var code = SignInFlow.NormalizeCode(request.Code);
-        var outcome = await flow.CheckAsync(pending, () => userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code), cancellationToken);
+        long? step = null;
+        var outcome = await flow.CheckAsync(
+            pending,
+            () =>
+            {
+                step = flow.FindFirstStep(key, code);
+                return Task.FromResult(step is not null);
+            },
+            cancellationToken);
         if (outcome == SecondFactorOutcome.LockedOut)
         {
             await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, SignInFlow.LockDetails(user, "Підключення автентифікатора"), cancellationToken);
@@ -120,15 +127,15 @@ internal sealed class EnrollAuthenticatorHandler(
         // Both saves are made again after a race with a parallel attempt (review R1-V04), and a save that still fails
         // issues no session (review R1-Y05: their results were ignored, so the owner was signed in with the second factor
         // off or without recovery codes). The pending sign-in is over by then: the owner signs in again.
-        // Each attempt decides on the account as it is: ended meanwhile, enrolled by another sign-in, or holding another
-        // sign-in's draft key (its owner's code was checked against the key of this one) — nothing is enabled then.
+        // Each attempt decides on the account as it is: ended meanwhile or enrolled by another sign-in (review R1-Z03) —
+        // nothing is enabled then. The key the code was checked against, the step it used up and the enabling are one save.
         var enabled = await saves.SaveAsync(
             user,
             async () =>
             {
                 outbox.Discard();
                 audit.Discard();
-                if (user.TwoFactorEnabled || !await flow.StandsAsync(pending) || await userManager.GetAuthenticatorKeyAsync(user) != key)
+                if (user.TwoFactorEnabled || !await flow.StandsAsync(pending))
                 {
                     return AccountSaves.Refused;
                 }
@@ -142,6 +149,7 @@ internal sealed class EnrollAuthenticatorHandler(
                     outbox.Enqueue(AccountSecurityEmails.AuthenticatorConnected(user, replaced: false, emailOptions.Value.SiteUrl));
                 }
 
+                await flow.SetAuthenticatorAsync(user, key, step!.Value, cancellationToken);
                 return await userManager.SetTwoFactorEnabledAsync(user, true);
             },
             cancellationToken);

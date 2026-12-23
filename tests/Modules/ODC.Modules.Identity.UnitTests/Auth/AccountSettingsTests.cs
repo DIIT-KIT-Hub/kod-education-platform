@@ -1,8 +1,11 @@
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Identity.Auth.Commands.ChangePassword;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.UnitTests.Auth;
 
@@ -54,6 +57,22 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
         var notice = Assert.Single(_world.Emails.Sent);
         Assert.Equal((_world.EmployeeA.Email, "Пароль до КОД змінено"), (notice.To, notice.Subject));
         Assert.Contains("https://odc.test/profile/security", notice.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_password_changes_only_after_a_fresh_confirmation()
+    {
+        // Review SF-6: a session left open and the password alone were enough.
+        var person = _world.As(_world.EmployeeA, services =>
+        {
+            _identity.Register(services);
+            services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false });
+        });
+
+        var result = await person.SendAsync(new ChangePasswordCommand("Old-password-1", "New-password-2"));
+
+        Assert.Equal((ErrorType.Forbidden, RequiresStepUpAttribute.ErrorCode), (result.Failure(), result.Error?.Code));
+        Assert.Empty(_identity.Calls);
     }
 
     [Fact]

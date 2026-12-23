@@ -4,6 +4,7 @@ using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Commands.UnlockUser;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUserRoles;
@@ -38,5 +39,6 @@ internal static class UsersEndpoints
             .MapEndpoint<SendUserInvitationEndpoint>()
             .MapEndpoint<ResetUserPasswordEndpoint>()
             .MapEndpoint<ResetUserAuthenticatorEndpoint>()
-            .MapEndpoint<RevokeUserSessionsEndpoint>();
+            .MapEndpoint<RevokeUserSessionsEndpoint>()
+            .MapEndpoint<UnlockUserEndpoint>();
 }

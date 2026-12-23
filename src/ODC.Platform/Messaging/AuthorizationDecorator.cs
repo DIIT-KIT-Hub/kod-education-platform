@@ -1,5 +1,4 @@
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
@@ -33,9 +32,8 @@ internal sealed class AuthorizationDecorator<TRequest, TResponse>(IRequestHandle
             }
         }
 
-        if (RequiredPermissions.NeedsStepUp(typeof(TRequest)) && !await stepUp.IsConfirmedAsync(cancellationToken))
+        if (RequiredPermissions.NeedsStepUp(typeof(TRequest)) && await stepUp.RefusalAsync(cancellationToken) is { } error)
         {
-            var error = new Error(RequiresStepUpAttribute.ErrorCode, Texts.T("Підтвердьте, що це Ви: введіть код із застосунку-автентифікатора або скористайтеся ключем доступу."), ErrorType.Forbidden);
             return Refuse(error, "needs a fresh confirmation with a second factor");
         }
 

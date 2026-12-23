@@ -11,7 +11,6 @@ using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Modules.People.Users.Dtos;
-using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
@@ -29,6 +28,7 @@ using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Infrastructure.Text;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -299,7 +299,8 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IStepUp, ScriptedStepUp>();
         services.AddSingleton<SignInGuardStore>();
         services.AddSingleton(Options.Create(new DocumentRateLimitOptions()));
-        services.AddSingleton(Options.Create(new UserRateLimitOptions()));
+        services.AddSingleton(Options.Create(new RateLimitOptions()));
+        services.AddSingleton<AccountAddresses>();
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
@@ -745,6 +746,9 @@ internal sealed class TwoOrganizations : IDisposable
             await transaction.CommitAsync();
             return Result.Success();
         }
+
+        /// <inheritdoc />
+        public Task<Result> UpdateAndEndSessionsAsync(User user, Func<Task<Result>> change) => UpdateAsync(user, change);
 
         /// <inheritdoc />
         public Task<Result> RemovePasswordAsync(User user)

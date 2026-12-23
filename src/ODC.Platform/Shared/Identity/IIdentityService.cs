@@ -41,6 +41,17 @@ public interface IIdentityService
     Task<Result> UpdateAsync(User user, Func<Task<Result>> change);
 
     /// <summary>
+    /// Makes a change like <see cref="UpdateAsync(User, Func{Task{Result}})"/> and ends every sign-in of the account like
+    /// <see cref="InvalidateSessionsAsync"/>, in one save (review SF-9: an account blocked by one save and its sign-ins
+    /// ended by another kept them when the process died in between).
+    /// </summary>
+    /// <param name="user">The user (tracked by the request).</param>
+    /// <param name="change">Makes the change on the account as it is now (without saving it); a failure refuses the change
+    /// and is returned, and no sign-in ends.</param>
+    /// <returns>The result.</returns>
+    Task<Result> UpdateAndEndSessionsAsync(User user, Func<Task<Result>> change);
+
+    /// <summary>
     /// Removes the password and ends every sign-in: the account waits for activation again (the owner proves the e-mail
     /// and chooses a new password; an enrolled authenticator stays and is asked for). The administrator vouches for the
     /// owner, so the locks a guesser of the old password left behind are lifted as <see cref="UnlockAsync"/> lifts them

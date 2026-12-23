@@ -9,7 +9,9 @@ using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -77,6 +79,11 @@ internal sealed class SignInFlow(
     /// Gets the answer to every failed password attempt.
     /// </summary>
     public static string GenericError => Texts.T("Неправильна електронна пошта або пароль. Після кількох невдалих спроб вхід тимчасово блокується.");
+
+    /// <summary>
+    /// Gets the network the request comes from (an IPv4 address or an IPv6 /48), by which the codes of an enrolment are counted.
+    /// </summary>
+    public string Source => ClientAddress.SubscriberKey(signInManager.Context.Connection.RemoteIpAddress?.ToString());
 
     /// <summary>
     /// Gets the protector of the authenticator key being enrolled.
@@ -431,42 +438,30 @@ internal sealed class SignInFlow(
     }
 
     /// <summary>
-    /// Saves the authenticator key being enrolled to the account (not yet enabled), so its code can be checked. A save that
-    /// races a parallel attempt (which changed the account's concurrency stamp) is made again on the account as the
-    /// database holds it (review R1-V04): it never writes a count back. Every attempt asks again whether this sign-in may
-    /// enroll one: not once another sign-in of the account enrolled its authenticator meanwhile (review R1-Z03: the draft's
-    /// key replaced the enrolled one, and the owner's application showed codes that opened nothing), nor when the pending
-    /// sign-in was ended.
+    /// Reads the authenticator key being enrolled in this pending sign-in, creating none.
     /// </summary>
-    /// <param name="pending">The held sign-in.</param>
+    /// <returns>The key, or <see langword="null"/> when this pending sign-in has none (the setup page was not opened).</returns>
+    public async Task<string?> ReadAuthenticatorDraftAsync()
+        => (await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal is { } pending ? ReadDraft(pending) : null;
+
+    /// <summary>
+    /// Finds the time step the first code of a key being enrolled belongs to; nothing of the account is read or changed.
+    /// </summary>
+    /// <param name="key">The key (<see cref="ReadAuthenticatorDraftAsync"/>).</param>
+    /// <param name="code">The typed code: its digits.</param>
+    /// <returns>The step, or <see langword="null"/> when the code is wrong.</returns>
+    public long? FindFirstStep(string key, string code) => NewAuthenticator.FindStep(key, code, timeProvider.GetUtcNow());
+
+    /// <summary>
+    /// Puts the enrolled key on the account with the step its first code used up; the caller's save writes both.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="key">The key its code was checked against.</param>
+    /// <param name="step">The step of the code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The key now on the account, or <see langword="null"/> when this pending sign-in has none (the setup page was
-    /// not opened) or may enroll none any more.</returns>
-    public async Task<string?> UseAuthenticatorDraftAsync(PendingSecondFactor pending, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(pending);
-        var user = pending.User;
-        var ticket = await signInManager.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
-        if (ticket.Principal is null || ReadDraft(ticket.Principal) is not { } key || userStore is not IUserAuthenticatorKeyStore<User> keys)
-        {
-            return null;
-        }
-
-        var saved = await saves.SaveAsync(
-            user,
-            async () =>
-            {
-                if (user.TwoFactorEnabled || !await StandsAsync(pending))
-                {
-                    return AccountSaves.Refused;
-                }
-
-                await keys.SetAuthenticatorKeyAsync(user, key, cancellationToken);
-                return await userManager.UpdateAsync(user);
-            },
-            cancellationToken);
-        return saved.Succeeded ? key : null;
-    }
+    /// <returns>A task.</returns>
+    public Task SetAuthenticatorAsync(User user, string key, long step, CancellationToken cancellationToken)
+        => NewAuthenticator.SetAsync(userStore, user, key, step, cancellationToken);
 
     /// <summary>
     /// Records a completed sign-in: the moment, the wrong second-factor codes forgotten (review I1: they would otherwise

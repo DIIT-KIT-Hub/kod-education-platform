@@ -605,6 +605,25 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(screen.queryByText("Активацію призупинено до")).not.toBeInTheDocument();
     });
 
+    it("lifts the lock of the sign-in on its own, only while there is one", async () => {
+        const unlocked = mockApi("delete", "/api/v1/users/{id}/lockout");
+        const sessions = mockApi("delete", "/api/v1/users/{id}/sessions");
+        const page = renderExisting(makeUserDetails({ lockedOutUntil: "2026-12-08T10:15:00Z" }));
+
+        await page.user.click(await screen.findByRole("button", { name: "Зняти блокування входу" }));
+        expect(await answerConfirm(page.user, "Зняти блокування входу")).toBe("Зняти блокування входу?");
+        await findToast("Блокування входу знято");
+
+        expect([unlocked.length, sessions.length]).toEqual([1, 0]);
+    });
+
+    it("offers no unlock for an account nothing locks", async () => {
+        renderExisting();
+
+        expect(await screen.findByRole("button", { name: "Завершити всі сесії" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Зняти блокування входу" })).not.toBeInTheDocument();
+    });
+
     it("shows a paused activation and one blocked until a new invitation", async () => {
         renderExisting(makeUserDetails({ awaitsActivation: true, activationPausedUntil: "2026-12-08T12:00:00Z" }));
 

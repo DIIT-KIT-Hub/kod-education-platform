@@ -22,9 +22,11 @@ using ODC.Modules.Identity.Profile.Options;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Security;
+using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -571,7 +573,49 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var admin = As(_world.Admin);
 
         Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "not an e-mail", null)))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, _world.EmployeeB.Email, null)))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, _world.EmployeeB.Email, null, _identity.ValidCode)))).Failure());
+    }
+
+    [Fact]
+    public async Task Without_the_right_code_a_free_and_a_taken_address_answer_alike()
+    {
+        // Review SF-1: the address was looked up before the code, so an open session listed the accounts of the cabinet.
+        var hr = As(_world.AddPerson("own.hr@example.com", (_world.AHr, _world.Hr, true)));
+
+        var free = await hr.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "free@example.com", null)));
+        var elsewhere = await hr.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, _world.EmployeeB.Email, null)));
+        var own = await hr.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, _world.EmployeeA.Email, null, "000000")));
+
+        Assert.Equal(RequiresStepUpAttribute.ErrorCode, free.Error?.Code);
+        Assert.Equal(free.Error, elsewhere.Error);
+        Assert.Equal(free.Error, own.Error);
+        Assert.DoesNotContain(AuditActions.UserAddressesRefused, _audit.Actions());
+    }
+
+    [Fact]
+    public async Task With_the_right_code_a_taken_address_answers_as_on_the_card_and_shares_its_daily_limit()
+    {
+        var person = _world.AddPerson("own.hr@example.com", (_world.AHr, _world.Hr, true));
+        var hr = _world.As(person, services =>
+        {
+            _identity.Register(services);
+            _audit.Register(services);
+            services.AddSingleton(Options.Create(new RateLimitOptions { ForeignAddresses = 1 }));
+        });
+
+        // One of the people of the administrator's own organization may be named; one of another only refused.
+        Assert.Equal("Користувач із такою електронною поштою вже існує.", (await hr.SendAsync(Change(_world.EmployeeA.Email!))).Error?.Message);
+        var refused = await hr.SendAsync(Change(_world.EmployeeB.Email!));
+        Assert.Equal((ErrorType.Conflict, AccountAddresses.UnavailableCode), (refused.Failure(), refused.Error?.Code));
+        Assert.DoesNotContain("@", Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserAddressesRefused).Details, StringComparison.Ordinal);
+
+        // The day is spent, here and on the card of a user: the very rule and counter of both.
+        Assert.Equal(AccountAddresses.TooManyCode, (await hr.SendAsync(Change(_world.EmployeeB.Email!))).Error?.Code);
+        Assert.Equal(AccountAddresses.TooManyCode, (await hr.SendAsync(Change("free@example.com"))).Error?.Code);
+        var scope = await hr.Get<IAccessScope>().GetAdministrationScopeAsync(Permissions.Users.Manage, TestContext.Current.CancellationToken);
+        Assert.Equal(AccountAddresses.TooManyCode, (await hr.Get<AccountAddresses>().CheckLimitAsync(scope, TestContext.Current.CancellationToken))?.Code);
+
+        UpdateProfileCommand Change(string email) => new(new ProfileUpdateRequestDto(null, null, null, email, null, _identity.ValidCode));
     }
 
     [Fact]

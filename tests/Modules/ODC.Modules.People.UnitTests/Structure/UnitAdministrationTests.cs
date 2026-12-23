@@ -1,8 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.People.UnitTests.Structure;
 
@@ -62,6 +66,25 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
         // «Відділ» comes before «Організація»: the divisions first, and last the other way round.
         Assert.Equal([.. Enumerable.Repeat(_world.DivisionType.Id, 3), .. Enumerable.Repeat(_world.OrganizationType.Id, 3)], byType.Select(static u => u.Type.Id));
         Assert.Equal([.. Enumerable.Repeat(_world.OrganizationType.Id, 3), .. Enumerable.Repeat(_world.DivisionType.Id, 3)], byTypeDescending.Select(static u => u.Type.Id));
+    }
+
+    [Fact]
+    public async Task A_whole_organization_is_created_or_changed_only_after_a_fresh_confirmation()
+    {
+        // Review SF-2: suspending an organization asked for the second factor, creating or renaming one did not.
+        var admin = _world.As(_world.Admin, static services => services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false }));
+
+        var created = await admin.SendAsync(new CreateUnitCommand(Unit("NEW-ORG", _world.OrganizationType.Id, null)));
+        var changed = await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A-NEW", _world.OrganizationType.Id, null)));
+
+        Assert.Equal((ErrorType.Forbidden, RequiresStepUpAttribute.ErrorCode), (created.Failure(), created.Error?.Code));
+        Assert.Equal((ErrorType.Forbidden, RequiresStepUpAttribute.ErrorCode), (changed.Failure(), changed.Error?.Code));
+        Assert.Equal("A", _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.A.Id).Code);
+        Assert.False(_world.Db.OrganizationUnits.Any(static u => u.Code == "NEW-ORG"));
+
+        // An ordinary unit asks for nothing more than before.
+        Assert.True((await admin.SendAsync(new CreateUnitCommand(Unit("A-LAW", _world.DivisionType.Id, _world.A.Id)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.A.Id)))).IsSuccess);
     }
 
     [Fact]

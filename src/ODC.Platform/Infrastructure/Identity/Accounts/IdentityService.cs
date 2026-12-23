@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Identity.Guards;
@@ -79,43 +78,10 @@ internal sealed class IdentityService(
     }
 
     /// <inheritdoc />
-    public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-        ArgumentNullException.ThrowIfNull(change);
-        Result? refusal = null;
-        var saved = await saves.SaveInTransactionAsync(
-            user,
-            async first =>
-            {
-                refusal = null;
+    public Task<Result> UpdateAsync(User user, Func<Task<Result>> change) => ChangeAsync(user, change, userManager.UpdateAsync);
 
-                // The request person's own account: only while their sign-in stands, its family locked first (review R1-A02).
-                await saves.EnsureSignInStandsAsync(user.Id, SignInLock.Family, CancellationToken.None);
-                if (!first)
-                {
-                    // A check of an activation code changes the account under the lock of its address (it counts itself
-                    // there), so waiting for that lock only when the requests are closed would find the account changed
-                    // again and again while someone guesses. From the second run the lock comes first, then the account.
-                    await activationRequests.LockAddressAsync(user.Email, CancellationToken.None);
-                    await saves.RefreshAsync(user, CancellationToken.None);
-
-                    // Asked again after the account was read again: a stamp an administrator set before that is on it now.
-                    await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
-                }
-
-                var decided = await change();
-                if (!decided.IsSuccess)
-                {
-                    refusal = decided;
-                    return AccountSaves.Refused;
-                }
-
-                return await userManager.UpdateAsync(user);
-            },
-            CancellationToken.None);
-        return refusal ?? ToResult(saved);
-    }
+    /// <inheritdoc />
+    public Task<Result> UpdateAndEndSessionsAsync(User user, Func<Task<Result>> change) => ChangeAsync(user, change, userManager.UpdateSecurityStampAsync);
 
     /// <inheritdoc />
     public async Task<Result> RemovePasswordAsync(User user)
@@ -149,6 +115,7 @@ internal sealed class IdentityService(
         {
             // The lock of new devices after guessing from everywhere, as an unlock forgets it.
             await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);
+            await guards.ForgetAuthenticatorCodesAsync(user.Id, CancellationToken.None);
         }
 
         return ToResult(result);
@@ -221,7 +188,7 @@ internal sealed class IdentityService(
 
         // One save (audit AUTH-02: three of them left a reset half done when the process died in between): whatever the
         // owner may have lost with the device goes together, and the new security stamp ends every sign-in.
-        return ToResult(await saves.SaveOwnAsync(
+        var result = await saves.SaveOwnAsync(
             user,
             async () =>
             {
@@ -235,7 +202,14 @@ internal sealed class IdentityService(
                 return await userManager.UpdateSecurityStampAsync(user);
             },
             continues: false,
-            CancellationToken.None));
+            CancellationToken.None);
+        if (result.Succeeded)
+        {
+            // A new enrolment has attempts of its own (review SF-4).
+            await guards.ForgetAuthenticatorCodesAsync(user.Id, CancellationToken.None);
+        }
+
+        return ToResult(result);
     }
 
     /// <inheritdoc />
@@ -290,12 +264,11 @@ internal sealed class IdentityService(
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(replacement);
         long? step = null;
-        var secret = Totp.DecodeBase32(replacement.Key);
         var right = await ConfirmAsync(
             user,
             () =>
             {
-                step = secret is null ? null : Totp.FindStep(secret, DigitsOf(replacement.Code), Totp.TimeStep(timeProvider.GetUtcNow()), long.MinValue);
+                step = NewAuthenticator.FindStep(replacement.Key, DigitsOf(replacement.Code), timeProvider.GetUtcNow());
                 return Task.FromResult(step is not null);
             });
         if (!right)
@@ -318,15 +291,7 @@ internal sealed class IdentityService(
 
                 AddTo(saving);
                 codes = [.. Enumerable.Range(0, RecoveryCodeCount).Select(static _ => RecoveryCode.New())];
-                await Store.SetAuthenticatorKeyAsync(user, replacement.Key, CancellationToken.None);
-
-                // The code just used is not accepted again; the steps of the former key say nothing of the new one.
-                await Store.SetTokenAsync(
-                    user,
-                    ReplayProtectedAuthenticatorTokenProvider.MarkerProvider,
-                    ReplayProtectedAuthenticatorTokenProvider.MarkerName,
-                    step!.Value.ToString(CultureInfo.InvariantCulture),
-                    CancellationToken.None);
+                await NewAuthenticator.SetAsync(Store, user, replacement.Key, step!.Value, CancellationToken.None);
                 await Store.ReplaceCodesAsync(user, codes, CancellationToken.None);
                 return await userManager.UpdateSecurityStampAsync(user);
             },
@@ -388,8 +353,10 @@ internal sealed class IdentityService(
             throw new InvalidOperationException($"Account {user.Id} could not be unlocked: {string.Join(" ", result.Errors.Select(static e => e.Code))}");
         }
 
-        // The lock of unknown devices after guessing from everywhere, and the failures that led to it.
+        // The lock of unknown devices after guessing from everywhere, and the failures that led to it; the codes of an
+        // enrolment after a reset too (review SF-4).
         await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);
+        await guards.ForgetAuthenticatorCodesAsync(user.Id, CancellationToken.None);
     }
 
     /// <summary>
@@ -491,6 +458,51 @@ internal sealed class IdentityService(
         // A wrong code that locks the account tells the owner (review R1-V03) and is audited (review R1-W04).
         await LockedAsync(user, reservation, "Неправильний код підтвердження");
         return false;
+    }
+
+    /// <summary>
+    /// Makes a change of an account and saves it in one transaction, again on the account read again after a lost race.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="change">Makes the change, or refuses it.</param>
+    /// <param name="save">Saves the account: as it is, or with a new security stamp.</param>
+    /// <returns>The result.</returns>
+    private async Task<Result> ChangeAsync(User user, Func<Task<Result>> change, Func<User, Task<IdentityResult>> save)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(change);
+        Result? refusal = null;
+        var saved = await saves.SaveInTransactionAsync(
+            user,
+            async first =>
+            {
+                refusal = null;
+
+                // The request person's own account: only while their sign-in stands, its family locked first (review R1-A02).
+                await saves.EnsureSignInStandsAsync(user.Id, SignInLock.Family, CancellationToken.None);
+                if (!first)
+                {
+                    // A check of an activation code changes the account under the lock of its address (it counts itself
+                    // there), so waiting for that lock only when the requests are closed would find the account changed
+                    // again and again while someone guesses. From the second run the lock comes first, then the account.
+                    await activationRequests.LockAddressAsync(user.Email, CancellationToken.None);
+                    await saves.RefreshAsync(user, CancellationToken.None);
+
+                    // Asked again after the account was read again: a stamp an administrator set before that is on it now.
+                    await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, CancellationToken.None);
+                }
+
+                var decided = await change();
+                if (!decided.IsSuccess)
+                {
+                    refusal = decided;
+                    return AccountSaves.Refused;
+                }
+
+                return await save(user);
+            },
+            CancellationToken.None);
+        return refusal ?? ToResult(saved);
     }
 
     /// <summary>

@@ -158,6 +158,11 @@ public sealed class SessionTests(OdcApplication app)
         using var future = await client.PutAsync("/api/v1/auth/session/activity", new ActivityRequestDto(-60));
 
         Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+
+        // Review SF-7: a body that names no moment counted as an activity of this very second.
+        using var missing = await client.PutAsync("/api/v1/auth/session/activity", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal("validation", await ApiClient.ProblemCodeAsync(missing));
     }
 
     [Fact]

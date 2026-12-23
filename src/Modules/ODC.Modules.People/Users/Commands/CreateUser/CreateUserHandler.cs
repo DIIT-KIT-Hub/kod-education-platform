@@ -1,5 +1,6 @@
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -21,12 +22,14 @@ namespace ODC.Modules.People.Users.Commands.CreateUser;
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
+/// <param name="addresses">What a typed address tells of the accounts elsewhere (audit finding TEN-05).</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class CreateUserHandler(
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
     UserDirectory directory,
+    AccountAddresses addresses,
     IAuditLogger audit) : IRequestHandler<CreateUserCommand, Result<Guid>>
 {
     /// <inheritdoc />
@@ -62,7 +65,7 @@ internal sealed class CreateUserHandler(
         }
 
         // The address is looked up last: a form refused for anything else tells nothing about it (audit finding TEN-05).
-        if (await directory.CheckAddressIsFreeAsync(email, scope, "Створення користувача", cancellationToken) is { } addressError)
+        if (await addresses.CheckIsFreeAsync(email, scope, "Створення користувача", cancellationToken) is { } addressError)
         {
             return addressError;
         }

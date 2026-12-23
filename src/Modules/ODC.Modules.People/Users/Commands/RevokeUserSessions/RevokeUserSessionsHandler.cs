@@ -9,7 +9,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.Users.Commands.RevokeUserSessions;
 
 /// <summary>
-/// Changes the security stamp and unlocks the account.
+/// Changes the security stamp. The locks of the account stay (review SF-3): with them it forgot the wrong codes of whoever was
+/// guessing, without the fresh confirmation every other help to a sign-in needs; <c>UnlockUser</c> lifts them.
 /// </summary>
 /// <param name="identity">The identity store.</param>
 /// <param name="directory">The user administration rules.</param>
@@ -27,11 +28,9 @@ internal sealed class RevokeUserSessionsHandler(IIdentityService identity, UserD
             return user.Error;
         }
 
-        // The entry goes into the save that ends the sessions (review R4-W05); the unlock after it is audited by its own
-        // save (a further step of the same action).
+        // The entry goes into the save that ends the sessions (review R4-W05).
         audit.Add(AuditActions.SessionRevoked, nameof(User), user.Value.Id.ToString(), $"Завершено всі входи {user.Value.Email}", AuditTrail.Platform);
         await identity.InvalidateSessionsAsync(user.Value);
-        await identity.UnlockAsync(user.Value);
         return Result.Success();
     }
 }

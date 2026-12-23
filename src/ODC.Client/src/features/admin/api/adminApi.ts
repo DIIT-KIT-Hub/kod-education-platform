@@ -459,6 +459,7 @@ export const adminApi = {
     sendInvitation: (id: string) => unwrap(api.POST("/api/v1/users/{id}/invitations", { params: { path: { id } } })),
     resetAuthenticator: (id: string) => unwrap(api.DELETE("/api/v1/users/{id}/authenticator", { params: { path: { id } } })),
     revokeSessions: (id: string) => unwrap(api.DELETE("/api/v1/users/{id}/sessions", { params: { path: { id } } })),
+    unlockSignIn: (id: string) => unwrap(api.DELETE("/api/v1/users/{id}/lockout", { params: { path: { id } } })),
     suspendOrganization: (id: string) => unwrap(api.POST("/api/v1/organizations/{id}/suspend", { params: { path: { id } } })),
     resumeOrganization: (id: string) => unwrap(api.POST("/api/v1/organizations/{id}/resume", { params: { path: { id } } })),
     rotateOrganizationPasswords: (id: string) =>

@@ -287,6 +287,7 @@ public static class DependencyInjection
             services.AddHostedService<RefreshTokenCleanupService>();
             services.AddSingleton<SignInGuardStore>();
             services.AddHostedService<SignInGuardCleanupService>();
+            services.AddScoped<AccountAddresses>();
         }
 
         /// <summary>

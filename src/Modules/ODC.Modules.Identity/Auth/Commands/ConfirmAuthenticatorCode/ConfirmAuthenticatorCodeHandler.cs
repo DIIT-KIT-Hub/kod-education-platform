@@ -12,7 +12,8 @@ namespace ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 /// Checks the e-mailed code and records the proof in the pending sign-in of this very browser
 /// (<see cref="SignInFlow.ProveMailboxAsync"/>); nothing of the account changes. Every code is counted before it is compared
 /// by a guard of its own, with the limits of the confirmation of an address, never by the lockout of the second factor:
-/// wrong codes here must not keep the owner from signing in once the authenticator is connected.
+/// wrong codes here must not keep the owner from signing in once the authenticator is connected. The guard counts by the
+/// network, with a ceiling of the account (review SF-4), so whoever knows the password does not use up the owner's attempts.
 /// </summary>
 /// <param name="flow">The pending sign-in.</param>
 /// <param name="confirmations">Reads the token.</param>
@@ -26,6 +27,11 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
     TimeProvider timeProvider,
     IAuditLogger audit) : IRequestHandler<ConfirmAuthenticatorCodeCommand, Result>
 {
+    /// <summary>
+    /// The ceiling of the wrong codes of an account over every network: the codes stay far from guessable.
+    /// </summary>
+    public static readonly SignInGuardLimits Ceiling = new(20, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ConfirmAuthenticatorCodeCommand request, CancellationToken cancellationToken)
     {
@@ -46,10 +52,15 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
             return EmailCodeRefusal.Stale();
         }
 
-        var reservation = await guards.ReserveAsync(SignInGuardStore.AuthenticatorCodeKey(user.Id), EmailCodeRefusal.Limits, cancellationToken);
+        var reservation = await guards.ReserveBothAsync(
+            SignInGuardStore.AuthenticatorCodeKey(user.Id, flow.Source),
+            EmailCodeRefusal.Limits,
+            SignInGuardStore.AuthenticatorCodeKey(user.Id, source: null),
+            Ceiling,
+            cancellationToken);
         if (!reservation.Allowed)
         {
-            return EmailCodeRefusal.TooManyAttempts(reservation.LockedUntil - timeProvider.GetUtcNow());
+            return EmailCodeRefusal.TooManyAttempts(reservation.Deciding.LockedUntil - timeProvider.GetUtcNow());
         }
 
         if (!EmailConfirmations.Matches(confirmation, request.Code, timeProvider.GetUtcNow()))
@@ -57,7 +68,7 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
             await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний код із листа (підключення автентифікатора)", cancellationToken);
             if (reservation.Locks)
             {
-                await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, $"Код із листа для підключення автентифікатора. Неправильних кодів поспіль: {reservation.Failures}, до {reservation.LockedUntil:O}", cancellationToken);
+                await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, $"Код із листа для підключення автентифікатора. Неправильних кодів поспіль: {reservation.Deciding.Failures}, до {reservation.Deciding.LockedUntil:O}", cancellationToken);
             }
 
             return EmailCodeRefusal.Wrong();

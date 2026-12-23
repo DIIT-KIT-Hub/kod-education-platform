@@ -31,5 +31,5 @@ internal sealed class ReportActivityEndpoint : IEndpoint
         IRequestHandler<ReportActivityCommand, Result<SessionDto>> handler,
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ReportActivityCommand(principal.SignInId ?? Guid.Empty, activity.SecondsAgo), cancellationToken)).ToOk();
+        => (await handler.HandleAsync(new ReportActivityCommand(principal.SignInId ?? Guid.Empty, activity.SecondsAgo!.Value), cancellationToken)).ToOk();
 }

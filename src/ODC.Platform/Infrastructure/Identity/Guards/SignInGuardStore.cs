@@ -17,6 +17,16 @@ namespace ODC.Platform.Infrastructure.Identity.Guards;
 public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProvider timeProvider)
 {
     /// <summary>
+    /// What the keys of the codes of an enrolment begin with, before the account.
+    /// </summary>
+    private const string AuthenticatorCodePurpose = "odc-authenticator-code:";
+
+    /// <summary>
+    /// What the keys of the e-mails with those codes begin with, before the account.
+    /// </summary>
+    private const string AuthenticatorCodeMailPurpose = "odc-authenticator-code-mail:";
+
+    /// <summary>
     /// The key of a typed address.
     /// </summary>
     /// <param name="normalizedEmail">The address as Identity normalizes it (<c>UserManager.NormalizeEmail</c>), so every
@@ -41,18 +51,22 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     public static string EmailConfirmationKey(Guid userId) => Hash("odc-email-confirmation:" + userId.ToString("D"));
 
     /// <summary>
-    /// The key of the guard of the codes that let an account connect an authenticator after a reset (audit AUTH-02).
+    /// The key of the guard of the codes that let an account connect an authenticator after a reset (audit AUTH-02): of one
+    /// network, so a stranger who knows the password does not use up the owner's attempts (review SF-4), or of the account.
     /// </summary>
     /// <param name="userId">The account.</param>
+    /// <param name="source">The network of the client (<c>ClientAddress.SubscriberKey</c>), or <see langword="null"/> for the
+    /// ceiling of the whole account.</param>
     /// <returns>The key.</returns>
-    public static string AuthenticatorCodeKey(Guid userId) => Hash("odc-authenticator-code:" + userId.ToString("D"));
+    public static string AuthenticatorCodeKey(Guid userId, string? source) => AccountPart(AuthenticatorCodePurpose, userId) + SourcePart(source);
 
     /// <summary>
     /// The key of the budget of e-mails with such codes: whoever knows the password must not flood the owner's mailbox.
     /// </summary>
     /// <param name="userId">The account.</param>
+    /// <param name="source">The network of the client, or <see langword="null"/> for the ceiling of the whole account.</param>
     /// <returns>The key.</returns>
-    public static string AuthenticatorCodeMailKey(Guid userId) => Hash("odc-authenticator-code-mail:" + userId.ToString("D"));
+    public static string AuthenticatorCodeMailKey(Guid userId, string? source) => AccountPart(AuthenticatorCodeMailPurpose, userId) + SourcePart(source);
 
     /// <summary>
     /// The key of the addresses refused to an administrator because an account they may not see holds them (audit finding
@@ -107,6 +121,49 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     }
 
     /// <summary>
+    /// Reserves an attempt by the network it comes from and then by the account, whose ceiling is higher (review SF-4). An
+    /// attempt the account refuses does not count against the network.
+    /// </summary>
+    /// <param name="sourceKey">The key of the network.</param>
+    /// <param name="limits">The limits of a network.</param>
+    /// <param name="accountKey">The key of the account.</param>
+    /// <param name="ceiling">The limits of the account over every network.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reservations.</returns>
+    public async Task<SignInGuardPair> ReserveBothAsync(string sourceKey, SignInGuardLimits limits, string accountKey, SignInGuardLimits ceiling, CancellationToken cancellationToken)
+    {
+        var source = await ReserveAsync(sourceKey, limits, cancellationToken);
+        if (!source.Allowed)
+        {
+            return new SignInGuardPair(source, null);
+        }
+
+        var account = await ReserveAsync(accountKey, ceiling, cancellationToken);
+        if (!account.Allowed)
+        {
+            await ReleaseAsync(source, cancellationToken);
+        }
+
+        return new SignInGuardPair(source, account);
+    }
+
+    /// <summary>
+    /// Takes back an attempt counted twice.
+    /// </summary>
+    /// <param name="pair">The reservations.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task ReleaseAsync(SignInGuardPair pair, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pair);
+        await ReleaseAsync(pair.Source, cancellationToken);
+        if (pair.Account is { } account)
+        {
+            await ReleaseAsync(account, cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Takes a reservation back after the right password: it does not count, and the lock it started ends.
     /// </summary>
     /// <param name="reservation">The reservation.</param>
@@ -145,6 +202,23 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     }
 
     /// <summary>
+    /// Forgets the codes and the e-mails of an account's enrolment, of every network: an administrator reset the
+    /// authenticator again or lifted the locks (review SF-4: the reset left the owner locked out of the new enrolment).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task ForgetAuthenticatorCodesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var codes = AccountPart(AuthenticatorCodePurpose, userId);
+        var mails = AccountPart(AuthenticatorCodeMailPurpose, userId);
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Set<SignInGuard>()
+            .Where(g => g.Key.StartsWith(codes) || g.Key.StartsWith(mails))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Gets until when a key is locked.
     /// </summary>
     /// <param name="key">The key.</param>
@@ -173,6 +247,22 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
             .Where(g => g.WindowEndsAt <= now && (g.LockedUntil == null || g.LockedUntil <= now))
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// The first half of a key that names an account and a network: 128 bits of the purpose and the account, so every key of
+    /// the account is found by it.
+    /// </summary>
+    /// <param name="purpose">What is counted.</param>
+    /// <param name="userId">The account.</param>
+    /// <returns>Half a key.</returns>
+    private static string AccountPart(string purpose, Guid userId) => Hash(purpose + userId.ToString("D"))[..32];
+
+    /// <summary>
+    /// The second half of such a key: 128 bits of the network, or of the account as a whole.
+    /// </summary>
+    /// <param name="source">The network, or <see langword="null"/>.</param>
+    /// <returns>Half a key.</returns>
+    private static string SourcePart(string? source) => Hash(source is null ? "odc-account" : "odc-source:" + source)[..32];
 
     /// <summary>
     /// The hex SHA-256 of a text.

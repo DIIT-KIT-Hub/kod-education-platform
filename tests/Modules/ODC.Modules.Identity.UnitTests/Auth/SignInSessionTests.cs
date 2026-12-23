@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -82,6 +83,11 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     /// The services, one scope per request.
     /// </summary>
     private readonly ServiceProvider _services;
+
+    /// <summary>
+    /// The address the requests come from, or <see langword="null"/>.
+    /// </summary>
+    private string? _address;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SignInSessionTests"/> class on an emptied test database.
@@ -400,6 +406,65 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     }
 
     [Fact]
+    public async Task A_stranger_who_knows_the_password_uses_up_neither_the_owners_codes_nor_their_e_mails()
+    {
+        // Review SF-4: the limits were the account's alone, so five wrong codes an hour kept the owner out for good.
+        var (id, _, _) = await EnrolledAsync();
+        await ResetAuthenticatorAsync(id);
+        _address = "203.0.113.7";
+        await EnterPasswordAsync(id);
+        var token = (await SendCodeAsync()).Ok().Token;
+        for (var i = 1; i < SendAuthenticatorCodeHandler.MailLimits.Threshold; i++)
+        {
+            Assert.True((await SendCodeAsync(token)).IsSuccess);
+        }
+
+        Assert.Equal("too_many_codes", (await SendCodeAsync(token)).Error?.Code);
+        await WrongCodesAsync(token, EmailCodeRefusal.Limits.Threshold);
+        Assert.Equal(StepUpRefusal.TooManyAttemptsCode, (await ConfirmCodeAsync(token, "x")).Error?.Code);
+
+        // The owner, on another network.
+        _address = "198.51.100.20";
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        var sent = await SendCodeAsync();
+        Assert.True(sent.IsSuccess, sent.Error?.Message);
+        await WrongCodesAsync(sent.Ok().Token, 1);
+        Assert.Equal(EmailCodeRefusal.WrongCode, (await ConfirmCodeAsync(sent.Ok().Token, "x")).Error?.Code);
+    }
+
+    [Fact]
+    public async Task The_codes_of_an_enrolment_have_a_ceiling_over_every_network_until_an_administrator_helps()
+    {
+        var (id, _, _) = await EnrolledAsync();
+        await ResetAuthenticatorAsync(id);
+        await EnterPasswordAsync(id);
+        var token = (await SendCodeAsync()).Ok().Token;
+        for (var i = 0; i < ConfirmAuthenticatorCodeHandler.Ceiling.Threshold; i++)
+        {
+            _address = $"203.0.113.{i / 4}";
+            await WrongCodesAsync(token, 1);
+        }
+
+        _address = "198.51.100.20";
+        Assert.Equal(StepUpRefusal.TooManyAttemptsCode, (await ConfirmCodeAsync(token, "x")).Error?.Code);
+
+        // An unlock and a new reset each begin the counts anew; the reset ends the pending sign-in too.
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var user = (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(id.ToString()))!;
+            await scope.ServiceProvider.GetRequiredService<IIdentityService>().UnlockAsync(user);
+        }
+
+        await WrongCodesAsync(token, EmailCodeRefusal.Limits.Threshold);
+        Assert.Equal(StepUpRefusal.TooManyAttemptsCode, (await ConfirmCodeAsync(token, "x")).Error?.Code);
+        await ResetAuthenticatorAsync(id);
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        await WrongCodesAsync((await SendCodeAsync()).Ok().Token, 1);
+    }
+
+    [Fact]
     public async Task An_account_whose_authenticator_nobody_reset_connects_its_first_one_without_a_letter()
     {
         var id = await CreateAsync();
@@ -470,13 +535,11 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
 
     [Theory]
     [InlineData(1, false, false)]
-    [InlineData(2, false, false)]
-    [InlineData(3, false, false)]
-    [InlineData(3, true, true)]
-    [InlineData(4, true, true)]
+    [InlineData(1, true, true)]
+    [InlineData(2, true, true)]
     public async Task An_enrolment_issues_no_session_when_the_sessions_were_ended_at_any_of_its_steps(int save, bool after, bool enabled)
     {
-        // The saves of the account: the draft's key, the used code, the second factor, the recovery codes.
+        // The saves of the account: the key with its used code and the second factor, then the recovery codes.
         var id = await CreateAsync();
         await EnterPasswordAsync(id);
         var key = await DraftAsync();
@@ -494,7 +557,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     [Fact]
     public async Task A_draft_key_never_replaces_the_authenticator_another_sign_in_has_just_enrolled()
     {
-        // Review R1-Z03: the save of the draft lost the race to the other sign-in's enrolment and was made again on top of it.
+        // Review R1-Z03: the save of the key lost the race to the other sign-in's enrolment and was made again on top of it.
         var id = await CreateAsync();
         await EnterPasswordAsync(id);
         var key = await DraftAsync();
@@ -516,14 +579,38 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var id = await CreateAsync();
         await EnterPasswordAsync(id);
         var key = await DraftAsync();
-        _hook.Around(3, after: false, () => EnrollElsewhereAsync(id, enable: false));
+        _hook.Around(1, after: false, () => EnrollElsewhereAsync(id, enable: false));
 
         var result = await EnrollAsync(key);
 
+        // Whatever key the account got meanwhile, the enabling save writes the one whose code was right.
         Assert.True(_hook.Ran);
-        Assert.Equal(SignInFlow.NoPendingSignIn().Code, result.Error?.Code);
-        Assert.False((await StoredAsync(id)).TwoFactorEnabled);
-        Assert.Empty(await FamiliesAsync());
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(key, await KeyAsync(id));
+        Assert.True((await StoredAsync(id)).TwoFactorEnabled);
+    }
+
+    [Fact]
+    public async Task The_key_of_an_authenticator_reaches_the_account_only_with_its_first_right_code()
+    {
+        // Review SF-8: the draft was saved before its code was checked, so a password alone replaced the key of the account.
+        var id = await CreateAsync();
+        await EnterPasswordAsync(id);
+        var key = await DraftAsync();
+
+        Assert.Equal(ErrorType.Validation, (await EnrollAsync(key, new byte[20])).Failure());
+        Assert.Empty(await TokensAsync(id));
+        Assert.Equal(1, (await StoredAsync(id)).AccessFailedCount);
+
+        Assert.True((await EnrollAsync(key)).IsSuccess);
+        Assert.Equal(key, await KeyAsync(id));
+
+        // The code that connected it is used up.
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        Assert.False((await CompleteAsync(Totp.DecodeBase32(key)!)).IsSuccess);
+        _clock.Advance(Totp.Step);
+        Assert.True((await CompleteAsync(Totp.DecodeBase32(key)!)).IsSuccess);
     }
 
     [Fact]
@@ -1063,6 +1150,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         context.Features.Set<IHttpResponseFeature>(response);
         context.Request.Method = method;
         context.SetEndpoint(new Endpoint(null, EndpointMetadataCollection.Empty, "tests"));
+        context.Connection.RemoteIpAddress = _address is null ? null : IPAddress.Parse(_address);
         context.Request.Headers.UserAgent = userAgent;
         context.Request.Headers.Cookie = string.Join("; ", _cookies.Select(static c => $"{c.Key}={c.Value}"));
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
@@ -1123,8 +1211,19 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     /// </summary>
     /// <param name="key">The key of the setup page.</param>
     /// <returns>The recovery codes, or an error.</returns>
-    private Task<Result<ODC.Modules.Identity.Auth.Dtos.RecoveryCodesResponseDto>> EnrollAsync(string key)
-        => RequestAsync("POST", services => services.GetRequiredService<EnrollAuthenticatorHandler>().HandleAsync(new EnrollAuthenticatorCommand(Code(Totp.DecodeBase32(key)!), false), Token));
+    private Task<Result<ODC.Modules.Identity.Auth.Dtos.RecoveryCodesResponseDto>> EnrollAsync(string key) => EnrollAsync(key, Totp.DecodeBase32(key)!);
+
+    /// <summary>
+    /// Enters the code of some secret as the first code of the key being enrolled.
+    /// </summary>
+    /// <param name="key">The key of the setup page.</param>
+    /// <param name="secret">The secret the code is computed with: another than the key's gives a wrong code.</param>
+    /// <returns>The recovery codes, or an error.</returns>
+    private Task<Result<ODC.Modules.Identity.Auth.Dtos.RecoveryCodesResponseDto>> EnrollAsync(string key, byte[] secret)
+    {
+        Assert.NotEmpty(key);
+        return RequestAsync("POST", services => services.GetRequiredService<EnrollAuthenticatorHandler>().HandleAsync(new EnrollAuthenticatorCommand(Code(secret), false), Token));
+    }
 
     /// <summary>
     /// Asks for the key of the setup page.
@@ -1149,6 +1248,20 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     /// <returns>The result.</returns>
     private Task<Result> ConfirmCodeAsync(string token, string code)
         => RequestAsync("POST", services => services.GetRequiredService<ConfirmAuthenticatorCodeHandler>().HandleAsync(new ConfirmAuthenticatorCodeCommand(token, code), Token));
+
+    /// <summary>
+    /// Enters wrong e-mailed codes, each of them counted.
+    /// </summary>
+    /// <param name="token">The token of the request.</param>
+    /// <param name="count">How many.</param>
+    /// <returns>A task.</returns>
+    private async Task WrongCodesAsync(string token, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            Assert.Equal(EmailCodeRefusal.WrongCode, (await ConfirmCodeAsync(token, "x")).Error?.Code);
+        }
+    }
 
     /// <summary>
     /// Resets the authenticator in a request of an administrator.

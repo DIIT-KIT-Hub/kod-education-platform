@@ -5,8 +5,8 @@ using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
-using ODC.Modules.People.Users.Options;
-using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -58,8 +58,8 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
         var changed = await hr.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Card(elsewhere.ToUpperInvariant())));
         var own = await hr.SendAsync(new CreateUserCommand(New(_world.EmployeeS.Email!)));
 
-        Assert.Equal((ErrorType.Conflict, UserDirectory.AddressUnavailableCode), (created.Failure(), created.Error?.Code));
-        Assert.Equal((ErrorType.Conflict, UserDirectory.AddressUnavailableCode), (changed.Failure(), changed.Error?.Code));
+        Assert.Equal((ErrorType.Conflict, AccountAddresses.UnavailableCode), (created.Failure(), created.Error?.Code));
+        Assert.Equal((ErrorType.Conflict, AccountAddresses.UnavailableCode), (changed.Failure(), changed.Error?.Code));
         Assert.DoesNotContain("існує", created.Error!.Message, StringComparison.Ordinal);
         Assert.Equal("Користувач із такою електронною поштою вже існує.", own.Error?.Message);
 
@@ -95,7 +95,7 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
         var hr = Hr(limit: 2);
         for (var refusal = 0; refusal < 2; refusal++)
         {
-            Assert.Equal(UserDirectory.AddressUnavailableCode, (await hr.SendAsync(new CreateUserCommand(New(_world.EmployeeB.Email!)))).Error?.Code);
+            Assert.Equal(AccountAddresses.UnavailableCode, (await hr.SendAsync(new CreateUserCommand(New(_world.EmployeeB.Email!)))).Error?.Code);
         }
 
         var taken = await hr.SendAsync(new CreateUserCommand(New(_world.EmployeeB.Email!)));
@@ -103,7 +103,7 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
         _world.SheetRows = [Row(2, "free@example.com", "A-HR")];
         var import = await hr.SendAsync(new ImportUsersCommand(File(), DryRun: true));
 
-        Assert.Equal((ErrorType.TooManyRequests, UserDirectory.TooManyAddressesCode), (taken.Failure(), taken.Error?.Code));
+        Assert.Equal((ErrorType.TooManyRequests, AccountAddresses.TooManyCode), (taken.Failure(), taken.Error?.Code));
         Assert.Equal(taken.Error, free.Error);
         Assert.Equal(taken.Error, import.Error);
 
@@ -143,7 +143,7 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
         // Two more fit in the day, the next two do not: nothing of the file is answered.
         Assert.True((await Hr(limit: 5).SendAsync(new ImportUsersCommand(File(), DryRun: true))).IsSuccess);
         var spent = await Hr(limit: 5).SendAsync(new ImportUsersCommand(File(), DryRun: true));
-        Assert.Equal(UserDirectory.TooManyAddressesCode, spent.Error?.Code);
+        Assert.Equal(AccountAddresses.TooManyCode, spent.Error?.Code);
         Assert.False(await _world.Master.Users.AnyAsync(static u => u.Email == "free@example.com", token));
     }
 
@@ -184,6 +184,6 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
     private TwoOrganizations.Services Hr(int limit = 100) => _world.As(_world.HrA, services =>
     {
         _audit.Register(services);
-        services.AddSingleton(Options.Create(new UserRateLimitOptions { ForeignAddresses = limit }));
+        services.AddSingleton(Options.Create(new RateLimitOptions { ForeignAddresses = limit }));
     });
 }

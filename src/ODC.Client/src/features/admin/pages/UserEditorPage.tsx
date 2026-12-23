@@ -11,6 +11,7 @@ import {
     Info,
     KeyRound,
     Lock,
+    LockOpen,
     LogOut,
     MailQuestion,
     Plus,
@@ -499,6 +500,28 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
         });
     }
 
+    /**
+     * Lifts the lock wrong passwords and codes left on the sign-in, after a confirmation.
+     */
+    async function unlockSignIn(): Promise<void> {
+        if (
+            !existing ||
+            !(await confirm({
+                title: t`Зняти блокування входу?`,
+                text: t`Лічильник невдалих спроб почнеться спочатку. Переконайтеся, що помилявся власник облікового запису, а не хтось інший.`,
+                confirmText: t`Зняти блокування входу`,
+            }))
+        ) {
+            return;
+        }
+
+        await run(async () => {
+            await adminApi.unlockSignIn(existing.id);
+            await reload();
+            return t`Блокування входу знято`;
+        });
+    }
+
     const unitOptions = [
         { value: "", label: t`Оберіть…` },
         ...units.map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
@@ -872,13 +895,24 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                             >
                                                 {t`Завершити всі сесії`}
                                             </Button>
+                                            {(existing.lockedOutUntil !== null || existing.newDevicesLockedUntil !== null) && (
+                                                <Button
+                                                    variant="secondary"
+                                                    block
+                                                    icon={LockOpen}
+                                                    disabled={busy}
+                                                    onClick={() => void unlockSignIn()}
+                                                >
+                                                    {t`Зняти блокування входу`}
+                                                </Button>
+                                            )}
                                         </>
                                     )}
                                     {existing.isActive && statusButton}
                                 </div>
                                 {hasSignInLimits(existing) && (
                                     <Alert tone="outline" icon={Lock} title={t`Вхід обмежено після невдалих спроб`}>
-                                        {t`У зазначений час обмеження зникне автоматично. «Завершити всі сесії» знімає блокування входу одразу, «Надіслати запрошення ще раз» — обмеження активації.`}
+                                        {t`У зазначений час обмеження зникне автоматично. «Зняти блокування входу» знімає його одразу, «Надіслати запрошення ще раз» — обмеження активації.`}
                                     </Alert>
                                 )}
                                 <DescriptionList

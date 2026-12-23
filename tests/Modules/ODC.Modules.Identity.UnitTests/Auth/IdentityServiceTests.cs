@@ -893,6 +893,35 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     }
 
     [Fact]
+    public async Task A_change_that_ends_the_sign_ins_is_one_save_and_a_refused_one_ends_none()
+    {
+        // Review SF-9: an account was blocked by one save and its sign-ins ended by another.
+        var user = await CreateAsync("blocked@example.com");
+        var before = (await StoredAsync(user.Id)).SecurityStamp;
+
+        var refused = await Identity.UpdateAndEndSessionsAsync(user, static () => Task.FromResult<Result>(Error.Validation("Ні.")));
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(before, (await StoredAsync(user.Id)).SecurityStamp);
+
+        // A save lost to a parallel attempt is made again whole: the state and the stamp together.
+        await ParallelAttemptAsync(user.Id);
+        var runs = 0;
+        var blocked = await Identity.UpdateAndEndSessionsAsync(user, () =>
+        {
+            runs++;
+            user.SetActive(false);
+            return Task.FromResult(Result.Success());
+        });
+
+        Assert.True(blocked.IsSuccess, blocked.Error?.Message);
+        Assert.Equal(2, runs);
+        var stored = await StoredAsync(user.Id);
+        Assert.False(stored.IsActive);
+        Assert.NotEqual(before, stored.SecurityStamp);
+    }
+
+    [Fact]
     public async Task A_change_of_the_address_goes_on_after_a_check_that_counted_itself_on_the_account()
     {
         var user = await CreateAsync("former@example.com");

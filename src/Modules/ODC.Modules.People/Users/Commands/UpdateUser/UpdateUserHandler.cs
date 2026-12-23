@@ -1,4 +1,5 @@
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -22,6 +23,7 @@ namespace ODC.Modules.People.Users.Commands.UpdateUser;
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
+/// <param name="addresses">What a typed address tells of the accounts elsewhere (audit finding TEN-05).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="activationRequests">The activation requests (closed when the address changes).</param>
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
@@ -31,6 +33,7 @@ internal sealed class UpdateUserHandler(
     IIdentityService identity,
     IAccessScope accessScope,
     UserDirectory directory,
+    AccountAddresses addresses,
     IAuditLogger audit,
     IActivationRequests activationRequests,
     PlatformAdministrators administrators,
@@ -106,7 +109,7 @@ internal sealed class UpdateUserHandler(
 
         // The address is looked up last, and only a new one (audit finding TEN-05).
         if (!string.Equals(entity.Email, email, StringComparison.OrdinalIgnoreCase)
-            && await directory.CheckAddressIsFreeAsync(email, scope, "Зміна пошти користувача", cancellationToken) is { } addressError)
+            && await addresses.CheckIsFreeAsync(email, scope, "Зміна пошти користувача", cancellationToken) is { } addressError)
         {
             return addressError;
         }

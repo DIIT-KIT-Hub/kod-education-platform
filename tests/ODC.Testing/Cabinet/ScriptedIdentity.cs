@@ -75,47 +75,19 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
+    public Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(change);
+        return ChangeAsync(user, change, endsSessions: false);
+    }
 
-        // Like AccountSaves: a save that loses a race reads the account again and makes the change again on it, every
-        // attempt in a transaction of its own.
-        for (var attempt = 1; ; attempt++)
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            var decided = await change();
-            Calls.Add($"Update {user.Email}");
-            if (!decided.IsSuccess)
-            {
-                return decided;
-            }
-
-            if (!Outcome.IsSuccess)
-            {
-                return Outcome;
-            }
-
-            if (BeforeSave is { } before)
-            {
-                await before(attempt);
-            }
-
-            try
-            {
-                user.NormalizedEmail = user.Email!.ToUpperInvariant();
-                user.ConcurrencyStamp = Guid.NewGuid().ToString();
-                await db.SaveChangesAsync();
-                await transaction.CommitAsync();
-                return Outcome;
-            }
-            catch (DbUpdateConcurrencyException) when (attempt < 5)
-            {
-                await transaction.RollbackAsync();
-                await db.Entry(user).ReloadAsync();
-            }
-        }
+    /// <inheritdoc />
+    public Task<Result> UpdateAndEndSessionsAsync(User user, Func<Task<Result>> change)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(change);
+        return ChangeAsync(user, change, endsSessions: true);
     }
 
     /// <inheritdoc />
@@ -253,6 +225,54 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     /// </summary>
     /// <param name="services">The services.</param>
     public void Register(IServiceCollection services) => services.AddSingleton<IIdentityService>(this);
+
+    /// <summary>
+    /// Makes a change of an account and saves it, again on the account read again after a lost race.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="change">Makes the change, or refuses it.</param>
+    /// <param name="endsSessions">Whether the save sets a new security stamp too.</param>
+    /// <returns>The result.</returns>
+    private async Task<Result> ChangeAsync(User user, Func<Task<Result>> change, bool endsSessions)
+    {
+        // Like AccountSaves: a save that loses a race reads the account again and makes the change again on it, every
+        // attempt in a transaction of its own.
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var decided = await change();
+            Calls.Add($"{(endsSessions ? "UpdateAndEndSessions" : "Update")} {user.Email}");
+            if (!decided.IsSuccess)
+            {
+                return decided;
+            }
+
+            if (!Outcome.IsSuccess)
+            {
+                return Outcome;
+            }
+
+            if (BeforeSave is { } before)
+            {
+                await before(attempt);
+            }
+
+            try
+            {
+                user.NormalizedEmail = user.Email!.ToUpperInvariant();
+                user.ConcurrencyStamp = Guid.NewGuid().ToString();
+                user.SecurityStamp = endsSessions ? Guid.NewGuid().ToString() : user.SecurityStamp;
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return Outcome;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 5)
+            {
+                await transaction.RollbackAsync();
+                await db.Entry(user).ReloadAsync();
+            }
+        }
+    }
 
     /// <summary>
     /// Saves the account with a new security stamp.

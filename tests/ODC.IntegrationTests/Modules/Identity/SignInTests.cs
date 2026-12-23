@@ -202,6 +202,8 @@ public sealed class SignInTests(OdcApplication app)
         var card = await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}");
         Assert.NotNull(card.NewDevicesLockedUntil);
         await ApiClient.ExpectAsync(await administrator.DeleteAsync($"/api/v1/users/{id}/sessions"), HttpStatusCode.NoContent);
+        Assert.NotNull((await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}")).NewDevicesLockedUntil);
+        await ApiClient.ExpectAsync(await administrator.DeleteAsync($"/api/v1/users/{id}/lockout"), HttpStatusCode.NoContent);
         Assert.Null((await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}")).NewDevicesLockedUntil);
         using var later = app.CreateApiClient();
         var unlocked = await later.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));

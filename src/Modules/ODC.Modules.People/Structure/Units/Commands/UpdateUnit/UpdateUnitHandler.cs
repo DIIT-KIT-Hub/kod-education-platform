@@ -8,6 +8,7 @@ using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Errors;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -15,14 +16,16 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 
 /// <summary>
-/// Validates, checks the scope and saves the unit.
+/// Validates, checks the scope and saves the unit. The root unit is the organization itself — its code is in every address,
+/// its name in the registry —, so changing it needs a fresh confirmation with a second factor (review SF-2).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (unit types).</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="provisioning">Keeps the registry of organizations in line with their root units.</param>
-internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IAuditLogger audit, IOrganizationProvisioning provisioning) : IRequestHandler<UpdateUnitCommand, Result>
+/// <param name="stepUp">Tells whether the person confirmed lately that it is them.</param>
+internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IAuditLogger audit, IOrganizationProvisioning provisioning, IStepUp stepUp) : IRequestHandler<UpdateUnitCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateUnitCommand request, CancellationToken cancellationToken)
@@ -73,6 +76,11 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         if (root && !scope.IsCabinetWide && !string.Equals(unit.Code, data.Code.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return Error.Forbidden(Texts.T("Код організації змінює лише адміністратор усіх організацій: від коду залежать адреси сторінок і реєстр організацій."));
+        }
+
+        if (root && await stepUp.RefusalAsync(cancellationToken) is { } unconfirmed)
+        {
+            return unconfirmed;
         }
 
         var links = await db.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.ParentId }).ToListAsync(cancellationToken);

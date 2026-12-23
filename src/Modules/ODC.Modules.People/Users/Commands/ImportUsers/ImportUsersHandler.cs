@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -31,6 +32,7 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="spreadsheet">Reads the file.</param>
 /// <param name="lane">Bounds how many files the server reads at once (audit WEB-01).</param>
 /// <param name="directory">The user administration rules.</param>
+/// <param name="addresses">What a typed address tells of the accounts elsewhere (audit finding TEN-05).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="context">The organization of the request.</param>
@@ -43,6 +45,7 @@ internal sealed class ImportUsersHandler(
     IUserSpreadsheet spreadsheet,
     SpreadsheetLane lane,
     UserDirectory directory,
+    AccountAddresses addresses,
     IAuditLogger audit,
     PlatformAdministrators administrators,
     OrganizationContext context) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
@@ -100,7 +103,7 @@ internal sealed class ImportUsersHandler(
         }
 
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Import, cancellationToken);
-        if (await directory.CheckAddressLimitAsync(scope, cancellationToken) is { } spent)
+        if (await addresses.CheckLimitAsync(scope, cancellationToken) is { } spent)
         {
             return spent;
         }
@@ -263,7 +266,7 @@ internal sealed class ImportUsersHandler(
                 else if (user is not null)
                 {
                     unavailable++;
-                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.AddressUnavailableMessage)));
+                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(AccountAddresses.UnavailableMessage)));
                 }
 
                 continue;
@@ -297,7 +300,7 @@ internal sealed class ImportUsersHandler(
         }
 
         if (unavailable > 0
-            && await directory.RefuseForeignAddressesAsync(unavailable, request.DryRun ? "Перевірка файлу імпорту" : "Імпорт користувачів", cancellationToken) is { } passed)
+            && await addresses.RefuseAsync(unavailable, request.DryRun ? "Перевірка файлу імпорту" : "Імпорт користувачів", cancellationToken) is { } passed)
         {
             return passed;
         }

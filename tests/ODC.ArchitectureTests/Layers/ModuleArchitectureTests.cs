@@ -6,6 +6,7 @@ using NetArchTest.Rules;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Security;
 using ODC.Web.Composition;
@@ -30,6 +31,7 @@ public sealed class ModuleArchitectureTests
     private static readonly string[] StepUpRequests =
     [
         "CancelOrganizationDeletionCommand",
+        "ChangePasswordCommand",
         "CreateRoleCommand",
         "CreateUserCommand",
         "DeleteOrganizationCommand",
@@ -42,18 +44,40 @@ public sealed class ModuleArchitectureTests
         "RotateOrganizationPasswordsCommand",
         "SetUserStatusCommand",
         "SuspendOrganizationCommand",
+        "UnlockUserCommand",
         "UpdateRoleCommand",
         "UpdateUserCommand",
     ];
 
     /// <summary>
-    /// The commands of the modules that administer people, roles and organizations that ask for no fresh confirmation, with
-    /// the reason: a new command there needs the attribute or a line here.
+    /// The commands whose handler itself asks for the fresh confirmation, only for some of the objects they change (review
+    /// SF-2): the root unit is a whole organization, the units below it are not.
+    /// </summary>
+    private static readonly string[] StepUpInTheHandler = ["CreateUnitCommand", "UpdateUnitCommand"];
+
+    /// <summary>
+    /// The commands on people, roles, organizations, the structure and one's own profile that ask for no fresh confirmation,
+    /// with the reason: a new command there needs the attribute or a line here.
     /// </summary>
     private static readonly Dictionary<string, string> WithoutStepUp = new(StringComparer.Ordinal)
     {
-        ["RevokeUserSessionsCommand"] = "It only ends sign-ins and locks: what an administrator does in a hurry against an intruder.",
+        ["RevokeUserSessionsCommand"] = "It only ends sign-ins: what an administrator does in a hurry against an intruder. The locks stay (UnlockUserCommand).",
         ["SendUserInvitationCommand"] = "It e-mails the account's own address and gives nobody anything.",
+        ["CreateUnitTypeCommand"] = "A new entry of a catalog: no unit has it yet, so it changes nobody's scope.",
+        ["UpdateUnitTypeCommand"] = "Names and order; whether a type is an organization changes only while no unit has it.",
+        ["DeleteUnitTypeCommand"] = "Only a type no unit has is deleted.",
+        ["AddPasskeyCommand"] = "It finishes StartAddingPasskeyCommand, whose challenge only the authenticator's code gave.",
+        ["StartAddingPasskeyCommand"] = "The authenticator's code travels with the very request.",
+        ["RegenerateRecoveryCodesCommand"] = "The authenticator's code travels with the very request.",
+        ["StartReplacingAuthenticatorCommand"] = "The former authenticator's code or a recovery code travels with the very request.",
+        ["ReplaceAuthenticatorCommand"] = "It finishes StartReplacingAuthenticatorCommand with its short-lived draft and the new key's code.",
+        ["UpdateProfileCommand"] = "A new address, the only change of a way in, needs the authenticator's code in the very request.",
+        ["SendEmailConfirmationCommand"] = "It e-mails a code to the address the account already has.",
+        ["ConfirmEmailCommand"] = "The code e-mailed to the address is the proof.",
+        ["UpdateProfileTaxNumberCommand"] = "A number typed in binds nothing: only a signature with the owner's own key confirms it.",
+        ["SignOutEverywhereCommand"] = "It only ends the person's other sign-ins: what one does in a hurry against an intruder.",
+        ["SetProfilePhotoCommand"] = "A photo opens nothing.",
+        ["UpdateColorsCommand"] = "The colours of the interface open nothing.",
     };
 
     [Fact]
@@ -192,17 +216,37 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
-    public void Every_command_on_accounts_roles_and_organizations_needs_a_fresh_confirmation_or_says_why_not()
+    public void Every_command_on_accounts_roles_organizations_and_the_profile_needs_a_fresh_confirmation_or_says_why_not()
     {
-        string[] places = ["ODC.Modules.People.Users.Commands.", "ODC.Modules.People.Roles.Commands.", "ODC.Modules.Organizations."];
+        string[] places =
+        [
+            "ODC.Modules.People.Users.Commands.",
+            "ODC.Modules.People.Roles.Commands.",
+            "ODC.Modules.People.Structure.",
+            "ODC.Modules.Identity.Profile.",
+            "ODC.Modules.Organizations.",
+        ];
         var commands = Requests()
             .Where(t => places.Any(place => t.FullName!.StartsWith(place, StringComparison.Ordinal)) && t.Name.EndsWith("Command", StringComparison.Ordinal))
             .Select(static t => t.Name)
             .ToList();
 
         Assert.NotEmpty(commands);
-        Assert.Empty(commands.Except(StepUpRequests).Except(WithoutStepUp.Keys));
+        Assert.Empty(commands.Except(StepUpRequests).Except(StepUpInTheHandler).Except(WithoutStepUp.Keys));
         Assert.Empty(WithoutStepUp.Keys.Except(commands));
+    }
+
+    [Fact]
+    public void The_handlers_that_ask_for_a_fresh_confirmation_themselves_are_exactly_the_listed_ones()
+    {
+        var asking = ServerAssemblies.Types()
+            .Where(static type => type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).Any(static c => c.GetParameters().Any(static p => p.ParameterType == typeof(IStepUp))))
+            .SelectMany(static type => type.GetInterfaces())
+            .Where(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>) && !i.GetGenericArguments()[0].IsGenericParameter)
+            .Select(static i => i.GetGenericArguments()[0].Name)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(StepUpInTheHandler, asking);
     }
 
     [Fact]

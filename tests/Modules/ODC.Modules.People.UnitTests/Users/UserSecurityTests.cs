@@ -7,6 +7,7 @@ using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Commands.UnlockUser;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
@@ -19,6 +20,7 @@ using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.People.UnitTests.Users;
 
@@ -88,13 +90,31 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
-    public async Task Ending_all_sign_ins_also_unlocks_the_account_and_is_audited()
+    public async Task Ending_all_sign_ins_needs_no_confirmation_and_leaves_the_locks()
     {
-        var result = await As(_world.HrA).SendAsync(new RevokeUserSessionsCommand(_world.EmployeeA.Id));
+        // Review SF-3: it also forgot the wrong codes, so a stolen session gave a guesser a fresh allowance every time.
+        var hr = _world.As(_world.HrA, services =>
+        {
+            _identity.Register(services);
+            _audit.Register(services);
+            services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false });
+        });
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal([$"InvalidateSessions {_world.EmployeeA.Email}", $"Unlock {_world.EmployeeA.Email}"], _identity.Calls);
+        Assert.True((await hr.SendAsync(new RevokeUserSessionsCommand(_world.EmployeeA.Id))).IsSuccess);
+        Assert.Equal(RequiresStepUpAttribute.ErrorCode, (await hr.SendAsync(new UnlockUserCommand(_world.EmployeeA.Id))).Error?.Code);
+
+        Assert.Equal([$"InvalidateSessions {_world.EmployeeA.Email}"], _identity.Calls);
         Assert.Equal([AuditActions.SessionRevoked], _audit.Actions());
+    }
+
+    [Fact]
+    public async Task Unlocking_an_account_keeps_its_sessions_and_is_audited()
+    {
+        Assert.True((await As(_world.HrA).SendAsync(new UnlockUserCommand(_world.EmployeeA.Id))).IsSuccess);
+
+        Assert.Equal([$"Unlock {_world.EmployeeA.Email}"], _identity.Calls);
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal((AuditActions.UserStatusChanged, $"Знято блокування входу {_world.EmployeeA.Email}"), entry);
     }
 
     [Fact]
@@ -104,6 +124,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
 
         Assert.Equal(ErrorType.NotFound, (await hr.SendAsync(new ResetUserAuthenticatorCommand(_world.EmployeeB.Id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await hr.SendAsync(new RevokeUserSessionsCommand(_world.EmployeeB.Id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await hr.SendAsync(new UnlockUserCommand(_world.EmployeeB.Id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await hr.SendAsync(new SendUserInvitationCommand(_world.EmployeeB.Id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await hr.SendAsync(new RevokeUserSessionsCommand(Guid.NewGuid()))).Failure());
         Assert.Empty(_identity.Calls);
@@ -117,6 +138,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
 
         Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ResetUserAuthenticatorCommand(_world.Shared.Id))).Failure());
         Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new RevokeUserSessionsCommand(_world.Shared.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new UnlockUserCommand(_world.Shared.Id))).Failure());
         Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new SendUserInvitationCommand(_world.Shared.Id))).Failure());
         Assert.Empty(_identity.Calls);
     }
@@ -558,7 +580,10 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.True((await admin.SendAsync(new SetUserStatusCommand(owner.Id, true))).IsSuccess);
         Assert.True((await admin.SendAsync(new SetUserStatusCommand(waiting.Id, false))).IsSuccess);
         Assert.Empty(outbox.Stored());
-        Assert.Contains($"InvalidateSessions {waiting.Email}", _identity.Calls);
+
+        // Review SF-9: one save blocks the account and ends its sign-ins.
+        Assert.Contains($"UpdateAndEndSessions {waiting.Email}", _identity.Calls);
+        Assert.DoesNotContain($"InvalidateSessions {waiting.Email}", _identity.Calls);
 
         _identity.Outcome = Error.Validation("Не вдалося.");
         Assert.False((await admin.SendAsync(new SetUserStatusCommand(waiting.Id, true))).IsSuccess);

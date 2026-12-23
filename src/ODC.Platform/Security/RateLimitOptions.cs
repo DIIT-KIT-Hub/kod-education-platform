@@ -101,6 +101,14 @@ public sealed class RateLimitOptions
     public int PeopleSearch { get; set; } = 60;
 
     /// <summary>
+    /// Gets or sets how many addresses held by accounts of other organizations one administrator may be refused in a day,
+    /// typed on the card of a user, in an import or in their own profile (audit finding TEN-05, review SF-1): past it no
+    /// address is answered for a day, so nobody walks a list of addresses to learn who has an account.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int ForeignAddresses { get; set; } = 100;
+
+    /// <summary>
     /// Turns the cabinet's limits over time into one server's share of them (<see cref="RateLimitShare"/>). The requests
     /// under way at once (<see cref="ApiAtOnce"/>) and the open connections (<see cref="LiveConnections"/>) stay whole.
     /// </summary>
@@ -116,5 +124,6 @@ public sealed class RateLimitOptions
         Media = RateLimitShare.Of(Media, servers);
         Activation = RateLimitShare.Of(Activation, servers);
         PeopleSearch = RateLimitShare.Of(PeopleSearch, servers);
+        ForeignAddresses = RateLimitShare.Of(ForeignAddresses, servers);
     }
 }

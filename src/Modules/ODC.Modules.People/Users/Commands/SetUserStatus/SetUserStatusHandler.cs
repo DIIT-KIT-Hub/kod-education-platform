@@ -15,7 +15,7 @@ namespace ODC.Modules.People.Users.Commands.SetUserStatus;
 /// <summary>
 /// Changes the state of a whole account in the scope. An account that awaits activation is told of it as it is unblocked,
 /// by the save that unblocks it (review R1-A01): the password reset or the invitation that came while it was blocked called
-/// it to no activation.
+/// it to no activation. A blocked account loses its sign-ins in the save that blocks it (review SF-9).
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
@@ -61,7 +61,16 @@ internal sealed class SetUserStatusHandler(
         }
 
         var account = user.Value;
-        var result = await identity.UpdateAsync(account, () =>
+        var result = await (isActive ? identity.UpdateAsync(account, Change) : identity.UpdateAndEndSessionsAsync(account, Change));
+        if (!result.IsSuccess)
+        {
+            directory.DiscardNotices();
+            audit.Discard();
+        }
+
+        return result;
+
+        Task<Result> Change()
         {
             // Made again on the account read again after a lost race (a parallel check of a code): what a former attempt
             // queued goes, the attempt queues its own.
@@ -76,17 +85,6 @@ internal sealed class SetUserStatusHandler(
 
             audit.Add(AuditActions.UserStatusChanged, nameof(User), id.ToString(), isActive ? $"Розблоковано {account.Email}" : $"Заблоковано {account.Email}");
             return Task.FromResult(Result.Success());
-        });
-        if (!result.IsSuccess)
-        {
-            directory.DiscardNotices();
-            audit.Discard();
         }
-        else if (!isActive)
-        {
-            await identity.InvalidateSessionsAsync(account);
-        }
-
-        return result;
     }
 }
