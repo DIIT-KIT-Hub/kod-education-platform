@@ -19,8 +19,11 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 
 /// <summary>
 /// Authenticates the cabinet with JWT access tokens and rotating refresh tokens, both kept in <c>__Host-</c> cookies that
-/// are <c>HttpOnly</c>, <c>Secure</c> and <c>SameSite=Lax</c> (scripts cannot read them, per the IETF "OAuth 2.0 for
-/// Browser-Based Applications"), so the REST API, file downloads and the SignalR hub all carry them without any script.
+/// are <c>HttpOnly</c>, <c>Secure</c> and <c>SameSite=Strict</c> (scripts cannot read them and no other site sends them,
+/// per the IETF "OAuth 2.0 for Browser-Based Applications"), so the REST API, file downloads and the SignalR hub all
+/// carry them without any script. The client's page is served without a sign-in, and every request it makes is the
+/// cabinet's own, so a link from another site still opens its page signed in; only an address of the API or of an image
+/// opened straight from another site answers 401.
 /// Unauthenticated requests get 401 and forbidden ones 403: the client application handles sign-in itself.
 /// <list type="bullet">
 /// <item>A valid access token (5 minutes) authenticates the request while its sign-in stands: a changing request asks the
@@ -276,7 +279,7 @@ public sealed partial class JwtAuthenticationHandler(
     {
         HttpOnly = true,
         Secure = true,
-        SameSite = SameSiteMode.Lax,
+        SameSite = SameSiteMode.Strict,
         Path = "/",
         IsEssential = true,
         Expires = expires,

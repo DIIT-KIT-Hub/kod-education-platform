@@ -31,7 +31,7 @@ public sealed class LanguageCultureProvider : RequestCultureProvider
             Path = "/",
             Secure = true,
             HttpOnly = true,
-            SameSite = SameSiteMode.Lax,
+            SameSite = SameSiteMode.Strict,
             IsEssential = true,
             MaxAge = TimeSpan.FromDays(365),
         });

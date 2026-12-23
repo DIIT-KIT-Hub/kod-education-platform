@@ -223,7 +223,8 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands. Whatever fails up to
   there is a setting: the start and a command alike name it and exit 2 (`OperatorCommands.DescribeRefusal`, review R4-W05), which
   systemd does not repeat (`StartRefusalTests`); a later failure of the start throws and is repeated.
-- Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`; token cookies are written only by the JWT handler / sign-in
+- Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`, `SameSite=Strict` — every one, never `Lax` (the owner's
+  decision of 2026-12-23: the client's page is served without a sign-in and makes every request itself); token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by the endpoints of the activation (`ActivationCookie`).
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`
   (the file names still follow the former projects: `domain`, `application`, `infrastructure`, `web`, `common`). Guard
