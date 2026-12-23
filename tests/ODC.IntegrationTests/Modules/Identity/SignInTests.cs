@@ -292,9 +292,10 @@ public sealed class SignInTests(OdcApplication app)
             Assert.Equal(8, answers.Count(static a => a == "locked_out"));
             Assert.Equal(5, await AccessFailedCountAsync(email));
 
-            // The owner hears of the lock once, however many requests ran into it (review R1-V03).
-            var notice = await app.Mailbox.WaitForAsync(email);
-            Assert.Equal("Вхід до КОД тимчасово заблоковано", notice.Subject);
+            // The owner hears of the lock once, however many requests ran into it (review R1-V03), and once that somebody
+            // knows the password (audit AUTH-03).
+            string[] notices = [(await app.Mailbox.WaitForAsync(email)).Subject, (await app.Mailbox.WaitForAsync(email)).Subject];
+            Assert.Equal(["Вхід до КОД тимчасово заблоковано", "Невдала спроба входу до КОД із Вашим паролем"], notices.Order(StringComparer.Ordinal));
             await app.MailSettledAsync();
             Assert.False(app.Mailbox.HasMailTo(email));
 
