@@ -1,367 +1,354 @@
-/* What the verification of a signed file tells: the signers in a short numbered line beside a slider of their cards, and
-   the protocol to download. Its own room decides whether the line stands beside the slider or above it. */
-.report {
-    display: grid;
-    gap: var(--ds-space-3);
+/* What the verification of a signed file tells, as the sheet of signatures of a printed document: a row with a seal for
+   each, which unfolds in place, and the protocol as the stub under the last perforation. Its own room decides how much of
+   a row stands on one line. */
+.sheet {
     width: min(100%, 56rem);
+    overflow: clip;
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
     text-align: start;
     container-type: inline-size;
 }
 
-.split {
+.head {
     display: grid;
     gap: var(--ds-space-3);
+    padding: var(--ds-space-4) var(--ds-space-5);
 }
 
-/* On a narrow screen the line stands above the slider: shorter, with a scroll of its own, so the card is in reach. */
-@container (max-width: 43.99rem) {
-    .timeline {
-        max-height: 12.5rem;
-    }
+.title {
+    margin: 0;
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
 }
 
-@container (min-width: 44rem) {
-    .split {
-        grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
-        align-items: start;
-    }
-}
-
-/* The signers: a timeline of numbered nodes, a page of it at a time. */
-.signers {
-    display: grid;
+.tools {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--ds-space-2);
+    align-items: center;
+}
+
+.tools > :first-child {
+    flex: 1 1 14rem;
     min-width: 0;
-    padding: var(--ds-space-3);
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
-}
-
-.signersTitle {
-    margin: 0;
-    padding-inline: var(--ds-space-2);
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.timeline {
-    position: relative;
-    /* The line is the offset parent of its rows: keeping the current one in sight reads their places. */
-    display: grid;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    list-style: none;
-}
-
-/* The thread that joins the nodes: one signature added to the one before it. */
-.timeline > li {
-    position: relative;
-}
-.timeline > li:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    inset-block: calc(var(--ds-space-2) + 1.75rem) calc(-1 * var(--ds-space-2));
-    inset-inline-start: calc(var(--ds-space-2) + 0.875rem - 1px);
-    width: 2px;
-    border-radius: 1px;
-    background: var(--ds-color-border-strong);
-    pointer-events: none;
 }
 
 .nobody {
     margin: 0;
-    padding: var(--ds-space-2);
+    padding: var(--ds-space-2) var(--ds-space-5) var(--ds-space-5);
     color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-sm);
 }
 
-.signer {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+/* The perforation: under the head and above the stub. */
+.rows::before,
+.protocol::after {
+    content: "";
+    display: block;
+    height: 3px;
+    background: radial-gradient(circle, var(--ds-color-text-muted) 1.2px, transparent 1.6px) left center / 8px 3px repeat-x;
+}
+
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row + .row {
+    border-top: 1px solid var(--ds-color-border);
+}
+
+/* A signature shown alone needs no tint to be told from others. */
+.row[data-own]:not(:only-child) {
+    background: var(--ds-color-surface-2);
+}
+
+.fold {
+    composes: unfold from "../styles/unfold.module.css";
+}
+
+.line {
+    display: flex;
     gap: var(--ds-space-3);
     align-items: center;
-    width: 100%;
-    min-height: 2.75rem;
-    padding: var(--ds-space-2);
-    border: 0;
-    border-radius: var(--ds-radius-sm);
-    background: transparent;
-    color: var(--ds-color-text);
-    font: inherit;
-    text-align: start;
+    min-height: 3.75rem;
+    padding: var(--ds-space-2) var(--ds-space-5);
+    list-style: none;
+}
+
+.line::-webkit-details-marker {
+    display: none;
+}
+
+.fold > .line {
     cursor: pointer;
     transition: background-color var(--ds-hover-duration, var(--ds-duration-base)) var(--ds-hover-ease, var(--ds-ease-out));
 }
 
 @media (hover: hover) {
-    .signer:hover {
+    .fold > .line:hover {
         background: var(--ds-color-surface-3);
     }
 }
 
-.signer[aria-current="true"] {
-    background: var(--ds-color-surface);
-    box-shadow:
-        inset 3px 0 0 var(--ds-color-primary),
-        var(--ds-shadow-sm);
-}
-
-.signer:focus-visible {
+.fold > .line:focus-visible {
     outline: 2px solid var(--ds-color-focus, currentColor);
-    outline-offset: -2px;
+    outline-offset: -3px;
 }
 
-.node {
-    position: relative;
-    z-index: 1;
+.number {
+    flex: none;
+    min-width: 1.5rem;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+
+/* The seal: a scalloped rosette with the initials. One's own is filled with ink and pressed onto the sheet. */
+.seal {
     display: grid;
+    flex: none;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border: 2px solid var(--ds-color-border-strong);
-    border-radius: 50%;
-    background: var(--ds-color-surface);
+    width: 2.75rem;
+    height: 2.75rem;
     font-size: var(--ds-fs-xs);
     font-weight: 750;
-    font-variant-numeric: tabular-nums;
-    transition:
-        background-color var(--ds-duration-base) var(--ds-ease-out),
-        border-color var(--ds-duration-base) var(--ds-ease-out),
-        color var(--ds-duration-base) var(--ds-ease-out);
 }
 
-.signer[aria-current="true"] .node {
-    border-color: var(--ds-color-primary);
-    background: var(--ds-color-primary);
-    color: var(--ds-color-on-primary);
+.seal > * {
+    grid-area: 1 / 1;
 }
 
-.node[data-warning] {
-    border-color: var(--ds-color-warning);
+.seal > svg:first-child {
+    width: 100%;
+    height: 100%;
+    fill: var(--ds-color-surface-3);
+    stroke: var(--ds-color-border-strong);
+    stroke-width: 1.5;
 }
 
-.signerText {
+.seal[data-warning] > svg:first-child {
+    fill: var(--ds-color-warning-surface);
+    stroke: var(--ds-color-warning);
+}
+
+.row[data-own] .seal {
+    color: var(--ds-color-on-inverse);
+    animation: press var(--ds-duration-slow) var(--ds-ease-out) both;
+}
+
+.row[data-own] .seal > svg:first-child {
+    fill: var(--ds-color-inverse);
+}
+
+@keyframes press {
+    from {
+        opacity: 0;
+        transform: scale(1.8) rotate(-18deg);
+    }
+}
+
+.who {
     display: grid;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
-.signerName {
-    overflow: hidden;
-    font-size: var(--ds-fs-sm);
+.name {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--ds-space-2);
+    align-items: center;
     font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.organization {
+    overflow: hidden;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.signerTime {
+.time {
+    flex: none;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.mark {
+    display: inline-flex;
+    flex: none;
+    gap: var(--ds-space-1);
+    align-items: center;
+    color: var(--ds-color-warning);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+}
+
+/* The knob: a plus that turns into a minus. */
+.knob {
+    position: relative;
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.knob::before,
+.knob::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 0.2rem;
+    border-radius: 1px;
+    background: currentColor;
+    transition: transform var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.knob::after {
+    transform: rotate(90deg);
+}
+
+.fold[open] .knob::after {
+    transform: none;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--ds-space-4) var(--ds-space-5);
+    margin: 0;
+    padding: var(--ds-space-2) var(--ds-space-5) var(--ds-space-5);
+}
+
+.facts > div {
+    min-width: 0;
+}
+
+.facts dt {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
-    font-variant-numeric: tabular-nums;
+    font-weight: 600;
 }
 
-.signerWarning {
-    color: var(--ds-color-warning);
-}
-
-/* The slider: a bar with the arrows, the place and the dots over a track of cards that snap. */
-.slider {
-    display: grid;
-    gap: var(--ds-space-2);
-    min-width: 0;
-}
-
-.sliderBar {
+.facts dd {
     display: flex;
-    gap: var(--ds-space-2);
+    gap: var(--ds-space-1);
     align-items: center;
-}
-
-.arrow {
-    composes: ink from "../styles/ink.module.css";
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: var(--ds-control-height-sm);
-    height: var(--ds-control-height-sm);
-    border: 1px solid var(--ds-color-border-strong);
-    border-radius: 50%;
-    background: var(--ds-color-surface);
-    color: var(--ds-color-text);
-    cursor: pointer;
-}
-
-.arrow:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.arrow:focus-visible {
-    outline: 2px solid var(--ds-color-focus, currentColor);
-    outline-offset: 2px;
-}
-
-.counter {
-    flex: none;
-    min-width: 3.5rem;
+    margin: 0;
     font-size: var(--ds-fs-sm);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
+    font-weight: 600;
 }
 
-.dots {
-    display: flex;
-    flex: 1;
-    gap: 0.3rem;
-    justify-content: center;
+.facts dd > span {
     min-width: 0;
-    overflow: hidden;
-}
-
-.dot {
-    flex: none;
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: var(--ds-radius-pill);
-    background: var(--ds-color-border-strong);
-    transition:
-        width var(--ds-duration-base) var(--ds-ease-out),
-        background-color var(--ds-duration-base) var(--ds-ease-out);
-}
-
-.dot[data-current] {
-    width: 1.25rem;
-    background: var(--ds-color-primary);
-}
-
-.track {
-    display: grid;
-    grid-auto-columns: 100%;
-    grid-auto-flow: column;
-    align-items: start;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-behavior: smooth;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-}
-
-.track::-webkit-scrollbar {
-    display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .track {
-        scroll-behavior: auto;
-    }
-}
-
-/* One signature: its head (initials or a seal, the name, which signer and when) over Дія's rows. */
-.card {
-    display: grid;
-    gap: var(--ds-space-4);
-    min-width: 0;
-    padding: var(--ds-space-4) var(--ds-space-5);
-    border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface);
-}
-
-/* The place of a card, also of one that is not drawn yet: one swipe turns one card and passes none by. */
-.slot {
-    min-width: 0;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-}
-
-.cardHead {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--ds-space-3);
-    align-items: center;
-    padding-bottom: var(--ds-space-3);
-    border-bottom: 1px dashed var(--ds-color-border-strong);
-}
-
-.badge {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
-    background: var(--ds-color-inverse);
-    color: var(--ds-color-on-inverse);
-    font-size: var(--ds-fs-sm);
-    font-weight: 750;
-    letter-spacing: 0.02em;
-}
-
-.badge[data-warning] {
-    box-shadow:
-        0 0 0 2px var(--ds-color-surface),
-        0 0 0 4px var(--ds-color-warning);
-}
-
-.cardTitle {
-    display: grid;
-    gap: 0.125rem;
-    min-width: 0;
-}
-
-.cardTitle > strong {
     overflow-wrap: anywhere;
 }
 
-.cardMeta {
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-sm);
-    font-variant-numeric: tabular-nums;
-}
-
-.cardWarning {
-    display: inline-flex;
-    gap: var(--ds-space-1);
-    align-items: center;
-    padding: 0.2rem var(--ds-space-2);
-    border-radius: var(--ds-radius-pill);
-    background: var(--ds-color-warning-surface);
-    color: var(--ds-color-warning);
-    font-size: var(--ds-fs-xs);
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-@container (max-width: 26rem) {
-    .cardHead {
-        grid-template-columns: auto minmax(0, 1fr);
-    }
-    .cardWarning {
-        grid-column: 1 / -1;
-        justify-self: start;
-    }
-}
-
-.warning {
+.facts .warning {
     color: var(--ds-color-danger);
-    font-weight: 650;
 }
 
-/* The protocol to download. */
+.pages {
+    padding: var(--ds-space-2) var(--ds-space-5);
+    border-top: 1px solid var(--ds-color-border);
+}
+
+/* On a narrow sheet the number and the time stand under the name and the warning is its sign alone (its words stay for a screen
+   reader); the organization is among the facts. */
+@container (max-width: 40rem) {
+    .head,
+    .facts,
+    .line,
+    .pages,
+    .nobody {
+        padding-inline: var(--ds-space-4);
+    }
+
+    .line {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        gap: 0 var(--ds-space-2);
+    }
+
+    .seal,
+    .mark,
+    .knob {
+        grid-row: 1 / span 2;
+    }
+
+    .seal {
+        grid-column: 1;
+        margin-inline-end: var(--ds-space-1);
+    }
+
+    .who {
+        grid-row: 1;
+        grid-column: 2 / span 2;
+        align-self: end;
+    }
+
+    .number,
+    .time {
+        grid-row: 2;
+        align-self: start;
+    }
+
+    .number {
+        grid-column: 2;
+        min-width: 0;
+        margin-inline-end: calc(-1 * var(--ds-space-1));
+    }
+
+    .number::after {
+        content: " ·";
+    }
+
+    .time {
+        grid-column: 3;
+    }
+
+    .line > .time:nth-child(3) {
+        grid-column: 2 / span 2;
+    }
+
+    .mark {
+        grid-column: 4;
+    }
+
+    .knob {
+        grid-column: 5;
+    }
+
+    .organization {
+        display: none;
+    }
+
+    .markText {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* The stub: the protocol to download. */
 .protocol {
     composes: ink from "../styles/ink.module.css";
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);
     width: 100%;
-    padding: var(--ds-space-3) var(--ds-space-4);
-    border: 1px solid var(--ds-color-border-strong);
-    border-radius: var(--ds-radius-md);
+    padding: var(--ds-space-4) var(--ds-space-5);
+    border: 0;
     background: var(--ds-color-surface-2);
     color: inherit;
     font: inherit;
@@ -369,9 +356,14 @@
     cursor: pointer;
 }
 
+.protocol::after {
+    position: absolute;
+    inset: 0 0 auto;
+}
+
 .protocol:focus-visible {
     outline: 2px solid var(--ds-color-focus, currentColor);
-    outline-offset: 2px;
+    outline-offset: -3px;
 }
 
 .protocol:disabled {

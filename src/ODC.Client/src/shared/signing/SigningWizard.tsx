@@ -254,6 +254,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [documentSigned, setDocumentSigned] = useState(false);
     // The verification of what was just signed: the signers' details and the protocol of the result.
     const [report, setReport] = useState<ProtocolInput | null>(null);
+    // The certificate it was signed with: the sheet of signatures marks the person's own one.
+    const [ownSerial, setOwnSerial] = useState<string>();
 
     const names = files.map((file) => file.name);
     // A document is signed as its route asks: the author chose the format, the packaging and the level.
@@ -855,6 +857,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         setReport(await verifySigned(client, signed, fileName, dataFiles, beside));
+        setOwnSerial(owner.serial);
         setOwner(null);
         setKeyRound((value) => value + 1);
         if (target.kind === "document") {
@@ -880,7 +883,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             <SigningResult
                 title={t`Документ підписано`}
                 text={t`Підпис збережено.`}
-                report={report && <SignatureReport input={report} />}
+                report={report && <SignatureReport input={report} ownSerial={ownSerial} />}
             />
         );
     }
@@ -891,7 +894,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 title={t`Файл підписано`}
                 text={filesResult.summary}
                 fileName={filesResult.fileName}
-                report={report && <SignatureReport input={report} />}
+                report={report && <SignatureReport input={report} ownSerial={ownSerial} />}
                 note={
                     filesResult.copy.kind === "kept" ? (
                         <p className={styles.resultSaved}>
@@ -1241,12 +1244,15 @@ export function SigningResult({ title, text, fileName, note, children, report }:
     useEffect(() => revealTop(root.current), []);
 
     return (
-        <div ref={root} className={styles.result} role="status">
+        <div ref={root} className={styles.result}>
             <span className={styles.resultIcon}>
                 <Icon icon={BadgeCheck} size="xl" />
             </span>
-            <h3>{title}</h3>
-            <p className={styles.resultText}>{text}</p>
+            {/* Only the outcome is announced: the sheet of signatures under it is searched and paged. */}
+            <div className={styles.resultOutcome} role="status">
+                <h3>{title}</h3>
+                <p className={styles.resultText}>{text}</p>
+            </div>
             {fileName && (
                 <p className={styles.resultFile}>
                     <Icon icon={FileCheck2} />

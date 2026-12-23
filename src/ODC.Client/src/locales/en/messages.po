@@ -72,11 +72,6 @@ msgstr "{0} (recommended)"
 msgid "{0} або {1}"
 msgstr "{0} or {1}"
 
-#. placeholder {0}: shown + 1
-#: src/shared/signing/SignatureReport.tsx
-msgid "{0} з {count}"
-msgstr "{0} of {count}"
-
 #. placeholder {0}: person.fullName
 #: src/features/chats/components/MembersDialog.tsx
 msgid "{0} не матиме доступу до чату, доки хтось із учасників не додасть цю людину знову."
@@ -769,6 +764,7 @@ msgid "Ваш браузер"
 msgstr "Your browser"
 
 #: src/features/documents/pages/DocumentsPage.tsx
+#: src/shared/signing/SignatureReport.tsx
 msgid "Ваш підпис"
 msgstr "Your signature"
 
@@ -1321,10 +1317,6 @@ msgstr "Sending of the emails waiting in the queue resumed"
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Відомості"
 msgstr "Details"
-
-#: src/shared/signing/SignatureReport.tsx
-msgid "Відомості про підписи"
-msgstr "Signature details"
 
 #: src/features/news/components/Discussion.tsx
 msgid "відповідей: {replyCount}"
@@ -3368,14 +3360,6 @@ msgstr "The cabinet offers these routes in a new document to everyone who create
 msgid "Кабінет<0/>організаційних документів"
 msgstr "Organizational<0/>Documents Cabinet"
 
-#: src/shared/signing/SignatureReport.tsx
-msgid "картка підпису"
-msgstr "signature card"
-
-#: src/shared/signing/SignatureReport.tsx
-msgid "карусель"
-msgstr "carousel"
-
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Каталог типів спільний для всіх організацій кабінету, тому змінювати його може лише адміністратор усіх організацій."
 msgstr "The type catalog is shared by all organizations in the cabinet, so only the administrator of all organizations can change it."
@@ -4649,10 +4633,6 @@ msgstr "Next photo"
 #: src/shared/ui/DatePicker.tsx
 msgid "Наступний місяць"
 msgstr "Next month"
-
-#: src/shared/signing/SignatureReport.tsx
-msgid "Наступний підпис"
-msgstr "Next signature"
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Наступний рік"
@@ -6648,6 +6628,10 @@ msgstr "Signature and data in separate files (detached)"
 msgid "Підпис та дані в окремих файлах (XAdES detached)"
 msgstr "Signature and data in separate files (XAdES detached)"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Підпис у файлі"
+msgstr "Signature in the file"
+
 #: src/features/documents/components/SigningRoute.tsx
 msgid "підписали {signedCount} з {signersCount}"
 msgstr "{signedCount} of {signersCount} signed"
@@ -7363,10 +7347,6 @@ msgstr "Previous month"
 msgid "Попередній перегляд фото"
 msgstr "Photo preview"
 
-#: src/shared/signing/SignatureReport.tsx
-msgid "Попередній підпис"
-msgstr "Previous signature"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Попередній підпис"
@@ -7740,13 +7720,13 @@ msgctxt "audit-field"
 msgid "Прізвище"
 msgstr "Last name"
 
-#: src/shared/signing/SignatureReport.tsx
-msgid "Прізвище або ім'я"
-msgstr "Last or first name"
-
 #: src/features/documents/components/SignersField.tsx
 msgid "Прізвище, ім'я або електронна пошта"
 msgstr "Last name, first name or email"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Прізвище, ім'я або організація"
+msgstr "Name or organization"
 
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Прізвище, ім'я або посада"

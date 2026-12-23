@@ -345,11 +345,13 @@ there is none, `GET login/pending` (password already set → the authenticator s
   files, a document) says «Підтверджено», «Не підтверджено» or «Не вказано» and what to do about it; `TaxNumberBadge` is
   the same label in the profile. The profile's query lives in `shared/session/profile.ts`.
   An account without a taxpayer number is offered no copy (the check box is not there) and `/signing` shows no
-  «Мої підписані файли». `SignatureReport` keeps hundreds of signatures short: a numbered line of the signers (name, time, a
-  mark when a row warns), ten to a page with a search and «Із зауваженнями» once there are more, beside a slider of their
-  cards, of which only the current one and its neighbours are drawn (one signature is its card alone). The slider snaps to
-  the places (`.slot`), which stay in the page while their cards come and go: a place replaced during a movement sent it
-  to another signature. A change of the width puts the current card back.
+  «Мої підписані файли». `SignatureReport` is the sheet of signatures: a row for each (a scalloped
+  seal with the initials, the name, the organization, the time, «Є зауваження» when a fact warns) that unfolds in place
+  (`details`, several may stand open) into everything the certificate and the signature tell; no slider and no second
+  column. Ten rows a page, with a search and «Із зауваженнями» once there are more; a single signature is shown whole. The
+  wizard passes the serial number of the certificate it signed with (`ownSerial`): the sheet opens at the page of that
+  signature and marks it «Ваш підпис» (the last one, if the person signed twice). The protocol is the stub under the last
+  perforation. The sheet stands outside the `role="status"` of the result, which announces the outcome alone.
   `/signing` (`features/signing`): `SignedFiles` is a `DataGrid` of 10 rows (its page in the view parameter of its own,
   `pageParam`; nothing while nothing is kept), folded under them `SigningSupport` explains the key, the formats (`FormatScheme` draws where each keeps the signature), the
   levels and the algorithms, `SigningSecurity` the way of one signature and who sees what. Their texts follow the law: a file

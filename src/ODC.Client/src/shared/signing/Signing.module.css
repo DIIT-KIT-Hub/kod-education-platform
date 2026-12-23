@@ -109,6 +109,13 @@
     text-align: center;
 }
 
+/* On a phone the padding of the window is enough: the sheet of signatures needs the room for the names. */
+@media (max-width: 479px) {
+    .result {
+        padding-inline: 0;
+    }
+}
+
 /* Nothing of the result is wider than the card: a long file name wraps instead of spilling out. */
 .result > * {
     max-width: 100%;
@@ -123,6 +130,12 @@
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
     animation: var(--ds-anim-pop);
+}
+
+.resultOutcome {
+    display: grid;
+    gap: var(--ds-space-3);
+    min-width: 0;
 }
 
 .resultText {

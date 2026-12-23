@@ -162,20 +162,16 @@ describe("VerifySignaturePage", () => {
         expect(await screen.findByText("Файл змінено після останнього підпису")).toBeInTheDocument();
         expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
         expect(screen.getByText("PAdES · PDF · підписів: 3")).toBeInTheDocument();
-        // Every signer as Дія lists them: numbered, the time with what confirms it, the container and the level.
-        expect(screen.getByText("Підписувач - 1")).toBeInTheDocument();
-        expect(screen.getByText("Підписувач - 2")).toBeInTheDocument();
-        // The short line names the signer, the card names them in its head and in Дія's first row.
-        expect(screen.getAllByText("Ковальчук І.")).toHaveLength(3);
-        expect(screen.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)")).toBeInTheDocument();
-        expect(screen.getByText("Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)")).toBeInTheDocument();
-        // Only the cards in reach are drawn: the third one with the second.
-        await page.user.click(screen.getByRole("button", { name: "Наступний підпис" }));
-        expect(
-            screen.getByText("Час підпису (не підтверджено кваліфікованою позначкою часу для підпису від Надавача)"),
-        ).toBeInTheDocument();
-        expect(screen.getAllByText("Підписаний PDF-файл (PAdES)")).toHaveLength(3);
-        expect(screen.getAllByText("1234567890")).toHaveLength(3);
+        // Every signature is a row of the sheet with all its facts: what confirms the time, the container and the level.
+        const sheet = within(screen.getByRole("region", { name: "Підписи у файлі: 3" }));
+        expect(sheet.getAllByRole("listitem")).toHaveLength(3);
+        // A name known only from the certificate: in the row, and in the first fact, since there is no full name.
+        expect(sheet.getAllByText("Ковальчук І.")).toHaveLength(2);
+        expect(sheet.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)")).toBeInTheDocument();
+        expect(sheet.getByText("Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)")).toBeInTheDocument();
+        expect(sheet.getByText("Час підпису (не підтверджено кваліфікованою позначкою часу для підпису від Надавача)")).toBeInTheDocument();
+        expect(sheet.getAllByText("Підписаний PDF-файл (PAdES)")).toHaveLength(3);
+        expect(sheet.getAllByText("1234567890")).toHaveLength(3);
         expect(signing.calls).toContainEqual({ command: "verify", files: ["nakaz.pdf.p7s", "nakaz.pdf"] });
 
         // The protocol of the verification, named as Дія names it, made in the browser.
@@ -268,9 +264,9 @@ describe("VerifySignaturePage", () => {
         expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
         expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
         // The signatures the library read are still listed.
-        expect(screen.getByText("Підписувач")).toBeInTheDocument();
-        // One signature is one card: its head and Дія's rows («Підписувач», «ПІБ»).
-        expect(screen.getAllByText("Шевченко Тарас Григорович")).toHaveLength(3);
+        const sheet = within(screen.getByRole("region", { name: "Підпис у файлі" }));
+        // One signature is shown whole: the name in its line and among the facts («ПІБ»).
+        expect(sheet.getAllByText("Шевченко Тарас Григорович")).toHaveLength(2);
     });
 
     it("reports a file that does not pass and a library that cannot load", async () => {

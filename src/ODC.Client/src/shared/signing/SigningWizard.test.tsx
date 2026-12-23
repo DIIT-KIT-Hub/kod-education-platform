@@ -587,7 +587,11 @@ describe("SigningWizard", () => {
             // The worker read the signed file back with the library, after the key was released.
             const commands = signingCommands();
             expect(commands.lastIndexOf("verify")).toBeGreaterThan(commands.indexOf("reset"));
-            expect(await screen.findByText("Підписувач")).toBeInTheDocument();
+            const sheet = within(await screen.findByRole("region", { name: "Підпис у файлі" }));
+            // The key they signed with marks their own signature.
+            expect(sheet.getByText("Ваш підпис")).toBeInTheDocument();
+            // The outcome alone is announced, never the sheet, which is searched and paged.
+            expect(screen.getByText("Документ підписано").closest("[role=status]")).not.toContainElement(sheet.getByText("Ваш підпис"));
             expect(screen.getByText("Україна")).toBeInTheDocument();
             expect(
                 screen.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для підпису від Надавача)"),

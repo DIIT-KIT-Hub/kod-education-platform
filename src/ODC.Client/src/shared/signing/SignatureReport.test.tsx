@@ -55,128 +55,139 @@ function input(overrides: Partial<ProtocolInput> = {}): ProtocolInput {
     };
 }
 
+/**
+ * The rows of the sheet.
+ * @returns The list items.
+ */
+function rows(): HTMLElement[] {
+    return screen.queryAllByRole("listitem");
+}
+
+/**
+ * The part of a row that is always shown.
+ * @param row The row.
+ * @returns The summary.
+ */
+function lineOf(row: HTMLElement | undefined): HTMLElement {
+    return row?.querySelector("summary") as HTMLElement;
+}
+
+/**
+ * Whether a row is unfolded.
+ * @param row The row.
+ * @returns True for an open one.
+ */
+function isOpen(row: HTMLElement): boolean {
+    return row.querySelector("details")?.open === true;
+}
+
+/**
+ * The people of the rows shown now.
+ * @returns The names.
+ */
+function names(): (string | undefined)[] {
+    return rows().map((row) => /Підписант Номер\d+/.exec(row.textContent ?? "")?.[0]);
+}
+
 beforeEach(() => {
     writer.written.length = 0;
     writer.fails = false;
 });
 
 describe("SignatureReport", () => {
-    it("shows the rows of every signature, the warnings marked", () => {
-        const second = signature({ signer: { ...makeKeyOwner(), fullName: "", commonName: "ТОВ Приклад" }, stamp: true, qualified: false });
-        renderPage(<SignatureReport input={input({ result: { ...input().result, signatures: [signature(), second] } })} />, { user: null });
-
-        const first = screen.getByRole("region", { name: "Шевченко Тарас Григорович" });
-        expect(within(first).getByText("Підписувач - 1")).toBeInTheDocument();
-        expect(within(first).getByText("Підпис та дані в окремих файлах (CAdES detached)")).toBeInTheDocument();
-        expect(within(first).getByText("Базовий (CAdES-BES)")).toBeInTheDocument();
-
-        // A qualified certificate is no warning.
-        expect(
-            within(first)
-                .getAllByText("Кваліфікований")
-                .map((element) => element.tagName),
-        ).not.toContain("SPAN");
-
-        const seal = screen.getByRole("region", { name: "ТОВ Приклад" });
-        expect(within(seal).getByText("Електронна печатка - 2")).toBeInTheDocument();
-        // A certificate that is not qualified is a warning; so is a time no time-stamp confirms.
-        expect(within(seal).getByText("Некваліфікований", { selector: "span" })).toBeInTheDocument();
-        expect(within(seal).getByText(formatDateTime("2026-12-11T09:05:07Z"), { selector: "span" })).toBeInTheDocument();
-    });
-
-    it("lists many signers in a short line and shows the whole of one at a time in a slider", async () => {
-        const names = ["Перший Підписант", "Другий Підписант", "Третій Підписант"];
-        const signatures = names.map((fullName, index) =>
+    it("lists the signatures as rows that unfold in place, the warnings marked", async () => {
+        const signatures = [
+            signature({ isSignatureTimeStamp: true }),
             signature({
-                signer: { ...makeKeyOwner(), fullName },
-                time: `2026-12-1${index + 1}T09:00:00Z`,
-                isSignatureTimeStamp: index !== 1,
+                signer: { ...makeKeyOwner(), fullName: "", commonName: "ТОВ Приклад", organization: "ТОВ Приклад" },
+                stamp: true,
+                qualified: false,
             }),
-        );
+            signature({ signer: { ...makeKeyOwner(), fullName: "Третій Підписант" }, time: null }),
+        ];
         const { user } = renderPage(<SignatureReport input={input({ result: { ...input().result, signatures } })} />, { user: null });
 
-        expect(screen.getByText("Підписи у файлі: 3")).toBeInTheDocument();
-        const line = screen.getAllByRole("listitem").map((item) => within(item).getByRole("button"));
-        expect(line.map((button) => button.textContent)).toEqual([
-            `1Перший Підписант${formatDateTime("2026-12-11T09:00:00Z")}`,
-            `2Другий Підписант${formatDateTime("2026-12-12T09:00:00Z")}`,
-            `3Третій Підписант${formatDateTime("2026-12-13T09:00:00Z")}`,
-        ]);
-        // The second signature's time no time-stamp confirms: its line and its card say there is something to note.
-        expect(within(line[1] as HTMLElement).getByRole("img", { name: "Є зауваження" })).toBeInTheDocument();
-        expect(line[0]).toHaveAttribute("aria-current", "true");
-        expect(screen.getByText("1 з 3")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Попередній підпис" })).toBeDisabled();
+        expect(screen.getByRole("region", { name: "Підписи у файлі: 3" })).toBeInTheDocument();
+        const [first, seal, third] = rows() as [HTMLElement, HTMLElement, HTMLElement];
+        expect(lineOf(first)).toHaveTextContent(`1ШТШевченко Тарас Григорович КОД${formatDateTime("2026-12-11T09:05:07Z")}`);
+        expect(within(lineOf(first)).queryByText("Є зауваження")).not.toBeInTheDocument();
+        // An organization that is the name itself is not said twice.
+        expect(within(lineOf(seal)).getAllByText("ТОВ Приклад")).toHaveLength(1);
+        expect(within(lineOf(seal)).getByText("Є зауваження")).toBeInTheDocument();
+        expect(lineOf(third)).toHaveTextContent("Час не вказано");
 
-        // Every card is there for the slider; only the current one takes part.
-        const second = screen.getByRole("region", { name: "Другий Підписант" });
-        expect(second).toHaveAttribute("inert");
-        expect(within(second).getByText("Є зауваження")).toBeInTheDocument();
+        // Every row starts folded; several may stand open to be compared.
+        expect(rows().map(isOpen)).toEqual([false, false, false]);
+        await user.click(lineOf(first));
+        await user.click(lineOf(seal));
+        expect(rows().map(isOpen)).toEqual([true, true, false]);
 
-        await user.click(line[1] as HTMLElement);
-        expect(screen.getByText("2 з 3")).toBeInTheDocument();
-        expect(line[1]).toHaveAttribute("aria-current", "true");
-        expect(second).not.toHaveAttribute("inert");
+        expect(within(first).getByText("Підпис та дані в окремих файлах (CAdES detached)")).toBeInTheDocument();
+        expect(within(first).getByText("Базовий (CAdES-BES)")).toBeInTheDocument();
+        // The first row would only repeat the name; a seal's says that it is one.
+        expect(within(first).queryByText(/^Підписувач/)).not.toBeInTheDocument();
+        expect(within(seal).getByText("Електронна печатка - 2")).toBeInTheDocument();
 
-        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
-        expect(screen.getByText("3 з 3")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Наступний підпис" })).toBeDisabled();
-        await user.click(screen.getByRole("button", { name: "Попередній підпис" }));
-        expect(screen.getByText("2 з 3")).toBeInTheDocument();
+        // A qualified certificate and a confirmed time are no warnings; the opposite is marked by a sign, not by colour alone.
+        expect(first.querySelector("dd svg")).toBeNull();
+        const marked = [...seal.querySelectorAll("dd")].filter((fact) => fact.querySelector("svg")).map((fact) => fact.textContent);
+        expect(marked).toEqual([formatDateTime("2026-12-11T09:05:07Z"), "Некваліфікований"]);
     });
 
-    it("pages hundreds of signers, draws only the cards in reach and keeps the warnings in sight", async () => {
+    it("pages hundreds of signatures, finds a person and gathers the warnings", async () => {
         const signatures = Array.from({ length: 300 }, (_, index) =>
             signature({
-                signer: { ...makeKeyOwner(), fullName: `Підписант Номер${index + 1}` },
+                signer: { ...makeKeyOwner(), fullName: `Підписант Номер${index + 1}`, organization: index === 6 ? "Коледж" : null },
                 isSignatureTimeStamp: index !== 41 && index !== 250,
             }),
         );
         const { user } = renderPage(<SignatureReport input={input({ result: { ...input().result, signatures } })} />, { user: null });
-        const numbers = () => screen.getAllByRole("listitem").map((item) => Number(/^\d+(?=Підписант)/.exec(item.textContent ?? "")?.[0]));
-        const cards = () => screen.getAllByRole("region").map((card) => card.getAttribute("aria-label"));
 
-        expect(screen.getByText("Підписи у файлі: 300")).toBeInTheDocument();
-        expect(numbers()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-        expect(cards()).toEqual(["Підписант Номер1", "Підписант Номер2"]);
-
-        // The arrow past the last row of a page turns the page of the line.
-        await user.click(screen.getByRole("button", { name: /Номер10/ }));
-        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
-        expect(screen.getByText("11 з 300")).toBeInTheDocument();
-        expect(numbers()).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-        expect(cards()).toEqual(["Підписант Номер10", "Підписант Номер11", "Підписант Номер12"]);
-
-        // Turning the pages of the line leaves the card.
+        expect(names()).toEqual(Array.from({ length: 10 }, (_, index) => `Підписант Номер${index + 1}`));
         await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
-        expect(screen.getByText("21–30 з 300")).toBeInTheDocument();
-        expect(screen.getByText("11 з 300")).toBeInTheDocument();
+        expect(screen.getByText("11–20 з 300")).toBeInTheDocument();
+        expect(names()[0]).toBe("Підписант Номер11");
 
-        // The two signatures to look at are pages away: a filter gathers them.
+        // The two signatures to look at are pages away: a filter gathers them, each with its number in the file.
         const warned = screen.getByRole("button", { name: "Із зауваженнями: 2" });
         await user.click(warned);
         expect(warned).toHaveAttribute("aria-pressed", "true");
-        expect(numbers()).toEqual([42, 251]);
-        await user.click(screen.getByRole("button", { name: /Номер251/ }));
-        expect(screen.getByText("251 з 300")).toBeInTheDocument();
+        expect(names()).toEqual(["Підписант Номер42", "Підписант Номер251"]);
+        expect(lineOf(rows()[1])).toHaveTextContent(/^251/);
+        await user.click(warned);
+        expect(names()).toHaveLength(10);
 
-        // The next signature is none of them, so the whole line is back at its page.
-        await user.click(screen.getByRole("button", { name: "Наступний підпис" }));
-        expect(warned).toHaveAttribute("aria-pressed", "false");
-        expect(numbers()[1]).toBe(252);
-
-        const search = screen.getByRole("searchbox", { name: "Прізвище або ім'я" });
+        const search = screen.getByRole("searchbox", { name: "Прізвище, ім'я або організація" });
         await user.type(search, "номер30{Enter}");
-        await waitFor(() => expect(numbers()).toEqual([30, 300]));
+        await waitFor(() => expect(names()).toEqual(["Підписант Номер30", "Підписант Номер300"]));
+        await user.clear(search);
+        await user.type(search, "коледж{Enter}");
+        await waitFor(() => expect(names()).toEqual(["Підписант Номер7"]));
         await user.type(search, "x{Enter}");
         expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();
     });
 
-    it("shows one signature as its card alone", () => {
+    it("opens where the person's own signature stands and marks the last one they made", () => {
+        const signatures = Array.from({ length: 25 }, (_, index) =>
+            signature({
+                signer: { ...makeKeyOwner(), fullName: `Підписант Номер${index + 1}`, serial: index === 2 || index === 13 ? "OWN" : "0A" },
+            }),
+        );
+        renderPage(<SignatureReport input={input({ result: { ...input().result, signatures } })} ownSerial="OWN" />, { user: null });
+
+        expect(screen.getByText("11–20 з 25")).toBeInTheDocument();
+        const own = rows().filter((row) => within(row).queryByText("Ваш підпис"));
+        expect(own).toHaveLength(1);
+        expect(lineOf(own[0])).toHaveTextContent(/^14/);
+    });
+
+    it("shows a single signature whole, with nothing to unfold", () => {
         renderPage(<SignatureReport input={input()} />, { user: null });
-        expect(screen.getByRole("region", { name: "Шевченко Тарас Григорович" })).not.toHaveAttribute("inert");
-        expect(screen.queryByText(/Підписи у файлі/)).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Наступний підпис" })).not.toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Підпис у файлі" })).toBeInTheDocument();
+        expect(screen.getByText("Базовий (CAdES-BES)")).toBeVisible();
+        expect(document.querySelector("details")).toBeNull();
+        expect(screen.queryByText("Ваш підпис")).not.toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     });
 
     it("downloads the protocol named after the one signed file", async () => {

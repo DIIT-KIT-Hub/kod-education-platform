@@ -44,7 +44,7 @@ export function Content() {
             </Table>
 
             <h2>What to look at</h2>
-            <p>A valid signature doesn't yet mean that the right person signed. Look through the signer's details:</p>
+            <p>A valid signature doesn't yet mean that the right person signed. Select the signer's row to unfold their details:</p>
             <ul>
                 <li>
                     <Ui>Full name</Ui> and <Ui>Taxpayer ID</Ui> — is this the person you expected to sign;
@@ -65,7 +65,7 @@ export function Content() {
             </ul>
             <p>
                 The mark “Needs attention” next to a signer means their details deserve a closer look. In a file with many signatures, find
-                a person by name or keep only the signatures that need attention in the list.
+                a person by name or organization, or keep only the signatures that need attention in the list.
             </p>
 
             <h2>Report and original</h2>
