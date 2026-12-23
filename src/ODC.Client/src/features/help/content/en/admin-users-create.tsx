@@ -52,9 +52,9 @@ export function Content() {
                 activated without the email — with the <Ui>Activate</Ui> button on the sign-in page.
             </p>
             <p>
-                Possible errors: “A user with this email already exists.”, “Enter a full address, such as name@example.com.”, “Select a
-                unit and a role for each position.”, “You can assign positions only in units of the organizations you manage.”, “Assign at
-                least one position in a unit of your organization…”
+                Possible errors: “A user with this email already exists.”, “Enter a full address, such as name@example.com.”, “Select a unit
+                and a role for each position.”, “You can assign positions only in units of the organizations you manage.”, “Assign at least
+                one position in a unit of your organization…”
             </p>
             <p>
                 If you see “This address cannot be used…”, check that it is typed correctly. If it is, ask the platform administrator: they

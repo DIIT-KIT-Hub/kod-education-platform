@@ -86,12 +86,13 @@ export function Content() {
             <h2>Step 3. Password</h2>
             <Steps>
                 <li>
-                    Enter a <Ui>New password</Ui> and <Ui>Confirm password</Ui>. The only requirement is 12 to 128
-                    characters. A phrase of several words, in any language, is the strongest; capitals, digits and symbols are not required.
+                    Enter a <Ui>New password</Ui> and <Ui>Confirm password</Ui>. The only requirement is 12 to 128 characters. A phrase of
+                    several words, in any language, is the strongest; capitals, digits and symbols are not required.
                 </li>
                 <li>
-                    Click <Ui>Save password</Ui>. If the password appears in known data breaches or is made only of common words, sequences, years
-                    or names, the cabinet asks you to choose another one — this protects you from guessing attacks based on “popular” passwords.
+                    Click <Ui>Save password</Ui>. If the password appears in known data breaches or is made only of common words, sequences,
+                    years or names, the cabinet asks you to choose another one — this protects you from guessing attacks based on “popular”
+                    passwords.
                 </li>
             </Steps>
             <p>

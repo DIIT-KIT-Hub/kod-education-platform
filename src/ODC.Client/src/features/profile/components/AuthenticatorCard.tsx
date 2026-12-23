@@ -21,9 +21,7 @@ import styles from "./AuthenticatorCard.module.css";
 /**
  * Where the replacement of the authenticator stands; "cancelled": the button that began it takes the focus back.
  */
-type Step =
-    | { readonly kind: "closed" | "cancelled" | "proof" }
-    | { readonly kind: "connect"; readonly draft: AuthenticatorDraftDto };
+type Step = { readonly kind: "closed" | "cancelled" | "proof" } | { readonly kind: "connect"; readonly draft: AuthenticatorDraftDto };
 
 /**
  * Props of {@link AuthenticatorCard}.

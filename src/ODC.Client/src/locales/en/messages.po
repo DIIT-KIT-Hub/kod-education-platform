@@ -7290,6 +7290,10 @@ msgstr "Previous photo"
 msgid "Попередні відмови"
 msgstr "Earlier refusals"
 
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Попередній автентифікатор і старі резервні коди перестануть діяти, а входи на інших пристроях завершаться."
+msgstr "The previous authenticator and the old recovery codes stop working, and the sign-ins on other devices end."
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Попередній ключ файлів вилучено"
@@ -7299,9 +7303,6 @@ msgstr "Previous file key removed"
 msgctxt "audit-field"
 msgid "Попередній ключ шифрування файлів"
 msgstr "Previous file encryption key"
-#: src/features/profile/components/AuthenticatorCard.tsx
-msgid "Попередній автентифікатор і старі резервні коди перестануть діяти, а входи на інших пристроях завершаться."
-msgstr "The previous authenticator and the old recovery codes stop working, and the sign-ins on other devices end."
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній місяць"
@@ -9657,14 +9658,14 @@ msgctxt "audit-field"
 msgid "Час виходу"
 msgstr "Left at"
 
-#: src/app/layout/SessionWatch.tsx
-msgid "Час входу спливає"
-msgstr "Your sign-in is about to end"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Час відмови"
 msgstr "Declined at"
+
+#: src/app/layout/SessionWatch.tsx
+msgid "Час входу спливає"
+msgstr "Your sign-in is about to end"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"

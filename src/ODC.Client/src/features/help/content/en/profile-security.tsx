@@ -78,9 +78,7 @@ export function Content() {
                 Lost a device? Remove its passkey from the list and click <Ui>Sign out on other devices</Ui>. When an administrator resets
                 the password or the authenticator, all passkeys are removed: add them again after signing in.
             </p>
-            <p>
-                Before a passkey is removed the cabinet may ask for the second factor: a code from the app or another passkey.
-            </p>
+            <p>Before a passkey is removed the cabinet may ask for the second factor: a code from the app or another passkey.</p>
             <h2>Recovery codes</h2>
             <p>Shows how many codes are left. If you are running low on codes or suspect someone has seen them, create a new set:</p>
             <Steps>
