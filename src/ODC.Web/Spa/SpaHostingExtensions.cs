@@ -117,10 +117,17 @@ internal static partial class SpaHostingExtensions
     /// <returns>The redirect.</returns>
     private static IResult FormerPage(HttpContext context)
     {
-        // "/app//evil.example" would leave the site (and LocalRedirect would throw): such an address goes to the root.
+        // "/app//evil.example" would leave the site, and LocalRedirect throws for it as for a control character ("/app/%0a"),
+        // which let anybody fill the log with errors (review PIPE-02): such an address goes to the root. The path is decoded,
+        // so it is encoded again: a header takes only ASCII.
         var path = context.Request.Path.Value![FormerBasePath.Length..] is { Length: > 0 } rest ? rest : "/";
-        var local = path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith("/\\", StringComparison.Ordinal);
-        return Results.LocalRedirect(local ? $"{path}{context.Request.QueryString}" : "/");
+        var query = context.Request.QueryString.ToUriComponent();
+        var local = path.StartsWith('/')
+            && !path.StartsWith("//", StringComparison.Ordinal)
+            && !path.StartsWith("/\\", StringComparison.Ordinal)
+            && !path.Any(char.IsControl)
+            && query.All(static character => char.IsBetween(character, ' ', '~'));
+        return Results.LocalRedirect(local ? $"{new PathString(path).ToUriComponent()}{query}" : "/");
     }
 
     /// <summary>

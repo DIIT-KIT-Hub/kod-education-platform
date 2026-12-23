@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
@@ -37,13 +38,42 @@ public sealed class SecurityTests
         Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
         Assert.Contains("object-src 'none'", csp, StringComparison.Ordinal);
         Assert.Contains("base-uri 'none'", csp, StringComparison.Ordinal);
-        Assert.EndsWith("report-uri /csp-reports", csp, StringComparison.Ordinal);
+        Assert.EndsWith("report-uri /csp-reports; report-to csp", csp, StringComparison.Ordinal);
+        Assert.Equal("csp=\"/csp-reports\"", headers["Reporting-Endpoints"].ToString());
+
+        // Trusted Types are only reported: nothing of the page has been tried under them.
+        Assert.DoesNotContain("trusted-types", csp, StringComparison.Ordinal);
+        Assert.Equal("require-trusted-types-for 'script'; report-uri /csp-reports; report-to csp", headers.ContentSecurityPolicyReportOnly.ToString());
         Assert.Equal("nosniff", headers.XContentTypeOptions.ToString());
         Assert.Equal("DENY", headers.XFrameOptions.ToString());
         Assert.Equal("strict-origin-when-cross-origin", headers["Referrer-Policy"].ToString());
-        Assert.Contains("camera=()", headers["Permissions-Policy"].ToString(), StringComparison.Ordinal);
+        Assert.Equal("camera=(), microphone=(), geolocation=(), payment=(), usb=()", headers["Permissions-Policy"].ToString());
         Assert.Equal("same-origin", headers["Cross-Origin-Opener-Policy"].ToString());
         Assert.Equal("same-origin", headers["Cross-Origin-Resource-Policy"].ToString());
+    }
+
+    [Theory]
+    [InlineData(true, false, "odc.example.com", true, "max-age=31536000; includeSubDomains")]
+    [InlineData(true, true, "odc.example.com", true, "max-age=31536000; includeSubDomains; preload")]
+    [InlineData(false, false, "odc.example.com", true, "max-age=31536000")]
+    [InlineData(true, false, "odc.example.com", false, "")]
+    [InlineData(true, false, "localhost", true, "")]
+    public async Task Https_only_is_told_also_by_an_answer_whose_headers_were_cleared(bool subdomains, bool preload, string host, bool https, string expected)
+    {
+        var context = Context("/documents", https, host);
+        var options = Options.Create(new HstsOptions { MaxAge = TimeSpan.FromDays(365), IncludeSubDomains = subdomains, Preload = preload });
+
+        // As the exception handler does before it writes its answer (review PIPE-07).
+        await new StrictTransportSecurityMiddleware(
+            static http =>
+            {
+                http.Response.Headers.Clear();
+                return Task.CompletedTask;
+            },
+            options).InvokeAsync(context);
+        await StartResponse(context);
+
+        Assert.Equal(expected, context.Response.Headers.StrictTransportSecurity.ToString());
     }
 
     [Fact]
@@ -69,6 +99,7 @@ public sealed class SecurityTests
 
         var csp = context.Response.Headers.ContentSecurityPolicy.ToString();
         Assert.Equal(SecurityHeadersMiddleware.WorkerContentSecurityPolicy, csp);
+        Assert.Empty(context.Response.Headers.ContentSecurityPolicyReportOnly.ToString());
         Assert.Contains("default-src 'none';", csp, StringComparison.Ordinal);
         Assert.Contains("script-src blob:;", csp, StringComparison.Ordinal);
         Assert.Contains("connect-src 'self';", csp, StringComparison.Ordinal);

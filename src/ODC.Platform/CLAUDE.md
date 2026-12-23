@@ -25,7 +25,7 @@ Rules of this project:
   (`RequestBindingTests`). What several endpoints share has a place of its own, never a constant of an endpoint
   (`EndpointConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`) and
   `UploadRequestLimits` (`Shared/Files`) here hold only what several modules use; a limit, a policy or a file rule of one
-  module is that module's (`src/Modules/CLAUDE.md`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules. Marks an endpoint may carry
+  module is that module's (`src/Modules/CLAUDE.md`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules, each server its share of those over time (`RateLimitShare`: a limit of a window made elsewhere takes its share there too). Marks an endpoint may carry
   (`Security`): `LongAnswerAttribute` (a download: `WithLongAnswer`), `WithoutSignInAttribute` (its cookies are not read). `AddMessaging` throws for a
   request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`

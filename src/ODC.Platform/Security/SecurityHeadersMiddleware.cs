@@ -11,8 +11,10 @@ namespace ODC.Platform.Security;
 /// response): the signing worker runs the IIT library only from <c>blob:</c> URLs of the bytes it checked against their
 /// SHA-256 (review I10), so nothing it did not check can be imported there. The worker that reads a PDF for the viewer
 /// (<c>/assets/pdf/</c>) gets a policy of its own too: it parses files people upload, so it may reach nothing at all.
-/// Browsers report what a policy stopped to <see cref="ReportPath"/> (audit WEB-07). Trusted Types are not asked for: the
-/// viewer and the signing start their workers from plain addresses, which <c>require-trusted-types-for</c> refuses.
+/// Browsers report what a policy stopped to <see cref="ReportPath"/> (audit WEB-07), by the Reporting API (<c>report-to</c>)
+/// or, those without it, by <c>report-uri</c>. Trusted Types are only reported (<see cref="ReportOnlyPolicy"/>), not enforced:
+/// the viewer and the signing start their workers from plain addresses, which <c>require-trusted-types-for</c> refuses. The
+/// headers are written as the response starts, so the answer to a failure, which clears the headers, carries them too.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
@@ -23,19 +25,29 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     public const string ReportPath = "/csp-reports";
 
     /// <summary>
+    /// The endpoint of the Reporting API the policies name (<c>report-to</c>).
+    /// </summary>
+    public const string ReportingEndpoints = "csp=\"" + ReportPath + "\"";
+
+    /// <summary>
     /// The Content-Security-Policy of every response.
     /// </summary>
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; " +
         "font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; " +
-        "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests; report-uri " + ReportPath;
+        "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests; " + Reporting;
+
+    /// <summary>
+    /// What the pages do not keep yet and the browsers only report (<c>Content-Security-Policy-Report-Only</c>): Trusted Types.
+    /// </summary>
+    public const string ReportOnlyPolicy = "require-trusted-types-for 'script'; " + Reporting;
 
     /// <summary>
     /// The Content-Security-Policy of the client's Web Workers: scripts only from <c>blob:</c> (the checked library),
     /// requests only to the site itself (the trust list, the relay), nothing else.
     /// </summary>
     public const string WorkerContentSecurityPolicy =
-        "default-src 'none'; script-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri " + ReportPath;
+        "default-src 'none'; script-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " + Reporting;
 
     /// <summary>
     /// The folder of the client's Web Workers (the client's build writes them there: <c>vite.config.ts</c>).
@@ -48,12 +60,17 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// file and the decoders, so a PDF that took the worker over could neither send the document anywhere nor load code.
     /// </summary>
     public const string PdfWorkerContentSecurityPolicy =
-        "default-src 'none'; script-src 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri " + ReportPath;
+        "default-src 'none'; script-src 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " + Reporting;
 
     /// <summary>
     /// The folder of the PDF viewer's worker and its data (the client's build writes them there: <c>vite.config.ts</c>).
     /// </summary>
     public const string PdfPath = "/assets/pdf";
+
+    /// <summary>
+    /// The end of every policy: where its violations go. A browser that knows <c>report-to</c> ignores <c>report-uri</c>.
+    /// </summary>
+    private const string Reporting = "report-uri " + ReportPath + "; report-to csp";
 
     /// <summary>
     /// Processes the request.
@@ -78,11 +95,18 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         var http = (HttpContext)state;
         var headers = http.Response.Headers;
 
-        headers.ContentSecurityPolicy = PolicyOf(http.Request.Path);
+        var policy = PolicyOf(http.Request.Path);
+        headers.ContentSecurityPolicy = policy;
+        if (policy == ContentSecurityPolicy)
+        {
+            headers.ContentSecurityPolicyReportOnly = ReportOnlyPolicy;
+        }
+
+        headers["Reporting-Endpoints"] = ReportingEndpoints;
         headers.XContentTypeOptions = "nosniff";
         headers.XFrameOptions = "DENY";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
         headers["Cross-Origin-Opener-Policy"] = "same-origin";
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
         if (http.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(headers.CacheControl))

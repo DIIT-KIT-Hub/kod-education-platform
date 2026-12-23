@@ -16,7 +16,9 @@ namespace ODC.Web.Hosting;
 
 /// <summary>
 /// Converts unhandled exceptions of <c>/api</c> requests into RFC 9457 problem details without leaking internals.
-/// Other requests fall through to the HTML error page. Text PostgreSQL cannot store (U+0000 that got past
+/// Of other requests only one that cannot be read (<see cref="BadHttpRequestException"/>: anybody can send it, without a
+/// sign-in) is answered here the same way, with a line of the log once a minute instead of an error for each (review PIPE-02);
+/// the rest falls through to the framework's handler. Text PostgreSQL cannot store (U+0000 that got past
 /// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500, a change another request made first
 /// (an optimistic concurrency token) 409 <c>concurrency</c> and a row another request wrote first (a unique key) 409
 /// <c>duplicate</c>, a pending sign-in another request completed first 401 <c>no_pending_sign_in</c> (review R1-Q05; the sign-in
@@ -26,8 +28,9 @@ namespace ODC.Web.Hosting;
 /// <c>Retry-After</c> (logged as an error all the same). Every answer carries a <c>code</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
+/// <param name="throttle">Keeps what anybody can cause from filling the log.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class ApiExceptionHandler(IProblemDetailsService problemDetails, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
+internal sealed partial class ApiExceptionHandler(IProblemDetailsService problemDetails, LogThrottle throttle, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -36,7 +39,15 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
         if (!httpContext.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
         {
-            return false;
+            if (exception is not BadHttpRequestException unreadable)
+            {
+                return false;
+            }
+
+            if (throttle.Count("unreadable-request") is { } count)
+            {
+                LogUnreadable(logger, httpContext.Request.Path, unreadable.StatusCode, count);
+            }
         }
 
         var invalidText = IsInvalidText(exception);
@@ -113,6 +124,16 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
         return false;
     }
+
+    /// <summary>
+    /// Logs requests outside the API that could not be read.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="path">The path of the newest one.</param>
+    /// <param name="status">Its answer.</param>
+    /// <param name="count">The requests since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "A request for {Path} could not be read and was answered {Status}; {Count} such requests outside the API since the last line")]
+    private static partial void LogUnreadable(ILogger logger, string path, int status, int count);
 
     /// <summary>
     /// Logs an unhandled exception.

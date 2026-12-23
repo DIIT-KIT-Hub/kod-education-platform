@@ -2,7 +2,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.SharedKernel.Domain;
 using ODC.Web.Hosting;
 
@@ -45,7 +47,7 @@ public sealed class ApiExceptionHandlerTests
         };
         var context = Request("/api/v1/roles");
 
-        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), NullLogger<ApiExceptionHandler>.Instance)
+        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), new LogThrottle(new FakeTimeProvider()), NullLogger<ApiExceptionHandler>.Instance)
             .TryHandleAsync(context, exception, TestContext.Current.CancellationToken);
 
         Assert.True(handled);
@@ -67,10 +69,30 @@ public sealed class ApiExceptionHandlerTests
     {
         var context = Request("/documents");
 
-        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), NullLogger<ApiExceptionHandler>.Instance)
+        var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), new LogThrottle(new FakeTimeProvider()), NullLogger<ApiExceptionHandler>.Instance)
             .TryHandleAsync(context, new InvalidOperationException(), TestContext.Current.CancellationToken);
 
         Assert.False(handled);
+    }
+
+    [Fact]
+    public async Task A_request_outside_the_api_that_cannot_be_read_is_answered_and_logged_once_a_minute()
+    {
+        // Review PIPE-02: anybody can send one, and each was an error of the log with its stack.
+        var logger = new RecordingLogger<ApiExceptionHandler>();
+        var throttle = new LogThrottle(new FakeTimeProvider());
+        for (var i = 0; i < 3; i++)
+        {
+            var context = Request("/csp-reports");
+
+            var handled = await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), throttle, logger)
+                .TryHandleAsync(context, new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge), TestContext.Current.CancellationToken);
+
+            Assert.True(handled);
+            Assert.Equal(StatusCodes.Status413PayloadTooLarge, context.Response.StatusCode);
+        }
+
+        Assert.Single(logger.Messages);
     }
 
     /// <summary>

@@ -38,7 +38,7 @@ through their public `IModule` and the platform's public types.
 | `Messaging/` | Our own mediator (no MediatR): `IRequestHandler<,>`, the decorators, domain event delivery, `AddMessaging(assemblies)` (the request markers are in the shared kernel) |
 | `Endpoints/` | `IEndpoint`, `ApiEndpoints` (`MapModules`: secure by default; `MapEndpoint`, `RequirePermission`, `LimitRequestSize`, `WithLongAnswer`), the filters of a request (`AntiforgeryEndpointFilter`, `NulCharacters`, `RequestContracts`), `RequestBodies` (the refusals of a body), `ResultHttpExtensions` (`ToOk`, `ToCreated`, `ToNoContent`, `ToFile`, `ToProblem`), `NonNullableEnumSchemaTransformer` |
 | `Infrastructure/` | Implementations: `Persistence` (`Contexts/`: `MasterDbContext`, `OrganizationDbContext` — the platform's sets only —, `DataPlacement`, `ModelRules`; `Interceptors/`: `MemberSync`, `AuditableEntityInterceptor`; `Configurations/`; `Seeding/DatabaseInitializer`), `Tenancy` (`Routing/` — the organization of a request —, `Authorization/` — permissions per organization —, `Registry/`, `Databases/` — roles, connections, backups —, `Lifecycle/` — creation and removal —, `Members/` — memberships, member copies, guests —, `Across/` — work across organizations), `Identity` (`SignIn/` — sign-in manager, claims —, `Accounts/`, `Passwords/`, `TwoFactor/`, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Text`, `Auditing`, `Outbox`; `AddInfrastructure()` |
-| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions` and `RateLimitPolicies` (the shared limits), `PersonRateLimits`, `ClientAddress` |
+| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions` and `RateLimitPolicies` (the shared limits), `PersonRateLimits`, `RateLimitShare` (a server's share of the cabinet's limits), `StrictTransportSecurityMiddleware`, `ClientAddress` |
 
 A folder of the kernel, the platform or the host holds files or folders, never both (`Program.cs` and a layer's
 `DependencyInjection.cs` aside; `FolderLayoutTests`).
@@ -223,7 +223,8 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands. Whatever fails up to
   there is a setting: the start and a command alike name it and exit 2 (`OperatorCommands.DescribeRefusal`, review R4-W05), which
   systemd does not repeat (`StartRefusalTests`); a later failure of the start throws and is repeated.
-- Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`, `SameSite=Strict` — every one, never `Lax` (the owner's
+- Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/` (written out: the default is `/o/{code}` there, which a browser
+  refuses; review PIPE-01, `CookieTests`), `SameSite=Strict` — every one, never `Lax` (the owner's
   decision of 2026-12-23: the client's page is served without a sign-in and makes every request itself); token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by the endpoints of the activation (`ActivationCookie`).
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`

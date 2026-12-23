@@ -109,7 +109,7 @@ Worker; the server verifies every signature it stores.
 | --- | --- | --- |
 | A flood of requests (any path, made-up tokens, many IPv6 networks of one subscriber) exhausts the database, the processors or the disk | a limit by the address before the sign-in is read for every path (an IPv6 client by its /64, /56 and /48), no token read or renewed for the client's page, files and `/health`, the readiness kept 5 s, requests under way at once and by the minute per person, at most a password per processor hashed at once for anonymous requests (503 `server_busy`, alike for every address), 1 MB bodies, ten live connections per person, log lines anybody can cause once a minute and the log's files bounded in size and number | `AddressRateLimitTests`, `GeneralRateLimitsTests`, `ReadinessReportTests`, `PasswordLaneTests`, `RequestSizeTests`, `LiveLimitsTests`, `TextLogTests`, `LogThrottleTests` |
 | A forged address of the client (`X-Forwarded-For`) passes the limits by address or puts another address into the audit trail | the forwarded headers are read only from a trusted proxy (`ReverseProxy:KnownProxies`, `KnownNetworks`, loopback), one hop; from anyone else they are ignored, with a warning at most once an hour (`UntrustedProxyMiddleware`) | `docs/DEPLOYMENT.md` |
-| The anonymous `POST /csp-reports` fills the log or carries hostile text into it | 16 KB, only the known directives counted apart, values cut, a line a minute per directive; nothing is stored or changed | `CspReportsTests`, `LogThrottleTests` |
+| The anonymous `POST /csp-reports` fills the log or carries hostile text into it | 64 KB (a larger body answers 413 without an error in the log), only the known directives counted apart, values cut, a line a minute per directive; nothing is stored or changed | `CspReportsTests`, `AnonymousFailureTests`, `LogThrottleTests` |
 | The breached-password service learns a password, or its outage lets a known one through | only the first five characters of the SHA-1 leave the server, the answer padded, the request naming no system; while it does not answer, the server's own check of common passwords still applies (what remains: "Residual risks") | `IdentityServiceTests` |
 | A forged line in the text log (a path or a user agent with line breaks) | the text sinks escape control characters and indent the lines of an exception | `TextLogTests` |
 | Password guessing, credential stuffing | 12–128 characters, breached-password check, every attempt reserved before hashing (parallel requests cannot pass a limit together), counted under Identity's normalization of the address, throttle per address and client with doubling delays, new devices locked after 30 failures an hour and again on every further one while the owner's known device (device cookie) keeps signing in, judged by its own ten failures over the cookie's life only, mandatory TOTP 2FA (single-use codes, a single-use pending sign-in, every code reserved atomically on the account before it is checked: five per lockout however many pending sign-ins run in parallel; every further lock twice as long up to a day, the owner told by e-mail at most once an hour, the count on the user card) | `IdentityServiceTests`, `RateLimitTests`, `SignInThrottleTests`, `SignInGuardTests`, `SignInTests` |
@@ -254,8 +254,11 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   it delays the owner's enrolment and opens nothing.
 - The embedded list of common passwords is small (some 1 300 words, matched in both keyboard layouts and with digits for
   letters): while the breach service does not answer, a leaked password that is neither on it nor built of its words passes.
-- Trusted Types are not enforced: the workers of the PDF viewer and of the signing start from plain addresses, and the
-  sanitized HTML is inserted as text; the CSP allows scripts of the site only, and its violations are reported.
+- Trusted Types are only reported, not enforced (`Content-Security-Policy-Report-Only`): the workers of the PDF viewer and
+  of the signing start from plain addresses, and the sanitized HTML is inserted as text; the CSP allows scripts of the site
+  only, and its violations are reported.
+- The rate limits live in the memory of each server, which enforces its share of the cabinet's limit
+  (`RateLimitShare`); a restart forgets the counts, and the requests under way at once are limited on each server apart.
 - SignalR with several servers needs a backplane; without it a user connected to another server misses live events
   (data stays correct through REST).
 - The participations of guests are written through the outbox (`organizations.guests-admitted`): a crash
@@ -273,8 +276,9 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   recorded at its download, since the vendor publishes none.
 - The IIT library on the server checks a certificate's status online when `Signing:CheckRevocation` is on: the
   addresses are checked as it is put online, but the library resolves the name again itself, so a DNS answer that
-  changes between the two (rebinding) is not ruled out; the addresses come only from the trust list the operator
-  approved and from certificates issued by its CAs.
+  changes between the two (rebinding) cannot be ruled out inside the process; the addresses come only from the trust list
+  the operator approved and from certificates issued by its CAs. The outbound firewall of `docs/DEPLOYMENT.md` («Вихідний
+  мережевий екран») closes it: the cabinet's account reaches only public addresses on the providers' ports (review SIG-N1).
 - Of an archive time-stamp (B-LTA) the authority and the token are verified, not the imprint over the archived data; the
   answers a signature embeds decide its level only, never whether its certificate is good: that is asked afresh.
 - People without a taxpayer number (a religious refusal of the РНОКПП) cannot sign in the cabinet.

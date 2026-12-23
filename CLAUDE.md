@@ -803,10 +803,20 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). The client's
   workers have policies of their own (`PolicyOf`): the signing one (`/assets/workers`) and the one that parses a PDF
   (`/assets/pdf`: `default-src 'none'; script-src 'wasm-unsafe-eval'`, no network). `base-uri 'none'`; violations go to
-  `POST /csp-reports` (`Reports/CspReports`: 16 KB, no sign-in, a log line a minute per directive; audit WEB-07). `/api`
+  `POST /csp-reports` (`Reports/CspReports`: 64 KB, else 413; no sign-in, a log line a minute per directive; audit WEB-07; the
+  Reporting API's `application/reports+json` by `report-to` and `Reporting-Endpoints`, else `report-uri`). Trusted Types are
+  only reported (`ReportOnlyPolicy` in `Content-Security-Policy-Report-Only`). `/api`
   answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
   Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
   `OrganizationMiddleware`, so its errors are translated.
+- **What anybody can send without a sign-in is never an error of the log** (review PIPE-02): a request outside the API that
+  cannot be read is answered by `ApiExceptionHandler` with a throttled line, a former `/app/…` address with a control
+  character or of another site goes to the root (`FormerPage`), and the framework's antiforgery logger, which logs a garbled
+  cookie as an error, is off in `appsettings.json`. A header every answer needs is written in `OnStarting` (the exception
+  handler clears the others): `SecurityHeadersMiddleware`, `StrictTransportSecurityMiddleware` (HSTS).
+- **The limits over time are the cabinet's**: a server enforces its share, the limit divided by `Organizations:Servers` and
+  rounded up (`RateLimitShare`, applied by `RateLimitOptions.ShareAmong` as the options are read and by
+  `PersonRateLimits.Within`; review RATE-N1); the requests under way at once are each server's own.
 - **Rate limits come in two layers** (`src/ODC.Web/Limits`, `RateLimitOptions`; the limits of one module are in its own
   options of the same section `RateLimits`). First `AddressRateLimitMiddleware`, by the
   client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):

@@ -8,7 +8,8 @@ namespace ODC.Platform.Security;
 /// <see cref="AnonymousAccount"/>, <see cref="AddressPerSecond"/> and <see cref="Activation"/>. What a limit gives a client
 /// address, the wider networks of an IPv6 one get some times over (<see cref="ClientAddress.WiderNetworks"/>). A refused
 /// request answers 429 with <c>Retry-After</c>. What only one module limits it keeps in options of its own, bound to the same
-/// section.
+/// section. The settings name the limits of the whole cabinet; once they are read, the ones over time hold this server's
+/// share of them (<see cref="ShareAmong"/>).
 /// </summary>
 public sealed class RateLimitOptions
 {
@@ -98,4 +99,22 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 100_000)]
     public int PeopleSearch { get; set; } = 60;
+
+    /// <summary>
+    /// Turns the cabinet's limits over time into one server's share of them (<see cref="RateLimitShare"/>). The requests
+    /// under way at once (<see cref="ApiAtOnce"/>) and the open connections (<see cref="LiveConnections"/>) stay whole.
+    /// </summary>
+    /// <param name="servers">The servers of the cabinet.</param>
+    public void ShareAmong(int servers)
+    {
+        AddressPerSecond = RateLimitShare.Of(AddressPerSecond, servers);
+        AddressBurst = RateLimitShare.Of(AddressBurst, servers);
+        Account = RateLimitShare.Of(Account, servers);
+        AnonymousAccount = RateLimitShare.Of(AnonymousAccount, servers);
+        Api = RateLimitShare.Of(Api, servers);
+        ExpensiveReads = RateLimitShare.Of(ExpensiveReads, servers);
+        Media = RateLimitShare.Of(Media, servers);
+        Activation = RateLimitShare.Of(Activation, servers);
+        PeopleSearch = RateLimitShare.Of(PeopleSearch, servers);
+    }
 }

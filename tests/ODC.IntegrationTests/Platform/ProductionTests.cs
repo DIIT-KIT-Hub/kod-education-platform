@@ -25,7 +25,7 @@ public sealed class ProductionTests(OdcApplication app)
         using (var context = await client.GetAsync("/api/v1/auth/context"))
         {
             Assert.Equal(HttpStatusCode.OK, context.StatusCode);
-            Assert.Equal("max-age=31536000", Assert.Single(context.Headers.GetValues("Strict-Transport-Security")));
+            Assert.Equal("max-age=31536000; includeSubDomains", Assert.Single(context.Headers.GetValues("Strict-Transport-Security")));
             Assert.True(context.Headers.Contains("Content-Security-Policy"));
             Assert.False(context.Headers.Contains("Server"));
         }

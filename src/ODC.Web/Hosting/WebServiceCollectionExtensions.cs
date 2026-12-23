@@ -14,6 +14,7 @@ using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -93,12 +94,12 @@ internal static class WebServiceCollectionExtensions
             services.AddPermissionAuthorization();
             services.AddRateLimiting(configuration);
 
-            // HSTS outside Development (UseWebPipeline): a year; subdomains and the preload list only when the operator
-            // owns the whole domain (Security:Hsts:IncludeSubDomains / Preload).
+            // HSTS outside Development (StrictTransportSecurityMiddleware): a year, with the subdomains of the cabinet's own
+            // host (Security:Hsts:IncludeSubDomains); the preload list only when the operator owns the whole domain (Preload).
             services.AddHsts(options =>
             {
                 options.MaxAge = TimeSpan.FromDays(365);
-                options.IncludeSubDomains = configuration.GetValue("Security:Hsts:IncludeSubDomains", false);
+                options.IncludeSubDomains = configuration.GetValue("Security:Hsts:IncludeSubDomains", true);
                 options.Preload = configuration.GetValue("Security:Hsts:Preload", false);
             });
 
@@ -115,6 +116,11 @@ internal static class WebServiceCollectionExtensions
             {
                 options.HeaderName = "X-CSRF-TOKEN";
                 options.Cookie.Name = "__Host-odc.af";
+
+                // Without it the path is the request's PathBase, /o/{code} at an organization's address, and a browser throws
+                // away a __Host- cookie of any path but "/" (review PIPE-01): nobody could sign in there.
+                options.Cookie.Path = "/";
+                options.Cookie.HttpOnly = true;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.Cookie.SameSite = SameSiteMode.Strict;
             });
@@ -187,12 +193,17 @@ internal static class WebServiceCollectionExtensions
         /// Adds rate limits: the client addresses before the sign-in (<see cref="AddressRateLimiter"/>), the general limits of
         /// the REST API after it (<see cref="GeneralRateLimits"/>) and the policies of the host — the people search and the
         /// expensive reads; the modules add their own (activation, the signing relay). The numbers come from the section
-        /// <c>RateLimits</c> (<see cref="RateLimitOptions"/>, and the modules' own options of the same section).
+        /// <c>RateLimits</c> (<see cref="RateLimitOptions"/>, and the modules' own options of the same section); they are the
+        /// cabinet's, and this server enforces its share of those over time (<see cref="RateLimitShare"/>).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         private void AddRateLimiting(IConfiguration configuration)
         {
-            services.AddOptions<RateLimitOptions>().Bind(configuration.GetSection(RateLimitOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+            services.AddOptions<RateLimitOptions>()
+                .Bind(configuration.GetSection(RateLimitOptions.SectionName))
+                .PostConfigure<IOptions<OrganizationOptions>>(static (limits, organizations) => limits.ShareAmong(organizations.Value.Servers))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
             services.AddSingleton<AddressRateLimiter>();
             services.AddRateLimiter(static _ => { });
             services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
