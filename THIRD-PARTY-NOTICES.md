@@ -70,7 +70,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | React, React DOM, React Router | MIT |
 | Tiptap (`@tiptap/*`), ProseMirror | MIT |
 | Lingui (`@lingui/*`) | MIT |
-| TanStack Query | MIT |
+| TanStack Query, TanStack Virtual (`@tanstack/react-virtual`) | MIT |
 | `@microsoft/signalr` | MIT |
 | openapi-fetch | MIT |
 | react-hook-form, `@hookform/resolvers` | MIT |

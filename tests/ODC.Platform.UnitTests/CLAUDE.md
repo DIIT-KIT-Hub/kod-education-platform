@@ -11,7 +11,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 
 ## What is tested
 
-- the pipeline (`DomainEventTests`: events delivered once and only after success, failures isolated, reactions raising
+- the permission every request names (`RequiredPermissionsTests`: OPS-10) and the pipeline (`DomainEventTests`: events delivered once and only after success, failures isolated, reactions raising
   events, nested requests, delivery not cancelled with the request);
 - the transactional outbox on **PostgreSQL** (`OutboxTests`: written with the change, delivered once by the request, a
   failed handler retried alone after its pause, a request that failed after its save delivered after the grace, dead
@@ -43,7 +43,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   whole tree, only a file system that cannot do it forgiven — R5-Y07; the `O_DIRECTORY` flags of this system and
   processor, reviews R5-Y07, R7-Y06);
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
-  key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file);
+  key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file), the room for files
+  (`StorageQuotaTests`: parallel uploads never pass a quota; `StorageSpaceTests`: the reserve of the disk — RATE-01);
 - the image processor (`FairImageProcessorTests`: one person works one image at a time, waits in a line of their own,
   the overflow is refused at once, another person is served meanwhile, a photo counts apart, the server's own work is
   not limited, a place is given back when the work fails);
@@ -115,13 +116,17 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   insert: audit DB-09 —; only the next number linked, an archive's or an acceptance's checkpoint only the owner's, and an
   impossible link set aside by the operator's acceptance: audit DB-08);
 - what the cabinet asks of PostgreSQL (`PostgresServerTests`: the releases with the known fixes, the versions of the
-  tools and their TLS settings: audit DB-03, DB-07) and which databases and roles the end of a test run may drop
+  tools and their TLS settings: audit DB-03, DB-07; `DatabaseExecutionStrategyTests`: what is tried again, never a
+  timeout) and which databases and roles the end of a test run may drop
   (`TestRunTests`);
-- the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome);
+- the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome) and the lines anybody
+  can cause (`LogThrottleTests`: RATE-06);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
-- security (`SecurityTests`: headers and CSP, the photo requirement, permission policies, the current user);
+- security (`SecurityTests`: headers and CSP, the photo requirement, permission policies, the current user; `ClientAddressTests`: the
+  networks a client is counted by and `Retry-After` — RATE-09, RATE-11 —; `PasskeySettingsTests`);
 - endpoint helpers (results → HTTP, antiforgery filter, form files, enum schemas), roles and permissions (`AccessTests`);
-- the organization tree, paging, text, file rules, e-mail addresses (only ASCII mailboxes, a domain kept in its ASCII
+- the organization and its tree, paging, cursors, search patterns, taxpayer numbers, the audit entry, an update an
+  aggregate refuses changing nothing (`RefusedUpdateTests`), text, file rules, e-mail addresses (only ASCII mailboxes, a domain kept in its ASCII
   form, the translated reasons: review R4-Y01; a domain of digits kept as it is typed, like the client's forms: R6-A05);
 - account e-mails, domain failures, the interface language, Kyiv days;
 - `SignInGuardTests` on **PostgreSQL**: parallel reservations lock exactly once at the threshold, one try per lock,

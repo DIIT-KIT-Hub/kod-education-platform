@@ -17,7 +17,7 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   is no version stops the start; CI's `runtime-gate.mjs` steps name `RuntimeVersion.Minimum` and `global.json` pins an
   SDK of its band — review R7-W08);
 - the readiness check (`DatabaseHealthCheckTests` on **PostgreSQL**: degraded while the outbox holds dead messages or an
-  e-mail died within the last day — review R4-Y05);
+  e-mail died within the last day — review R4-Y05; `StorageHealthCheckTests`: degraded while the disk is almost full);
 - settings validation (`SettingsValidationTests`: what outside Development stops the start, the first administrator's
   address by the rule of every account — R4-Z03 —, a sender address with a name refused naming `Email:FromName` — R4-X06
   —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in
@@ -25,9 +25,10 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   —, SCRAM verifiers of role passwords);
 - the rate limits (`GeneralRateLimitsTests`: who a request is counted for, the line of the requests under way, signing out,
   the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), the kept readiness
-  (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every action with a file names its own),
+  (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every endpoint that takes a file or a signature names its own),
   a person's live connections and typing (`LiveLimitsTests`), the CSP reports (`CspReportsTests`), the text log
-  (`TextLogTests`: an event stays on its line, a full file is followed by another one);
+  (`TextLogTests`: an event stays on its line, a full file is followed by another one) and the log table's step of the start
+  (`LogTableTests` on **PostgreSQL**: it touches the table only while the application role holds something of it, R4-X03);
 - the secrets systemd hands over and the data folders open to every account (`ServiceCredentialsTests`, audit OPS-04);
 - the operator commands (`OperatorCommandTests`: the command and the host's settings apart, wrong arguments exit 2 with
   the usage — `audit-archive` too —, `trust-list` shows the held list and approves only by its tag, `outbox`, `email`

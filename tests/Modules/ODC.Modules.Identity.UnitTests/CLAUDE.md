@@ -37,7 +37,8 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   elsewhere meanwhile not moved back without the code: review R1-Y04);
 - a code e-mailed to a former address opening nothing after the change, even one racing it, the sign-in throttle
   (`SignInThrottleTests`: parallel attempts of one source never pass the free failures, spellings counted together,
-  saturating waits, the bound on sources and a clean-up that leaves a tenth of it free);
+  saturating waits, the bound on sources and a clean-up that leaves a tenth of it free) and how many passwords are hashed
+  at once (`PasswordLaneTests`: RATE-09);
 - the sessions of a sign-in and of a request that re-issues its tokens (`SignInSessionTests`: the real sign-in manager,
   both token handlers and the second step's use cases on a browser of cookies; `AccountSaveHook` runs an administrator's
   reset, block or end of the sessions around the n-th save of the account — nothing is issued, no recovery code used, no

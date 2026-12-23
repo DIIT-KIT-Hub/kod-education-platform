@@ -33,7 +33,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   downloaded by a platform administrator only, audited — R2-W03, R2-V03);
 - access (`FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
   leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
-  of the documents they see);
+  of the documents they see; `DocumentAccessTests` and `DraftAndNestedAccessTests`: a draft opens to its signers only when
+  it is sent, a permission counts where a position grants it — OBJ-09, TEN-07);
 - saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
   `documents.routes` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
   people who left, were blocked or are unknown shown as unable to sign, a person of another organization described
@@ -102,7 +103,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   `ospus.ini`; `DstuSampleTests`: a real ДСТУ signature of `Fixtures/dstu-sample.txt` verified by the library, skipped
   until a person signed the sample with a qualified key or the archive brought it, as above —
   `src/ODC.Web/Native/iit/README.md`);
-- the trust list (`TrustListRefreshTests`: the bundled copy, the cache, a refresh that replaces only with a valid,
+- the trust list (`TrustListTests`: the shipped list valid, damaged or signed files refused; `TrustListRefreshTests`: the bundled copy, the cache, a refresh that replaces only with a valid,
   changed list over HTTPS within its size, a list bringing a new CA certificate or a new server of a provider held until
   the operator approves the very list reviewed — audited, the approval kept in the master database on **PostgreSQL** (an
   approval racing another that shares a certificate keeps the rest of its list: review R5-V08 — the other transaction
@@ -117,7 +118,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   review R4-Y02; a body sent slowly holding no turn and refused at `Signing:ProxyReadTimeoutSeconds`, counted in the
   person's share, the memory all bodies share with a small message always fitting — R4-Z01 —, one log line a minute per
   kind of refusal — R4-Z04);
-- the relay's address check (`PublicAddressesTests`: only public addresses, also after the name is resolved);
+- the relay's address check (`PublicAddressesTests`: only public addresses, also after the name is resolved) and
+  the hosts and ports it may contact (`SigningOptionsTests`);
 - the files the signing tool keeps (`SignedFileTests`: nothing kept for a signer without a taxpayer number or with one
   they did not confirm — R7-W04 —, the index of the quotas carrying the sizes — R4-Q07 —, only verified signatures kept
   — several files outside XAdES and ASiC-E, a level of another format and refused checks leave nothing, XAdES of several
@@ -130,7 +132,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   several people's against the organization's — never hold more than it, reservations that expire, the server's lane
   (`signing_busy`), the copies of a person who left deleted after the retention unless they come back, legacy unverified
   rows not counted, owner-only access, the audit; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
-  endpoint's request size and rate limit, the per-person partition);
+  endpoint's request size and rate limit, the per-person partition; `SignedFileNameTests`);
 - the gate of the IIT library (`IitGateTests`: document signatures before the tool);
 - the signing findings of the audit of 2026-12-22: the level read from the signature, forged authorities carried in one
   (`TestAuthority.Impostor`: the same name and key identifier, another key), signed attributes, container names and weak

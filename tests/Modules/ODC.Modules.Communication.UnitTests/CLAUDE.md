@@ -12,7 +12,8 @@ dotnet test tests/Modules/ODC.Modules.Communication.UnitTests -c Lead --no-build
 
 - chats (PostgreSQL: reactions, members, renaming, editing, a departure delivered late leaving alone the chats joined
   after it and taking nothing from a person who came back; `ChatConcurrencyTests`: one direct chat per pair, two
-  messages cannot take one number — `ChatService.IsNumberTaken` —, a resend lands once);
+  messages cannot take one number — `ChatService.IsNumberTaken` —, a resend lands once; `ChatAudienceTests`: who hears of
+  a chat — OBJ-02 —; `ChatFileTests`: the quotas and the files forwarded messages share — RATE-01);
 - tickets (refusals leave no files behind; the list of the handlers: filters, search by number, subject or author, every
   order);
 - the cabinet's news (`NewsArticleTests`: who writes them, a reader without any permission or organization, the list,

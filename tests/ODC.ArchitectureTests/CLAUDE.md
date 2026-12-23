@@ -64,7 +64,9 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
   every one is UTF-8, no source names an interceptor (`InterceptsLocation`, its escapes decoded) — review R7-A01 —, and
   no build file changes what is compiled under which name, turns interceptors on or reaches a build file the check does
   not read; the rules of the CI gate's `compiled-sources.mjs` on the working tree);
-- `LocalizationTests` (every `T`/`In`/`ErrorMessage`/`[Display]`/Guard literal has English; texts follow the UI culture).
+- `LocalizationTests` (every `T`/`In`/`ErrorMessage`/`[Display]`/Guard literal has English; texts follow the UI culture) and
+  `AuditNamesTests` (every entity and field an audit record may hold has a name in the client's
+  `shared/i18n/auditNames.ts`).
 
 ## Rules
 

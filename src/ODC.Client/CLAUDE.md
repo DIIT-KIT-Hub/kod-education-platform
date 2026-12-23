@@ -277,8 +277,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   the XAdES or ASiC-S an earlier version set for the route; `levels`, `asLevel(format, value)`, `levelName`,
   `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf(format)`, `effectivePackaging(format, packaging)`,
   `packagingProblem(format, packaging, count, xml)`: why a choice cannot be signed, never a silent change of it),
-  `SignatureChoice` (every format, type, level and algorithm of a qualified signature, as Дія offers them: the format
-  — a `Select` «Оберіть, у якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» (off in the document editor: `recommend`) and Дія's
+  `SignatureChoice` (every format, type, level and algorithm of a qualified signature: the format
+  — a `Select` «Оберіть, у якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» (off in the document editor: `recommend`) and a
   tip —, «Алгоритм підпису», «Розміщення підпису» — detached/enveloped for CAdES and XAdES alike (XAdES enveloped puts the
   signature inside the signed XML document, so it takes exactly one XML file: otherwise `packagingProblem` gives the
   field's error through the `packagingError` prop and the wizard's «Далі» / the editor's saves are disabled), or the
@@ -303,7 +303,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   and the server sends no base version.
   The worker (`eusign.worker.js`, plain JS under `// @ts-check`: `pnpm typecheck` checks it against its JSDoc) is
   bundled by Vite (`new Worker(new URL(...))`) into `assets/workers/`, which the server answers with a CSP of its own
-  (`script-src blob:`, `connect-src 'self'`). The IIT library stays in `ODC.Web/wwwroot/lib/eusign` (16 MB, served
+  (`script-src blob:`, `connect-src 'self'`). The IIT library stays in `ODC.Web/wwwroot/lib/eusign` (17 MB, served
   compressed by `MapStaticAssets`; the server's fallback of the trust list lives there too, never fetched by a
   browser); `vite.config.ts` builds the SHA-256 of its scripts from `ODC.Web/Native/iit/manifest.json` into
   `__EUSIGN_LIBRARY__`, and `libraryIntegrity.ts` fetches every script, checks them all and only then runs them from
@@ -324,12 +324,12 @@ there is none, `GET login/pending` (password already set → the authenticator s
   server's message (a copy of files is then refused by the server, the signed file stays to download). A platform
   administrator enters their own number in the profile (`ProfilePage` «РНОКПП», `PUT /api/v1/profile/tax-number`,
   `canEditTaxNumber`); the check digit is `shared/lib/taxNumber.ts` (the user card uses it too).
-  **What the key and the signature show, as Дія does**: the worker returns every certificate of a read key
+  **What the key and the signature show**: the worker returns every certificate of a read key
   (`KeyOwner.certificates`: usage bits, key type, serial, issuer, validity, the DER) and `KeyPanel` lists them under
   «Сертифікати» (`certificates.ts`: «ЕЦП» / «Неспростовність» / «Протоколи розподілу ключів (ДСТУ 4145)», the file name
   `EU-<serial>.cer`, a click downloads it) with «Що таке сертифікат?»; `verify` returns per signature the signer,
   country, key type, level, qualified / QSCD / seal and which time-stamp confirms the time (`VerifiedSignature`), plus
-  the container's packaging, kind and ASiC type. `signatureRows.ts` turns them into Дія's rows (Підписувач … Сертифікат;
+  the container's packaging, kind and ASiC type. `signatureRows.ts` turns them into rows (Підписувач … Сертифікат;
   `containerName`, `levelTitle`, `timeRow`) and `protocolDocument` into the protocol; `SignatureReport` shows the rows
   and downloads `<name>_Validation_Report.pdf`, written in the browser by `pdfWriter.ts` (`buildTextPdf`: text
   pages with Manrope embedded whole, read by `trueType.ts`, with the widths and the `/ToUnicode` map of the glyphs used;
