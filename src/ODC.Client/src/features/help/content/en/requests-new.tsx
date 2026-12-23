@@ -31,7 +31,8 @@ export function Content() {
                 </li>
                 <li>
                     If needed, click <Ui>Attach files</Ui> or drop files on the button: screenshots, documents, archives — up to 10 files of
-                    up to 25 MB each, 50 MB in all (the same types as in chats). Photos show in the request as thumbnails.
+                    up to 25 MB each, 50 MB in all (the same types as in chats). Photos show in the request as thumbnails. If the space for
+                    files is used up, send the request without them.
                 </li>
                 <li>
                     Under the attachments, choose the <Ui>Priority</Ui> (<Ui>Low</Ui>, <Ui>Normal</Ui>, <Ui>High</Ui>, <Ui>Critical</Ui> —

@@ -19,8 +19,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                After the password is changed, <strong>the sign-ins on all other devices are ended</strong> within a few minutes — you will
-                need to sign in again there. You stay signed in in this browser.
+                After the password is changed, <strong>the sign-ins on all other devices are ended</strong> within seconds — you will need
+                to sign in again there. You stay signed in in this browser.
             </p>
             <p>
                 If you don't remember your current password, you cannot change it here — ask an administrator to reset the password (see “

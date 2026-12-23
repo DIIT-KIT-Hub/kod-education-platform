@@ -45,7 +45,7 @@ export function Content() {
                         <li>you closed the browser and didn't check “Remember me on this device” when signing in;</li>
                         <li>
                             you changed your password or clicked <Ui>Sign out on other devices</Ui> on another device — the sign-ins on the
-                            other devices end within a few minutes;
+                            other devices end within seconds;
                         </li>
                         <li>
                             an administrator blocked the account, reset the password or the authenticator, or signed out all your sessions

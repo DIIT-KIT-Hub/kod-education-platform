@@ -72,6 +72,7 @@ export function Content() {
                     “Choose the document file.”, “This file type is not supported.”, “The file is larger than 25 MB. Choose a smaller one.”
                 </li>
                 <li>“Enter the document title.”, “Select a unit.”, “Select a unit you belong to.”</li>
+                <li>“Your space for document files is used up…” — delete drafts you no longer need or contact the administrator.</li>
                 <li>“Some signers are blocked or no longer in the cabinet. Remove them from the route.”</li>
             </ul>
         </>

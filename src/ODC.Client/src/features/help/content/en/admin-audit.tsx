@@ -25,8 +25,8 @@ export function Content() {
                 </li>
                 <li>
                     Category filter: <Ui>All events</Ui> or one category, from “Authentication” and “Documents” to “Other data changes”. The
-                    platform's categories (“Authentication”, “Roles”, “Organizations”, “Event queue”, “Email queue”, “File storage”) are
-                    shown only to the administrator of all organizations.
+                    platform's categories (“Authentication”, “Roles”, “Organizations”, “Event queue”, “Email queue”, “File storage”,
+                    “Platform”) are shown only to the administrator of all organizations.
                 </li>
                 <li>
                     Period: <Ui>From date</Ui> and <Ui>To date</Ui> (inclusive). Dates are calendar days in Kyiv time, as are the event
@@ -61,12 +61,16 @@ export function Content() {
                             enrolled, Authenticator replaced, Authenticator reset, Authenticator setup code sent, Recovery codes
                             regenerated, Recovery code used, Action confirmed with the second factor, Password changed, Password reset,
                             Activation code sent, Wrong activation code, Activation locked after wrong codes, Account activated, Address
-                            confirmation code sent, Address confirmed, Sessions ended.
+                            confirmation code sent, Address confirmed, Sessions ended, Suspicious use of a sign-in (a sign-in token was
+                            copied or used twice).
                         </td>
                     </tr>
                     <tr>
                         <td>Users</td>
-                        <td>User created, User updated, User status changed, Users imported, Users exported, Profile photo changed.</td>
+                        <td>
+                            User created, User updated, User status changed, Users imported, Users exported, Profile photo changed,
+                            Addresses of accounts elsewhere refused, The operator appointed a platform administrator, Account anonymized.
+                        </td>
                     </tr>
                     <tr>
                         <td>Roles</td>
@@ -81,7 +85,8 @@ export function Content() {
                         <td>
                             Document created, Document updated (with the new file name and the number of annulled signatures), Document sent
                             for signing, Document withdrawn, Document signed (with the format, provider and certificate number), Signing
-                            declined, Document archived, Document restored from the archive, Document deleted.
+                            declined, Document archived, Document restored from the archive, Document deleted, Route saved, Saved route
+                            changed, Saved route deleted.
                         </td>
                     </tr>
                     <tr>
@@ -90,15 +95,45 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>File signing</td>
-                        <td>Files signed, Signed file deleted, Taxpayer ID confirmed by signature, Trust list approved.</td>
+                        <td>
+                            Files signed, Signed file deleted, Signed file deleted after leaving the organization, Taxpayer ID confirmed by
+                            signature, Refused: the taxpayer ID is already confirmed in another account, Signed taxpayer ID statements
+                            viewed, Trust list approved.
+                        </td>
                     </tr>
                     <tr>
                         <td>Organizations</td>
                         <td>
-                            {" "}
-                            Organization suspended, Organization resumed, Organization deleted, Organization database passwords changed,
-                            Organization creation failed.{" "}
+                            Organization suspended, Organization resumed, Organization deletion scheduled, Organization deletion cancelled,
+                            Organization deleted, Organization database passwords changed, Organization creation failed, Audit log saved
+                            before the database was dropped, Damaged audit archive set aside on deletion, Organization restored from a
+                            backup.
                         </td>
+                    </tr>
+                    <tr>
+                        <td>Audit log</td>
+                        <td>
+                            Audit log viewed, Audit log archived, Audit chain key created, Audit log chain broken, Audit log chain verified:
+                            intact, Audit log accepted after a break.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Event queue</td>
+                        <td>Event returned to the queue, Event discarded from the queue.</td>
+                    </tr>
+                    <tr>
+                        <td>Email queue</td>
+                        <td>
+                            Email returned to the queue, Sending of the emails waiting in the queue resumed, Email discarded from the queue.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>File storage</td>
+                        <td>Platform file key created, Platform file key declared lost, File key added, Previous file key removed.</td>
+                    </tr>
+                    <tr>
+                        <td>Platform</td>
+                        <td>Platform restored from a backup.</td>
                     </tr>
                     <tr>
                         <td>Other data changes</td>

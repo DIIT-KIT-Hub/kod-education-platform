@@ -42,7 +42,8 @@ export function Content() {
                 <li>In the “Permissions” card, check the permissions you need — they are grouped by section, each with a description.</li>
                 <li>
                     Click <Ui>Save</Ui> — “Role saved”. The changes take effect for all holders of the role within 5 minutes at most,
-                    without signing in again.
+                    without signing in again. If you took away a permission that applies to the whole cabinet (administering all
+                    organizations, managing roles, news or requests), all sign-ins of the role's holders end.
                 </li>
             </Steps>
             <ul>

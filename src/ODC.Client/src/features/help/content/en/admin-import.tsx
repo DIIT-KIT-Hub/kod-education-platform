@@ -114,7 +114,7 @@ export function Content() {
                     completely or not at all.
                 </li>
                 <li>
-                    The card changes to “2. Import completed”: how many accounts were created and updated. The <Ui>To users</Ui> button
+                    The card changes to “2. Import completed”: how many accounts were created and updated. The <Ui>Back to users</Ui> button
                     leads to the list.
                 </li>
                 <li>
@@ -148,8 +148,8 @@ export function Content() {
                 with the <Ui>Activate</Ui> button on the sign-in page.
             </p>
             <p>
-                Blocking through import ends the sign-ins of the blocked users within a few minutes. The owner of an account the import
-                unblocks while it still awaits activation gets an email with the activation button.
+                Blocking through import ends the sign-ins of the blocked users within seconds. The owner of an account the import unblocks
+                while it still awaits activation gets an email with the activation button.
             </p>
         </>
     );

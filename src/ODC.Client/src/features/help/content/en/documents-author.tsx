@@ -19,11 +19,14 @@ export function Content() {
                     <tr>
                         <td>Send for signing</td>
                         <td>The document is “Draft” or “Rejected” and has signers.</td>
-                        <td>The document gets the “Being signed” status at once. Message: “Document sent for signing”.</td>
+                        <td>
+                            The document gets the “Being signed” status at once. Message: “Document sent for signing”. The same document can
+                            be sent only a few times an hour.
+                        </td>
                     </tr>
                     <tr>
                         <td>Withdraw</td>
-                        <td>The document is “Being signed” and nobody has signed it yet.</td>
+                        <td>The document is “Being signed”, nobody has signed it yet and nobody is signing it right now.</td>
                         <td>
                             After confirming “Withdraw the document?”, the document returns to “Draft”. Message: “Document returned to
                             drafts”.

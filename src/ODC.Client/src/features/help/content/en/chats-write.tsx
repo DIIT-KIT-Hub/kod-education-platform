@@ -30,7 +30,9 @@ export function Content() {
                     screenshot (<kbd>Ctrl</kbd>+<kbd>V</kbd>). One message takes up to 10 files, each up to 25 MB, up to 50 MB in total.
                     Photos (JPEG, PNG, WebP, AVIF) show in the chat and open full screen with a <Ui>Download</Ui> button; other files show
                     as cards to download. You can send documents (PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT, CSV), signature
-                    files (P7S, ASiC), archives (ZIP, 7Z, RAR), audio and video; executables, pages and scripts cannot be sent.
+                    files (P7S, ASiC), archives (ZIP, 7Z, RAR), audio and video; executables, pages and scripts cannot be sent. The space
+                    for files in chats is limited: when yours is used up, the cabinet asks you to delete messages with files you no longer
+                    need. When the server itself is running out of space, files are not accepted for a while, but messages without them are.
                 </li>
                 <li>
                     Unsent text stays in the field while you open other chats, until you reload the page or sign out; attached files are not

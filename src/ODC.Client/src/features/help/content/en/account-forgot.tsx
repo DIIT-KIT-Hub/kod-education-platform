@@ -27,7 +27,7 @@ export function Content() {
                 </li>
                 <li>
                     <strong>Suspect someone else knows your password</strong> — change your password immediately: the sign-ins on all other
-                    devices end within a few minutes (see “<Ref to="account-change-password">Changing your password</Ref>”).
+                    devices end within seconds (see “<Ref to="account-change-password">Changing your password</Ref>”).
                 </li>
             </ul>
         </>

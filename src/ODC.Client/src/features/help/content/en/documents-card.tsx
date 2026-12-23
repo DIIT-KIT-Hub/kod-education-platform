@@ -44,6 +44,10 @@ export function Content() {
                     buttons.
                 </li>
                 <li>
+                    <strong>Earlier refusals</strong> (only when there are any) — who declined to sign the document, when and why, before
+                    the author changed the route or sent it again.
+                </li>
+                <li>
                     <strong>Signing route</strong> — a timeline: each signer's full name, position and unit, status and decision date. The
                     steps are numbered only when the signers sign one after another. A long route is shown ten signers at a time, starting
                     from the one the document is with now, and you can find a person by last name.
