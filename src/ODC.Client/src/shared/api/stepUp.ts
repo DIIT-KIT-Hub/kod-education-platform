@@ -6,9 +6,10 @@
  */
 
 /**
- * The code of the server's refusal.
+ * The code of the server's refusal. A change of one's own e-mail without the authenticator's code is refused with it too,
+ * as a 400: that code travels with the request itself, so the profile's form asks for it and not the dialog.
  */
-const refusalCode = "step_up_required";
+export const stepUpRequiredCode = "step_up_required";
 
 /**
  * The question on screen: the promise every request refused meanwhile waits for, and how it is settled.
@@ -106,7 +107,7 @@ async function needsStepUp(response: Response): Promise<boolean> {
 
     try {
         const problem: unknown = await response.clone().json();
-        return typeof problem === "object" && problem !== null && "code" in problem && problem.code === refusalCode;
+        return typeof problem === "object" && problem !== null && "code" in problem && problem.code === stepUpRequiredCode;
     } catch {
         // Not a problem of the server (a proxy's page): an ordinary refusal.
         return false;

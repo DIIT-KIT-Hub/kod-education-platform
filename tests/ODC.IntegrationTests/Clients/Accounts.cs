@@ -111,7 +111,7 @@ public sealed class Accounts(OdcApplication app)
     }
 
     /// <summary>
-    /// Enrolls an authenticator in the middle of a first sign-in (the "setup" step) and remembers its key.
+    /// Enrolls an authenticator in the middle of a first sign-in (<see cref="SignInStep.Setup"/>) and remembers its key.
     /// </summary>
     /// <param name="client">The client in the middle of signing in.</param>
     /// <param name="email">The e-mail.</param>
@@ -152,22 +152,23 @@ public sealed class Accounts(OdcApplication app)
     }
 
     /// <summary>
-    /// Finishes a sign-in after the password: enrolls an authenticator ("setup") or enters its next code ("two-factor").
+    /// Finishes a sign-in after the password: enrolls an authenticator (<see cref="SignInStep.Setup"/>) or enters its next
+    /// code (<see cref="SignInStep.TwoFactor"/>).
     /// </summary>
     /// <param name="client">The client in the middle of signing in.</param>
     /// <param name="email">The e-mail.</param>
     /// <param name="next">The step the server asked for.</param>
     /// <returns>A task.</returns>
-    public async Task CompleteSecondFactorAsync(ApiClient client, string email, string next)
+    public async Task CompleteSecondFactorAsync(ApiClient client, string email, SignInStep next)
     {
         ArgumentNullException.ThrowIfNull(client);
-        if (next == LoginResponseDto.Setup)
+        if (next == SignInStep.Setup)
         {
             await EnrollAsync(client, email);
         }
         else
         {
-            Assert.Equal(LoginResponseDto.TwoFactor, next);
+            Assert.Equal(SignInStep.TwoFactor, next);
             await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(NextCode(email), RememberMe: false)), HttpStatusCode.NoContent);
         }
 

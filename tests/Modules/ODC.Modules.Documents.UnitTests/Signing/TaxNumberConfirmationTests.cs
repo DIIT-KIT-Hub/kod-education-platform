@@ -545,7 +545,7 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         using var key = keys.Issue(number);
         var taken = await World.As(World.SignerA2).SendAsync(new ConfirmTaxNumberCommand(issued.Challenge!, Sign(Convert.FromBase64String(issued.Data!), key, World.Clock.Now.AddMinutes(-1))));
 
-        Assert.Equal(SignerTaxNumbers.TakenCode, taken.Error?.Code);
+        Assert.Equal(TaxNumber.TakenCode, taken.Error?.Code);
         Assert.Equal(ErrorType.Conflict, taken.Failure());
         Assert.Null(ConfirmedAt(World.SignerA2));
         Assert.Equal(DocumentWorld.Start, ConfirmedAt(World.SignerA));

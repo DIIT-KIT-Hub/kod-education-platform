@@ -57,7 +57,7 @@ export function LoginPage() {
     async function signIn(values: z.infer<typeof schema>): Promise<void> {
         try {
             const { next } = await authApi.login(values.email, values.password, values.rememberMe);
-            await navigate(flowUrl(next === "setup" ? "/account/setup-authenticator" : "/account/login-2fa", returnUrl, values.rememberMe));
+            await navigate(flowUrl(next === "Setup" ? "/account/setup-authenticator" : "/account/login-2fa", returnUrl, values.rememberMe));
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "locked_out") {
                 await navigate("/account/lockout");

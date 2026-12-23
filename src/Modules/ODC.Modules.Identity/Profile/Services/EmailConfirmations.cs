@@ -14,7 +14,7 @@ namespace ODC.Modules.Identity.Profile.Services;
 /// account, the address, the code and the moment it was issued, and sends it back with the code the owner typed. The code
 /// confirms the address only while the account still holds it, a token lives <see cref="Lifetime"/> on the application's
 /// clock (the one clock of the tokens), and every code checked is counted before it is compared by a guard of its own
-/// (<c>ConfirmEmailHandler</c>), so neither many tokens nor parallel requests buy guesses. A token issued when the browser
+/// (<see cref="EmailCodeRefusal.Limits"/>), so neither many tokens nor parallel requests buy guesses. A token issued when the browser
 /// sends its previous one (of the same account and address, still in force) also carries the previous code, so the last
 /// two codes e-mailed both confirm (review R1-Y03: a code that arrived after the owner asked again opened nothing). The
 /// typed code is read without any white space, separator or dash (review R6-Y05: a no-break space pasted from an e-mail).
@@ -40,6 +40,11 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     public const int CodeLength = 6;
 
     /// <summary>
+    /// The longest token read (an address is at most 256 characters).
+    /// </summary>
+    public const int MaxTokenLength = 4096;
+
+    /// <summary>
     /// The version of the token's layout.
     /// </summary>
     private const byte Version = 2;
@@ -59,11 +64,6 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     /// (0 when there is none) and the previous code.
     /// </summary>
     private const int FixedLength = FirstFixedLength + 8 + CodeLength;
-
-    /// <summary>
-    /// The longest token read (an address is at most 256 characters).
-    /// </summary>
-    private const int MaxTokenLength = 4096;
 
     /// <summary>
     /// How far ahead of the clock an issue moment may lie (another server's clock).

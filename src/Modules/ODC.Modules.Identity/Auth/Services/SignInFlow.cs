@@ -49,6 +49,11 @@ internal sealed class SignInFlow(
     TimeProvider timeProvider)
 {
     /// <summary>
+    /// The error code of an account or address that asked for too many e-mailed codes.
+    /// </summary>
+    public const string TooManyCodesCode = "too_many_codes";
+
+    /// <summary>
     /// The error code of a pending sign-in another request of it is completing.
     /// </summary>
     private const string BusyCode = "sign_in_busy";
@@ -85,6 +90,17 @@ internal sealed class SignInFlow(
     /// <returns>The digits.</returns>
     public static string NormalizeCode(string? code)
         => (code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The answer to a correct password: what the sign-in goes on with.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The code of the authenticator, or its enrollment when the account has none.</returns>
+    public static LoginResponseDto NextStep(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return new LoginResponseDto(user.TwoFactorEnabled ? SignInStep.TwoFactor : SignInStep.Setup);
+    }
 
     /// <summary>
     /// The error of a temporarily locked account.

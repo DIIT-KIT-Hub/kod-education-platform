@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
+import { stepUpRequiredCode } from "@/shared/api/stepUp";
 import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
@@ -449,7 +450,7 @@ function Contacts({ profile }: ProfileCardProps) {
 
             toast(t`Зміни збережено`);
         } catch (failure) {
-            if (failure instanceof ApiError && failure.code === "step_up_required") {
+            if (failure instanceof ApiError && failure.code === stepUpRequiredCode) {
                 setError("authenticatorCode", { message: failure.detail });
                 return;
             }

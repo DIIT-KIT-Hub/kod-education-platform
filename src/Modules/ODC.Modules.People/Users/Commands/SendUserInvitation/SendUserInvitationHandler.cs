@@ -1,5 +1,6 @@
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -31,7 +32,7 @@ internal sealed class SendUserInvitationHandler(UserDirectory directory, IIdenti
 
         if (!directory.CanSendEmail)
         {
-            return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано."), ErrorType.Unavailable);
+            return new Error(EmailOptions.UnavailableCode, Texts.T("Надсилання листів не налаштовано."), ErrorType.Unavailable);
         }
 
         if (user.Value.ActivationFailures > 0)

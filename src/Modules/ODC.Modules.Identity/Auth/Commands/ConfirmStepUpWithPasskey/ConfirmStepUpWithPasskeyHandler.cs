@@ -42,11 +42,6 @@ internal sealed partial class ConfirmStepUpWithPasskeyHandler(
     IAuditLogger audit,
     ILogger<ConfirmStepUpWithPasskeyHandler> logger) : IRequestHandler<ConfirmStepUpWithPasskeyCommand, Result>
 {
-    /// <summary>
-    /// The error code of every refused passkey.
-    /// </summary>
-    public const string FailedCode = "passkey_failed";
-
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ConfirmStepUpWithPasskeyCommand request, CancellationToken cancellationToken)
     {
@@ -103,7 +98,7 @@ internal sealed partial class ConfirmStepUpWithPasskeyHandler(
     /// </summary>
     /// <returns>The error.</returns>
     private static Error Failed()
-        => Error.Validation(Texts.T("Ключ доступу не підтвердив, що це Ви. Спробуйте ще раз або введіть код із застосунку."), FailedCode);
+        => Error.Validation(Texts.T("Ключ доступу не підтвердив, що це Ви. Спробуйте ще раз або введіть код із застосунку."), PasskeyCeremonies.FailedCode);
 
     /// <summary>
     /// Logs why an answer was refused.

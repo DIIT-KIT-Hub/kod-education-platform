@@ -28,6 +28,16 @@ internal sealed class PasskeyCeremonies(
     public const string CookieName = "__Host-odc.passkey";
 
     /// <summary>
+    /// The error code of every refused passkey, at the sign-in and at the confirmation of a sensitive action.
+    /// </summary>
+    public const string FailedCode = "passkey_failed";
+
+    /// <summary>
+    /// The longest answer of a browser, for a sign-in, a confirmation and a new passkey.
+    /// </summary>
+    public const int CredentialMaxLength = 32 * 1024;
+
+    /// <summary>
     /// How long a challenge is answered: a little longer than the browser waits for the person.
     /// </summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);

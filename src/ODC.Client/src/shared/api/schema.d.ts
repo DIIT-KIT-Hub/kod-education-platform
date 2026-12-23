@@ -1507,7 +1507,7 @@ export interface paths {
                     /** @description Gets the end of the period (inclusive). */
                     To?: string;
                     /**
-                     * @description Gets the trail: string ListAuditEntriesHandler.PlatformTrail for the platform's own, an organization's code for that
+                     * @description Gets the trail: `platform` for the platform's own, an organization's code for that
                      *     organization's trail with the platform's entries about it, nothing for every trail.
                      */
                     Trail?: string;
@@ -6189,8 +6189,8 @@ export interface components {
             entity: string;
             /** @description The key values, joined by "/". */
             key: null | string;
-            /** @description `Added`, `Modified`, `Deleted`, or `Truncated` where the record was cut. */
-            state: string;
+            /** @description What happened to it, or that the record was cut here. */
+            state: components["schemas"]["AuditChangeState"];
             /** @description The entity before the action (null for an added one). */
             before: null | {
                 [key: string]: null | string;
@@ -6203,6 +6203,11 @@ export interface components {
             changed: null | string[];
             person: null | components["schemas"]["AuditPersonDto"];
         };
+        /**
+         * @description What happened to an entity in the record of an audit entry. The records keep the names, so a member is never renamed.
+         * @enum {unknown}
+         */
+        AuditChangeState: "Added" | "Modified" | "Deleted" | "Truncated";
         /** @description A row of the audit trail. */
         AuditEntryDto: {
             /**
@@ -7155,8 +7160,8 @@ export interface components {
         };
         /** @description The step that follows a correct password: the authenticator code, or the enrollment of an authenticator. */
         LoginResponseDto: {
-            /** @description `two-factor` or `setup`. */
-            next: string;
+            /** @description The next step. */
+            next: components["schemas"]["SignInStep"];
         };
         /** @description An uploaded image. */
         MediaDto: {
@@ -8786,6 +8791,11 @@ export interface components {
             turnExpiresAt: string;
         };
         /**
+         * @description The step of a sign-in that follows a correct password.
+         * @enum {unknown}
+         */
+        SignInStep: "TwoFactor" | "Setup";
+        /**
          * @description Supported spreadsheet formats for import and export.
          * @enum {unknown}
          */
@@ -9677,6 +9687,7 @@ export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureI
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
 export type AuditChangeDto = components['schemas']['AuditChangeDto'];
+export type AuditChangeState = components['schemas']['AuditChangeState'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuditPersonDto = components['schemas']['AuditPersonDto'];
 export type AuthContextResponseDto = components['schemas']['AuthContextResponseDto'];
@@ -9816,6 +9827,7 @@ export type SignerCertificateDto = components['schemas']['SignerCertificateDto']
 export type SignerStatus = components['schemas']['SignerStatus'];
 export type SigningMode = components['schemas']['SigningMode'];
 export type SigningSessionDto = components['schemas']['SigningSessionDto'];
+export type SignInStep = components['schemas']['SignInStep'];
 export type SpreadsheetFormat = components['schemas']['SpreadsheetFormat'];
 export type StepUpRequestDto = components['schemas']['StepUpRequestDto'];
 export type SubmitTicketFormDto = components['schemas']['SubmitTicketFormDto'];

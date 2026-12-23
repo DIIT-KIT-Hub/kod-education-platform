@@ -50,7 +50,7 @@ internal sealed class SendEmailConfirmationHandler(
 
         if (!outbox.IsEnabled)
         {
-            return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
+            return new Error(EmailOptions.UnavailableCode, Texts.T("Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
         var (token, confirmation) = confirmations.Issue(user.Id, email, request.PreviousToken);

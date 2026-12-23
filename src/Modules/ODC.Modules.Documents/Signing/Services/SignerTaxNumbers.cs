@@ -52,12 +52,6 @@ internal sealed class SignerTaxNumbers(
     public const string RequiredCode = "tax_number_required";
 
     /// <summary>
-    /// The error code of "another account signs under this number": its owner confirmed it first (told only after a
-    /// verified signature of the challenge: <see cref="ConfirmAsync"/>).
-    /// </summary>
-    public const string TakenCode = "tax_number_taken";
-
-    /// <summary>
     /// The error code of "the number of the account is not confirmed yet": the client confirms it (a signature of the
     /// challenge) before it signs, so this is a safety net.
     /// </summary>
@@ -183,7 +177,7 @@ internal sealed class SignerTaxNumbers(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
     /// Whether this call confirmed it (<see langword="false"/>: it was confirmed already, or the account holds another
-    /// number now); or <see cref="TakenCode"/>; or <see cref="TaxNumberChallenges.InvalidCode"/> for a statement that
+    /// number now); or <see cref="TaxNumber.TakenCode"/>; or <see cref="TaxNumberChallenges.InvalidCode"/> for a statement that
     /// confirmed a number before.
     /// </returns>
     public async Task<Result<bool>> ConfirmAsync(Guid userId, string taxNumber, SignerCertificate certificate, byte[] statement, byte[] signature, CancellationToken cancellationToken)
@@ -253,11 +247,12 @@ internal sealed class SignerTaxNumbers(
     }
 
     /// <summary>
-    /// The refusal of a signature under a number another account's owner confirmed first.
+    /// The refusal of a signature under a number another account's owner confirmed first (told only after a verified
+    /// signature of the challenge: <see cref="ConfirmAsync"/>).
     /// </summary>
     /// <returns>The error.</returns>
     private static Error Taken() => new(
-        TakenCode,
+        TaxNumber.TakenCode,
         Texts.T("Ваш РНОКПП уже підтверджено підписом в іншому обліковому записі кабінету: одна людина підписує лише з одного облікового запису. Зверніться до адміністратора всіх організацій."),
         ErrorType.Conflict);
 
@@ -292,7 +287,7 @@ internal sealed class SignerTaxNumbers(
     /// <param name="holder">The account that confirmed the number before.</param>
     /// <param name="certificate">The verified certificate.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see cref="TakenCode"/>.</returns>
+    /// <returns><see cref="TaxNumber.TakenCode"/>.</returns>
     private async Task<Error> RefuseTakenAsync(Guid userId, Guid holder, SignerCertificate certificate, CancellationToken cancellationToken)
     {
         audit.Add(

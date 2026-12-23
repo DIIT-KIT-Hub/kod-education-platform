@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
@@ -61,6 +62,6 @@ internal sealed class SetActivationPasswordEndpoint : IEndpoint
             return Error.Validation(Texts.T("Пароль збережено, але увійти зараз не вдалося. Увійдіть зі сторінки входу.")).ToProblem();
         }
 
-        return TypedResults.Ok(new LoginResponseDto(user.TwoFactorEnabled ? LoginResponseDto.TwoFactor : LoginResponseDto.Setup));
+        return TypedResults.Ok(SignInFlow.NextStep(user));
     }
 }

@@ -18,7 +18,6 @@ using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Services;
-using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -346,7 +345,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.Equal(("person@example.com", string.Empty), (mail.To, mail.ToName));
         Assert.DoesNotContain("Особа", mail.Text, StringComparison.Ordinal);
         var code = CodeIn(mail);
-        Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.WrongCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
         Assert.Equal("email_code_required", (await SetupAsync()).Error?.Code);
         Assert.True((await ConfirmCodeAsync(sent.Token, code)).IsSuccess);
         var setup = await SetupAsync();
@@ -378,12 +377,12 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         await EnterPasswordAsync(id);
         var sent = (await SendCodeAsync()).Ok();
         var code = CodeIn(Assert.Single(await MailsAsync()));
-        for (var i = 0; i < ConfirmEmailHandler.Limits.Threshold; i++)
+        for (var i = 0; i < EmailCodeRefusal.Limits.Threshold; i++)
         {
-            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
+            Assert.Equal(EmailCodeRefusal.WrongCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
         }
 
-        Assert.Equal(ConfirmEmailHandler.TooManyAttemptsCode, (await ConfirmCodeAsync(sent.Token, code)).Error?.Code);
+        Assert.Equal(StepUpRefusal.TooManyAttemptsCode, (await ConfirmCodeAsync(sent.Token, code)).Error?.Code);
         var stored = await StoredAsync(id);
         Assert.Equal(0, stored.AccessFailedCount);
         Assert.Null(stored.LockoutEnd);
@@ -396,7 +395,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
 
         Assert.Equal("too_many_codes", (await SendCodeAsync(sent.Token)).Error?.Code);
         Assert.Equal(SendAuthenticatorCodeHandler.MailLimits.Threshold, await EmailsAsync());
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await ConfirmCodeAsync("nonsense", code)).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await ConfirmCodeAsync("nonsense", code)).Error?.Code);
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed class SignInTests(OdcApplication app)
 
         using var second = app.CreateApiClient();
         var login = await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(Demo.Engineer, app.DemoPassword, RememberMe: false));
-        Assert.Equal(LoginResponseDto.TwoFactor, login.Next);
+        Assert.Equal(SignInStep.TwoFactor, login.Next);
         await app.Accounts.CompleteSecondFactorAsync(second, Demo.Engineer, login.Next);
         Assert.Equal(Demo.Engineer, second.Context?.User?.Email);
     }
@@ -204,7 +204,7 @@ public sealed class SignInTests(OdcApplication app)
         Assert.Null((await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}")).NewDevicesLockedUntil);
         using var later = app.CreateApiClient();
         var unlocked = await later.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
-        Assert.Equal(LoginResponseDto.TwoFactor, unlocked.Next);
+        Assert.Equal(SignInStep.TwoFactor, unlocked.Next);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class SignInTests(OdcApplication app)
         await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
         await client.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(await app.Mailbox.WaitForCodeAsync(email)));
         var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto("Wrong-Code-First-3"));
-        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        Assert.Equal(SignInStep.Setup, login.Next);
         var setup = await client.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator");
         var right = Totp.Compute(Totp.DecodeBase32(setup.SharedKey)!, Totp.TimeStep(app.Clock.GetUtcNow())).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
         using var wrong = await client.PostAsync("/api/v1/auth/login/authenticator", new CodeRequestDto(right == "000000" ? "111111" : "000000", RememberMe: false));
@@ -277,7 +277,7 @@ public sealed class SignInTests(OdcApplication app)
                 var client = app.CreateApiClient();
                 pending.Add(client);
                 var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
-                Assert.Equal(LoginResponseDto.TwoFactor, login.Next);
+                Assert.Equal(SignInStep.TwoFactor, login.Next);
             }
 
             // A used code: always wrong.

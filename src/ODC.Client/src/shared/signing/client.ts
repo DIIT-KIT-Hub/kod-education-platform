@@ -1,6 +1,7 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { antiforgeryTokenNow } from "@/shared/api/client";
+import type { SignatureFormat, SignaturePackaging } from "@/shared/api/schema";
 import { trustListUrls } from "./trustList";
 
 /**
@@ -53,14 +54,14 @@ export interface KeyOwner {
 }
 
 /**
- * Signature formats of the library.
+ * Signature formats of the library, named as the server names them.
  */
-export type SignFormat = "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
+export type SignFormat = SignatureFormat;
 
 /**
- * Packagings of CAdES and XAdES.
+ * Packagings of CAdES and XAdES, named as the server names them.
  */
-export type SignPackaging = "Detached" | "Enveloped";
+export type SignPackaging = SignaturePackaging;
 
 /**
  * Signature levels: those of CAdES (also inside ASiC: X Long with the full CA data, X Long, C, T, BES) and the ETSI

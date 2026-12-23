@@ -207,10 +207,10 @@ export function squarePng(size = 96, color: readonly [number, number, number] = 
  * (and remembers its key) or confirms the known one.
  * @param request The request context of the browser.
  * @param email The account.
- * @param next What the server asked for (`setup` or `two-factor`).
+ * @param next What the server asked for (`Setup` or `TwoFactor`).
  */
 export async function confirmSignIn(request: APIRequestContext, email: string, next: unknown): Promise<void> {
-    if (next === "setup") {
+    if (next === "Setup") {
         const setup = await callApi(request, "GET", "/api/v1/auth/login/authenticator");
         expect(setup.status, JSON.stringify(setup.body)).toBe(200);
         rememberAccount(email, { authenticatorKey: String(setup.body?.["sharedKey"] ?? "").replace(/\s+/g, ""), lastStep: 0 });

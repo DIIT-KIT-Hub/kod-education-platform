@@ -1,11 +1,9 @@
 using ODC.Modules.Identity.Auth.Services;
-using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
@@ -45,16 +43,13 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
         var confirmation = confirmations.Read(request.Token, EmailConfirmations.AuthenticatorPurpose);
         if (confirmation is null || confirmation.UserId != user.Id || !string.Equals(confirmation.Email, user.Email, StringComparison.OrdinalIgnoreCase))
         {
-            return Error.Validation(Texts.T("Код застарів або надісланий на іншу адресу. Надішліть новий код."), ConfirmEmailHandler.ConfirmationInvalidCode);
+            return EmailCodeRefusal.Stale();
         }
 
-        var reservation = await guards.ReserveAsync(SignInGuardStore.AuthenticatorCodeKey(user.Id), ConfirmEmailHandler.Limits, cancellationToken);
+        var reservation = await guards.ReserveAsync(SignInGuardStore.AuthenticatorCodeKey(user.Id), EmailCodeRefusal.Limits, cancellationToken);
         if (!reservation.Allowed)
         {
-            return new Error(ConfirmEmailHandler.TooManyAttemptsCode, Texts.T("Забагато неправильних кодів. Спробуйте пізніше."), ErrorType.TooManyRequests)
-            {
-                RetryAfter = reservation.LockedUntil - timeProvider.GetUtcNow(),
-            };
+            return EmailCodeRefusal.TooManyAttempts(reservation.LockedUntil - timeProvider.GetUtcNow());
         }
 
         if (!EmailConfirmations.Matches(confirmation, request.Code, timeProvider.GetUtcNow()))
@@ -65,7 +60,7 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
                 await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, $"Код із листа для підключення автентифікатора. Неправильних кодів поспіль: {reservation.Failures}, до {reservation.LockedUntil:O}", cancellationToken);
             }
 
-            return Error.Validation(Texts.T("Код неправильний. Перевірте лист і введіть код ще раз."), ConfirmEmailHandler.CodeInvalidCode);
+            return EmailCodeRefusal.Wrong();
         }
 
         // Not the request's token: the code was right, a cancelled request must not leave a failure behind.

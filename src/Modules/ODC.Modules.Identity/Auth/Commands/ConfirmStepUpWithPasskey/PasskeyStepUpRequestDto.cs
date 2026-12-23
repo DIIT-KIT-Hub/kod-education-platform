@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
+using ODC.Modules.Identity.Auth.Services;
 
 namespace ODC.Modules.Identity.Auth.Commands.ConfirmStepUpWithPasskey;
 
@@ -7,4 +7,4 @@ namespace ODC.Modules.Identity.Auth.Commands.ConfirmStepUpWithPasskey;
 /// The browser's answer to the options of a confirmation.
 /// </summary>
 /// <param name="Credential">The answer as JSON (<c>AuthenticationResponseJSON</c>).</param>
-public sealed record PasskeyStepUpRequestDto([Display(Name = "Ключ доступу")][Required][MaxLength(PasskeySignInRequestDto.CredentialMaxLength)] string Credential);
+public sealed record PasskeyStepUpRequestDto([Display(Name = "Ключ доступу")][Required][MaxLength(PasskeyCeremonies.CredentialMaxLength)] string Credential);

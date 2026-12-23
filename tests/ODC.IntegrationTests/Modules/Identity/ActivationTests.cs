@@ -147,7 +147,7 @@ public sealed class ActivationTests(OdcApplication app)
         await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
         await owner.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
         var login = await owner.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto("Asks-Second-Owner-4"));
-        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        Assert.Equal(SignInStep.Setup, login.Next);
 
         // The code is spent for the browser that asked first.
         using var late = await first.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));

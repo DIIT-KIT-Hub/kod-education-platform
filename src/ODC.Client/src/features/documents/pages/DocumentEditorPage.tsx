@@ -29,6 +29,7 @@ import {
     breaksChain,
     effectivePackaging,
     isXmlFile,
+    maxDataBytes,
     packagingProblem,
     routeFormats,
     signatureName,
@@ -66,9 +67,6 @@ import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/docu
 import { SignersField } from "@/features/documents/components/SignersField";
 import { followsRoute, signatureToSave, signersOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
-
-/** The largest document file (matches FileRules.MaxDocumentSize). */
-const maxFileBytes = 25 * 1024 * 1024;
 
 /** The accepted document types (matches FileRules.DocumentTypes). */
 const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf,.txt,.xls,.xlsx,.xml,.zip";
@@ -310,7 +308,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             return;
         }
 
-        if (chosen.size > maxFileBytes) {
+        if (chosen.size > maxDataBytes) {
             toast(t`Файл більший за 25 МБ. Оберіть менший.`, { tone: "warning" });
             setFile(null);
             return;

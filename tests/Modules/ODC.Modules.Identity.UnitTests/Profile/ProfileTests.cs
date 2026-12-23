@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.RemovePasskey;
@@ -30,6 +31,7 @@ using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.UnitTests.Profile;
 
@@ -222,7 +224,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var code = CodeIn(mail.Text);
 
         var wrong = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code == "000000" ? "111111" : "000000"));
-        Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, wrong.Error?.Code);
+        Assert.Equal(EmailCodeRefusal.WrongCode, wrong.Error?.Code);
         Assert.False(Fresh(person).EmailConfirmed);
         Assert.Equal(0, Fresh(person).AccessFailedCount);
 
@@ -286,21 +288,21 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
 
         // Another account, a changed token, garbage.
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(other).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await AsConfirming(other).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
         var tampered = sent.Token[..^3] + (sent.Token[^3] == 'A' ? 'B' : 'A') + sent.Token[^2..];
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(tampered, code))).Error?.Code);
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand("not a token", code))).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(tampered, code))).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand("not a token", code))).Error?.Code);
 
         // The address changed since the code was sent: the code proves the former one, not this.
         Fresh(person).ChangeEmail("moved.again@example.com");
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
 
         // A code for the address it holds now expires after ten minutes.
         var again = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
         var newest = CodeIn(_world.Emails.Sent[^1].Text);
         _clock.Advance(EmailConfirmations.Lifetime);
-        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(again.Token, newest))).Error?.Code);
+        Assert.Equal(EmailCodeRefusal.StaleCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(again.Token, newest))).Error?.Code);
 
         Assert.False(Fresh(person).EmailConfirmed);
         Assert.False(Fresh(other).EmailConfirmed);
@@ -328,10 +330,10 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
             wrong.Add(await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, wrongCode)));
         }
 
-        Assert.Equal(5, wrong.Count(static r => r.Error?.Code == ConfirmEmailHandler.CodeInvalidCode));
-        Assert.Equal(3, wrong.Count(static r => r.Error?.Code == ConfirmEmailHandler.TooManyAttemptsCode));
+        Assert.Equal(5, wrong.Count(static r => r.Error?.Code == EmailCodeRefusal.WrongCode));
+        Assert.Equal(3, wrong.Count(static r => r.Error?.Code == StepUpRefusal.TooManyAttemptsCode));
         var locked = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code));
-        Assert.Equal(ConfirmEmailHandler.TooManyAttemptsCode, locked.Error?.Code);
+        Assert.Equal(StepUpRefusal.TooManyAttemptsCode, locked.Error?.Code);
         Assert.Equal(ErrorType.TooManyRequests, locked.Failure());
         Assert.False(Fresh(person).EmailConfirmed);
 
@@ -343,7 +345,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.StartsWith("Підтвердження адреси.", lockedOut.Details, StringComparison.Ordinal);
 
         // The lock ends after an hour: the right code of a new token confirms then.
-        _clock.Advance(ConfirmEmailHandler.Limits.Lockout);
+        _clock.Advance(EmailCodeRefusal.Limits.Lockout);
         var again = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
         var newest = CodeIn(_world.Emails.Sent[^1].Text);
         Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(again.Token, newest))).IsSuccess);
@@ -373,7 +375,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var threeCode = CodeIn(_world.Emails.Sent[^1].Text);
         if (oneCode != twoCode && oneCode != threeCode)
         {
-            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(three.Token, oneCode))).Error?.Code);
+            Assert.Equal(EmailCodeRefusal.WrongCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(three.Token, oneCode))).Error?.Code);
         }
 
         // A token of another account carries nothing into this one's.
@@ -381,7 +383,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var foreignCode = CodeIn(_world.Emails.Sent[^1].Text);
         if (firstCode != foreignCode)
         {
-            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(foreign.Token, firstCode))).Error?.Code);
+            Assert.Equal(EmailCodeRefusal.WrongCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(foreign.Token, firstCode))).Error?.Code);
         }
 
         Assert.False(Fresh(person).EmailConfirmed);
@@ -402,7 +404,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
 
         if (firstCode != secondCode)
         {
-            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(second.Token, firstCode))).Error?.Code);
+            Assert.Equal(EmailCodeRefusal.WrongCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(second.Token, firstCode))).Error?.Code);
         }
 
         Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(second.Token, secondCode))).IsSuccess);
@@ -529,7 +531,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
 
         var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, "Петро", null, kept, null)));
 
-        Assert.Equal(UpdateProfileHandler.StepUpCode, result.Error?.Code);
+        Assert.Equal(RequiresStepUpAttribute.ErrorCode, result.Error?.Code);
         Assert.Equal("set.by.administrator@example.com", Fresh(_world.Admin).Email);
     }
 

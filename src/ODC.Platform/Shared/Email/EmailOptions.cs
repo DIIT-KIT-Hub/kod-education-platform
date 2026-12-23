@@ -21,6 +21,11 @@ public sealed class EmailOptions
     public const int SiteUrlMaxLength = 512;
 
     /// <summary>
+    /// The error code of a request that needs an e-mail while none can be sent (<see cref="IsConfigured"/>).
+    /// </summary>
+    public const string UnavailableCode = "email_unavailable";
+
+    /// <summary>
     /// Gets or sets the SMTP server (for Gmail <c>smtp.gmail.com</c>).
     /// </summary>
     public string? Host { get; set; }

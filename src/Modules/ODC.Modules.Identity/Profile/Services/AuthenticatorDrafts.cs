@@ -18,6 +18,11 @@ namespace ODC.Modules.Identity.Profile.Services;
 internal sealed class AuthenticatorDrafts(IDataProtectionProvider dataProtection, TimeProvider timeProvider)
 {
     /// <summary>
+    /// The longest token a request brings back.
+    /// </summary>
+    public const int MaxTokenLength = 4096;
+
+    /// <summary>
     /// The protector of the tokens.
     /// </summary>
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ODC.Identity.AuthenticatorReplacement.v1");

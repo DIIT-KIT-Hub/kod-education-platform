@@ -30,11 +30,6 @@ internal sealed partial class SignInWithPasskeyHandler(
     IAuditLogger audit,
     ILogger<SignInWithPasskeyHandler> logger) : IRequestHandler<SignInWithPasskeyCommand, Result>
 {
-    /// <summary>
-    /// The error code of every refused passkey.
-    /// </summary>
-    public const string FailedCode = "passkey_failed";
-
     /// <inheritdoc />
     public async Task<Result> HandleAsync(SignInWithPasskeyCommand request, CancellationToken cancellationToken)
     {
@@ -73,7 +68,7 @@ internal sealed partial class SignInWithPasskeyHandler(
     /// </summary>
     /// <returns>The error.</returns>
     private static Error Failed()
-        => Error.Validation(Texts.T("Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть із паролем."), FailedCode);
+        => Error.Validation(Texts.T("Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть із паролем."), PasskeyCeremonies.FailedCode);
 
     /// <summary>
     /// Logs why Identity refused an answer.

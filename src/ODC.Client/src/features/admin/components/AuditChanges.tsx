@@ -99,7 +99,7 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
                 <strong>{entityName}</strong>
                 {change.key && !change.person && <code className={styles.key}>{change.key}</code>}
                 <Badge tone={change.state === "Deleted" ? "danger" : change.state === "Added" ? "inverse" : "outline"}>
-                    {t(Object.hasOwn(stateNames, change.state) ? stateNames[change.state as keyof typeof stateNames] : stateNames.Modified)}
+                    {t(stateNames[change.state])}
                 </Badge>
             </header>
             {change.person && <PersonName name={change.person.fullName} photoId={change.person.photoId} meta={change.person.workplace} />}

@@ -12,6 +12,7 @@ using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 
@@ -39,11 +40,6 @@ internal sealed class UpdateProfileHandler(
     IOptions<EmailOptions> emailOptions,
     IActivationRequests activationRequests) : IRequestHandler<UpdateProfileCommand, Result>
 {
-    /// <summary>
-    /// The error code of an e-mail change without the current authenticator code.
-    /// </summary>
-    public const string StepUpCode = "step_up_required";
-
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateProfileCommand request, CancellationToken cancellationToken)
     {
@@ -146,9 +142,10 @@ internal sealed class UpdateProfileHandler(
     }
 
     /// <summary>
-    /// The refusal of an e-mail change without the current authenticator code.
+    /// The refusal of an e-mail change without the current authenticator code: a 400, unlike the pipeline's 403 of the same
+    /// code, since the code travels with this very request.
     /// </summary>
     /// <returns>The error.</returns>
     private static Error StepUpRequired()
-        => Error.Validation(Texts.T("Щоб змінити електронну пошту, введіть поточний код із застосунку-автентифікатора."), StepUpCode);
+        => Error.Validation(Texts.T("Щоб змінити електронну пошту, введіть поточний код із застосунку-автентифікатора."), RequiresStepUpAttribute.ErrorCode);
 }

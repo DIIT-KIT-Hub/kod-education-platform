@@ -28,7 +28,7 @@ public sealed record ListAuditEntriesQuery : PageRequest, IQuery<Result<PagedRes
     public DateOnly? To { get; init; }
 
     /// <summary>
-    /// Gets the trail: <see cref="ListAuditEntriesHandler.PlatformTrail"/> for the platform's own, an organization's code for that
+    /// Gets the trail: <c>platform</c> for the platform's own, an organization's code for that
     /// organization's trail with the platform's entries about it, nothing for every trail.
     /// </summary>
     public string? Trail { get; init; }

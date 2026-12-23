@@ -108,7 +108,7 @@ internal sealed class SignInHandler(
         if (result.RequiresTwoFactor || result.Succeeded)
         {
             await ReleaseAsync(reservation, addressKey, source);
-            return new LoginResponseDto(user.TwoFactorEnabled ? LoginResponseDto.TwoFactor : LoginResponseDto.Setup);
+            return SignInFlow.NextStep(user);
         }
 
         if (result.IsLockedOut)

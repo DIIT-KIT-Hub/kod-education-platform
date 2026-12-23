@@ -160,7 +160,7 @@ describe("ActivationPage", () => {
         const page = renderFresh();
         await startWith(page);
         const verified = mockApi("post", "/api/v1/auth/activation/code", { firstName: "Іван", hasAuthenticator: false, hasPhoto: false });
-        const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "setup" });
+        const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "Setup" });
 
         await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "482913");
         expect(await screen.findByRole("heading", { name: "Вітаємо, Іване!" })).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe("ActivationPage", () => {
 
     it("saves the password and continues with linking an authenticator", async () => {
         mockApi("get", "/api/v1/auth/activation", { stage: "Password", email: "ivan@example.com", resendAfterSeconds: 0 });
-        const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "setup" });
+        const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "Setup" });
         mockApi("get", "/api/v1/auth/login/authenticator", {
             sharedKey: "JBSWY3DPEHPK3PXP",
             formattedKey: "jbsw y3dp ehpk 3pxp",

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
-import type { ActivationStatusResponseDto, ActivationVerifiedResponseDto } from "@/shared/api/schema";
+import type { ActivationStatusResponseDto, ActivationVerifiedResponseDto, SignInStep } from "@/shared/api/schema";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { isEmailAddress } from "@/shared/lib/emailAddress";
 import { useReveal } from "@/shared/lib/reveal";
@@ -204,7 +204,7 @@ export function ActivationPage() {
             {stage.kind === "password" && (
                 <PasswordStep
                     account={stage.account}
-                    onSaved={(next) => setChosen({ kind: "authenticator", enroll: next === "setup", account: stage.account })}
+                    onSaved={(next) => setChosen({ kind: "authenticator", enroll: next === "Setup", account: stage.account })}
                     onExpired={restart}
                 />
             )}
@@ -592,7 +592,7 @@ interface PasswordStepProps {
     /** The account whose code was entered (null after a reload). */
     readonly account: ActivationVerifiedResponseDto | null;
     /** Called with the next sign-in step once the password was saved. */
-    readonly onSaved: (next: string) => void;
+    readonly onSaved: (next: SignInStep) => void;
     /** Called when the activation can no longer continue. */
     readonly onExpired: () => Promise<void>;
 }

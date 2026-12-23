@@ -88,7 +88,7 @@ public sealed class StepUpTests(OdcApplication app)
         Assert.Equal("Автентифікатор КОД скинуто", (await app.Mailbox.WaitForAsync(email)).Subject);
         using var client = app.CreateApiClient();
         var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
-        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        Assert.Equal(SignInStep.Setup, login.Next);
         using (var refused = await client.GetAsync("/api/v1/auth/login/authenticator"))
         {
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);

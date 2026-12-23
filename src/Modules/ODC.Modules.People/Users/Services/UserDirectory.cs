@@ -86,11 +86,6 @@ internal sealed class UserDirectory(
     public const string TaxNumberTakenMessage = "Цей РНОКПП уже вказано в обліковому записі іншої людини: одна людина має один обліковий запис, і підпис її ключем належить лише йому.";
 
     /// <summary>
-    /// The error code of a taxpayer number another account already has.
-    /// </summary>
-    public const string TaxNumberTakenCode = "tax_number_taken";
-
-    /// <summary>
     /// The error shown to a platform administrator when another account already has the taxpayer number: it names that
     /// account by its e-mail (review R2-V03), since they see every account anyway.
     /// </summary>
@@ -195,8 +190,8 @@ internal sealed class UserDirectory(
     {
         ArgumentNullException.ThrowIfNull(scope);
         return scope.IsCabinetWide
-            ? Error.Conflict(Texts.T(TaxNumberTakenByMessage, holderEmail), TaxNumberTakenCode)
-            : Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode);
+            ? Error.Conflict(Texts.T(TaxNumberTakenByMessage, holderEmail), TaxNumber.TakenCode)
+            : Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumber.TakenCode);
     }
 
     /// <summary>

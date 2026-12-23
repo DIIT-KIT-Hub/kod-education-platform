@@ -425,7 +425,10 @@ export function signatureFileName(format: SignFormat, names: readonly string[]):
     }
 }
 
-/** The largest file the library signs in the browser (matches EU_MAX_DATA_SIZE_MB of the worker). */
+/**
+ * The largest file the library signs in the browser (matches EU_MAX_DATA_SIZE_MB of the worker), so also the largest file
+ * of a document (FileRules.MaxDocumentSize of the server).
+ */
 export const maxDataBytes = 25 * 1024 * 1024;
 
 /** Extensions of file keys. */

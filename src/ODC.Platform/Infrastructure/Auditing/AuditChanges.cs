@@ -138,7 +138,7 @@ internal static class AuditChanges
             length += JsonSerializer.Serialize(change, AuditChange.Json).Length;
             if (length > MaxLength)
             {
-                kept.Add(new AuditChange("…", null, "Truncated", null, null, null));
+                kept.Add(new AuditChange("…", null, AuditChangeState.Truncated, null, null, null));
                 break;
             }
         }
@@ -192,11 +192,24 @@ internal static class AuditChanges
         return new AuditChange(
             shape.Name,
             Key(entry, shape),
-            entry.State.ToString(),
+            StateOf(entry.State),
             entry.State == EntityState.Added ? null : before,
             entry.State == EntityState.Deleted ? null : after,
             entry.State == EntityState.Modified ? changed : null);
     }
+
+    /// <summary>
+    /// The recorded state of an entity's change.
+    /// </summary>
+    /// <param name="state">The state in the change tracker.</param>
+    /// <returns>The state in the record.</returns>
+    private static AuditChangeState StateOf(EntityState state) => state switch
+    {
+        EntityState.Added => AuditChangeState.Added,
+        EntityState.Modified => AuditChangeState.Modified,
+        EntityState.Deleted => AuditChangeState.Deleted,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Only an added, changed or removed entity is recorded."),
+    };
 
     /// <summary>
     /// Reads what an entity type records from its metadata.

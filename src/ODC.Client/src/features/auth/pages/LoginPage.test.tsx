@@ -54,7 +54,7 @@ describe("LoginPage", () => {
     });
 
     it("asks for the e-mail and the password before calling the server", async () => {
-        const calls = mockApi("post", "/api/v1/auth/login", { next: "two-factor" });
+        const calls = mockApi("post", "/api/v1/auth/login", { next: "TwoFactor" });
         const { user } = renderLogin();
 
         await user.click(await screen.findByRole("button", { name: "Продовжити" }));
@@ -75,7 +75,7 @@ describe("LoginPage", () => {
     });
 
     it("sends the credentials with the antiforgery token and opens the second factor step", async () => {
-        const calls = mockApi("post", "/api/v1/auth/login", { next: "two-factor" });
+        const calls = mockApi("post", "/api/v1/auth/login", { next: "TwoFactor" });
         const { user } = renderLogin("/account/login?returnUrl=%2Fdocuments");
 
         await user.type(await screen.findByLabelText("Електронна пошта"), "  admin@odc.local ");
@@ -90,7 +90,7 @@ describe("LoginPage", () => {
     });
 
     it("leads a user without an authenticator to the enrolment", async () => {
-        mockApi("post", "/api/v1/auth/login", { next: "setup" });
+        mockApi("post", "/api/v1/auth/login", { next: "Setup" });
         const { user } = renderLogin();
 
         await user.type(await screen.findByLabelText("Електронна пошта"), "new@odc.local");
@@ -101,7 +101,7 @@ describe("LoginPage", () => {
     });
 
     it("ignores a return address that leads to another site", async () => {
-        mockApi("post", "/api/v1/auth/login", { next: "two-factor" });
+        mockApi("post", "/api/v1/auth/login", { next: "TwoFactor" });
         const { user } = renderLogin("/account/login?returnUrl=https%3A%2F%2Fevil.example%2F");
 
         await user.type(await screen.findByLabelText("Електронна пошта"), "admin@odc.local");

@@ -148,7 +148,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
 
         var change = Assert.Single(AuditChanges.Describe(_organization.ChangeTracker));
 
-        Assert.Equal("Modified", change.State);
+        Assert.Equal(AuditChangeState.Modified, change.State);
         Assert.Contains("Certificate.SerialNumber", change.Changed!);
         Assert.Equal("0B", change.Before!["Certificate.SerialNumber"]);
         Assert.Equal("0C", change.After!["Certificate.SerialNumber"]);
@@ -199,7 +199,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         var change = Assert.Single(await ChangesAsync(_db));
         Assert.Equal("UnitType", change.Entity);
         Assert.Equal(type.Id.ToString(), change.Key);
-        Assert.Equal("Added", change.State);
+        Assert.Equal(AuditChangeState.Added, change.State);
         Assert.Null(change.Before);
         Assert.Equal("Відділ", change.After!["Name"]);
         Assert.Equal("DEPT", change.After["Code"]);
@@ -218,7 +218,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         await _db.SaveChangesAsync(Token);
 
         var change = Assert.Single(await ChangesAsync(_db));
-        Assert.Equal("Modified", change.State);
+        Assert.Equal(AuditChangeState.Modified, change.State);
         Assert.Equal("Відділ", change.Before!["Name"]);
         Assert.Equal("Управління", change.After!["Name"]);
         Assert.Equal("DEPT", change.Before["Code"]);
@@ -238,7 +238,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         await _db.SaveChangesAsync(Token);
 
         var change = Assert.Single(await ChangesAsync(_db));
-        Assert.Equal("Deleted", change.State);
+        Assert.Equal(AuditChangeState.Deleted, change.State);
         Assert.Equal("Відділ", change.Before!["Name"]);
         Assert.Null(change.After);
     }
@@ -345,7 +345,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Equal("UnitType", entry.EntityType);
         Assert.Equal(type.Id.ToString(), entry.EntityId);
         Assert.Equal("Петренко Іван", entry.UserName);
-        Assert.Equal("Added", Assert.Single(AuditChange.ReadAll(entry.Changes)).State);
+        Assert.Equal(AuditChangeState.Added, Assert.Single(AuditChange.ReadAll(entry.Changes)).State);
     }
 
     [Theory]
@@ -577,6 +577,59 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         _pending.End();
 
         Assert.Empty(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+    }
+
+    [Fact]
+    public void A_stored_record_still_reads()
+    {
+        // As PostgreSQL returns the jsonb of a record written when the state was a plain text.
+        const string stored = """
+            [{"key": "7", "after": {"Name": null}, "state": "Modified", "before": {"Name": "Відділ"}, "entity": "UnitType", "changed": ["Name"]},
+             {"key": "8", "after": {"Name": "Нова"}, "state": "Added", "before": null, "entity": "UnitType", "changed": null},
+             {"key": "9", "after": null, "state": "Deleted", "before": {"Name": "Стара"}, "entity": "UnitType", "changed": null},
+             {"key": null, "after": null, "state": "Truncated", "before": null, "entity": "…", "changed": null}]
+            """;
+
+        var changes = AuditChange.ReadAll(stored);
+
+        Assert.Equal([AuditChangeState.Modified, AuditChangeState.Added, AuditChangeState.Deleted, AuditChangeState.Truncated], changes.Select(static c => c.State));
+        Assert.Equal(["7", "8", "9", null], changes.Select(static c => c.Key));
+        Assert.Equal("Відділ", changes[0].Before!["Name"]);
+        Assert.Null(changes[0].After!["Name"]);
+        Assert.Equal(["Name"], changes[0].Changed!);
+    }
+
+    [Fact]
+    public void A_state_this_version_does_not_know_reads_as_a_change_and_loses_nothing_else()
+    {
+        var changes = AuditChange.ReadAll("""[{"entity":"User","key":"7","state":"Merged","before":null,"after":{"Name":"Нова"},"changed":null},{"entity":"User","key":"8","state":"Added","before":null,"after":null,"changed":null}]""");
+
+        Assert.Equal([AuditChangeState.Modified, AuditChangeState.Added], changes.Select(static c => c.State));
+        Assert.Equal("Нова", changes[0].After!["Name"]);
+    }
+
+    [Fact]
+    public void A_record_is_written_with_the_names_of_the_states()
+    {
+        var name = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Name"] = "Відділ" };
+        var cleared = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Name"] = null };
+        AuditChange[] changes =
+        [
+            new("UnitType", "7", AuditChangeState.Modified, name, cleared, ["Name"]),
+            new("UnitType", "8", AuditChangeState.Added, null, name, null),
+            new("UnitType", "9", AuditChangeState.Deleted, name, null, null),
+        ];
+
+        Assert.Equal(
+            """[{"entity":"UnitType","key":"7","state":"Modified","before":{"Name":"Відділ"},"after":{"Name":null},"changed":["Name"]},{"entity":"UnitType","key":"8","state":"Added","before":null,"after":{"Name":"Відділ"},"changed":null},{"entity":"UnitType","key":"9","state":"Deleted","before":{"Name":"Відділ"},"after":null,"changed":null}]""",
+            AuditChanges.Write(changes));
+
+        // A record that is too long says where it was cut.
+        var endless = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Name"] = new string('x', AuditChanges.MaxLength) };
+        Assert.EndsWith(
+            """,{"entity":"…","key":null,"state":"Truncated","before":null,"after":null,"changed":null}]""",
+            AuditChanges.Write([new AuditChange("UnitType", "7", AuditChangeState.Added, null, endless, null)]),
+            StringComparison.Ordinal);
     }
 
     /// <summary>

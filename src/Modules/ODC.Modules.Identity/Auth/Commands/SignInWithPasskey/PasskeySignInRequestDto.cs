@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Identity.Auth.Services;
 
 namespace ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 
@@ -8,11 +9,5 @@ namespace ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 /// <param name="Credential">The answer as JSON (<c>AuthenticationResponseJSON</c>).</param>
 /// <param name="RememberMe">Whether the sign-in survives the browser session.</param>
 public sealed record PasskeySignInRequestDto(
-    [Display(Name = "Ключ доступу")][Required][MaxLength(PasskeySignInRequestDto.CredentialMaxLength)] string Credential,
-    bool RememberMe)
-{
-    /// <summary>
-    /// The longest answer of a browser, for a sign-in and for a new passkey.
-    /// </summary>
-    public const int CredentialMaxLength = 32 * 1024;
-}
+    [Display(Name = "Ключ доступу")][Required][MaxLength(PasskeyCeremonies.CredentialMaxLength)] string Credential,
+    bool RememberMe);

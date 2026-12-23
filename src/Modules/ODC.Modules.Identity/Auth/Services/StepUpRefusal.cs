@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -16,7 +17,8 @@ internal static class StepUpRefusal
     public const string InvalidCode = "code_invalid";
 
     /// <summary>
-    /// The error code of a check refused while wrong codes lock the second factor.
+    /// The error code of a check refused while wrong codes lock the second factor, or the guard of the codes sent by e-mail
+    /// (<see cref="EmailCodeRefusal"/>).
     /// </summary>
     public const string TooManyAttemptsCode = "too_many_attempts";
 

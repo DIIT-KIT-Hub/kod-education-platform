@@ -28,7 +28,7 @@ public sealed class AccountTests(OdcApplication app)
         using var first = app.CreateApiClient();
         Assert.Equal("no_pending_sign_in", await ApiClient.ProblemCodeAsync(await first.GetAsync("/api/v1/auth/login/pending")));
         var login = await StartActivationAsync(first, email, password);
-        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        Assert.Equal(SignInStep.Setup, login.Next);
         Assert.False((await first.GetAsync<PendingSignInResponseDto>("/api/v1/auth/login/pending")).TwoFactorEnabled);
 
         // A code before the key was shown has nothing to enroll; a wrong one keeps the key a draft, and the same key
@@ -43,7 +43,7 @@ public sealed class AccountTests(OdcApplication app)
         Assert.NotEmpty(codes);
 
         using var second = app.CreateApiClient();
-        Assert.Equal(LoginResponseDto.TwoFactor, (await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false))).Next);
+        Assert.Equal(SignInStep.TwoFactor, (await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false))).Next);
         Assert.True((await second.GetAsync<PendingSignInResponseDto>("/api/v1/auth/login/pending")).TwoFactorEnabled);
         using var wrong = await second.PostAsync("/api/v1/auth/login/recovery", new CodeRequestDto("NOT-A-CODE", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);

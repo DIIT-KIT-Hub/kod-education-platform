@@ -160,7 +160,7 @@ public static class AccountEmails
             [new(Texts.T("Логін"), user.Email!), new(Texts.T("Ключ доступу"), name)],
             null,
             Texts.T("Відкрити налаштування безпеки"),
-            siteUrl.TrimEnd('/') + "/profile/security",
+            siteUrl.TrimEnd('/') + AccountSecurityEmails.SecurityPath,
             Texts.T("Якщо це зробили не Ви, негайно змініть пароль, видаліть незнайомі ключі доступу, завершіть входи на інших пристроях і зверніться до адміністратора."))));
     }
 

@@ -29,11 +29,6 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 internal sealed class UpdateProfileTaxNumberHandler(MasterDbContext db, ProfileAccount account, IIdentityService identity, IAuditLogger audit)
     : IRequestHandler<UpdateProfileTaxNumberCommand, Result>
 {
-    /// <summary>
-    /// The error code of a number another account holds (the same as the user card's).
-    /// </summary>
-    public const string TakenCode = "tax_number_taken";
-
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateProfileTaxNumberCommand request, CancellationToken cancellationToken)
     {
@@ -74,7 +69,7 @@ internal sealed class UpdateProfileTaxNumberHandler(MasterDbContext db, ProfileA
         {
             return Error.Conflict(
                 Texts.T("Цей РНОКПП уже вказано в обліковому записі {0}: одна людина має один обліковий запис, і підпис її ключем належить лише йому.", holder),
-                TakenCode);
+                TaxNumber.TakenCode);
         }
 
         var replaced = user.TaxNumber;

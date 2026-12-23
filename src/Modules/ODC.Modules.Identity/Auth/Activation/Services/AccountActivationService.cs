@@ -137,7 +137,7 @@ public sealed partial class AccountActivationService(
     /// <summary>
     /// How often a write of a check is tried again when another writer changed the same rows meanwhile.
     /// </summary>
-    private static readonly int MaxWriteAttempts = 5;
+    private const int MaxWriteAttempts = 5;
 
     /// <summary>
     /// Encrypts the codes stored in the database.
@@ -400,7 +400,7 @@ public sealed partial class AccountActivationService(
     /// <param name="seconds">When the hour has room again.</param>
     /// <returns>The error.</returns>
     private static Error TooManyCodes(int seconds)
-        => new("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests) { RetryAfter = TimeSpan.FromSeconds(seconds) };
+        => new(SignInFlow.TooManyCodesCode, Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests) { RetryAfter = TimeSpan.FromSeconds(seconds) };
 
     /// <summary>
     /// Creates a code: six random digits, or, after the ceiling of wrong codes, <see cref="LongCodeLength"/> random
@@ -818,7 +818,7 @@ public sealed partial class AccountActivationService(
 
         if (!outbox.IsEnabled)
         {
-            return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано, тому активація зараз недоступна. Зверніться до адміністратора."), ErrorType.Unavailable);
+            return new Error(EmailOptions.UnavailableCode, Texts.T("Надсилання листів не налаштовано, тому активація зараз недоступна. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
         var hash = HashEmail(userManager.NormalizeEmail(normalized));

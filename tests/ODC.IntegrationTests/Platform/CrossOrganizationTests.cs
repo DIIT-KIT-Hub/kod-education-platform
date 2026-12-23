@@ -9,6 +9,7 @@ using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Auditing;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
@@ -192,7 +193,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         // Both entries carry what the action changed: the new unit after the save, nothing before it.
         foreach (var entry in trail.Items)
         {
-            var unit = Assert.Single(entry.Changes, static c => c.Entity == "OrganizationUnit" && c.State == "Added");
+            var unit = Assert.Single(entry.Changes, static c => c.Entity == "OrganizationUnit" && c.State == AuditChangeState.Added);
             Assert.Null(unit.Before);
             Assert.Equal(code, unit.After!["Code"]);
             Assert.Equal("Відділ аудиту", unit.After["Name"]);

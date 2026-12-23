@@ -16,6 +16,11 @@ public static class TaxNumber
     public const int Length = 10;
 
     /// <summary>
+    /// The error code of a number another account holds: typed by an administrator, or confirmed by its owner's signature.
+    /// </summary>
+    public const string TakenCode = "tax_number_taken";
+
+    /// <summary>
     /// The weights of the first nine digits in the check digit.
     /// </summary>
     private static readonly int[] Weights = [-1, 5, 7, 9, 4, 6, 10, 5, 7];

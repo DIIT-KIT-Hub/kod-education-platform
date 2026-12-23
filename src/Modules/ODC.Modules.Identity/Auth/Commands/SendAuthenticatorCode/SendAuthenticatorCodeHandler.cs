@@ -47,13 +47,13 @@ internal sealed class SendAuthenticatorCodeHandler(
 
         if (!outbox.IsEnabled)
         {
-            return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано, тому підключити новий автентифікатор зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
+            return new Error(EmailOptions.UnavailableCode, Texts.T("Надсилання листів не налаштовано, тому підключити новий автентифікатор зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
         var reservation = await guards.ReserveAsync(SignInGuardStore.AuthenticatorCodeMailKey(user.Id), MailLimits, cancellationToken);
         if (!reservation.Allowed)
         {
-            return new Error("too_many_codes", Texts.T("Забагато запитів на код. Спробуйте пізніше."), ErrorType.TooManyRequests)
+            return new Error(SignInFlow.TooManyCodesCode, Texts.T("Забагато запитів на код. Спробуйте пізніше."), ErrorType.TooManyRequests)
             {
                 RetryAfter = reservation.LockedUntil - timeProvider.GetUtcNow(),
             };
