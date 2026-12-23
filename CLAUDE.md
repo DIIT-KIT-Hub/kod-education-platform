@@ -780,7 +780,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   their rows changed (`ModelRules.AsQueue`), rows rewritten often leave room on their page (`ModelRules.UpdatedInPlace`,
   fillfactor). The application roles (`<master>_app`, every `<database>_app`) carry `statement_timeout` (2 min) and
   `idle_in_transaction_session_timeout` (1 min) — `OrganizationDatabaseAdmin.ApplicationRoleSettings`, set by every
-  start —, which the lock sessions turn off; the connections name themselves `odc` and `odc-lock`
+  start —, which the lock sessions turn off; the connections name themselves by their work (`odc`, `odc-org`, `odc-log`, `odc-lock`)
   (`application_name`). The start warns when the master's locale does not fold Ukrainian letters or a database's
   collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`), and when the server lacks known security fixes, which also degrades the
   readiness (`PostgresReleases`: 16.16, 17.12, 18.7, 19.0; `Database:MinimumServerVersion` raises one; audit DB-03 —
@@ -1901,6 +1901,20 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   `src/BannedSymbols.Outside.txt` (modules and host) hold what the tenancy forbids — building an organization's context by
   hand, choosing the organization of a unit of work, the private folder, connections and secrets outside the platform;
   RS0030 is an error, and a place allowed to break a rule says why in `#pragma warning disable RS0030 // reason`.
+- **PostgreSQL practices** (the audit of 2026-12-23): both contexts retry through `DatabaseExecutionStrategy` — a broken
+  connection or a deadlock, never a timeout (of a command, the pool or a lock), which would multiply the load of a server
+  that cannot keep up —; what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
+  (`ApiExceptionHandler.IsDatabaseBusy`), logged as an error. A `catch (DbUpdateException)` names what it expects
+  (`DatabaseErrors.IsRace`, `IsUniqueViolation`, `IsForeignKeyViolation`): a bare one hides a real failure. A retention
+  deletes with `ExecuteDeleteInBatchesAsync` (`BatchedDeletes`), in the order of the index that finds the rows. Nothing waits
+  for another server inside a transaction (`IdentityService.ChangePasswordAsync` asks about breaches before it). The pools
+  are named by their work — `odc`, `odc-org`, `odc-log`, `odc-lock` (`DatabaseOptions.NameOf`) —, which is Npgsql's tag of
+  their metrics too. A whole verification of a trail sets its own `statement_timeout` (`SET LOCAL`: the role's two minutes
+  cut it off); a restore ends with `ANALYZE`; every start warns when `fsync`, `full_page_writes`, `autovacuum` or
+  `track_counts` is off (`DatabaseInitializer.ReportUnsafeSettingsAsync`). An index given a model name
+  (`HasIndex(…, "name")`) needs `HasDatabaseName` too, or the naming convention renames it in the database. After the first
+  release a migration of a large table builds its indexes `CONCURRENTLY` (outside a transaction) and adds constraints
+  `NOT VALID`, validated by a later statement.
 - **EF Core:** filter before projecting into a record (`Where` on a projected record's property cannot be translated).
   Calling .NET methods (e.g. `Texts.T`, `StoredText.Display`) is fine only in the final projection. The unit and
   integration tests run every query on PostgreSQL, so a query that cannot be translated fails its test.

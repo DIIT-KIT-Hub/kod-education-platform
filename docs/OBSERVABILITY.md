@@ -90,6 +90,10 @@ AWS CloudTrail чи ledger SQL Server):
 Власні метрики (лічильник `odc` у `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
 `odc.email.sent`, `odc.email.dead`, `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`.
+Метрики пулів Npgsql (`db.client.connection.*`) розрізняє мітка `db.client.connection.pool.name`: `odc` — майстер-база,
+`odc-org` — бази організацій (одна назва на всі: метрика не називає організації), `odc-log` — лог. Запит, на який база не
+відповіла вчасно, отримує 503 `database_busy` з `Retry-After` і лишається в лозі помилкою.
+
 Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.email.dead`, `odc.log.failures`, частці
 відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
 й діями — [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
