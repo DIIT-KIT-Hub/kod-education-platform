@@ -320,6 +320,20 @@ describe("UnitEditorPage — choices and failures", () => {
         expect(screen.queryByRole("link", { name: "Додайте його" })).not.toBeInTheDocument();
     });
 
+    it("offers no top level for a unit inside an organization, even to a cabinet-wide administrator", async () => {
+        const rendered = openExisting();
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(await optionsOf(rendered.user, parent)).toEqual(["Університет", "Ліцей"]);
+    });
+
+    it("keeps an organization at the top level: nothing else is offered to a cabinet-wide administrator", async () => {
+        const rendered = openExisting(makeUnitDetails({ parentId: null, name: "Університет" }));
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(await optionsOf(rendered.user, parent)).toEqual(["— немає (організація верхнього рівня) —"]);
+    });
+
     it("lets an organization's administrator keep the top level of an organization they manage", async () => {
         const rendered = openExisting(makeUnitDetails({ parentId: null, name: "Університет" }), organizationAdmin);
 

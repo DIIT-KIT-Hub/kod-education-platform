@@ -19,8 +19,8 @@ export function Content() {
                 <li>If there are two or more signers, choose the signing order.</li>
             </Steps>
             <p>
-                Search by one thing at a time: a last name, a first name or an email address. A last name and first name typed together find
-                nothing. To take a person off the route, click <Ui>Remove</Ui> next to their name.
+                You can search by a last name, a first name, both together or an email address. To take a person off the route, click{" "}
+                <Ui>Remove</Ui> next to their name.
             </p>
             <p>A route can have up to 50 signers. Without any signers, you can save the document only as a draft.</p>
 

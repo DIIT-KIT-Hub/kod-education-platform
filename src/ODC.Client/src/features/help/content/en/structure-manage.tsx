@@ -80,10 +80,6 @@ export function Content() {
                     <th scope="row">“A unit cannot be nested inside itself.”</th>
                     <td>Choose a parent unit from another branch.</td>
                 </tr>
-                <tr>
-                    <th scope="row">“An organization stays at the top level and a unit stays in its organization…”</th>
-                    <td>Put the previous parent unit back. In the other organization, create a new unit.</td>
-                </tr>
             </Table>
             <Related topics={["structure-types", "admin-organizations", "admin-scope"]} />
         </>

@@ -221,6 +221,18 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => World.As(World.ReaderA).SendAsync(new ListSignerOptionsQuery("Бонд")));
     }
 
+    [Theory]
+    [InlineData("Бондар Богдан")]
+    [InlineData("Богдан Бондар")]
+    [InlineData("  бонд   богд ")]
+    public async Task A_signer_is_found_by_the_last_and_the_first_name_together(string term)
+    {
+        var author = World.As(World.AuthorA);
+
+        Assert.Equal(World.SignerA.Id, Assert.Single(await author.SendAsync(new ListSignerOptionsQuery(term))).Id);
+        Assert.Empty(await author.SendAsync(new ListSignerOptionsQuery("Бондар Невідомий")));
+    }
+
     [Fact]
     public async Task The_address_of_a_signer_of_another_organization_is_shown_nowhere_and_not_spelled_by_its_parts()
     {

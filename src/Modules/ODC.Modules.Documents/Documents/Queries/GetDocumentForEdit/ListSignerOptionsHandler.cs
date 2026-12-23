@@ -22,8 +22,9 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
     public async Task<IReadOnlyList<UserLookupItemDto>> HandleAsync(ListSignerOptionsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var term = request.Term;
-        if (!currentUser.Has(Permissions.Documents.Create) || string.IsNullOrWhiteSpace(term) || term.Trim().Length < 2)
+        var words = (request.Term ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var term = string.Join(' ', words);
+        if (!currentUser.Has(Permissions.Documents.Create) || term.Length < 2)
         {
             return [];
         }
@@ -32,22 +33,24 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         // found only as anyone of another organization is (by the whole address). A part of an address finds only the
         // people who work here: a guest's address is not shown, and letters typed one by one would spell it (audit
         // finding OBJ-06).
-        var lowered = term.Trim();
-        var address = EmailAddress.SearchTerm(lowered);
         var admitted = await external.GetAdmittedAsync(cancellationToken);
-        var own = await directory.FindAsync(
-            db.Members
-                .Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)))
-                .Where(u => u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email == address || (u.Email.Contains(address) && u.Positions.Any()))
-                .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)
-                .Take(10),
-            cancellationToken);
+        var people = db.Members.Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)));
+
+        // Every word must match a part of the name or the e-mail, like in the picker of the chats ("Іван Петренко" finds
+        // "Петренко Іван").
+        foreach (var word in words.Take(4))
+        {
+            var address = EmailAddress.SearchTerm(word);
+            people = people.Where(u => u.LastName.Contains(word) || u.FirstName.Contains(word) || (u.MiddleName != null && u.MiddleName.Contains(word)) || u.Email == address || (u.Email.Contains(address) && u.Positions.Any()));
+        }
+
+        var own = await directory.FindAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(10), cancellationToken);
         own = await external.DescribeGuestsAsync(own, cancellationToken);
 
         // A person of another organization who signs documents in theirs is found by the exact e-mail.
         if (own.Count < 10)
         {
-            own.AddRange((await external.SearchAsync(lowered, Permissions.Documents.Sign, currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
+            own.AddRange((await external.SearchAsync(term, Permissions.Documents.Sign, currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
         }
 
         return own;

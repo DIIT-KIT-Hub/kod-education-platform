@@ -93,7 +93,9 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
     const leaving = useRef(false);
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const top = existing === null && params.get("top") === "true";
-    const canBeTopLevel = cabinetWide || existing?.parentId === null;
+    // The server moves nothing to the top level or from it: an organization has a database of its own.
+    const isRoot = existing?.parentId === null;
+    const canBeTopLevel = existing ? isRoot : cabinetWide;
 
     // A unit of an organization the user does not manage, or a new organization without the cabinet-wide permission.
     const notice = existing
@@ -188,7 +190,9 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
         .map((type) => ({ value: type.id, label: type.isOrganization ? `${type.name} · ${t`організація`}` : type.name }));
     const parentOptions = [
         ...(canBeTopLevel ? [{ value: "", label: t`— немає (організація верхнього рівня) —` }] : []),
-        ...units.filter((unit) => unit.id !== existing?.id).map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
+        ...(isRoot ? [] : units)
+            .filter((unit) => unit.id !== existing?.id)
+            .map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
     ];
 
     return (

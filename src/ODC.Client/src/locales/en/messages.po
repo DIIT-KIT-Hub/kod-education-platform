@@ -56,6 +56,11 @@ msgstr "{0, plural, one {# file} other {# files}}"
 msgid "{0, plural, one {код залишився} few {коди залишилися} many {кодів залишилося} other {коду залишилося}}"
 msgstr "{0, plural, one {code left} other {codes left}}"
 
+#. placeholder {0}: existing.signedBy.length
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "{0, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
+msgstr "{0, plural, one {The signatures were applied to the previous file. After saving, # signature will be annulled (it stays on the card with the signed version), and the signers will sign the new file.} other {The signatures were applied to the previous file. After saving, all # signatures will be annulled (they stay on the card with the signed version), and the signers will sign the new file.}}"
+
 #. placeholder {0}: t(info.label)
 #: src/shared/signing/SignatureChoice.tsx
 msgid "{0} (рекомендовано)"
@@ -161,10 +166,6 @@ msgstr "{name} created the chat"
 #: src/features/chats/lib/display.ts
 msgid "{name} створює чат «{details}»"
 msgstr "{name} created the chat “{details}”"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "{toRemove, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
-msgstr "{toRemove, plural, one {The signatures were applied to the previous file. After saving, # signature will be annulled (it stays on the card with the signed version), and the signers will sign the new file.} other {The signatures were applied to the previous file. After saving, all # signatures will be annulled (they stay on the card with the signed version), and the signers will sign the new file.}}"
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "*.p7s, *.pdf, *.xml, *.asics, *.asice. Для зовнішнього підпису додайте також підписаний файл."
@@ -869,6 +870,10 @@ msgstr "You choose a key"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ви підтвердили цей номер підписом свого ключа."
 msgstr "You confirmed this number by signing with your key."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Ви прибрали з маршруту людину, яка вже підписала, а підписи цього документа зібрано в одному файлі. Після збереження їх усі буде анульовано (вони лишаться в картці), а всі підписанти маршруту підписуватимуть знову."
+msgstr "You removed a person who has already signed from the route, and this document's signatures are gathered in one file. After saving, all of them will be annulled (they stay on the card), and every signer on the route will sign again."
 
 #: src/app/layout/SessionWatch.tsx
 msgid "Ви ще тут?"
@@ -6060,11 +6065,6 @@ msgctxt "help"
 msgid "Особисті дані, фото, оформлення, способи входу та інші пристрої."
 msgstr "Personal data, photo, appearance, ways to sign in and other devices."
 
-#: src/features/help/lib/contents.ts
-msgctxt "help"
-msgid "Спілкування наодинці та в групі: повідомлення, файли, учасники."
-msgstr "Talking one to one and in groups: messages, files and members."
-
 #: src/features/home/pages/HomePage.tsx
 msgid "Останні новини"
 msgstr "Latest news"
@@ -6856,8 +6856,8 @@ msgid "Підписи стосуються попередньої версії P
 msgstr "The signatures cover an earlier version of the PDF: what was added to the end of the file later was signed by nobody."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде анульовано після збереження (вони лишаться в картці)."
-msgstr "The signatures of those you removed from the route ({toRemove}) will be annulled after saving (they stay on the card)."
+msgid "Підписи тих, кого Ви прибрали з маршруту ({offRoute}), буде анульовано після збереження (вони лишаться в картці)."
+msgstr "The signatures of those you removed from the route ({offRoute}) will be annulled after saving (they stay on the card)."
 
 #: src/shared/signing/SignatureReport.tsx
 msgid "Підписи у файлі: {count}"
@@ -8514,6 +8514,11 @@ msgstr "This person no longer works in this organization. You can no longer writ
 msgid "Спілкування"
 msgstr "Communication"
 
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Спілкування наодинці та в групі: повідомлення, файли, учасники."
+msgstr "Talking one to one and in groups: messages, files and members."
+
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
 msgid "Сповіщення"
@@ -9304,6 +9309,10 @@ msgstr "All organizations"
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Усі організації кабінету та їхні підрозділи."
 msgstr "All organizations in the cabinet and their units."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Усі підписи буде анульовано"
+msgstr "All signatures will be annulled"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання."

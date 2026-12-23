@@ -34,6 +34,7 @@ import {
     routeFormats,
     signatureName,
 } from "@/shared/signing/formats";
+import { isCumulative } from "@/shared/signing/previousVersion";
 import { SignatureChoice } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -274,13 +275,14 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         breaksChain(existing.signature, { format, packaging: signature.packaging, level });
 
     const signedBy = new Set(existing?.signedBy ?? []);
+    const offRoute = existing ? existing.signedBy.filter((userId) => !signers.some((signer) => signer.id === userId)).length : 0;
+    // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route
+    // annuls the whole chain (the server's Document.SetRoute); XAdES and ASiC-S keep the signatures of the others.
+    const chainBroken = existing !== null && offRoute > 0 && isCumulative(existing.signature.format);
     const kept =
-        file === null && existing && !reformatted ? signers.filter((signer) => signedBy.has(signer.id)).map((signer) => signer.id) : [];
-    const toRemove = existing
-        ? file !== null || reformatted
-            ? existing.signedBy.length
-            : existing.signedBy.filter((userId) => !signers.some((s) => s.id === userId)).length
-        : 0;
+        file === null && existing && !reformatted && !chainBroken
+            ? signers.filter((signer) => signedBy.has(signer.id)).map((signer) => signer.id)
+            : [];
 
     const dirty =
         formState.isDirty ||
@@ -538,10 +540,10 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                             }
                             onFiles={choose}
                         />
-                        {toRemove > 0 && (file || reformatted) && (
-                            <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
+                        {existing && existing.signedBy.length > 0 && file && (
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Усі підписи буде анульовано`}>
                                 <Plural
-                                    value={toRemove}
+                                    value={existing.signedBy.length}
                                     one="Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
                                     few="Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
                                     many="Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
@@ -701,9 +703,14 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                             </div>
                         )}
                         {/* Where the signer was taken off, not at the top of the page. */}
-                        {toRemove > 0 && !file && !reformatted && (
+                        {chainBroken && !file && !reformatted && (
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Усі підписи буде анульовано`}>
+                                {t`Ви прибрали з маршруту людину, яка вже підписала, а підписи цього документа зібрано в одному файлі. Після збереження їх усі буде анульовано (вони лишаться в картці), а всі підписанти маршруту підписуватимуть знову.`}
+                            </Alert>
+                        )}
+                        {offRoute > 0 && !chainBroken && !file && !reformatted && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
-                                {t`Підписи тих, кого Ви прибрали з маршруту (${toRemove}), буде анульовано після збереження (вони лишаться в картці).`}
+                                {t`Підписи тих, кого Ви прибрали з маршруту (${offRoute}), буде анульовано після збереження (вони лишаться в картці).`}
                             </Alert>
                         )}
                     </Card>

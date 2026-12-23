@@ -183,6 +183,8 @@ describe("AuditPage", () => {
         expect(screen.getByRole("option", { name: "Документи" })).toBeInTheDocument();
         expect(screen.queryByRole("option", { name: "Автентифікація" })).not.toBeInTheDocument();
         expect(screen.queryByRole("option", { name: "Черга листів" })).not.toBeInTheDocument();
+        // The news belong to the cabinet: their events are only in the platform's trail.
+        expect(screen.queryByRole("option", { name: "Новини" })).not.toBeInTheDocument();
     });
 
     it("shows what an action changed: each entity before and after, the changed properties marked", async () => {

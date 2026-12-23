@@ -172,7 +172,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
     { prefix: "structure.", name: msg`Структура` },
-    { prefix: "news.", name: msg`Новини` },
+    { prefix: "news.", platform: true, name: msg`Новини` },
     { prefix: "signing.", name: msg`Підписання файлів` },
     { prefix: "organizations.", platform: true, name: msg`Організації` },
     { prefix: "audit.", name: msg`Журнал аудиту` },

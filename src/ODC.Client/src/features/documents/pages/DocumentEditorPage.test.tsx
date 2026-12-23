@@ -255,6 +255,8 @@ describe("DocumentEditorPage", () => {
 
         await chooseFormat(page.user, "ASiC-E");
         expect(screen.getByText("Підписи буде анульовано")).toBeInTheDocument();
+        // The file is the same: nothing speaks of a former one.
+        expect(screen.queryByText(/Підписи накладено на попередній файл/)).not.toBeInTheDocument();
         expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
@@ -334,6 +336,35 @@ describe("DocumentEditorPage", () => {
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
     });
 
+    it("warns that taking off one signer of a cumulative route annuls the signatures of all", async () => {
+        const page = renderExisting({ ...rejected, signedBy: ["u-1", "u-2"] });
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        expect(screen.getAllByText("Підпис збережеться")).toHaveLength(2);
+
+        await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[0] as HTMLElement);
+
+        expect(screen.getByText("Усі підписи буде анульовано")).toBeInTheDocument();
+        expect(screen.getByText(/підписи цього документа зібрано в одному файлі/)).toBeInTheDocument();
+        expect(screen.queryByText("Частину підписів буде анульовано")).not.toBeInTheDocument();
+        expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
+    });
+
+    it("warns that a route of separate signatures loses only those of the people taken off", async () => {
+        const page = renderExisting({
+            ...rejected,
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
+            signedBy: ["u-1", "u-2"],
+        });
+        await screen.findByRole("heading", { name: "Редагування документа" });
+
+        await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[0] as HTMLElement);
+
+        expect(screen.getByText("Частину підписів буде анульовано")).toBeInTheDocument();
+        expect(screen.getByText(/Підписи тих, кого Ви прибрали з маршруту \(1\)/)).toBeInTheDocument();
+        expect(screen.queryByText("Усі підписи буде анульовано")).not.toBeInTheDocument();
+        expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
+    });
+
     it("asks for a file, a title and a unit and refuses files it cannot register", async () => {
         const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
         const page = renderNew([unit, otherUnit]);
@@ -396,8 +427,7 @@ describe("DocumentEditorPage", () => {
         const route = (screen.getAllByRole("button", { name: "Перемістити вище" })[0] as HTMLElement).closest("ol") as HTMLElement;
         expect(within(route).getAllByRole("listitem")[0]).toHaveTextContent("Петро Шевчук");
         await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[1] as HTMLElement);
-        expect(screen.getByText("Частину підписів буде анульовано")).toBeInTheDocument();
-        expect(screen.getByText(/Підписи тих, кого Ви прибрали з маршруту \(1\)/)).toBeInTheDocument();
+        expect(screen.getByText("Усі підписи буде анульовано")).toBeInTheDocument();
 
         await page.user.click(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" }));
         expect(await screen.findByText("Зміни збережено, документ надіслано на підпис")).toBeInTheDocument();
@@ -480,6 +510,7 @@ describe("DocumentEditorPage", () => {
 
         await page.user.upload(fileInput(), new File(["%PDF-2"], "nakaz-2.pdf", { type: "application/pdf" }));
         expect(screen.getByText("nakaz-2.pdf")).toBeInTheDocument();
+        expect(screen.getByText("Усі підписи буде анульовано")).toBeInTheDocument();
         expect(screen.getByText(/Після збереження 1 підпис буде анульовано/)).toBeInTheDocument();
         expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
 
