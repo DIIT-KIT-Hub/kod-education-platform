@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
@@ -15,7 +15,7 @@ internal sealed class CommentOnNewsEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("comments", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.NewsComments);
+            .RequireRateLimiting(DiscussionRateLimitPolicies.NewsComments);
 
     /// <summary>
     /// Adds a comment or a reply.

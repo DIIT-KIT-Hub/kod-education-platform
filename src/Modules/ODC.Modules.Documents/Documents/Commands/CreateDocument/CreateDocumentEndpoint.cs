@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -18,7 +19,7 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost(string.Empty, HandleAsync)
             .RequirePermission(Permissions.Documents.Create)
-            .LimitRequestSize(UploadRequestLimits.Document);
+            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize);
 
     /// <summary>
     /// Creates a document (multipart form with the file).

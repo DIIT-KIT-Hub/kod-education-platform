@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Attachments.Services;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Tickets.Commands.CommentOnTicket;
@@ -16,8 +16,8 @@ internal sealed class CommentOnTicketEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/messages", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.TicketMessages)
-            .LimitRequestSize(UploadRequestLimits.Message);
+            .RequireRateLimiting(TicketRateLimitPolicies.TicketMessages)
+            .LimitRequestSize(AttachmentRules.MaxRequestSize);
 
     /// <summary>
     /// Writes a message in a request (multipart: the text and up to ten files).

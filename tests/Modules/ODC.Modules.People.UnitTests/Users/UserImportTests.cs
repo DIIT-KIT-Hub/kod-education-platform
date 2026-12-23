@@ -37,7 +37,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     {
         var hr = _world.As(_world.HrA);
 
-        var large = await hr.SendAsync(new ImportUsersCommand(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", FileRules.MaxImportSize + 1), DryRun: true));
+        var large = await hr.SendAsync(new ImportUsersCommand(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", ImportUsersHandler.MaxImportSize + 1), DryRun: true));
         var text = await hr.SendAsync(new ImportUsersCommand(File("users.txt"), DryRun: true));
         var empty = await hr.SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: true));
         _world.SheetError = new InvalidDataException("Файл пошкоджено.");

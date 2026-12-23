@@ -1,43 +1,23 @@
 namespace ODC.Platform.Shared.Files;
 
 /// <summary>
-/// The largest requests the uploading endpoints take (<c>LimitRequestSize</c>): the files a request may hold
-/// (<see cref="FileRules"/>) and the rest of its form — the other fields, the part headers and the boundaries.
+/// The largest requests the uploading endpoints take (<c>LimitRequestSize</c>): the files a request may hold and the rest of
+/// its form — the other fields, the part headers and the boundaries. A module adds that rest to the size of its own files.
 /// </summary>
 public static class UploadRequestLimits
 {
     /// <summary>
-    /// The file of a document with its details.
+    /// The rest of a form with texts a person writes (1 MB).
     /// </summary>
-    public const long Document = FileRules.MaxDocumentSize + FormWithText;
+    public const long FormWithText = 1024 * 1024;
 
     /// <summary>
-    /// A signature file with what the signer says about it.
+    /// The rest of a form with little more than its file (64 KB).
     /// </summary>
-    public const long Signature = FileRules.MaxSignatureSize + FormWithText;
-
-    /// <summary>
-    /// A message with its files: of a chat or of a request.
-    /// </summary>
-    public const long Message = FileRules.MaxChatMessageSize + FormWithText;
+    public const long FormOfFile = 64 * 1024;
 
     /// <summary>
     /// One photo: of a profile, of the news.
     /// </summary>
     public const long Image = FileRules.MaxImageSize + FormOfFile;
-
-    /// <summary>
-    /// The spreadsheet of an import.
-    /// </summary>
-    public const long Import = FileRules.MaxImportSize + FormOfFile;
-
-    /// <summary>
-    /// The rest of a form with texts a person writes (1 MB).
-    /// </summary>
-    private const long FormWithText = 1024 * 1024;
-
-    /// <summary>
-    /// The rest of a form with little more than its file (64 KB).
-    /// </summary>
-    private const long FormOfFile = 64 * 1024;
 }

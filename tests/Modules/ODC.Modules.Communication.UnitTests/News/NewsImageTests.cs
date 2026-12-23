@@ -2,9 +2,9 @@ using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.UnitTests.News;

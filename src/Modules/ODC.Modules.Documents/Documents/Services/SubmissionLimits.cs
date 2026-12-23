@@ -1,6 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
-using ODC.Platform.Security;
+using ODC.Modules.Documents.Documents.Options;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -12,7 +12,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// saved, sent and withdrawn at the same addresses.
 /// </summary>
 /// <param name="settings">The limits.</param>
-internal sealed class SubmissionLimits(IOptions<RateLimitOptions> settings) : IDisposable
+internal sealed class SubmissionLimits(IOptions<DocumentRateLimitOptions> settings) : IDisposable
 {
     /// <summary>
     /// The window of the limit.

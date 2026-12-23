@@ -2,8 +2,10 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Discussion.Options;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Options;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Security;
@@ -20,9 +22,9 @@ namespace ODC.IntegrationTests.Platform;
 public sealed class RateLimitTests(OdcApplication app)
 {
     /// <summary>
-    /// Gets the configured limits.
+    /// Gets the configured general limits.
     /// </summary>
-    private RateLimitOptions Limits => app.Services.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+    private RateLimitOptions Limits => LimitsOf<RateLimitOptions>();
 
     [Fact]
     public async Task One_address_gets_a_limited_number_of_sign_in_attempts_a_minute()
@@ -80,7 +82,7 @@ public sealed class RateLimitTests(OdcApplication app)
         using var writer = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
         var article = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Обговорення без повені", "Анонс", "<p>Текст</p>", "feature", false, true, false));
 
-        await LimitedAsync(Limits.NewsComments, () => writer.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Ще один")));
+        await LimitedAsync(LimitsOf<DiscussionRateLimitOptions>().NewsComments, () => writer.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Ще один")));
 
         using var allowed = await admin.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Інша людина"));
         Assert.True(allowed.IsSuccessStatusCode);
@@ -93,7 +95,7 @@ public sealed class RateLimitTests(OdcApplication app)
     {
         using var author = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
 
-        await LimitedAsync(Limits.Tickets, () => author.SendFormAsync(HttpMethod.Post, "/api/v1/tickets", [
+        await LimitedAsync(LimitsOf<TicketRateLimitOptions>().Tickets, () => author.SendFormAsync(HttpMethod.Post, "/api/v1/tickets", [
             ("Category", nameof(TicketCategory.Question)),
             ("Priority", nameof(TicketPriority.Low)),
             ("Subject", "Питання"),
@@ -119,4 +121,13 @@ public sealed class RateLimitTests(OdcApplication app)
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
         Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(refused));
     }
+
+    /// <summary>
+    /// The configured limits of a feature.
+    /// </summary>
+    /// <typeparam name="TOptions">The options of the feature.</typeparam>
+    /// <returns>The limits.</returns>
+    private TOptions LimitsOf<TOptions>()
+        where TOptions : class
+        => app.Services.GetRequiredService<IOptions<TOptions>>().Value;
 }

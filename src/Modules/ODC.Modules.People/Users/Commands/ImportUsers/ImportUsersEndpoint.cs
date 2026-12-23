@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Users.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -15,8 +15,8 @@ internal sealed class ImportUsersEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost(string.Empty, HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.UserImports)
-            .LimitRequestSize(UploadRequestLimits.Import);
+            .RequireRateLimiting(UserRateLimitPolicies.UserImports)
+            .LimitRequestSize(ImportUsersHandler.MaxRequestSize);
 
     /// <summary>
     /// Imports users. Nothing is saved when any row is invalid.

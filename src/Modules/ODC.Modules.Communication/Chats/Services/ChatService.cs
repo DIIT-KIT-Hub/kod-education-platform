@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Attachments.Services;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;

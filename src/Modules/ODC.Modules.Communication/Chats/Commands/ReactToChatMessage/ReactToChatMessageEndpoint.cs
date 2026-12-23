@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.ReactToChatMessage;

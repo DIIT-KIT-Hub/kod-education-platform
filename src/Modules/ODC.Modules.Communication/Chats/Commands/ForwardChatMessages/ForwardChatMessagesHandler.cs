@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Attachments.Services;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
@@ -6,7 +7,6 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -137,9 +137,9 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         }
 
         var files = originals.SelectMany(static m => m.Attachments).ToList();
-        if (files.Sum(static a => a.Size) > FileRules.MaxChatMessageSize)
+        if (files.Sum(static a => a.Size) > AttachmentRules.MaxMessageSize)
         {
-            return Error.Validation(Texts.T("Разом файли пересланих повідомлень перевищують {0} МБ. Перешліть їх частинами.", FileRules.MaxChatMessageSize / 1024 / 1024));
+            return Error.Validation(Texts.T("Разом файли пересланих повідомлень перевищують {0} МБ. Перешліть їх частинами.", AttachmentRules.MaxMessageSize / 1024 / 1024));
         }
 
         if (await room.CheckSharedFilesAsync(me, files, cancellationToken) is { } full)

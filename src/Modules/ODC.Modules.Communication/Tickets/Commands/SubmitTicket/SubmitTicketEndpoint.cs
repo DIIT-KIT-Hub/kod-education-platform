@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Attachments.Services;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
@@ -16,8 +16,8 @@ internal sealed class SubmitTicketEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost(string.Empty, HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.Tickets)
-            .LimitRequestSize(UploadRequestLimits.Message);
+            .RequireRateLimiting(TicketRateLimitPolicies.Tickets)
+            .LimitRequestSize(AttachmentRules.MaxRequestSize);
 
     /// <summary>
     /// Submits a request (multipart: the fields and up to ten files).

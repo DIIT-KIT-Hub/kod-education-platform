@@ -19,7 +19,7 @@ using ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 using ODC.Modules.Communication.Chats.Queries.ListChats;
 using ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 using ODC.Modules.Communication.Contracts.Queries;
-using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Results;

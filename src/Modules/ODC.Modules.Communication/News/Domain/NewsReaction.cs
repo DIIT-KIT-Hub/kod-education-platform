@@ -1,4 +1,4 @@
-using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 

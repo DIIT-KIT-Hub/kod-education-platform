@@ -71,7 +71,7 @@ internal sealed class AddSignatureHandler(
             return DocumentService.CannotSign();
         }
 
-        if (command.Signature.Length is <= 0 or > FileRules.MaxSignatureSize)
+        if (command.Signature.Length is <= 0 or > DocumentFileRules.MaxSignatureSize)
         {
             return Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."));
         }
@@ -169,7 +169,7 @@ internal sealed class AddSignatureHandler(
 
         var (certificate, signedAt, check, level) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
-        var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
+        var blob = await fileStorage.SaveAsync(content, "signatures", DocumentFileRules.MaxSignatureSize, cancellationToken);
         var contentType = DocumentService.GetSignatureContentType(command.Format);
 
         var saved = false;

@@ -9,6 +9,7 @@ using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Signing.Services;
@@ -16,7 +17,6 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -665,7 +665,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         // Audit RATE-05: withdrawing and sending again told every signer each time.
         var id = await CreateAsync(submit: false);
         var author = World.As(World.AuthorA);
-        for (var i = 0; i < new RateLimitOptions().DocumentSubmissions; i++)
+        for (var i = 0; i < new DocumentRateLimitOptions().DocumentSubmissions; i++)
         {
             Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
             Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);

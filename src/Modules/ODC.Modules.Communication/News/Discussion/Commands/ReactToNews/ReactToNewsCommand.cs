@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.News.Discussion.Dtos;
-using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
@@ -355,6 +356,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
+        services.AddSingleton(Options.Create(new DocumentRateLimitOptions()));
         services.AddSingleton<IDocumentNumberGenerator>(Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.

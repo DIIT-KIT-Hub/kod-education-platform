@@ -102,23 +102,23 @@ internal sealed class UpdateDocumentHandler(
         StoredFile? newFile = null;
         if (command.File is { } upload)
         {
-            var contentType = FileRules.ResolveDocumentType(upload.FileName);
+            var contentType = DocumentFileRules.ResolveDocumentType(upload.FileName);
             if (contentType is null)
             {
                 return Error.Validation(Texts.T("Цей тип файлу не підтримується."));
             }
 
-            if (upload.Length > FileRules.MaxDocumentSize)
+            if (upload.Length > DocumentFileRules.MaxDocumentSize)
             {
-                return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", FileRules.MaxDocumentSize / 1024 / 1024));
+                return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", DocumentFileRules.MaxDocumentSize / 1024 / 1024));
             }
 
             if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
             {
-                return Error.Validation(FileSignatures.Mismatch(upload.FileName), "file_content_mismatch");
+                return FileSignatures.Mismatch(upload.FileName);
             }
 
-            var blob = await fileStorage.SaveAsync(upload.Content, "documents", FileRules.MaxDocumentSize, cancellationToken);
+            var blob = await fileStorage.SaveAsync(upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
             newFile = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
         }
 

@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -24,7 +24,7 @@ internal sealed class SaveSignedFileEndpoint : IEndpoint
         var limit = group.ServiceProvider.GetRequiredService<IOptions<SigningOptions>>().Value.SignedFiles.MaxRequest();
         group.MapPost("files", HandleAsync)
             .RequirePermission(Permissions.Signing.Use)
-            .RequireRateLimiting(RateLimitPolicies.SignedFiles)
+            .RequireRateLimiting(SigningRateLimitPolicies.SignedFiles)
             .LimitRequestSize(limit)
             .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = limit });
     }

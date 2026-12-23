@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.ForwardChatMessages;
@@ -15,7 +15,7 @@ internal sealed class ForwardChatMessagesEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/forward", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.ChatMessages);
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatMessages);
 
     /// <summary>
     /// Forwards messages of another chat into this one.

@@ -1,4 +1,4 @@
-namespace ODC.Platform.Shared.Files;
+namespace ODC.Modules.Communication.Attachments.Services;
 
 /// <summary>
 /// A stored file of a message.
@@ -10,4 +10,4 @@ namespace ODC.Platform.Shared.Files;
 /// <param name="ThumbnailKey">The key of the thumbnail of a photo.</param>
 /// <param name="Width">The width of a photo.</param>
 /// <param name="Height">The height of a photo.</param>
-public sealed record StoredAttachment(string FileName, string ContentType, long Size, string StorageKey, string? ThumbnailKey, int? Width, int? Height);
+internal sealed record StoredAttachment(string FileName, string ContentType, long Size, string StorageKey, string? ThumbnailKey, int? Width, int? Height);

@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Options;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -57,7 +57,7 @@ internal sealed class UserDirectory(
     IAccountPermissions accountPermissions,
     IAccessScope accessScope,
     SignInGuardStore guards,
-    IOptions<RateLimitOptions> limits,
+    IOptions<UserRateLimitOptions> limits,
     IAuditLogger audit,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
@@ -665,7 +665,7 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Counts addresses refused because an account the person may not see holds them, and records the refusal in the
     /// platform's trail (who, in which organization, how many; never the addresses: the trail is no list of whose they
-    /// are). At most <see cref="RateLimitOptions.ForeignAddresses"/> a day are answered; past it nothing more is told until
+    /// are). At most <see cref="UserRateLimitOptions.ForeignAddresses"/> a day are answered; past it nothing more is told until
     /// a day later. A trial import counts like a real one.
     /// </summary>
     /// <param name="count">The addresses refused.</param>

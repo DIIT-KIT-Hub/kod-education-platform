@@ -187,7 +187,7 @@ internal static class WebServiceCollectionExtensions
         /// Adds rate limits: the client addresses before the sign-in (<see cref="AddressRateLimiter"/>), the general limits of
         /// the REST API after it (<see cref="GeneralRateLimits"/>) and the policies of the host — the people search and the
         /// expensive reads; the modules add their own (activation, the signing relay). The numbers come from the section
-        /// <c>RateLimits</c> (<see cref="RateLimitOptions"/>).
+        /// <c>RateLimits</c> (<see cref="RateLimitOptions"/>, and the modules' own options of the same section).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         private void AddRateLimiting(IConfiguration configuration)

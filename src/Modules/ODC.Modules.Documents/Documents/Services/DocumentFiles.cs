@@ -19,6 +19,11 @@ namespace ODC.Modules.Documents.Documents.Services;
 internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota, IFileStorage storage)
 {
     /// <summary>
+    /// The folder of the document files in the private storage.
+    /// </summary>
+    public const string Category = "documents";
+
+    /// <summary>
     /// Gets how the document files are added up: the current one of every document and the versions its annulled signatures
     /// keep, each once. Signature files are not counted: nobody chooses how many signatures a document gets, and a signer
     /// is never refused for want of space.

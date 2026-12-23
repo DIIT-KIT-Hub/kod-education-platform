@@ -1,9 +1,9 @@
-namespace ODC.Platform.Shared.Media;
+namespace ODC.Modules.Communication.News.Services;
 
 /// <summary>
-/// Tells whether the current user may read the article a news image belongs to (the news feature answers).
+/// Tells whether the current user may read the article a news image belongs to (the images ask, the news answer).
 /// </summary>
-public interface INewsImageAccess
+internal interface INewsImageAccess
 {
     /// <summary>
     /// Determines whether the current user may read an article.

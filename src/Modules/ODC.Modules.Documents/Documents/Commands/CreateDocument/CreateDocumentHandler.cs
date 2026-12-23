@@ -45,20 +45,20 @@ internal sealed class CreateDocumentHandler(
             return Error.Unauthorized();
         }
 
-        var contentType = FileRules.ResolveDocumentType(command.File.FileName);
+        var contentType = DocumentFileRules.ResolveDocumentType(command.File.FileName);
         if (contentType is null)
         {
             return Error.Validation(Texts.T("Цей тип файлу не підтримується."));
         }
 
-        if (command.File.Length > FileRules.MaxDocumentSize)
+        if (command.File.Length > DocumentFileRules.MaxDocumentSize)
         {
-            return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", FileRules.MaxDocumentSize / 1024 / 1024));
+            return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", DocumentFileRules.MaxDocumentSize / 1024 / 1024));
         }
 
         if (!await FileSignatures.MatchesAsync(command.File.Content, command.File.FileName, cancellationToken))
         {
-            return Error.Validation(FileSignatures.Mismatch(command.File.FileName), "file_content_mismatch");
+            return FileSignatures.Mismatch(command.File.FileName);
         }
 
         var allowedUnits = await desk.GetAuthorUnitsAsync(cancellationToken);
@@ -81,7 +81,7 @@ internal sealed class CreateDocumentHandler(
         }
 
         await using var space = reserved.Value;
-        var blob = await fileStorage.SaveAsync(command.File.Content, "documents", FileRules.MaxDocumentSize, cancellationToken);
+        var blob = await fileStorage.SaveAsync(command.File.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
         var saved = false;
         try
         {

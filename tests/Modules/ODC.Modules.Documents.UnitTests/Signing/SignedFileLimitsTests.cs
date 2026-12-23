@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
@@ -43,7 +45,7 @@ public sealed class SignedFileLimitsTests
 
         Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
         Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IFormOptionsMetadata>()?.MultipartBodyLengthLimit);
-        Assert.Equal(RateLimitPolicies.SignedFiles, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
+        Assert.Equal(SigningRateLimitPolicies.SignedFiles, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
     }
 
     [Fact]
@@ -57,16 +59,16 @@ public sealed class SignedFileLimitsTests
             && e.RoutePattern.RawText.TrimEnd('/').EndsWith("/signatures", StringComparison.Ordinal)
             && e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
 
-        Assert.Equal(RateLimitPolicies.DocumentSignatures, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
+        Assert.Equal(DocumentRateLimitPolicies.DocumentSignatures, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
     }
 
     [Fact]
     public async Task A_person_has_at_most_the_configured_saves_under_way_and_others_are_not_held_back()
     {
         var person = Request(Guid.NewGuid());
-        var partition = PersonRateLimits.AtOnce(person, RateLimitPolicies.SignedFiles, 2);
-        Assert.Equal(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.Parse(person.User.FindFirst("sub")!.Value)), RateLimitPolicies.SignedFiles, 2).PartitionKey);
-        Assert.NotEqual(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.NewGuid()), RateLimitPolicies.SignedFiles, 2).PartitionKey);
+        var partition = PersonRateLimits.AtOnce(person, SigningRateLimitPolicies.SignedFiles, 2);
+        Assert.Equal(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.Parse(person.User.FindFirst("sub")!.Value)), SigningRateLimitPolicies.SignedFiles, 2).PartitionKey);
+        Assert.NotEqual(partition.PartitionKey, PersonRateLimits.AtOnce(Request(Guid.NewGuid()), SigningRateLimitPolicies.SignedFiles, 2).PartitionKey);
 
         await using var limiter = partition.Factory(partition.PartitionKey);
         using var first = await limiter.AcquireAsync(1, TestContext.Current.CancellationToken);

@@ -10,6 +10,7 @@ using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Domain;
 using ODC.Modules.Identity.Profile.Endpoints;
+using ODC.Modules.Identity.Profile.Options;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -38,10 +39,11 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<AuthenticatorDrafts>();
 
         // The codes that confirm a changed address: per person, each is an e-mail (review R1-X01).
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        services.AddOptions<ProfileRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<ProfileRateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.EmailConfirmations;
-            options.AddPolicy(RateLimitPolicies.EmailConfirmations, context => PersonRateLimits.Within(context, RateLimitPolicies.EmailConfirmations, limit, TimeSpan.FromHours(1)));
+            options.AddPolicy(ProfileRateLimitPolicies.EmailConfirmations, context => PersonRateLimits.Within(context, ProfileRateLimitPolicies.EmailConfirmations, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignInFlow>();
         services.AddScoped<KnownDevices>();
@@ -64,7 +66,7 @@ public sealed class IdentityModule : IModule
             options.AddPolicy(RateLimitPolicies.Activation, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     $"{RateLimitPolicies.Activation}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(10) }));
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = RateLimitOptions.ActivationWindow }));
         });
     }
 

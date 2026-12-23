@@ -17,24 +17,6 @@ namespace ODC.Platform.UnitTests.Security;
 /// </summary>
 public sealed class UploadSafetyTests
 {
-    /// <summary>
-    /// The start of a Windows executable.
-    /// </summary>
-    private static readonly byte[] Executable = [(byte)'M', (byte)'Z', 0x90, 0x00, 0x03, 0x00, 0x00, 0x00];
-
-    /// <summary>
-    /// Gets every extension a document or a chat accepts.
-    /// </summary>
-    public static TheoryData<string> AcceptedExtensions => [.. FileRules.DocumentTypes.Keys.Concat(FileRules.ChatFileTypes.Keys).Distinct(StringComparer.OrdinalIgnoreCase)];
-
-    [Theory]
-    [MemberData(nameof(AcceptedExtensions))]
-    public void Every_accepted_extension_has_a_content_signature_that_a_renamed_executable_fails(string extension)
-    {
-        Assert.True(FileSignatures.IsKnown(extension));
-        Assert.False(FileSignatures.Matches("file" + extension, Executable));
-    }
-
     [Theory]
     [InlineData("a.pdf", "%PDF-1.7\n")]
     [InlineData("a.docx", "PK\u0003\u0004rest")]

@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Security;
+using ODC.SharedKernel.Media;
 using ODC.Web.Realtime;
 
 namespace ODC.Web.Limits;
@@ -162,7 +163,7 @@ internal static class GeneralRateLimits
     /// <returns>The partition.</returns>
     private static RateLimitPartition<string> WiderActivationOf(HttpContext context, RateLimitOptions limits, (int Prefix, int Factor) network)
         => PolicyOf(context) == RateLimitPolicies.Activation && ClientAddress.Network(context.Connection.RemoteIpAddress, network.Prefix) is { } key
-            ? RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation * network.Factor, Window = TimeSpan.FromMinutes(10) })
+            ? RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation * network.Factor, Window = RateLimitOptions.ActivationWindow })
             : RateLimitPartition.GetNoLimiter(Uncounted);
 
     /// <summary>
@@ -181,7 +182,7 @@ internal static class GeneralRateLimits
     private static RateLimitPartition<string> ByMinuteOf(HttpContext context, RateLimitOptions limits)
     {
         var key = context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
-        if (context.Request.Path.StartsWithSegments("/media", StringComparison.OrdinalIgnoreCase))
+        if (context.Request.Path.StartsWithSegments(MediaUrls.Root, StringComparison.OrdinalIgnoreCase))
         {
             return Bucket("media:" + key, limits.Media);
         }

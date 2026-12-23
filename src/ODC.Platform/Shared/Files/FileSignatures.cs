@@ -1,14 +1,14 @@
 using System.Collections.Frozen;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Platform.Shared.Files;
 
 /// <summary>
 /// Checks that the first bytes of an uploaded file match its extension (PDF, the ZIP packages of OOXML, ODF and ASiC,
 /// the compound files of the older Office formats, images, audio, video, archives, text), so a renamed executable or
-/// HTML page is refused where the extension alone would let it through. Every extension of
-/// <see cref="FileRules.DocumentTypes"/> and <see cref="FileRules.ChatFileTypes"/> has a signature; an extension
-/// without one never matches.
+/// HTML page is refused where the extension alone would let it through. Every extension a module accepts has a
+/// signature; an extension without one never matches.
 /// </summary>
 public static class FileSignatures
 {
@@ -193,9 +193,9 @@ public static class FileSignatures
     /// The refusal of a file whose content is not what its name says.
     /// </summary>
     /// <param name="fileName">The file name.</param>
-    /// <returns>The message.</returns>
-    public static string Mismatch(string fileName)
-        => Texts.T("Вміст файлу «{0}» не відповідає його типу. Перевірте, що файл не пошкоджений і має правильне розширення.", fileName);
+    /// <returns>The error <c>file_content_mismatch</c>.</returns>
+    public static Error Mismatch(string fileName)
+        => Error.Validation(Texts.T("Вміст файлу «{0}» не відповідає його типу. Перевірте, що файл не пошкоджений і має правильне розширення.", fileName), "file_content_mismatch");
 
     /// <summary>
     /// Checks the first bytes against a signature.

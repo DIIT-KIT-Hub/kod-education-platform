@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
 using ODC.Modules.Documents.Signing.Domain;
+using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Queries.DownloadTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Queries.ListTaxNumberEvidence;
 using ODC.Modules.Documents.Signing.Services;
@@ -598,14 +599,14 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
     [Fact]
     public void Confirmations_are_limited_per_person()
     {
-        var options = new ODC.Platform.Security.RateLimitOptions();
+        var options = new SigningRateLimitOptions();
         Assert.Equal(20, options.TaxNumberConfirmations);
         var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
         {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", World.SignerA.Id.ToString())], "Jwt")),
         };
-        Assert.Equal($"tax-number-confirmations:{World.SignerA.Id}", PersonRateLimits.Within(person, RateLimitPolicies.TaxNumberConfirmations, options.TaxNumberConfirmations, TimeSpan.FromHours(1)).PartitionKey);
-        Assert.StartsWith("tax-number-confirmations:", PersonRateLimits.Within(new Microsoft.AspNetCore.Http.DefaultHttpContext(), RateLimitPolicies.TaxNumberConfirmations, 20, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
+        Assert.Equal($"tax-number-confirmations:{World.SignerA.Id}", PersonRateLimits.Within(person, SigningRateLimitPolicies.TaxNumberConfirmations, options.TaxNumberConfirmations, TimeSpan.FromHours(1)).PartitionKey);
+        Assert.StartsWith("tax-number-confirmations:", PersonRateLimits.Within(new Microsoft.AspNetCore.Http.DefaultHttpContext(), SigningRateLimitPolicies.TaxNumberConfirmations, 20, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
     }
 
     /// <summary>

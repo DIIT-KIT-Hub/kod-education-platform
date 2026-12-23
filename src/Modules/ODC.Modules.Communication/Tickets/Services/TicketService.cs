@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Attachments.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Dtos;

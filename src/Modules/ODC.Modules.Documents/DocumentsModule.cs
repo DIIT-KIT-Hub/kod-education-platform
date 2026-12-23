@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
+using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
@@ -57,17 +58,20 @@ public sealed class DocumentsModule : IModule
     {
         services.AddScoped<DocumentService>();
         services.AddScoped<DocumentFiles>();
+        services.AddOptions<DocumentRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<SubmissionLimits>();
         services.AddScoped<SavedRouteService>();
         services.AddScoped<IParticipationEvidence, RouteParticipation>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
 
+        services.AddOptions<SigningRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+
         // The relay: per person (else per client), so a page cannot flood the authorities through the server.
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningRateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.EuSignProxy;
-            options.AddPolicy(RateLimitPolicies.EuSignProxy, context =>
-                PersonRateLimits.Within(context, RateLimitPolicies.EuSignProxy, limit, TimeSpan.FromMinutes(1)));
+            options.AddPolicy(SigningRateLimitPolicies.EuSignProxy, context =>
+                PersonRateLimits.Within(context, SigningRateLimitPolicies.EuSignProxy, limit, TimeSpan.FromMinutes(1)));
         });
 
         // ...and the server's lane, so the exchanges held in memory are bounded whoever sends them (review R3-X03).
@@ -78,14 +82,14 @@ public sealed class DocumentsModule : IModule
 
         // The signatures of documents: one at a time per person (refused before the upload is read), the server's lane.
         services.AddOptions<RateLimiterOptions>().Configure(static options =>
-            options.AddPolicy(RateLimitPolicies.DocumentSignatures, static context => PersonRateLimits.AtOnce(context, RateLimitPolicies.DocumentSignatures, 1)));
+            options.AddPolicy(DocumentRateLimitPolicies.DocumentSignatures, static context => PersonRateLimits.AtOnce(context, DocumentRateLimitPolicies.DocumentSignatures, 1)));
         services.AddSingleton<DocumentSignatureChecks>();
 
         // The files the signing tool keeps: saves under way per person, the server's lane, the quotas, their life.
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.SignedFiles.ConcurrentSavesPerPerson;
-            options.AddPolicy(RateLimitPolicies.SignedFiles, context => PersonRateLimits.AtOnce(context, RateLimitPolicies.SignedFiles, limit));
+            options.AddPolicy(SigningRateLimitPolicies.SignedFiles, context => PersonRateLimits.AtOnce(context, SigningRateLimitPolicies.SignedFiles, limit));
         });
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
@@ -93,10 +97,10 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<TaxNumberChallenges>();
 
         // The confirmations of a taxpayer number: per person (else per client), each verifies a signature.
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningRateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.TaxNumberConfirmations;
-            options.AddPolicy(RateLimitPolicies.TaxNumberConfirmations, context => PersonRateLimits.Within(context, RateLimitPolicies.TaxNumberConfirmations, limit, TimeSpan.FromHours(1)));
+            options.AddPolicy(SigningRateLimitPolicies.TaxNumberConfirmations, context => PersonRateLimits.Within(context, SigningRateLimitPolicies.TaxNumberConfirmations, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignedFileRetention>();
         services.AddHostedService<SignedFileRetentionService>();

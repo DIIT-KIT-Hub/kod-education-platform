@@ -13,7 +13,7 @@ using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
-using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Media;
 using ODC.SharedKernel.Results;

@@ -4,7 +4,6 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Media;
-using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -61,7 +60,6 @@ public static class ModelRules
     public static void EnumsAsStrings(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        configurationBuilder.Properties<ReactionKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<MediaPurpose>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<StorageArea>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<AuditCheckpointKind>().HaveConversion<string>().HaveMaxLength(16);

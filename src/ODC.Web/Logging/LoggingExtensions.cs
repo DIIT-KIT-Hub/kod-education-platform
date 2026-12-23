@@ -6,6 +6,7 @@ using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Modules;
+using ODC.SharedKernel.Media;
 using ODC.Web.Limits;
 using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
@@ -380,7 +381,7 @@ internal static partial class LoggingExtensions
     /// <param name="path">The request path.</param>
     /// <returns><see langword="true"/> for static files, images and health probes.</returns>
     private static bool IsInfrastructure(PathString path)
-        => path.StartsWithSegments("/media", StringComparison.OrdinalIgnoreCase)
+        => path.StartsWithSegments(MediaUrls.Root, StringComparison.OrdinalIgnoreCase)
             || path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase)
             || Path.HasExtension(path.Value);
 }

@@ -1,8 +1,8 @@
-namespace ODC.Platform.Shared.Domain.Reactions;
+namespace ODC.Modules.Communication.Reactions.Domain;
 
 /// <summary>
-/// An emotion a reader can leave on an article or a comment (one per reader and target). Stored by name, so the order
-/// of the members is the order of the reaction menu and may change.
+/// An emotion a person can leave on an article, a comment or a chat message (one per person and target). Stored by name,
+/// so the order of the members is the order of the reaction menu and may change.
 /// </summary>
 public enum ReactionKind
 {

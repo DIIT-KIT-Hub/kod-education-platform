@@ -1,6 +1,7 @@
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.Media.Queries.GetImage;
 using ODC.Platform.Endpoints;
+using ODC.SharedKernel.Media;
 
 namespace ODC.Modules.Communication.Media.Endpoints;
 
@@ -21,7 +22,7 @@ internal static class MediaEndpoints
             .WithTags("Media")
             .MapEndpoint<UploadNewsImageEndpoint>();
 
-        endpoints.MapGroup("/media")
+        endpoints.MapGroup(MediaUrls.Root)
             .WithTags("Media")
             .MapEndpoint<GetImageEndpoint>()
             .MapEndpoint<GetThumbnailEndpoint>();

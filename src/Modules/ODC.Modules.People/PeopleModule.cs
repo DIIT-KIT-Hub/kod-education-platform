@@ -7,6 +7,7 @@ using ODC.Modules.People.Roles.Endpoints;
 using ODC.Modules.People.Structure.Units.Endpoints;
 using ODC.Modules.People.Structure.UnitTypes.Endpoints;
 using ODC.Modules.People.Users.Endpoints;
+using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -31,10 +32,11 @@ public sealed class PeopleModule : IModule
         services.AddSingleton<SpreadsheetLane>();
 
         // The import and its trial run: per person (else per client), so the accounts are not walked file by file.
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        services.AddOptions<UserRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<UserRateLimitOptions>>(static (options, settings) =>
         {
             var limit = settings.Value.UserImports;
-            options.AddPolicy(RateLimitPolicies.UserImports, context => PersonRateLimits.Within(context, RateLimitPolicies.UserImports, limit, TimeSpan.FromHours(1)));
+            options.AddPolicy(UserRateLimitPolicies.UserImports, context => PersonRateLimits.Within(context, UserRateLimitPolicies.UserImports, limit, TimeSpan.FromHours(1)));
         });
     }
 

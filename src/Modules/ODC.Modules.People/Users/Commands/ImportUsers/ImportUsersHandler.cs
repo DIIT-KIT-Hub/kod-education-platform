@@ -48,6 +48,16 @@ internal sealed class ImportUsersHandler(
     OrganizationContext context) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
     /// <summary>
+    /// Maximum size of the spreadsheet (5 MB).
+    /// </summary>
+    public const long MaxImportSize = 5L * 1024 * 1024;
+
+    /// <summary>
+    /// The largest request with the spreadsheet.
+    /// </summary>
+    public const long MaxRequestSize = MaxImportSize + UploadRequestLimits.FormOfFile;
+
+    /// <summary>
     /// Accepted values of the «Статус» column meaning a blocked account.
     /// </summary>
     private static readonly string[] BlockedStatuses = ["заблокований", "заблоковано", "blocked", "inactive", "0", "ні", "no"];
@@ -57,7 +67,7 @@ internal sealed class ImportUsersHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var file = request.File;
-        if (file.Length > FileRules.MaxImportSize)
+        if (file.Length > MaxImportSize)
         {
             return Error.Validation(Texts.T("Файл імпорту не може бути більшим за 5 МБ."));
         }

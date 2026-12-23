@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Identity;
-using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Modules.Communication.News.Services;

@@ -1,7 +1,6 @@
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
 
 namespace ODC.Platform.Modules;
@@ -25,7 +24,6 @@ public static class DependencyInjection
             services.AddScoped<IAccessScope, AccessScope>();
             services.AddScoped<Catalog>();
             services.AddScoped<PositionDirectory>();
-            services.AddScoped<AttachmentStore>();
             services.AddScoped<StorageQuota>();
             services.AddScoped<MediaLibrary>();
 

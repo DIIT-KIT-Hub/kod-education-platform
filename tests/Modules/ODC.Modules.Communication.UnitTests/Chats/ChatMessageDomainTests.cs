@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Communication.UnitTests.Chats;
@@ -121,11 +122,11 @@ public sealed class ChatMessageDomainTests
     [Fact]
     public void A_reaction_is_replaced_by_the_next_one()
     {
-        var reaction = new ChatReaction(Guid.CreateVersion7(), Author, ODC.Platform.Shared.Domain.Reactions.ReactionKind.Like, Moment);
+        var reaction = new ChatReaction(Guid.CreateVersion7(), Author, ReactionKind.Like, Moment);
 
-        reaction.Change(ODC.Platform.Shared.Domain.Reactions.ReactionKind.Love, Moment.AddMinutes(1));
+        reaction.Change(ReactionKind.Love, Moment.AddMinutes(1));
 
-        Assert.Equal((ODC.Platform.Shared.Domain.Reactions.ReactionKind.Love, Moment.AddMinutes(1), Author), (reaction.Kind, reaction.CreatedAt, reaction.UserId));
+        Assert.Equal((ReactionKind.Love, Moment.AddMinutes(1), Author), (reaction.Kind, reaction.CreatedAt, reaction.UserId));
     }
 
     /// <summary>

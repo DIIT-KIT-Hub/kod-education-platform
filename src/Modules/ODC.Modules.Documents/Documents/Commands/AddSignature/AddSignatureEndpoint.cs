@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -18,8 +18,8 @@ internal sealed class AddSignatureEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/signatures", HandleAsync)
             .RequirePermission(Permissions.Documents.Sign)
-            .RequireRateLimiting(RateLimitPolicies.DocumentSignatures)
-            .LimitRequestSize(UploadRequestLimits.Signature);
+            .RequireRateLimiting(DocumentRateLimitPolicies.DocumentSignatures)
+            .LimitRequestSize(DocumentFileRules.MaxSignatureRequestSize);
 
     /// <summary>
     /// Attaches a qualified electronic signature created in the signer's browser.

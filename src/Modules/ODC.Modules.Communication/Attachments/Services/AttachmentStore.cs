@@ -1,19 +1,20 @@
 using ODC.Platform.Shared.Domain.Media;
+using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
-namespace ODC.Platform.Shared.Files;
+namespace ODC.Modules.Communication.Attachments.Services;
 
 /// <summary>
 /// Checks and stores the files of a chat or request message in the private storage: photos are optimized to AVIF with a
-/// thumbnail (metadata stripped), other files of the allow-list (<see cref="FileRules.ChatFileTypes"/>) are stored as
+/// thumbnail (metadata stripped), other files of the allow-list (<see cref="AttachmentRules.FileTypes"/>) are stored as
 /// they are and always downloaded. The content of every file must match its extension (<see cref="FileSignatures"/>).
 /// </summary>
 /// <param name="images">Optimizes photos.</param>
 /// <param name="files">The private file storage.</param>
 /// <param name="space">Whether the disk has room for attachments.</param>
-public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, IStorageSpace space)
+internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files, IStorageSpace space)
 {
     /// <summary>
     /// Checks and stores the files of a message.
@@ -41,9 +42,9 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, 
             return Error.Validation(Texts.T("До повідомлення можна додати не більше {0} файлів.", maxCount));
         }
 
-        if (uploads.Sum(static f => f.Length) > FileRules.MaxChatMessageSize)
+        if (uploads.Sum(static f => f.Length) > AttachmentRules.MaxMessageSize)
         {
-            return Error.Validation(Texts.T("Файли одного повідомлення не можуть бути більшими за {0} МБ разом.", FileRules.MaxChatMessageSize / 1024 / 1024));
+            return Error.Validation(Texts.T("Файли одного повідомлення не можуть бути більшими за {0} МБ разом.", AttachmentRules.MaxMessageSize / 1024 / 1024));
         }
 
         // The last of the disk belongs to the documents and signatures of every organization (audit RATE-01).
@@ -55,24 +56,24 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, 
         var attachments = new List<StoredAttachment>();
         foreach (var upload in uploads)
         {
-            var type = FileRules.ResolveChatFileType(upload.FileName);
+            var type = AttachmentRules.ResolveFileType(upload.FileName);
             if (type is null)
             {
                 return Error.Validation(notAllowed(Path.GetExtension(upload.FileName)));
             }
 
-            if (upload.Length > FileRules.MaxChatFileSize)
+            if (upload.Length > AttachmentRules.MaxFileSize)
             {
-                return Error.Validation(Texts.T("Розмір файлу перевищує {0} МБ.", FileRules.MaxChatFileSize / 1024 / 1024));
+                return Error.Validation(Texts.T("Розмір файлу перевищує {0} МБ.", AttachmentRules.MaxFileSize / 1024 / 1024));
             }
 
             if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
             {
-                return Error.Validation(FileSignatures.Mismatch(upload.FileName), "file_content_mismatch");
+                return FileSignatures.Mismatch(upload.FileName);
             }
 
             // A photo of any size a message takes is encoded again, which also drops where and when it was taken (audit WEB-10).
-            if (FileRules.ChatPhotoExtensions.Contains(Path.GetExtension(upload.FileName)))
+            if (AttachmentRules.PhotoExtensions.Contains(Path.GetExtension(upload.FileName)))
             {
                 using var buffer = new MemoryStream();
                 await upload.Content.CopyToAsync(buffer, cancellationToken);
@@ -88,9 +89,9 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, 
 
                 if (photo is not null)
                 {
-                    var main = await files.SaveAsync(new MemoryStream(photo.Main), category, FileRules.MaxChatFileSize, cancellationToken);
+                    var main = await files.SaveAsync(new MemoryStream(photo.Main), category, AttachmentRules.MaxFileSize, cancellationToken);
                     stored.Add(main.StorageKey);
-                    var small = await files.SaveAsync(new MemoryStream(photo.Thumbnail), category, FileRules.MaxChatFileSize, cancellationToken);
+                    var small = await files.SaveAsync(new MemoryStream(photo.Thumbnail), category, AttachmentRules.MaxFileSize, cancellationToken);
                     stored.Add(small.StorageKey);
                     attachments.Add(new StoredAttachment(upload.FileName, "image/avif", main.Size, main.StorageKey, small.StorageKey, photo.Width, photo.Height));
                     continue;
@@ -98,13 +99,13 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files, 
 
                 // Not a readable photo after all (or one of too many pixels): it is kept as the file it is.
                 buffer.Position = 0;
-                var original = await files.SaveAsync(buffer, category, FileRules.MaxChatFileSize, cancellationToken);
+                var original = await files.SaveAsync(buffer, category, AttachmentRules.MaxFileSize, cancellationToken);
                 stored.Add(original.StorageKey);
                 attachments.Add(new StoredAttachment(upload.FileName, type, original.Size, original.StorageKey, null, null, null));
                 continue;
             }
 
-            var blob = await files.SaveAsync(upload.Content, category, FileRules.MaxChatFileSize, cancellationToken);
+            var blob = await files.SaveAsync(upload.Content, category, AttachmentRules.MaxFileSize, cancellationToken);
             stored.Add(blob.StorageKey);
             attachments.Add(new StoredAttachment(upload.FileName, type, blob.Size, blob.StorageKey, null, null, null));
         }

@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
@@ -16,7 +16,7 @@ internal sealed class SendEmailConfirmationEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("email/code", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.EmailConfirmations);
+            .RequireRateLimiting(ProfileRateLimitPolicies.EmailConfirmations);
 
     /// <summary>
     /// E-mails a code that confirms the account's address.

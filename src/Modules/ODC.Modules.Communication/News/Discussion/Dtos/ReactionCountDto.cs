@@ -1,4 +1,4 @@
-using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Modules.Communication.Reactions.Domain;
 
 namespace ODC.Modules.Communication.News.Discussion.Dtos;
 

@@ -7,7 +7,8 @@ namespace ODC.Platform.Security;
 /// defaults suit one organization's staff behind one address; a large office behind one NAT may need more for
 /// <see cref="AnonymousAccount"/>, <see cref="AddressPerSecond"/> and <see cref="Activation"/>. What a limit gives a client
 /// address, the wider networks of an IPv6 one get some times over (<see cref="ClientAddress.WiderNetworks"/>). A refused
-/// request answers 429 with <c>Retry-After</c>.
+/// request answers 429 with <c>Retry-After</c>. What only one module limits it keeps in options of its own, bound to the same
+/// section.
 /// </summary>
 public sealed class RateLimitOptions
 {
@@ -15,6 +16,11 @@ public sealed class RateLimitOptions
     /// The configuration section.
     /// </summary>
     public const string SectionName = "RateLimits";
+
+    /// <summary>
+    /// The window of <see cref="Activation"/>, for a client and for the wider networks of an IPv6 one.
+    /// </summary>
+    public static readonly TimeSpan ActivationWindow = TimeSpan.FromMinutes(10);
 
     /// <summary>
     /// Gets or sets all the requests of one client address in a second, whatever they ask for but the client's own files:
@@ -82,7 +88,7 @@ public sealed class RateLimitOptions
     public int LiveConnections { get; set; } = 10;
 
     /// <summary>
-    /// Gets or sets the activation requests per client address in ten minutes.
+    /// Gets or sets the activation requests per client address in ten minutes (<see cref="ActivationWindow"/>).
     /// </summary>
     [Range(1, 100_000)]
     public int Activation { get; set; } = 30;
@@ -92,89 +98,4 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 100_000)]
     public int PeopleSearch { get; set; } = 60;
-
-    /// <summary>
-    /// Gets or sets the requests to the signing relay (OCSP, TSP, CMP) per person in a minute.
-    /// </summary>
-    [Range(1, 100_000)]
-    public int EuSignProxy { get; set; } = 240;
-
-    /// <summary>
-    /// Gets or sets the user imports (a trial run counts as one) per person in an hour: a file of up to 10 000 rows
-    /// checks every address and taxpayer number at once, so nobody walks the accounts by importing again and again.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int UserImports { get; set; } = 20;
-
-    /// <summary>
-    /// Gets or sets the confirmations of a taxpayer number (a signature of the cabinet's challenge, verified on the
-    /// server) per person in an hour: the client confirms once before the first signature, so a few suffice.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int TaxNumberConfirmations { get; set; } = 20;
-
-    /// <summary>
-    /// Gets or sets the codes that confirm a changed address of one's own account (review R1-X01) per person in an hour:
-    /// each is an e-mail, and the owner needs one or two.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int EmailConfirmations { get; set; } = 5;
-
-    /// <summary>
-    /// Gets or sets how many addresses held by accounts of other organizations one administrator may be refused in a day,
-    /// typed on the card of a user or in an import (audit finding TEN-05): past it no address is answered for a day, so
-    /// nobody walks a list of addresses to learn who has an account.
-    /// </summary>
-    [Range(1, 100_000)]
-    public int ForeignAddresses { get; set; } = 100;
-
-    /// <summary>
-    /// Gets or sets the comments and replies under the news per person in a minute (audit RATE-05).
-    /// </summary>
-    [Range(1, 10_000)]
-    public int NewsComments { get; set; } = 10;
-
-    /// <summary>
-    /// Gets or sets the comments and replies under the news per person in a day.
-    /// </summary>
-    [Range(1, 100_000)]
-    public int NewsCommentsPerDay { get; set; } = 200;
-
-    /// <summary>
-    /// Gets or sets the reactions to the news and their comments per person in a minute.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int NewsReactions { get; set; } = 60;
-
-    /// <summary>
-    /// Gets or sets the new requests to the support per person in an hour: every one is an e-mail to every handler (audit
-    /// RATE-10).
-    /// </summary>
-    [Range(1, 10_000)]
-    public int Tickets { get; set; } = 10;
-
-    /// <summary>
-    /// Gets or sets the new requests to the support per person in a day.
-    /// </summary>
-    [Range(1, 100_000)]
-    public int TicketsPerDay { get; set; } = 30;
-
-    /// <summary>
-    /// Gets or sets the messages in the requests to the support per person in a minute.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int TicketMessages { get; set; } = 20;
-
-    /// <summary>
-    /// Gets or sets the messages to chats (a forward counts as one) per person in a minute.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int ChatMessages { get; set; } = 60;
-
-    /// <summary>
-    /// Gets or sets how many times an hour one person sends the same document for signing again: every time its signers are
-    /// notified anew (audit OBJ-04).
-    /// </summary>
-    [Range(1, 10_000)]
-    public int DocumentSubmissions { get; set; } = 5;
 }

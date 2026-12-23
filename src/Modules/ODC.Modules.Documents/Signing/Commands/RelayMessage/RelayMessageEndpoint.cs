@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Signing.Commands.RelayMessage;
 
@@ -15,7 +14,7 @@ internal sealed class RelayMessageEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapMethods("proxy", [HttpMethods.Get, HttpMethods.Post], HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.EuSignProxy)
+            .RequireRateLimiting(SigningRateLimitPolicies.EuSignProxy)
             .LimitRequestSize(EuSignRelay.MaxBodyLength)
             .WithLongAnswer();
 

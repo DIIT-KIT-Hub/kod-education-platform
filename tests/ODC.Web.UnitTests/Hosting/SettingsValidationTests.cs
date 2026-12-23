@@ -7,13 +7,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Communication.Chats.Options;
+using ODC.Modules.Communication.News.Discussion.Options;
+using ODC.Modules.Communication.Tickets.Options;
+using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Identity.Profile.Options;
+using ODC.Modules.People.Users.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Email;
+using ODC.Web.Composition;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -297,6 +304,32 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public async Task The_rate_limits_of_the_modules_share_the_section_and_keep_their_ranges()
+    {
+        var names = RateLimitNames().ToList();
+        Assert.Equal(names.Distinct(StringComparer.OrdinalIgnoreCase), names);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(names.ToDictionary(static name => $"{RateLimitOptions.SectionName}:{name}", static string? (_) => "0"))
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        foreach (var module in ApplicationModules.All)
+        {
+            module.AddServices(services);
+        }
+
+        await using var provider = services.BuildServiceProvider();
+
+        AssertRefused<ChatRateLimitOptions>(provider);
+        AssertRefused<DiscussionRateLimitOptions>(provider);
+        AssertRefused<TicketRateLimitOptions>(provider);
+        AssertRefused<DocumentRateLimitOptions>(provider);
+        AssertRefused<SigningRateLimitOptions>(provider);
+        AssertRefused<ProfileRateLimitOptions>(provider);
+        AssertRefused<UserRateLimitOptions>(provider);
+    }
+
+    [Fact]
     public void The_end_to_end_server_raises_the_limit_of_the_account_forms_by_settings_the_host_takes()
     {
         // Review R7-A02: every spec signs in from one address, so the limit of the account forms answered 429 to a fast
@@ -307,9 +340,11 @@ public sealed class SettingsValidationTests
             .Where(static line => line.StartsWith($"{RateLimitOptions.SectionName}__", StringComparison.Ordinal))
             .Select(static line => line.Split(':', 2))
             .ToDictionary(static pair => pair[0].Replace("__", ":", StringComparison.Ordinal), static string? (pair) => pair[1].Trim().Trim('"'));
-        var limits = new RateLimitOptions();
+        var known = RateLimitNames().ToHashSet(StringComparer.Ordinal);
+        Assert.All(settings.Keys, key => Assert.Contains(key.Split(':')[1], known));
 
-        new ConfigurationBuilder().AddInMemoryCollection(settings).Build().GetSection(RateLimitOptions.SectionName).Bind(limits, static binder => binder.ErrorOnUnknownConfiguration = true);
+        var limits = new RateLimitOptions();
+        new ConfigurationBuilder().AddInMemoryCollection(settings).Build().GetSection(RateLimitOptions.SectionName).Bind(limits);
 
         Assert.True(limits.Account >= 600, $"The end-to-end server admits {limits.Account} requests of the account forms a minute.");
         Assert.True(limits.AnonymousAccount >= 600, $"The end-to-end server admits {limits.AnonymousAccount} requests of a step of the sign-in a minute.");
@@ -446,6 +481,26 @@ public sealed class SettingsValidationTests
         Assert.DoesNotContain("секретний", verifier, StringComparison.Ordinal);
         Assert.NotEqual(ScramVerifier.Of("секретний пароль ролі"), ScramVerifier.Of("секретний пароль ролі"));
     }
+
+    /// <summary>
+    /// The settings of the section of the rate limits: the host's and those of the modules, each in options of its own.
+    /// </summary>
+    /// <returns>The names.</returns>
+    private static IEnumerable<string> RateLimitNames() => ServerAssemblies.Modules
+        .Append(ServerAssemblies.Platform)
+        .SelectMany(static a => a.GetTypes())
+        .Where(static t => t.Name.EndsWith(nameof(RateLimitOptions), StringComparison.Ordinal))
+        .SelectMany(static t => t.GetProperties())
+        .Select(static p => p.Name);
+
+    /// <summary>
+    /// Asserts that options out of their ranges are refused.
+    /// </summary>
+    /// <typeparam name="TOptions">The options.</typeparam>
+    /// <param name="provider">The services.</param>
+    private static void AssertRefused<TOptions>(ServiceProvider provider)
+        where TOptions : class
+        => Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<TOptions>>().Value);
 
     /// <summary>
     /// The services of the checked settings in Production, bound from the given values.

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
@@ -14,7 +14,7 @@ internal sealed class ConfirmTaxNumberEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("tax-number/confirmation", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.TaxNumberConfirmations)
+            .RequireRateLimiting(SigningRateLimitPolicies.TaxNumberConfirmations)
             .LimitRequestSize(ConfirmTaxNumberRequestDto.MaxRequestLength);
 
     /// <summary>

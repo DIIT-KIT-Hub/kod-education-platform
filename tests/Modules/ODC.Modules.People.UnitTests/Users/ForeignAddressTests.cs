@@ -5,8 +5,8 @@ using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Services;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -184,6 +184,6 @@ public sealed class ForeignAddressTests : IClassFixture<PostgresDatabase>, IDisp
     private TwoOrganizations.Services Hr(int limit = 100) => _world.As(_world.HrA, services =>
     {
         _audit.Register(services);
-        services.AddSingleton(Options.Create(new RateLimitOptions { ForeignAddresses = limit }));
+        services.AddSingleton(Options.Create(new UserRateLimitOptions { ForeignAddresses = limit }));
     });
 }

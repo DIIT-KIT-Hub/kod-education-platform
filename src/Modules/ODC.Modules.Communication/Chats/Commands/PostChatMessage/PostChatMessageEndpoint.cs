@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Attachments.Services;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.PostChatMessage;
@@ -17,8 +17,8 @@ internal sealed class PostChatMessageEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/messages", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.ChatMessages)
-            .LimitRequestSize(UploadRequestLimits.Message);
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatMessages)
+            .LimitRequestSize(AttachmentRules.MaxRequestSize);
 
     /// <summary>
     /// Sends a message (multipart: the client id, the text and up to ten files).

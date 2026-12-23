@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -18,7 +19,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPut("{id:guid}", HandleAsync)
             .RequirePermission(Permissions.Documents.Create)
-            .LimitRequestSize(UploadRequestLimits.Document);
+            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize);
 
     /// <summary>
     /// Changes a draft or rejected document (author only). Sending a new file removes every signature; removing a

@@ -18,6 +18,7 @@ using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 using ODC.Modules.Identity.Profile.Commands.StartReplacingAuthenticator;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
+using ODC.Modules.Identity.Profile.Options;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -438,13 +439,13 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public void Codes_are_limited_per_person()
     {
-        var options = new ODC.Platform.Security.RateLimitOptions();
+        var options = new ProfileRateLimitOptions();
         Assert.Equal(5, options.EmailConfirmations);
         var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
         {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.EmployeeA.Id.ToString())], "Jwt")),
         };
-        Assert.Equal($"email-confirmations:{_world.EmployeeA.Id}", PersonRateLimits.Within(person, RateLimitPolicies.EmailConfirmations, options.EmailConfirmations, TimeSpan.FromHours(1)).PartitionKey);
+        Assert.Equal($"email-confirmations:{_world.EmployeeA.Id}", PersonRateLimits.Within(person, ProfileRateLimitPolicies.EmailConfirmations, options.EmailConfirmations, TimeSpan.FromHours(1)).PartitionKey);
     }
 
     [Fact]

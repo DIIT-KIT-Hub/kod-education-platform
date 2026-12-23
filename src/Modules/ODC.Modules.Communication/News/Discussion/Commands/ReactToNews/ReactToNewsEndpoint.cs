@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Discussion.Services;
+using ODC.Modules.Communication.Reactions.Domain;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.Platform.Security;
-using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
@@ -16,7 +16,7 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("reactions/{kind}", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.NewsReactions);
+            .RequireRateLimiting(DiscussionRateLimitPolicies.NewsReactions);
 
     /// <summary>
     /// Sets the current user's reaction to the article; the same reaction again removes it.

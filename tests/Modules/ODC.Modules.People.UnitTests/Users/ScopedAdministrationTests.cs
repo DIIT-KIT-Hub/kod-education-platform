@@ -12,6 +12,7 @@ using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Modules.People.Users.Services;
@@ -415,15 +416,15 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     public void Imports_and_their_checks_are_limited_per_person()
     {
         // Review R2-Q01: a trial import is no free lookup either.
-        var options = new ODC.Platform.Security.RateLimitOptions();
+        var options = new UserRateLimitOptions();
         Assert.Equal(20, options.UserImports);
         var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
         {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.HrA.Id.ToString())], "Jwt")),
         };
         var anonymous = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        Assert.Equal($"user-imports:{_world.HrA.Id}", PersonRateLimits.Within(person, RateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey);
-        Assert.StartsWith("user-imports:", PersonRateLimits.Within(anonymous, RateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
+        Assert.Equal($"user-imports:{_world.HrA.Id}", PersonRateLimits.Within(person, UserRateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey);
+        Assert.StartsWith("user-imports:", PersonRateLimits.Within(anonymous, UserRateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
     }
 
     [Fact]
