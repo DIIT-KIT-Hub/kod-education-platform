@@ -70,7 +70,8 @@ describe("StepUpHost", () => {
         const { user } = renderPage(<p>page</p>);
 
         const answer = blockOnPage("u-1");
-        expect(await screen.findByLabelText(codeLabel)).toHaveFocus();
+        const field = await screen.findByLabelText(codeLabel);
+        await waitFor(() => expect(field).toHaveFocus());
         await user.type(screen.getByLabelText(codeLabel), "123456");
 
         await expect(answer).resolves.toBe(204);

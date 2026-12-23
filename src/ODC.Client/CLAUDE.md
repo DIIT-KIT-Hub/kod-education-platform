@@ -62,7 +62,8 @@ Folders (`src/test/architecture.test.ts`):
 `features/auth`: `LoginPage`, `TwoFactorPage`, `RecoveryPage`, `SetupAuthenticatorPage` (re-enrolment after an
 authenticator reset), `ActivationPage` (the activation wizard), `PhotoPage`, `ChangePasswordPage` (voluntary, from
 Profile → Security), `LockoutPage`; shared pieces in `components/`: `AuthenticatorEnrollment.tsx`
-(`LinkAuthenticator`, `RecoveryCodes`, `AuthenticatorCodeForm`), `PhotoForm`, `AuthHeader`, `AuthLayout`.
+(`LinkAuthenticator`, `RecoveryCodes`, `AuthenticatorCodeForm`), `MailboxCode` (the e-mailed code that comes before the QR
+code after an administrator's reset: `email_code_required`), `PhotoForm`, `AuthHeader`, `AuthLayout`.
 
 ## Organizations (`/o/:code/…`)
 
@@ -110,6 +111,11 @@ there is none, `GET login/pending` (password already set → the authenticator s
   left out; the server binds the names regardless of case), never `body: {} as never`; `unwrap()` turns a failed
   call into `ApiError(status, code, detail, path)` (`detail` is already translated, empty without a problem body);
   `describeError(error, fallback)` for messages. The JWTs stay in HttpOnly cookies — scripts never see them.
+- **A confirmation with the second factor** (`shared/api/stepUp.ts`, dialog `shared/session/StepUpHost` in the root layout):
+  the client of `api` answers a 403 `step_up_required` by itself — it opens the dialog (a code or a passkey), then sends the
+  refused request once more; requests refused together share one dialog, and declining leaves the refusal as the answer. A
+  page writes nothing for it, but a change must go through `api` (never a bare `fetch`). A 400 of the same code is the
+  profile's own field. The tests' `renderPage` shows the dialog too.
 - **The time of the sign-in** (`shared/session/sessionWatch.ts`, shown by `app/layout/SessionWatch` inside
   `SignedInOutlet`): the server's idle hour counts only what this watch reports — the pointer and the keyboard, at most
   every two minutes, the last use always; polling, refetches and the live connection prolong nothing. It warns two minutes
