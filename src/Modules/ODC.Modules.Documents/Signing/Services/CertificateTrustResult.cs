@@ -1,9 +1,9 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// The outcome of a certificate check against the trust list.
 /// </summary>
-public enum CertificateTrustResult
+internal enum CertificateTrustResult
 {
     /// <summary>
     /// The chain reaches a trusted CA and nothing in it was revoked (or revocation was not asked).

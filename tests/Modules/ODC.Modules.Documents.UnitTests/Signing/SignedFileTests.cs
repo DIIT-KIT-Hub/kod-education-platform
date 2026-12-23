@@ -21,7 +21,6 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
@@ -466,7 +465,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal(World.Signing.SignedFiles.PersonQuota(), limits.QuotaBytes);
         Assert.Equal(World.Signing.SignedFiles.MaxFiles(), limits.MaxFilesBytes);
         Assert.Equal(World.Signing.SignedFiles.MaxSignature(), limits.MaxSignatureBytes);
-        Assert.Equal(SaveSignedFileHandler.MaxFiles, limits.MaxFiles);
+        Assert.Equal(SignedFile.MaxOriginals, limits.MaxFiles);
     }
 
     [Fact]

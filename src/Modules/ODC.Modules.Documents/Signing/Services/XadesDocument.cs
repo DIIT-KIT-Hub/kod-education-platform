@@ -16,11 +16,6 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed class XadesDocument
 {
     /// <summary>
-    /// The XML-DSig namespace.
-    /// </summary>
-    private const string Ds = "http://www.w3.org/2000/09/xmldsig#";
-
-    /// <summary>
     /// The namespace of the <c>xml:</c> attributes.
     /// </summary>
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
@@ -48,7 +43,7 @@ internal sealed class XadesDocument
         Budget = budget;
         _identifiers = identifiers;
         UsesXmlAttributes = usesXmlAttributes;
-        Signatures = [.. xml.GetElementsByTagName("Signature", Ds).OfType<XmlElement>()];
+        Signatures = [.. xml.GetElementsByTagName("Signature", XadesSignature.Ds).OfType<XmlElement>()];
     }
 
     /// <summary>
@@ -392,7 +387,7 @@ internal sealed class XadesDocument
                 }
 
                 budget.Nodes(1 + reader.AttributeCount);
-                if (reader.LocalName != "Signature" || reader.NamespaceURI != Ds
+                if (reader.LocalName != "Signature" || reader.NamespaceURI != XadesSignature.Ds
                     || reader.NodeType is not (XmlNodeType.Element or XmlNodeType.EndElement))
                 {
                     continue;

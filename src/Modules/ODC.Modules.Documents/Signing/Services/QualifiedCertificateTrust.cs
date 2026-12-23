@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 

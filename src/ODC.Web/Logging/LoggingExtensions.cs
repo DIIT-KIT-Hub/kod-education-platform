@@ -5,7 +5,7 @@ using NpgsqlTypes;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
-using ODC.Web.Hosting;
+using ODC.Platform.Modules;
 using ODC.Web.Limits;
 using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
@@ -55,7 +55,7 @@ internal static partial class LoggingExtensions
             var collector = OtlpSettings.Read(builder.Configuration);
             var environment = builder.Environment.EnvironmentName;
             builder.Services.AddSingleton(LogSinkReports.Shared);
-            builder.Services.AddHealthChecks().AddCheck<LogSinkHealth>("log", tags: [DatabaseHealthCheck.ReadyTag]);
+            builder.Services.AddHealthChecks().AddCheck<LogSinkHealth>("log", tags: [HealthCheckTags.Ready]);
 
             builder.Services.AddSerilog((services, logger) =>
             {

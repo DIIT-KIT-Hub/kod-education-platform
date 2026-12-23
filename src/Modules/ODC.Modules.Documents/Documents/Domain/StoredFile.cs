@@ -14,6 +14,16 @@ public sealed record StoredFile
     public const int FileNameMaxLength = 255;
 
     /// <summary>
+    /// Maximum length of <see cref="ContentType"/>.
+    /// </summary>
+    public const int ContentTypeMaxLength = 128;
+
+    /// <summary>
+    /// Maximum length of <see cref="StorageKey"/>.
+    /// </summary>
+    public const int StorageKeyMaxLength = 512;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="StoredFile"/> class.
     /// </summary>
     /// <param name="fileName">The original file name shown to users.</param>
@@ -24,10 +34,10 @@ public sealed record StoredFile
     public StoredFile(string fileName, string contentType, long size, string sha256, string storageKey)
     {
         FileName = Guard.Text(Path.GetFileName(fileName), FileNameMaxLength, "Назва файлу");
-        ContentType = Guard.Text(contentType, 128, "Тип файлу");
+        ContentType = Guard.Text(contentType, ContentTypeMaxLength, "Тип файлу");
         Size = size > 0 ? size : throw new DomainException(Texts.T("Файл порожній."));
         Sha256 = sha256.Length == 64 ? sha256.ToLowerInvariant() : throw new DomainException(Texts.T("Некоректний хеш файлу."));
-        StorageKey = Guard.Text(storageKey, 512, "Ключ сховища");
+        StorageKey = Guard.Text(storageKey, StorageKeyMaxLength, "Ключ сховища");
     }
 
     /// <summary>

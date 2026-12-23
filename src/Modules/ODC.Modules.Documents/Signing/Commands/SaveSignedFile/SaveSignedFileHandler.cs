@@ -13,7 +13,6 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -50,11 +49,6 @@ internal sealed class SaveSignedFileHandler(
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<SaveSignedFileCommand, Result<Guid>>
 {
-    /// <summary>
-    /// The most files one signature may cover.
-    /// </summary>
-    internal const int MaxFiles = 50;
-
     /// <summary>
     /// The storage folder of the signed files.
     /// </summary>
@@ -200,7 +194,7 @@ internal sealed class SaveSignedFileHandler(
             return Error.Validation(Texts.T("Параметри підпису некоректні. Перевірте формат, розміщення й рівень підпису та підпишіть ще раз."));
         }
 
-        if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))
+        if (request.Files.Count is 0 or > SignedFile.MaxOriginals || request.Files.Any(static f => f.Length <= 0))
         {
             return Error.Validation(Texts.T("Перелік підписаних файлів некоректний. Підпишіть файли ще раз."));
         }

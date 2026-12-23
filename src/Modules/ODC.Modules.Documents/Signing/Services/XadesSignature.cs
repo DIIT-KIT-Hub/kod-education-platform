@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// (<see cref="Cover"/>) and, for SHA-2 with an RSA or ECDSA key, verifies it here in full (<see cref="VerifyHere"/>):
 /// every reference's digest, the signed properties among them, the signing certificate's digest and the value over the
 /// canonical <c>SignedInfo</c>. A signature of the national algorithms is verified by the provider's library
-/// (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXmlAsync"/>), but only once <see cref="Cover"/> passed
+/// (<see cref="INationalSignatures.VerifyXmlAsync"/>), but only once <see cref="Cover"/> passed
 /// for it too (review R3-W05): the library gets no signature the server would not have processed itself within the
 /// budget.
 /// A reference is resolved only inside the file, by an identifier no other element has (signature wrapping), and never

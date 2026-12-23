@@ -10,7 +10,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -46,11 +45,6 @@ internal sealed partial class IitSignatureVerifier(
     IWebHostEnvironment environment,
     ILogger<IitSignatureVerifier> logger) : INationalSignatures
 {
-    /// <summary>
-    /// The authority information access extension (OCSP and CA issuers addresses).
-    /// </summary>
-    private const string AuthorityInformationAccessOid = "1.3.6.1.5.5.7.1.1";
-
     /// <summary>
     /// How long a verification of a document waits for the library while another one holds it (an OCSP server that
     /// answers slowly): past it the signature is refused as unverifiable for now (503) instead of every signing of the
@@ -327,10 +321,10 @@ internal sealed partial class IitSignatureVerifier(
     /// <returns>The algorithm, or <see langword="null"/> for another one.</returns>
     internal static int? LibraryHash(string? oid) => oid switch
     {
-        "1.2.804.2.1.1.1.1.2.1" => 1,
-        "1.2.804.2.1.1.1.1.2.2.1" => 7,
-        "1.2.804.2.1.1.1.1.2.2.2" => 8,
-        "1.2.804.2.1.1.1.1.2.2.3" => 9,
+        Oids.Gost34311 => 1,
+        Oids.Kupyna256 => 7,
+        Oids.Kupyna384 => 8,
+        Oids.Kupyna512 => 9,
         _ => null,
     };
 
@@ -393,7 +387,7 @@ internal sealed partial class IitSignatureVerifier(
             }
         }
 
-        if (certificate.Extensions[AuthorityInformationAccessOid] is { } extension)
+        if (certificate.Extensions[Oids.AuthorityInformationAccess] is { } extension)
         {
             try
             {
@@ -761,11 +755,11 @@ internal sealed partial class IitSignatureVerifier(
     {
         switch (oid)
         {
-            case "2.16.840.1.101.3.4.2.1":
+            case Oids.Sha256:
                 return SHA256.HashData(data);
-            case "2.16.840.1.101.3.4.2.2":
+            case Oids.Sha384:
                 return SHA384.HashData(data);
-            case "2.16.840.1.101.3.4.2.3":
+            case Oids.Sha512:
                 return SHA512.HashData(data);
         }
 
@@ -954,7 +948,7 @@ internal sealed partial class IitSignatureVerifier(
     /// <returns>The result.</returns>
     private bool NamesProviderServers(X509Certificate2 certificate, TrustList list)
     {
-        if (certificate.Extensions[AuthorityInformationAccessOid] is not { } extension)
+        if (certificate.Extensions[Oids.AuthorityInformationAccess] is not { } extension)
         {
             return true;
         }

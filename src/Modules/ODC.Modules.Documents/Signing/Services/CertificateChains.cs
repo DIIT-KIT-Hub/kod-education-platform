@@ -1,11 +1,11 @@
 using System.Security.Cryptography.X509Certificates;
 
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Builds the chain of a certificate to given trust anchors (never the machine's own stores) at a given moment.
 /// </summary>
-public static class CertificateChains
+internal static class CertificateChains
 {
     /// <summary>
     /// Builds the chain of a certificate, offline: whether a certificate of it was revoked is asked of the CAs afterwards,

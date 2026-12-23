@@ -26,9 +26,9 @@ public sealed class SignedFile : Entity
     public const int ReasonMaxLength = 64;
 
     /// <summary>
-    /// The longest signature level.
+    /// The most files one signature kept here may cover.
     /// </summary>
-    public const int LevelMaxLength = 32;
+    public const int MaxOriginals = 50;
 
     /// <summary>
     /// The signed files kept beside a detached signature.
@@ -76,7 +76,7 @@ public sealed class SignedFile : Entity
         OwnerId = ownerId;
         Format = format;
         Packaging = packaging;
-        Level = string.IsNullOrWhiteSpace(level) ? null : Guard.Text(level, LevelMaxLength, "Рівень підпису");
+        Level = string.IsNullOrWhiteSpace(level) ? null : Guard.Text(level, DocumentSignature.LevelMaxLength, "Рівень підпису");
         Title = Shorten(string.Join(", ", names));
         FileCount = names.Count;
         Signature = signature;

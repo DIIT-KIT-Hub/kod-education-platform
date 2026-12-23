@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Contracts.Services;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
@@ -12,7 +13,6 @@ using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Web.Hosting;
 

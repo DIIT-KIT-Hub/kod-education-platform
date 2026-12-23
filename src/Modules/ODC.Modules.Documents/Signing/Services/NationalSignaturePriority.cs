@@ -1,10 +1,10 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Whose turn comes first at the verifier of the national algorithms, which checks one signature at a time: a signer
 /// of a document waits for it (their turn to sign is held), a signature kept for its signer can wait.
 /// </summary>
-public enum NationalSignaturePriority
+internal enum NationalSignaturePriority
 {
     /// <summary>
     /// A signature of a document: goes before every waiting signature of <see cref="Low"/>.

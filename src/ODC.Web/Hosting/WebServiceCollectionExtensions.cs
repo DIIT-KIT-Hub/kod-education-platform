@@ -15,6 +15,7 @@ using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
@@ -67,13 +68,11 @@ internal static class WebServiceCollectionExtensions
             });
 
             // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
-            // server-side verification of signatures). The signing check keeps its answer, so it is one instance.
-            services.AddSingleton<SigningHealthCheck>();
+            // room for files; a module adds its own checks, tagged HealthCheckTags.Ready).
             services.AddSingleton<ReadinessReport>();
             services.AddHealthChecks()
-                .AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag])
-                .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag])
-                .AddCheck<StorageHealthCheck>("storage", tags: [DatabaseHealthCheck.ReadyTag]);
+                .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
+                .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready]);
 
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>

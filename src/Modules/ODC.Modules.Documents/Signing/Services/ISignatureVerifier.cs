@@ -9,7 +9,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// list, in force at the signing time, and names the signer. The certificate data and the signing time come from the
 /// signature only, never from the browser's report.
 /// </summary>
-public interface ISignatureVerifier
+internal interface ISignatureVerifier
 {
     /// <summary>
     /// Verifies a new signature.

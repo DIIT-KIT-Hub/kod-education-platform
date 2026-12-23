@@ -1,4 +1,4 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Contracts.Dtos;
 
 /// <summary>
 /// A downloaded trust list held for the operator's approval.
@@ -8,4 +8,4 @@ namespace ODC.Platform.Shared.Signatures;
 /// <param name="Authorities">The CA certificates it brings that are not trusted yet.</param>
 /// <param name="Servers">The servers of providers it brings that are not trusted yet (DNS names the relay and the
 /// signing library would contact).</param>
-public sealed record PendingTrustList(string Tag, DateTimeOffset ObtainedAt, IReadOnlyList<NewAuthority> Authorities, IReadOnlyList<string> Servers);
+public sealed record PendingTrustListDto(string Tag, DateTimeOffset ObtainedAt, IReadOnlyList<NewAuthorityDto> Authorities, IReadOnlyList<string> Servers);

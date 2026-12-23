@@ -9,15 +9,61 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public static class SignatureChain
 {
     /// <summary>
+    /// CAdES-BES: the signature alone.
+    /// </summary>
+    public const string CadesBasic = "BES";
+
+    /// <summary>
+    /// CAdES-T: with a time-stamp over the signature.
+    /// </summary>
+    public const string CadesTimeStamp = "T";
+
+    /// <summary>
+    /// CAdES-C: with the references to the certificates and the revocation data too.
+    /// </summary>
+    public const string CadesReferences = "C";
+
+    /// <summary>
+    /// CAdES-X Long: with the certificates and the revocation data themselves too.
+    /// </summary>
+    public const string CadesLongTerm = "XL";
+
+    /// <summary>
+    /// CAdES-X Long with the full data of the CA for verification (the default of CAdES).
+    /// </summary>
+    public const string CadesLongTermCa = "XL-CSK";
+
+    /// <summary>
+    /// Baseline B-B: the signature alone.
+    /// </summary>
+    public const string BaselineBasic = "B-B";
+
+    /// <summary>
+    /// Baseline B-T: with a time-stamp over the signature.
+    /// </summary>
+    public const string BaselineTimeStamp = "B-T";
+
+    /// <summary>
+    /// Baseline B-LT: with the data for long-term validation too.
+    /// </summary>
+    public const string BaselineLongTerm = "B-LT";
+
+    /// <summary>
+    /// Baseline B-LTA: with an archive (XAdES) or document (PAdES) time-stamp over that data too.
+    /// </summary>
+    public const string BaselineArchive = "B-LTA";
+
+    /// <summary>
     /// The level of a XAdES, PAdES or ASiC-E route whose author chose none: with the data for long-term validation (a
     /// baseline level; CAdES and ASiC-S get <see cref="CadesLongTermCa"/>: <see cref="DefaultLevelOf"/>).
     /// </summary>
-    public const string DefaultLevel = "B-LT";
+    public const string DefaultLevel = BaselineLongTerm;
 
     /// <summary>
-    /// The CAdES level with the full data of the CA for verification (the default of CAdES).
+    /// The longest name of a level a route may ask for (the level found in a signature is kept with more room:
+    /// <see cref="DocumentSignature.LevelMaxLength"/>).
     /// </summary>
-    public const string CadesLongTermCa = "XL-CSK";
+    public const int LevelMaxLength = 8;
 
     /// <summary>
     /// The packaging of a route whose author chose none: the signature file holds the data (CAdES only; the other
@@ -40,12 +86,12 @@ public static class SignatureChain
     /// The levels of a CAdES signature, the highest first: CAdES-X Long with the full data of the CA
     /// for verification, CAdES-X Long, CAdES-C, CAdES-T and CAdES-BES.
     /// </summary>
-    public static readonly IReadOnlyList<string> CadesLevels = [CadesLongTermCa, "XL", "C", "T", "BES"];
+    public static readonly IReadOnlyList<string> CadesLevels = [CadesLongTermCa, CadesLongTerm, CadesReferences, CadesTimeStamp, CadesBasic];
 
     /// <summary>
     /// The levels of a XAdES or PAdES signature (the ETSI baseline profiles), the highest first: B-LTA, B-LT, B-T, B-B.
     /// </summary>
-    public static readonly IReadOnlyList<string> BaselineLevels = ["B-LTA", DefaultLevel, "B-T", "B-B"];
+    public static readonly IReadOnlyList<string> BaselineLevels = [BaselineArchive, BaselineLongTerm, BaselineTimeStamp, BaselineBasic];
 
     /// <summary>
     /// The format of a route whose author chose none: PAdES keeps a PDF a PDF, any other file gets CAdES.

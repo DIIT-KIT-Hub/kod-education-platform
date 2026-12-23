@@ -18,7 +18,6 @@ using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents;
 
@@ -138,6 +137,10 @@ public sealed class DocumentsModule : IModule
         services.AddHostedService<TrustListRefreshService>();
         services.AddSingleton<ISigningLibraryIntegrity, SigningLibraryIntegrity>();
         services.AddHostedService<SigningLibraryCheckService>();
+
+        // The readiness of the signing (/health/ready). It keeps its answer, so it is one instance.
+        services.AddSingleton<SigningHealthCheck>();
+        services.AddHealthChecks().AddCheck<SigningHealthCheck>("signing", tags: [HealthCheckTags.Ready]);
 
         // Straight to the publisher (no proxy of the system, which could answer in its place) and to a public address only.
         services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))

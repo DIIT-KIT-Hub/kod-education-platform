@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
 

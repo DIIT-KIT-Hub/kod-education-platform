@@ -1,5 +1,3 @@
-using ODC.Platform.Shared.Signatures;
-
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>

@@ -1,9 +1,9 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// The outcome of a server-side verification of a signature of the national algorithms.
 /// </summary>
-public enum NationalSignatureResult
+internal enum NationalSignatureResult
 {
     /// <summary>
     /// The signature matches the document and the signer's key; the certificate chains to a CA of the trust list and

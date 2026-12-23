@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -60,11 +59,6 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// The extended key usage of an OCSP responder.
     /// </summary>
     private const string OcspSigningOid = "1.3.6.1.5.5.7.3.9";
-
-    /// <summary>
-    /// The authority information access extension.
-    /// </summary>
-    private const string AuthorityInformationAccessOid = "1.3.6.1.5.5.7.1.1";
 
     /// <summary>
     /// The CRL distribution points extension.
@@ -185,7 +179,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <returns>The addresses.</returns>
     private static List<Uri> OcspServers(X509Certificate2 certificate)
     {
-        if (certificate.Extensions[AuthorityInformationAccessOid] is not { } extension)
+        if (certificate.Extensions[Oids.AuthorityInformationAccess] is not { } extension)
         {
             return [];
         }
@@ -301,7 +295,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         try
         {
             return certificate.SubjectName.EnumerateRelativeDistinguishedNames()
-                .FirstOrDefault(static n => !n.HasMultipleElements && n.GetSingleElementType().Value == "2.5.4.10")?.GetSingleElementValue();
+                .FirstOrDefault(static n => !n.HasMultipleElements && n.GetSingleElementType().Value == Oids.OrganizationName)?.GetSingleElementValue();
         }
         catch (CryptographicException)
         {

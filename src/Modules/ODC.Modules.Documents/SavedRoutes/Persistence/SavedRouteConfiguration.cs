@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 
 namespace ODC.Modules.Documents.SavedRoutes.Persistence;
@@ -24,7 +25,7 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
     {
         builder.ToTable("saved_routes");
         builder.Property(static r => r.Name).HasMaxLength(SavedRoute.NameMaxLength).HasColumnType("citext");
-        builder.Property(static r => r.SignatureLevel).HasMaxLength(8);
+        builder.Property(static r => r.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();

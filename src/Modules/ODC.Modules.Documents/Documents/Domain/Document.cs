@@ -14,6 +14,11 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public sealed class Document : AuditableEntity
 {
     /// <summary>
+    /// Maximum length of <see cref="RegistrationNumber"/>.
+    /// </summary>
+    public const int RegistrationNumberMaxLength = 32;
+
+    /// <summary>
     /// Maximum length of <see cref="Title"/>.
     /// </summary>
     public const int TitleMaxLength = 300;
@@ -69,7 +74,7 @@ public sealed class Document : AuditableEntity
         SigningMode signingMode,
         StoredFile file)
     {
-        RegistrationNumber = Guard.Text(registrationNumber, 32, "Реєстраційний номер");
+        RegistrationNumber = Guard.Text(registrationNumber, RegistrationNumberMaxLength, "Реєстраційний номер");
         Title = Guard.Text(title, TitleMaxLength, "Назва");
         Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
         Kind = kind;

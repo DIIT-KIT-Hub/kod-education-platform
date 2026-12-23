@@ -10,7 +10,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// or, when there is none yet, the copy bundled with the application (<c>wwwroot/lib/eusign/data</c>);
 /// <see cref="TrustListRefreshService"/> replaces it with fresh files from the official source, unless they bring a CA
 /// certificate or a provider's server nobody trusted before (<see cref="TrustDecisions"/>): such a list is held in
-/// <c>pending/</c> until the operator approves it (<see cref="TrustListApproval"/>, the operator command
+/// <c>pending/</c> until the operator approves it (<see cref="PublicApi.TrustListApproval"/>, the operator command
 /// <c>trust-list</c>; reviews R3-N01, R3-T06). The approvals themselves live in the master database, so every server
 /// takes an approved list; the held copy is this server's own.
 /// </summary>

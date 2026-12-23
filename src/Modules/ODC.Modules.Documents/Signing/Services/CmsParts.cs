@@ -17,11 +17,6 @@ internal sealed record CmsParts(
     IReadOnlyList<ReadOnlyMemory<byte>> Signers)
 {
     /// <summary>
-    /// The content type of signed data.
-    /// </summary>
-    private const string SignedDataType = "1.2.840.113549.1.7.2";
-
-    /// <summary>
     /// Reads the parts of a CMS signed-data file (BER, as <see cref="System.Security.Cryptography.Pkcs.SignedCms"/>
     /// reads it).
     /// </summary>
@@ -32,7 +27,7 @@ internal sealed record CmsParts(
         try
         {
             var contentInfo = new AsnReader(cms, AsnEncodingRules.BER).ReadSequence();
-            if (contentInfo.ReadObjectIdentifier() != SignedDataType)
+            if (contentInfo.ReadObjectIdentifier() != Oids.SignedData)
             {
                 return null;
             }

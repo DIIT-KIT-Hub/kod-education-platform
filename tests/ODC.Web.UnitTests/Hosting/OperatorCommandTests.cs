@@ -2,7 +2,8 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ODC.Platform.Shared.Signatures;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.Contracts.Services;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -343,7 +344,7 @@ public sealed class OperatorCommandTests
         /// <summary>
         /// Gets or sets the held list.
         /// </summary>
-        public PendingTrustList? Pending { get; set; } = new("f00d", DateTimeOffset.UnixEpoch, [new("CN=Новий ЦСК", "CN=Новий ЦСК", "AB12", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(10))], ["ocsp.new-ca.example.ua"]);
+        public PendingTrustListDto? Pending { get; set; } = new("f00d", DateTimeOffset.UnixEpoch, [new("CN=Новий ЦСК", "CN=Новий ЦСК", "AB12", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(10))], ["ocsp.new-ca.example.ua"]);
 
         /// <summary>
         /// Gets the tags the command asked to approve.
@@ -351,7 +352,7 @@ public sealed class OperatorCommandTests
         public List<string> Asked { get; } = [];
 
         /// <inheritdoc />
-        public Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken)
+        public Task<PendingTrustListDto?> GetPendingAsync(CancellationToken cancellationToken)
         {
             // Like the real store, a cancelled command reads nothing.
             cancellationToken.ThrowIfCancellationRequested();
@@ -359,7 +360,7 @@ public sealed class OperatorCommandTests
         }
 
         /// <inheritdoc />
-        public Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)
+        public Task<PendingTrustListDto?> ApproveAsync(string tag, CancellationToken cancellationToken)
         {
             Asked.Add(tag);
             return Task.FromResult(Pending is { } held && held.Tag == tag ? held : null);

@@ -1,6 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Verifies signatures of the national algorithms (ДСТУ 4145 with ГОСТ 34.311 or ДСТУ 7564), which .NET does not
@@ -8,7 +8,7 @@ namespace ODC.Platform.Shared.Signatures;
 /// trust list and its status at the CA. Only the signature, the document and certificates are needed: no private key
 /// or password ever reaches the server.
 /// </summary>
-public interface INationalSignatures
+internal interface INationalSignatures
 {
     /// <summary>
     /// Verifies a detached CMS signature of a document.

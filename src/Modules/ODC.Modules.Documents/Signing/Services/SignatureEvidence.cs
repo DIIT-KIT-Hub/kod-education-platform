@@ -1,5 +1,4 @@
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -46,7 +45,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see langword="null"/> for any: the server finds the level in the signature itself (<see cref="SignatureLevels"/>) and
 /// refuses a lower one.
 /// </param>
-public sealed record SignatureEvidence(
+internal sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
     ReadOnlyMemory<byte> Signed,

@@ -24,10 +24,10 @@ internal sealed class DocumentConfiguration :
     {
         builder.ToTable("documents");
         builder.Metadata.Model.AddSequence(NumberSequence);
-        builder.Property(static d => d.RegistrationNumber).HasMaxLength(32);
+        builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
-        builder.Property(static d => d.SignatureLevel).HasMaxLength(8).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
+        builder.Property(static d => d.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
@@ -93,17 +93,17 @@ internal sealed class DocumentConfiguration :
     public void Configure(EntityTypeBuilder<AnnulledSignature> builder)
     {
         builder.ToTable("annulled_signatures");
-        builder.Property(static s => s.Level).HasMaxLength(32);
+        builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
         builder.HasIndex(static s => s.DocumentId);
 
         ConfigureFile(builder.ComplexProperty(static s => s.File));
         builder.ComplexProperty(static s => s.SignedFile, static file =>
         {
             file.Property(static f => f.FileName).HasColumnName("signed_file_name").HasMaxLength(StoredFile.FileNameMaxLength);
-            file.Property(static f => f.ContentType).HasColumnName("signed_file_content_type").HasMaxLength(128);
+            file.Property(static f => f.ContentType).HasColumnName("signed_file_content_type").HasMaxLength(StoredFile.ContentTypeMaxLength);
             file.Property(static f => f.Size).HasColumnName("signed_file_size");
             file.Property(static f => f.Sha256).HasColumnName("signed_file_sha256").HasMaxLength(64).IsFixedLength();
-            file.Property(static f => f.StorageKey).HasColumnName("signed_file_storage_key").HasMaxLength(512);
+            file.Property(static f => f.StorageKey).HasColumnName("signed_file_storage_key").HasMaxLength(StoredFile.StorageKeyMaxLength);
             file.Ignore(static f => f.IsPdf);
         });
         builder.ComplexProperty(static s => s.Certificate, static c =>
@@ -141,7 +141,7 @@ internal sealed class DocumentConfiguration :
     public void Configure(EntityTypeBuilder<DocumentSignature> builder)
     {
         builder.ToTable("document_signatures");
-        builder.Property(static s => s.Level).HasMaxLength(32);
+        builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
         builder.Property(static s => s.SignedFileSha256).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(static s => s.DocumentId);
         builder.HasIndex(static s => s.UserId);
@@ -171,10 +171,10 @@ internal sealed class DocumentConfiguration :
     private static void ConfigureFile(ComplexPropertyBuilder<StoredFile> file)
     {
         file.Property(static f => f.FileName).HasColumnName("file_name").HasMaxLength(StoredFile.FileNameMaxLength);
-        file.Property(static f => f.ContentType).HasColumnName("file_content_type").HasMaxLength(128);
+        file.Property(static f => f.ContentType).HasColumnName("file_content_type").HasMaxLength(StoredFile.ContentTypeMaxLength);
         file.Property(static f => f.Size).HasColumnName("file_size");
         file.Property(static f => f.Sha256).HasColumnName("file_sha256").HasMaxLength(64).IsFixedLength();
-        file.Property(static f => f.StorageKey).HasColumnName("file_storage_key").HasMaxLength(512);
+        file.Property(static f => f.StorageKey).HasColumnName("file_storage_key").HasMaxLength(StoredFile.StorageKeyMaxLength);
         file.Ignore(static f => f.IsPdf);
     }
 }

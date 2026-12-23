@@ -1,4 +1,4 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Whether the verifier of the national algorithms works (<see cref="INationalSignatures.DescribeAsync"/>, the readiness
@@ -6,4 +6,4 @@ namespace ODC.Platform.Shared.Signatures;
 /// </summary>
 /// <param name="Ready">Whether it verifies signatures now.</param>
 /// <param name="Detail">What it uses, or why it does not work.</param>
-public sealed record NationalSignatureState(bool Ready, string Detail);
+internal sealed record NationalSignatureState(bool Ready, string Detail);

@@ -58,7 +58,7 @@ public sealed class UpdateDocumentFormDto
     /// Gets or sets the signature level (none: kept).
     /// </summary>
     [Display(Name = "Рівень підпису")]
-    [MaxLength(8)]
+    [MaxLength(SignatureChain.LevelMaxLength)]
     public string? SignatureLevel { get; set; }
 
     /// <summary>

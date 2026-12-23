@@ -84,7 +84,7 @@ internal static class CmsSignedAttributes
     private static bool Names(byte[] attribute, X509Certificate2 certificate)
     {
         var first = new AsnReader(attribute, AsnEncodingRules.BER).ReadSequence().ReadSequence().ReadSequence();
-        var algorithm = first.PeekTag().HasSameClassAndValue(Asn1Tag.Sequence) ? first.ReadSequence().ReadObjectIdentifier() : "2.16.840.1.101.3.4.2.1";
+        var algorithm = first.PeekTag().HasSameClassAndValue(Asn1Tag.Sequence) ? first.ReadSequence().ReadObjectIdentifier() : Oids.Sha256;
         var digest = first.ReadOctetString();
 
         // The issuer and the serial number, where the entry gives them, are the certificate's too.
@@ -100,9 +100,9 @@ internal static class CmsSignedAttributes
 
         return algorithm switch
         {
-            "2.16.840.1.101.3.4.2.1" => CryptographicOperations.FixedTimeEquals(SHA256.HashData(certificate.RawData), digest),
-            "2.16.840.1.101.3.4.2.2" => CryptographicOperations.FixedTimeEquals(SHA384.HashData(certificate.RawData), digest),
-            "2.16.840.1.101.3.4.2.3" => CryptographicOperations.FixedTimeEquals(SHA512.HashData(certificate.RawData), digest),
+            Oids.Sha256 => CryptographicOperations.FixedTimeEquals(SHA256.HashData(certificate.RawData), digest),
+            Oids.Sha384 => CryptographicOperations.FixedTimeEquals(SHA384.HashData(certificate.RawData), digest),
+            Oids.Sha512 => CryptographicOperations.FixedTimeEquals(SHA512.HashData(certificate.RawData), digest),
             _ => SignatureAlgorithms.IsNational(algorithm),
         };
     }

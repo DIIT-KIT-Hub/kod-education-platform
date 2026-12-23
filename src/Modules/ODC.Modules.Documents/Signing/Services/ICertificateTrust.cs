@@ -1,12 +1,12 @@
 using System.Security.Cryptography.X509Certificates;
 
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Whether a signer's certificate comes from a qualified trust service provider: the chain built to the CA
-/// certificates of the trust list at the moment of signing (implemented by the module Documents: <c>Signing/QualifiedCertificateTrust</c>).
+/// certificates of the trust list at the moment of signing (<see cref="QualifiedCertificateTrust"/>).
 /// </summary>
-public interface ICertificateTrust
+internal interface ICertificateTrust
 {
     /// <summary>
     /// Checks a certificate: its chain, and with the CAs whether anything in it was revoked.

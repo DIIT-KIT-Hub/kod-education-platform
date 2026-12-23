@@ -30,7 +30,7 @@ internal sealed class SignedFileConfiguration
     {
         builder.ToTable("signed_files");
         builder.Property(static f => f.Title).HasMaxLength(SignedFile.TitleMaxLength).HasColumnType("citext");
-        builder.Property(static f => f.Level).HasMaxLength(SignedFile.LevelMaxLength);
+        builder.Property(static f => f.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
         builder.Property(static f => f.Unverified).HasMaxLength(SignedFile.ReasonMaxLength);
 
         // The quotas sum the sizes (SignedFileQuota, review R4-Q07): the index carries them, so the person's sum reads
@@ -41,10 +41,10 @@ internal sealed class SignedFileConfiguration
         builder.ComplexProperty(static f => f.Signature, static file =>
         {
             file.Property(static x => x.FileName).HasColumnName("file_name").HasMaxLength(StoredFile.FileNameMaxLength);
-            file.Property(static x => x.ContentType).HasColumnName("file_content_type").HasMaxLength(128);
+            file.Property(static x => x.ContentType).HasColumnName("file_content_type").HasMaxLength(StoredFile.ContentTypeMaxLength);
             file.Property(static x => x.Size).HasColumnName("file_size");
             file.Property(static x => x.Sha256).HasColumnName("file_sha256").HasMaxLength(64).IsFixedLength();
-            file.Property(static x => x.StorageKey).HasColumnName("file_storage_key").HasMaxLength(512);
+            file.Property(static x => x.StorageKey).HasColumnName("file_storage_key").HasMaxLength(StoredFile.StorageKeyMaxLength);
             file.Ignore(static x => x.IsPdf);
         });
         builder.ComplexProperty(static f => f.Certificate, static c =>
@@ -78,10 +78,10 @@ internal sealed class SignedFileConfiguration
         builder.ComplexProperty(static o => o.File, static file =>
         {
             file.Property(static x => x.FileName).HasColumnName("file_name").HasMaxLength(StoredFile.FileNameMaxLength);
-            file.Property(static x => x.ContentType).HasColumnName("file_content_type").HasMaxLength(128);
+            file.Property(static x => x.ContentType).HasColumnName("file_content_type").HasMaxLength(StoredFile.ContentTypeMaxLength);
             file.Property(static x => x.Size).HasColumnName("file_size");
             file.Property(static x => x.Sha256).HasColumnName("file_sha256").HasMaxLength(64).IsFixedLength();
-            file.Property(static x => x.StorageKey).HasColumnName("file_storage_key").HasMaxLength(512);
+            file.Property(static x => x.StorageKey).HasColumnName("file_storage_key").HasMaxLength(StoredFile.StorageKeyMaxLength);
             file.Ignore(static x => x.IsPdf);
         });
     }

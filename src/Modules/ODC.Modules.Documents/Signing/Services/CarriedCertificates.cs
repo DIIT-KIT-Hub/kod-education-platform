@@ -26,11 +26,6 @@ internal static class CarriedCertificates
     public const int MaxValues = 1_000_000;
 
     /// <summary>
-    /// The identifier of CMS SignedData.
-    /// </summary>
-    private const string SignedDataOid = "1.2.840.113549.1.7.2";
-
-    /// <summary>
     /// The shape of what a certificate signs after its version: the serial number, the algorithm, the issuer, the
     /// validity, the subject and the public key.
     /// </summary>
@@ -56,7 +51,7 @@ internal static class CarriedCertificates
         try
         {
             var outer = new AsnReader(cms, AsnEncodingRules.BER).ReadSequence();
-            if (outer.ReadObjectIdentifier() != SignedDataOid)
+            if (outer.ReadObjectIdentifier() != Oids.SignedData)
             {
                 return null;
             }

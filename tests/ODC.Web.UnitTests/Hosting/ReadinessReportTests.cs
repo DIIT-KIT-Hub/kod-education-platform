@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Modules;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -51,7 +52,7 @@ public sealed class ReadinessReportTests : IAsyncDisposable
                     await _gate.Task;
                     return new HealthCheckResult(_status);
                 },
-                [DatabaseHealthCheck.ReadyTag])
+                [HealthCheckTags.Ready])
             .AddCheck("other", () => HealthCheckResult.Unhealthy());
         _services = services.BuildServiceProvider();
     }

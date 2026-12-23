@@ -8,7 +8,6 @@ using System.Text;
 using System.Xml;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -41,11 +40,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     public const string BusyCode = "signature_busy";
 
     /// <summary>
-    /// The signature time-stamp attribute (RFC 3161 token over the signature value; CAdES-T and above).
-    /// </summary>
-    private const string SignatureTimeStampOid = "1.2.840.113549.1.9.16.2.14";
-
-    /// <summary>
     /// The X.520 serialNumber attribute that carries «TINUA-…» / «EDRPOU…» identifiers in Ukrainian certificates.
     /// </summary>
     private const string SerialNumberOid = "2.5.4.5";
@@ -71,9 +65,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     private static readonly Dictionary<string, Func<byte[], byte[]>> Sha2 = new(StringComparer.Ordinal)
     {
-        ["2.16.840.1.101.3.4.2.1"] = SHA256.HashData,
-        ["2.16.840.1.101.3.4.2.2"] = SHA384.HashData,
-        ["2.16.840.1.101.3.4.2.3"] = SHA512.HashData,
+        [Oids.Sha256] = SHA256.HashData,
+        [Oids.Sha384] = SHA384.HashData,
+        [Oids.Sha512] = SHA512.HashData,
     };
 
     /// <summary>
@@ -91,7 +85,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     private static readonly HashSet<string> National = new(StringComparer.Ordinal)
     {
-        "1.2.804.2.1.1.1.1.2.1", "1.2.804.2.1.1.1.1.2.2.1", "1.2.804.2.1.1.1.1.2.2.2", "1.2.804.2.1.1.1.1.2.2.3",
+        Oids.Gost34311, Oids.Kupyna256, Oids.Kupyna384, Oids.Kupyna512,
     };
 
     /// <summary>
@@ -181,7 +175,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <returns>The certificate data.</returns>
     internal static SignerCertificate Describe(X509Certificate2 certificate) => new(
         certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false),
-        Attribute(certificate.SubjectName, "2.5.4.10"),
+        Attribute(certificate.SubjectName, Oids.OrganizationName),
         Attribute(certificate.SubjectName, SerialNumberOid),
         certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
         certificate.SerialNumber,
@@ -751,7 +745,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     {
         foreach (var attribute in signer.UnsignedAttributes)
         {
-            if (attribute.Oid.Value != SignatureTimeStampOid)
+            if (attribute.Oid.Value != Oids.SignatureTimeStamp)
             {
                 continue;
             }
@@ -816,7 +810,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     {
         foreach (var attribute in signer.UnsignedAttributes)
         {
-            if (attribute.Oid.Value != SignatureTimeStampOid)
+            if (attribute.Oid.Value != Oids.SignatureTimeStamp)
             {
                 continue;
             }

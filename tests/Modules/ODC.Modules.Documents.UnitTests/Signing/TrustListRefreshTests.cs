@@ -7,11 +7,12 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
 
@@ -155,7 +156,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         await RefreshAsync(store, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
         Assert.Same(bundled, store.Current);
         var approval = Approval(store);
-        var pending = Assert.IsType<PendingTrustList>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
+        var pending = Assert.IsType<PendingTrustListDto>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
         var authority = Assert.Single(pending.Authorities);
         Assert.Equal((root.Subject, TrustList.Fingerprint(root)), (authority.Subject, authority.Fingerprint));
         Assert.Empty(pending.Servers);
@@ -197,7 +198,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         Assert.Same(bundled, store.Current);
         Assert.False(store.Current.ContainsHost(Server));
         var approval = Approval(store);
-        var pending = Assert.IsType<PendingTrustList>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
+        var pending = Assert.IsType<PendingTrustListDto>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
         Assert.Empty(pending.Authorities);
         Assert.Equal([Server], pending.Servers);
 
@@ -222,7 +223,7 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         // Both servers downloaded the list and hold it.
         await RefreshAsync(here, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
         await RefreshAsync(there, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
-        var tag = Assert.IsType<PendingTrustList>(await Approval(there).GetPendingAsync(TestContext.Current.CancellationToken)).Tag;
+        var tag = Assert.IsType<PendingTrustListDto>(await Approval(there).GetPendingAsync(TestContext.Current.CancellationToken)).Tag;
 
         // The operator approves it on this server; the other one sees the decision the next time it is asked.
         Assert.NotNull(await Approval(here).ApproveAsync(tag, TestContext.Current.CancellationToken));

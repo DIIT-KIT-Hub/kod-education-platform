@@ -236,7 +236,7 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
 
         var replayed = await ConfirmAsync(issued, signature);
 
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, replayed.Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, replayed.Error?.Code);
         Assert.Null(ConfirmedAt(World.SignerA));
         var evidence = Assert.Single(World.World.Master.Set<TaxNumberConfirmation>().AsNoTracking().ToList());
         Assert.Equal(System.Security.Cryptography.SHA256.HashData(Convert.FromBase64String(issued.Data!)), evidence.StatementHash);
@@ -353,20 +353,20 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         // A changed token, another account's, garbage.
         var token = issued.Challenge!;
         var tampered = token[..^3] + (token[^3] == 'A' ? 'B' : 'A') + token[^2..];
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(tampered, signature))).Error?.Code);
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA2).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand("not a token", signature))).Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(tampered, signature))).Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, (await World.As(World.SignerA2).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand("not a token", signature))).Error?.Code);
 
         // Expired after ten minutes.
         World.Clock.Now += TaxNumberChallenges.Lifetime;
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
         World.Clock.Now -= TaxNumberChallenges.Lifetime;
 
         // The number changed on the card since it was issued.
         World.SetTaxNumber(World.SignerA, "1234567899", confirmed: false);
         var stale = await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(token, signature));
         Assert.Equal(ErrorType.Validation, stale.Failure());
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, stale.Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, stale.Error?.Code);
 
         Assert.Null(World.Verifier.Last);
         Assert.Null(ConfirmedAt(World.SignerA));
@@ -500,7 +500,7 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
 
         var confirmed = await ConfirmAsync(issued, Sign(data, key, World.Clock.Now.AddMinutes(-1)));
 
-        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, confirmed.Error?.Code);
+        Assert.Equal(TaxNumberChallenges.InvalidCode, confirmed.Error?.Code);
         Assert.Null(ConfirmedAt(World.SignerA));
     }
 

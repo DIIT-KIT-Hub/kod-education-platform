@@ -14,11 +14,6 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed record ValidationData
 {
     /// <summary>
-    /// The signature time-stamp attribute.
-    /// </summary>
-    private const string TimeStampOid = "1.2.840.113549.1.9.16.2.14";
-
-    /// <summary>
     /// The complete certificate references attribute (CAdES-C).
     /// </summary>
     private const string CertificateReferencesOid = "1.2.840.113549.1.9.16.2.21";
@@ -72,7 +67,7 @@ internal sealed record ValidationData
     public static ValidationData Of(SignerInfo signer)
     {
         ArgumentNullException.ThrowIfNull(signer);
-        var stamps = Values(signer, TimeStampOid);
+        var stamps = Values(signer, Oids.SignatureTimeStamp);
         return OfSigner(signer) with { HasAuthorityData = stamps.Count > 0 && stamps.TrueForAll(HasAuthority) };
     }
 

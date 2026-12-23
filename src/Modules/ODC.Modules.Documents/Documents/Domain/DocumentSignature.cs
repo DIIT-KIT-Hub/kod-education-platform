@@ -10,6 +10,11 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public sealed class DocumentSignature : Entity
 {
     /// <summary>
+    /// The longest level kept of a signature (<see cref="Level"/>; an annulled signature's and a signed file's too).
+    /// </summary>
+    public const int LevelMaxLength = 32;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DocumentSignature"/> class.
     /// </summary>
     /// <param name="documentId">The document identifier.</param>
@@ -44,7 +49,7 @@ public sealed class DocumentSignature : Entity
         UserId = userId;
         Format = format;
         Packaging = packaging;
-        Level = Guard.OptionalText(level, 32, "Рівень підпису");
+        Level = Guard.OptionalText(level, LevelMaxLength, "Рівень підпису");
         KeyMedia = keyMedia;
         File = file;
         Certificate = certificate;

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using ODC.Platform.Shared.Signatures;
+using ODC.Modules.Documents.Contracts.Services;
 
-namespace ODC.Web.Hosting;
+namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// The readiness of the signing (<c>/health/ready</c>): degraded while the IIT library for the national algorithms does

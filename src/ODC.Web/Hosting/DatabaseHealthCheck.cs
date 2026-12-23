@@ -31,11 +31,6 @@ namespace ODC.Web.Hosting;
 /// <param name="time">The clock.</param>
 internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory, OrganizationRegistry registry, OrganizationSchema schema, OutboxStatus outbox, AuditTrails trails, IOptions<DatabaseOptions> options, TimeProvider time) : IHealthCheck
 {
-    /// <summary>
-    /// The tag of the checks the readiness endpoint runs.
-    /// </summary>
-    public const string ReadyTag = "ready";
-
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {

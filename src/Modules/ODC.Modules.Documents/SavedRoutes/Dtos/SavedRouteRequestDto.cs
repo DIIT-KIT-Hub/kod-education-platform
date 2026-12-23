@@ -20,5 +20,5 @@ public sealed record SavedRouteRequestDto(
     [Display(Name = "Порядок підписання")][Required] SigningMode? SigningMode,
     SignatureFormat? SignatureFormat,
     SignaturePackaging? SignaturePackaging,
-    [Display(Name = "Рівень підпису")][MaxLength(8)] string? SignatureLevel,
+    [Display(Name = "Рівень підпису")][MaxLength(SignatureChain.LevelMaxLength)] string? SignatureLevel,
     [Display(Name = "Підписанти")][Required][MinLength(1)][MaxLength(Document.MaxSigners)] IReadOnlyList<Guid> SignerIds);

@@ -24,11 +24,6 @@ internal static class TimeStampTokens
     private const string TimeStampingUsageOid = "1.3.6.1.5.5.7.3.8";
 
     /// <summary>
-    /// The prefix of the national algorithms' identifiers (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564).
-    /// </summary>
-    private const string NationalPrefix = "1.2.804.2.1.1.1.1.";
-
-    /// <summary>
     /// Tells whether a token is signed or hashed with a national algorithm (only the IIT library verifies it).
     /// </summary>
     /// <param name="token">The token.</param>
@@ -46,7 +41,7 @@ internal static class TimeStampTokens
             }
 
             var signer = cms.SignerInfos[0];
-            return IsNationalOid(signer.DigestAlgorithm.Value) || IsNationalOid(signer.SignatureAlgorithm.Value) || IsNationalOid(info.HashAlgorithmId.Value);
+            return SignatureAlgorithms.IsNational(signer.DigestAlgorithm.Value) || SignatureAlgorithms.IsNational(signer.SignatureAlgorithm.Value) || SignatureAlgorithms.IsNational(info.HashAlgorithmId.Value);
         }
         catch (CryptographicException)
         {
@@ -147,13 +142,6 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
-    /// Tells whether an algorithm identifier is a national one.
-    /// </summary>
-    /// <param name="oid">The identifier.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool IsNationalOid(string? oid) => oid?.StartsWith(NationalPrefix, StringComparison.Ordinal) == true;
-
-    /// <summary>
     /// Tells whether a signer identifier names a certificate.
     /// </summary>
     /// <param name="identifier">The identifier.</param>
@@ -185,7 +173,7 @@ internal static class TimeStampTokens
         var encapsulated = signedData.ReadSequence();
         var eContentType = encapsulated.ReadObjectIdentifier();
         var content = encapsulated.ReadSequence(new Asn1Tag(TagClass.ContextSpecific, 0)).ReadOctetString();
-        if (contentType != "1.2.840.113549.1.7.2" || eContentType != TstInfoOid || encapsulated.HasData)
+        if (contentType != Oids.SignedData || eContentType != TstInfoOid || encapsulated.HasData)
         {
             throw new CryptographicException("No time-stamp token.");
         }

@@ -31,20 +31,20 @@ internal static class SignatureLevels
         ArgumentNullException.ThrowIfNull(data);
         if (!stamped)
         {
-            return "BES";
+            return SignatureChain.CadesBasic;
         }
 
         if (!data.HasReferences)
         {
-            return "T";
+            return SignatureChain.CadesTimeStamp;
         }
 
         if (!data.HasCertificates || !data.Covers(signer))
         {
-            return "C";
+            return SignatureChain.CadesReferences;
         }
 
-        return data.HasAuthorityData ? SignatureChain.CadesLongTermCa : "XL";
+        return data.HasAuthorityData ? SignatureChain.CadesLongTermCa : SignatureChain.CadesLongTerm;
     }
 
     /// <summary>
@@ -58,14 +58,14 @@ internal static class SignatureLevels
     {
         if (!stamped)
         {
-            return "B-B";
+            return SignatureChain.BaselineBasic;
         }
 
         if (!longTerm)
         {
-            return "B-T";
+            return SignatureChain.BaselineTimeStamp;
         }
 
-        return archived ? "B-LTA" : "B-LT";
+        return archived ? SignatureChain.BaselineArchive : SignatureChain.BaselineLongTerm;
     }
 }

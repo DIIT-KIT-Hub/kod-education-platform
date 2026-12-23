@@ -37,7 +37,7 @@ internal static class SignatureAlgorithms
     /// <summary>
     /// The digests accepted by their identifiers.
     /// </summary>
-    private static readonly string[] Digests = ["2.16.840.1.101.3.4.2.1", "2.16.840.1.101.3.4.2.2", "2.16.840.1.101.3.4.2.3"];
+    private static readonly string[] Digests = [Oids.Sha256, Oids.Sha384, Oids.Sha512];
 
     /// <summary>
     /// Whether a digest is accepted: SHA-2 or a national one.

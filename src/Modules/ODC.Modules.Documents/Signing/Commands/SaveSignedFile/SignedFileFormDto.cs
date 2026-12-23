@@ -26,6 +26,6 @@ public sealed class SignedFileFormDto
     /// Gets or sets the signature level (e.g. <c>B-LT</c>).
     /// </summary>
     [Display(Name = "Рівень підпису")]
-    [MaxLength(32)]
+    [MaxLength(DocumentSignature.LevelMaxLength)]
     public string? Level { get; set; }
 }

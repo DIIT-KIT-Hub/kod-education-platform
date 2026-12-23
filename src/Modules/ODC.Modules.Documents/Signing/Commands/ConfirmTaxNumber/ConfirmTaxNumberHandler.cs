@@ -2,7 +2,6 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
-using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -33,12 +32,6 @@ internal sealed class ConfirmTaxNumberHandler(
     DocumentSignatureChecks checks,
     TimeProvider timeProvider) : IRequestHandler<ConfirmTaxNumberCommand, Result>
 {
-    /// <summary>
-    /// The error code of a challenge that is not in force, not this account's, not of the number it holds now or
-    /// answered before (<see cref="TaxNumberChallenges.InvalidCode"/>).
-    /// </summary>
-    public const string ChallengeInvalidCode = TaxNumberChallenges.InvalidCode;
-
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ConfirmTaxNumberCommand request, CancellationToken cancellationToken)
     {

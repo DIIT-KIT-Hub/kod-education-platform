@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Messaging;
@@ -29,6 +29,6 @@ internal sealed class GetSignedFileLimitsHandler(ICurrentUser currentUser, Signe
 
         var settings = options.Value.SignedFiles;
         var used = await quota.GetUsedAsync(me, timeProvider.GetUtcNow(), cancellationToken);
-        return new SignedFileLimitsDto(used, settings.PersonQuota(), settings.MaxFiles(), settings.MaxSignature(), SaveSignedFileHandler.MaxFiles);
+        return new SignedFileLimitsDto(used, settings.PersonQuota(), settings.MaxFiles(), settings.MaxSignature(), SignedFile.MaxOriginals);
     }
 }

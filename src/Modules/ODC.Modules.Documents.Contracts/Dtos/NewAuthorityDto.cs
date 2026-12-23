@@ -1,4 +1,4 @@
-namespace ODC.Platform.Shared.Signatures;
+namespace ODC.Modules.Documents.Contracts.Dtos;
 
 /// <summary>
 /// A CA certificate a held trust list brings.
@@ -8,4 +8,4 @@ namespace ODC.Platform.Shared.Signatures;
 /// <param name="Fingerprint">Its SHA-256 fingerprint (upper-case hex): compare it with the one the authority publishes.</param>
 /// <param name="NotBefore">The start of its validity.</param>
 /// <param name="NotAfter">The end of its validity.</param>
-public sealed record NewAuthority(string Subject, string Issuer, string Fingerprint, DateTimeOffset NotBefore, DateTimeOffset NotAfter);
+public sealed record NewAuthorityDto(string Subject, string Issuer, string Fingerprint, DateTimeOffset NotBefore, DateTimeOffset NotAfter);

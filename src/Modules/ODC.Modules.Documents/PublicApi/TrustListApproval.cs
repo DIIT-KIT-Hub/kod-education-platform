@@ -1,7 +1,9 @@
 using System.Globalization;
-using ODC.Platform.Shared.Signatures;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Documents.Signing.Services;
 
-namespace ODC.Modules.Documents.Signing.Services;
+namespace ODC.Modules.Documents.PublicApi;
 
 /// <summary>
 /// The operator's approval of a held trust list (reviews R3-N01, R3-T06): describes the CA certificates and the
@@ -16,7 +18,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed partial class TrustListApproval(TrustListStore store, TrustDecisions decisions, ILogger<TrustListApproval> logger) : ITrustListApproval
 {
     /// <inheritdoc />
-    public async Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken)
+    public async Task<PendingTrustListDto?> GetPendingAsync(CancellationToken cancellationToken)
     {
         if (store.Pending is not { } held)
         {
@@ -37,7 +39,7 @@ internal sealed partial class TrustListApproval(TrustListStore store, TrustDecis
     }
 
     /// <inheritdoc />
-    public async Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)
+    public async Task<PendingTrustListDto?> ApproveAsync(string tag, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tag);
         if (store.Pending is not { } held || !string.Equals(TrustListStore.TagOf(held), tag.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -94,10 +96,10 @@ internal sealed partial class TrustListApproval(TrustListStore store, TrustDecis
     /// <param name="held">The held list.</param>
     /// <param name="novelty">What it brings.</param>
     /// <returns>The description.</returns>
-    private static PendingTrustList Describe(TrustList held, TrustNovelty novelty)
+    private static PendingTrustListDto Describe(TrustList held, TrustNovelty novelty)
         => new(
             TrustListStore.TagOf(held),
             held.UpdatedAt,
-            [.. held.CertificatesWith(novelty.Certificates).Select(static c => new NewAuthority(c.Subject, c.Issuer, TrustList.Fingerprint(c), new DateTimeOffset(c.NotBefore.ToUniversalTime()), new DateTimeOffset(c.NotAfter.ToUniversalTime())))],
+            [.. held.CertificatesWith(novelty.Certificates).Select(static c => new NewAuthorityDto(c.Subject, c.Issuer, TrustList.Fingerprint(c), new DateTimeOffset(c.NotBefore.ToUniversalTime()), new DateTimeOffset(c.NotAfter.ToUniversalTime())))],
             [.. novelty.Hosts.Order(StringComparer.Ordinal)]);
 }

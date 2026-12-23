@@ -9,7 +9,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
 
@@ -232,18 +231,18 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Theory]
-    [InlineData(IitLibrary.ErrorBadSignature, NationalSignatureResult.Invalid)]
-    [InlineData(IitLibrary.ErrorMalformed, NationalSignatureResult.Invalid)]
-    [InlineData(IitLibrary.ErrorBadCertificate, NationalSignatureResult.Untrusted)]
-    [InlineData(IitLibrary.ErrorCertificateNotFound, NationalSignatureResult.Untrusted)]
-    [InlineData(IitLibrary.ErrorInvalidCertificateTime, NationalSignatureResult.Untrusted)]
-    [InlineData(IitLibrary.ErrorCertificateInCrl, NationalSignatureResult.Revoked)]
-    [InlineData(IitLibrary.ErrorCertificateBadByOcsp, NationalSignatureResult.Revoked)]
-    [InlineData(0x0051, NationalSignatureResult.RevocationUnknown)]
-    [InlineData(0x000D, NationalSignatureResult.RevocationUnknown)]
-    [InlineData(0x0001, NationalSignatureResult.Unavailable)]
-    public void Each_error_of_the_library_has_its_meaning(int error, NationalSignatureResult meaning)
-        => Assert.Equal(meaning, IitSignatureVerifier.Outcome(error));
+    [InlineData(IitLibrary.ErrorBadSignature, nameof(NationalSignatureResult.Invalid))]
+    [InlineData(IitLibrary.ErrorMalformed, nameof(NationalSignatureResult.Invalid))]
+    [InlineData(IitLibrary.ErrorBadCertificate, nameof(NationalSignatureResult.Untrusted))]
+    [InlineData(IitLibrary.ErrorCertificateNotFound, nameof(NationalSignatureResult.Untrusted))]
+    [InlineData(IitLibrary.ErrorInvalidCertificateTime, nameof(NationalSignatureResult.Untrusted))]
+    [InlineData(IitLibrary.ErrorCertificateInCrl, nameof(NationalSignatureResult.Revoked))]
+    [InlineData(IitLibrary.ErrorCertificateBadByOcsp, nameof(NationalSignatureResult.Revoked))]
+    [InlineData(0x0051, nameof(NationalSignatureResult.RevocationUnknown))]
+    [InlineData(0x000D, nameof(NationalSignatureResult.RevocationUnknown))]
+    [InlineData(0x0001, nameof(NationalSignatureResult.Unavailable))]
+    public void Each_error_of_the_library_has_its_meaning(int error, string meaning)
+        => Assert.Equal(meaning, IitSignatureVerifier.Outcome(error).ToString());
 
     [Theory]
     [InlineData("00 1A 2B", "1a2b", true)]

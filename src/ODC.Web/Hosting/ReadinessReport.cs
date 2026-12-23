@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using ODC.Platform.Modules;
 
 namespace ODC.Web.Hosting;
 
@@ -55,7 +56,7 @@ internal sealed class ReadinessReport(HealthCheckService checks, TimeProvider ti
             HealthStatus status;
             try
             {
-                status = (await checks.CheckHealthAsync(static check => check.Tags.Contains(DatabaseHealthCheck.ReadyTag), limit.Token)).Status;
+                status = (await checks.CheckHealthAsync(static check => check.Tags.Contains(HealthCheckTags.Ready), limit.Token)).Status;
             }
             catch (OperationCanceledException) when (limit.IsCancellationRequested)
             {

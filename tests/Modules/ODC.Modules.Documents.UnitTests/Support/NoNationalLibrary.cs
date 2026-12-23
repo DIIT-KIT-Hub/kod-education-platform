@@ -1,5 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
-using ODC.Platform.Shared.Signatures;
+using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.Modules.Documents.UnitTests.Support;
 
