@@ -823,7 +823,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   is no trusted proxy is a warning once an hour (`UntrustedProxyMiddleware`). A request body is at most 1 MB
   (`WebServiceCollectionExtensions.MaxRequestSize`) unless its endpoint says `LimitRequestSize`; every text of an anonymous
   contract has `[MaxLength]` (audit RATE-12).
-- **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
+- **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`; a
+  start they refuse exits 2, which systemd does not repeat):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
   not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`),
   `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` (audit OPS-09; in every environment), PostgreSQL on

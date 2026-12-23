@@ -17,6 +17,10 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureIn
 // "migrate", "backup", "restore", "rotate-passwords", "trust-list"…: the operator's work, then stop (OperatorCommands).
 var (command, hostArguments) = OperatorCommands.Parse(args);
 
+// Until the settings are checked nothing outside the process is asked, so what fails is a setting: exit 2, which a service
+// manager does not repeat (deploy/odc.service).
+var configured = false;
+
 try
 {
     if (command is not null && OperatorCommands.RefuseAccount(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, Environment.GetEnvironmentVariable("ODC_ALLOW_ROOT")) is { } refusal)
@@ -50,8 +54,8 @@ try
         return 2;
     }
 
-    // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation); a command names
-    // them and exits 2 (review R4-W05).
+    // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation): the start and a
+    // command name them and exit 2 (review R4-W05).
     if (command is null)
     {
         await app.Services.ValidateSettingsAsync();
@@ -60,6 +64,8 @@ try
     {
         return 2;
     }
+
+    configured = true;
 
     // The start and the commands run as the account that owns the data folders (Unix; review R5-T04): another one would
     // leave keys, files, backups or archives the service cannot read.
@@ -92,11 +98,12 @@ try
     await app.RunAsync();
     return 0;
 }
-catch (Exception exception) when (command is not null && exception is not HostAbortedException)
+catch (Exception exception) when ((command is not null || !configured) && exception is not HostAbortedException)
 {
-    // Before the command ran (its own failures are exit codes): the settings the host is built from.
-    Log.Fatal(exception, "The command {Command} could not start", command[0]);
-    await Console.Error.WriteLineAsync(OperatorCommands.DescribeRefusal(exception));
+    // Before the command ran (its own failures are exit codes) or the start touched anything: the settings the host is
+    // built from and their checks.
+    Log.Fatal(exception, "{Work} could not start", command is null ? "The application" : $"The command {command[0]}");
+    await Console.Error.WriteLineAsync(OperatorCommands.DescribeRefusal(exception, start: command is null));
     return 2;
 }
 #pragma warning disable S2139 // Logged for the operator, and thrown on: the process must end as a failed one.

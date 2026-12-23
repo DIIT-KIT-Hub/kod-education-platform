@@ -119,8 +119,8 @@ internal static partial class OperatorCommands
 
     /// <summary>
     /// Checks the settings before a command (review R4-W05): wrong ones are named on the error stream and the command
-    /// exits 2 like for wrong arguments, instead of an unhandled exception with its stack trace. The start keeps throwing:
-    /// its service manager and log tell the failure.
+    /// exits 2 like for wrong arguments, instead of an unhandled exception with its stack trace. The start exits 2 for them
+    /// too (<c>Program</c>), so its service manager does not repeat it.
     /// </summary>
     /// <param name="services">The services of the application.</param>
     /// <param name="error">Where the failures go.</param>
@@ -143,16 +143,17 @@ internal static partial class OperatorCommands
     }
 
     /// <summary>
-    /// What a command that could not run says of its settings: every failure of the checks on a line of its own.
+    /// What a command or a start that could not run says of its settings: every failure of the checks on a line of its own.
     /// </summary>
     /// <param name="exception">The failure.</param>
+    /// <param name="start">Whether the server was starting, not a command.</param>
     /// <returns>The text.</returns>
-    public static string DescribeRefusal(Exception exception)
+    public static string DescribeRefusal(Exception exception, bool start = false)
     {
         ArgumentNullException.ThrowIfNull(exception);
         IEnumerable<Exception> failures = exception is AggregateException several ? several.Flatten().InnerExceptions : [exception];
         var lines = failures.SelectMany(static failure => failure is OptionsValidationException wrong ? wrong.Failures : [failure.Message]).Distinct();
-        return $"The settings do not allow the command to run:\n  {string.Join("\n  ", lines)}";
+        return $"The settings do not allow the {(start ? "server to start" : "command to run")}:\n  {string.Join("\n  ", lines)}";
     }
 
     /// <summary>
