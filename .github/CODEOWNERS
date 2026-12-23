@@ -10,7 +10,6 @@
 /src/Modules/ODC.Modules.Organizations/                 @ShpurykGleb
 /src/Modules/ODC.Modules.Organizations.Contracts/       @ShpurykGleb
 /src/ODC.Platform/Infrastructure/Persistence/           @ShpurykGleb
-/src/ODC.Web/Infrastructure/Persistence/                @ShpurykGleb
 /tests/ODC.IntegrationTests/Platform/                   @ShpurykGleb
 /tests/ODC.IntegrationTests/Modules/Organizations/      @ShpurykGleb
 /tests/ODC.ArchitectureTests/                           @ShpurykGleb

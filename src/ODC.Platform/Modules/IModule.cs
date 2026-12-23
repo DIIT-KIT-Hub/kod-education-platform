@@ -3,8 +3,8 @@ namespace ODC.Platform.Modules;
 /// <summary>
 /// A module of the cabinet: a business capability with its own slices, entities and rules. Other modules reach it only
 /// through its contracts (<c>ODC.Modules.&lt;Name&gt;.Contracts</c>); its handlers and EF Core configurations are
-/// found by scanning its assembly, its addresses are the ones it maps. The platform knows the modules only through this interface and
-/// <see cref="ModuleCatalog"/>.
+/// found by scanning its assembly, its addresses are the ones it maps. The platform knows the modules only through this
+/// interface and <see cref="ModuleCatalog"/>.
 /// </summary>
 public interface IModule
 {
@@ -19,7 +19,7 @@ public interface IModule
     ModuleData Data => ModuleData.None;
 
     /// <summary>
-    /// Adds the module's own services (desks, rules, options, background services, reactions that are not request
+    /// Adds the module's own services (shared logic, options and their validation, background services, reactions that are not request
     /// handlers).
     /// </summary>
     /// <param name="services">The service collection.</param>

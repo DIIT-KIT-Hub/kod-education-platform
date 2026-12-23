@@ -44,11 +44,11 @@ public sealed class DataPlacementTests
         => AssertModelHolds(Model(new OrganizationDbContext(Options<OrganizationDbContext>())), DataPlacement.Organization);
 
     [Fact]
-    public void Only_the_audit_trail_is_kept_in_both_databases()
+    public void Only_the_infrastructure_of_every_database_is_kept_in_both()
         => Assert.Equal(InBoth, DataPlacement.Master.Intersect(DataPlacement.Organization).ToHashSet());
 
     [Fact]
-    public void No_table_name_is_used_by_both_databases_except_the_audit_trail()
+    public void No_other_table_name_is_used_by_both_databases()
     {
         var master = Model(new MasterDbContext(Options<MasterDbContext>())).GetEntityTypes().Where(static t => !InBoth.Contains(t.ClrType)).Select(static t => t.GetTableName()).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var organization = Model(new OrganizationDbContext(Options<OrganizationDbContext>())).GetEntityTypes().Where(static t => !InBoth.Contains(t.ClrType)).Select(static t => t.GetTableName()).OfType<string>().ToHashSet(StringComparer.Ordinal);

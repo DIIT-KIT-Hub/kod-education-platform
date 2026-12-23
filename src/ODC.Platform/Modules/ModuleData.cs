@@ -4,8 +4,8 @@ namespace ODC.Platform.Modules;
 
 /// <summary>
 /// The entities of a module in each database and its model conventions (enums stored as names). The database contexts
-/// map the platform's entities and those of every module (<see cref="ModuleCatalog"/>); a module reads its sets through
-/// extension properties of the contexts that only it can see.
+/// map the platform's entities and those of every module (<see cref="ModuleCatalog"/>); a module reads its own with
+/// <c>Set&lt;T&gt;()</c>.
 /// </summary>
 /// <param name="master">The module's entities in the master database.</param>
 /// <param name="organization">The module's entities in every organization's database.</param>

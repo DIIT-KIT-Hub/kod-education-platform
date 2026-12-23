@@ -42,6 +42,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   database has no copy of —, the list read with the same number of statements whatever its size;
   `SavedRouteDomainTests`). That another organization's route is out of reach is `IsolationMatrixTests`' matter: the unit
   tests keep both organizations in one database;
+- the files of documents (`DocumentFileRulesTests`: the accepted types, each with a known signature);
 - the domain (`DocumentTests`: routes, rejection, the signature chain); the server's signature check
   (`DocumentSignatureVerifierTests` with `TestAuthority`: the certificate must carry the account's taxpayer number,
   CAdES, appended chains that keep every earlier signer whole with its unsigned attributes and the certificates, PAdES,

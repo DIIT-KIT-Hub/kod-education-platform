@@ -1,6 +1,6 @@
 # CLAUDE.md — ODC.Modules.Communication.UnitTests
 
-The tests of the module Communication: `Chats/`, `News/`, `Tickets/`. The commands, the PostgreSQL databases, the
+The tests of the module Communication: `Attachments/`, `Chats/`, `News/`, `Tickets/`. The commands, the PostgreSQL databases, the
 helpers and the rules every test project shares are in `tests/CLAUDE.md`.
 
 ```bash
@@ -14,6 +14,7 @@ dotnet test tests/Modules/ODC.Modules.Communication.UnitTests -c Lead --no-build
   after it and taking nothing from a person who came back; `ChatConcurrencyTests`: one direct chat per pair, two
   messages cannot take one number — `ChatService.IsNumberTaken` —, a resend lands once; `ChatAudienceTests`: who hears of
   a chat — OBJ-02 —; `ChatFileTests`: the quotas and the files forwarded messages share — RATE-01);
+- the files of chats and requests (`AttachmentRulesTests`: the accepted types, each with a known signature);
 - tickets (refusals leave no files behind; the list of the handlers: filters, search by number, subject or author, every
   order);
 - the cabinet's news (`NewsArticleTests`: who writes them, a reader without any permission or organization, the list,

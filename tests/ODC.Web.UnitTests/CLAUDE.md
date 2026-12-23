@@ -21,7 +21,7 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
 - settings validation (`SettingsValidationTests`: what outside Development stops the start, the first administrator's
   address by the rule of every account — R4-Z03 —, a sender address with a name refused naming `Email:FromName` — R4-X06
   —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in
-  every environment, the connection budget term by term, rate limit ranges and the limits `e2e-server.mjs` sets — R7-A02
+  every environment, the connection budget term by term, rate limit ranges — the platform's and every module's options share the section `RateLimits` — and the limits `e2e-server.mjs` sets — R7-A02
   —, SCRAM verifiers of role passwords);
 - the rate limits (`GeneralRateLimitsTests`: who a request is counted for, the line of the requests under way, signing out,
   the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), the kept readiness

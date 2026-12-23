@@ -126,7 +126,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   networks a client is counted by and `Retry-After` — RATE-09, RATE-11 —; `PasskeySettingsTests`);
 - endpoint helpers (results → HTTP, antiforgery filter, form files, enum schemas), roles and permissions (`AccessTests`);
 - the organization and its tree, paging, cursors, search patterns, taxpayer numbers, the audit entry, an update an
-  aggregate refuses changing nothing (`RefusedUpdateTests`), text, file rules, e-mail addresses (only ASCII mailboxes, a domain kept in its ASCII
+  aggregate refuses changing nothing (`RefusedUpdateTests`), text, e-mail addresses (only ASCII mailboxes, a domain kept in its ASCII
   form, the translated reasons: review R4-Y01; a domain of digits kept as it is typed, like the client's forms: R6-A05);
 - account e-mails, domain failures, the interface language, Kyiv days;
 - `SignInGuardTests` on **PostgreSQL**: parallel reservations lock exactly once at the threshold, one try per lock,
