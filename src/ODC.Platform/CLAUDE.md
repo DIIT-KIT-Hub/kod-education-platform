@@ -32,7 +32,8 @@ Rules of this project:
   (Communication: the demo news), `IPlatformFileReferences` (Communication: the files of the requests),
   `IParticipationEvidence` (what a guest still takes part in). A port nobody in the platform calls is no port: it belongs to the
   module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
-  hub; the chats and the notifications send through it).
+  hub; the chats and the notifications send through it) and `ILiveSignIns` (the connections of an ended sign-in closed;
+  called by `SignInStandings`).
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything

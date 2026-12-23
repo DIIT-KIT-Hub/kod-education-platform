@@ -128,7 +128,7 @@ public sealed partial class AccountSaves(MasterDbContext db, SignInStandings sta
                 if (result.Succeeded && user.SecurityStamp != _startedFrom)
                 {
                     _stamps.Add((user.Id, _startedFrom, user.SecurityStamp));
-                    standings.Changed();
+                    standings.StampChanged(user.Id, _signIn is { } own && own.UserId == user.Id ? own.FamilyId : null);
                 }
 
                 return result;

@@ -126,6 +126,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/news/{articleId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
+        ["/api/v1/profile/sessions/{id}"] = "the person's own sign-ins, the same in every organization (SessionTests: nobody ends another's)",
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

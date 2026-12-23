@@ -16,8 +16,8 @@ namespace ODC.Web.Realtime;
 /// (<see cref="LiveMessages"/>, the modules name the client methods) and lets them tell the members of a chat that they
 /// are typing. The news discussion has no live updates: pages read
 /// it on demand. A connection
-/// closes when its access token expires and the client reconnects with a fresh one, so a revoked sign-in stops
-/// receiving within minutes.
+/// closes when its access token expires and the client reconnects with a fresh one, and as soon as its sign-in ends
+/// (<see cref="LiveConnections"/>: at once on the server that ended it, within half a minute on another).
 /// </summary>
 /// <param name="services">The services of the call: the handlers are resolved inside the methods, after the call got the
 /// organization of its connection (<c>OrganizationHubFilter</c>; the hub is created before the filters run).</param>
@@ -35,13 +35,14 @@ public sealed class LiveHub(IServiceProvider services, LiveConnections connectio
     /// Accepts connections from the application's own pages only (the cookies of a signed-in user must not let another
     /// site listen), and of one person only as many as <see cref="LiveConnections"/> allows: the negotiation refuses the next
     /// one already (<see cref="LiveConnectionLimitMiddleware"/>), this decides for those that came at the same time or skipped it.
+    /// A token always names its sign-in; one that did not would stand for none, and the next check would close it.
     /// </summary>
     /// <returns>A task that completes when the connection is set up.</returns>
     public override Task OnConnectedAsync()
     {
         // Refused before the hub already (HubOriginMiddleware); a hub mapped without it stays closed to other sites.
         var foreign = Context.GetHttpContext() is not { } context || HubOriginMiddleware.IsForeign(context.Request);
-        if (foreign || (Context.User?.UserId is { } person && !connections.TryAdd(person, Context.ConnectionId)))
+        if (foreign || (Context.User?.UserId is { } person && !connections.TryAdd(person, Context.User.SignInId ?? Guid.Empty, Context.ConnectionId, Context.Abort)))
         {
             Context.Abort();
         }

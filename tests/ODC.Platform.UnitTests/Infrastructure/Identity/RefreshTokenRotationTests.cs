@@ -520,6 +520,30 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.Equal("STAMP-2", await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task Of_several_sign_ins_only_those_that_stand_are_found()
+    {
+        // Review PIPE-04: the regular check of the live connections asks about all of them at once.
+        var ended = (await SignInAsync()).SignIn!.Id;
+        var expired = (await SignInAsync()).SignIn!.Id;
+        _clock.Advance(TimeSpan.FromMinutes(50));
+        var standing = (await SignInAsync()).SignIn!.Id;
+        await _otherServer.RevokeAsync(ended);
+        _clock.Advance(TimeSpan.FromMinutes(11));
+        Guid[] all = [ended, expired, standing, Guid.CreateVersion7()];
+
+        Assert.Equal([standing], await _store.FindStandingIdsAsync(all, TestContext.Current.CancellationToken));
+
+        await ChangeAsync(static user => user.SetActive(false));
+        Assert.Empty(await _store.FindStandingIdsAsync(all, TestContext.Current.CancellationToken));
+        await ChangeAsync(static user =>
+        {
+            user.SetActive(true);
+            user.SecurityStamp = "STAMP-2";
+        });
+        Assert.Empty(await _store.FindStandingIdsAsync(all, TestContext.Current.CancellationToken));
+    }
+
     /// <summary>
     /// Signs the test user in under the first stamp.
     /// </summary>

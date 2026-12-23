@@ -19,18 +19,18 @@ public sealed class LiveLimitsTests
     {
         var connections = Connections(2);
         var me = Guid.NewGuid();
-        Assert.True(connections.TryAdd(me, "a"));
-        Assert.True(connections.TryAdd(me, "b"));
+        Assert.True(Open(connections, me, "a"));
+        Assert.True(Open(connections, me, "b"));
         Assert.True(connections.IsFull(me));
 
-        Assert.False(connections.TryAdd(me, "c"));
-        Assert.True(connections.TryAdd(Guid.NewGuid(), "d"));
+        Assert.False(Open(connections, me, "c"));
+        Assert.True(Open(connections, Guid.NewGuid(), "d"));
 
         // The refused connection closes too: it held no place, so it gives none back.
         connections.Remove(me, "c");
-        Assert.False(connections.TryAdd(me, "e"));
+        Assert.False(Open(connections, me, "e"));
         connections.Remove(me, "a");
-        Assert.True(connections.TryAdd(me, "e"));
+        Assert.True(Open(connections, me, "e"));
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class LiveLimitsTests
     {
         var connections = Connections(1);
         var me = Guid.NewGuid();
-        connections.TryAdd(me, "a");
+        Open(connections, me, "a");
         var context = new DefaultHttpContext
         {
             RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider(),
@@ -79,4 +79,14 @@ public sealed class LiveLimitsTests
     /// <param name="limit">The limit.</param>
     /// <returns>The connections.</returns>
     private static LiveConnections Connections(int limit) => new(Options.Create(new RateLimitOptions { LiveConnections = limit }));
+
+    /// <summary>
+    /// Opens a connection of a sign-in of its own.
+    /// </summary>
+    /// <param name="connections">The connections.</param>
+    /// <param name="person">The person.</param>
+    /// <param name="connectionId">The connection.</param>
+    /// <returns>Whether it was admitted.</returns>
+    private static bool Open(LiveConnections connections, Guid person, string connectionId)
+        => connections.TryAdd(person, Guid.NewGuid(), connectionId, static () => { });
 }

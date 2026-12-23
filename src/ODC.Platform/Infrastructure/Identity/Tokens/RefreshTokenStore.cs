@@ -411,6 +411,24 @@ public sealed partial class RefreshTokenStore(
     }
 
     /// <summary>
+    /// Finds which of several sign-ins still stand, by the rule of <see cref="FindCurrentStampAsync"/> and in one query (the
+    /// regular check of the live connections, review PIPE-04).
+    /// </summary>
+    /// <param name="familyIds">The families.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those that stand.</returns>
+    public async Task<IReadOnlySet<Guid>> FindStandingIdsAsync(IReadOnlyCollection<Guid> familyIds, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        return await db.RefreshTokenFamilies
+            .Where(f => familyIds.Contains(f.Id) && f.ExpiresAt > now && db.Users.Any(u => u.Id == f.UserId && u.IsActive && u.SecurityStamp == f.SecurityStamp))
+            .Select(static f => f.Id)
+            .ToHashSetAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Truncates a moment to whole seconds, the resolution of JWT times.
     /// </summary>
     /// <param name="moment">The moment.</param>
@@ -468,7 +486,7 @@ public sealed partial class RefreshTokenStore(
     private async Task DeleteAsync(MasterDbContext db, Guid familyId)
     {
         await db.RefreshTokenFamilies.Where(f => f.Id == familyId).ExecuteDeleteAsync(CancellationToken.None);
-        standings.Changed();
+        standings.Ended(familyId);
     }
 
     /// <summary>

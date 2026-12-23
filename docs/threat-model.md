@@ -234,7 +234,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 ## Residual risks and assumptions
 
 - After a revocation another server may answer reads for up to 5 seconds (changes are refused at once), and a live
-  connection already open receives events until its access token expires, at most 5 minutes.
+  connection already open there receives events for up to 30 seconds (on the server that ended the sign-in it closes at
+  once); while the database does not answer that check, until its access token expires, at most 5 minutes.
 - The activity that keeps a sign-in is reported by the client: a script that controls the page can report it too, up to
   the 12 hours.
 - The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.

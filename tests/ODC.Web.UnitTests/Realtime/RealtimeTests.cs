@@ -114,7 +114,7 @@ public sealed class RealtimeTests
         // Every connection of these tests has one identifier, so the places are taken here.
         for (var i = 0; i < new RateLimitOptions().LiveConnections; i++)
         {
-            Assert.True(_connections.TryAdd(Me, $"open-{i}"));
+            Assert.True(_connections.TryAdd(Me, Guid.NewGuid(), $"open-{i}", static () => { }));
         }
 
         var refused = Caller(Permissions.Chats.Use);
@@ -129,6 +129,23 @@ public sealed class RealtimeTests
         Assert.True(_connections.IsFull(Me));
         await Hub(admitted).OnDisconnectedAsync(null);
         Assert.False(_connections.IsFull(Me));
+    }
+
+    [Fact]
+    public async Task A_connection_closes_when_its_sign_in_ends()
+    {
+        // Review PIPE-04: it went on receiving until its access token expired.
+        var signIn = Guid.NewGuid();
+        var context = Caller(Permissions.Chats.Use);
+        ((ClaimsIdentity)context.CurrentUser.Identity!).AddClaim(new Claim(AppClaimTypes.SessionId, signIn.ToString()));
+        await Hub(context).OnConnectedAsync();
+
+        _connections.Close(Guid.NewGuid());
+        _connections.CloseAll(Me, signIn);
+        Assert.False(context.Aborted);
+
+        _connections.Close(signIn);
+        Assert.True(context.Aborted);
     }
 
     [Fact]

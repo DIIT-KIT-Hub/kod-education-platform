@@ -86,6 +86,8 @@ internal static class WebServiceCollectionExtensions
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions));
             services.AddSingleton<LiveConnections>();
+            services.AddSingleton<ILiveSignIns>(static sp => sp.GetRequiredService<LiveConnections>());
+            services.AddHostedService<LiveSignInCheckService>();
             services.AddSingleton<TypingSignals>();
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
             services.AddSingleton<ILiveMessages, LiveMessages>();

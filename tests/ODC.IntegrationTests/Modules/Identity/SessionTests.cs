@@ -1,7 +1,9 @@
 using System.Net;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Profile.Queries.ListSessions;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -205,6 +207,56 @@ public sealed class SessionTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task One_of_the_other_sign_ins_is_ended_from_the_list_with_its_live_connection()
+    {
+        // Reviews JWT-N1 (OWASP ASVS 5.0 §7.5.2) and PIPE-04.
+        using var laptop = await app.Accounts.SignInAsync(Demo.Press);
+        using var phone = await app.Accounts.SignInAsync(Demo.Press);
+        using var stranger = await app.Accounts.SignInAsync(Demo.Clerk);
+        var phoneId = Assert.Single(await phone.GetAsync<List<ActiveSessionDto>>("/api/v1/profile/sessions"), static s => s.IsCurrent).Id;
+        var strangerId = Assert.Single(await stranger.GetAsync<List<ActiveSessionDto>>("/api/v1/profile/sessions"), static s => s.IsCurrent).Id;
+        var mine = await laptop.GetAsync<List<ActiveSessionDto>>("/api/v1/profile/sessions");
+        var own = Assert.Single(mine, static s => s.IsCurrent).Id;
+        Assert.Contains(mine, s => s.Id == phoneId && !s.IsCurrent);
+        Assert.DoesNotContain(mine, s => s.Id == strangerId);
+        await using var live = app.LiveConnection(phone);
+        var closed = Closed(live);
+        await live.StartAsync(TestContext.Current.CancellationToken);
+
+        using var foreign = await laptop.DeleteAsync($"/api/v1/profile/sessions/{strangerId}");
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var current = await laptop.DeleteAsync($"/api/v1/profile/sessions/{own}");
+        Assert.Equal("current_session", await ApiClient.ProblemCodeAsync(current));
+        using var ended = await laptop.DeleteAsync($"/api/v1/profile/sessions/{phoneId}");
+        await ApiClient.ExpectAsync(ended, HttpStatusCode.NoContent);
+
+        await closed.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+        using var read = await phone.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+        using var goesOn = await laptop.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.OK, goesOn.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signing_out_elsewhere_closes_the_live_connections_of_the_other_devices_only()
+    {
+        // Review PIPE-04: an open connection went on receiving for up to five minutes.
+        using var laptop = await app.Accounts.SignInAsync(Demo.Press);
+        using var phone = await app.Accounts.SignInAsync(Demo.Press);
+        await using var own = app.LiveConnection(laptop);
+        await using var other = app.LiveConnection(phone);
+        var closed = Closed(other);
+        await own.StartAsync(TestContext.Current.CancellationToken);
+        await other.StartAsync(TestContext.Current.CancellationToken);
+
+        using var signOut = await laptop.PostAsync("/api/v1/profile/sign-out-everywhere", null);
+        await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
+
+        await closed.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+        Assert.Equal(HubConnectionState.Connected, own.State);
+    }
+
+    [Fact]
     public async Task Changes_without_the_antiforgery_token_are_refused()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Director);
@@ -305,6 +357,22 @@ public sealed class SessionTests(OdcApplication app)
         {
             cookie.Expired = true;
         }
+    }
+
+    /// <summary>
+    /// Waits for a live connection to close.
+    /// </summary>
+    /// <param name="connection">The connection, not started yet.</param>
+    /// <returns>A task that completes when it closed.</returns>
+    private static Task Closed(HubConnection connection)
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.Closed += _ =>
+        {
+            closed.TrySetResult();
+            return Task.CompletedTask;
+        };
+        return closed.Task;
     }
 
     /// <summary>

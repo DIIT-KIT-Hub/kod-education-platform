@@ -78,6 +78,7 @@ public sealed class IdentityModule : IModule
         endpoints.MapStepUp();
         endpoints.MapAuthenticator();
         endpoints.MapPasskeys();
+        endpoints.MapSessions();
         endpoints.MapProfile();
     }
 }

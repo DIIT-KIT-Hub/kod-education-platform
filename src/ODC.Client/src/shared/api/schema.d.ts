@@ -1745,6 +1745,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActiveSessionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile": {
         parameters: {
             query?: never;
@@ -8187,6 +8257,42 @@ export interface components {
             /** @description The colour of the text. */
             text: string;
         };
+        /** @description An active sign-in of the person's account. It holds no token and no key. */
+        ActiveSessionDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description Whether the request came from this very sign-in. */
+            isCurrent: boolean;
+            /** @description Whether the sign-in survives closing the browser ("remember me"). */
+            isPersistent: boolean;
+            /** @description The browser as it named itself last, if it did. */
+            userAgent: null | string;
+            /** @description The network address it was last seen from, if known. */
+            ipAddress: null | string;
+            /**
+             * Format: date-time
+             * @description When the person signed in.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the person was last active in it.
+             */
+            lastActivityAt: string;
+            /**
+             * Format: date-time
+             * @description When it ends without further activity.
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description When it ends whatever the activity.
+             */
+            absoluteExpiresAt: string;
+        };
         /** @description A passkey of the person's account. */
         PasskeyDto: {
             /**
@@ -9787,6 +9893,7 @@ export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfU
 export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
 export type PagedResultOfUserListItemDto = components['schemas']['PagedResultOfUserListItemDto'];
 export type PaletteDto = components['schemas']['PaletteDto'];
+export type ActiveSessionDto = components['schemas']['ActiveSessionDto'];
 export type PasskeyDto = components['schemas']['PasskeyDto'];
 export type PasskeyOptionsDto = components['schemas']['PasskeyOptionsDto'];
 export type PasskeySignInRequestDto = components['schemas']['PasskeySignInRequestDto'];

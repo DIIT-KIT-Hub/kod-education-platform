@@ -902,8 +902,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   old stamp, while `RefreshSignInAsync` rebinds the current browser's family. A changing request (not GET/HEAD/OPTIONS)
   also checks that its family stands (`RefreshTokenStore.FindCurrentStampAsync`: exists, not expired, bound to the account's
   current stamp, account active), so a revoked sign-in changes nothing at once; a read asks the same at most every 5 s per
-  server (`SignInStandings`: forgotten at once on the server that ended it), and an open SignalR connection closes when
-  its access token expires (≤ 5 min).
+  server (`SignInStandings`: forgotten at once on the server that ended it), and its open SignalR connections close with it
+  (review PIPE-04): `SignInStandings.Ended` / `StampChanged` — whatever ends a sign-in calls one of them, never `Changed` —
+  tell the host through the port `ILiveSignIns` (`LiveConnections`: every connection with its account and `sid`), at once on
+  this server; `LiveSignInCheckService` asks every 30 s, in one query, which of its connections' sign-ins still stand.
+  **The list of one's sign-ins** (review JWT-N1, OWASP ASVS 5.0 §7.5.2; `ListSessions`, `EndSession` of the profile):
+  `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
+  `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),
+  audited as `auth.session-revoked` in the transaction of the deletion.
   **No session outlives an administrator's change** (review R1-Z01: a request that read the account again after a reset
   took its new stamp for its own). A new sign-in: `RefreshTokenStore.CreateAsync` begins the family only while the
   account still has the stamp the sign-in was made under, is active and has a password — checked with the row locked
@@ -1060,7 +1066,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `AuthorizationDecorator` after the permission; else 403 `step_up_required` (`StepUpRefusal`). The person confirms at
   `/api/v1/auth/step-up` with the authenticator's code (counted by `AccountLockout`) or a passkey, audited as
   `auth.step-up`. Marked: accounts (create, change, status, both resets, import), roles, an organization's life and
-  passwords, removing a passkey. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
+  passwords, removing a passkey, ending another sign-in of one's own. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
   list and the reasons of the administrative commands left out: a new one goes into either. The profile's own
   `step_up_required` (400, the e-mail change) is another answer: the code travels with that request.
 - **One's own account is changed in the profile, not on the card** (AUTH-01): the card refuses one's own password reset,
@@ -1257,7 +1263,7 @@ when it was never activated, else the notice of the reset with its button; its w
   threads.
 - **Real time: SignalR** (`Realtime/LiveHub` at `/api/v1/live`, `[Authorize]`, own-origin connections only,
   `CloseOnAuthenticationExpiration`: a connection closes when its access token expires and the client reconnects with a
-  fresh one, so a revoked sign-in stops receiving within minutes). One connection per client (`shared/realtime/live.ts`:
+  fresh one; an ended sign-in closes its connections at once, on another server within 30 s). One connection per client (`shared/realtime/live.ts`:
   `useLiveEvent` for user-addressed messages, no groups; every caller waits for the same start, and it reconnects
   forever and backs off when connections drop right after connecting). One person has at most `RateLimits:LiveConnections`
   (10) connections per server (`LiveConnections`; the negotiation of the next answers 429, so the client's pauses grow) and

@@ -16,14 +16,16 @@ import { OtpInput } from "@/shared/ui/OtpInput";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { profileApi } from "@/features/profile/api/profileApi";
+import { profileApi, sessionsQuery } from "@/features/profile/api/profileApi";
+import { ActiveSessionsCard } from "@/features/profile/components/ActiveSessionsCard";
 import { AuthenticatorCard } from "@/features/profile/components/AuthenticatorCard";
 import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
 
 /**
- * Security settings: password, two-factor authentication, passkeys, recovery codes and the sign-ins on other devices.
+ * Security settings: password, two-factor authentication, passkeys, recovery codes, the active sign-ins and the way out of all
+ * the other ones.
  * @returns The page.
  */
 export function SecurityPage() {
@@ -53,6 +55,7 @@ export function SecurityPage() {
                     <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <RecoveryCodes profile={profile.data} codes={codes} onCreated={setCodes} />
+                    <ActiveSessionsCard />
                     <OtherDevices />
                 </div>
             )}
@@ -209,6 +212,7 @@ function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
  */
 function OtherDevices() {
     const { t } = useLingui();
+    const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
 
     /**
@@ -227,6 +231,7 @@ function OtherDevices() {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
+            await queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey });
         }
     }
 

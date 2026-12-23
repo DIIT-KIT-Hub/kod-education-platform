@@ -27,7 +27,8 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
 - the rate limits (`GeneralRateLimitsTests`: who a request is counted for, the line of the requests under way, signing out,
   the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), the kept readiness
   (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every endpoint that takes a file or a signature names its own),
-  a person's live connections and typing (`LiveLimitsTests`), the CSP reports (`CspReportsTests`), the text log
+  a person's live connections and typing (`LiveLimitsTests`), the connections closed with their sign-in
+  (`LiveSignInsTests`: PIPE-04), the CSP reports (`CspReportsTests`), the text log
   (`TextLogTests`: an event stays on its line, a full file is followed by another one) and the log table's step of the start
   (`LogTableTests` on **PostgreSQL**: it touches the table only while the application role holds something of it, R4-X03);
 - the secrets systemd hands over and the data folders open to every account (`ServiceCredentialsTests`, audit OPS-04);

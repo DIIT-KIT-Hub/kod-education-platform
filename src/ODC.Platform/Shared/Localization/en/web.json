@@ -124,5 +124,6 @@
   "У Вашому обліковому записі немає РНОКПП, тому підписати не можна: сервер звіряє його з РНОКПП у сертифікаті ключа. Внесіть свій РНОКПП у профілі.": "Your account has no taxpayer ID, so you cannot sign: the server compares it with the one in the key's certificate. Enter your taxpayer ID in your profile.",
   "Перед першим підписанням підтвердьте РНОКПП: підпишіть своїм ключем заяву про РНОКПП. Після цього кабінет пов'яже номер із Вашим обліковим записом.": "Confirm your taxpayer ID before you sign for the first time: sign the taxpayer ID statement with your key. The cabinet then ties the number to your account.",
   "Заява про РНОКПП недійсна або застаріла. Підтвердьте РНОКПП ще раз.": "The taxpayer ID statement is invalid or has expired. Confirm your taxpayer ID again.",
-  "РНОКПП у Вашу картку працівника вносить адміністратор.": "An administrator enters the taxpayer ID on your employee card."
+  "РНОКПП у Вашу картку працівника вносить адміністратор.": "An administrator enters the taxpayer ID on your employee card.",
+  "Це вхід, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені.": "This is the sign-in you are using now. To end it, click “Sign out” next to your name."
 }

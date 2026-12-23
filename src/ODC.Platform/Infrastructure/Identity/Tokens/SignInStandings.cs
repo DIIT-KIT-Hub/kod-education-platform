@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ODC.Platform.Shared.Realtime;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
@@ -6,10 +7,12 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// What this server knows about the sign-ins that stood a moment ago, for <see cref="Lifetime"/>: a read asks whether its
 /// sign-in still stands like a change does, but the requests of one page share one query. A sign-in ended on this server
 /// stops reading at once (<see cref="Changed"/>), one ended on another server within the lifetime. Only standing sign-ins
-/// are kept: one that ended is asked about again.
+/// are kept: one that ended is asked about again. Told of an end, it also closes the live connections of the sign-in
+/// (review PIPE-04).
 /// </summary>
 /// <param name="timeProvider">The clock.</param>
-public sealed class SignInStandings(TimeProvider timeProvider)
+/// <param name="live">Closes the live connections; none where nothing serves them (the tests of the platform).</param>
+public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? live = null)
 {
     /// <summary>
     /// How long an answer of the database is used: the longest a sign-in ended on another server still reads.
@@ -89,6 +92,29 @@ public sealed class SignInStandings(TimeProvider timeProvider)
     /// Forgets every answer: a sign-in was ended or an account's security stamp changed on this server.
     /// </summary>
     public void Changed() => Interlocked.Increment(ref _generation);
+
+    /// <summary>
+    /// A sign-in was ended on this server: it reads no more and its live connections close.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    public void Ended(Guid signInId)
+    {
+        Changed();
+        live?.Close(signInId);
+    }
+
+    /// <summary>
+    /// The security stamp of an account changed on this server: every sign-in but the one that goes on reads no more and
+    /// loses its live connections.
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="continuingSignInId">The sign-in of the person who made the change themselves, or
+    /// <see langword="null"/>. Should it not go on after all, the regular check of the connections closes it.</param>
+    public void StampChanged(Guid userId, Guid? continuingSignInId)
+    {
+        Changed();
+        live?.CloseAll(userId, continuingSignInId);
+    }
 
     /// <summary>
     /// An answer of the database.

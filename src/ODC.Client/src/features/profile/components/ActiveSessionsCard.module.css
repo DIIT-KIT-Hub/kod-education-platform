@@ -1,0 +1,4 @@
+/* The whole width of the page: a row holds the device, its times and address, and a button. */
+.card {
+    grid-column: 1 / -1;
+}
