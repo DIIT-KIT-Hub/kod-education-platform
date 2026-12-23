@@ -38,7 +38,7 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
         {
             if (!scope.IsCabinetWide)
             {
-                return Error.Forbidden(Texts.T(UnitTree.TopLevelMessage));
+                return Error.Forbidden(Texts.T("Організації верхнього рівня створює й переміщує лише адміністратор усіх організацій. Оберіть батьківський підрозділ у своїй організації."));
             }
 
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), null, $"Створюється організація {data.Code} «{data.Name}»", AuditTrail.Platform);

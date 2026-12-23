@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Discussion.Dtos;
-using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -12,6 +11,11 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 /// </summary>
 internal sealed class GetNewsDiscussionEndpoint : IEndpoint
 {
+    /// <summary>
+    /// The threads of a page unless the client asks for another number.
+    /// </summary>
+    private const int DefaultPageSize = 10;
+
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapGet("discussion", HandleAsync);
@@ -31,7 +35,7 @@ internal sealed class GetNewsDiscussionEndpoint : IEndpoint
         IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>> handler,
         CancellationToken cancellationToken,
         int page = 1,
-        int pageSize = DiscussionAccess.PageSize,
+        int pageSize = DefaultPageSize,
         CommentSort sort = CommentSort.Oldest)
         => (await handler.HandleAsync(new GetNewsDiscussionQuery(articleId, page, pageSize, sort), cancellationToken)).ToOk();
 }

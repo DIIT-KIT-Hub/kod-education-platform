@@ -61,7 +61,7 @@ Holds what other modules may use, and nothing else:
   the modules whose content an organization's card counts), implemented inside a module and registered by its `IModule`;
 - the records they answer (`DocumentSigningFactsDto`, `ChatMessageFactsDto`, `NewsReplyFactsDto`, `TicketFactsDto`,
   `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`,
-  `DocumentSigningStage`) and shared names (`ContentKinds`);
+  `DocumentSigningStage`, `ContentKind`);
 - requests other modules send (`ListUnitOptionsQuery`, `ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
   in the module);
 - the events the module raises: integration events (`IIntegrationEvent` + `[IntegrationEvent("module.event")]`: they go

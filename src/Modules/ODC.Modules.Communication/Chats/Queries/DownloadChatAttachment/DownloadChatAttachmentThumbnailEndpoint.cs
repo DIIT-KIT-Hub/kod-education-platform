@@ -33,5 +33,5 @@ internal sealed class DownloadChatAttachmentThumbnailEndpoint : IEndpoint
         IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>> handler,
         HttpResponse response,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new DownloadChatAttachmentQuery(id, attachmentId, true), cancellationToken)).ToRevalidatedPhoto(response, attachmentId, thumbnail: true);
+        => (await handler.HandleAsync(new DownloadChatAttachmentQuery(id, attachmentId, Thumbnail: true), cancellationToken)).ToRevalidatedPhoto(response, attachmentId, thumbnail: true);
 }

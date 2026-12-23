@@ -20,11 +20,6 @@ internal static class UnitTree
     public const string OutsideScopeMessage = "Підрозділ належить організації, структурою якої Ви не керуєте.";
 
     /// <summary>
-    /// The error shown when an organization administrator tries to create or move a top-level organization.
-    /// </summary>
-    public const string TopLevelMessage = "Організації верхнього рівня створює й переміщує лише адміністратор усіх організацій. Оберіть батьківський підрозділ у своїй організації.";
-
-    /// <summary>
     /// The error of a missing unit.
     /// </summary>
     /// <returns>The error.</returns>

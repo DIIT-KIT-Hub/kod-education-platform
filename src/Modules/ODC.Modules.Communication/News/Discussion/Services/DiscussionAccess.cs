@@ -17,16 +17,6 @@ namespace ODC.Modules.Communication.News.Discussion.Services;
 internal sealed class DiscussionAccess(MasterDbContext db, ICurrentUser currentUser)
 {
     /// <summary>
-    /// The default number of threads per page.
-    /// </summary>
-    public const int PageSize = 10;
-
-    /// <summary>
-    /// The largest page a client may ask for.
-    /// </summary>
-    public const int MaxPageSize = 50;
-
-    /// <summary>
     /// The error of an article the user cannot read.
     /// </summary>
     /// <returns>The error.</returns>

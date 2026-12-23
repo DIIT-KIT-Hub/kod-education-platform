@@ -50,21 +50,6 @@ internal sealed class ChatService(
     ChatAudience audience)
 {
     /// <summary>
-    /// The default number of messages per page.
-    /// </summary>
-    public const int PageSize = 50;
-
-    /// <summary>
-    /// The largest page a client may ask for.
-    /// </summary>
-    public const int MaxPageSize = 100;
-
-    /// <summary>
-    /// The storage folder of chat files.
-    /// </summary>
-    public const string StorageCategory = "chats";
-
-    /// <summary>
     /// How many times a message is numbered again when another one took the number first.
     /// </summary>
     public const int SendAttempts = 5;
@@ -75,19 +60,9 @@ internal sealed class ChatService(
     public const string SequenceIndex = "ix_chat_messages_chat_id_sequence";
 
     /// <summary>
-    /// The largest number of messages forwarded at once.
+    /// The storage folder of chat files.
     /// </summary>
-    public const int MaxForwarded = 100;
-
-    /// <summary>
-    /// The length of the text of a message in the chat list.
-    /// </summary>
-    public const int PreviewLength = 160;
-
-    /// <summary>
-    /// The largest number of chats in the list.
-    /// </summary>
-    public const int MaxChats = 500;
+    private const string StorageCategory = "chats";
 
     /// <summary>
     /// Gets the current user when they may use chats.

@@ -23,6 +23,11 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 internal sealed class GetNewsDiscussionHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, DiscussionReader reader, DomainEvents domainEvents) : IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>>
 {
+    /// <summary>
+    /// The largest page a client may ask for.
+    /// </summary>
+    private const int MaxPageSize = 50;
+
     /// <inheritdoc />
     public async Task<Result<NewsDiscussionDto>> HandleAsync(GetNewsDiscussionQuery request, CancellationToken cancellationToken)
     {
@@ -35,7 +40,7 @@ internal sealed class GetNewsDiscussionHandler(MasterDbContext db, ICurrentUser 
         }
 
         var me = currentUser.Id;
-        var pageSize = Math.Clamp(request.PageSize, 1, DiscussionAccess.MaxPageSize);
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
         var page = Math.Max(1, request.Page);
 
         // A deleted top-level comment stays only as a placeholder of a branch that still has replies.

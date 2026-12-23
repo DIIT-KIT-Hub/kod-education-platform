@@ -13,6 +13,6 @@ public interface IOrganizationContent
     /// Counts the module's content in the organization of the scope.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The counts, one per kind (<see cref="ContentKinds"/>).</returns>
+    /// <returns>The counts, one per kind (<see cref="ContentKind"/>).</returns>
     Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken);
 }

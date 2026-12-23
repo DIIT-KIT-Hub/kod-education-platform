@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -11,6 +10,11 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 /// </summary>
 internal sealed class GetChatMessagesEndpoint : IEndpoint
 {
+    /// <summary>
+    /// The messages of a page unless the client asks for another number.
+    /// </summary>
+    private const int DefaultLimit = 50;
+
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapGet("{id:guid}/messages", HandleAsync);
@@ -31,6 +35,6 @@ internal sealed class GetChatMessagesEndpoint : IEndpoint
         CancellationToken cancellationToken,
         long? before = null,
         long? after = null,
-        int limit = ChatService.PageSize)
+        int limit = DefaultLimit)
         => (await handler.HandleAsync(new GetChatMessagesQuery(id, before, after, limit), cancellationToken)).ToOk();
 }

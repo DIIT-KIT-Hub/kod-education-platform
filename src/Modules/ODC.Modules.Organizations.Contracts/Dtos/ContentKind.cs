@@ -3,20 +3,20 @@ namespace ODC.Modules.Organizations.Contracts.Dtos;
 /// <summary>
 /// The kinds of content the card of an organization shows.
 /// </summary>
-public static class ContentKinds
+public enum ContentKind
 {
     /// <summary>
     /// Documents (with their statuses).
     /// </summary>
-    public const string Documents = "documents";
+    Documents,
 
     /// <summary>
     /// Chats.
     /// </summary>
-    public const string Chats = "chats";
+    Chats,
 
     /// <summary>
     /// Files signed with the file signing tool and kept for their signers.
     /// </summary>
-    public const string SignedFiles = "signed-files";
+    SignedFiles,
 }

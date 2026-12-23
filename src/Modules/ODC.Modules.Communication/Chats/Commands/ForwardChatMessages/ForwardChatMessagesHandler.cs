@@ -38,9 +38,9 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         }
 
         var ids = messageIds.Distinct().ToList();
-        if (ids.Count == 0 || ids.Count > ChatService.MaxForwarded)
+        if (ids.Count == 0 || ids.Count > ForwardChatMessagesRequestDto.MaxMessages)
         {
-            return Error.Validation(Texts.T("Оберіть від 1 до {0} повідомлень.", ChatService.MaxForwarded));
+            return Error.Validation(Texts.T("Оберіть від 1 до {0} повідомлень.", ForwardChatMessagesRequestDto.MaxMessages));
         }
 
         // Both chats must be the user's; only messages the user still sees can be forwarded.

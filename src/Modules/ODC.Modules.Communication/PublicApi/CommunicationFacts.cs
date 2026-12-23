@@ -43,5 +43,5 @@ internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience 
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken)
-        => [new ContentCountDto(ContentKinds.Chats, await db.Chats.CountAsync(cancellationToken))];
+        => [new ContentCountDto(ContentKind.Chats, await db.Chats.CountAsync(cancellationToken))];
 }

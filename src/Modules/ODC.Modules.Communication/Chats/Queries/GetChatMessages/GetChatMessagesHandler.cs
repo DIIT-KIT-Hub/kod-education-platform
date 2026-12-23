@@ -15,6 +15,11 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 /// <param name="room">The shared chat rules.</param>
 internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatService room) : IRequestHandler<GetChatMessagesQuery, Result<ChatMessagePageDto>>
 {
+    /// <summary>
+    /// The largest page a client may ask for.
+    /// </summary>
+    private const int MaxLimit = 100;
+
     /// <inheritdoc />
     public async Task<Result<ChatMessagePageDto>> HandleAsync(GetChatMessagesQuery request, CancellationToken cancellationToken)
     {
@@ -39,7 +44,7 @@ internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatServi
             return ChatService.NotFound();
         }
 
-        limit = Math.Clamp(limit, 1, ChatService.MaxPageSize);
+        limit = Math.Clamp(limit, 1, MaxLimit);
         var messages = db.ChatMessages.Where(m => m.ChatId == chatId && m.Sequence > chat.ClearedSequence);
         List<ChatMessageDto> page;
         if (before is null && after is { } from)

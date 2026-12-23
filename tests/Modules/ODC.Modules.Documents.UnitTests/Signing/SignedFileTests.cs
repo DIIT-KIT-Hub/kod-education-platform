@@ -67,7 +67,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal("Файлів: 1; CAdES XL-CSK, Server", entry.Details);
 
         var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(1, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);
+        Assert.Equal(1, Assert.Single(counts, static c => c.Kind == ContentKind.SignedFiles).Count);
         Assert.Equal(1, (await DashboardAsync()).FilesSignedThisMonth);
     }
 
@@ -548,7 +548,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
         var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(0, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);
+        Assert.Equal(0, Assert.Single(counts, static c => c.Kind == ContentKind.SignedFiles).Count);
         Assert.Equal(0, (await DashboardAsync()).FilesSignedThisMonth);
     }
 

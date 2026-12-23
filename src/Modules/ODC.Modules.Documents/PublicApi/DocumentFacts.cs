@@ -71,8 +71,8 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
         var signedFiles = await db.SignedFiles.AsNoTracking().CountAsync(static f => f.Check != null, cancellationToken);
         return
         [
-            new ContentCountDto(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count)),
-            new ContentCountDto(ContentKinds.SignedFiles, signedFiles, null),
+            new ContentCountDto(ContentKind.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count)),
+            new ContentCountDto(ContentKind.SignedFiles, signedFiles, null),
         ];
     }
 

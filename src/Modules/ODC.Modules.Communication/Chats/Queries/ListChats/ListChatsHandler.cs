@@ -15,6 +15,16 @@ namespace ODC.Modules.Communication.Chats.Queries.ListChats;
 /// <param name="room">The shared chat rules.</param>
 internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService room) : IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummaryDto>>
 {
+    /// <summary>
+    /// The largest number of chats in the list.
+    /// </summary>
+    private const int MaxChats = 500;
+
+    /// <summary>
+    /// The length of the text of the last message in the list.
+    /// </summary>
+    private const int PreviewLength = 160;
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatSummaryDto>> HandleAsync(ListChatsQuery request, CancellationToken cancellationToken)
     {
@@ -28,7 +38,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
         return parts
             .SelectMany(static p => p.Value.Select(c => c with { OrganizationId = p.Organization.Id, OrganizationCode = p.Organization.Code }))
             .OrderByDescending(static c => c.LastActivityAt)
-            .Take(ChatService.MaxChats)
+            .Take(MaxChats)
             .ToList();
     }
 
@@ -82,7 +92,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
                             Author = new ChatService.PersonRow(x.AuthorId, x.Author!.LastName, x.Author.FirstName, x.Author.MiddleName, x.Author.PhotoId),
                             x.Kind,
                             x.Event,
-                            Text = x.Text.Length > ChatService.PreviewLength ? x.Text.Substring(0, ChatService.PreviewLength) : x.Text,
+                            Text = x.Text.Length > PreviewLength ? x.Text.Substring(0, PreviewLength) : x.Text,
                             x.IsDeleted,
                             Attachments = x.Attachments.Count,
                             x.CreatedAt,
@@ -90,7 +100,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
                         .FirstOrDefault(),
                 })
             .AsNoTracking()
-            .Take(ChatService.MaxChats)
+            .Take(MaxChats)
             .ToListAsync(cancellationToken);
 
         return rows.ConvertAll(static r => new ChatSummaryDto(
