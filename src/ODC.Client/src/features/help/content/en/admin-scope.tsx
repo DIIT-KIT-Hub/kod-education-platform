@@ -43,7 +43,10 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>Positions</td>
-                        <td>Assigns and changes positions only in units of their own organizations.</td>
+                        <td>
+                            Assigns and changes positions only in units of their own organizations and only with roles whose every
+                            permission they hold there.
+                        </td>
                         <td>In any unit.</td>
                     </tr>
                     <tr>
@@ -92,7 +95,8 @@ export function Content() {
             </p>
             <p>
                 Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
-                organization; the logs of other organizations and of the platform are read only by the administrator of all organizations.
+                top-level organization with all its subsidiaries, which share one log; the logs of other organizations and of the platform
+                are read only by the administrator of all organizations.
             </p>
             <p>
                 The “Manage news” and “Handling requests” permissions apply to the whole cabinet: every user reads the news, and requests

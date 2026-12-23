@@ -45,7 +45,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return DocumentService.NotFound();
         }
 
-        if (!desk.MayManage(document))
+        if (!await desk.MayManageAsync(document, cancellationToken))
         {
             return Error.Forbidden();
         }

@@ -70,6 +70,18 @@ public sealed class ExternalParticipants(
     }
 
     /// <summary>
+    /// Copies the profiles of the people of other organizations among the given ones who could be admitted
+    /// (<see cref="IsEligibleAsync"/>) without admitting them: a draft may name them, and its rows point at a member, but
+    /// nothing opens to them until it is sent (audit finding OBJ-09; <see cref="AdmitAsync"/> then).
+    /// </summary>
+    /// <param name="userIds">The people (members of the organization are left out).</param>
+    /// <param name="permission">The permission they need.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task IntroduceAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+        => await CopyAsync(await GetEligibleUsersAsync(userIds, permission, cancellationToken), cancellationToken);
+
+    /// <summary>
     /// Finds who among the given people of other organizations could be admitted (an active account holding the
     /// permission in an organization of theirs) without admitting anyone: the check of a request, before its other rules
     /// have been checked.

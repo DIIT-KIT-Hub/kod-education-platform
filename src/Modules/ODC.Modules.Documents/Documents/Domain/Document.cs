@@ -246,6 +246,12 @@ public sealed class Document : AuditableEntity
     public bool IsEditable => Status is DocumentStatus.Draft or DocumentStatus.Rejected;
 
     /// <summary>
+    /// Gets a value indicating whether the document is with its signers now: sent for signing or signed by all of them.
+    /// Everyone on its route sees it then; a route being written or corrected opens the document to nobody new.
+    /// </summary>
+    public bool IsSent => Status is DocumentStatus.InSigning or DocumentStatus.Signed;
+
+    /// <summary>
     /// What a signer hears whose signature is of a file the document no longer has.
     /// </summary>
     /// <returns>The message.</returns>

@@ -61,8 +61,8 @@ export function Content() {
                     for signing”.
                 </li>
                 <li>
-                    <Ui>Save draft</Ui> — the document is saved with the “Draft” status; you can send it later from its page. Message:
-                    “Draft saved”.
+                    <Ui>Save draft</Ui> — the document is saved with the “Draft” status; you can send it later from its page. The signers
+                    see it only once it is sent. Message: “Draft saved”.
                 </li>
             </ul>
             <p>After saving, the document page opens. If you leave the page without saving, the cabinet asks “Leave without saving?”.</p>

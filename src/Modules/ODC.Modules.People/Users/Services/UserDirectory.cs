@@ -314,19 +314,42 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Determines whether the current user may assign the role (prevents privilege escalation). A role that carries a
+    /// Determines whether the current user may assign the role in a unit (prevents privilege escalation): they hold every
+    /// permission of it there, by a position in that unit's organization — what they hold in another nested organization
+    /// of the same database hands out nothing here (audit finding TEN-07). A role that carries a
     /// platform-wide permission (the support desk, the roles catalog) reaches beyond the organization, so only a holder
     /// of <c>roles.manage</c> hands it out.
     /// </summary>
     /// <param name="role">The role with its permissions.</param>
+    /// <param name="unitId">The unit of the position.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see langword="true"/> when allowed.</returns>
-    public bool CanAssign(Role role)
-        => currentUser.Has(Permissions.Roles.Manage)
-            || (!role.IsAdministrator
-                && role.Permissions.All(p => currentUser.Has(p.ClaimValue!) && !OrganizationPermissions.PlatformWide.Contains(p.ClaimValue!)));
+    public async Task<bool> CanAssignAsync(Role role, Guid unitId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        if (currentUser.Has(Permissions.Roles.Manage))
+        {
+            return true;
+        }
+
+        if (role.IsAdministrator || role.Permissions.Any(static p => OrganizationPermissions.PlatformWide.Contains(p.ClaimValue!)))
+        {
+            return false;
+        }
+
+        foreach (var permission in role.Permissions)
+        {
+            if (!(await accessScope.GetAdministrationScopeAsync(permission.ClaimValue!, cancellationToken)).Contains(unitId))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
-    /// Validates positions: units and roles exist and the roles may be assigned by the current user.
+    /// Validates positions: units and roles exist and the roles may be assigned there by the current user.
     /// </summary>
     /// <param name="positions">The positions.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -341,16 +364,22 @@ internal sealed class UserDirectory(
             return Error.Validation(Texts.T("Обраний підрозділ не знайдено."));
         }
 
-        var roles = await db.Roles.AsNoTracking().Include(static r => r.Permissions).Where(r => roleIds.Contains(r.Id)).ToListAsync(cancellationToken);
+        var roles = await db.Roles.AsNoTracking().Include(static r => r.Permissions).Where(r => roleIds.Contains(r.Id)).ToDictionaryAsync(static r => r.Id, cancellationToken);
         if (roles.Count != roleIds.Count)
         {
             return Error.Validation(Texts.T("Обрану роль не знайдено."));
         }
 
-        var forbidden = roles.Find(r => !CanAssign(r));
-        return forbidden is null
-            ? null
-            : Error.Forbidden(Texts.T("Ви не можете призначати роль «{0}», оскільки вона надає більше прав, ніж маєте Ви.", Texts.T(forbidden.Name)));
+        foreach (var position in positions)
+        {
+            var role = roles[position.RoleId];
+            if (!await CanAssignAsync(role, position.UnitId, cancellationToken))
+            {
+                return Error.Forbidden(Texts.T("Ви не можете призначати роль «{0}», оскільки вона надає більше прав, ніж маєте Ви.", Texts.T(role.Name)));
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

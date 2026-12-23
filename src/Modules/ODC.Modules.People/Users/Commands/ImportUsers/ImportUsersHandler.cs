@@ -157,7 +157,7 @@ internal sealed class ImportUsersHandler(
                     continue;
                 }
 
-                if (!directory.CanAssign(role))
+                if (!await directory.CanAssignAsync(role, unitId, cancellationToken))
                 {
                     errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Ви не можете призначати роль «{0}».", Texts.T(role.Name))));
                     continue;

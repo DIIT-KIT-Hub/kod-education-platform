@@ -162,7 +162,8 @@ internal sealed class DocumentService(
 
     /// <summary>
     /// Admits the signers of other organizations (their participation and profile copies), once the document passed its
-    /// rules and right before it is saved. Nobody admits themselves. Only signers whose admission to this route stands
+    /// rules and right before it is saved with its signers told (<see cref="Document.IsSent"/>); a draft only gets the
+    /// profile copies its route points at and lets nobody in (audit finding OBJ-09). Nobody admits themselves. Only signers whose admission to this route stands
     /// are admitted (again: a lost admission is repaired by the next save): a person who left the organization after
     /// the author put them on the route stays out (<see cref="DocumentSigner.AdmittedAt"/> not after
     /// <c>Member.LeftAt</c>, as <see cref="RouteParticipation"/> counts it), so saving a draft that still lists them
@@ -181,12 +182,19 @@ internal sealed class DocumentService(
             .Select(static m => new { m.Id, m.LeftAt })
             .ToDictionaryAsync(static m => m.Id, static m => m.LeftAt!.Value, cancellationToken);
         var standing = signers.Where(s => !left.TryGetValue(s.UserId, out var departure) || departure < s.AdmittedAt).Select(static s => s.UserId).ToList();
-        await participants.AdmitAsync(standing, Permissions.Documents.Sign, cancellationToken);
+        if (document.IsSent)
+        {
+            await participants.AdmitAsync(standing, Permissions.Documents.Sign, cancellationToken);
+        }
+        else
+        {
+            await participants.IntroduceAsync(standing, Permissions.Documents.Sign, cancellationToken);
+        }
     }
 
     /// <summary>
-    /// Returns the units the current user may register documents in, in tree order: authors file documents under their
-    /// own units; the organization or system-wide viewers anywhere they can see.
+    /// Returns the units the current user may register documents in, in tree order: authors file documents under the units
+    /// of the positions that let them author; the organization or system-wide viewers anywhere they can see.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units.</returns>
@@ -199,11 +207,9 @@ internal sealed class DocumentService(
             .Select(u => new { u.Id, u.ParentId, u.Name, u.Code, IsOrganization = organizationTypes.Contains(u.TypeId), u.SortOrder })
             .ToListAsync(cancellationToken);
 
-        IReadOnlySet<Guid>? allowed = currentUser.Has(Permissions.Documents.ViewAll)
-            ? null
-            : currentUser.Has(Permissions.Documents.ViewOrganization)
-                ? await accessScope.GetOrganizationScopeAsync(cancellationToken)
-                : await accessScope.GetUnitScopeAsync(cancellationToken);
+        var everywhere = currentUser.Has(Permissions.Documents.ViewAll);
+        var organizations = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.ViewOrganization, cancellationToken);
+        var own = await accessScope.GetUnitScopeAsync(Permissions.Documents.Create, cancellationToken);
 
         var children = units.ToLookup(static u => u.ParentId);
         var result = new List<UnitOptionDto>(units.Count);
@@ -211,7 +217,7 @@ internal sealed class DocumentService(
         {
             foreach (var unit in children[parentId].OrderBy(static u => u.SortOrder).ThenBy(static u => u.Name, StringComparer.CurrentCulture))
             {
-                if (allowed is null || allowed.Contains(unit.Id))
+                if (everywhere || organizations.Contains(unit.Id) || own.Contains(unit.Id))
                 {
                     result.Add(new UnitOptionDto(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
                 }
@@ -226,16 +232,18 @@ internal sealed class DocumentService(
 
     /// <summary>
     /// Whether the current user may archive or delete a document they see: its author while they may author documents
-    /// here (<c>documents.create</c>), or anyone with <c>documents.manage</c>. Both are powers of people who work in the
+    /// here (<c>documents.create</c>), or anyone with <c>documents.manage</c> in the organization of its unit (audit
+    /// finding TEN-07: a records clerk of one nested organization manages nothing of another). Both are powers of people who work in the
     /// organization: a former member who came back as a guest touches none of their old documents (review R2-T01).
     /// </summary>
     /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether they may.</returns>
-    public bool MayManage(Document document)
+    public async Task<bool> MayManageAsync(Document document, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return currentUser.Has(Permissions.Documents.Manage)
-            || (document.AuthorId == currentUser.Id && currentUser.Has(Permissions.Documents.Create));
+        return (document.AuthorId == currentUser.Id && currentUser.Has(Permissions.Documents.Create))
+            || (await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken)).Contains(document.OrganizationUnitId);
     }
 
     /// <summary>
@@ -278,13 +286,18 @@ internal sealed class DocumentService(
         {
             mutation(document);
             audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            if (document.IsSent)
+            {
+                await AdmitSignersAsync(document, cancellationToken);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
     }
 
     /// <summary>
-    /// Loads a document as its author or a document manager (<see cref="MayManage"/>), moves it to the archive or back
+    /// Loads a document as its author or a document manager (<see cref="MayManageAsync"/>), moves it to the archive or back
     /// and saves it.
     /// </summary>
     /// <param name="id">The document identifier.</param>
@@ -305,7 +318,7 @@ internal sealed class DocumentService(
             return NotFound();
         }
 
-        if (!MayManage(document))
+        if (!await MayManageAsync(document, cancellationToken))
         {
             return Error.Forbidden();
         }

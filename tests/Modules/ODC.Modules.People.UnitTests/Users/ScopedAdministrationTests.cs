@@ -161,6 +161,30 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task A_role_is_handed_out_only_where_the_administrator_holds_its_permissions()
+    {
+        // Audit finding TEN-07: the HR specialist of S leads the division of A next to it, in the same database.
+        var lead = _world.AddRole("lead", Permissions.Documents.View, Permissions.Documents.ViewUnit);
+        var viewer = _world.AddRole("viewer", Permissions.Documents.View);
+        var hr = _world.AddPerson("hr.s@example.com", (_world.S, _world.Hr, true), (_world.AHr, lead, false));
+
+        var wider = await _world.As(hr).SendAsync(new CreateUserCommand(NewUser("lead.s@example.com", new PositionInputDto(_world.SDev.Id, lead.Id, null, true))));
+        var held = await _world.As(hr).SendAsync(new CreateUserCommand(NewUser("viewer.s@example.com", new PositionInputDto(_world.SDev.Id, viewer.Id, null, true))));
+
+        Assert.Equal(ErrorType.Forbidden, wider.Failure());
+        Assert.True(held.IsSuccess);
+
+        // The import decides alike.
+        _world.SheetRows =
+        [
+            Row(2, "import.lead@example.com", "S-DEV") with { RoleCode = lead.Code },
+            Row(3, "import.viewer@example.com", "S-DEV") with { RoleCode = viewer.Code },
+        ];
+        var report = (await _world.As(hr).SendAsync(new ImportUsersCommand(File(), true))).Ok();
+        Assert.Equal(2, Assert.Single(report.Errors).Row);
+    }
+
+    [Fact]
     public async Task Details_say_what_the_administrator_may_change()
     {
         var users = _world.As(_world.HrA);

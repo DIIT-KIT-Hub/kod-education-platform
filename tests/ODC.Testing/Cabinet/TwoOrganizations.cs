@@ -97,7 +97,7 @@ internal sealed class TwoOrganizations : IDisposable
 
         Master.Organizations.AddRange(registered);
 
-        Hr = Role(SystemRoles.HrSpecialist, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Users.Export, Permissions.Users.Security, Permissions.Documents.View);
+        Hr = Role(SystemRoles.HrSpecialist, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Users.Export, Permissions.Users.Security, Permissions.Documents.View, Permissions.Chats.Use);
         Employee = Role(SystemRoles.Employee, Permissions.Documents.View, Permissions.Chats.Use);
         Steward = Role("steward", Permissions.Structure.View, Permissions.Structure.Manage, Permissions.News.Manage, Permissions.Documents.View);
         Administrator = Role(SystemRoles.Administrator);

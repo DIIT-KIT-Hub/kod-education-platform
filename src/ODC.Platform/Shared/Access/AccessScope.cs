@@ -20,14 +20,9 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
     private readonly Dictionary<string, AdministrationScope> _administrationScopes = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The cached unit scope.
+    /// The cached unit scopes by permission.
     /// </summary>
-    private IReadOnlySet<Guid>? _unitScope;
-
-    /// <summary>
-    /// The cached organization scope.
-    /// </summary>
-    private IReadOnlySet<Guid>? _organizationScope;
+    private readonly Dictionary<string, IReadOnlySet<Guid>> _unitScopes = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The cached positions of the current user.
@@ -40,39 +35,25 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
     private UnitHierarchy? _hierarchy;
 
     /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>> GetUnitScopeAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<Guid>> GetUnitScopeAsync(string permission, CancellationToken cancellationToken)
     {
-        if (_unitScope is not null)
+        ArgumentException.ThrowIfNullOrEmpty(permission);
+        if (!currentUser.Has(permission))
         {
-            return _unitScope;
+            return new HashSet<Guid>();
         }
 
-        var positions = await GetPositionsAsync(cancellationToken);
-        if (positions.Count == 0)
+        if (_unitScopes.TryGetValue(permission, out var cached))
         {
-            return _unitScope = new HashSet<Guid>();
+            return cached;
         }
 
-        var hierarchy = await GetHierarchyAsync(cancellationToken);
-        return _unitScope = hierarchy.WithDescendants(positions.Select(static p => p.UnitId));
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>> GetOrganizationScopeAsync(CancellationToken cancellationToken)
-    {
-        if (_organizationScope is not null)
-        {
-            return _organizationScope;
-        }
-
-        var positions = await GetPositionsAsync(cancellationToken);
-        if (positions.Count == 0)
-        {
-            return _organizationScope = new HashSet<Guid>();
-        }
-
-        var hierarchy = await GetHierarchyAsync(cancellationToken);
-        return _organizationScope = hierarchy.OrganizationsOf(positions.Select(static p => p.UnitId));
+        var units = await GetGrantingUnitsAsync(permission, cancellationToken);
+        IReadOnlySet<Guid> scope = units.Count == 0
+            ? new HashSet<Guid>()
+            : (await GetHierarchyAsync(cancellationToken)).WithDescendants(units);
+        _unitScopes[permission] = scope;
+        return scope;
     }
 
     /// <inheritdoc />
@@ -94,13 +75,7 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
             return cached;
         }
 
-        // The permission applies where a position grants it; an individual grant is not tied to a position and applies to all of them.
-        var positions = await GetPositionsAsync(cancellationToken);
-        var units = positions
-            .Where(p => p.Grants(permission))
-            .Select(static p => p.UnitId)
-            .ToList();
-
+        var units = await GetGrantingUnitsAsync(permission, cancellationToken);
         var scope = AdministrationScope.None;
         if (units.Count > 0)
         {
@@ -111,6 +86,16 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
         _administrationScopes[permission] = scope;
         return scope;
     }
+
+    /// <summary>
+    /// The units of the positions that grant a permission: it applies where a position grants it; an individual grant is
+    /// not tied to a position and applies to all of them.
+    /// </summary>
+    /// <param name="permission">The permission code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The units.</returns>
+    private async Task<List<Guid>> GetGrantingUnitsAsync(string permission, CancellationToken cancellationToken)
+        => [.. (await GetPositionsAsync(cancellationToken)).Where(p => p.Grants(permission)).Select(static p => p.UnitId)];
 
     /// <summary>
     /// Loads the positions of the current user with the permissions they grant.

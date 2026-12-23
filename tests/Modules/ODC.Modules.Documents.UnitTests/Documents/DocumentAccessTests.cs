@@ -107,7 +107,9 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         var signer = World.As(World.SignerA);
         Assert.Equal([awaiting], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe }));
         Assert.Equal([signed], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.SignedByMe }));
-        Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.Involved })).Order());
+
+        // The draft names the signer, but it was not sent to them (audit finding OBJ-09).
+        Assert.Equal(new[] { awaiting, signed, later }.Order(), (await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.Involved })).Order());
         Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(World.As(World.AuthorA), new ListDocumentsQuery { Scope = DocumentScope.Authored })).Order());
         Assert.Empty(await IdsAsync(World.As(World.ReaderA), new ListDocumentsQuery { Scope = DocumentScope.Accessible }));
         Assert.Equal(4, (await IdsAsync(World.As(World.AuditorB), new ListDocumentsQuery())).Count);
@@ -180,7 +182,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     [Fact]
     public async Task The_file_is_downloaded_only_by_those_who_see_the_document()
     {
-        var id = await CreateAsync(submit: false);
+        var id = await CreateAsync(submit: true);
 
         var file = (await World.As(World.SignerA).SendAsync(new GetDocumentFileQuery(id))).Ok();
         using var reader = new StreamReader(file.Content);

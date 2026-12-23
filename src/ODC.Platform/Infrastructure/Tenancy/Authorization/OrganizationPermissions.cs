@@ -21,7 +21,7 @@ public static class OrganizationPermissions
     /// Gets the permissions that are not bound to an organization: the roles catalog, the support desk and the
     /// news (requests to the platform and the cabinet's news live in the master database). The audit log is an
     /// organization's (<c>audit.view</c> reads the trail of the organization where it is held); only a platform
-    /// administrator reads every trail. These permissions are handed out only by a holder of <c>roles.manage</c> (<c>UserDirectory.CanAssign</c>).
+    /// administrator reads every trail. These permissions are handed out only by a holder of <c>roles.manage</c> (<c>UserDirectory.CanAssignAsync</c>).
     /// </summary>
     public static FrozenSet<string> PlatformWide { get; } = FrozenSet.Create(
         StringComparer.Ordinal,

@@ -316,6 +316,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `AdmittedAt` and admits nobody (`Document.SetRoute`, `DocumentService.AdmitSignersAsync`; review R2-Q02); taking
   them off and putting them on again does. Archiving and deleting a document need `documents.create` (one's own) or
   `documents.manage` (any), submitting and withdrawing `documents.create`: a guest holds neither.
+- **A document opens to its signers when it is sent** (audit finding OBJ-09, the owner's decision of 2026-12-23):
+  `DocumentVisibility.SentRoutes` — in signing, signed, or sent after they were put on the route
+  (`Document.SubmittedAt` ≥ `DocumentSigner.AdmittedAt`: a refused document being corrected opens to nobody new), or
+  holding an annulled signature of theirs — is the one rule for the register, the card, the files and the evidence of a
+  participation (`RouteParticipation`). A draft that names a person of another organization only copies the profile its
+  row points at (`ExternalParticipants.IntroduceAsync`); every path that sends it admits them (`Document.IsSent`,
+  `DocumentService.AdmitSignersAsync`).
+- **A permission counts where a position grants it** (audit finding TEN-07): nested organizations share a database and a
+  request's permissions are the union over its positions, so what reaches beyond one's own objects asks
+  `IAccessScope.GetAdministrationScopeAsync(permission)` (organizations) or `GetUnitScopeAsync(permission)` (units),
+  never `ICurrentUser.Has` alone: the documents of an organization or a unit, their management, authoring units, the
+  roles one hands out (`UserDirectory.CanAssignAsync`). The audit trail is the exception: one per database.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its

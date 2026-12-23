@@ -62,7 +62,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         domainEvents.Raise(new ItemSeen(me, id));
 
         var isAuthor = document.AuthorId == me && currentUser.Has(Permissions.Documents.Create);
-        var canManage = desk.MayManage(document);
+        var canManage = await desk.MayManageAsync(document, cancellationToken);
         var awaitingMe = document.IsAwaitingSignatureFrom(me) && currentUser.Has(Permissions.Documents.Sign);
         var hasSignatures = document.Signatures.Count > 0;
         var actions = new DocumentActionsDto(
