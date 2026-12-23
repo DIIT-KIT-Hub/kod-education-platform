@@ -603,7 +603,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   requests are the Communication module's (`CommunicationModule`, `RateLimits:*`); `SubmissionLimits` counts how often one
   document is sent for signing.
 - **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
-  refused, `CheckToolAsync` — and get the connection's TLS mode, root and client certificate:
+  refused, `PostgresTools` — and get the connection's TLS mode, root and client certificate:
   `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
   encrypted) and a manifest with the keys as the registry keeps them (Data Protection), written into `<folder>.tmp` and
   renamed when whole (the manifest flushed to the disk, both folders synchronized: `DurableMoves`); the backup and the
@@ -811,7 +811,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):
   `AddressPerSecond` 100 with a burst of `AddressBurst` 2000, so an office behind one address never meets it. Then
   `GeneralRateLimits`, by the person (the address before the sign-in): `ApiAtOnce` 20 requests under way with a line of
-  five times as many — not the live connection nor an action marked `[LongAnswer]` (downloads, the relay) —, `Api` 300 a
+  five times as many — not the live connection nor an address with `WithLongAnswer` (downloads, the relay) —, `Api` 300 a
   minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, the audit log, the
   search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
   person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
@@ -1086,7 +1086,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   review R1-Y03); `POST /api/v1/profile/email/confirmation` takes the token and the typed code — read without the
   white space, Unicode separators, dashes and format characters a pasted code carries, then exactly six ASCII digits
   (`EmailConfirmations.Normalize`, the client's `normalizeEmailCode` too; review R6-Y05) —, reserves the check with
-  a guard of its own before comparing it (`ConfirmEmailHandler.Limits`: a row of `sign_in_guards` keyed by the
+  a guard of its own before comparing it (`EmailCodeRefusal.Limits`: a row of `sign_in_guards` keyed by the
   account, `SignInGuardStore.EmailConfirmationKey`; 5 wrong codes lock the confirmation for an hour, audited as
   `auth.locked-out`; review R1-Y03: counted by `AccountLockout`, a stranger's wrong codes locked the owner's sign-in;
   429 `too_many_attempts` while locked, 400 `email_code_invalid`), and marks the address confirmed by one statement that holds only while the account still
@@ -1275,7 +1275,7 @@ when it was never activated, else the notice of the reset with its button; its w
   shell for users with `chats.use`) applies live events everywhere, including the unread badge of the menu.
 - **Requests** (`Ticket`, `ODC.Modules.Communication/Tickets` slices + `TicketService`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
   `/admin/requests`; API `/api/v1/tickets`): every user submits requests and writes in their own; `tickets.manage`
-  (cabinet-wide, module `Tickets`) sees all, answers, assigns (`PermissionHolders.UsersWith` lists the handlers; a
+  (cabinet-wide, module `Tickets`) sees all, answers, assigns (`IAcrossOrganizations.FindHoldersAsync` lists the handlers; a
   system administrator always holds every permission), changes state/category/priority. `Ticket.Comment` makes the
   automatic changes (first handler answer → In progress + assignee; author answer on Waiting/Resolved → In progress) and
   returns the history entries to add. `Number` is an identity column. Plain-text bodies; files go through
@@ -1539,9 +1539,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the document shows: else 400 `signature_pdf_changed`) whose dictionary is `/SubFilter /ETSI.RFC3161` (`/Type
   /DocTimeStamp` or none) and whose byte range covers the whole file before it to the end of its update; another
   signature there is a second signer (400 `signature_signers`). A time-stamp is no signer: its RFC 3161 token is
-  verified (`DocumentSignatureVerifier.CheckDocumentTimeStamp`: the token's signature and its message imprint over the
+  verified (`DocumentSignatureVerifier.CheckDocumentTimeStampAsync`: the token's signature and its message imprint over the
   covered bytes, an authority with only the time-stamping key usage that chains to the trust list at the stamped time
-  — .NET for SHA-2/ECDSA/RSA, the IIT library for the national algorithms, `INationalSignatures.VerifyTimeStamp`, its
+  — .NET for SHA-2/ECDSA/RSA, the IIT library for the national algorithms, `INationalSignatures.VerifyTimeStampAsync`, its
   authority a certificate of the bundle or one issued by a listed CA naming the providers' servers): 400
   `signature_timestamp` when broken or not of the covered bytes, 400 `signature_timestamp_untrusted` for an authority
   the trust list does not name. The reader
@@ -1578,7 +1578,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
   at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first — SHA-2 by .NET, one of the national algorithms in a CAdES or
-  XAdES signature by the IIT library (`INationalSignatures.VerifyTimeStamp` over the signature value or the canonical
+  XAdES signature by the IIT library (`INationalSignatures.VerifyTimeStampAsync` over the signature value or the canonical
   `ds:SignatureValue`, review L12) —, else the signing-time attribute within ±10 minutes of the
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
   clock moves a time without a stamp by minutes, not days), else the receipt), and checks the certificate: signing key usage, qualified statements (`QualifiedStatements`: the ETSI or the national one; a seal or a web site is `certificate_usage`; audit SIG-03),
@@ -1699,7 +1699,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
   `signature_busy` after 10 s in the queue (the IIT library is asked between the stages, outside that gate); SHA-2 with
   ECDSA/RSA is verified by .NET (canonical `SignedInfo`, every digest, a signature time-stamp over the canonical
-  `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXml`), another
+  `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXmlAsync`), another
   method is refused (`signature_algorithm`). What the server cannot verify (a national algorithm without the
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
