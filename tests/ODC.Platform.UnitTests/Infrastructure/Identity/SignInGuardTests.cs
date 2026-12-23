@@ -12,6 +12,7 @@ using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Identity;
 
@@ -225,6 +226,8 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
         services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
         services.AddSingleton<JwtSigningKey>();
         services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<LogThrottle>();
+        services.AddSingleton<TokenCookies>();
         services.AddSingleton<TwoFactorRedemptions>();
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TwoFactorJwtHandler>(IdentityConstants.TwoFactorUserIdScheme, null);
         await using var provider = services.BuildServiceProvider();
@@ -259,7 +262,7 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
         {
             await using var scope = provider.CreateAsyncScope();
             var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
-            context.Request.Headers.Cookie = $"{JwtDefaults.TwoFactorCookie}={token}";
+            context.Request.Headers.Cookie = $"{JwtDefaults.TwoFactorCookie}={provider.GetRequiredService<TokenCookies>().Protect(JwtDefaults.TwoFactorCookie, token)}";
             if (required)
             {
                 TwoFactorRedemptions.Require(context);

@@ -178,6 +178,73 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task A_sign_in_that_renews_too_often_is_put_off_and_goes_on_afterwards()
+    {
+        // Review PIPE-03: the holder of a refresh token rotated it as often as the network allowed.
+        var token = (await SignInAsync()).Token!;
+        var other = await SignInAsync();
+        for (var i = 0; i < RenewalLimiter.MaxRotations; i++)
+        {
+            var refreshed = await RefreshAsync(token);
+            Assert.Equal(RefreshStatus.Refreshed, refreshed.Status);
+            token = refreshed.Token!;
+        }
+
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        var refused = await RefreshAsync(token);
+        Assert.Equal((RefreshStatus.Limited, null, RenewalLimiter.Period - TimeSpan.FromSeconds(20)), (refused.Status, refused.Token, refused.RetryAfter));
+
+        // Nobody else's share is used up, and nothing was rotated: the same token goes on once the minute is over.
+        Assert.Equal(RefreshStatus.Refreshed, (await RefreshAsync(other.Token!)).Status);
+        _clock.Advance(refused.RetryAfter);
+        Assert.Equal(RefreshStatus.Refreshed, (await RefreshAsync(token)).Status);
+    }
+
+    [Fact]
+    public async Task Forged_tokens_and_parallel_requests_use_up_no_rotations()
+    {
+        var first = await SignInAsync();
+        var bytes = System.Buffers.Text.Base64Url.DecodeFromChars(first.Token);
+        bytes[^1] ^= 0x01;
+        var forged = System.Buffers.Text.Base64Url.EncodeToString(bytes);
+        for (var i = 0; i <= RenewalLimiter.MaxRotations; i++)
+        {
+            Assert.Equal(RefreshStatus.Invalid, (await RefreshAsync(forged)).Status);
+        }
+
+        var second = await RefreshAsync(first.Token!);
+        for (var i = 0; i < RenewalLimiter.MaxRepeats; i++)
+        {
+            Assert.Equal((RefreshStatus.Refreshed, second.Token), await RepeatAsync());
+        }
+
+        // The answers to the previous token have a share of their own, and its end leaves the rotations alone.
+        Assert.Equal((RefreshStatus.Limited, null), await RepeatAsync());
+        Assert.Equal(RefreshStatus.Refreshed, (await RefreshAsync(second.Token!)).Status);
+
+        async Task<(RefreshStatus Status, string? Token)> RepeatAsync()
+        {
+            var repeated = await RefreshAsync(first.Token!);
+            return (repeated.Status, repeated.Token);
+        }
+    }
+
+    [Fact]
+    public async Task A_reuse_revokes_a_sign_in_that_is_put_off_too()
+    {
+        var first = await SignInAsync();
+        var token = first.Token!;
+        for (var i = 0; i < RenewalLimiter.MaxRotations; i++)
+        {
+            token = (await RefreshAsync(token)).Token!;
+        }
+
+        Assert.Equal(RefreshStatus.Limited, (await RefreshAsync(token)).Status);
+        Assert.Equal(RefreshStatus.Reused, (await RefreshAsync(first.Token!)).Status);
+        Assert.Equal(0, await FamiliesAsync());
+    }
+
+    [Fact]
     public async Task Refreshes_alone_do_not_keep_a_family_past_the_idle_timeout()
     {
         // JWT-03: an open page renews its tokens every few minutes with nobody in front of it, so the idle timeout never came.
@@ -339,17 +406,13 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
 
         var current = await SignInAsync();
         var id = current.SignIn!.Id;
-        Assert.True(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
-
         // The password changed in this browser: the family follows the new stamp, the old stamp no longer matches.
         Assert.Equal(Stamp, await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
         await ChangeAsync(static user => user.SecurityStamp = "STAMP-2");
         Assert.Null(await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
         Assert.Equal(id, (await _store.RebindAsync(id, _userId, Stamp, "STAMP-2", CancellationToken.None))?.SignIn?.Id);
         Assert.Equal("STAMP-2", await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
-        Assert.True(await _store.IsAliveAsync(id, _userId, "STAMP-2", CancellationToken.None));
-        Assert.False(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
-        Assert.False(await _store.IsAliveAsync(id, Guid.CreateVersion7(), "STAMP-2", CancellationToken.None));
+        Assert.Null(await _store.FindCurrentStampAsync(id, Guid.CreateVersion7(), CancellationToken.None));
     }
 
     [Fact]
@@ -454,7 +517,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
             user.PasswordHash = null;
         });
         Assert.Null(await _store.RebindAsync(id, _userId, "STAMP-2", "STAMP-2", CancellationToken.None));
-        Assert.True(await _store.IsAliveAsync(id, _userId, "STAMP-2", CancellationToken.None));
+        Assert.Equal("STAMP-2", await _store.FindCurrentStampAsync(id, _userId, CancellationToken.None));
     }
 
     /// <summary>

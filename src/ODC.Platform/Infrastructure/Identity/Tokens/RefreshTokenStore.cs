@@ -42,6 +42,11 @@ public sealed partial class RefreshTokenStore(
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ODC.Authentication.RefreshTokenFamily.v1");
 
     /// <summary>
+    /// Bounds the renewals of one sign-in.
+    /// </summary>
+    private readonly RenewalLimiter _renewals = new(timeProvider);
+
+    /// <summary>
     /// Starts a refresh token family for a completed sign-in, only while the account still has the security stamp the
     /// sign-in was made under, is active and has a password (review R1-Z01). The account's row is locked (<c>FOR
     /// SHARE</c>) from that check to the commit, so an administrator's reset, block or "end all sessions" comes either
@@ -102,7 +107,9 @@ public sealed partial class RefreshTokenStore(
     /// rotation, gets the current token without another rotation (requests sent in parallel) — one from another network or
     /// browser is still served, since both change lawfully, but reported once per sign-in
     /// (<see cref="RefreshResult.FromElsewhere"/>); any other authentic but invalidated generation revokes the family. A
-    /// refresh is no activity of the person and never moves the end of the sign-in.
+    /// refresh is no activity of the person and never moves the end of the sign-in. A sign-in that renews too often is put
+    /// off (<see cref="RefreshStatus.Limited"/>, review PIPE-03), never before its token proved authentic; a reuse always
+    /// revokes.
     /// </summary>
     /// <param name="token">The refresh token from the cookie.</param>
     /// <param name="ipAddress">The client IP address.</param>
@@ -141,11 +148,17 @@ public sealed partial class RefreshTokenStore(
 
             if (generation == family.Generation)
             {
+                if (_renewals.FindPause(family.Id, rotates: true) is { } pause)
+                {
+                    return new RefreshResult(RefreshStatus.Limited, family.UserId, RetryAfter: pause);
+                }
+
                 family.Rotate(now, ipAddress, userAgent);
                 try
                 {
                     // The generation is a concurrency token: of two parallel refreshes only one rotates.
                     await db.SaveChangesAsync(cancellationToken);
+                    _renewals.Count(family.Id, rotated: true);
                     return Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation));
                 }
                 catch (DbUpdateConcurrencyException)
@@ -161,6 +174,12 @@ public sealed partial class RefreshTokenStore(
 
             if (generation == family.Generation - 1 && family.RotatedAt + jwt.Value.RefreshTokenReuseInterval >= now)
             {
+                if (_renewals.FindPause(family.Id, rotates: false) is { } pause)
+                {
+                    return new RefreshResult(RefreshStatus.Limited, family.UserId, RetryAfter: pause);
+                }
+
+                _renewals.Count(family.Id, rotated: false);
                 var reported = family.IsElsewhere(ipAddress, userAgent) && await ReportAnomalyAsync(db, family, now);
                 return Refreshed(family, RefreshToken.Format(key, family.Id, family.Generation)) with { FromElsewhere = reported };
             }
@@ -214,24 +233,6 @@ public sealed partial class RefreshTokenStore(
         return rebound > 0 && await db.RefreshTokenFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familyId, cancellationToken) is { } family
             ? Refreshed(family, token: null)
             : null;
-    }
-
-    /// <summary>
-    /// Determines whether a sign-in is still alive (used by interactive circuits, which outlive their access token).
-    /// </summary>
-    /// <param name="familyId">The family.</param>
-    /// <param name="userId">The user.</param>
-    /// <param name="securityStamp">The user's current security stamp.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see langword="true"/> when the family exists, has not expired and is bound to the current stamp.</returns>
-    public async Task<bool> IsAliveAsync(Guid familyId, Guid userId, string? securityStamp, CancellationToken cancellationToken)
-    {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var now = timeProvider.GetUtcNow();
-        return await db.RefreshTokenFamilies.AnyAsync(
-            f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now && f.SecurityStamp == securityStamp,
-            cancellationToken);
     }
 
     /// <summary>

@@ -1,0 +1,124 @@
+namespace ODC.Platform.Infrastructure.Identity.Tokens;
+
+/// <summary>
+/// Bounds how often one sign-in renews its tokens on this server (review PIPE-03): every renewal reads the account and its
+/// permissions in each organization of the person, and a browser needs one in five minutes. A refusal rotates nothing and
+/// ends nothing. Only authentic refresh tokens of standing sign-ins are counted: whoever merely knows the identifier of a
+/// sign-in cannot use up its share.
+/// </summary>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class RenewalLimiter(TimeProvider timeProvider)
+{
+    /// <summary>
+    /// The rotations of one sign-in within <see cref="Period"/>.
+    /// </summary>
+    public const int MaxRotations = 30;
+
+    /// <summary>
+    /// The answers to the previous token of one sign-in within <see cref="Period"/>: the requests a page sent at once while
+    /// one of them rotated the token (a page full of photos sends many).
+    /// </summary>
+    public const int MaxRepeats = 300;
+
+    /// <summary>
+    /// The sign-ins counted at once. Each must have renewed its tokens within a minute, so a server never gets near it;
+    /// beyond it a further sign-in is served uncounted rather than refused.
+    /// </summary>
+    private const int MaxSignIns = 100_000;
+
+    /// <summary>
+    /// The time a count lasts, from the first renewal in it.
+    /// </summary>
+    public static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Guards the counts.
+    /// </summary>
+    private readonly Lock _gate = new();
+
+    /// <summary>
+    /// The counts by sign-in.
+    /// </summary>
+    private readonly Dictionary<Guid, Renewals> _signIns = [];
+
+    /// <summary>
+    /// When the counts that are over are removed next.
+    /// </summary>
+    private DateTimeOffset _sweepAt;
+
+    /// <summary>
+    /// Tells whether a sign-in used up its share.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <param name="rotates">Whether the token would be rotated, or the current one given to a parallel request.</param>
+    /// <returns>When to try again, or <see langword="null"/> while there is room.</returns>
+    public TimeSpan? FindPause(Guid signInId, bool rotates)
+    {
+        var now = timeProvider.GetUtcNow();
+        lock (_gate)
+        {
+            if (!_signIns.TryGetValue(signInId, out var renewals) || renewals.EndsAt <= now)
+            {
+                return null;
+            }
+
+            var isFull = rotates ? renewals.Rotations >= MaxRotations : renewals.Repeats >= MaxRepeats;
+            return isFull ? renewals.EndsAt - now : null;
+        }
+    }
+
+    /// <summary>
+    /// Counts a renewal that happened. Rotations are counted once saved: of parallel requests with one token a single one
+    /// rotates, and the others must not use up the share.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <param name="rotated">Whether the token was rotated, or the current one given to a parallel request.</param>
+    public void Count(Guid signInId, bool rotated)
+    {
+        var now = timeProvider.GetUtcNow();
+        lock (_gate)
+        {
+            if (_sweepAt <= now)
+            {
+                Sweep(now);
+            }
+
+            var known = _signIns.TryGetValue(signInId, out var renewals);
+            if (!known && _signIns.Count >= MaxSignIns)
+            {
+                return;
+            }
+
+            if (!known || renewals.EndsAt <= now)
+            {
+                renewals = new Renewals(now + Period, 0, 0);
+            }
+
+            _signIns[signInId] = rotated ? renewals with { Rotations = renewals.Rotations + 1 } : renewals with { Repeats = renewals.Repeats + 1 };
+        }
+    }
+
+    /// <summary>
+    /// Removes the counts that are over.
+    /// </summary>
+    /// <param name="now">The current moment.</param>
+    private void Sweep(DateTimeOffset now)
+    {
+        _sweepAt = now + Period;
+        foreach (var (id, renewals) in _signIns)
+        {
+            if (renewals.EndsAt <= now)
+            {
+                _signIns.Remove(id);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The renewals of one sign-in.
+    /// </summary>
+    /// <param name="EndsAt">When the count is over.</param>
+    /// <param name="Rotations">The rotations.</param>
+    /// <param name="Repeats">The answers to the previous token.</param>
+    private readonly record struct Renewals(DateTimeOffset EndsAt, int Rotations, int Repeats);
+}

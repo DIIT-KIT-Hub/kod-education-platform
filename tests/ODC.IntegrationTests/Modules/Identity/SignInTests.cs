@@ -7,6 +7,7 @@ using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -218,7 +219,7 @@ public sealed class SignInTests(OdcApplication app)
 
         using var client = app.CreateApiClient();
         await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(Demo.Deputy, app.DemoPassword, RememberMe: false));
-        var pending = client.Cookies.GetCookies(new Uri("https://localhost"))["__Host-odc.2fa"]!;
+        var pending = client.Cookies.GetCookies(new Uri("https://localhost"))[JwtDefaults.TwoFactorCookie]!;
         await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(app.Accounts.NextCode(Demo.Deputy), RememberMe: false)), HttpStatusCode.NoContent);
 
         using var copy = app.CreateApiClient();

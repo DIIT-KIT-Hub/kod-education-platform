@@ -48,7 +48,7 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   whose sign-in was ended, before its save or during it, saves nothing, and one that met a harmless parallel change is
   made again — R1-A02 —; the cookies written as the response starts, by an exception's answer too and never for a
   sign-in that ended meanwhile — JWT-05 —, a read refused once its sign-in ended, a copied refresh token told to the
-  owner);
+  owner, a tampered cookie counting as none, an address without an endpoint renewing nothing — PIPE-03);
 - `IdentityServiceTests` (an account found by every spelling of its domain, a real `UserManager` configured like the
   cabinet: password rules, lockout — parallel wrong codes all counted and no more than five checked, one try per
   lockout, every further lock twice as long up to a day, a password reset lifting the lock like an unlock, the owner's

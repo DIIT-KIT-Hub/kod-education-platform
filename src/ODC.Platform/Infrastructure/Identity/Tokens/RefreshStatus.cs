@@ -13,4 +13,7 @@ public enum RefreshStatus
 
     /// <summary>An already rotated token came back: the family has been revoked (RFC 9700 §4.14.2).</summary>
     Reused,
+
+    /// <summary>The token is authentic, but its sign-in renewed too often lately: nothing was rotated and nothing ended.</summary>
+    Limited,
 }

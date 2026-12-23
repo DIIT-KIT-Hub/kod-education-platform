@@ -875,7 +875,16 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `__Host-odc.rt` (rotates, re-reads the user: active + stamp, rebuilds claims) only when the response can still set
   cookies, and answers 401 / 403 (never redirects: the client handles sign-in). The token cookies are written as the
   response starts (`OnStarting`), so an exception's answer, which clears the headers, still carries the rotated token
-  (JWT-05), and only while the sign-in stands. `TwoFactorJwtHandler` is registered
+  (JWT-05), and only while the sign-in stands. **Their contents are encrypted** (`TokenCookies`, RFC 10017 §6.1.3.2: a Data
+  Protection purpose per cookie, the pending second factor's too): a value that does not decrypt is no cookie, and a test
+  that reads one goes through `TokenCookies.Unprotect`; the largest cookie stays under 4096 bytes (`TokenCookiesTests`: a new
+  claim or many new permissions meet it). A request without an endpoint reads no cookie. **One sign-in renews at most 30
+  times a minute** per server (`RenewalLimiter`, review PIPE-03; the parallel requests answered with the current token 300),
+  counted only after the token's HMAC proved right: beyond it `HandleRequestAsync` answers 429 `too_many_requests` with
+  `Retry-After` before the pipeline goes on, nothing rotates and nothing ends, while a reuse still revokes. The 401 of a
+  browser whose sign-in ended (a token was presented, the sign-in no longer stands) and the sign-out send
+  `Clear-Site-Data: "cache", "storage"` (`ClearSiteData`; never `"cookies"`: the known device and the language stay), a
+  stranger's 401 does not. `TwoFactorJwtHandler` is registered
   under `IdentityConstants.TwoFactorUserIdScheme`. Claim types are JWT names (`AppClaimTypes`); the security stamp never
   goes into a token.
 - Revocation: sign-out deletes the family; a new security stamp (`IIdentityService.InvalidateSessionsAsync`: password

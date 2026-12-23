@@ -24,12 +24,14 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="logger">The logger factory.</param>
 /// <param name="encoder">The URL encoder.</param>
 /// <param name="tokens">The token service.</param>
+/// <param name="cookies">The encryption of the cookie.</param>
 /// <param name="redemptions">The uses of the tokens.</param>
 public sealed class TwoFactorJwtHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
     JwtTokenService tokens,
+    TokenCookies cookies,
     TwoFactorRedemptions redemptions) : SignInAuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     /// <summary>
@@ -96,7 +98,7 @@ public sealed class TwoFactorJwtHandler(
         Claim[] stamp = [new(AppClaimTypes.PendingStamp, fingerprint)];
         var claims = user.Claims.Where(c => c.Type != AppClaimTypes.PendingStamp && c.Type != stampType).Concat(stamp);
         var (token, expires) = tokens.IssueTwoFactor(claims, TimeProvider.GetUtcNow());
-        Response.Cookies.Append(JwtDefaults.TwoFactorCookie, token, CookieOptions(expires));
+        Response.Cookies.Append(JwtDefaults.TwoFactorCookie, cookies.Protect(JwtDefaults.TwoFactorCookie, token), CookieOptions(expires));
     }
 
     /// <inheritdoc />
@@ -133,9 +135,9 @@ public sealed class TwoFactorJwtHandler(
     /// <summary>
     /// Validates the token of the request's cookie.
     /// </summary>
-    /// <returns>The validation, or <see langword="null"/> without a cookie.</returns>
+    /// <returns>The validation, or <see langword="null"/> without a readable cookie.</returns>
     private async Task<Microsoft.IdentityModel.Tokens.TokenValidationResult?> ReadCookieAsync()
-        => Request.Cookies[JwtDefaults.TwoFactorCookie] is { Length: > 0 } token ? await tokens.ValidateTwoFactorTokenAsync(token) : null;
+        => cookies.Unprotect(JwtDefaults.TwoFactorCookie, Request.Cookies[JwtDefaults.TwoFactorCookie]) is { Length: > 0 } token ? await tokens.ValidateTwoFactorTokenAsync(token) : null;
 
     /// <summary>
     /// Redeems the valid token of the request's cookie, if there is one.

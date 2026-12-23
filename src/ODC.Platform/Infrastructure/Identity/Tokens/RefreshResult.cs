@@ -14,6 +14,7 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <param name="FromElsewhere">Whether an already rotated token looks like a copy in someone else's hands: it came from
 /// another network or browser than the one it was rotated for, or is older than the last rotation. Told once per sign-in
 /// while the token is still accepted (<see cref="RefreshStatus.Refreshed"/>).</param>
+/// <param name="RetryAfter">When to try again (when limited).</param>
 public sealed record RefreshResult(
     RefreshStatus Status,
     Guid? UserId = null,
@@ -22,4 +23,5 @@ public sealed record RefreshResult(
     string? Token = null,
     DateTimeOffset ExpiresAt = default,
     DateTimeOffset EndsAt = default,
-    bool FromElsewhere = false);
+    bool FromElsewhere = false,
+    TimeSpan RetryAfter = default);

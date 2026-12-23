@@ -18,9 +18,9 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Platform.Infrastructure.Identity.Authentication;
 
 /// <summary>
-/// Authenticates the cabinet with JWT access tokens and rotating refresh tokens, both kept in <c>__Host-</c> cookies that
-/// are <c>HttpOnly</c>, <c>Secure</c> and <c>SameSite=Strict</c> (scripts cannot read them and no other site sends them,
-/// per the IETF "OAuth 2.0 for Browser-Based Applications"), so the REST API, file downloads and the SignalR hub all
+/// Authenticates the cabinet with JWT access tokens and rotating refresh tokens, both kept encrypted
+/// (<see cref="TokenCookies"/>) in <c>__Host-</c> cookies that are <c>HttpOnly</c>, <c>Secure</c> and
+/// <c>SameSite=Strict</c> (scripts cannot read them and no other site sends them, per the IETF "OAuth 2.0 for Browser-Based Applications"), so the REST API, file downloads and the SignalR hub all
 /// carry them without any script. The client's page is served without a sign-in, and every request it makes is the
 /// cabinet's own, so a link from another site still opens its page signed in; only an address of the API or of an image
 /// opened straight from another site answers 401.
@@ -31,7 +31,10 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// the person, whom the token does not.</item>
 /// <item>When it has expired, the refresh token is rotated (RFC 9700 §4.14.2): the user is read again, so a blocked
 /// account or a new security stamp ends the sign-in, and the permissions are fresh. A rotated token that comes back
-/// revokes the whole sign-in; one that comes from another browser or network is told to the owner.</item>
+/// revokes the whole sign-in; one that comes from another browser or network is told to the owner.
+/// A sign-in that renews too often is answered 429 before anything else reads the request (<see cref="HandleRequestAsync"/>,
+/// review PIPE-03) and goes on afterwards.</item>
+/// <item>A request that matched no endpoint reads no cookie and renews nothing.</item>
 /// <item>The cookies are written as the response starts, whatever answers the request — an exception's answer too, whose
 /// handler clears the headers written before it: the browser would keep a refresh token that was rotated already and the
 /// next request would end the sign-in as a reuse. A sign-in that ended while the request ran gets no cookies.</item>
@@ -67,6 +70,7 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// <param name="logger">The logger factory.</param>
 /// <param name="encoder">The URL encoder.</param>
 /// <param name="tokens">The access token service.</param>
+/// <param name="cookies">The encryption of the token cookies.</param>
 /// <param name="refreshTokens">The refresh token store.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="claimsFactory">Builds the user's claims.</param>
@@ -81,6 +85,7 @@ public sealed partial class JwtAuthenticationHandler(
     ILoggerFactory logger,
     UrlEncoder encoder,
     JwtTokenService tokens,
+    TokenCookies cookies,
     RefreshTokenStore refreshTokens,
     UserManager<User> userManager,
     IUserClaimsPrincipalFactory<User> claimsFactory,
@@ -89,7 +94,7 @@ public sealed partial class JwtAuthenticationHandler(
     AccountSaves saves,
     LogThrottle throttle,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder)
+    IOptions<EmailOptions> emailOptions) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder), IAuthenticationRequestHandler
 {
     /// <summary>
     /// Marks authentication properties that come from this handler: a sign-in with them continues the same sign-in
@@ -115,6 +120,17 @@ public sealed partial class JwtAuthenticationHandler(
     private PendingCookies? _cookies;
 
     /// <summary>
+    /// Whether the browser presented a token of a sign-in that is over: the 401 of this request tells it to forget what it
+    /// kept (review JWT-N3).
+    /// </summary>
+    private bool _signInEnded;
+
+    /// <summary>
+    /// When to try again, when the sign-in of the request renewed its tokens too often.
+    /// </summary>
+    private TimeSpan? _pause;
+
+    /// <summary>
     /// Gets a value indicating whether the response can still carry new cookies (not after the response started, and not
     /// on a WebSocket upgrade, whose 101 response browsers may not take cookies from). A refresh token is rotated only
     /// when the answer can carry its successor; an answer the network loses is what the reuse interval is for
@@ -122,17 +138,40 @@ public sealed partial class JwtAuthenticationHandler(
     /// </summary>
     private bool CanIssueCookies => !Response.HasStarted && !Context.WebSockets.IsWebSocketRequest;
 
+    /// <summary>
+    /// Answers a request whose sign-in renews its tokens too often, before the pipeline goes on: served as a stranger's it
+    /// would tell the client that the person is signed out. The authentication middleware asks this first; the result of
+    /// the authentication is kept for the rest of the request.
+    /// </summary>
+    /// <returns>Whether the request was answered.</returns>
+    public async Task<bool> HandleRequestAsync()
+    {
+        await HandleAuthenticateOnceAsync();
+        if (_pause is not { } pause)
+        {
+            return false;
+        }
+
+        RetryAfter.Write(Response, pause);
+        await TypedResults.Problem(
+            detail: Texts.T("Забагато запитів. Спробуйте трохи пізніше."),
+            statusCode: StatusCodes.Status429TooManyRequests,
+            extensions: new Dictionary<string, object?> { ["code"] = "too_many_requests" }).ExecuteAsync(Context);
+        return true;
+    }
+
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        // The client's page, its files and the health words answer everybody alike: no token is read or renewed for them.
-        if (Context.GetEndpoint()?.Metadata.GetMetadata<WithoutSignInAttribute>() is not null)
+        // The client's page, its files and the health words answer everybody alike: no token is read or renewed for them, nor
+        // for an address nothing answers at (GET /x.png: review PIPE-03). The routing runs before the authentication.
+        if (Context.GetEndpoint() is not { } endpoint || endpoint.Metadata.GetMetadata<WithoutSignInAttribute>() is not null)
         {
             return AuthenticateResult.NoResult();
         }
 
-        var accessToken = Request.Cookies[JwtDefaults.AccessTokenCookie];
-        var refreshToken = Request.Cookies[JwtDefaults.RefreshTokenCookie];
+        var accessToken = ReadCookie(JwtDefaults.AccessTokenCookie);
+        var refreshToken = ReadCookie(JwtDefaults.RefreshTokenCookie);
         if (!string.IsNullOrEmpty(accessToken))
         {
             var validated = await tokens.ValidateAccessTokenAsync(accessToken);
@@ -155,6 +194,7 @@ public sealed partial class JwtAuthenticationHandler(
                         : null;
                     if (standing is null)
                     {
+                        _signInEnded = true;
                         return AuthenticateResult.NoResult();
                     }
 
@@ -245,7 +285,7 @@ public sealed partial class JwtAuthenticationHandler(
         {
             await refreshTokens.RevokeAsync(signIn.Id);
         }
-        else if (Request.Cookies[JwtDefaults.RefreshTokenCookie] is { Length: > 0 } refreshToken)
+        else if (ReadCookie(JwtDefaults.RefreshTokenCookie) is { Length: > 0 } refreshToken)
         {
             await refreshTokens.RevokeAsync(refreshToken);
         }
@@ -256,6 +296,12 @@ public sealed partial class JwtAuthenticationHandler(
     /// <inheritdoc />
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        // Only the browser whose sign-in ended forgets what it kept: a stranger's 401 tells nothing of the kind.
+        if (_signInEnded)
+        {
+            ClearSiteData.Write(Response);
+        }
+
         // The pages are the client application: every protected address is an API or a resource, so no redirects.
         return TypedResults.Problem(
             detail: Texts.T("Увійдіть, щоб продовжити."),
@@ -331,6 +377,13 @@ public sealed partial class JwtAuthenticationHandler(
     private static partial void LogStandingUnknown(ILogger logger, Exception exception);
 
     /// <summary>
+    /// Reads the token of a cookie of the request.
+    /// </summary>
+    /// <param name="name">The name of the cookie.</param>
+    /// <returns>The token, or <see langword="null"/> without a readable cookie.</returns>
+    private string? ReadCookie(string name) => cookies.Unprotect(name, Request.Cookies[name]);
+
+    /// <summary>
     /// Rotates the refresh token and issues a new access token.
     /// </summary>
     /// <param name="refreshToken">The refresh token from the cookie.</param>
@@ -338,6 +391,13 @@ public sealed partial class JwtAuthenticationHandler(
     private async Task<AuthenticateResult> RefreshAsync(string refreshToken)
     {
         var refreshed = await refreshTokens.RefreshAsync(refreshToken, Context.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString(), Context.RequestAborted);
+        if (refreshed.Status == RefreshStatus.Limited)
+        {
+            // The sign-in stands and the browser keeps its cookies.
+            _pause = refreshed.RetryAfter;
+            return AuthenticateResult.Fail("The sign-in renews its tokens too often.");
+        }
+
         if (refreshed.Status == RefreshStatus.Reused)
         {
             await ReportAsync(refreshed, AuditActions.SessionRevoked, "Повторно використано старий refresh-токен: вхід завершено");
@@ -349,6 +409,7 @@ public sealed partial class JwtAuthenticationHandler(
 
         if (refreshed.Status != RefreshStatus.Refreshed)
         {
+            _signInEnded = true;
             DeleteCookies();
             return AuthenticateResult.Fail("The refresh token is not valid.");
         }
@@ -367,6 +428,7 @@ public sealed partial class JwtAuthenticationHandler(
         if (user is null || !user.IsActive || stamp is null)
         {
             await refreshTokens.RevokeAsync(refreshed.SignIn!.Id);
+            _signInEnded = true;
             DeleteCookies();
             return AuthenticateResult.Fail("The sign-in is no longer valid.");
         }
@@ -442,15 +504,15 @@ public sealed partial class JwtAuthenticationHandler(
     /// <summary>
     /// Remembers what the cookies of the response will be; the first decision registers their writing.
     /// </summary>
-    /// <param name="cookies">The decision.</param>
-    private void Decide(PendingCookies cookies)
+    /// <param name="decision">The decision.</param>
+    private void Decide(PendingCookies decision)
     {
         if (_cookies is null)
         {
             Response.OnStarting(WriteCookiesAsync);
         }
 
-        _cookies = cookies;
+        _cookies = decision;
     }
 
     /// <summary>
@@ -482,10 +544,10 @@ public sealed partial class JwtAuthenticationHandler(
         }
 
         var persistent = family.SignIn!.IsPersistent;
-        Response.Cookies.Append(JwtDefaults.AccessTokenCookie, access.Token, CookieOptions(persistent ? access.ExpiresAt : null));
+        Response.Cookies.Append(JwtDefaults.AccessTokenCookie, cookies.Protect(JwtDefaults.AccessTokenCookie, access.Token), CookieOptions(persistent ? access.ExpiresAt : null));
         if (family.Token is { } refreshToken)
         {
-            Response.Cookies.Append(JwtDefaults.RefreshTokenCookie, refreshToken, CookieOptions(persistent ? family.EndsAt : null));
+            Response.Cookies.Append(JwtDefaults.RefreshTokenCookie, cookies.Protect(JwtDefaults.RefreshTokenCookie, refreshToken), CookieOptions(persistent ? family.EndsAt : null));
         }
     }
 

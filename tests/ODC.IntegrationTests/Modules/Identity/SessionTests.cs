@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.Web.Realtime;
@@ -21,6 +23,11 @@ namespace ODC.IntegrationTests.Modules.Identity;
 [Collection(IntegrationCollection.Name)]
 public sealed class SessionTests(OdcApplication app)
 {
+    /// <summary>
+    /// The address the cookies belong to.
+    /// </summary>
+    private static readonly Uri Site = new("https://localhost");
+
     [Fact]
     public async Task An_expired_access_token_is_renewed_through_the_refresh_cookie()
     {
@@ -40,8 +47,58 @@ public sealed class SessionTests(OdcApplication app)
 
         app.Clock.Advance(TimeSpan.FromMinutes(61));
 
+        // The browser learns that its sign-in is over and forgets what it kept; its next 401 is a stranger's.
         using var response = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(ClearSiteData.Value, Assert.Single(response.Headers.GetValues(ClearSiteData.Header)));
+        using var stranger = await client.GetAsync("/api/v1/documents");
+        Assert.Equal(HttpStatusCode.Unauthorized, stranger.StatusCode);
+        Assert.False(stranger.Headers.Contains(ClearSiteData.Header));
+    }
+
+    [Fact]
+    public async Task An_address_nothing_answers_at_renews_no_sign_in()
+    {
+        // Review PIPE-03: GET /x.png with the refresh cookie alone rotated it.
+        using var client = await app.Accounts.SignInAsync(Demo.Deputy);
+        ForgetAccessToken(client);
+        var before = await GenerationsAsync();
+
+        using var response = await client.GetAsync("/x.png");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Equal(before, await GenerationsAsync());
+        using var signedIn = await client.GetAsync("/api/v1/auth/session");
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_renews_its_tokens_too_often_is_put_off_and_still_stands()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Deputy);
+        for (var i = 0; i < RenewalLimiter.MaxRotations; i++)
+        {
+            ForgetAccessToken(client);
+            using var renewed = await client.GetAsync("/api/v1/auth/session");
+            Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+        }
+
+        // An address that needs no sign-in is refused too: its answer would tell the client that nobody is signed in.
+        ForgetAccessToken(client);
+        foreach (var address in new[] { "/api/v1/auth/session", "/api/v1/auth/context" })
+        {
+            using var refused = await client.GetAsync(address);
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(refused));
+            Assert.InRange(refused.Headers.RetryAfter?.Delta ?? TimeSpan.Zero, TimeSpan.FromSeconds(1), RenewalLimiter.Period);
+            Assert.False(refused.Headers.Contains("Set-Cookie"));
+            Assert.False(refused.Headers.Contains(ClearSiteData.Header));
+        }
+
+        app.Clock.Advance(RenewalLimiter.Period);
+        using var later = await client.GetAsync("/api/v1/auth/session");
+        Assert.Equal(HttpStatusCode.OK, later.StatusCode);
     }
 
     [Fact]
@@ -108,13 +165,14 @@ public sealed class SessionTests(OdcApplication app)
 
         using var signOut = await client.PostAsync("/api/v1/auth/logout", null);
         await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
-        Assert.Equal("\"cache\"", Assert.Single(signOut.Headers.GetValues("Clear-Site-Data")));
 
-        // The browser forgets what it cached of the cabinet, never the cookies: those of the known device and the language stay.
-        Assert.Equal("\"cache\"", Assert.Single(signOut.Headers.GetValues("Clear-Site-Data")));
+        // The browser forgets what it cached and stored of the cabinet, never the cookies: those of the known device and the
+        // language stay.
+        Assert.Equal("\"cache\", \"storage\"", Assert.Single(signOut.Headers.GetValues("Clear-Site-Data")));
 
         using var right = await client.GetAsync("/api/v1/documents");
         Assert.Equal(HttpStatusCode.Unauthorized, right.StatusCode);
+        Assert.False(right.Headers.Contains(ClearSiteData.Header));
 
         // The refresh token died with the sign-in: it cannot bring the session back later either.
         app.Clock.Advance(TimeSpan.FromMinutes(6));
@@ -135,6 +193,7 @@ public sealed class SessionTests(OdcApplication app)
         // The phone's access token is still within its five minutes, but its sign-in is gone: no change goes through.
         using var change = await phone.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null);
         Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
+        Assert.True(change.Headers.Contains(ClearSiteData.Header));
 
         // Nor does it read anything more.
         using var read = await phone.GetAsync("/api/v1/documents");
@@ -235,4 +294,24 @@ public sealed class SessionTests(OdcApplication app)
             await ApiClient.ExpectAsync(saved, HttpStatusCode.OK, HttpStatusCode.NoContent);
         }
     }
+
+    /// <summary>
+    /// Removes the access token from a browser, as when it has expired: the next request renews it.
+    /// </summary>
+    /// <param name="client">The browser.</param>
+    private static void ForgetAccessToken(ApiClient client)
+    {
+        if (client.Cookies.GetCookies(Site)[JwtDefaults.AccessTokenCookie] is { } cookie)
+        {
+            cookie.Expired = true;
+        }
+    }
+
+    /// <summary>
+    /// Reads how often the token of every sign-in was rotated.
+    /// </summary>
+    /// <returns>The generations by sign-in.</returns>
+    private Task<Dictionary<Guid, int>> GenerationsAsync()
+        => app.InScopeAsync(static services => services.GetRequiredService<MasterDbContext>().RefreshTokenFamilies
+            .ToDictionaryAsync(static f => f.Id, static f => f.Generation, TestContext.Current.CancellationToken));
 }

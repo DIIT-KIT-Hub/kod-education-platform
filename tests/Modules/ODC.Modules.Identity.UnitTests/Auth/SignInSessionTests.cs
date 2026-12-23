@@ -125,6 +125,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<RefreshTokenStore>();
+        services.AddSingleton<TokenCookies>();
         services.AddSingleton<TwoFactorRedemptions>();
         services.AddSingleton<SignInGuardStore>();
         services.AddScoped<IIdentityService, IdentityService>();
@@ -887,8 +888,55 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.Equal(("Тест Особа", "person@example.com"), (principal.FindFirst(AppClaimTypes.FullName)?.Value, principal.FindFirst(AppClaimTypes.Email)?.Value));
         Assert.All(principal.Claims, claim => Assert.Equal(principal.FindFirst(AppClaimTypes.Subject)!.Issuer, claim.Issuer));
         Assert.DoesNotContain(
-            new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(_cookies[JwtDefaults.AccessTokenCookie]).Claims,
+            new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(_services.GetRequiredService<TokenCookies>().Unprotect(JwtDefaults.AccessTokenCookie, _cookies[JwtDefaults.AccessTokenCookie])!).Claims,
             static claim => claim.Value.Contains("person@example.com", StringComparison.Ordinal) || claim.Value.Contains("Особа", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_cookies_name_nobody_and_a_tampered_one_counts_as_none()
+    {
+        await SignedInAsync();
+        var handler = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler();
+        Assert.All(_cookies.Values, value => Assert.False(handler.CanReadToken(value)));
+
+        // The value of one cookie is worth nothing in the other either.
+        var (access, refresh) = (_cookies[JwtDefaults.AccessTokenCookie], _cookies[JwtDefaults.RefreshTokenCookie]);
+        (_cookies[JwtDefaults.AccessTokenCookie], _cookies[JwtDefaults.RefreshTokenCookie]) = (refresh, access);
+        Assert.False(await IsSignedInAsync());
+
+        // Another character within the value: the renewal goes on with the other cookie, then nothing is left to go on with.
+        (_cookies[JwtDefaults.AccessTokenCookie], _cookies[JwtDefaults.RefreshTokenCookie]) = (Tampered(access), refresh);
+        Assert.True(await IsSignedInAsync());
+        _cookies[JwtDefaults.AccessTokenCookie] = Tampered(_cookies[JwtDefaults.AccessTokenCookie]);
+        _cookies[JwtDefaults.RefreshTokenCookie] = Tampered(_cookies[JwtDefaults.RefreshTokenCookie]);
+        Assert.False(await IsSignedInAsync());
+        Assert.Single(await FamiliesAsync());
+
+        static string Tampered(string value)
+        {
+            var middle = value.Length / 2;
+            return string.Concat(value.AsSpan(0, middle), value[middle] == 'A' ? "B" : "A", value.AsSpan(middle + 1));
+        }
+    }
+
+    [Fact]
+    public async Task An_address_nothing_answers_at_reads_and_renews_no_sign_in()
+    {
+        // Review PIPE-03: GET /x.png rotated the refresh token and read the permissions of every organization.
+        await SignedInAsync();
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        var (before, family) = (new Dictionary<string, string>(_cookies), Assert.Single(await FamiliesAsync()));
+
+        var signedIn = await RequestAsync("GET", static async services =>
+        {
+            var context = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+            context.SetEndpoint(null);
+            return (await context.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded;
+        });
+
+        Assert.False(signedIn);
+        Assert.Equal(before, _cookies);
+        Assert.Equal(family.Generation, Assert.Single(await FamiliesAsync()).Generation);
     }
 
     [Fact]
@@ -1014,6 +1062,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var response = new StartingResponse();
         context.Features.Set<IHttpResponseFeature>(response);
         context.Request.Method = method;
+        context.SetEndpoint(new Endpoint(null, EndpointMetadataCollection.Empty, "tests"));
         context.Request.Headers.UserAgent = userAgent;
         context.Request.Headers.Cookie = string.Join("; ", _cookies.Select(static c => $"{c.Key}={c.Value}"));
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;

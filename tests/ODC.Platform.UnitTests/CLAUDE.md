@@ -27,7 +27,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 - JWT tokens (the listed claims only, the change of the signing key) and refresh rotation on **PostgreSQL**
   (`RefreshTokenRotationTests`: a family rotated while it ends, idle time moved only by activity, a copied token reported
   once, what a read remembers of a sign-in; a family begun and bound again only
-  under the stamp the account has and the request knew — review R1-Z01 —, or when it is bound to it already — R1-A03);
+  under the stamp the account has and the request knew — review R1-Z01 —, or when it is bound to it already — R1-A03; too
+  many renewals put off, forged tokens uncounted, a reuse still revoking — PIPE-03) and the encrypted cookies
+  (`TokenCookiesTests`: the largest one within 4096 bytes, each read in its own cookie alone);
 - `StoredAddressesTests` (one key for every spelling of an address — `EmailLookupNormalizer` —, the start rewriting the
   addresses kept before the rule once, audited and copied to the members, what it cannot rewrite left, counted and never
   named: review R1-Z04);
