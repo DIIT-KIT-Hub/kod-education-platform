@@ -58,9 +58,10 @@ export function Content() {
                         <td>
                             Signed in (with details: “Password + authenticator”, “Password + recovery code”, “Passkey …”), Passkey added,
                             Passkey removed, Failed sign-in attempt, Sign-in locked after failed attempts, Signed out, Authenticator
-                            enrolled, Authenticator reset, Recovery codes regenerated, Password changed, Password reset, Activation code
-                            sent, Wrong activation code, Activation locked after wrong codes, Account activated, Address confirmation code
-                            sent, Address confirmed, Sessions ended.
+                            enrolled, Authenticator replaced, Authenticator reset, Authenticator setup code sent, Recovery codes
+                            regenerated, Recovery code used, Action confirmed with the second factor, Password changed, Password reset,
+                            Activation code sent, Wrong activation code, Activation locked after wrong codes, Account activated, Address
+                            confirmation code sent, Address confirmed, Sessions ended.
                         </td>
                     </tr>
                     <tr>

@@ -26,13 +26,17 @@ export function Content() {
                             entries can be deleted).
                         </li>
                     </ul>
-                    <p>If nothing helps, sign in with a recovery code and ask the administrator to reset your authenticator.</p>
+                    <p>
+                        If nothing helps, sign in with a recovery code and replace the authenticator on the <Ui>Security</Ui> tab of your
+                        profile.
+                    </p>
                 </Question>
                 <Question title="I lost my phone or deleted the authenticator app.">
                     <p>
-                        Sign in with a recovery code (<Ui>Sign in with a recovery code</Ui> on the code page) and ask the administrator to
-                        reset your authenticator. If you have no recovery codes, contact the administrator right away. After the reset, you
-                        will set up the new phone when you sign in.
+                        Sign in with a recovery code (<Ui>Sign in with a recovery code</Ui> on the code page) or a passkey and, on the{" "}
+                        <Ui>Security</Ui> tab of your profile, click <Ui>Replace the authenticator</Ui>: another recovery code serves
+                        instead of a code from the old phone. If you have no recovery codes, ask the administrator to reset the
+                        authenticator. After the reset you enter a code from an email when you sign in and link the new phone.
                     </p>
                 </Question>
                 <Question title="Why was I signed out of the cabinet?">

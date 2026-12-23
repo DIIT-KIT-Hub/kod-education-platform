@@ -11,7 +11,7 @@ file (`FolderLayoutTests`).
 | `Results/` | `Result` / `Result<T>` / `Error` / `ErrorType` / `IOutcome` |
 | `Events/` | `IDomainEvent`, `IIntegrationEvent` + `[IntegrationEvent("module.event")]` |
 | `Messaging/` | the request markers `IRequest<T>`, `ICommand<T>`, `IQuery<T>` (the pipeline, the handlers and the decorators are the platform's) |
-| `Security/` | `[RequirePermission]` (an `AuthorizeAttribute` with the policy prefix `perm:`) and `[NoPermission("why")]`: every request type carries one |
+| `Security/` | `[RequirePermission]` (an `AuthorizeAttribute` with the policy prefix `perm:`) and `[NoPermission("why")]`: every request type carries one; `[RequiresStepUp]`: a command that also needs a recent second factor |
 | `Access/` | the permission catalog (`Permissions` with a class per `AppModule`, `PermissionDefinition`; its `PermissionDto` is in `Dtos/`): contracts name permissions, the platform checks them |
 | `Localization/` | `Texts` (the lookup of the interface translations: it reads the `odc-i18n:` resources of every loaded assembly) and `Languages`; the catalogs (`src/ODC.Platform/Shared/Localization/en/*.json`) and the culture provider are the platform's |
 | `Dtos/`, `Paging/`, `Media/` | small records several modules' contracts carry (`UserRefDto`, `UnitRefDto`, `UnitOptionDto`, `PositionDto`, `PermissionDto`, …), `PageRequest` / `PagedResult<T>`, `MediaUrls` (the `/media/{id}` addresses) |

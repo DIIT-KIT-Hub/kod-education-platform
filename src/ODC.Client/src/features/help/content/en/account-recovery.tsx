@@ -19,7 +19,8 @@ export function Content() {
                     Enter the code in the <Ui>Recovery code</Ui> field (format <Code>XXXX-XXXX-XXXXX</Code>) and click <Ui>Sign in</Ui>.
                 </li>
                 <li>
-                    Each recovery code works once. After signing in, create new codes in your profile (see “
+                    Each recovery code works once, and you get an email when one is used. After signing in, replace the authenticator if the
+                    phone is lost, or create new codes in your profile (see “
                     <Ref to="profile-security">Security: password, 2FA, recovery codes</Ref>”).
                 </li>
             </Steps>

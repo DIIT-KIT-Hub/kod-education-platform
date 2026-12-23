@@ -53,7 +53,7 @@ and domain events. Unlike production, both organizations share `Db`: the request
 answers `IAccountPermissions` from `Db` and `SingleOrganization` runs the work across organizations once on `Db`. Also
 `SqlRecorder` (an EF Core interceptor: the text and transaction isolation of every command a context ran — `new
 DbContextOptionsBuilder<…>(options).AddInterceptors(recorder)` — so a test shows the SQL and counts what a query
-reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `RecordingAudit`, `ResultAssertions`,
+reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `ScriptedStepUp` (whether the second factor was confirmed lately: yes unless a test says no), `RecordingAudit`, `ResultAssertions`,
 `PostgresServer` / `PostgresDatabase` (below), `Required`, `TemporaryFolder`, `RealPipeline` (the real
 `UseWebPipeline` in Development with a client folder), `ServerAssemblies` (every server assembly and source folder:
 every scan uses it) and `TestTaxNumbers` (valid, unique taxpayer numbers: every person of `TwoOrganizations` has one,

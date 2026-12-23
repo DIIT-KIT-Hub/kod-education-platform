@@ -1,16 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { InterfaceColorsDto, ProfileUpdateRequestDto } from "@/shared/api/schema";
-import { profileKeys } from "@/shared/session/profile";
-
-/**
- * The passkeys of the signed-in person.
- */
-export const passkeysQuery = queryOptions({
-    queryKey: [...profileKeys.all, "passkeys"] as const,
-    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/profile/passkeys", { signal })),
-});
 
 /**
  * Changes of the profile.
@@ -19,6 +9,8 @@ export const profileApi = {
     update: (body: ProfileUpdateRequestDto) => unwrap(api.PATCH("/api/v1/profile", { body })),
     language: (language: string) => unwrap(api.PUT("/api/v1/auth/language", { body: { language } })),
     colors: (body: InterfaceColorsDto) => unwrap(api.PUT("/api/v1/profile/colors", { body })),
+    startAuthenticator: (code: string) => unwrap(api.POST("/api/v1/profile/authenticator", { body: { code } })),
+    replaceAuthenticator: (token: string, code: string) => unwrap(api.PUT("/api/v1/profile/authenticator", { body: { token, code } })),
     recoveryCodes: (code: string) => unwrap(api.POST("/api/v1/profile/recovery-codes", { body: { code } })),
     passkeyOptions: (code: string) => unwrap(api.POST("/api/v1/profile/passkeys/options", { body: { code } })),
     addPasskey: (credential: string, name: string) => unwrap(api.POST("/api/v1/profile/passkeys", { body: { credential, name } })),

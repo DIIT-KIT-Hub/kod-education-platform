@@ -10,6 +10,7 @@ import { createQueryCache } from "@/shared/api/loadErrors";
 import { ApiError } from "@/shared/api/problem";
 import { i18n } from "@/shared/i18n/i18n";
 import { authContextQuery } from "@/shared/session/session";
+import { StepUpHost } from "@/shared/session/StepUpHost";
 import { ConfirmHost } from "@/shared/ui/ConfirmHost";
 import { ToastRegion } from "@/shared/ui/Toast";
 import { makeAuthContext, makeUser, type Schemas } from "./factories";
@@ -78,7 +79,7 @@ function entry(url: string, state: unknown) {
 
 /**
  * Renders an element inside the providers of the app (query cache with the auth context, router, translations,
- * toasts and confirmation dialogs).
+ * toasts, confirmation dialogs and the request for a second factor).
  * @param element The page or component.
  * @param options The route, the address and the user.
  * @returns The rendered page.
@@ -101,6 +102,7 @@ export function renderPage(element: ReactNode, options: RenderOptions = {}): Ren
                 <RouterProvider router={router} />
                 <ToastRegion />
                 <ConfirmHost />
+                <StepUpHost />
             </QueryClientProvider>
         </I18nProvider>,
     );

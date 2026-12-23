@@ -259,6 +259,9 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     const effective = new Set(existing?.effectivePermissions ?? []);
     // The server tells that a number is there, not which one, to whoever may not change the account as a whole.
     const numberHidden = existing !== null && existing.hasTaxNumber && existing.taxNumber === null;
+    // One's own address, password and authenticator change in the profile, which asks for a second factor; the server
+    // refuses them here (audit AUTH-01).
+    const isOwn = existing !== null && existing.id === user.id;
 
     const schema = z.object({
         lastName: z
@@ -469,7 +472,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the authenticator after a confirmation.
      */
     async function resetAuthenticator(): Promise<void> {
-        const text = t`Під час наступного входу користувач прив'яже новий. Ключі доступу буде видалено.`;
+        const text = t`Під час наступного входу користувач введе код із листа на свою адресу і прив'яже новий. Ключі доступу буде видалено.`;
         if (!existing || !(await confirm({ title: t`Скинути автентифікатор?`, text, confirmText: t`Скинути автентифікатор` }))) {
             return;
         }
@@ -634,11 +637,19 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                     <Field
                                         label={t`Електронна пошта (логін)`}
                                         required={canEditAccount}
+                                        hint={isOwn ? t`Свою адресу змінюйте в профілі: там кабінет перевірить, що це Ви.` : undefined}
                                         error={formState.errors.email?.message}
                                         className={styles.full}
                                     >
                                         {(ids) => (
-                                            <TextInput {...ids} {...register("email")} type="email" inputMode="email" maxLength={256} />
+                                            <TextInput
+                                                {...ids}
+                                                {...register("email")}
+                                                type="email"
+                                                inputMode="email"
+                                                maxLength={256}
+                                                readOnly={isOwn}
+                                            />
                                         )}
                                     </Field>
                                 </fieldset>
@@ -826,7 +837,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                     {t`Надіслати запрошення ще раз`}
                                                 </Button>
                                             )}
-                                            {!existing.awaitsActivation && (
+                                            {!existing.awaitsActivation && !isOwn && (
                                                 <Button
                                                     variant="secondary"
                                                     block
@@ -837,15 +848,21 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                     {t`Скинути пароль`}
                                                 </Button>
                                             )}
-                                            <Button
-                                                variant="secondary"
-                                                block
-                                                icon={Smartphone}
-                                                disabled={busy}
-                                                onClick={() => void resetAuthenticator()}
-                                            >
-                                                {t`Скинути автентифікатор`}
-                                            </Button>
+                                            {isOwn ? (
+                                                <ButtonLink to="/profile/security" variant="secondary" block icon={Smartphone}>
+                                                    {t`Змінити свій пароль або автентифікатор`}
+                                                </ButtonLink>
+                                            ) : (
+                                                <Button
+                                                    variant="secondary"
+                                                    block
+                                                    icon={Smartphone}
+                                                    disabled={busy}
+                                                    onClick={() => void resetAuthenticator()}
+                                                >
+                                                    {t`Скинути автентифікатор`}
+                                                </Button>
+                                            )}
                                             <Button
                                                 variant="secondary"
                                                 block

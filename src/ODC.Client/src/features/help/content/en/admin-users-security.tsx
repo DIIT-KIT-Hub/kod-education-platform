@@ -11,6 +11,11 @@ export function Content() {
                 The “Account security” card on the user's page. Every action except <Ui>Send the invitation again</Ui> requires
                 confirmation.
             </p>
+            <p>
+                If more than 10 minutes have passed since the sign-in or the last confirmation, the cabinet resets, blocks and unblocks only
+                after the second factor: a code from the app or a passkey. It protects saving the card, creating and importing users,
+                changes to roles and actions with organizations the same way.
+            </p>
             <Table>
                 <thead>
                     <tr>
@@ -63,9 +68,10 @@ export function Content() {
                         <td>Account security</td>
                         <td>
                             2FA is turned off, recovery codes are revoked, the passkeys are removed, the sign-ins on all devices end within
-                            a few minutes. On next sign-in the user sets up a new phone. The owner is told by email. “Authenticator reset”.
+                            a few minutes. At the next sign-in the user enters the password and a code sent to the account's email, then
+                            links a new phone. The owner is told of the reset by email. “Authenticator reset”.
                         </td>
-                        <td>The user changed or lost their phone.</td>
+                        <td>The user lost the phone and has no recovery codes. Everyone else replaces the authenticator in the profile.</td>
                     </tr>
                     <tr>
                         <td>Sign out all sessions</td>
@@ -84,8 +90,14 @@ export function Content() {
             </p>
             <p>
                 Before resetting a password or an authenticator, make sure the request really comes from the account owner (in person or via
-                a known phone number). Below the card are the “Created” and “Last sign-in” dates and, if the user added any, the number of
-                passkeys. You cannot block your own account.
+                a known phone number). If they have no access to their mailbox, change the address on the card first: a new authenticator
+                cannot be linked without the code from the email. Below the card are the “Created” and “Last sign-in” dates and, if the user
+                added any, the number of passkeys.
+            </p>
+            <p>
+                You cannot block your own account on the card, nor change its email, password or authenticator: that is done in the profile,
+                where the cabinet checks that it is you. Your own card has no reset buttons but the link{" "}
+                <Ui>Change your own password or authenticator</Ui>.
             </p>
             <p>
                 When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until when:{" "}

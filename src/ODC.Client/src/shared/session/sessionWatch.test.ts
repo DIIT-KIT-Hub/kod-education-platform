@@ -163,6 +163,7 @@ describe("watchSession", () => {
         expect(asked.length).toBeGreaterThanOrEqual(3);
         expect(endsSignIn(401, asked[0]?.path ?? "")).toBe(true);
         expect(endsSignIn(401, "/o/ORG/api/v1/auth/session/activity")).toBe(true);
+        expect(endsSignIn(401, "/o/ORG/api/v1/auth/step-up/passkey")).toBe(true);
         expect(endsSignIn(401, "/api/v1/auth/login")).toBe(false);
     });
 

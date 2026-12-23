@@ -1,13 +1,12 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LogOut, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { KeyRound, LogOut, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
 import { useReveal } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
-import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -18,6 +17,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
+import { AuthenticatorCard } from "@/features/profile/components/AuthenticatorCard";
 import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
@@ -29,6 +29,8 @@ import styles from "./profile.module.css";
 export function SecurityPage() {
     const { t } = useLingui();
     const profile = useQuery(profileQuery);
+    // The recovery codes made last, by either card: a set of codes shown on the page is always the one in force.
+    const [codes, setCodes] = useState<readonly string[] | null>(null);
 
     return (
         <>
@@ -48,25 +50,9 @@ export function SecurityPage() {
                         </div>
                     </Card>
 
-                    <Card title={t`Двофакторна автентифікація`} subtitle={t`Код із застосунку-автентифікатора під час кожного входу.`}>
-                        <div className={layout.cluster}>
-                            {profile.data.twoFactorEnabled ? (
-                                <Badge tone="inverse" icon={ShieldCheck}>
-                                    {t`Увімкнено`}
-                                </Badge>
-                            ) : (
-                                <Badge tone="danger" icon={ShieldAlert}>
-                                    {t`Не налаштовано`}
-                                </Badge>
-                            )}
-                        </div>
-                        <p className={[layout.textSm, layout.muted].join(" ")}>
-                            {t`Змінили телефон? Попросіть адміністратора скинути автентифікатор. Новий прив'яжете під час наступного входу.`}
-                        </p>
-                    </Card>
-
+                    <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
-                    <RecoveryCodes profile={profile.data} />
+                    <RecoveryCodes profile={profile.data} codes={codes} onCreated={setCodes} />
                     <OtherDevices />
                 </div>
             )}
@@ -75,16 +61,27 @@ export function SecurityPage() {
 }
 
 /**
+ * Props of {@link RecoveryCodes}.
+ */
+interface RecoveryCodesProps {
+    /** The profile. */
+    readonly profile: ProfileDto;
+    /** The codes made last on this page (null: none). */
+    readonly codes: readonly string[] | null;
+    /** Called with a new set. */
+    readonly onCreated: (codes: readonly string[]) => void;
+}
+
+/**
  * The number of unused recovery codes and a button that opens the form of a new set: it is created after the authenticator
  * code is confirmed (a valid session alone is not enough to replace them), and the form closes.
- * @param props The profile.
+ * @param props The props.
  * @returns The card.
  */
-function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
+function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [code, setCode] = useState("");
-    const [codes, setCodes] = useState<readonly string[] | null>(null);
     // The new codes are shown once, above the button that asks for the next ones.
     const secret = useReveal(codes);
     // "cancelled": the button that opened the form takes the focus back (after a success the new codes come into view).
@@ -110,7 +107,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
         setBusy(true);
         try {
             const result = await profileApi.recoveryCodes(code);
-            setCodes(result.codes);
+            onCreated(result.codes);
             setForm("closed");
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
         } catch (failure) {

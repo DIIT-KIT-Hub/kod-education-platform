@@ -1,7 +1,25 @@
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
-import { unwrap } from "@/shared/api/problem";
+import { ApiError, unwrap } from "@/shared/api/problem";
+import type { AuthenticatorSetupResponseDto } from "@/shared/api/schema";
 import type { ImageCrop } from "@/shared/ui/PhotoPicker";
+
+/**
+ * Loads the key of a new authenticator for a sign-in waiting for the second factor.
+ * @param signal The abort signal.
+ * @returns The key; null after an administrator's reset, until the code e-mailed to the account's address is entered.
+ */
+async function authenticatorKey(signal?: AbortSignal): Promise<AuthenticatorSetupResponseDto | null> {
+    try {
+        return await unwrap(api.GET("/api/v1/auth/login/authenticator", { signal }));
+    } catch (failure) {
+        if (failure instanceof ApiError && failure.code === "email_code_required") {
+            return null;
+        }
+
+        throw failure;
+    }
+}
 
 /**
  * The calls of the sign-in flow and the account pages.
@@ -12,7 +30,11 @@ export const authApi = {
     pending: (signal?: AbortSignal) => unwrap(api.GET("/api/v1/auth/login/pending", { signal })),
     twoFactor: (code: string, rememberMe: boolean) => unwrap(api.POST("/api/v1/auth/login/two-factor", { body: { code, rememberMe } })),
     recovery: (code: string) => unwrap(api.POST("/api/v1/auth/login/recovery", { body: { code, rememberMe: false } })),
-    authenticatorKey: (signal?: AbortSignal) => unwrap(api.GET("/api/v1/auth/login/authenticator", { signal })),
+    authenticatorKey,
+    sendAuthenticatorCode: (previousToken: string | null) =>
+        unwrap(api.POST("/api/v1/auth/login/authenticator/email-code", { body: { previousToken } })),
+    confirmAuthenticatorCode: (token: string, code: string) =>
+        unwrap(api.POST("/api/v1/auth/login/authenticator/email-code/confirmation", { body: { token, code } })),
     enroll: (code: string, rememberMe: boolean) => unwrap(api.POST("/api/v1/auth/login/authenticator", { body: { code, rememberMe } })),
     passkeyOptions: () => unwrap(api.POST("/api/v1/auth/login/passkey/options")),
     passkey: (credential: string, rememberMe: boolean) =>

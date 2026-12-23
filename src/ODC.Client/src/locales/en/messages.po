@@ -288,6 +288,7 @@ msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES обер
 msgstr "PDF, DOCX, XLSX, ODT and more · up to 25 MB. Choose a PDF for PAdES."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 msgid "QR-код для автентифікатора"
 msgstr "QR code for the authenticator"
 
@@ -319,6 +320,11 @@ msgstr "Or start a new conversation with a colleague or a group."
 msgid "Автентифікатор"
 msgstr "Authenticator"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Автентифікатор замінено"
+msgstr "Authenticator replaced"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Автентифікатор підключено"
 msgstr "Authenticator connected"
@@ -334,6 +340,11 @@ msgstr "Authenticator reset"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Автентифікатор скинуто"
+msgstr "Authenticator reset"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Автентифікатор скинуто"
 msgstr "Authenticator reset"
 
@@ -369,6 +380,10 @@ msgstr "the author chose another signature format"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Автор побачить причину й зможе виправити документ."
 msgstr "The author will see the reason and can fix the document."
+
+#: src/features/auth/components/MailboxCode.tsx
+msgid "Адміністратор скинув Ваш автентифікатор. Щоб підключити новий, введіть код, який кабінет надішле на електронну пошту Вашого облікового запису."
+msgstr "The administrator has reset your authenticator. To link a new one, enter the code that the cabinet will send to the email address of your account."
 
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Адміністратор усіх організацій"
@@ -765,14 +780,20 @@ msgstr "Your signature will be added to the existing ones: {0}"
 msgid "Ваша відповідь…"
 msgstr "Your reply…"
 
+#: src/features/profile/components/AuthenticatorCard.tsx
 #: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/SecurityPage.tsx
+#: src/shared/session/StepUpHost.tsx
 msgid "Введіть 6 цифр із застосунку-автентифікатора."
 msgstr "Enter the 6 digits from the authenticator app."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Введіть 6-значний код із застосунку."
 msgstr "Enter the 6-digit code from the app."
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Введіть код із застосунку або резервний код."
+msgstr "Enter a code from the app or a recovery code."
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Введіть код із застосунку-автентифікатора."
@@ -795,6 +816,7 @@ msgstr "Enter the password."
 msgid "Введіть резервний код."
 msgstr "Enter a recovery code."
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Введіть шість цифр із листа."
 msgstr "Enter the six digits from the email."
@@ -1150,6 +1172,11 @@ msgstr "Use one of the recovery codes you received when you set up your authenti
 msgid "Використано {used} з {quota}"
 msgstr "{used} of {quota} used"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Використано резервний код"
+msgstr "Recovery code used"
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Вилучити"
 msgstr "Remove"
@@ -1338,6 +1365,10 @@ msgstr "Edit the document to add signers and send it for signing."
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Відскануйте QR-код або введіть ключ нижче."
 msgstr "Scan the QR code or enter the key below."
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Відскануйте QR-код новим застосунком або введіть у ньому ключ. Доки Ви не введете перший код, діє попередній автентифікатор."
+msgstr "Scan the QR code with the new app or type the key into it. The previous authenticator works until you enter the first code."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Відсутній"
@@ -1686,8 +1717,8 @@ msgstr "Declined on"
 msgid "Дата та час"
 msgstr "Date and time"
 
+#: src/features/profile/components/AuthenticatorCard.tsx
 #: src/features/profile/pages/ProfilePage.tsx
-#: src/features/profile/pages/SecurityPage.tsx
 msgid "Двофакторна автентифікація"
 msgstr "Two-factor authentication"
 
@@ -1724,6 +1755,15 @@ msgstr "Message actions"
 #: src/shared/signing/KeyPanel.tsx
 msgid "Дійсний до"
 msgstr "Valid until"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Дію підтверджено другим фактором"
+msgstr "Action confirmed with the second factor"
+
+#: src/shared/session/StepUpHost.tsx
+msgid "Дія впливає на безпеку, тому кабінет просить другий фактор. Наступні 10 хвилин у цьому браузері він його не проситиме."
+msgstr "This action affects security, so the cabinet asks for the second factor. It will not ask again in this browser for the next 10 minutes."
 
 #: src/features/documents/components/RouteScope.tsx
 msgid "для всіх в організації"
@@ -2616,6 +2656,10 @@ msgctxt "audit-field"
 msgid "Закріплено"
 msgstr "Pinned"
 
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Замінити автентифікатор"
+msgstr "Replace the authenticator"
+
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Замінити маршрут"
 msgstr "Replace route"
@@ -3005,9 +3049,9 @@ msgstr "The changes apply only to new documents: the ones already created keep t
 msgid "Зміни: {eventName}"
 msgstr "Changes: {eventName}"
 
-#: src/features/profile/pages/SecurityPage.tsx
-msgid "Змінили телефон? Попросіть адміністратора скинути автентифікатор. Новий прив'яжете під час наступного входу."
-msgstr "Changed your phone? Ask the administrator to reset the authenticator. You will link the new one the next time you sign in."
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Змінили телефон? Перенесіть вхід на новий автентифікатор тут. Якщо немає ні старого телефону, ні резервних кодів, автентифікатор скине адміністратор."
+msgstr "Changed your phone? Move the sign-in to a new authenticator here. Without the old phone and without recovery codes, the administrator resets the authenticator."
 
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/news/components/Discussion.tsx
@@ -3034,6 +3078,10 @@ msgstr "Change password"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Змінити посади можна в адмініструванні, на сторінці «Користувачі»."
 msgstr "You can change positions in the administration, on the “Users” page."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Змінити свій пароль або автентифікатор"
+msgstr "Change your own password or authenticator"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Змінити фото"
@@ -3445,6 +3493,10 @@ msgctxt "audit"
 msgid "Ключ доступу додано"
 msgstr "Passkey added"
 
+#: src/shared/session/StepUpHost.tsx
+msgid "Ключ доступу не використано. Спробуйте ще раз або введіть код із застосунку."
+msgstr "The passkey was not used. Try again or enter a code from the app."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Ключ доступу не створено. Щоб спробувати ще раз, введіть наступний код із застосунку."
 msgstr "The passkey wasn't created. To try again, enter the next code from the app."
@@ -3549,9 +3601,15 @@ msgctxt "audit"
 msgid "Код активації надіслано"
 msgstr "Activation code sent"
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Код діє 10 хвилин. Підійде й код із попереднього листа."
 msgstr "The code is valid for 10 minutes. The code from the previous email works too."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Код для підключення автентифікатора надіслано"
+msgstr "Authenticator setup code sent"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Код ЄДРПОУ"
@@ -3573,13 +3631,15 @@ msgstr "Code from the app"
 #: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 #: src/features/profile/pages/SecurityPage.tsx
+#: src/shared/session/StepUpHost.tsx
 msgid "Код із застосунку-автентифікатора"
 msgstr "Code from the authenticator app"
 
-#: src/features/profile/pages/SecurityPage.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Код із застосунку-автентифікатора під час кожного входу."
 msgstr "A code from the authenticator app at every sign-in."
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Код із листа"
@@ -3588,6 +3648,14 @@ msgstr "Code from the email"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код із листа (12 символів)"
 msgstr "Code from the email (12 characters)"
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Код із нового застосунку"
+msgstr "Code from the new app"
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Код із попереднього автентифікатора або резервний код"
+msgstr "Code from the previous authenticator or a recovery code"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 12 літер і цифр."
@@ -3603,6 +3671,11 @@ msgstr "The code has 6 digits."
 msgid "Код надіслано на {0}"
 msgstr "Code sent to {0}"
 
+#: src/features/auth/components/MailboxCode.tsx
+msgid "Код надіслано. Перевірте пошту."
+msgstr "The code is sent. Check your email."
+
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Код неправильний."
 msgstr "The code is incorrect."
@@ -4332,11 +4405,13 @@ msgstr "Send the invitation again"
 msgid "Надіслати звернення"
 msgstr "Send request"
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код"
 msgstr "Send code"
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код ще раз"
@@ -4752,6 +4827,7 @@ msgstr "Could not find the key certificate. Choose the provider manually or add 
 msgid "Не вдалося надіслати звернення. Спробуйте ще раз."
 msgstr "Could not send the request. Try again."
 
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не вдалося надіслати код. Спробуйте ще раз."
 msgstr "Could not send the code. Try again."
@@ -4772,6 +4848,12 @@ msgstr "Could not obtain a timestamp. Try again later. For your own files you ca
 msgid "Не вдалося очистити історію."
 msgstr "Could not clear the history."
 
+#: src/features/auth/components/MailboxCode.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
+#: src/shared/session/StepUpHost.tsx
+msgid "Не вдалося перевірити код. Спробуйте ще раз."
+msgstr "Could not check the code. Try again."
+
 #: src/shared/signing/client.ts
 msgid "Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."
 msgstr "Could not check the certificate status (OCSP). Try again later."
@@ -4780,9 +4862,17 @@ msgstr "Could not check the certificate status (OCSP). Try again later."
 msgid "Не вдалося переслати повідомлення."
 msgstr "Could not forward the message."
 
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Не вдалося підключити автентифікатор. Спробуйте ще раз."
+msgstr "Could not link the authenticator. Try again."
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не вдалося підтвердити адресу. Спробуйте ще раз."
 msgstr "Could not confirm the address. Try again."
+
+#: src/shared/session/StepUpHost.tsx
+msgid "Не вдалося підтвердити ключем доступу. Введіть код із застосунку."
+msgstr "Could not confirm with the passkey. Enter a code from the app."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося підтвердити РНОКПП підписом."
@@ -4894,7 +4984,7 @@ msgstr "Not sent"
 msgid "Не надсилайте ключ поштою чи в месенджерах і нікому не кажіть пароль, навіть колегам і підтримці."
 msgstr "Do not send the key by email or messenger, and tell nobody the password, not even colleagues or support."
 
-#: src/features/profile/pages/SecurityPage.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Не налаштовано"
 msgstr "Not set up"
 
@@ -4999,6 +5089,10 @@ msgstr "No documents to sign"
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Немає доступу до телефону? <0>Увійти за резервним кодом</0>."
 msgstr "No access to your phone? <0>Sign in with a recovery code</0>."
+
+#: src/features/auth/components/MailboxCode.tsx
+msgid "Немає доступу до цієї пошти? Зверніться до адміністратора: він змінить адресу облікового запису."
+msgstr "No access to this mailbox? Contact the administrator: they will change the address of the account."
 
 #: src/shared/signing/client.ts
 msgid "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
@@ -5151,6 +5245,10 @@ msgstr "New message"
 #: src/features/auth/pages/PhotoPage.tsx
 msgid "Нове фото замінить поточне всюди в кабінеті."
 msgstr "The new photo replaces the current one everywhere in the cabinet."
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Новий автентифікатор підключено. Збережіть нові резервні коди."
+msgstr "The new authenticator is linked. Save the new recovery codes."
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 #: src/features/documents/pages/SavedRoutesPage.tsx
@@ -6372,17 +6470,22 @@ msgid "ПІБ, електронну пошту та посади змінює а
 msgstr "Your name, email and positions are changed by the administrator of your organization or the HR department."
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Під час наступного входу користувач прив'яже новий. Ключі доступу буде видалено."
-msgstr "The user links a new one at the next sign-in. The passkeys are removed."
+msgid "Під час наступного входу користувач введе код із листа на свою адресу і прив'яже новий. Ключі доступу буде видалено."
+msgstr "At the next sign-in the user enters a code sent to their email and links a new one. The passkeys are removed."
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підзаголовок"
 msgstr "Subheading"
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/auth/components/MailboxCode.tsx
 #: src/features/auth/pages/SetupAuthenticatorPage.tsx
 msgid "Підключення автентифікатора"
 msgstr "Authenticator setup"
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Підключити новий автентифікатор"
+msgstr "Link the new authenticator"
 
 #: src/features/chats/components/Composer.tsx
 msgid "Підкреслений"
@@ -6838,9 +6941,21 @@ msgstr "Confirmed by the owner's signature {0}"
 msgid "Підтвердити"
 msgstr "Confirm"
 
+#: src/shared/session/StepUpHost.tsx
+msgid "Підтвердити й продовжити"
+msgstr "Confirm and continue"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Підтвердити й увійти"
 msgstr "Verify and sign in"
+
+#: src/shared/session/StepUpHost.tsx
+msgid "Підтвердити ключем доступу"
+msgstr "Confirm with a passkey"
+
+#: src/features/auth/components/MailboxCode.tsx
+msgid "Підтвердити код"
+msgstr "Confirm the code"
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Підтвердити пошту"
@@ -6853,6 +6968,11 @@ msgstr "Confirm the address"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Підтвердьте пошту кодом і задайте пароль."
 msgstr "Confirm your email with a code and set a password."
+
+#: src/features/auth/components/MailboxCode.tsx
+#: src/shared/session/StepUpHost.tsx
+msgid "Підтвердьте, що це Ви"
+msgstr "Confirm that it is you"
 
 #: src/app/layout/navigation.ts
 #: src/features/tickets/components/TicketThread.tsx
@@ -7179,6 +7299,9 @@ msgstr "Previous file key removed"
 msgctxt "audit-field"
 msgid "Попередній ключ шифрування файлів"
 msgstr "Previous file encryption key"
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Попередній автентифікатор і старі резервні коди перестануть діяти, а входи на інших пристроях завершаться."
+msgstr "The previous authenticator and the old recovery codes stop working, and the sign-ins on other devices end."
 
 #: src/shared/ui/DatePicker.tsx
 msgid "Попередній місяць"
@@ -7608,6 +7731,7 @@ msgid "Про що приходять сповіщення"
 msgstr "What notifications are about"
 
 #: src/features/auth/pages/LoginPage.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Продовжити"
 msgstr "Continue"
 
@@ -8051,6 +8175,10 @@ msgstr "Row"
 msgid "Світла"
 msgstr "Light"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Свою адресу змінюйте в профілі: там кабінет перевірить, що це Ви."
+msgstr "Change your own address in the profile: the cabinet checks there that it is you."
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Сервер звіряє цей номер із РНОКПП у сертифікаті Вашого ключа. Якщо змінити номер, його доведеться знову підтвердити підписом."
 msgstr "The server compares this number with the taxpayer ID in your key's certificate. If you change the number, you will have to confirm it with a signature again."
@@ -8189,9 +8317,11 @@ msgstr "Canceled."
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 #: src/features/profile/components/ColorsCard.tsx
 #: src/features/profile/components/PasskeysCard.tsx
 #: src/features/profile/pages/SecurityPage.tsx
+#: src/shared/session/StepUpHost.tsx
 #: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Скасувати"
@@ -8243,6 +8373,7 @@ msgid "Скопійовано"
 msgstr "Copied"
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Скопіювати"
 msgstr "Copy"
@@ -8382,6 +8513,10 @@ msgstr "Oldest"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Старі перестануть діяти."
 msgstr "The old ones stop working."
+
+#: src/features/profile/components/AuthenticatorCard.tsx
+msgid "Старого телефону вже немає? Введіть один із резервних кодів: він діє один раз."
+msgstr "Is the old phone gone? Enter one of the recovery codes: it works once."
 
 #: src/features/admin/components/TaxNumberCard.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
@@ -9023,7 +9158,7 @@ msgstr "You will no longer be able to sign in with it. If the device is lost, al
 msgid "Увійти за кодом з автентифікатора"
 msgstr "Sign in with an authenticator code"
 
-#: src/features/profile/pages/SecurityPage.tsx
+#: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Увімкнено"
 msgstr "Enabled"
 

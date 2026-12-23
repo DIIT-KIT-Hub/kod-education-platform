@@ -138,13 +138,13 @@ export function withSupportCode(error: ApiError, message: string): string {
 
 /**
  * Tells whether an answer ended the sign-in: a 401 outside the sign-in steps (`/api/v1/auth/*` answer 401 as part of
- * the flow, with a message; only `/api/v1/auth/session` is about the sign-in that stands). The API client then leads to
- * the sign-in page, so nothing else needs to report it.
+ * the flow, with a message; only `/api/v1/auth/session` and `/api/v1/auth/step-up` are about the sign-in that stands).
+ * The API client then leads to the sign-in page, so nothing else needs to report it.
  * @param status The HTTP status.
  * @param path The API path (an organization's prefix `/o/{code}` is ignored).
  * @returns True when the sign-in ended.
  */
 export function endsSignIn(status: number, path: string): boolean {
     const plain = path.replace(/^\/o\/[A-Za-z0-9_-]{1,32}(?=\/)/, "");
-    return status === 401 && (!plain.startsWith("/api/v1/auth/") || /^\/api\/v1\/auth\/session(\/|$)/.test(plain));
+    return status === 401 && (!plain.startsWith("/api/v1/auth/") || /^\/api\/v1\/auth\/(session|step-up)(\/|$)/.test(plain));
 }

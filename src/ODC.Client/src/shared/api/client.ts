@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import { organizationBase } from "./organization";
 import { endsSignIn } from "./problem";
 import type { paths } from "./schema";
+import { fetchWithStepUp } from "./stepUp";
 
 /**
  * The antiforgery token of the current identity (from GET /api/v1/auth/context). The JWTs themselves live in HttpOnly
@@ -72,9 +73,14 @@ const security: Middleware = {
 /**
  * The typed REST client (paths and payloads generated from the OpenAPI document by `pnpm api:types`). Requests go to the
  * organization of the page (`/o/{code}/api/v1/…`); a call about another organization passes its own `baseUrl`
- * (`organizationApi`).
+ * (`organizationApi`). A change the server allows only after a fresh confirmation with the second factor asks for it and is
+ * sent again (`fetchWithStepUp`).
  */
-export const api = createClient<paths>({ baseUrl: window.location.origin + organizationBase, credentials: "same-origin" });
+export const api = createClient<paths>({
+    baseUrl: window.location.origin + organizationBase,
+    credentials: "same-origin",
+    fetch: fetchWithStepUp,
+});
 
 /**
  * The base address of the API calls about another organization (an item of a list gathered from several).

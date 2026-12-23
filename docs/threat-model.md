@@ -114,7 +114,10 @@ Worker; the server verifies every signature it stores.
 | Phishing of the password and the code (a fake site passing both on) | optional passkeys: the browser signs for the host and the origin of `Email:SiteUrl` only, and the server accepts exactly that origin, no frame of another site, and only an answer whose device verified the person. Residual risk: the password with the code stays a way in, so a person lured to a fake site can still give them away | `PasskeySettingsTests`, `PasskeyTests` |
 | A stolen session adds a passkey to keep the access | a new passkey needs a current authenticator code; the challenge kept for that account is the proof (one of a sign-in adds nothing); it is saved only while the sign-in stands; the owner is told by e-mail in the same save; an administrator's reset of the password or the authenticator removes every passkey | `PasskeyTests` (integration) |
 | A recorded passkey answer replayed, or a copied key | a challenge is bound to the browser (encrypted cookie), lives 5 minutes and answers once on every server; a counter that does not grow is refused. Residual risk: synchronized passkeys keep no counter, so they are as safe as the password manager that holds them | `PasskeyTests` |
-| An authenticator replaced with a stolen password | the new key is a draft until the first right code and never replaces one another sign-in enrolled meanwhile; an administrator's reset of the authenticator is told to the owner by e-mail in the save that makes it; e-mail change needs a current code and tells the old address | `SignInTests`, `SignInSessionTests`, `UserSecurityTests` |
+| An authenticator replaced with a stolen password | the new key is a draft until the first right code and never replaces one another sign-in enrolled meanwhile; after an administrator's reset the enrolment first needs a code e-mailed to the account's address (audit AUTH-02), so whoever knows the password and waits for the reset connects nothing; an administrator's reset of the authenticator is told to the owner by e-mail in the save that makes it; e-mail change needs a current code and tells the old address | `SignInTests`, `SignInSessionTests`, `UserSecurityTests` |
+| A stolen session of an administrator takes over accounts, roles or an organization, or the administrator's own account past the checks of the profile (audit AUTH-01) | commands marked `[RequiresStepUp]` run only within ten minutes of a second factor confirmed in that sign-in (a code counted by the lockout, or a passkey); one's own password, authenticator and address change only in the profile, against the present second factor. Residual risk: within the ten minutes after a sign-in or a confirmation the session is enough | `StepUpTests`, `UserSecurityTests`, `ModuleArchitectureTests` |
+| Somebody changes or tries an account's ways in and its owner does not notice (audit AUTH-03) | the owner is e-mailed in the save of the change: password, authenticator, recovery codes made or used, passkeys; the right password with a wrong code in an unknown browser at once, at most once a day | `AccountSettingsTests`, `SignInSessionTests` |
+| Recovery codes read from a copy of the database, even with the Data Protection keys (audit AUTH-09) | only salted hashes of 65-bit codes are kept; the first code used of a set of an earlier version replaces the rest by hashes | `IdentitySecurityTests` |
 
 ### Authorization
 
@@ -224,6 +227,22 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 - The activity that keeps a sign-in is reported by the client: a script that controls the page can report it too, up to
   the 12 hours.
 - The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.
+- **Whoever knows the password can lock the second factor** (accepted, the audit of 2026-12-22, decision R1-Q05): five wrong
+  codes lock it in the owner's known browser too, each next lock twice as long, up to a day. Unlike the password, the
+  second factor has no counter of its own for a known device. The owner is told by e-mail, still signs in with a passkey, and
+  an administrator lifts the lock; the remedy is a new password.
+- **Failed passwords in a row have no absolute ceiling** (accepted; NIST SP 800-63B-4 §3.2.2 names 100): 29 failures an hour from new
+  devices, some 700 a day, lock nothing, since the window begins anew, and a final lock would let any stranger shut the owner
+  out. What stands against it: no password known from a breach or built of common words, the mandatory second factor,
+  and the notice of a right password with a wrong code.
+- **Passkeys are optional for administrators too** (accepted): the password with the code stays a way in, which a fake site
+  can pass on (above), and a code given away at that moment also confirms a dangerous action.
+- An authenticator can be enrolled by the password alone in an account that was activated and never enrolled one: the
+  activation proved the mailbox, but the sign-in was cut off before the enrolment.
+- Whoever knows the password of an account whose authenticator was reset can use up its five e-mailed codes of an hour;
+  it delays the owner's enrolment and opens nothing.
+- The embedded list of common passwords is small (some 1 300 words, matched in both keyboard layouts and with digits for
+  letters): while the breach service does not answer, a leaked password that is neither on it nor built of its words passes.
 - Trusted Types are not enforced: the workers of the PDF viewer and of the signing start from plain addresses, and the
   sanitized HTML is inserted as text; the CSP allows scripts of the site only, and its violations are reported.
 - SignalR with several servers needs a backplane; without it a user connected to another server misses live events

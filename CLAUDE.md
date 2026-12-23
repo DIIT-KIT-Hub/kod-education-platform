@@ -1020,6 +1020,32 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
   Every attempt of that save refuses once another sign-in enrolled an authenticator (review R1-Z03), and the second
   factor is enabled only while the account still holds the key the code was checked against.
+- **Dangerous changes ask for the second factor again** (step-up, audit AUTH-01; OWASP ASVS 5.0 §7.5.3): a command
+  marked `[RequiresStepUp]` (shared kernel) runs only within ten minutes of a confirmation in this very sign-in
+  (`IStepUp` → `StepUp`: `RefreshTokenFamily.ConfirmedAt`; a completed second factor or passkey counts), checked by
+  `AuthorizationDecorator` after the permission; else 403 `step_up_required` (`StepUpRefusal`). The person confirms at
+  `/api/v1/auth/step-up` with the authenticator's code (counted by `AccountLockout`) or a passkey, audited as
+  `auth.step-up`. Marked: accounts (create, change, status, both resets, import), roles, an organization's life and
+  passwords, removing a passkey. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
+  list and the reasons of the administrative commands left out: a new one goes into either. The profile's own
+  `step_up_required` (400, the e-mail change) is another answer: the code travels with that request.
+- **One's own account is changed in the profile, not on the card** (AUTH-01): the card refuses one's own password reset,
+  authenticator reset and new address (400 `own_account`), whatever permissions one holds. **Replacing the authenticator**: `POST` then
+  `PUT /api/v1/profile/authenticator` — a code of the former one or a recovery code gives a draft key (a Data Protection token,
+  `AuthenticatorDrafts`, 15 minutes, nothing stored; it names the account's stamp), the first code of the new key puts
+  it in place with new recovery codes in one save, ends the other sign-ins and keeps this one and the passkeys; 409
+  `authenticator_draft_expired`; audited as `auth.authenticator-replaced`.
+- **After an administrator's reset of the authenticator the password alone enrols nothing** (AUTH-02):
+  `User.AuthenticatorResetAt` makes `login/authenticator` answer 403 `email_code_required` until the code e-mailed to
+  the account's address is entered in that pending sign-in (`login/authenticator/email-code`, `…/confirmation`;
+  `EmailConfirmations` with a purpose of its own, at most 5 e-mails an hour, the check counted by a guard of its own). The
+  address may be unproven (the e-mail names nobody then); without e-mail configured it answers 503 `email_unavailable` and
+  nothing is enrolled. An activation (it proved the address) and an enrolment clear the mark. An account that never had an
+  authenticator still enrols by the password alone.
+- **The owner is told of every change of their ways in** (AUTH-03; `AccountSecurityEmails`, enqueued in the save of the
+  change): the password changed, an authenticator connected or replaced, recovery codes made anew, one used. The right
+  password with a wrong code in a browser the account never signed in from is told at once, at most once a day
+  (`users.second_factor_notice_sent_at`, claimed by one conditional `UPDATE`).
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
   `step_up_required`) and tells the previous address, like an administrator's change (`AccountEmails.EmailChanged`):
   one the owner proved (`EmailConfirmed` before the change) with the name and the new address, an unproven one

@@ -83,7 +83,8 @@ internal sealed class ChatsController : ApiControllerBase
   - `LoggingDecorator` logs the request name, the time and the error code of a failed result — never the request
     itself (it may hold passwords, codes or personal data);
   - `AuthorizationDecorator` checks `[RequirePermission(…)]` on the request type (defence in depth behind the
-    action's `[RequirePermission]`; object-level checks stay in the handler);
+    action's `[RequirePermission]`; object-level checks stay in the handler), then `[RequiresStepUp]`: a second factor
+    confirmed in this sign-in within ten minutes, else 403 `step_up_required` (root `CLAUDE.md`, "Dangerous changes");
   - `AuditScopeDecorator` marks a command's scope for the audit: every save in it that changes data leaves an entry
     (root `CLAUDE.md`, "Every command is audited");
   - `DomainEventsDecorator` delivers domain events after the handler succeeded (below).
