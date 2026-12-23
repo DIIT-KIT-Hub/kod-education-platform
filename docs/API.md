@@ -265,4 +265,5 @@
 
 - `/api/v1/live` — SignalR-хаб: повідомлення чатів (`ChatMessageAdded`, `ChatMessageChanged`, `ChatChanged`, `ChatRemoved`, `ChatRead`, `ChatTyping`) і сповіщення (`NotificationReceived`, `NotificationsChanged`); змінюється все лише через REST, з хаба — тільки `Typing`.
 - `/media/{id}`, `/media/{id}/thumb` — зображення (AVIF) для тих, хто увійшов: фото й зображення опублікованих новин кешуються на рік, а зображення ще не опублікованої новини бачать лише той, хто його завантажив, і ті, хто пише новини, і доступ перевіряється за кожного показу.
+- `POST /csp-reports` — сюди браузер сам повідомляє про порушення Content-Security-Policy (без входу й токена, до 16 КБ); клієнтам API ця адреса не потрібна.
 - `/health/live`, `/health/ready` — стан застосунку для балансувальника й моніторингу (без входу, лише слово стану; `/health/ready` обчислюється раз на 5 с).

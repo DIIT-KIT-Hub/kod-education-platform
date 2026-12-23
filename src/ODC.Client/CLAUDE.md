@@ -357,30 +357,54 @@ there is none, `GET login/pending` (password already set → the authenticator s
   "required".
   Only file keys for now: hardware keys (tokens, smart cards) come later and need a paid IIT license, so nothing of them is
   here yet (`src/ODC.Web/Native/iit/README.md`, "Hardware keys: later"), and the texts say they will be added later.
-- **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is
-  a docs-style site inside the cabinet: its route sits outside `AppShell` (no cabinet sidebar) but behind
-  `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the chapter navigation (`HelpNav`), the search
-  (`HelpSearch`, Ctrl + K) and "Повернутися до кабінету", which opens the last cabinet page with its view
-  (`shared/lib/lastPage.ts`: `AppShell` remembers it in sessionStorage; unsafe or unknown addresses fall back to `/`).
-    - `lib/contents.ts`: chapters → topics (id, title, icon, required permissions); `topicPath`, `neighboursOf`, `findEntry`,
-      `requiredPermissions` (a topic without permissions of its own needs its chapter's: the navigation's lock and the page's
-      badge both use it). A module's chapter has the permissions of the module's route (`app/router/router.test.tsx` checks it, and that
-      the administration chapter matches `adminPermissions`). Pages stay readable without the permission.
+- **Manual** (`features/help`, routes `/help` and `/help/:topicId`, a topic or a chapter): a user guide, not technical
+  documentation. It is a docs-style site inside the cabinet: its route sits outside `AppShell` (no cabinet sidebar) but behind
+  `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the contents (`HelpNav`: a chapter's title opens its
+  page, the button beside it unfolds its topics; below 1024 px the same list in `HelpDrawer`, a modal dialog), the search
+  and "Повернутися до кабінету", which opens the last cabinet page with its view (`shared/lib/lastPage.ts`: `AppShell`
+  remembers it in sessionStorage; unsafe or unknown addresses fall back to `/`). The review its design and rules come from:
+  `docs/reviews/2026-12-23-manual.md`.
+    - `lib/contents.ts`: chapters → topics (id, title, `summary`: one sentence of at most 110 characters that does not repeat
+      the title, icon of a chapter, required permissions); `topicPath` (topics and chapters), `neighboursOf`, `findEntry`,
+      `findChapter`, `requiredPermissions` (a topic without permissions of its own needs its chapter's: the lock of the
+      navigation and the page's badge both use it). A module's chapter has the permissions of the module's route
+      (`app/router/router.test.tsx` checks it, and that the administration chapter matches `adminPermissions`). Pages stay
+      readable without the permission; only a missing one is marked (`LockMark`, `<Access>`), never "available to you".
+    - Pages: `HelpHomePage` (the search, the pages to start with, a card for every chapter), `HelpChapterPage` (the topics with
+      their summaries), `HelpTopicPage` (breadcrumbs, title, summary, badge, text, the way to the support, previous / next).
+      "On this page" is built from the `h2`s and shown from three of them: a column from 1280 px, a folded panel above the text
+      below. A new page takes the focus to its title, a link to a section to that subheading.
     - One page per topic: `content/uk/<topic-id>.tsx` and its English twin `content/en/<topic-id>.tsx`, each exporting
-      `Content`. `lib/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language; `HelpTopicPage`
-      shows one page with breadcrumbs, the access badge, "On this page" (from its `h2`s) and previous / next.
-    - Building blocks from `components/Manual.tsx`: `<Ui>` (an interface label exactly as on screen), `<Steps>`,
-      `<Ref to>` (link to a topic), `<Table>`, `<Faq>` with `<Question>`, `<Kbd>`, `<Code>`, `<Tip>` / `<Note>` / `<Warning>`,
-      `<Figure src alt caption>` (screenshots from `images/<language>/<name>.webp`), `<Access permissions>`. Subheadings
-      are `h2` only (the topic title is the `h1`). The roles page is built from `GET /api/v1/permissions` and
+      `Content`. `lib/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language.
+    - Building blocks from `components/Manual.tsx`: `<Ui>` (a label to press or fill, exactly as on screen; semibold),
+      `<Steps>`, `<Ref to>` (without a text of its own it reads as the page's title), `<Related topics>` (last on a page),
+      `<Table caption columns>` with plain `<tr>` rows (`<th scope="row">` where the first cell names the row; on phones every row
+      becomes a block), `<Faq>` with `<Question title>`, `<Kbd>`, `<Code>`, `<Tip>` / `<Note>` / `<Warning>` (never the cabinet's
+      `Alert`), `<Figure name alt caption>` (`images/<language>/<name>.webp`, its size from `images/sizes.json`).
+      Subheadings are `h2` only (the topic title is the `h1`). The roles page is built from `GET /api/v1/permissions` and
       `/permissions/system-roles` (`RoleReference`).
-    - Search (`lib/search.ts`) indexes the pages by rendering them hidden once and matches words with Ukrainian/English
-      normalization; a hit opens the page at its section.
-    - Screenshots: `scripts/help-screenshots.mjs` drives headless Edge/Chrome over the DevTools protocol against a running
-      verification instance with demo data (both languages, 1440 × 900, light theme, WebP). Run it only against your own
-      instance: `ODC_URL`, `ODC_EMAIL`, `ODC_PASSWORD`, `ODC_TOTP_KEY` (see the comment at its top).
-    - Update both languages when a feature changes. `contents.test.ts` checks unique ids, chapter order, that every
-      `<Ref>` points to a topic and the `h2`-only structure; `help.test.tsx` covers the layout, navigation and search.
+    - **How a page is written.** One page answers one question, one fact has one owner: elsewhere a sentence with a link. The title
+      and the summary stand above the text, so the text does not repeat them and starts with a sentence, never with a picture or
+      a table. Sentences of 8–15 words, never over 25; the condition before the action; one action per step, 2–7 steps, then what
+      the person will see. Three facts or more about each thing are a table, fewer a list. At most one or two callouts a page,
+      `Warning` only for a loss that cannot be undone or for security. A message of the cabinet stands in «…», not in `<Ui>`, with
+      what to do about it. No server mechanics (hashes, retries, how an attack is stopped) unless they change what the person does. A
+      thing is called by its name, never by its place or look («кнопка праворуч»): a phone lays it out otherwise. Every label,
+      number and permission is checked against the code; English is written anew from the same facts, not word for word.
+      `alt` says what the picture shows (60–150 characters), `caption` what to notice.
+    - Search (`HelpSearch`, Ctrl + K or ⌘ K; no single-character shortcut): `lib/search.ts` indexes the pages by rendering them
+      hidden once (after both permission queries: a test that opens the search mocks them), ranks titles, subheadings,
+      summaries and texts and leads to the section; `lib/searchWords.ts` holds the light stemmer of both languages, the stop words, the
+      synonyms (what people type → what the manual says: add a word people use there, not into a page) and the typing mistakes allowed.
+    - Screenshots, all in one command on the server of the end-to-end tests: `pnpm build && pnpm e2e:server`, then in another
+      terminal `node scripts/help-demo.mjs [name …]`. It fills the demo data from several people once per database and runs
+      `scripts/help-screenshots.mjs` (headless Edge/Chrome over the DevTools protocol, both languages, light theme, WebP) as the
+      administrator, then as the author of a request. A picture shows the part the page writes about, not the window: the page without
+      the menu in a 1024 px window (`wide`: 1360 px for lists), at two pixels per CSS pixel. Look at every new picture and
+      compare it with its `alt`.
+    - Update both languages when a feature changes. `contents.test.ts` checks unique ids, chapter order, the summaries, that every
+      `<Ref>` and `<Related>` points to a page, the `h2`-only structure, and that both languages have the same figures and
+      subheadings and every picture is used; `help.test.tsx` covers the layout, the pages and the search.
 - Texts: Lingui with Ukrainian source texts — ``t`Зберегти` `` / `<Trans>` from `@lingui/react/macro`, ``msg`…` `` for
   module-level descriptors, `msg({ message, context })` for the same word with different meanings. A number followed by
   a noun goes through `<Plural value one few many other>` (Ukrainian has all four forms, English one/other); a

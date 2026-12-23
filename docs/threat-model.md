@@ -10,7 +10,7 @@ the code and the tests that keep them.
 One ASP.NET Core application — a modular monolith ([architecture](ARCHITECTURE.md)): the host `src/ODC.Web` composes
 the platform `src/ODC.Platform` and six modules `src/Modules/ODC.Modules.*` in one process — serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
 (`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
-the registry of organizations, shared catalogs, the cabinet's news, the platform's audit trail, the e-mail queue) and one database per
+the registry of organizations, shared catalogs, the cabinet's news, requests to the support, the platform's audit trail, the e-mail queue) and one database per
 organization (structure, members, documents, chats, notifications, its audit trail). Private files are encrypted
 on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
@@ -31,12 +31,15 @@ Worker; the server verifies every signature it stores.
 | Audit trails | accountability; must not be altered by the application role, and must outlive a deleted organization (kept with the platform's key before its database is dropped) |
 | The audit chain's key and anchors (`platform_secrets` `audit-chain`, `BackupRoot/audit/chain`) | the key makes a link or checkpoint verify, so it is encrypted with Data Protection; the anchors are the copies outside the database that show a trail rewritten together with its checkpoints: append-only files, to be kept out of reach of the database's accounts |
 | Audit archives (`BackupRoot/audit`) | the entries an operator archived out of a trail: encrypted with the trail's key like backups, the only copy of those entries (a deleted organization's whole trail and its earlier archives are the platform's: encrypted again with the platform's key before its key goes — found by the organization's identifier in their names or, for older ones, by its key, under the lock `audit-archive` takes too; of a damaged one the entries that still read are kept in a partial archive of the platform's, `….partial.jsonl.odc`, review R4-X07; with several servers `BackupRoot` must be shared storage, `Organizations:BackupRootShared`) |
+| Requests to the platform support and their files | people describe their problems there, across organizations: only the author and holders of `tickets.manage` read them; kept in the master, the files with the platform's key |
+| Backups (an organization's, the platform's) | a whole copy of everything above: encrypted, sealed and bound together ("Operations" below); the platform's opens with the Data Protection certificate |
 | The e-mail queue (`email_outbox`) | activation codes and invitations, encrypted with Data Protection; a lost row is a lost e-mail |
 | Availability of each organization | one organization's failure must not stop the others |
 
 ## Actors
 
-- **Anonymous visitor** — reaches only the sign-in, the activation, the client's page and the health words.
+- **Anonymous visitor** — reaches only the sign-in, the activation, the choice of the language, the client's page and files, the
+  health words and the address of the browsers' CSP reports (`/csp-reports`).
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
 - **Guest** — a person of another organization a member admitted as a signer or a chat member; at most
   `documents.view`, `documents.sign`, `chats.use` there, and data rules narrow what they see. A guest
@@ -67,6 +70,8 @@ Worker; the server verifies every signature it stores.
    ▼                         ▼                                    ▼
  Master database        Organization databases             App_Data/storage (orgs/<id>/…, platform/…)
    │                                                        SMTP server ◀── e-mail outbox (encrypted rows)
+   │ ODC.Web itself also calls out: the providers' OCSP / CRL servers (public IPs), the publisher of the trust list,
+   │   Have I Been Pwned (five characters of a hash)
  Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key,
    the platform's for the Data Protection certificate)
  OpenTelemetry collector ◀── OTLP (traces, metrics, logs; only when OTEL_EXPORTER_OTLP_ENDPOINT is set)
@@ -103,6 +108,9 @@ Worker; the server verifies every signature it stores.
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
 | A flood of requests (any path, made-up tokens, many IPv6 networks of one subscriber) exhausts the database, the processors or the disk | a limit by the address before the sign-in is read for every path (an IPv6 client by its /64, /56 and /48), no token read or renewed for the client's page, files and `/health`, the readiness kept 5 s, requests under way at once and by the minute per person, at most a password per processor hashed at once for anonymous requests (503 `server_busy`, alike for every address), 1 MB bodies, ten live connections per person, log lines anybody can cause once a minute and the log's files bounded in size and number | `AddressRateLimitTests`, `GeneralRateLimitsTests`, `ReadinessReportTests`, `PasswordLaneTests`, `RequestSizeTests`, `LiveLimitsTests`, `TextLogTests`, `LogThrottleTests` |
+| A forged address of the client (`X-Forwarded-For`) passes the limits by address or puts another address into the audit trail | the forwarded headers are read only from a trusted proxy (`ReverseProxy:KnownProxies`, `KnownNetworks`, loopback), one hop; from anyone else they are ignored, with a warning at most once an hour (`UntrustedProxyMiddleware`) | `docs/DEPLOYMENT.md` |
+| The anonymous `POST /csp-reports` fills the log or carries hostile text into it | 16 KB, only the known directives counted apart, values cut, a line a minute per directive; nothing is stored or changed | `CspReportsTests`, `LogThrottleTests` |
+| The breached-password service learns a password, or its outage lets a known one through | only the first five characters of the SHA-1 leave the server, the answer padded, the request naming no system; while it does not answer, the server's own check of common passwords still applies (what remains: "Residual risks") | `IdentityServiceTests` |
 | A forged line in the text log (a path or a user agent with line breaks) | the text sinks escape control characters and indent the lines of an exception | `TextLogTests` |
 | Password guessing, credential stuffing | 12–128 characters, breached-password check, every attempt reserved before hashing (parallel requests cannot pass a limit together), counted under Identity's normalization of the address, throttle per address and client with doubling delays, new devices locked after 30 failures an hour and again on every further one while the owner's known device (device cookie) keeps signing in, judged by its own ten failures over the cookie's life only, mandatory TOTP 2FA (single-use codes, a single-use pending sign-in, every code reserved atomically on the account before it is checked: five per lockout however many pending sign-ins run in parallel; every further lock twice as long up to a day, the owner told by e-mail at most once an hour, the count on the user card) | `IdentityServiceTests`, `RateLimitTests`, `SignInThrottleTests`, `SignInGuardTests`, `SignInTests` |
 | Account enumeration | same answers, limits and timing for every address (sign-in, activation with a minimum duration): an unknown address, an account with a password, a blocked, paused, long-code or just activated one answer alike, and the activation leaves the address's limits as they were | `AccountActivationTests` |

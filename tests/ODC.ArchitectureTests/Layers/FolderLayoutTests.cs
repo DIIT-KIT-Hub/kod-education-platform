@@ -7,7 +7,7 @@ using ODC.SharedKernel.Domain;
 namespace ODC.ArchitectureTests.Layers;
 
 /// <summary>
-/// The folders of the server (docs/ARCHITECTURE.md, "Folders"): a namespace follows its folder; a module's root holds its
+/// The folders of the server (docs/ARCHITECTURE.md, section 6): a namespace follows its folder; a module's root holds its
 /// module class, its feature folders and <c>PublicApi</c> (what implements its contracts); a feature folder holds
 /// slices (<c>Commands/&lt;UseCase&gt;</c>, <c>Queries/&lt;UseCase&gt;</c>), folders of one kind (<c>Dtos</c>,
 /// <c>Domain</c>, <c>Persistence</c>, <c>Services</c>, <c>EventHandlers</c>, <c>Endpoints</c>, <c>Options</c>) and

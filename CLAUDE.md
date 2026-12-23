@@ -278,8 +278,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Permissions per organization**: the access token carries the union over the person's organizations
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
   chosen organization (`OrganizationPermissions.Effective`, cached for a minute in `AccessCache`, `Changed()` drops
-  it): a member gets their positions' permissions there; a platform administrator (`administration.all`) gets every
-  permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
+  it): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
+  permission of their token in every organization they do not work in, and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents they
   sign, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail

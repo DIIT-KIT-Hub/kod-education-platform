@@ -18,7 +18,7 @@ Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=LD_LIBRARY_PATH=/opt/odc/current/iit
 # No debugger or profiler attaches to the process that holds the keys.
 Environment=DOTNET_EnableDiagnostics=0
-# The secrets, encrypted with this machine's key (systemd-creds encrypt; docs/DEPLOYMENT.md, «Секрети»): systemd decrypts
+# The secrets, encrypted with this machine's key (systemd-creds encrypt; docs/DEPLOYMENT.md, «Секрети служби»): systemd decrypts
 # them into memory only this service reads, and the application takes each file there as the setting of that name. A line
 # per secret, and a file for every line: a missing one stops the start. The operator's odc-command takes the whole folder.
 LoadCredentialEncrypted=ConnectionStrings__Database:/etc/odc/credentials/ConnectionStrings__Database
