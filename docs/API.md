@@ -18,6 +18,8 @@
 | `/auth/language` | `PUT` (без входу) |
 | `/auth/login` | `POST` (без входу) |
 | `/auth/login/authenticator` | `GET` (без входу), `POST` (без входу) |
+| `/auth/login/authenticator/email-code` | `POST` (без входу) |
+| `/auth/login/authenticator/email-code/confirmation` | `POST` (без входу) |
 | `/auth/login/passkey` | `POST` (без входу) |
 | `/auth/login/passkey/options` | `POST` (без входу) |
 | `/auth/login/pending` | `GET` (без входу) |
@@ -27,6 +29,9 @@
 | `/auth/password` | `POST` |
 | `/auth/session` | `GET` |
 | `/auth/session/activity` | `PUT` |
+| `/auth/step-up` | `POST` |
+| `/auth/step-up/passkey` | `POST` |
+| `/auth/step-up/passkey/options` | `POST` |
 
 ## Активація облікового запису
 
@@ -103,6 +108,7 @@
 | `/news/{articleId}/comments` | `POST` |
 | `/news/{articleId}/comments/{commentId}` | `PUT`, `DELETE` |
 | `/news/{articleId}/comments/{commentId}/reactions/{kind}` | `POST` |
+| `/news/{articleId}/comments/{commentId}/replies` | `GET` |
 | `/news/{articleId}/discussion` | `GET` |
 | `/news/{articleId}/reactions/{kind}` | `POST` |
 
@@ -145,7 +151,7 @@
 | `/tickets/{id}/attachments/{attachmentId}` | `GET` |
 | `/tickets/{id}/attachments/{attachmentId}/thumb` | `GET` |
 | `/tickets/{id}/classification` | `PUT` |
-| `/tickets/{id}/messages` | `POST` |
+| `/tickets/{id}/messages` | `GET`, `POST` |
 | `/tickets/{id}/status` | `PUT` |
 
 ## Сповіщення
@@ -235,6 +241,7 @@
 | Адреса | Методи |
 | --- | --- |
 | `/profile` | `GET`, `PATCH` |
+| `/profile/authenticator` | `POST`, `PUT` |
 | `/profile/colors` | `PUT` |
 | `/profile/email/code` | `POST` |
 | `/profile/email/confirmation` | `POST` |

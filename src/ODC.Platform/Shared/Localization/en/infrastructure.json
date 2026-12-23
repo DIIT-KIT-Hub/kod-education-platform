@@ -72,5 +72,6 @@
   "Код для підключення автентифікатора КОД": "The code to connect your ODC authenticator",
   "Підтвердьте, що це Ви": "Confirm that it is you",
   "Адміністратор скинув автентифікатор Вашого облікового запису. Щоб підключити новий, введіть цей код на сторінці входу, де його запитано. Код діє {0} хв.": "An administrator reset the authenticator of your account. To connect a new one, enter this code on the sign-in page that asks for it. The code is valid for {0} min.",
-  "Нікому не повідомляйте цей код: працівники КОД ніколи його не запитують. Якщо Ви зараз не входите до кабінету, хтось знає Ваш пароль: негайно зверніться до адміністратора.": "Do not tell this code to anyone: ODC staff never ask for it. If you are not signing in right now, someone knows your password: contact an administrator at once."
+  "Нікому не повідомляйте цей код: працівники КОД ніколи його не запитують. Якщо Ви зараз не входите до кабінету, хтось знає Ваш пароль: негайно зверніться до адміністратора.": "Do not tell this code to anyone: ODC staff never ask for it. If you are not signing in right now, someone knows your password: contact an administrator at once.",
+  "Database:MinimumServerVersion має бути випуском PostgreSQL, наприклад 18.8.": "Database:MinimumServerVersion must be a PostgreSQL release such as 18.8."
 }

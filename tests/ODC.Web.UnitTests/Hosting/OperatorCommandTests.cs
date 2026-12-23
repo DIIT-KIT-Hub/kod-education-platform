@@ -104,7 +104,7 @@ public sealed class OperatorCommandTests
         var code = await OperatorCommands.RunAsync(services, command, output, error, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, code);
-        Assert.StartsWith("Usage: migrate | backup CODE|--all", error.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("Usage: migrate | backup CODE|platform|--all", error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
     }
 

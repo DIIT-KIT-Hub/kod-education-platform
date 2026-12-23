@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
@@ -16,9 +17,10 @@ namespace ODC.ArchitectureTests.Layers;
 public sealed class DataPlacementTests
 {
     /// <summary>
-    /// The entities placed in both databases.
+    /// The entities placed in both databases: the audit trail with its chain, the outbox, and the space uploads reserve (each
+    /// database reserves for the files its own rows name).
     /// </summary>
-    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(QuarantinedAuditLink), typeof(OutboxMessage), typeof(InboxMessage)];
+    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(QuarantinedAuditLink), typeof(OutboxMessage), typeof(InboxMessage), typeof(StorageReservation)];
 
     [Fact]
     public void Every_entity_configuration_is_placed_in_a_database()

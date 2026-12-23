@@ -867,46 +867,6 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     }
 
     /// <summary>
-    /// Checks what a restore left of the audit trail it replaced (audit DB-04): the newer events in an archive of the
-    /// platform's, the restore in both trails, and a chain that verifies.
-    /// </summary>
-    /// <param name="id">The organization (resumed after the restore).</param>
-    /// <param name="code">Its code.</param>
-    /// <param name="after">The code of the unit added after the backup.</param>
-    /// <param name="outcome">What the restore said.</param>
-    /// <returns>A task.</returns>
-    private async Task AssertTrailKeptAsync(Guid id, string code, string after, RestoreOutcome outcome)
-    {
-        List<string> lines = [];
-        await foreach (var line in app.Services.GetRequiredService<AuditArchives>().ReadAsync(null, outcome.Replaced.Archive!.File!, TestContext.Current.CancellationToken))
-        {
-            lines.Add(line);
-        }
-
-        Assert.Contains(lines, line => line.Contains(after, StringComparison.Ordinal));
-        Assert.Contains(lines, static line => line.StartsWith("{\"audit_checkpoint\":", StringComparison.Ordinal));
-
-        var name = Path.GetFileName(outcome.Replaced.Archive.File!);
-        var entityId = id.ToString();
-        var platform = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
-            .Where(e => e.Action == AuditActions.OrganizationRestored && e.EntityId == entityId)
-            .Select(static e => e.Details)
-            .SingleAsync(TestContext.Current.CancellationToken));
-        Assert.Contains(name, platform, StringComparison.Ordinal);
-        var organization = (await app.Services.GetRequiredService<OrganizationRegistry>().FindAsync(id, TestContext.Current.CancellationToken))!;
-        await using (var own = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(app.Services.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(organization)) { Pooling = false }.ConnectionString))
-        {
-            await own.OpenAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(1L, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries WHERE action = @a AND details = @b", AuditActions.OrganizationRestored, platform!));
-        }
-
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var verified = await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-verify", code], output, error, TestContext.Current.CancellationToken);
-        Assert.True(verified == 0, error.ToString());
-    }
-
-    /// <summary>
     /// Creates a top-level organization through the structure form (a database of its own).
     /// </summary>
     /// <param name="admin">The platform administrator.</param>
@@ -1014,5 +974,45 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         return (T)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>
+    /// Checks what a restore left of the audit trail it replaced (audit DB-04): the newer events in an archive of the
+    /// platform's, the restore in both trails, and a chain that verifies.
+    /// </summary>
+    /// <param name="id">The organization (resumed after the restore).</param>
+    /// <param name="code">Its code.</param>
+    /// <param name="after">The code of the unit added after the backup.</param>
+    /// <param name="outcome">What the restore said.</param>
+    /// <returns>A task.</returns>
+    private async Task AssertTrailKeptAsync(Guid id, string code, string after, RestoreOutcome outcome)
+    {
+        List<string> lines = [];
+        await foreach (var line in app.Services.GetRequiredService<AuditArchives>().ReadAsync(null, outcome.Replaced.Archive!.File!, TestContext.Current.CancellationToken))
+        {
+            lines.Add(line);
+        }
+
+        Assert.Contains(lines, line => line.Contains(after, StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.StartsWith("{\"audit_checkpoint\":", StringComparison.Ordinal));
+
+        var name = Path.GetFileName(outcome.Replaced.Archive.File!);
+        var entityId = id.ToString();
+        var platform = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .Where(e => e.Action == AuditActions.OrganizationRestored && e.EntityId == entityId)
+            .Select(static e => e.Details)
+            .SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(name, platform, StringComparison.Ordinal);
+        var organization = (await app.Services.GetRequiredService<OrganizationRegistry>().FindAsync(id, TestContext.Current.CancellationToken))!;
+        await using (var own = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(app.Services.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(organization)) { Pooling = false }.ConnectionString))
+        {
+            await own.OpenAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(1L, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries WHERE action = @a AND details = @b", AuditActions.OrganizationRestored, platform!));
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var verified = await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-verify", code], output, error, TestContext.Current.CancellationToken);
+        Assert.True(verified == 0, error.ToString());
     }
 }

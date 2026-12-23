@@ -104,7 +104,7 @@ public sealed class DatabaseOptions
     /// major release (<see cref="PostgresReleases"/>) after a security bulletin newer than this release of the cabinet,
     /// for the warning of the start, the readiness and the client tools; a lower one changes nothing.
     /// </summary>
-    [RegularExpression(@"^\d{2}\.\d{1,3}$", ErrorMessage = "Database:MinimumServerVersion must be a PostgreSQL release such as 18.8.")]
+    [RegularExpression(@"^\d{2}\.\d{1,3}$", ErrorMessage = "Database:MinimumServerVersion має бути випуском PostgreSQL, наприклад 18.8.")]
     public string? MinimumServerVersion { get; set; }
 
     /// <summary>

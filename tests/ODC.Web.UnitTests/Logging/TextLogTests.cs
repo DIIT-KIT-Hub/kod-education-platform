@@ -33,8 +33,10 @@ public sealed class TextLogTests : IDisposable
 
         var lines = File.ReadAllLines(Assert.Single(Directory.GetFiles(_folder)));
         Assert.Contains(@"/x\n2026-12-22", lines[0], StringComparison.Ordinal);
-        Assert.Contains(@"a\r\u2028b", lines[0], StringComparison.Ordinal);
-        Assert.Contains(@"\u001b[31m\u202ec", lines[0], StringComparison.OrdinalIgnoreCase);
+
+        // A list is written as JSON, which escapes the backslash once more.
+        Assert.Contains(@"a\\r\\u2028b", lines[0], StringComparison.Ordinal);
+        Assert.Contains(@"\\u001b[31m\\u202ec", lines[0], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("It failed", lines[1], StringComparison.Ordinal);
         Assert.All(lines[2..].Where(static line => line.Length > 0), static line => Assert.StartsWith("    ", line, StringComparison.Ordinal));
         Assert.Contains(lines, static line => line.StartsWith("    2026-12-22", StringComparison.Ordinal));

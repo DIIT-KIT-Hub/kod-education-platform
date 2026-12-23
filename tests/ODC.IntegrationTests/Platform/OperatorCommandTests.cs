@@ -58,7 +58,7 @@ public sealed class OperatorCommandTests(OdcApplication app)
     {
         var (command, host) = OperatorCommands.Parse(["restore", "FUND", "folder", "--without-trail", "--Logs:DatabaseTable=logs"]);
 
-        Assert.Equal(["restore", "FUND", "folder", "--without-trail"], command);
+        Assert.Equal(["restore", "FUND", "folder", "--without-trail"], command ?? []);
         Assert.Equal(["--Logs:DatabaseTable=logs"], host);
     }
 

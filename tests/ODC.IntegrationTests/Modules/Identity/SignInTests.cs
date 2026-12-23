@@ -294,7 +294,7 @@ public sealed class SignInTests(OdcApplication app)
 
             // The owner hears of the lock once, however many requests ran into it (review R1-V03), and once that somebody
             // knows the password (audit AUTH-03).
-            string[] notices = [(await app.Mailbox.WaitForAsync(email)).Subject, (await app.Mailbox.WaitForAsync(email)).Subject];
+            string?[] notices = [(await app.Mailbox.WaitForAsync(email)).Subject, (await app.Mailbox.WaitForAsync(email)).Subject];
             Assert.Equal(["Вхід до КОД тимчасово заблоковано", "Невдала спроба входу до КОД із Вашим паролем"], notices.Order(StringComparer.Ordinal));
             await app.MailSettledAsync();
             Assert.False(app.Mailbox.HasMailTo(email));
