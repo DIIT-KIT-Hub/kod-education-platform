@@ -46,7 +46,9 @@ public sealed class PlatformBackupTests(OdcApplication app)
         Assert.Equal(1, refused.Code);
         Assert.Contains("holds tables already", refused.Error, StringComparison.Ordinal);
 
-        // The server is lost: the databases, the roles and the files (its background work stops first).
+        // The server is lost: the databases, the roles and the files. Its background work stops first, while the services the
+        // commands use live on; the host takes a service stopped alone for a failed one and would stop as a whole.
+        lost.Services.GetRequiredService<IOptions<HostOptions>>().Value.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore;
         foreach (var service in lost.Services.GetServices<IHostedService>())
         {
             await service.StopAsync(token);
@@ -70,15 +72,18 @@ public sealed class PlatformBackupTests(OdcApplication app)
         var restored = await RunAsync(lost, "restore", "platform", platformFolder);
         Assert.True(restored.Code == 0, restored.Error);
         registry.Invalidate();
+        await ForgetTypesAsync(master.ApplicationConnectionString, master.OwnerConnectionString);
         var organizationRestored = await RunAsync(lost, "restore", organization.Code, ownFolder, "--without-trail");
         Assert.True(organizationRestored.Code == 0, organizationRestored.Error);
+        var databases = lost.Services.GetRequiredService<OrganizationDatabases>();
+        await ForgetTypesAsync(databases.ConnectionStringOf(organization), databases.OwnerConnectionStringOf(organization));
         var migrated = await RunAsync(lost, "migrate");
         Assert.True(migrated.Code == 0, migrated.Error);
 
         Assert.True(File.Exists(Path.Combine(files, "kept.bin")));
         Assert.Equal(1, await lost.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.CountAsync(static e => e.Action == AuditActions.PlatformRestored, token)));
         Assert.Equal(1, await lost.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().Users.CountAsync(token)));
-        await using var data = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(lost.Services.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
+        await using var data = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.ConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
         await data.OpenAsync(token);
         await using var units = new NpgsqlCommand("SELECT count(*) FROM organization_units", data);
         Assert.Equal(1L, await units.ExecuteScalarAsync(token));
@@ -94,6 +99,24 @@ public sealed class PlatformBackupTests(OdcApplication app)
 
         Assert.Equal(1, code);
         Assert.Contains("DataProtection:CertificatePath", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Forgets what this process knew of the types of databases created again: their extension types have new identifiers,
+    /// and the operator runs every command as a process of its own.
+    /// </summary>
+    /// <param name="connectionStrings">The connections to the databases.</param>
+    /// <returns>A task.</returns>
+    private static async Task ForgetTypesAsync(params string[] connectionStrings)
+    {
+        foreach (var connectionString in connectionStrings)
+        {
+            await using var connection = new NpgsqlConnection(connectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await connection.ReloadTypesAsync(TestContext.Current.CancellationToken);
+        }
+
+        NpgsqlConnection.ClearAllPools();
     }
 
     /// <summary>

@@ -194,14 +194,23 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     }
 
     /// <summary>
-    /// The version of the PostgreSQL server.
+    /// The version of the PostgreSQL server, also of one that lost the master database (the platform's restore asks before
+    /// it creates the database again).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The version it tells as a session begins.</returns>
     public async Task<Version> ReadServerVersionAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(null, cancellationToken);
-        return connection.PostgreSqlVersion;
+        try
+        {
+            await using var connection = await OpenAsync(null, cancellationToken);
+            return connection.PostgreSqlVersion;
+        }
+        catch (PostgresException missing) when (missing.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            await using var connection = await OpenAsync("postgres", cancellationToken);
+            return connection.PostgreSqlVersion;
+        }
     }
 
     /// <summary>
