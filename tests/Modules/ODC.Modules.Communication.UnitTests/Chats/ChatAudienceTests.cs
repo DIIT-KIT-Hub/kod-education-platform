@@ -145,6 +145,9 @@ public sealed class ChatAudienceTests : IClassFixture<PostgresDatabase>, IDispos
     private async Task<IReadOnlyCollection<Guid>> SendAsync(Guid chat, Guid person, string permission)
     {
         var sender = _world.As(_world.EmployeeA, services => services.AddSingleton<IAccountPermissions>(new HeldElsewhere(person, permission)));
+
+        // As every change of a permission does: what the person holds is remembered for a minute.
+        sender.Get<AccessCache>().Changed();
         (await sender.Chats.SendAsync(chat, Text("Привіт"), Token)).Ok();
         return _world.ChatEvents.Added[^1].Recipients;
     }

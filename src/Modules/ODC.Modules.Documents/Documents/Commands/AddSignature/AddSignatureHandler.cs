@@ -193,6 +193,7 @@ internal sealed class AddSignatureHandler(
                         // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
                         // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
                         db.DiscardChanges();
+                        audit.Discard();
                         document = await LoadAsync(command.DocumentId, cancellationToken);
                         if (document is null)
                         {

@@ -152,7 +152,7 @@ public sealed class FileKeyRotationTests(PostgresDatabase database) : IClassFixt
         await File.WriteAllBytesAsync(path, whole[..^1], Token);
 
         var begun = await Rotation.BeginAsync(organization.Id, Token);
-        Assert.Contains(path, Assert.Single(begun.Failures), StringComparison.Ordinal);
+        Assert.Contains(Path.GetFullPath(path), Assert.Single(begun.Failures), StringComparison.Ordinal);
         _clock.Advance(FileKeyRotation.Settle);
         Assert.False((await Rotation.FinishAsync(organization.Id, Token)).Completed);
         var kept = await ReadAsync(organization.Id);

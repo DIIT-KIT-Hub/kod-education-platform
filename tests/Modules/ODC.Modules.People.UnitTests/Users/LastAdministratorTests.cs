@@ -49,6 +49,10 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+
+        // The test cabinet keeps both organizations in one database, so B would answer with the staff of A.
+        _world.Master.Organizations.Single(o => o.Id == _world.B.Id).Suspend();
+        _world.Master.SaveChanges();
         _role = _world.AddRole("deputy", Permissions.Administration.AllOrganizations, Permissions.Users.View);
         _deputy = _world.AddPerson("deputy@example.com", (_world.AHr, _role, true));
         CanSignIn(_deputy);

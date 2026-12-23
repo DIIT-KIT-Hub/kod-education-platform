@@ -434,7 +434,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Container(partial, ("наказ.txt", Document), ("додаток.txt", annex)), Document, annex))));
         var wrong = ManifestOf(("наказ.txt", Document), ("додаток.txt", other));
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Container(wrong, ("наказ.txt", Document), ("додаток.txt", annex)), Document, annex))));
-        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicS, container, Document, annex))));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Several(SignatureFormat.AsicS, container, Document, annex))));
     }
 
     [Fact]

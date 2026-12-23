@@ -149,6 +149,8 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task The_last_platform_administrator_keeps_the_administrators_position()
     {
+        // The test cabinet keeps both organizations in one database, so B would answer with the staff of A.
+        _world.Master.Organizations.Single(o => o.Id == _world.B.Id).Suspend();
         _world.Admin.PasswordHash = "hash";
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
 

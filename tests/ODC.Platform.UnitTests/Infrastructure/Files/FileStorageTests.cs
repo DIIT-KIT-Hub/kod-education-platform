@@ -141,8 +141,8 @@ public sealed class FileStorageTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         File.Copy(from, to);
 
-        await using var stream = await Files(_b).OpenReadAsync(blob.StorageKey, Token);
-        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(stream));
+        // The header names the key it was written with, so another organization's file is refused as it is opened.
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => Files(_b).OpenReadAsync(blob.StorageKey, Token));
     }
 
     [Fact]

@@ -559,6 +559,8 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             connection = master.Database.GetConnectionString()!;
         }
 
+        // The suspended organization of the tests has no roles of its own: its database is named as such (audit DB-01).
+        var settings = new OrganizationOptions { DatabasesWithoutRoles = { new Npgsql.NpgsqlConnectionStringBuilder(OrganizationConnection()).Database! } };
         var services = new ServiceCollection()
             .AddLogging()
             .AddMemoryCache()
@@ -575,7 +577,7 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .AddScoped<Memberships>()
             .AddScoped<Workplaces>()
             .AddSingleton(new OrganizationSecrets(new EphemeralDataProtectionProvider()))
-            .AddSingleton(provider => new OrganizationDatabases(connection, provider.GetRequiredService<OrganizationSecrets>(), Options.Create(new OrganizationOptions())))
+            .AddSingleton(provider => new OrganizationDatabases(connection, provider.GetRequiredService<OrganizationSecrets>(), Options.Create(settings)))
             .AddSingleton<OrganizationDatabaseAdmin>()
             .AddScoped<IAcrossOrganizations, AcrossOrganizations>()
             .AddSingleton<PlatformAdministrators>()

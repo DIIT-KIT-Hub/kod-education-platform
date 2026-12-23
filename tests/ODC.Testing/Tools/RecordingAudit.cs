@@ -40,18 +40,53 @@ internal sealed class RecordingAudit : IAuditLogger
     /// <inheritdoc />
     public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
     {
-        Entries.Add((action, details));
+        lock (Entries)
+        {
+            Entries.Add((action, details));
+        }
+
         return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Registers this logger (and replaces the default one), watching the saves of the container's databases: an entry they
-    /// wrote is not taken back by a later <see cref="Discard"/>.
+    /// Registers this logger (and replaces the default one) for every scope, watching the saves of its databases: an entry
+    /// they wrote is not taken back by a later <see cref="Discard"/>. An entry written at once saves what waits in the master
+    /// database with it, like the cabinet's own logger: an e-mail queued before it is written by that save.
     /// </summary>
     /// <param name="services">The services.</param>
-    public void Register(IServiceCollection services) => services.AddSingleton<IAuditLogger>(provider =>
+    public void Register(IServiceCollection services) => services.AddScoped<IAuditLogger>(provider =>
     {
-        _unsaved.Watch(provider.GetService<MasterDbContext>(), provider.GetService<OrganizationDbContext>());
-        return this;
+        var master = provider.GetService<MasterDbContext>();
+        _unsaved.Watch(master, provider.GetService<OrganizationDbContext>());
+        return new InScope(this, master);
     });
+
+    /// <summary>
+    /// The logger of one scope.
+    /// </summary>
+    /// <param name="audit">The recorder every scope shares.</param>
+    /// <param name="master">The master database of the scope, when it has one.</param>
+    private sealed class InScope(RecordingAudit audit, MasterDbContext? master) : IAuditLogger
+    {
+        /// <inheritdoc />
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+            => audit.Add(action, entityType, entityId, details, trail);
+
+        /// <inheritdoc />
+        public void AddFor(string action, Guid userId, string? userName, string? details = null) => audit.AddFor(action, userId, userName, details);
+
+        /// <inheritdoc />
+        public void Discard() => audit.Discard();
+
+        /// <inheritdoc />
+        public async Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
+        {
+            if (master is not null)
+            {
+                await master.SaveChangesAsync(cancellationToken);
+            }
+
+            await audit.WriteAsync(action, userId, userName, details, cancellationToken);
+        }
+    }
 }

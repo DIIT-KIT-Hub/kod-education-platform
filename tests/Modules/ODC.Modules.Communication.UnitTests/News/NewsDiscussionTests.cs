@@ -152,6 +152,9 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         var root = _world.Master.NewsComments.Single(c => c.Id == endless);
         var replies = Enumerable.Range(1, 1_200).Select(i => new NewsComment(article.Id, _world.EmployeeA.Id, root, $"Відповідь {i}")).ToList();
         _world.Master.NewsComments.AddRange(replies);
+
+        // Nobody is told of them here: the next request would deliver every one.
+        replies.ForEach(static r => r.TakeDomainEvents());
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var page = (await reader.SendAsync(new GetNewsDiscussionQuery(article.Id, 1, 10, CommentSort.Oldest))).Ok();
