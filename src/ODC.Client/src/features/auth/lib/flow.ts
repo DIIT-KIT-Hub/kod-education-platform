@@ -44,6 +44,21 @@ export function flowUrl(path: string, returnUrl: string, rememberMe: boolean): s
 }
 
 /**
+ * The query of the pending sign-in, and of the key of a new authenticator: they belong to one password step.
+ */
+export const signInStepKeys = { pending: ["auth", "pending"], authenticator: ["auth", "authenticator"] } as const;
+
+/**
+ * Forgets the steps of an earlier attempt after a right password: the new pending sign-in has a key of its own, and a code of
+ * the former QR code would be refused.
+ * @param queryClient The query client.
+ */
+export function forgetSignInSteps(queryClient: QueryClient): void {
+    queryClient.removeQueries({ queryKey: signInStepKeys.pending });
+    queryClient.removeQueries({ queryKey: signInStepKeys.authenticator });
+}
+
+/**
  * Finishes a sign-in: forgets whatever an earlier identity of this tab left in the cache, then loads the new context
  * (user, language, antiforgery token of the signed-in identity).
  * @param queryClient The query client.

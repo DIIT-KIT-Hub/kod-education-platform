@@ -2,11 +2,13 @@ import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/reac
 import { createContext, use } from "react";
 import { api, setAntiforgeryToken } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
+import { settleStepUp } from "@/shared/api/stepUp";
 import type { AuthContextResponseDto, CurrentUserResponseDto } from "@/shared/api/schema";
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
 import { showColors } from "@/shared/lib/interfaceColors";
 import { forgetLastPage } from "@/shared/lib/lastPage";
 import { forgetDrafts } from "@/shared/lib/messageDrafts";
+import { clearConfirm } from "@/shared/ui/ConfirmHost";
 
 /**
  * The signed-in user as the application sees it.
@@ -42,15 +44,28 @@ export async function reloadAuthContext(queryClient: QueryClient): Promise<AuthC
 }
 
 /**
+ * Whose sign-in the page shows.
+ * @param queryClient The query client.
+ * @returns The account's identifier; null when nobody is signed in, undefined before the start context loaded.
+ */
+export function identityOf(queryClient: QueryClient): string | null | undefined {
+    const context = queryClient.getQueryData(authContextQuery.queryKey);
+    return context && (context.user?.id ?? null);
+}
+
+/**
  * Forgets what was loaded for the identity whose sign-in ended (or before another one signs in): every query but the
  * auth context, the steps of a sign-in too, the remembered last page and the unsent chat messages, so the next person
- * who signs in in this tab never sees the previous one's data (chats, for one, are cached without going stale).
+ * who signs in in this tab never sees the previous one's data (chats, for one, are cached without going stale). An open
+ * question of a dialog is theirs too: it is answered with "no".
  * @param queryClient The query client.
  */
 export function forgetSignedOut(queryClient: QueryClient): void {
     queryClient.removeQueries({ predicate: (query) => !(query.queryKey[0] === "auth" && query.queryKey[1] === "context") });
     forgetLastPage();
     forgetDrafts();
+    settleStepUp(false);
+    clearConfirm();
 }
 
 /**

@@ -67,7 +67,7 @@ export function confirmWithOption(options: Omit<ConfirmRequest, "resolve"> & { r
 }
 
 /**
- * Cancels the open question, if any (a new test starts without a dialog).
+ * Cancels the open question, if any: the sign-in it was asked in has ended (a new test starts without a dialog too).
  */
 export function clearConfirm(): void {
     current?.resolve(false, false);

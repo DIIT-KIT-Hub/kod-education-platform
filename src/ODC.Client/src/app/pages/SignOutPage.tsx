@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, WifiOff } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import { finishSignOut, unfinishedSignOut } from "@/features/auth/lib/signOut";
+import { finishSignOut, unfinishedAccount } from "@/features/auth/lib/signOut";
+import { usePageHold } from "@/shared/session/identity";
 import { Button } from "@/shared/ui/Button";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
@@ -12,15 +13,6 @@ import { EmptyState } from "@/shared/ui/EmptyState";
  * How often an unfinished sign-out is repeated on its own.
  */
 const retryInterval = 15_000;
-
-/**
- * Whether the history entry is that of a sign-out this person asked for (see {@link unfinishedSignOut}).
- * @param state The history state.
- * @returns True when it is.
- */
-function isUnfinished(state: unknown): boolean {
-    return typeof state === "object" && state !== null && "signOut" in state && state.signOut === unfinishedSignOut.signOut;
-}
 
 /**
  * Shown when the server did not confirm a sign-out: this tab holds nothing of the person any more, but the sign-in still
@@ -32,22 +24,25 @@ export function SignOutPage() {
     const location = useLocation();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const unfinished = isUnfinished(location.state);
+    const account = unfinishedAccount(location.state);
+    const unfinished = account !== null;
     const running = useRef(false);
     const [busy, setBusy] = useState(false);
+    // A tab loaded again meanwhile still finds the sign-in and says so: this one has to finish the sign-out.
+    usePageHold();
 
     /**
      * Repeats the sign-out, one attempt at a time.
      * @param visible Whether the button shows it (an attempt the person asked for).
      */
     async function attempt(visible: boolean): Promise<void> {
-        if (running.current) {
+        if (running.current || account === null) {
             return;
         }
 
         running.current = true;
         setBusy(visible);
-        const finished = await finishSignOut(queryClient);
+        const finished = await finishSignOut(queryClient, account);
         running.current = false;
         setBusy(false);
         if (finished) {

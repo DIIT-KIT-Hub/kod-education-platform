@@ -893,7 +893,8 @@ const handlers = {
      */
     readKey(params) {
         releaseKey();
-        let keyBytes = new Uint8Array(params.key);
+        const fileBytes = new Uint8Array(params.key);
+        let keyBytes = fileBytes;
         const provider = params.provider >= 0 ? providers[params.provider] : null;
 
         try {
@@ -931,6 +932,8 @@ const handlers = {
 
             throw error;
         } finally {
+            // Of a JKS container both the file and the key taken out of it.
+            fileBytes.fill(0);
             keyBytes.fill(0);
         }
     },

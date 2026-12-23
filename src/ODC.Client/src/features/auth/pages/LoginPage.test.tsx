@@ -100,6 +100,21 @@ describe("LoginPage", () => {
         expect(await navigatedTo()).toBe("/account/setup-authenticator");
     });
 
+    it("forgets the key and the pending sign-in of an earlier attempt after a right password", async () => {
+        mockApi("post", "/api/v1/auth/login", { next: "Setup" });
+        const { user, queryClient } = renderLogin();
+        queryClient.setQueryData(["auth", "pending"], { twoFactorEnabled: false });
+        queryClient.setQueryData(["auth", "authenticator"], { sharedKey: "OLD" });
+
+        await user.type(await screen.findByLabelText("Електронна пошта"), "new@odc.local");
+        await user.type(screen.getByLabelText("Пароль"), "Correct-horse-1");
+        await user.click(screen.getByRole("button", { name: "Продовжити" }));
+
+        expect(await navigatedTo()).toBe("/account/setup-authenticator");
+        expect(queryClient.getQueryData(["auth", "pending"])).toBeUndefined();
+        expect(queryClient.getQueryData(["auth", "authenticator"])).toBeUndefined();
+    });
+
     it("ignores a return address that leads to another site", async () => {
         mockApi("post", "/api/v1/auth/login", { next: "TwoFactor" });
         const { user } = renderLogin("/account/login?returnUrl=https%3A%2F%2Fevil.example%2F");

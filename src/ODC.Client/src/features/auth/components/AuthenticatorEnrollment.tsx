@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, Smartphone } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, ShieldCheck, Smartphone } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
+import { usePageHold } from "@/shared/session/identity";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { CopyButton } from "@/shared/ui/CopyButton";
@@ -15,7 +16,7 @@ import { OtpInput } from "@/shared/ui/OtpInput";
 import { Skeleton, SkeletonGroup } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
-import { completeSignIn } from "@/features/auth/lib/flow";
+import { completeSignIn, signInStepKeys } from "@/features/auth/lib/flow";
 import { useRefusedCode } from "@/features/auth/lib/refusedCode";
 import styles from "@/features/auth/pages/auth.module.css";
 import { AuthHeader } from "./AuthHeader";
@@ -29,26 +30,29 @@ export interface LinkAuthenticatorProps {
     readonly badge?: ReactNode;
     /** Whether the sign-in survives closing the browser. */
     readonly rememberMe: boolean;
-    /** Called with the recovery codes once the authenticator is linked and the user is signed in. */
+    /** Called with the recovery codes once the authenticator is linked; `RecoveryCodes` shows them and finishes the sign-in. */
     readonly onEnrolled: (codes: readonly string[]) => void;
 }
 
 /**
- * Links the authenticator app of a sign-in waiting for the second factor: QR code or key, then the first code. The
- * user is signed in when the code is right; after a refused one the field is empty and ready for the next. After an
- * administrator's reset the key is given only once the code e-mailed to the owner is entered ({@link MailboxCode}).
+ * Links the authenticator app of a sign-in waiting for the second factor: QR code or key, then the first code. The codes
+ * the server answers a right one with exist only in that answer, so they are handed over before anything else is loaded;
+ * after a refused code the field is empty and ready for the next. After an administrator's reset the key is given only
+ * once the code e-mailed to the owner is entered ({@link MailboxCode}).
  * @param props The props.
  * @returns The step.
  */
 export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthenticatorProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
+    // From here on: another tab may find the new sign-in before the codes are shown.
+    usePageHold();
     const key = useQuery({
-        queryKey: ["auth", "authenticator"],
+        queryKey: signInStepKeys.authenticator,
         queryFn: ({ signal }) => authApi.authenticatorKey(signal),
         retry: false,
         staleTime: Infinity,
+        gcTime: 0,
     });
 
     const schema = z.object({ code: z.string().regex(/^\d{6}$/, t`Код містить 6 цифр.`) });
@@ -59,13 +63,12 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
     const refuse = useRefusedCode({ reset, setFocus, checking: formState.isSubmitting });
 
     /**
-     * Checks the first code: the authenticator is linked and the user signed in.
+     * Checks the first code: the authenticator is linked and the browser signed in.
      * @param values The form values.
      */
     async function enroll(values: z.infer<typeof schema>): Promise<void> {
         try {
             const { codes } = await authApi.enroll(values.code, rememberMe);
-            await completeSignIn(queryClient);
             onEnrolled(codes);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "locked_out") {
@@ -178,17 +181,39 @@ export interface RecoveryCodesProps {
     readonly codes: readonly string[];
     /** A badge above the heading (e.g. the step). */
     readonly badge?: ReactNode;
-    /** The action that continues (a link or a button). */
-    readonly children: ReactNode;
+    /** The label of the button that continues. */
+    readonly continueText: string;
+    /** Called once the person has gone on and their sign-in is loaded. */
+    readonly onContinue: () => Promise<void>;
 }
 
 /**
- * The recovery codes, shown once after linking the authenticator.
+ * The recovery codes, shown once after linking the authenticator. The sign-in is loaded only when the person goes on; a
+ * failure leaves the codes in sight and the button ready for another try.
  * @param props The props.
  * @returns The step.
  */
-export function RecoveryCodes({ codes, badge, children }: RecoveryCodesProps) {
+export function RecoveryCodes({ codes, badge, continueText, onContinue }: RecoveryCodesProps) {
     const { t } = useLingui();
+    const queryClient = useQueryClient();
+    const [busy, setBusy] = useState(false);
+    usePageHold();
+
+    /**
+     * Loads the sign-in and goes on.
+     */
+    async function proceed(): Promise<void> {
+        setBusy(true);
+        try {
+            await completeSignIn(queryClient);
+            await onContinue();
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
+        }
+
+        setBusy(false);
+    }
+
     return (
         <>
             <AuthHeader
@@ -204,7 +229,9 @@ export function RecoveryCodes({ codes, badge, children }: RecoveryCodesProps) {
             </ul>
             <div className={styles.actions}>
                 <CopyButton value={codes.join("\n")}>{t`Скопіювати коди`}</CopyButton>
-                {children}
+                <Button iconEnd={ArrowRight} busy={busy} onClick={() => void proceed()}>
+                    {continueText}
+                </Button>
             </div>
         </>
     );

@@ -1,5 +1,6 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection, type IRetryPolicy } from "@microsoft/signalr";
 import { useEffect, useEffectEvent } from "react";
+import { api } from "@/shared/api/client";
 import { organizationBase } from "@/shared/api/organization";
 
 /**
@@ -45,10 +46,17 @@ function pause(attempts: number): number {
 }
 
 /**
- * Reconnects forever with growing pauses.
+ * Reconnects with growing pauses for as long as the sign-in stands: a failed attempt may mean that it ended, which stops the
+ * connection.
  */
 const retryPolicy: IRetryPolicy = {
-    nextRetryDelayInMilliseconds: ({ previousRetryCount }) => pause(previousRetryCount),
+    nextRetryDelayInMilliseconds: ({ previousRetryCount }) => {
+        if (previousRetryCount > 0 && connection) {
+            void signInStands(connection);
+        }
+
+        return pause(previousRetryCount);
+    },
 };
 
 /**
@@ -61,6 +69,16 @@ let connection: HubConnection | null = null;
  * fail).
  */
 let starting: Promise<void> | null = null;
+
+/**
+ * The question to the server whether the sign-in stands, on its way: everything that failed together shares it.
+ */
+let asking: Promise<boolean> | null = null;
+
+/**
+ * How long the server may take to say whether the sign-in stands.
+ */
+const askTimeout = 10_000;
 
 /**
  * The number of components that listen; the connection stays up while there are any.
@@ -114,8 +132,60 @@ function startOnce(hub: HubConnection): Promise<void> {
 }
 
 /**
- * Starts the connection again after the server closed it: it does so when the access token of the connection expires
- * (the next start authenticates with a fresh one) and when it shuts down.
+ * Asks the server whether the sign-in stands. Its 401 leads the page to the sign-in like that of any other call of the API
+ * client; the connection is given up with it, so nothing knocks again for a sign-in that ended. No answer, or another one,
+ * decides nothing.
+ * @param hub The connection that failed.
+ * @returns False when the sign-in ended.
+ */
+async function askSignIn(hub: HubConnection): Promise<boolean> {
+    try {
+        const { response } = await api.GET("/api/v1/auth/session", { signal: AbortSignal.timeout(askTimeout) });
+        if (response.status !== 401) {
+            return true;
+        }
+    } catch {
+        return true;
+    }
+
+    if (connection === hub) {
+        await disconnectLive().catch(() => undefined);
+    }
+
+    return false;
+}
+
+/**
+ * Tells whether the sign-in stands, with one question at a time.
+ * @param hub The connection that failed.
+ * @returns False when the sign-in ended.
+ */
+function signInStands(hub: HubConnection): Promise<boolean> {
+    if (!asking) {
+        const question = askSignIn(hub).finally(() => {
+            if (asking === question) {
+                asking = null;
+            }
+        });
+        asking = question;
+    }
+
+    return asking;
+}
+
+/**
+ * Tries again after a start that failed or a connection the server closed, unless the sign-in ended with it.
+ */
+async function recover(): Promise<void> {
+    const hub = connection;
+    if (hub && (await signInStands(hub)) && connection === hub && listenerCount > 0) {
+        scheduleRestart();
+    }
+}
+
+/**
+ * Starts the connection again after a pause: the server closes it when the access token of the connection expires (the next
+ * start authenticates with a fresh one), when the sign-in ends and when it shuts down.
  */
 function scheduleRestart(): void {
     clearTimeout(restartTimer);
@@ -133,7 +203,7 @@ function scheduleRestart(): void {
             })
             .catch(() => {
                 failedStarts++;
-                scheduleRestart();
+                void recover();
             });
     }, delay);
 }
@@ -154,7 +224,7 @@ async function connect(): Promise<HubConnection> {
         hub.onclose(() => {
             noteDrop();
             if (connection === hub && listenerCount > 0) {
-                scheduleRestart();
+                void recover();
             }
         });
         connection = hub;
@@ -192,7 +262,7 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
             })
             .catch(() => {
                 // The page works without live updates; a restart is attempted while someone listens.
-                scheduleRestart();
+                void recover();
             });
 
         return () => {
@@ -223,6 +293,7 @@ export async function disconnectLive(): Promise<void> {
     const hub = connection;
     connection = null;
     starting = null;
+    asking = null;
     clearTimeout(restartTimer);
     await hub?.stop();
 }

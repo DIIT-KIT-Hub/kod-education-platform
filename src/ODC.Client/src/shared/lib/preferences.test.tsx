@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPreference, setTheme, toggleSidebar, useSidebarCollapsed, useTheme } from "./preferences";
+import { restoreTheme } from "./theme";
 
 /**
  * Shows the current preferences.
@@ -49,6 +50,29 @@ describe("setTheme", () => {
         });
         expect(() => setTheme("dark")).not.toThrow();
         expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    });
+});
+
+describe("restoreTheme", () => {
+    it("writes the chosen theme back into an emptied storage and leaves a stored one", () => {
+        setTheme("dark");
+        window.localStorage.clear();
+        restoreTheme();
+        expect(window.localStorage.getItem("odc-theme")).toBe("dark");
+
+        window.localStorage.setItem("odc-theme", "light");
+        restoreTheme();
+        expect(window.localStorage.getItem("odc-theme")).toBe("light");
+    });
+
+    it("takes the choice of another tab", () => {
+        setTheme("dark");
+        window.dispatchEvent(new StorageEvent("storage", { key: "odc-theme", newValue: "light" }));
+        window.localStorage.clear();
+        // The emptied storage tells of no choice.
+        window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+        restoreTheme();
+        expect(window.localStorage.getItem("odc-theme")).toBe("light");
     });
 });
 

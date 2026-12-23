@@ -9,10 +9,9 @@ import { router } from "@/app/router/router";
 import { queryClient } from "@/app/providers/queryClient";
 import { onUnauthorized } from "@/shared/api/client";
 import { organizationBase } from "@/shared/api/organization";
-import { settleStepUp } from "@/shared/api/stepUp";
 import { activateLocale, i18n } from "@/shared/i18n/i18n";
-import { disconnectLive } from "@/shared/realtime/live";
-import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
+import { watchIdentity } from "@/shared/session/identity";
+import { endedSignInHandler } from "@/shared/session/signedOut";
 
 // Zod probes `new Function` to compile faster parsers; the CSP forbids eval, so every form would report a violation.
 z.config({ jitless: true });
@@ -22,28 +21,22 @@ z.config({ jitless: true });
 await activateLocale("uk");
 
 /**
- * Whether an ended sign-in is being handled (the parallel requests of a page all answer 401 at once).
+ * The sign-in page that leads back to the page in sight. The router's location carries the organization's prefix, which the
+ * router adds again: signInAfterExpiry leaves it out.
+ * @returns The address inside the application.
  */
-let signingOut = false;
+const signInAddress = () => signInAfterExpiry(router.state.location, organizationBase);
 
-// The sign-in ended while the application was open (signed out elsewhere, blocked, expired): the data of that person
-// leaves the cache — the next one in this tab must not see it — and the page goes back to the sign-in. The router's
-// location carries the organization's prefix, which the router adds again: signInAfterExpiry leaves it out.
-onUnauthorized(() => {
-    if (signingOut) {
-        return;
+// The sign-in ended while the application was open.
+onUnauthorized(endedSignInHandler({ queryClient, signInAddress, goTo: (address) => router.navigate(address, { replace: true }) }));
+
+// Another tab signed out, or somebody else signed in there: the application is loaded anew for whoever is signed in now.
+watchIdentity(queryClient, (userId) => {
+    if (userId === null) {
+        window.location.replace(`${organizationBase}/account/login`);
+    } else {
+        window.location.reload();
     }
-
-    signingOut = true;
-    settleStepUp(false);
-    void disconnectLive();
-    const signIn = signInAfterExpiry(router.state.location, organizationBase);
-    forgetSignedOut(queryClient);
-    void reloadAuthContext(queryClient)
-        .then(() => router.navigate(signIn, { replace: true }))
-        .finally(() => {
-            signingOut = false;
-        });
 });
 
 /**

@@ -243,7 +243,7 @@ describe("UserMenu", () => {
         await user.click(dialog.getAllByRole("button", { name: "Вийти" }).at(-1) as HTMLElement);
 
         expect(await navigatedTo()).toBe("/account/sign-out");
-        expect(router.state.location.state).toEqual({ signOut: "unfinished" });
+        expect(router.state.location.state).toEqual({ signOut: "unfinished", userId: makeUser().id });
         expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
         expect(queryClient.getQueryData(authContextQuery.queryKey)).toMatchObject({ user: null, organizations: [] });
     });

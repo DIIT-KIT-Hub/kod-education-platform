@@ -96,6 +96,9 @@ There are no temporary passwords. `ActivationPage` is one form with a read-only 
 there is none, `GET login/pending` (password already set → the authenticator step). It reacts to the error codes
 `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes`, `email_unavailable`. The guard
 `requireActivation` sends a signed-in user to `/` or `/account/photo`. The sign-in page links here ("Вперше в КОД?").
+The recovery codes exist only in the answer that links the authenticator: `RecoveryCodes` shows them before anything else is
+loaded and finishes the sign-in (`completeSignIn`) when the person goes on, with another try after a failure. The queries of
+the sign-in steps (`signInStepKeys`) belong to one password step: every right password forgets them (`forgetSignInSteps`).
 
 ## Rules
 
@@ -121,6 +124,18 @@ there is none, `GET login/pending` (password already set → the authenticator s
   every two minutes, the last use always; polling, refetches and the live connection prolong nothing. It warns two minutes
   before an idle sign-in ends (any movement prolongs it) and five before the 12 hours run out, and asks the server right
   after the end, whose 401 leads to the sign-in page. The tabs share the end over a `BroadcastChannel`.
+- **One identity for all tabs** (`shared/session/identity.ts`, started in `main.tsx`): the tabs share the cookies, so each
+  tells the others over the same channel whose context it loaded or forgot (the account's identifier, null for nobody —
+  nothing else of the person), and a tab that shows somebody else forgets everything (`forgetLocally`) and loads the
+  application anew, at the sign-in page for null. Messages may be missed, so the context is also asked when the page is shown
+  again (every 15 s at most) and after a 400 `antiforgery`. A page that would lose something for good (recovery codes, an
+  unfinished sign-out) holds the tab with `usePageHold`; it must show no data of the cabinet.
+- **The live connection asks before it tries again** (`shared/realtime/live.ts`): after a failed start, a failed reconnect or
+  a close by the server it calls `GET /api/v1/auth/session` through `api`; a 401 ends the connection and leads to the
+  sign-in page, anything else keeps the growing pauses. SignalR's own errors tell no 401 from a network failure.
+- **The browser's storage may be emptied under a running page**: the server sends `Clear-Site-Data` with a sign-out and with
+  the 401 that ends a sign-in. Read it as possibly empty at any time and keep nothing there that must last; the theme is the
+  browser's own choice, so `shared/lib/theme.ts` remembers it and `restoreTheme()` writes it back after these answers.
 - **Failed loads are toasts, never blocks on the page.** The query cache (`createQueryCache` in
   `shared/api/loadErrors.ts`, used by the app and by `createTestQueryClient`) shows every query that still fails after
   its retries as an error toast: the server's message, else "could not reach the server" (network) or "could not load
@@ -138,12 +153,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **Session**: `authContextQuery` (`GET /api/v1/auth/context`: language, antiforgery token, user with permissions) is
   loaded by the root route. The antiforgery token is bound to the identity, so **after every sign-in, sign-out,
   password, photo or language change call `reloadAuthContext(queryClient)`**. Before signing in and after signing out
-  (the menu, the photo step, a 401 that ended the sign-in in `main.tsx`, handled once for a burst of them) call
-  `forgetSignedOut(queryClient)`: every query but the auth context and the remembered last page go, so the next person
-  in the tab never sees the previous one's data (chat threads never go stale on their own). A sign-out goes through
-  `signOut` (`features/auth/lib/signOut.ts`): a server that does not answer keeps nothing of the person in the tab, and
-  `SignOutPage` (`/account/sign-out`, in the first chunk; only with the history state of a sign-out asked for here) says so
-  and repeats it — on `online`, every 15 s and on demand (audit WEB-08). The `returnUrl` of a guard
+  (the menu, the photo step, a 401 that ended the sign-in) call
+  `forgetSignedOut(queryClient)`: every query but the auth context, the remembered last page and an open question go, so
+  the next person in the tab never sees the previous one's data (chat threads never go stale on their own). The 401 is
+  handled by `endedSignInHandler` (`shared/session/signedOut.ts`), once for a burst: `forgetLocally` takes the person off
+  the page first, then the context is loaded, and the sign-in page opens whether or not the server answered. A sign-out goes
+  through `signOut` (`features/auth/lib/signOut.ts`): a server that does not answer keeps nothing of the person in the tab, and
+  `SignOutPage` (`/account/sign-out`, in the first chunk; only with the history state of a
+  sign-out asked for here, which names the account: somebody else who signed in meanwhile stays signed in) says so and repeats
+  it — on `online`, every 15 s and on demand (audit WEB-08). The `returnUrl` of a guard
   is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/router/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).

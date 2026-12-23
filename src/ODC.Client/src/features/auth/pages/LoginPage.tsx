@@ -17,7 +17,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
-import { completeSignIn, flowUrl, useReturnUrl } from "@/features/auth/lib/flow";
+import { completeSignIn, flowUrl, forgetSignInSteps, useReturnUrl } from "@/features/auth/lib/flow";
 import styles from "./auth.module.css";
 
 /**
@@ -57,6 +57,7 @@ export function LoginPage() {
     async function signIn(values: z.infer<typeof schema>): Promise<void> {
         try {
             const { next } = await authApi.login(values.email, values.password, values.rememberMe);
+            forgetSignInSteps(queryClient);
             await navigate(flowUrl(next === "Setup" ? "/account/setup-authenticator" : "/account/login-2fa", returnUrl, values.rememberMe));
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "locked_out") {

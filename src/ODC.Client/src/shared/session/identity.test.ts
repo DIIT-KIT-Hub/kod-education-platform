@@ -1,0 +1,177 @@
+import { renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/shared/api/client";
+import { makeAuthContext, makeUser } from "@/test/factories";
+import { createTestQueryClient } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { usePageHold, watchIdentity } from "./identity";
+import { authContextQuery, reloadAuthContext } from "./session";
+import { sessionChannel } from "./sessionWatch";
+import { forgetLocally } from "./signedOut";
+
+/** The account of the page and another one. */
+const own = makeUser();
+const other = makeUser({ id: "00000000-0000-7000-8000-0000000000ff" });
+
+/** Another tab of the browser and what it heard. */
+let tab: BroadcastChannel;
+let heard: unknown[] = [];
+let stop: () => void = () => undefined;
+
+/**
+ * Watches a page.
+ * @param user The person of its context; undefined before the context loaded.
+ * @returns The query client and the recorded departures.
+ */
+function watch(user?: typeof own | null) {
+    const queryClient = createTestQueryClient();
+    if (user !== undefined) {
+        queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(user));
+        queryClient.setQueryData(["chats", "list"], []);
+    }
+
+    const leave = vi.fn();
+    stop = watchIdentity(queryClient, leave);
+    return { queryClient, leave };
+}
+
+/**
+ * Gives messages, answers and the pause before a departure the time to arrive.
+ */
+async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+}
+
+/**
+ * Shows the page again after another tab.
+ */
+function show(): void {
+    document.dispatchEvent(new Event("visibilitychange"));
+}
+
+beforeEach(() => {
+    heard = [];
+    tab = new BroadcastChannel(sessionChannel);
+    tab.addEventListener("message", (event: MessageEvent<unknown>) => heard.push(event.data));
+});
+
+afterEach(() => {
+    stop();
+    tab.close();
+});
+
+describe("watchIdentity between the tabs", () => {
+    it("tells the other tabs whose context was loaded and forgotten, and nothing but the identifier", async () => {
+        const { queryClient, leave } = watch();
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
+
+        await reloadAuthContext(queryClient);
+        forgetLocally(queryClient);
+
+        await vi.waitFor(() => expect(heard).toEqual([{ userId: own.id }, { userId: null }]));
+        expect(leave).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["somebody else", other.id],
+        ["nobody", null],
+    ])("forgets the person and leaves when the browser has the sign-in of %s", async (_, userId) => {
+        const { queryClient, leave } = watch(own);
+
+        tab.postMessage({ userId });
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(userId));
+        expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
+        expect(queryClient.getQueryData(authContextQuery.queryKey)?.user).toBeNull();
+        // What the page forgets on its way out is no sign-out: the tab that signed in must not follow it.
+        await settle();
+        expect(heard).toEqual([]);
+    });
+
+    it("stays for its own identity, for the end of the sign-in on the same channel and before its context loaded", async () => {
+        const signedIn = watch(own);
+        tab.postMessage({ userId: own.id });
+        tab.postMessage({ at: Date.now(), canExtend: true });
+        tab.postMessage({ userId: 7 });
+        await settle();
+        expect(signedIn.leave).not.toHaveBeenCalled();
+        stop();
+
+        const loading = watch();
+        tab.postMessage({ userId: other.id });
+        await settle();
+        expect(loading.leave).not.toHaveBeenCalled();
+    });
+
+    it("keeps a page that would lose something for good", async () => {
+        const { leave } = watch(null);
+        const page = renderHook(() => usePageHold());
+        tab.postMessage({ userId: own.id });
+        await settle();
+        expect(leave).not.toHaveBeenCalled();
+
+        page.unmount();
+        tab.postMessage({ userId: own.id });
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(own.id));
+    });
+
+    it("leaves when its own context comes back with somebody else", async () => {
+        const { queryClient, leave } = watch(own);
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(other));
+
+        await reloadAuthContext(queryClient);
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(other.id));
+    });
+});
+
+describe("watchIdentity without a message", () => {
+    it("asks the server when the page is shown again, at most every few seconds", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
+        const { leave } = watch(own);
+
+        show();
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        await settle();
+        show();
+        await settle();
+
+        expect(calls).toHaveLength(1);
+        expect(leave).not.toHaveBeenCalled();
+    });
+
+    it("leaves when the server names somebody else", async () => {
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(other));
+        const { queryClient, leave } = watch(own);
+
+        show();
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(other.id));
+        expect(queryClient.getQueryData(authContextQuery.queryKey)?.user).toBeNull();
+    });
+
+    it("stays when the server does not answer", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", () => problem(503, "unavailable"));
+        const { leave } = watch(own);
+
+        show();
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        await settle();
+
+        expect(leave).not.toHaveBeenCalled();
+    });
+
+    it("asks after a refused antiforgery token and after no other refusal", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
+        const { leave } = watch(own);
+
+        mockApi("post", "/api/v1/auth/logout", () => problem(400, "validation"));
+        await api.POST("/api/v1/auth/logout");
+        await settle();
+        expect(calls).toHaveLength(0);
+
+        mockApi("post", "/api/v1/auth/logout", () => problem(400, "antiforgery"));
+        await api.POST("/api/v1/auth/logout");
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(null));
+    });
+});

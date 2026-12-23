@@ -169,6 +169,11 @@ vi.mock("@microsoft/signalr", () => ({
     },
 }));
 
+/** What the server answers about the sign-in; a rejection is a server that cannot be reached. */
+const askSession = vi.fn(() => Promise.resolve({ response: new Response(null, { status: 200 }) }));
+
+vi.mock("@/shared/api/client", () => ({ api: { GET: (...args: []) => askSession(...args) } }));
+
 /**
  * The connection the module built.
  * @returns The connection.
@@ -205,6 +210,8 @@ beforeEach(() => {
     hubs.length = 0;
     policies.length = 0;
     refuseFirstStart = false;
+    askSession.mockReset();
+    askSession.mockImplementation(() => Promise.resolve({ response: new Response(null, { status: 200 }) }));
 });
 
 afterEach(() => {
@@ -314,7 +321,75 @@ describe("the live connection", () => {
     });
 });
 
+describe("the live connection of a sign-in that ended", () => {
+    beforeEach(() => {
+        askSession.mockImplementation(() => Promise.resolve({ response: new Response(null, { status: 401 }) }));
+    });
+
+    it("asks once after the server closed it and never starts again", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+        expect(askSession).not.toHaveBeenCalled();
+
+        hub.state = State.Disconnected;
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(120_000);
+
+        expect(askSession).toHaveBeenCalledOnce();
+        expect(askSession).toHaveBeenCalledWith("/api/v1/auth/session", expect.anything());
+        expect(hub.starts).toBe(1);
+        expect(hub.stops).toBe(1);
+    });
+
+    it("shares one question between the pages whose first start failed", async () => {
+        vi.useFakeTimers();
+        refuseFirstStart = true;
+        const live = await freshLive();
+        renderHook(() => {
+            live.useLiveEvent("ChatMessageAdded", () => undefined);
+            live.useLiveEvent("NotificationReceived", () => undefined);
+        });
+        await vi.advanceTimersByTimeAsync(120_000);
+
+        expect(askSession).toHaveBeenCalledOnce();
+        expect(firstHub().starts).toBe(1);
+    });
+
+    it("stops the automatic reconnects after the first that failed", async () => {
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        policies[0]?.nextRetryDelayInMilliseconds({ previousRetryCount: 0 });
+        await settle();
+        expect(askSession).not.toHaveBeenCalled();
+
+        policies[0]?.nextRetryDelayInMilliseconds({ previousRetryCount: 1 });
+        await settle();
+        expect(askSession).toHaveBeenCalledOnce();
+        expect(hub.stops).toBe(1);
+    });
+});
+
 describe("the live connection under failure", () => {
+    it("keeps trying while the server cannot say whether the sign-in stands", async () => {
+        vi.useFakeTimers();
+        askSession.mockImplementation(() => Promise.reject(new TypeError("Failed to fetch")));
+        refuseFirstStart = true;
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(askSession).toHaveBeenCalledOnce();
+        expect(firstHub().starts).toBe(2);
+    });
+
     it("drops a handler of a page that left before the connection came up", async () => {
         const live = await freshLive();
         const handler = vi.fn();

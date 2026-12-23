@@ -34,6 +34,12 @@ const grace = 1000;
 const longestAgo = 86_400;
 
 /**
+ * The channel over which the tabs of this browser share what they learn of the sign-in: here its end, in `identity.ts` whose
+ * it is.
+ */
+export const sessionChannel = "odc-session";
+
+/**
  * What a person does with a page. Scrolling is not listed: a page also scrolls by itself, and the wheel, a finger and the
  * keys that scroll are.
  */
@@ -85,7 +91,7 @@ function isSessionEnd(value: unknown): value is SessionEnd {
  * @returns The watch.
  */
 export function watchSession(show: (end: SessionEnd | null) => void): SessionWatchHandle {
-    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("odc-session");
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(sessionChannel);
     let stopped = false;
     let end: SessionEnd | null = null;
     // Counts what was learned, so an answer that was overtaken by a newer one says nothing.

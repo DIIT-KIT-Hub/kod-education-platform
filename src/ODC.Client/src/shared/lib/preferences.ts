@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { applyColors } from "./interfaceColors";
-import { currentTheme, writePreference, type Theme } from "./theme";
+import { currentTheme, rememberTheme, writePreference, type Theme } from "./theme";
 
 /**
  * Subscribes to changes of the <html> preference attributes (data-theme, data-sidebar).
@@ -28,7 +28,7 @@ function sidebarCollapsed(): boolean {
 export function setTheme(theme: Theme): void {
     document.documentElement.setAttribute("data-theme", theme);
     applyColors();
-    writePreference("odc-theme", theme);
+    rememberTheme(theme);
 }
 
 /**

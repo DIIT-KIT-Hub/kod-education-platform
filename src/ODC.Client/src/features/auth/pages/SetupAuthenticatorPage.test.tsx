@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { SetupAuthenticatorPage } from "./SetupAuthenticatorPage";
 
@@ -67,7 +67,8 @@ describe("SetupAuthenticatorPage", () => {
         expect(enroll[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
         expect(screen.getByText("AAAA-1111")).toBeInTheDocument();
         expect(screen.getByText("BBBB-2222")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Перейти до кабінету" })).toHaveAttribute("href", "/documents/7");
+        await user.click(screen.getByRole("button", { name: "Перейти до кабінету" }));
+        expect(await screen.findByText("document page")).toBeInTheDocument();
     });
 
     it("opens the cabinet by default after the codes", async () => {
@@ -79,7 +80,8 @@ describe("SetupAuthenticatorPage", () => {
 
         await user.type(await screen.findByLabelText("Код із застосунку"), "654321");
 
-        await waitFor(() => expect(screen.getByRole("link", { name: "Перейти до кабінету" })).toHaveAttribute("href", "/"));
+        await user.click(await screen.findByRole("button", { name: "Перейти до кабінету" }));
+        expect(await navigatedTo()).toBe("/");
     });
 
     it("stays on the step with the server's message for a wrong code", async () => {

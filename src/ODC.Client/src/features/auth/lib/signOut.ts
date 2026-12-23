@@ -1,7 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { NavigateFunction } from "react-router";
+import { restoreTheme } from "@/shared/lib/theme";
 import { disconnectLive } from "@/shared/realtime/live";
-import { authContextQuery, forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
+import { forgetSignedOut, identityOf, reloadAuthContext } from "@/shared/session/session";
+import { forgetLocally } from "@/shared/session/signedOut";
 import { authApi } from "@/features/auth/api/authApi";
 
 /**
@@ -11,22 +13,36 @@ import { authApi } from "@/features/auth/api/authApi";
 export const unfinishedSignOutPath = "/account/sign-out";
 
 /**
- * What the history entry of {@link unfinishedSignOutPath} carries: only a sign-out the person asked for here opens the
- * page and is repeated there, a link to its address signs nobody out.
+ * What the history entry of {@link unfinishedSignOutPath} carries.
  */
-export const unfinishedSignOut = { signOut: "unfinished" } as const;
+export interface UnfinishedSignOut {
+    /** Marks the entry. */
+    readonly signOut: "unfinished";
+    /** The account whose sign-in is to end. */
+    readonly userId: string;
+}
 
 /**
- * Removes the person from the application without asking the server: the live connection ends, everything loaded for
- * them and their own identity leave the cache.
- * @param queryClient The query client.
+ * The mark of an unfinished sign-out: only one the person asked for here opens the page and is repeated there, a link to
+ * its address signs nobody out.
+ * @param userId The account whose sign-in is to end.
+ * @returns The history state.
  */
-async function forgetLocally(queryClient: QueryClient): Promise<void> {
-    await disconnectLive().catch(() => undefined);
-    forgetSignedOut(queryClient);
-    queryClient.setQueryData(authContextQuery.queryKey, (context) =>
-        context ? { ...context, user: null, organization: null, organizations: [] } : context,
-    );
+export function unfinishedSignOut(userId: string): UnfinishedSignOut {
+    return { signOut: "unfinished", userId };
+}
+
+/**
+ * Reads the mark of an unfinished sign-out.
+ * @param state The history state.
+ * @returns The account whose sign-in is to end; null when the entry carries no mark.
+ */
+export function unfinishedAccount(state: unknown): string | null {
+    if (typeof state !== "object" || state === null || !("signOut" in state) || state.signOut !== "unfinished") {
+        return null;
+    }
+
+    return "userId" in state && typeof state.userId === "string" ? state.userId : null;
 }
 
 /**
@@ -37,38 +53,45 @@ async function forgetLocally(queryClient: QueryClient): Promise<void> {
  * @param navigate Goes to a page.
  */
 export async function signOut(queryClient: QueryClient, navigate: NavigateFunction): Promise<void> {
+    const userId = identityOf(queryClient) ?? "";
     let finished = false;
+    // Before the request: the server closes the connection with the sign-in, and nobody is to ask it why.
+    disconnectLive().catch(() => undefined);
     try {
         await authApi.logout();
-        await disconnectLive().catch(() => undefined);
+        // The answer empties the browser's storage.
+        restoreTheme();
         forgetSignedOut(queryClient);
         await reloadAuthContext(queryClient);
         finished = true;
     } catch {
-        await forgetLocally(queryClient);
+        forgetLocally(queryClient);
     }
 
     await (finished
         ? navigate("/account/login", { replace: true })
-        : navigate(unfinishedSignOutPath, { replace: true, state: unfinishedSignOut }));
+        : navigate(unfinishedSignOutPath, { replace: true, state: unfinishedSignOut(userId) }));
 }
 
 /**
  * Repeats a sign-out the server did not confirm: the context tells whether the sign-in still stands and brings a current
- * antiforgery token.
+ * antiforgery token. Somebody else who signed in in this browser meanwhile stays signed in.
  * @param queryClient The query client.
- * @returns Whether the sign-in has ended.
+ * @param userId The account whose sign-in is to end.
+ * @returns Whether that sign-in has ended.
  */
-export async function finishSignOut(queryClient: QueryClient): Promise<boolean> {
+export async function finishSignOut(queryClient: QueryClient, userId: string): Promise<boolean> {
     try {
-        if ((await reloadAuthContext(queryClient)).user) {
+        const { user } = await reloadAuthContext(queryClient);
+        if (user?.id === userId) {
             await authApi.logout();
+            restoreTheme();
             await reloadAuthContext(queryClient);
         }
 
         return true;
     } catch {
-        await forgetLocally(queryClient);
+        forgetLocally(queryClient);
         return false;
     }
 }

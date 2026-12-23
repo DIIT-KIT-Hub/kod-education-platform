@@ -25,6 +25,7 @@ import { activationApi, authApi } from "@/features/auth/api/authApi";
 import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { PhotoForm } from "@/features/auth/components/PhotoForm";
+import { forgetSignInSteps } from "@/features/auth/lib/flow";
 import { useRefusedCode } from "@/features/auth/lib/refusedCode";
 import styles from "./auth.module.css";
 
@@ -123,14 +124,16 @@ export function ActivationPage() {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const [chosen, setChosen] = useState<Stage | null>(null);
     const status = useQuery({
         queryKey: ["auth", "activation"],
         queryFn: ({ signal }) => resume(signal),
+        // Only where to begin: the sign-in at the end forgets every query, which must not ask again.
+        enabled: chosen === null,
         retry: false,
         staleTime: Infinity,
         gcTime: 0,
     });
-    const [chosen, setChosen] = useState<Stage | null>(null);
     // The next step takes the place of the whole form, whose button stands at its bottom.
     const flow = useReveal(chosen?.kind);
 
@@ -237,11 +240,7 @@ export function ActivationPage() {
                 ))}
 
             {stage.kind === "recovery" && (
-                <RecoveryCodes codes={stage.codes}>
-                    <Button iconEnd={ArrowRight} onClick={() => void afterSignIn()}>
-                        {t`Далі`}
-                    </Button>
-                </RecoveryCodes>
+                <RecoveryCodes codes={stage.codes} continueText={t`Далі`} onContinue={afterSignIn} />
             )}
 
             {stage.kind === "photo" && (
@@ -604,6 +603,7 @@ interface PasswordStepProps {
  */
 function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
     const { t, i18n } = useLingui();
+    const queryClient = useQueryClient();
     const schema = z
         .object({
             newPassword: z
@@ -630,6 +630,7 @@ function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
     async function save(values: z.infer<typeof schema>): Promise<void> {
         try {
             const { next } = await activationApi.password(values.newPassword);
+            forgetSignInSteps(queryClient);
             onSaved(next);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });

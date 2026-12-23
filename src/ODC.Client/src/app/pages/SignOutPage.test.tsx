@@ -6,6 +6,9 @@ import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { SignOutPage } from "./SignOutPage";
 
+/** The history state of the page: the sign-out of the test's user. */
+const state = unfinishedSignOut(makeUser().id);
+
 describe("SignOutPage", () => {
     it("repeats the sign-out on demand until the server confirms it", async () => {
         let up = false;
@@ -17,7 +20,7 @@ describe("SignOutPage", () => {
             signedIn = false;
             return new Response(null, { status: 204 });
         });
-        const { user, router } = renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state: unfinishedSignOut, user: null });
+        const { user, router } = renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state, user: null });
 
         await user.click(screen.getByRole("button", { name: "Повторити вихід" }));
         expect(await screen.findByRole("heading", { name: "Вихід не завершено" })).toBeInTheDocument();
@@ -34,7 +37,18 @@ describe("SignOutPage", () => {
         // The sign-in ended meanwhile (it expired): there is nothing left to end.
         mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
         const logout = mockApi("post", "/api/v1/auth/logout", 204);
-        renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state: unfinishedSignOut, user: null });
+        renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state, user: null });
+
+        act(() => void window.dispatchEvent(new Event("online")));
+
+        expect(await navigatedTo()).toBe("/account/login");
+        expect(logout).toHaveLength(0);
+    });
+
+    it("leaves the sign-in of somebody else who signed in meanwhile", async () => {
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(makeUser({ id: "00000000-0000-7000-8000-0000000000ff" })));
+        const logout = mockApi("post", "/api/v1/auth/logout", 204);
+        renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state, user: null });
 
         act(() => void window.dispatchEvent(new Event("online")));
 

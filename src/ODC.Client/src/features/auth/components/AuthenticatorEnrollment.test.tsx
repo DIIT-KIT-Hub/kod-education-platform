@@ -97,7 +97,7 @@ describe("LinkAuthenticator", () => {
         expect(enroll).toHaveLength(0);
     });
 
-    it("links the authenticator once six digits are typed, reloads the session and hands over the codes", async () => {
+    it("links the authenticator once six digits are typed and hands over the codes before anything else is loaded", async () => {
         mockApi("get", "/api/v1/auth/login/authenticator", key);
         const enroll = mockApi("post", "/api/v1/auth/login/authenticator", { codes: ["AAAA-1111", "BBBB-2222"] });
         const context = mockSignedInContext();
@@ -109,7 +109,7 @@ describe("LinkAuthenticator", () => {
         expect(enroll).toHaveLength(1);
         expect(enroll[0]?.body).toEqual({ code: "123456", rememberMe: true });
         expect(enroll[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-        expect(context).toHaveLength(1);
+        expect(context).toHaveLength(0);
     });
 
     it("shows the server's message for a wrong code and waits for another in the emptied field", async () => {
@@ -156,9 +156,12 @@ describe("LinkAuthenticator", () => {
 describe("RecoveryCodes", () => {
     it("shows every code once with the continuing action", async () => {
         renderPage(
-            <RecoveryCodes codes={["AAAA-1111", "BBBB-2222", "CCCC-3333"]} badge="Крок 4">
-                <button type="button">Далі</button>
-            </RecoveryCodes>,
+            <RecoveryCodes
+                codes={["AAAA-1111", "BBBB-2222", "CCCC-3333"]}
+                badge="Крок 4"
+                continueText="Далі"
+                onContinue={() => Promise.resolve()}
+            />,
             { user: null },
         );
 
@@ -170,9 +173,7 @@ describe("RecoveryCodes", () => {
 
     it("copies all codes, one per line", async () => {
         const { user } = renderPage(
-            <RecoveryCodes codes={["AAAA-1111", "BBBB-2222"]}>
-                <span />
-            </RecoveryCodes>,
+            <RecoveryCodes codes={["AAAA-1111", "BBBB-2222"]} continueText="Далі" onContinue={() => Promise.resolve()} />,
             { user: null },
         );
 
@@ -180,6 +181,26 @@ describe("RecoveryCodes", () => {
 
         expect(await screen.findByText("Скопійовано")).toBeInTheDocument();
         await expect(navigator.clipboard.readText()).resolves.toBe("AAAA-1111\nBBBB-2222");
+    });
+
+    it("loads the sign-in when the person goes on, and keeps the codes for another try when that fails", async () => {
+        let up = false;
+        const context = mockApi("get", "/api/v1/auth/context", () =>
+            up ? Response.json(makeAuthContext(makeUser())) : problem(503, "unavailable", "Сервер перезапускається."),
+        );
+        const onContinue = vi.fn(() => Promise.resolve());
+        const { user } = renderPage(<RecoveryCodes codes={["AAAA-1111"]} continueText="Далі" onContinue={onContinue} />, { user: null });
+        expect(context).toHaveLength(0);
+
+        await user.click(await screen.findByRole("button", { name: "Далі" }));
+        expect(await screen.findByText("Сервер перезапускається.")).toBeInTheDocument();
+        expect(screen.getByText("AAAA-1111")).toBeInTheDocument();
+        expect(onContinue).not.toHaveBeenCalled();
+
+        up = true;
+        await waitFor(() => expect(screen.getByRole("button", { name: "Далі" })).toBeEnabled());
+        await user.click(screen.getByRole("button", { name: "Далі" }));
+        await waitFor(() => expect(onContinue).toHaveBeenCalledOnce());
     });
 });
 
