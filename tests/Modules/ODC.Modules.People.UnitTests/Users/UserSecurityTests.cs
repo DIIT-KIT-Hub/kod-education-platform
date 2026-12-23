@@ -16,6 +16,7 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Results;
 
@@ -597,6 +598,68 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         var recased = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("Current.Address@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
         Assert.True(recased.IsSuccess, recased.Error?.Message);
         Assert.Null((await _world.Master.Set<ActivationChallenge>().AsNoTracking().SingleAsync(r => r.Id == again.Id, TestContext.Current.CancellationToken)).CodeEndedAt);
+    }
+
+    [Fact]
+    public async Task Ones_own_password_authenticator_and_address_are_not_changed_on_the_card()
+    {
+        // Audit AUTH-01: whoever sat down at an administrator's open session moved the administrator's own address and reset
+        // their authenticator without a single code. The profile asks for one.
+        var admin = As(_world.Admin);
+        var own = _world.Admin;
+
+        Result[] refused =
+        [
+            await admin.SendAsync(new ResetUserPasswordCommand(own.Id)),
+            await admin.SendAsync(new ResetUserAuthenticatorCommand(own.Id)),
+            await admin.SendAsync(Card("moved.admin@example.com")),
+        ];
+
+        Assert.All(refused, static r => Assert.Equal("own_account", r.Error?.Code));
+        Assert.Empty(_identity.Calls);
+        Assert.Empty(_world.Emails.Sent);
+        Assert.Empty(_audit.Entries);
+
+        // Everything else of one's own card stays an administrator's.
+        var saved = await admin.SendAsync(Card(own.Email!));
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+
+        UpdateUserCommand Card(string email)
+            => new(own.Id, new UserFormDto(email, own.LastName, own.FirstName, own.MiddleName, own.PhoneNumber, [new PositionInputDto(_world.A.Id, _world.Administrator.Id, null, true)], [], [], own.TaxNumber));
+    }
+
+    [Fact]
+    public async Task Nothing_of_another_account_changes_without_a_fresh_confirmation()
+    {
+        // Audit AUTH-01: the pipeline asks before the handler reads anything; a platform administrator too, who keeps every
+        // right and only confirms that it is them.
+        var admin = _world.As(_world.Admin, services =>
+        {
+            _identity.Register(services);
+            _audit.Register(services);
+            services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false });
+        });
+        var person = _world.EmployeeA;
+        var card = new UserFormDto("stolen@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber);
+
+        Result[] refused =
+        [
+            await admin.SendAsync(new ResetUserPasswordCommand(person.Id)),
+            await admin.SendAsync(new ResetUserAuthenticatorCommand(person.Id)),
+            await admin.SendAsync(new SetUserStatusCommand(person.Id, false)),
+            await admin.SendAsync(new UpdateUserCommand(person.Id, card)),
+        ];
+
+        Assert.All(refused, static r => Assert.Equal("step_up_required", r.Error?.Code));
+        Assert.Empty(_identity.Calls);
+        Assert.Empty(_audit.Entries);
+
+        // What only protects an account needs none; who holds no permission is told of that, never asked for a code.
+        Assert.True((await admin.SendAsync(new RevokeUserSessionsCommand(person.Id))).IsSuccess);
+        var employee = _world.As(person, static services => services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false }));
+        var stranger = await employee.SendAsync(new ResetUserPasswordCommand(_world.HrA.Id));
+        Assert.Equal(ErrorType.Forbidden, stranger.Failure());
+        Assert.NotEqual("step_up_required", stranger.Error?.Code);
     }
 
     [Fact]

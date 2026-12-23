@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
@@ -12,8 +13,13 @@ using Microsoft.Extensions.Time.Testing;
 using Microsoft.Net.Http.Headers;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
+using ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
+using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
+using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
@@ -132,6 +138,15 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddScoped<CompleteSignInWithAuthenticatorHandler>();
         services.AddScoped<CompleteSignInWithRecoveryCodeHandler>();
         services.AddScoped<EnrollAuthenticatorHandler>();
+        services.AddScoped<GetAuthenticatorKeyHandler>();
+        services.AddScoped<SendAuthenticatorCodeHandler>();
+        services.AddScoped<ConfirmAuthenticatorCodeHandler>();
+        services.AddSingleton<EmailConfirmations>();
+        services.Configure<EmailOptions>(static options =>
+        {
+            options.PickupDirectory = "not-used-by-these-tests";
+            options.SiteUrl = "https://odc.test";
+        });
         services.AddSingleton<EmailQueue>();
         services.AddScoped<DeliveredMessage>();
         services.AddScoped<EmailWakeInterceptor>();
@@ -310,6 +325,145 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.NotEqual(before, stored.SecurityStamp);
         Assert.Equal(stored.SecurityStamp, Assert.Single(await FamiliesAsync()).SecurityStamp);
         Assert.Equal([AuditActions.AuthenticatorEnrolled, AuditActions.SignIn], _audit.Actions());
+    }
+
+    [Fact]
+    public async Task After_a_reset_of_the_authenticator_the_password_alone_connects_no_new_one()
+    {
+        // Audit AUTH-02: whoever knew the password connected an authenticator of their own once an administrator had reset
+        // the owner's.
+        var (id, _, _) = await EnrolledAsync();
+        await ResetAuthenticatorAsync(id);
+        await EnterPasswordAsync(id);
+
+        Assert.Equal("email_code_required", (await SetupAsync()).Error?.Code);
+        Assert.Equal("email_code_required", (await EnrollAsync("JBSWY3DPEHPK3PXP")).Error?.Code);
+        Assert.False((await StoredAsync(id)).TwoFactorEnabled);
+
+        // The code goes to the address of the account and names nobody.
+        var sent = (await SendCodeAsync()).Ok();
+        var mail = Assert.Single(await MailsAsync());
+        Assert.Equal(("person@example.com", string.Empty), (mail.To, mail.ToName));
+        Assert.DoesNotContain("Особа", mail.Text, StringComparison.Ordinal);
+        var code = CodeIn(mail);
+        Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
+        Assert.Equal("email_code_required", (await SetupAsync()).Error?.Code);
+        Assert.True((await ConfirmCodeAsync(sent.Token, code)).IsSuccess);
+        var setup = await SetupAsync();
+        Assert.True(setup.IsSuccess, setup.Error?.Message);
+
+        // The proof belongs to this sign-in: another browser with the password proves nothing by it.
+        var proven = new Dictionary<string, string>(_cookies);
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        Assert.Equal("email_code_required", (await SetupAsync()).Error?.Code);
+        _cookies.Clear();
+        foreach (var (name, value) in proven)
+        {
+            _cookies[name] = value;
+        }
+
+        Assert.True((await EnrollAsync(await DraftAsync())).IsSuccess);
+        var stored = await StoredAsync(id);
+        Assert.True(stored.TwoFactorEnabled);
+        Assert.Null(stored.AuthenticatorResetAt);
+        Assert.Single(await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task The_codes_of_an_enrolment_are_limited_and_wrong_ones_never_lock_the_second_factor()
+    {
+        var (id, _, _) = await EnrolledAsync();
+        await ResetAuthenticatorAsync(id);
+        await EnterPasswordAsync(id);
+        var sent = (await SendCodeAsync()).Ok();
+        var code = CodeIn(Assert.Single(await MailsAsync()));
+        for (var i = 0; i < ConfirmEmailHandler.Limits.Threshold; i++)
+        {
+            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await ConfirmCodeAsync(sent.Token, code == "000000" ? "000001" : "000000")).Error?.Code);
+        }
+
+        Assert.Equal(ConfirmEmailHandler.TooManyAttemptsCode, (await ConfirmCodeAsync(sent.Token, code)).Error?.Code);
+        var stored = await StoredAsync(id);
+        Assert.Equal(0, stored.AccessFailedCount);
+        Assert.Null(stored.LockoutEnd);
+
+        // The e-mails are few too, and an unknown token opens nothing.
+        for (var i = 1; i < SendAuthenticatorCodeHandler.MailLimits.Threshold; i++)
+        {
+            Assert.True((await SendCodeAsync(sent.Token)).IsSuccess);
+        }
+
+        Assert.Equal("too_many_codes", (await SendCodeAsync(sent.Token)).Error?.Code);
+        Assert.Equal(SendAuthenticatorCodeHandler.MailLimits.Threshold, await EmailsAsync());
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await ConfirmCodeAsync("nonsense", code)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task An_account_whose_authenticator_nobody_reset_connects_its_first_one_without_a_letter()
+    {
+        var id = await CreateAsync();
+        await EnterPasswordAsync(id);
+
+        Assert.True((await SetupAsync()).IsSuccess);
+        Assert.Equal("no_pending_sign_in", (await SendCodeAsync()).Error?.Code);
+        Assert.True((await EnrollAsync(await DraftAsync())).IsSuccess);
+        Assert.Equal(0, await EmailsAsync());
+    }
+
+    [Fact]
+    public async Task The_owner_is_told_of_an_authenticator_connected_after_a_reset()
+    {
+        // Audit AUTH-03: the notice and the entry are written by the save that enables the authenticator.
+        var id = await SignedInAsync();
+        await ResetAuthenticatorAsync(id);
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        var sent = (await SendCodeAsync()).Ok();
+        var code = CodeIn(Assert.Single(await MailsAsync()));
+        Assert.True((await ConfirmCodeAsync(sent.Token, code)).IsSuccess);
+
+        Assert.True((await EnrollAsync(await DraftAsync())).IsSuccess);
+
+        var notice = Assert.Single(await MailsAsync(), static m => m.Subject == "До облікового запису КОД підключено новий автентифікатор");
+        Assert.Equal("person@example.com", notice.To);
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.AuthenticatorEnrolled);
+    }
+
+    [Fact]
+    public async Task A_wrong_code_after_the_right_password_is_told_to_the_owner_once_a_day_and_never_of_their_own_browser()
+    {
+        // Audit AUTH-03: whoever knew the password tried codes for days, and the owner learned of it only from a lock.
+        var id = await SignedInAsync();
+        await EnterPasswordAsync(id);
+        Assert.False((await CompleteAsync(new byte[20])).IsSuccess);
+        Assert.Equal(0, await EmailsAsync());
+
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        Assert.False((await CompleteAsync(new byte[20])).IsSuccess);
+        Assert.False((await CompleteAsync(new byte[20])).IsSuccess);
+        Assert.Equal(["Невдала спроба входу до КОД із Вашим паролем"], (await MailsAsync()).Select(static m => m.Subject));
+
+        _clock.Advance(AccountLockout.WrongCodeNoticeInterval);
+        _cookies.Clear();
+        await EnterPasswordAsync(id);
+        Assert.False((await CompleteAsync(new byte[20])).IsSuccess);
+        Assert.Equal(2, await EmailsAsync());
+    }
+
+    [Fact]
+    public async Task A_recovery_code_used_to_sign_in_is_told_to_the_owner()
+    {
+        var (id, _, codes) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+
+        Assert.True((await CompleteWithRecoveryCodeAsync(codes[0])).IsSuccess);
+
+        var notice = Assert.Single(await MailsAsync());
+        Assert.Equal(("person@example.com", "Використано резервний код КОД"), (notice.To, notice.Subject));
+        Assert.Contains("9", notice.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(codes[0], notice.Text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -769,6 +923,13 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     }
 
     /// <summary>
+    /// The code an e-mail carries: its six digits.
+    /// </summary>
+    /// <param name="mail">The e-mail.</param>
+    /// <returns>The code.</returns>
+    private static string CodeIn(EmailMessage mail) => Regex.Match(mail.Text, @"\b\d{6}\b").Value;
+
+    /// <summary>
     /// Makes a change of the person's own account.
     /// </summary>
     /// <param name="own">The change.</param>
@@ -916,6 +1077,42 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         => RequestAsync("POST", services => services.GetRequiredService<EnrollAuthenticatorHandler>().HandleAsync(new EnrollAuthenticatorCommand(Code(Totp.DecodeBase32(key)!), false), Token));
 
     /// <summary>
+    /// Asks for the key of the setup page.
+    /// </summary>
+    /// <returns>The key, or an error.</returns>
+    private Task<Result<ODC.Modules.Identity.Auth.Dtos.AuthenticatorSetupResponseDto>> SetupAsync()
+        => RequestAsync("GET", static services => services.GetRequiredService<GetAuthenticatorKeyHandler>().HandleAsync(new GetAuthenticatorKeyQuery(), Token));
+
+    /// <summary>
+    /// Asks for the e-mailed code an enrolment after a reset needs.
+    /// </summary>
+    /// <param name="previous">The token of the previous request.</param>
+    /// <returns>The token, or an error.</returns>
+    private Task<Result<AuthenticatorCodeSentDto>> SendCodeAsync(string? previous = null)
+        => RequestAsync("POST", services => services.GetRequiredService<SendAuthenticatorCodeHandler>().HandleAsync(new SendAuthenticatorCodeCommand(previous), Token));
+
+    /// <summary>
+    /// Enters the e-mailed code.
+    /// </summary>
+    /// <param name="token">The token of the request.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>The result.</returns>
+    private Task<Result> ConfirmCodeAsync(string token, string code)
+        => RequestAsync("POST", services => services.GetRequiredService<ConfirmAuthenticatorCodeHandler>().HandleAsync(new ConfirmAuthenticatorCodeCommand(token, code), Token));
+
+    /// <summary>
+    /// Resets the authenticator in a request of an administrator.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task ResetAuthenticatorAsync(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var user = (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(id.ToString()))!;
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IIdentityService>().ResetAuthenticatorAsync(user)).IsSuccess);
+    }
+
+    /// <summary>
     /// Sends a changing request of the signed-in browser that re-issues its tokens at the end, as the profile's do.
     /// </summary>
     /// <param name="id">The account.</param>
@@ -962,6 +1159,17 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.CountAsync(Token);
+    }
+
+    /// <summary>
+    /// Reads the queued e-mails.
+    /// </summary>
+    /// <returns>The messages.</returns>
+    private async Task<List<EmailMessage>> MailsAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.AsNoTracking().ToListAsync(Token);
+        return [.. rows.Select(row => _services.GetRequiredService<EmailQueue>().Open(row.Payload))];
     }
 
     /// <summary>

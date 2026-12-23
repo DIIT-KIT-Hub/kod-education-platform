@@ -49,6 +49,11 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
         Assert.True(result.IsSuccess);
         Assert.Contains($"ChangePassword {_world.EmployeeA.Email}", _identity.Calls);
         Assert.Contains(AuditActions.PasswordChanged, _audit.Actions());
+
+        // Audit AUTH-03: the owner hears of it.
+        var notice = Assert.Single(_world.Emails.Sent);
+        Assert.Equal((_world.EmployeeA.Email, "Пароль до КОД змінено"), (notice.To, notice.Subject));
+        Assert.Contains("https://odc.test/profile/security", notice.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -69,6 +74,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.DoesNotContain(AuditActions.PasswordChanged, _audit.Actions());
+        Assert.Empty(_world.Emails.Sent);
     }
 
     [Theory]

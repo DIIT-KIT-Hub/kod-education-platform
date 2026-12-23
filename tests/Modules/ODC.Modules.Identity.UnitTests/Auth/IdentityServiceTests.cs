@@ -1140,6 +1140,76 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     }
 
     [Fact]
+    public async Task A_replaced_authenticator_takes_the_place_of_the_former_one_once()
+    {
+        // Audit AUTH-01: a person with a new phone needed an administrator, and an administrator reset their own on the card
+        // without any code.
+        var (user, former) = await EnrolledAsync();
+        var oldCodes = await Identity.GenerateRecoveryCodesAsync(user);
+        var key = Identity.NewAuthenticatorKey();
+        var secret = Totp.DecodeBase32(key)!;
+        var fingerprint = JwtTokenService.StampFingerprint(user.SecurityStamp);
+        var stamp = user.SecurityStamp;
+        var told = 0;
+
+        // The code of the present authenticator is not one of the new key.
+        var wrong = await Identity.ReplaceAuthenticatorAsync(user, new AuthenticatorReplacement(key, Code(former, 0), fingerprint), () => told++);
+        Assert.Equal(AuthenticatorReplacementOutcome.WrongCode, wrong.Outcome);
+        Assert.Equal(0, told);
+        Assert.Equal(1, (await StoredAsync(user.Id)).AccessFailedCount);
+
+        var (outcome, codes) = await Identity.ReplaceAuthenticatorAsync(user, new AuthenticatorReplacement(key, Code(secret, 0), fingerprint), () => told++);
+        Assert.Equal(AuthenticatorReplacementOutcome.Replaced, outcome);
+        Assert.Equal(1, told);
+        Assert.Equal(10, codes.Count);
+        var stored = await StoredAsync(user.Id);
+        Assert.True(stored.TwoFactorEnabled);
+        Assert.NotEqual(stamp, stored.SecurityStamp);
+
+        // The same confirmation replaces nothing again, and the code just used opens nothing.
+        var again = await Identity.ReplaceAuthenticatorAsync(user, new AuthenticatorReplacement(key, Code(secret, 0), fingerprint), () => told++);
+        Assert.Equal(AuthenticatorReplacementOutcome.Superseded, again.Outcome);
+        Assert.Equal(1, told);
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, Code(former, 0)));
+        Assert.False(await Identity.UseRecoveryCodeAsync(user, oldCodes[0]));
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+        Assert.True(await Identity.UseRecoveryCodeAsync(user, codes[0]));
+        Assert.False(await Identity.UseRecoveryCodeAsync(user, codes[0]));
+    }
+
+    [Fact]
+    public async Task An_account_changed_since_the_confirmation_gets_no_new_authenticator()
+    {
+        var (user, former) = await EnrolledAsync();
+        var key = Identity.NewAuthenticatorKey();
+        var fingerprint = JwtTokenService.StampFingerprint(user.SecurityStamp);
+        await BlockElsewhereAsync(user.Id);
+
+        var (outcome, codes) = await Identity.ReplaceAuthenticatorAsync(user, new AuthenticatorReplacement(key, Code(Totp.DecodeBase32(key)!, 0), fingerprint));
+
+        Assert.Equal(AuthenticatorReplacementOutcome.Superseded, outcome);
+        Assert.Empty(codes);
+        Assert.False((await StoredAsync(user.Id)).IsActive);
+        Assert.Equal(former, Totp.DecodeBase32((await Users.GetAuthenticatorKeyAsync(user))!));
+    }
+
+    [Fact]
+    public async Task A_reset_of_the_authenticator_keeps_the_password_and_remembers_that_the_mailbox_must_be_proven()
+    {
+        // Audit AUTH-02.
+        var (user, _) = await EnrolledAsync();
+
+        Assert.True((await Identity.ResetAuthenticatorAsync(user)).IsSuccess);
+
+        var stored = await StoredAsync(user.Id);
+        Assert.False(stored.TwoFactorEnabled);
+        Assert.NotNull(stored.PasswordHash);
+        Assert.Equal(_clock.GetUtcNow(), stored.AuthenticatorResetAt);
+    }
+
+    [Fact]
     public async Task A_principal_without_a_language_or_photo_has_no_such_claims()
     {
         var user = await CreateAsync("plain@example.com", Password);
