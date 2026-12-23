@@ -87,7 +87,7 @@ AWS CloudTrail чи ledger SQL Server):
   `OTEL_EXPORTER_OTLP_HEADERS` (секрет: лише в середовищі), `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`.
   Подробиці розгортання — `docs/DEPLOYMENT.md`, «Спостережуваність».
 
-Власні метрики (лічильник `odc` у `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
+Власні метрики (meter `ODC`, `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
 `odc.email.sent`, `odc.email.dead`, `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`.
 Метрики пулів Npgsql (`db.client.connection.*`) розрізняє мітка `db.client.connection.pool.name`: `odc` — майстер-база,

@@ -26,7 +26,8 @@ LoadCredentialEncrypted=ConnectionStrings__Administration:/etc/odc/credentials/C
 LoadCredentialEncrypted=DataProtection__CertificatePassword:/etc/odc/credentials/DataProtection__CertificatePassword
 LoadCredentialEncrypted=Email__Password:/etc/odc/credentials/Email__Password
 
-# Exit 2: the start refused the settings, the runtime or the owner of a folder. Repeating it changes nothing.
+# Exit 2: the start refused the runtime or the owner of a folder. Repeating it changes nothing. Wrong settings end the
+# start with an exception instead, so it is repeated until they are corrected (journalctl -u odc).
 Restart=always
 RestartSec=5
 RestartPreventExitStatus=2
