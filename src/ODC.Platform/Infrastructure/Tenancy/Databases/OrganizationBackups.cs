@@ -220,7 +220,7 @@ public sealed partial class OrganizationBackups(
     /// <summary>
     /// Replaces a suspended organization's database and files with a backup of the same organization. Nothing of the
     /// organization changes until the whole backup was read and checked (every encrypted chunk of the dump, every entry of
-    /// the files) and restored beside it: the dump goes into a database of its own (<c>&lt;database&gt;_rst</c>) that is
+    /// the files) and restored beside it: the dump goes into a database of its own (<c>&lt;database&gt;$rst</c>) that is
     /// migrated to the current schema, the files into a folder of their own; only then do both take the place of the old
     /// ones. The audit trail that goes is kept in an archive of the platform's right before that, and the restored database
     /// records the restore (<see cref="RestoredTrails"/>, audit finding DB-04). A failure before that leaves the

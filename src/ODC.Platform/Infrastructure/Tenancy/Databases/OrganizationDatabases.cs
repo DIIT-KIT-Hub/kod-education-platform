@@ -68,6 +68,12 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     public string MasterDatabase => new NpgsqlConnectionStringBuilder(masterConnectionString).Database ?? "odc";
 
     /// <summary>
+    /// Gets the connection string of the master database as its owner (no pool), for the registry a drop or a rename of a
+    /// database asks first.
+    /// </summary>
+    internal string MasterConnectionString => new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false }.ConnectionString;
+
+    /// <summary>
     /// The role that owns an organization's database.
     /// </summary>
     /// <param name="databaseName">The database.</param>
@@ -219,7 +225,9 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
 
     /// <summary>
     /// Chooses the database name of a new organization: the master's name, <c>_org_</c> and the code in lower case
-    /// (latin letters, digits and underscores), short enough for the names of its roles.
+    /// (latin letters, digits and underscores), short enough for the names of its roles. Two codes may give one name
+    /// (<c>A-B</c> and <c>A_B</c>): the registration refuses the second. None gives a name with a <c>$</c>, which marks the
+    /// databases a restore works with (<see cref="OrganizationDatabaseAdmin.RestoreSuffix"/>).
     /// </summary>
     /// <param name="code">The organization's code.</param>
     /// <returns>The database name.</returns>

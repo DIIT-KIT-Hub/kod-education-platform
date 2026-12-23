@@ -94,12 +94,46 @@ public sealed class OrganizationDatabaseTests
         var databases = new OrganizationDatabases("Host=db.invalid;Database=odc;Username=odc;Password=x", secrets, Options.Create(new OrganizationOptions()));
 
         Assert.True(databases.IsOrganizationDatabase(databases.NameFor("FUND")));
-        Assert.True(databases.IsOrganizationDatabase("odc_org_fund_rst"));
+        Assert.True(databases.IsOrganizationDatabase(databases.NameFor("FUND") + OrganizationDatabaseAdmin.RestoreSuffix));
+        Assert.True(databases.IsOrganizationDatabase(databases.NameFor("FUND") + OrganizationDatabaseAdmin.PreviousSuffix));
         foreach (var other in (string[])["odc", "postgres", "odc_org_", "odc_app", "other_org_fund", "ODC_org_fund"])
         {
             Assert.False(databases.IsOrganizationDatabase(other));
         }
     }
+
+    [Fact]
+    public void The_databases_of_a_restore_have_names_no_code_gives()
+    {
+        // Review TEN-N1: the database of FUND-OLD was the one a restore or the deletion of FUND dropped.
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var databases = new OrganizationDatabases("Host=db.invalid;Database=odc;Username=odc;Password=x", secrets, Options.Create(new OrganizationOptions()));
+        string[] codes = ["FUND", "FUND-OLD", "FUND_OLD", "FUND-RST", "FUND_RST", "FUND$RST", "FUND$OLD", new('X', 80)];
+
+        foreach (var name in codes.Select(databases.NameFor))
+        {
+            Assert.DoesNotContain('$', name);
+            foreach (var suffix in new[] { OrganizationDatabaseAdmin.RestoreSuffix, OrganizationDatabaseAdmin.PreviousSuffix })
+            {
+                Assert.StartsWith("$", suffix, StringComparison.Ordinal);
+                Assert.True((name + suffix).Length <= 63, "PostgreSQL would cut the name");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("FUND", true)]
+    [InlineData("1C", true)]
+    [InlineData("PLATFORM-2", true)]
+    [InlineData("PLATFORM", false)]
+    [InlineData("Platform", false)]
+    [InlineData("SHOW", false)]
+    [InlineData("ACCEPT", false)]
+    [InlineData("--ALL", false)]
+    [InlineData("-X", false)]
+    [InlineData("_X", false)]
+    public void The_words_the_commands_read_specially_are_no_codes(string code, bool allowed)
+        => Assert.Equal(allowed, OrganizationCodes.RefusalOf(code) is null);
 
     [Fact]
     public void A_decision_to_delete_is_read_only_for_its_organization_and_database()

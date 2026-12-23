@@ -28,6 +28,7 @@ public interface IOrganizationProvisioning
     /// <param name="name">The name.</param>
     /// <param name="shortName">The abbreviation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Success, or the conflict of a code another organization has.</returns>
+    /// <returns>Success, the conflict of a code another organization has, or the refusal of a reserved one
+    /// (<see cref="OrganizationCodes"/>).</returns>
     Task<Result> RenameAsync(Guid id, string code, string name, string? shortName, CancellationToken cancellationToken);
 }

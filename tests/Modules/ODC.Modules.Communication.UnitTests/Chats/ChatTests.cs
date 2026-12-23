@@ -327,6 +327,34 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_guest_adds_nobody_to_a_group_and_a_member_does()
+    {
+        // Review TEN-N3: a guest named the organization's own people by their identifiers and brought them in.
+        var member = _world.As(_world.EmployeeA).Chats;
+        var group = (await member.CreateGroupAsync("Проєкт", [_world.Shared.Id], CancellationToken.None)).Ok();
+        var others = (await member.CreateGroupAsync("Без гостя", [_world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var world = _world;
+        var guest = _world.As(_world.Shared, services =>
+        {
+            var organization = new OrganizationContext();
+            organization.Enter(new Organization(world.A.Id, world.A.Code, world.A.Name, "odc_tests_org_a"), OrganizationAccess.Guest);
+            services.AddSingleton(organization);
+        }).Chats;
+
+        var refused = await guest.AddMembersAsync(group, [_world.HrA.Id], CancellationToken.None);
+
+        Assert.Equal(ErrorType.Validation, refused.Failure());
+        Assert.StartsWith("Гість організації не може додавати людей", refused.Error?.Message, StringComparison.Ordinal);
+        Assert.False(await _world.Db.ChatMembers.AnyAsync(m => m.ChatId == group && m.UserId == _world.HrA.Id, TestContext.Current.CancellationToken));
+
+        // A chat the guest is not in stays unknown to them.
+        Assert.Equal(ErrorType.NotFound, (await guest.AddMembersAsync(others, [_world.HrA.Id], CancellationToken.None)).Failure());
+
+        Assert.True((await member.AddMembersAsync(group, [_world.HrA.Id], CancellationToken.None)).IsSuccess);
+        Assert.True(await _world.Db.ChatMembers.AnyAsync(m => m.ChatId == group && m.UserId == _world.HrA.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_address_of_a_guest_is_neither_shown_nor_found_by_its_parts()
     {
         // Audit finding OBJ-06: the people of another organization tell their addresses themselves.

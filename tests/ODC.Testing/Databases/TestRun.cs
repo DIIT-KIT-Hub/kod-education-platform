@@ -59,7 +59,8 @@ internal sealed partial class TestRun : IAsyncDisposable
 
     /// <summary>
     /// Whether a database belongs to the tests: a slot of the pool (<c>odc_tests_3</c>, <c>odc_tests_3_org</c>), a host of the
-    /// integration tests with its organizations (<c>odc_it_&lt;guid&gt;…</c>) or one a test of the roles made (<c>odc_t_…</c>).
+    /// integration tests with its organizations (<c>odc_it_&lt;guid&gt;…</c>) or one a test of the roles made (<c>odc_t_…</c>),
+    /// with the ones a restore of an organization works with (<c>…$rst</c>, <c>…$old</c>).
     /// The cabinet's own (<c>odc</c>, <c>odc_org_…</c>), the end-to-end tests' (<c>odc_e2e…</c>: their server drops them) and
     /// other projects' never do.
     /// </summary>
@@ -122,7 +123,7 @@ internal sealed partial class TestRun : IAsyncDisposable
     /// The names of the tests' databases.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex("^odc_(tests_[0-9]+(_org)?|it_[0-9a-f]{32}(_[a-z0-9_]+)?|t_[a-z0-9_]+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^odc_(tests_[0-9]+(_org(_[a-z0-9_]+(\\$(rst|old))?)?)?|it_[0-9a-f]{32}(_[a-z0-9_]+(\\$(rst|old))?)?|t_[a-z0-9_]+(\\$(rst|old))?)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DatabasePattern();
 
     /// <summary>

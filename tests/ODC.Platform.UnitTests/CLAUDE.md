@@ -100,7 +100,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 - `ResilienceTests` (e-mail retries, member copies, the registry read that raced an invalidation, work across
   organizations leaving out one that is behind or fails, memberships reconciled at start, an admission that keeps the
   rest of its batch waiting until it is delivered (never a dead one), a participation written once;
-  `Tenancy/OrganizationScopesTests`: the server's own work stays the system in every scope it opens inside a request);
+  `Tenancy/OrganizationScopesTests`: the server's own work stays the system in every scope it opens inside a request;
+  `Tenancy/OrganizationMiddlewareTests`: a change reads the member's permissions from the database, a read the cache, and a
+  platform-wide permission no answering organization confirms is dropped for both: reviews PIPE-05, PIPE-06);
 - the audit writer (`AuditLoggerTests`), the operator's archive of a trail (`AuditArchiveTests`: old entries into an
   encrypted file read back, an `audit.archived` entry, the trigger refusing every other update, deletion and truncation
   and a deletion by a writer that does not own the trail even with a forged archiving entry, nothing deleted or left

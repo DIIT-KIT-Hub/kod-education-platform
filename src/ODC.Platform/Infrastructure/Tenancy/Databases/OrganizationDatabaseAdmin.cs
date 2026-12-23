@@ -37,14 +37,18 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
 {
     /// <summary>
     /// The suffix of the database a backup is restored into before it replaces the organization's one (the names stay
-    /// within the 63 characters of PostgreSQL: <see cref="Organization.DatabaseNameMaxLength"/> + 4).
+    /// within the 63 characters of PostgreSQL: <see cref="Organization.DatabaseNameMaxLength"/> + 4). The <c>$</c> is in no
+    /// name <see cref="OrganizationDatabases.NameFor"/> makes, so no organization's own database has such a name, whatever
+    /// its code (review TEN-N1: with <c>_rst</c> and <c>_old</c> the database of FUND-OLD was the one a restore or the
+    /// deletion of FUND dropped).
     /// </summary>
-    public const string RestoreSuffix = "_rst";
+    public const string RestoreSuffix = "$rst";
 
     /// <summary>
-    /// The suffix of the replaced database while a restored one takes its name.
+    /// The suffix of the replaced database while a restored one takes its name (no organization's own name either:
+    /// <see cref="RestoreSuffix"/>).
     /// </summary>
-    public const string PreviousSuffix = "_old";
+    public const string PreviousSuffix = "$old";
 
     /// <summary>
     /// The registry of organizations in the master (<see cref="MasterTableAccess.Registry"/>).
@@ -433,7 +437,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         var scratch = organization.DatabaseName + RestoreSuffix;
         await using (var connection = await OpenAsync(null, cancellationToken))
         {
-            await DropDatabaseAsync(connection, scratch, cancellationToken);
+            await DropDatabaseAsync(connection, organization, scratch, cancellationToken);
             await CreateDatabaseAsync(connection, organization, scratch, cancellationToken);
         }
 
@@ -452,14 +456,22 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// organization's name back first, so a second restore never drops the only copy of the data (review R5-N08).
     /// </summary>
     /// <param name="organization">The organization (suspended: nobody works in it).</param>
-    /// <param name="restored">The restored database.</param>
+    /// <param name="restored">The restored database (the one of <see cref="CreateRestoreDatabaseAsync"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">One of the names belongs to another organization: nothing was renamed or
+    /// dropped.</exception>
     public async Task ReplaceDatabaseAsync(Organization organization, string restored, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
         var previous = database + PreviousSuffix;
+        if (restored != database + RestoreSuffix)
+        {
+            throw new ArgumentException("Only the database of a restore takes the organization's name.", nameof(restored));
+        }
+
+        await EnsureNobodyElsesAsync(organization, [database, restored, previous], cancellationToken);
         databases.ClearPoolsOf(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
         const string Exists = "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)";
@@ -469,7 +481,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             await ExecuteAsync(connection, $"ALTER DATABASE {Quote(previous)} RENAME TO {Quote(database)}", cancellationToken);
         }
 
-        await DropDatabaseAsync(connection, previous, cancellationToken);
+        await DropDatabaseAsync(connection, organization, previous, cancellationToken);
         await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database, restored }));
 
         // The organization's database may be gone (the case a restore is for): the restored one just takes its name.
@@ -490,11 +502,11 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             throw;
         }
 
-        await DropDatabaseAsync(connection, previous, cancellationToken);
+        await DropDatabaseAsync(connection, organization, previous, cancellationToken);
     }
 
     /// <summary>
-    /// Whether the database a backup is restored into (<c>&lt;database&gt;_rst</c>) exists: a restore interrupted before
+    /// Whether the database a backup is restored into (<c>&lt;database&gt;$rst</c>) exists: a restore interrupted before
     /// the restored database took the organization's name (review R5-N08).
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -508,7 +520,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     }
 
     /// <summary>
-    /// Drops the database a replacement renamed aside (<c>&lt;database&gt;_old</c>), only while the organization's own
+    /// Drops the database a replacement renamed aside (<c>&lt;database&gt;$old</c>), only while the organization's own
     /// database exists: a replacement interrupted after the restored database took the name (review R5-N08) left the old
     /// data, which is no longer the organization's.
     /// </summary>
@@ -521,7 +533,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         await using var connection = await OpenAsync(null, cancellationToken);
         if (await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", organization.DatabaseName)))
         {
-            await DropDatabaseAsync(connection, organization.DatabaseName + PreviousSuffix, cancellationToken);
+            await DropDatabaseAsync(connection, organization, organization.DatabaseName + PreviousSuffix, cancellationToken);
         }
     }
 
@@ -541,7 +553,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         }
 
         await using var connection = await OpenAsync(null, cancellationToken);
-        await DropDatabaseAsync(connection, database, cancellationToken);
+        await DropDatabaseAsync(connection, organization, database, cancellationToken);
     }
 
     /// <summary>
@@ -592,20 +604,23 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <summary>
     /// Drops the organization's database (ending its connections), the ones a restore left and its roles, whatever of
     /// them exists. Whether it may be is the caller's decision (<c>OrganizationProvisioning.RemoveAsync</c>); only a
-    /// database of an organization of this cabinet by its name is dropped at all.
+    /// database of an organization of this cabinet by its name is dropped at all, and nothing when one of the names is
+    /// another organization's.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">One of the names belongs to another organization.</exception>
     public async Task DropAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var separate = databases.HasRoles(organization);
+        await EnsureNobodyElsesAsync(organization, DatabasesOf(organization), cancellationToken);
         databases.ClearPoolsOf(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
         foreach (var database in DatabasesOf(organization))
         {
-            await DropDatabaseAsync(connection, database, cancellationToken);
+            await DropDatabaseAsync(connection, organization, database, cancellationToken);
         }
 
         if (separate)
@@ -1699,7 +1714,8 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <summary>
     /// Drops a database if it exists, after ending the sessions the administration account may end there (the
     /// organization's roles, whose member it is, and its own). Only a database of an organization of this cabinet by its
-    /// name (<see cref="OrganizationDatabases.IsOrganizationDatabase"/>, audit DB-01).
+    /// name (<see cref="OrganizationDatabases.IsOrganizationDatabase"/>, audit DB-01) that the registry gives to no other
+    /// organization (review TEN-N1).
     /// </summary>
     /// <remarks>
     /// Not <c>WITH (FORCE)</c>: a non-superuser's forced drop must signal every backend of the database and fails
@@ -1709,19 +1725,59 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// another role (an operator's psql) still makes it fail, as it should.
     /// </remarks>
     /// <param name="connection">The administration account's connection.</param>
+    /// <param name="organization">The organization the database is dropped for.</param>
     /// <param name="database">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="InvalidOperationException">The name is not one of an organization's database.</exception>
-    private async Task DropDatabaseAsync(NpgsqlConnection connection, string database, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">The name is not one of an organization's database, or it belongs to
+    /// another organization.</exception>
+    private async Task DropDatabaseAsync(NpgsqlConnection connection, Organization organization, string database, CancellationToken cancellationToken)
     {
         if (!databases.IsOrganizationDatabase(database))
         {
             throw new InvalidOperationException($"The database {database} is not dropped: its name is not one of an organization of this cabinet ({databases.MasterDatabase}_org_…).");
         }
 
+        await EnsureNobodyElsesAsync(organization, [database], cancellationToken);
         await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database }));
         await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)}", cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes sure that no other organization of the registry has one of these databases, before one is dropped or renamed
+    /// (review TEN-N1). The names of the scratch databases are no organization's by their form; this is the second line:
+    /// the registry itself decides, read from the master as its owner under the lifecycle lock the caller holds. A master
+    /// that does not exist or has no registry yet knows no other organization; any other failure is the caller's, and
+    /// nothing is dropped.
+    /// </summary>
+    /// <param name="organization">The organization the databases are changed for.</param>
+    /// <param name="names">The databases.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">One of them belongs to another organization.</exception>
+    private async Task EnsureNobodyElsesAsync(Organization organization, string[] names, CancellationToken cancellationToken)
+    {
+        await using var master = new NpgsqlConnection(databases.MasterConnectionString);
+        try
+        {
+            await master.OpenAsync(cancellationToken);
+        }
+        catch (PostgresException missing) when (missing.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            return;
+        }
+
+        if (!await ExecuteScalarAsync<bool>(master, $"SELECT to_regclass('public.{RegistryTable}') IS NOT NULL", cancellationToken))
+        {
+            return;
+        }
+
+        const string Others = $"SELECT coalesce((SELECT string_agg(database_name || ' (' || code || ')', ', ' ORDER BY code) FROM public.{RegistryTable} WHERE id <> @id AND database_name = ANY(@names)), '')";
+        var others = await ExecuteScalarAsync<string>(master, Others, cancellationToken, ("id", organization.Id), ("names", names));
+        if (others.Length > 0)
+        {
+            throw new InvalidOperationException($"Nothing is dropped or renamed for the organization {organization.Code}: the registry gives {others} to another organization.");
+        }
     }
 
     /// <summary>

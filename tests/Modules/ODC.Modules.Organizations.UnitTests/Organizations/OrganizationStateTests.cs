@@ -130,6 +130,121 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     }
 
     [Fact]
+    public async Task A_code_that_is_reserved_or_gives_the_database_of_another_organization_is_refused()
+    {
+        // Reviews TEN-N1 and TEN-N2. The registration looks for a database and roles of the name on the server.
+        var token = TestContext.Current.CancellationToken;
+        var provisioning = As(_world.Admin, configure: UseTheMaster).Get<OrganizationProvisioning>();
+        Task<Result<Guid>> CreateAsync(string code) => provisioning.CreateAsync(code, code, null, _world.OrganizationType.Id, 1, token);
+        Task<Result> RenameAsync(string code) => provisioning.RenameAsync(_world.A.Id, code, "Нова назва", null, token);
+
+        foreach (var reserved in new[] { "platform", "Platform", "show", "accept", "--all", "-x", "_x" })
+        {
+            Assert.Equal(ErrorType.Validation, (await CreateAsync(reserved)).Failure());
+            Assert.Equal(ErrorType.Validation, (await RenameAsync(reserved)).Failure());
+        }
+
+        // Beside FUND, in both orders, the codes that formerly named its scratch databases are ordinary ones now.
+        foreach (var code in new[] { "FUND", "FUND-OLD", "FUND_RST", "BANK_OLD", "BANK-RST", "BANK" })
+        {
+            Assert.True((await CreateAsync(code)).IsSuccess, code);
+        }
+
+        // Two codes of one database name are not, and the refusal says why.
+        foreach (var (code, taken) in new[] { ("FUND_OLD", "FUND-OLD"), ("FUND-RST", "FUND_RST") })
+        {
+            var refused = await CreateAsync(code);
+            Assert.Equal(ErrorType.Conflict, refused.Failure());
+            Assert.Contains($"яку вже займає організація «{taken}»", refused.Error?.Message, StringComparison.Ordinal);
+            Assert.Equal(ErrorType.Conflict, (await RenameAsync(code)).Failure());
+        }
+
+        Assert.Equal("A", _world.Master.Organizations.AsNoTracking().Single(o => o.Id == _world.A.Id).Code);
+        Assert.Equal(8, await _world.Master.Organizations.CountAsync(token));
+
+        // One registered under a reserved word before keeps it while its names change.
+        await _world.Master.Organizations.Where(o => o.Id == _world.B.Id).ExecuteUpdateAsync(static set => set.SetProperty(static o => o.Code, "PLATFORM"), token);
+        _world.Master.ChangeTracker.Clear();
+        Assert.True((await provisioning.RenameAsync(_world.B.Id, "platform", "Інша назва", null, token)).IsSuccess);
+        Assert.Equal("Інша назва", _world.Master.Organizations.AsNoTracking().Single(o => o.Id == _world.B.Id).Name);
+    }
+
+    [Fact]
+    public async Task Restoring_and_deleting_one_organization_leaves_the_databases_of_the_others()
+    {
+        // Review TEN-N1: the databases of FUND-OLD and FUND-RST were the scratch databases of FUND.
+        var token = TestContext.Current.CancellationToken;
+        var name = $"{new NpgsqlConnectionStringBuilder(MasterConnection).Database}_org_fund_{Guid.NewGuid().ToString("N")[..8]}";
+        string InsideOf(string database) => new NpgsqlConnectionStringBuilder(MasterConnection) { Database = database, Pooling = false, CommandTimeout = 300 }.ConnectionString;
+        async Task<object?> RunAsync(string database, string sql)
+        {
+            await using var connection = new NpgsqlConnection(InsideOf(database));
+            await connection.OpenAsync(token);
+            await using var command = new NpgsqlCommand(sql, connection);
+            return await command.ExecuteScalarAsync(token);
+        }
+
+        var fund = new Organization(Guid.NewGuid(), "FUND", "Фонд", name);
+        Organization[] others = [new(Guid.NewGuid(), "FUND-OLD", "Старий фонд", name + "_old"), new(Guid.NewGuid(), "FUND_RST", "Інший фонд", name + "_rst")];
+        _world.Master.Organizations.AddRange([fund, .. others]);
+        await _world.Master.SaveChangesAsync(token);
+        var admin = As(_world.Admin, configure: UseTheMaster).Get<OrganizationDatabaseAdmin>();
+        await using var server = new NpgsqlConnection(InsideOf("postgres"));
+        await server.OpenAsync(token);
+        try
+        {
+            foreach (var organization in others.Prepend(fund))
+            {
+                await admin.CreateAsync(organization, token);
+                await RunAsync(organization.DatabaseName, "CREATE TABLE work AS SELECT 'before' AS state");
+            }
+
+            async Task AssertOthersKeptAsync()
+            {
+                foreach (var other in others)
+                {
+                    Assert.Equal("before", await RunAsync(other.DatabaseName, "SELECT state FROM work"));
+                }
+            }
+
+            // A restore, whole.
+            var scratch = await admin.CreateRestoreDatabaseAsync(fund, token);
+            await RunAsync(scratch, "CREATE TABLE work AS SELECT 'restored' AS state");
+            await admin.ReplaceDatabaseAsync(fund, scratch, token);
+            Assert.Equal("restored", await RunAsync(fund.DatabaseName, "SELECT state FROM work"));
+            await AssertOthersKeptAsync();
+
+            // The second line: a registry that gives the very scratch name to another organization stops everything.
+            var taken = new Organization(Guid.NewGuid(), "TAKEN", "Чужа база", name + OrganizationDatabaseAdmin.PreviousSuffix);
+            _world.Master.Organizations.Add(taken);
+            await _world.Master.SaveChangesAsync(token);
+            scratch = await admin.CreateRestoreDatabaseAsync(fund, token);
+            Func<Task>[] refusals = [() => admin.ReplaceDatabaseAsync(fund, scratch, token), () => admin.DropReplacedDatabaseAsync(fund, token), () => admin.DropAsync(fund, token)];
+            foreach (var refusal in refusals)
+            {
+                Assert.Contains("(TAKEN)", (await Assert.ThrowsAsync<InvalidOperationException>(refusal)).Message, StringComparison.Ordinal);
+            }
+
+            Assert.Equal("restored", await RunAsync(fund.DatabaseName, "SELECT state FROM work"));
+            _world.Master.Organizations.Remove(taken);
+            await _world.Master.SaveChangesAsync(token);
+
+            // The deletion, with the scratch database left by the restore that was refused.
+            await admin.DropAsync(fund, token);
+            Assert.False(await admin.DatabaseExistsAsync(fund, token));
+            Assert.False(await admin.RestoreDatabaseExistsAsync(fund, token));
+            await AssertOthersKeptAsync();
+        }
+        finally
+        {
+            foreach (var database in new[] { name, name + OrganizationDatabaseAdmin.RestoreSuffix, name + OrganizationDatabaseAdmin.PreviousSuffix, name + "_old", name + "_rst" })
+            {
+                await TestDatabases.DropAsync(server, database, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
     public async Task A_failed_creation_removes_an_organization_only_while_the_database_says_it_is_being_created()
     {
         // Review R5-Q06: the cleanup reads the organization again; one that became active (a save whose answer was lost),

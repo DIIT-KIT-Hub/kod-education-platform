@@ -78,7 +78,7 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
             // Not the request's RequestAborted: this also runs the reactions delivered after the request succeeded (a
             // notification, a member's copy), which a client that went away must not cancel halfway (review M10). The
             // work itself takes the token its caller gives it.
-            var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, CancellationToken.None);
+            var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, OrganizationMiddleware.Changes(request.Request), CancellationToken.None);
             current.Use(OrganizationMiddleware.WithPermissions(request.User, permissions));
         }
         else

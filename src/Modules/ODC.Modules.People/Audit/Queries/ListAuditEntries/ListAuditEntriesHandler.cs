@@ -52,7 +52,14 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         var size = request.CurrentPageSize;
         var needed = request.CurrentPage * size;
         var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
-        if (!currentUser.Has(Permissions.Administration.AllOrganizations))
+        var platformOnly = false;
+        if (currentUser.Has(Permissions.Administration.AllOrganizations))
+        {
+            // Only here is the word special: an organization registered under it keeps its auditors to its own trail
+            // (review TEN-N2).
+            platformOnly = string.Equals(trail, PlatformTrail, StringComparison.OrdinalIgnoreCase);
+        }
+        else
         {
             // An organization's auditor reads its own trail only; another trail is not theirs to know of.
             var own = organization.Require().Code;
@@ -64,7 +71,6 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
             trail = own;
         }
 
-        var platformOnly = string.Equals(trail, PlatformTrail, StringComparison.OrdinalIgnoreCase);
         var sources = trail is null ? 1 + await db.Organizations.CountAsync(static o => o.State == OrganizationState.Active, cancellationToken) : 2;
         if (request.TooFarForMerge(sources) is { } tooFar)
         {

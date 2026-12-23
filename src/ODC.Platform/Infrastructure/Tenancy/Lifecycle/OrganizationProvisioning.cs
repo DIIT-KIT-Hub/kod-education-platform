@@ -226,10 +226,17 @@ public sealed partial class OrganizationProvisioning(
             return Result.Success();
         }
 
-        var normalized = code.Trim().ToUpperInvariant();
+        var normalized = Guard.Code(code, OrganizationUnit.CodeMaxLength);
         if (await master.Organizations.AnyAsync(o => o.Id != id && o.Code == normalized, cancellationToken))
         {
             return Error.Conflict(Texts.T("Організація з таким кодом уже існує."));
+        }
+
+        // Only a code that changes is held to the rules of a new one: an organization registered under a reserved word
+        // before keeps it.
+        if (normalized != organization.Code && await RefuseCodeAsync(normalized, id, cancellationToken) is { } refused)
+        {
+            return refused;
         }
 
         organization.Rename(code, name, shortName);
@@ -900,9 +907,14 @@ public sealed partial class OrganizationProvisioning(
     {
         var normalized = Guard.Code(code, OrganizationUnit.CodeMaxLength);
         var databaseName = databases.NameFor(normalized);
-        if (await master.Organizations.AnyAsync(o => o.Code == normalized || o.DatabaseName == databaseName, cancellationToken))
+        if (await master.Organizations.AnyAsync(o => o.Code == normalized, cancellationToken))
         {
             return Error.Conflict(Texts.T("Організація з кодом «{0}» вже існує.", normalized));
+        }
+
+        if (await RefuseCodeAsync(normalized, null, cancellationToken) is { } refused)
+        {
+            return refused;
         }
 
         var organization = new Organization(Guid.CreateVersion7(), normalized, name, databaseName, shortName);
@@ -926,6 +938,33 @@ public sealed partial class OrganizationProvisioning(
         await master.SaveChangesAsync(cancellationToken);
         registry.Invalidate();
         return organization;
+    }
+
+    /// <summary>
+    /// Why an organization may not take a new code: a reserved word (<see cref="OrganizationCodes"/>), or a code whose
+    /// database name is another organization's — the one it has, or the one its own code gives (review TEN-N1:
+    /// <c>FUND-OLD</c> and <c>FUND_OLD</c> are one database).
+    /// </summary>
+    /// <param name="code">The normalized code.</param>
+    /// <param name="own">The organization that takes it (null: a new one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> RefuseCodeAsync(string code, Guid? own, CancellationToken cancellationToken)
+    {
+        if (OrganizationCodes.RefusalOf(code) is { } reserved)
+        {
+            return Error.Validation(reserved);
+        }
+
+        var databaseName = databases.NameFor(code);
+        var others = await master.Organizations.AsNoTracking()
+            .Where(o => o.Id != own)
+            .Select(static o => new { o.Code, o.DatabaseName })
+            .ToListAsync(cancellationToken);
+        var same = others.Find(o => o.DatabaseName == databaseName || databases.NameFor(o.Code) == databaseName);
+        return same is null
+            ? null
+            : Error.Conflict(Texts.T("Код «{0}» дає назву бази даних «{1}», яку вже займає організація «{2}». Оберіть інший код.", code, databaseName, same.Code));
     }
 
     /// <summary>

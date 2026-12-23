@@ -277,8 +277,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   without an organization it throws `NoOrganizationException` (409 `no_organization`): fail closed.
 - **Permissions per organization**: the access token carries the union over the person's organizations
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
-  chosen organization (`OrganizationPermissions.Effective`, cached for a minute in `AccessCache`, `Changed()` drops
-  it): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
+  chosen organization (`OrganizationPermissions.Effective`; for a read cached for a minute in `AccessCache`, `Changed()`
+  drops it; for a change — any method but GET, HEAD, OPTIONS — read from the database: review PIPE-06): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
   permission of their token in every organization they do not work in, and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents they
@@ -289,7 +289,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away — by the role, a
   position, an individual permission, the import or the end of a membership (`UserDirectory.SaveMembersAsync`) — ends the
   holders' sessions (one's own: the other ones), and `OrganizationMiddleware` never takes them from the token alone: a
-  change asks the databases, a read the cache of a minute (JWT-01).
+  change asks the databases, a read the cache of a minute (JWT-01). When one of the person's organizations does not
+  answer, both keep only what the others confirm (review PIPE-05): an administrator whose only organization granting the
+  rights is down has no platform powers, reading included, until it answers (a read up to a minute longer).
 - **Every request names its permission**: `[RequirePermission]` or `[NoPermission("why")]` (the person's own data,
   rules in the handler) on every request type (`ModuleArchitectureTests`); the `AuthorizationDecorator` checks it in the
   organization of the request; `AddMessaging` refuses to register a request with neither (audit OPS-10), and a handler is
@@ -336,7 +338,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   after the request succeeded (a refused change grants nothing; the event goes through the outbox, so a crash in
   between loses nothing: it is delivered again, and only a message that went dead leaves the participation out until
   the route or the chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves, and only a member
-  (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person.
+  (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person, and adds
+  nobody to a group chat, the organization's own people included (`AddChatMembersHandler`, review TEN-N3).
   `EnsurePresentAsync` copies the profile and records a participation that is no admission
   (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for
   a platform administrator at work there (middleware); an admission turns it into one. `Memberships.ParticipateAsync` writes a
@@ -390,7 +393,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`Database`), the migrations as the owner (`Schema`), the root unit (`Structure`), then `Active`. A failure removes it
   all and is audited in the platform's trail (`organizations.creation-failed`, by the person who asked), so a database
   or roles of that name that already exist on the server are refused (409) before anything is registered. The
-  administrator's page asks again while it is being created. Seeding uses `CreateNowAsync` (the same steps at once). Renaming the root unit renames the organization; a
+  administrator's page asks again while it is being created. Seeding uses `CreateNowAsync` (the same steps at once). **Codes** (`OrganizationCodes`, reviews TEN-N1, TEN-N2): a new code and
+  one a rename changes begins with a letter or a digit and is none of the words the commands and the audit log read
+  specially (`PLATFORM`, `SHOW`, `ACCEPT`: a new such word goes there), and two codes that give one database name
+  (`A-B`, `A_B`) are refused (409); an organization registered before keeps its code. The databases of a restore are
+  `<database>$rst` and `<database>$old` — names `NameFor` never makes —, and before any database is dropped or renamed
+  the registry is asked whether another organization has it (`OrganizationDatabaseAdmin.EnsureNobodyElsesAsync`). Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again; carried out after `Organizations:DeletionGraceDays`, 7, unless they choose at once; cancellable until
   then: `POST /organizations/{id}/cancel-deletion`) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
@@ -612,7 +620,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
   chunk, every zip entry, safe names, and that the parts belong together: format 3, audit DB-10 — a random identifier the
   dump's encryption is bound to, the sizes and digests of both files in the manifest, sealed by `manifest.mac`, an HMAC
-  with the organization's key; earlier formats are refused: `BackupFolder`, `OpenBackup`), restored into `<database>_rst` and migrated, the files into a sibling folder; only
+  with the organization's key; earlier formats are refused: `BackupFolder`, `OpenBackup`), restored into `<database>$rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
   simply replaced; one a cut-off replacement left aside gets its name back first). **A restore erases no audit trail** (audit
   DB-04, `RestoredTrails`): the current one is kept first in an archive of the platform's (`<code>-replaced-…`, links and

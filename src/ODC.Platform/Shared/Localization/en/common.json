@@ -23,5 +23,9 @@
   "Підпис": "Signature",
   "РНОКПП": "Taxpayer ID",
   "Код може містити лише латинські літери, цифри, «-» та «_».": "The code may contain only Latin letters, digits, “-” and “_”.",
-  "Такої мови інтерфейсу немає. Оберіть українську або англійську.": "This interface language is not available. Choose Ukrainian or English."
+  "Такої мови інтерфейсу немає. Оберіть українську або англійську.": "This interface language is not available. Choose Ukrainian or English.",
+  "Код організації має починатися з латинської літери або цифри.": "An organization's code must begin with a Latin letter or a digit.",
+  "Код «{0}» зарезервовано для самого кабінету. Оберіть інший код.": "The code “{0}” is reserved for the cabinet itself. Choose another code.",
+  "Код «{0}» дає назву бази даних «{1}», яку вже займає організація «{2}». Оберіть інший код.": "The code “{0}” gives the database name “{1}”, which the organization “{2}” already takes. Choose another code.",
+  "Гість організації не може додавати людей до чату. Попросіть про це когось із її працівників.": "A guest of the organization cannot add people to a chat. Ask one of its employees to do it."
 }

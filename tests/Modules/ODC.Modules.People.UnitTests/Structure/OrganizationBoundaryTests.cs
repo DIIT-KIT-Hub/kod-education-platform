@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
@@ -9,6 +10,7 @@ using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
@@ -102,6 +104,39 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
 
         var every = (await _world.As(_world.Admin).SendAsync(new ListAuditEntriesQuery())).Ok();
         Assert.Equal(2, every.TotalCount);
+    }
+
+    [Fact]
+    public async Task An_auditor_of_an_organization_coded_as_the_platform_reads_only_its_own_trail()
+    {
+        // Review TEN-N2: the code of the organization was read as the word that selects the platform's trail. No new
+        // organization gets such a code; one registered before keeps it.
+        var auditor = _world.AddPerson("auditor@example.com", (_world.AHr, _world.AddRole("auditor", Permissions.Audit.View), true));
+        _world.Master.Organizations.Single(o => o.Id == _world.A.Id).Rename("PLATFORM", "Платформа", null);
+        _world.Master.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, AuditActions.SignIn, null, "Платформа", null, null, "Вхід платформного адміністратора", "10.0.0.9"));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _world.Db.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, AuditActions.DocumentCreated, null, "Працівник A", null, null, "Документ A", "10.0.0.1"));
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var world = _world;
+        var services = _world.As(auditor, added =>
+        {
+            var organization = new OrganizationContext();
+            organization.Enter(new Organization(world.A.Id, "PLATFORM", "Платформа", "odc_tests_org_a"), OrganizationAccess.Member);
+            added.AddSingleton(organization);
+        });
+
+        foreach (var trail in new[] { null, "platform", "PLATFORM" })
+        {
+            // The reads themselves are recorded there too, so the trail is more than the one entry.
+            var own = (await services.SendAsync(new ListAuditEntriesQuery { Trail = trail })).Ok();
+            Assert.Contains(own.Items, static e => e.Details == "Документ A");
+            Assert.DoesNotContain(own.Items, static e => e.Details == "Вхід платформного адміністратора");
+        }
+
+        // For a platform administrator the word still selects the platform's trail.
+        var platform = (await _world.As(_world.Admin).SendAsync(new ListAuditEntriesQuery { Trail = "platform" })).Ok();
+        Assert.Contains(platform.Items, static e => e.Details == "Вхід платформного адміністратора");
+        Assert.DoesNotContain(platform.Items, static e => e.Details == "Документ A");
     }
 
     [Fact]
