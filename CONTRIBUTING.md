@@ -9,7 +9,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 - .NET SDK 11.0.101+ (`global.json`: the newest installed 11.0.1xx is picked) with the runtime **11.0.1 or newer** (the security
   bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
-  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 16+ with the latest fixes (16.16, 17.12, 18.7, 19.0 or newer: `docs/DEPLOYMENT.md`; CI uses 19) with
+  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 19 with the latest fixes (`docs/DEPLOYMENT.md`; an older major release is refused) with
   an account that has `CREATEDB` and `CREATEROLE` (never `SUPERUSER`) for the tests.
 - Secrets in the user secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `ConnectionStrings:Administration`,
   `Seed:DemoPassword`, `Email:*`), never in files of the repository. For local runs set `Email:PickupDirectory` so

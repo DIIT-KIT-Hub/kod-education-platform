@@ -10,8 +10,10 @@ namespace ODC.Web.Migrations.Organization;
 /// the outbox and its audit trail, append-only by a trigger (<c>audit_entries_append_only</c>): a deletion only by a
 /// member of the table owner's role (<c>&lt;database&gt;_owner</c>) and only of the rows an archiving entry of the same
 /// transaction covers.
+/// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
+/// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261222092250_InitialCreate : Migration
+public partial class _20261223092840_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -22,6 +24,27 @@ public partial class _20261222092250_InitialCreate : Migration
 
         migrationBuilder.CreateSequence(
             name: "document_number_seq");
+
+        migrationBuilder.CreateTable(
+            name: "audit_checkpoints",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                sequence = table.Column<long>(type: "bigint", nullable: false),
+                hash = table.Column<byte[]>(type: "bytea", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                key_id = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false, collation: "C"),
+                seal = table.Column<byte[]>(type: "bytea", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_audit_checkpoints", x => x.id);
+                table.CheckConstraint("ck_audit_checkpoints_hash", "octet_length(hash) = 32");
+                table.CheckConstraint("ck_audit_checkpoints_kind", "\"kind\" IN ('Genesis', 'Periodic', 'Archive', 'Accepted')");
+                table.CheckConstraint("ck_audit_checkpoints_seal", "octet_length(seal) = 32");
+                table.CheckConstraint("ck_audit_checkpoints_sequence", "sequence >= 0 AND sequence < 4611686018427387904");
+            });
 
         migrationBuilder.CreateTable(
             name: "audit_entries",
@@ -43,6 +66,36 @@ public partial class _20261222092250_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_audit_entries", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "audit_links",
+            columns: table => new
+            {
+                sequence = table.Column<long>(type: "bigint", nullable: false),
+                entry_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The entry (audit_entries.id); no foreign key: a link outlives an entry removed past the trigger, and the verification names the removal."),
+                hash = table.Column<byte[]>(type: "bytea", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_audit_links", x => x.sequence);
+                table.CheckConstraint("ck_audit_links_hash", "octet_length(hash) = 32");
+                table.CheckConstraint("ck_audit_links_sequence", "sequence > 0 AND sequence < 4611686018427387904");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "audit_links_quarantine",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                sequence = table.Column<long>(type: "bigint", nullable: false),
+                entry_id = table.Column<Guid>(type: "uuid", nullable: false),
+                hash = table.Column<byte[]>(type: "bytea", nullable: false),
+                quarantined_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_audit_links_quarantine", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -161,6 +214,25 @@ public partial class _20261222092250_InitialCreate : Migration
             .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
+            name: "storage_reservations",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                area = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                owner_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The person who uploads: a member (an organization's database) or an account (the master); no foreign key, the row lives for the upload only."),
+                size = table.Column<long>(type: "bigint", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_storage_reservations", x => x.id);
+                table.CheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                table.CheckConstraint("ck_storage_reservations_size", "size > 0");
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
             name: "chat_members",
             columns: table => new
             {
@@ -207,6 +279,7 @@ public partial class _20261222092250_InitialCreate : Migration
                 text = table.Column<string>(type: "character varying(5000)", maxLength: 5000, nullable: false),
                 edited_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 is_deleted = table.Column<bool>(type: "boolean", nullable: false),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
@@ -252,7 +325,8 @@ public partial class _20261222092250_InitialCreate : Migration
                 count = table.Column<int>(type: "integer", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                origin_id = table.Column<Guid>(type: "uuid", nullable: true)
+                origin_id = table.Column<Guid>(type: "uuid", nullable: true),
+                source_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "The chat message (this database) or the comment under the news (the master) the preview quotes; no foreign key.")
             },
             constraints: table =>
             {
@@ -411,6 +485,7 @@ public partial class _20261222092250_InitialCreate : Migration
                 submitted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 completed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 signing_turn_user_id = table.Column<Guid>(type: "uuid", nullable: true),
+                signing_turn_started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 signing_turn_expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
                 file_content_type = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
@@ -657,6 +732,33 @@ public partial class _20261222092250_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "document_refusals",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                document_id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                refused_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_document_refusals", x => x.id);
+                table.ForeignKey(
+                    name: "fk_document_refusals_documents_document_id",
+                    column: x => x.document_id,
+                    principalTable: "documents",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_document_refusals_members_user_id",
+                    column: x => x.user_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
             name: "document_signatures",
             columns: table => new
             {
@@ -671,6 +773,7 @@ public partial class _20261222092250_InitialCreate : Migration
                 signed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 check = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                signed_file_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
                 cert_issuer = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                 cert_serial = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 cert_subject = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
@@ -747,19 +850,24 @@ public partial class _20261222092250_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_audit_checkpoints_sequence",
+            table: "audit_checkpoints",
+            column: "sequence");
+
+        migrationBuilder.CreateIndex(
             name: "ix_audit_entries_action",
             table: "audit_entries",
             column: "action");
 
         migrationBuilder.CreateIndex(
-            name: "ix_audit_entries_details",
+            name: "ix_audit_entries_details_trgm",
             table: "audit_entries",
             column: "details")
             .Annotation("Npgsql:IndexMethod", "gin")
             .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
 
         migrationBuilder.CreateIndex(
-            name: "ix_audit_entries_ip_address",
+            name: "ix_audit_entries_ip_address_trgm",
             table: "audit_entries",
             column: "ip_address")
             .Annotation("Npgsql:IndexMethod", "gin")
@@ -771,22 +879,34 @@ public partial class _20261222092250_InitialCreate : Migration
             column: "occurred_at");
 
         migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_organization",
+            table: "audit_entries",
+            columns: new[] { "entity_id", "occurred_at" },
+            filter: "entity_type = 'Organization'");
+
+        migrationBuilder.CreateIndex(
             name: "ix_audit_entries_trace_id",
             table: "audit_entries",
             column: "trace_id",
             filter: "trace_id IS NOT NULL");
 
         migrationBuilder.CreateIndex(
-            name: "ix_audit_entries_user_id",
-            table: "audit_entries",
-            column: "user_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_audit_entries_user_name",
+            name: "ix_audit_entries_user_name_trgm",
             table: "audit_entries",
             column: "user_name")
             .Annotation("Npgsql:IndexMethod", "gin")
             .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_links_entry_id",
+            table: "audit_links",
+            column: "entry_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_links_quarantine_sequence",
+            table: "audit_links_quarantine",
+            column: "sequence");
 
         migrationBuilder.CreateIndex(
             name: "ix_chat_attachments_chat_id",
@@ -797,6 +917,12 @@ public partial class _20261222092250_InitialCreate : Migration
             name: "ix_chat_attachments_message_id_chat_id",
             table: "chat_attachments",
             columns: new[] { "message_id", "chat_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_chat_attachments_storage_key",
+            table: "chat_attachments",
+            column: "storage_key")
+            .Annotation("Npgsql:IndexInclude", new[] { "size" });
 
         migrationBuilder.CreateIndex(
             name: "ix_chat_hidden_messages_chat_id",
@@ -854,6 +980,16 @@ public partial class _20261222092250_InitialCreate : Migration
             filter: "direct_key IS NOT NULL");
 
         migrationBuilder.CreateIndex(
+            name: "ix_document_refusals_document_id",
+            table: "document_refusals",
+            column: "document_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_document_refusals_user_id",
+            table: "document_refusals",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_document_signatures_document_id",
             table: "document_signatures",
             column: "document_id");
@@ -891,7 +1027,7 @@ public partial class _20261222092250_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "ix_documents_registration_number1",
+            name: "ix_documents_registration_number_trgm",
             table: "documents",
             column: "registration_number")
             .Annotation("Npgsql:IndexMethod", "gin")
@@ -903,7 +1039,7 @@ public partial class _20261222092250_InitialCreate : Migration
             columns: new[] { "status", "created_at" });
 
         migrationBuilder.CreateIndex(
-            name: "ix_documents_title",
+            name: "ix_documents_title_trgm",
             table: "documents",
             column: "title")
             .Annotation("Npgsql:IndexMethod", "gin")
@@ -936,9 +1072,9 @@ public partial class _20261222092250_InitialCreate : Migration
             filter: "read_at IS NULL");
 
         migrationBuilder.CreateIndex(
-            name: "ix_notifications_entity_id",
+            name: "ix_notifications_entity_id_user_id",
             table: "notifications",
-            column: "entity_id");
+            columns: new[] { "entity_id", "user_id" });
 
         migrationBuilder.CreateIndex(
             name: "ix_notifications_origin_id_user_id_kind",
@@ -954,14 +1090,15 @@ public partial class _20261222092250_InitialCreate : Migration
             filter: "read_at IS NOT NULL");
 
         migrationBuilder.CreateIndex(
+            name: "ix_notifications_source_id",
+            table: "notifications",
+            column: "source_id",
+            filter: "source_id IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_notifications_user_id_created_at",
             table: "notifications",
             columns: new[] { "user_id", "created_at" });
-
-        migrationBuilder.CreateIndex(
-            name: "ix_notifications_user_id_entity_id",
-            table: "notifications",
-            columns: new[] { "user_id", "entity_id" });
 
         migrationBuilder.CreateIndex(
             name: "ix_notifications_user_id_unread",
@@ -1006,7 +1143,8 @@ public partial class _20261222092250_InitialCreate : Migration
         migrationBuilder.CreateIndex(
             name: "ix_outbox_messages_processed_at",
             table: "outbox_messages",
-            column: "processed_at");
+            column: "processed_at",
+            filter: "processed_at IS NOT NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_permission_overrides_user_id_claim_type_claim_value",
@@ -1077,19 +1215,27 @@ public partial class _20261222092250_InitialCreate : Migration
             columns: new[] { "user_id", "organization_unit_id", "role_id" },
             unique: true);
 
-        // The audit trail is only added to: no update, no truncation, and a deletion only by a member of the table owner's
-        // role of the rows older than an archiving entry the same transaction wrote (the operator's audit-archive). The SQL
-        // is written out as it is when this migration is made (review R4-Q07): a migration never reads the application's
-        // code, whose constant (AuditArchives.AppendOnlySql) a later migration may change.
+        migrationBuilder.CreateIndex(
+            name: "ix_storage_reservations_area_owner_id",
+            table: "storage_reservations",
+            columns: new[] { "area", "owner_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_storage_reservations_expires_at",
+            table: "storage_reservations",
+            column: "expires_at");
+
+        // Every trigger of the trail and its chain, as AuditArchives.AppendOnlySql has it when this migration is made (review
+        // R4-Q07: a migration never reads the application's code, whose constant a later migration may change).
         migrationBuilder.Sql(
             """
-            CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
             BEGIN
                 IF TG_OP = 'DELETE'
                    -- Only the owner's role deletes: an archiving entry any writer of the trail may insert is no proof.
                    AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
                    AND EXISTS (
-                    SELECT 1 FROM audit_entries archived
+                    SELECT 1 FROM public.audit_entries archived
                     WHERE archived.action = 'audit.archived'
                       AND archived.xmin = pg_current_xact_id()::xid
                       -- CASE keeps the cast to the archiving entries whatever plan the server picks.
@@ -1105,6 +1251,79 @@ public partial class _20261222092250_InitialCreate : Migration
                 FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
             CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
                 FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
+            CREATE OR REPLACE FUNCTION audit_links_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+            BEGIN
+                IF TG_OP = 'DELETE'
+                   AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+                   AND (EXISTS (
+                        SELECT 1 FROM public.audit_checkpoints archived
+                        WHERE archived.kind = 'Archive'
+                          AND archived.xmin = pg_current_xact_id()::xid
+                          AND OLD.sequence <= archived.sequence)
+                    OR EXISTS (
+                        SELECT 1 FROM public.audit_links_quarantine moved
+                        WHERE moved.sequence = OLD.sequence
+                          AND moved.entry_id = OLD.entry_id
+                          AND moved.hash = OLD.hash
+                          AND moved.xmin = pg_current_xact_id()::xid)) THEN
+                    RETURN OLD;
+                END IF;
+                RAISE EXCEPTION 'audit_links is append-only' USING ERRCODE = 'insufficient_privilege';
+            END
+            $$;
+            CREATE OR REPLACE FUNCTION audit_links_next_number() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+            DECLARE
+                last_number bigint := (SELECT max(sequence) FROM public.audit_links);
+            BEGIN
+                IF NEW.sequence = last_number + 1
+                   OR (last_number IS NULL
+                       AND (NEW.sequence = 1
+                            OR EXISTS (
+                                SELECT 1 FROM public.audit_checkpoints boundary
+                                WHERE boundary.kind IN ('Archive', 'Accepted')
+                                  AND boundary.sequence = NEW.sequence - 1))) THEN
+                    RETURN NEW;
+                END IF;
+                RAISE EXCEPTION 'audit_links takes only the number after its last one' USING ERRCODE = 'check_violation';
+            END
+            $$;
+            CREATE OR REPLACE FUNCTION audit_checkpoints_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+            BEGIN
+                RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = 'insufficient_privilege';
+            END
+            $$;
+            CREATE OR REPLACE FUNCTION audit_checkpoints_boundary() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+            BEGIN
+                IF pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN
+                    RETURN NEW;
+                END IF;
+                RAISE EXCEPTION 'only the owner of audit_checkpoints writes an Archive or Accepted checkpoint' USING ERRCODE = 'insufficient_privilege';
+            END
+            $$;
+            DROP TRIGGER IF EXISTS audit_links_append_only ON audit_links;
+            DROP TRIGGER IF EXISTS audit_links_no_truncate ON audit_links;
+            DROP TRIGGER IF EXISTS audit_checkpoints_append_only ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_checkpoints_no_truncate ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_links_next_number ON audit_links;
+            DROP TRIGGER IF EXISTS audit_checkpoints_boundary ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_links_quarantine_append_only ON audit_links_quarantine;
+            DROP TRIGGER IF EXISTS audit_links_quarantine_no_truncate ON audit_links_quarantine;
+            CREATE TRIGGER audit_links_append_only BEFORE UPDATE OR DELETE ON audit_links
+                FOR EACH ROW EXECUTE FUNCTION audit_links_append_only();
+            CREATE TRIGGER audit_links_no_truncate BEFORE TRUNCATE ON audit_links
+                FOR EACH STATEMENT EXECUTE FUNCTION audit_links_append_only();
+            CREATE TRIGGER audit_checkpoints_append_only BEFORE UPDATE OR DELETE ON audit_checkpoints
+                FOR EACH ROW EXECUTE FUNCTION audit_checkpoints_append_only();
+            CREATE TRIGGER audit_checkpoints_no_truncate BEFORE TRUNCATE ON audit_checkpoints
+                FOR EACH STATEMENT EXECUTE FUNCTION audit_checkpoints_append_only();
+            CREATE TRIGGER audit_links_next_number BEFORE INSERT ON audit_links
+                FOR EACH ROW EXECUTE FUNCTION audit_links_next_number();
+            CREATE TRIGGER audit_checkpoints_boundary BEFORE INSERT ON audit_checkpoints
+                FOR EACH ROW WHEN (NEW.kind IN ('Archive', 'Accepted')) EXECUTE FUNCTION audit_checkpoints_boundary();
+            CREATE TRIGGER audit_links_quarantine_append_only BEFORE UPDATE OR DELETE ON audit_links_quarantine
+                FOR EACH ROW EXECUTE FUNCTION audit_checkpoints_append_only();
+            CREATE TRIGGER audit_links_quarantine_no_truncate BEFORE TRUNCATE ON audit_links_quarantine
+                FOR EACH STATEMENT EXECUTE FUNCTION audit_checkpoints_append_only();
             """);
     }
 
@@ -1113,8 +1332,20 @@ public partial class _20261222092250_InitialCreate : Migration
     {
         migrationBuilder.Sql(
             """
+            DROP TRIGGER IF EXISTS audit_links_quarantine_no_truncate ON audit_links_quarantine;
+            DROP TRIGGER IF EXISTS audit_links_quarantine_append_only ON audit_links_quarantine;
+            DROP TRIGGER IF EXISTS audit_checkpoints_boundary ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_checkpoints_no_truncate ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_checkpoints_append_only ON audit_checkpoints;
+            DROP TRIGGER IF EXISTS audit_links_next_number ON audit_links;
+            DROP TRIGGER IF EXISTS audit_links_no_truncate ON audit_links;
+            DROP TRIGGER IF EXISTS audit_links_append_only ON audit_links;
             DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;
             DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;
+            DROP FUNCTION IF EXISTS audit_checkpoints_boundary();
+            DROP FUNCTION IF EXISTS audit_checkpoints_append_only();
+            DROP FUNCTION IF EXISTS audit_links_next_number();
+            DROP FUNCTION IF EXISTS audit_links_append_only();
             DROP FUNCTION IF EXISTS audit_entries_append_only();
             """);
 
@@ -1122,7 +1353,16 @@ public partial class _20261222092250_InitialCreate : Migration
             name: "annulled_signatures");
 
         migrationBuilder.DropTable(
+            name: "audit_checkpoints");
+
+        migrationBuilder.DropTable(
             name: "audit_entries");
+
+        migrationBuilder.DropTable(
+            name: "audit_links");
+
+        migrationBuilder.DropTable(
+            name: "audit_links_quarantine");
 
         migrationBuilder.DropTable(
             name: "chat_attachments");
@@ -1135,6 +1375,9 @@ public partial class _20261222092250_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "chat_reactions");
+
+        migrationBuilder.DropTable(
+            name: "document_refusals");
 
         migrationBuilder.DropTable(
             name: "document_signatures");
@@ -1165,6 +1408,9 @@ public partial class _20261222092250_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "staff_positions");
+
+        migrationBuilder.DropTable(
+            name: "storage_reservations");
 
         migrationBuilder.DropTable(
             name: "chat_messages");

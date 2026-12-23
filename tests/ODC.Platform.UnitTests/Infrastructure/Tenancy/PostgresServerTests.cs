@@ -10,19 +10,13 @@ namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 public sealed class PostgresServerTests
 {
     [Theory]
-    [InlineData("16.0", null, "16.16")]
-    [InlineData("16.15", null, "16.16")]
-    [InlineData("16.16", null, null)]
-    [InlineData("17.11", null, "17.12")]
-    [InlineData("17.12", null, null)]
-    [InlineData("18.6", null, "18.7")]
-    [InlineData("18.7", null, null)]
     [InlineData("19.0", null, null)]
     [InlineData("19.1", null, null)]
     [InlineData("20.0", null, null)]
-    [InlineData("18.7", "18.8", "18.8")]
-    [InlineData("18.6", "18.1", "18.7")]
+    [InlineData("19.0", "19.1", "19.1")]
+    [InlineData("19.1", "19.1", null)]
     [InlineData("19.0", "18.8", null)]
+    [InlineData("20.0", "19.1", null)]
     [InlineData("20.0", "20.1", "20.1")]
     public void A_release_without_the_known_fixes_is_named_with_the_one_to_install(string version, string? configured, string? wanted)
     {
@@ -39,10 +33,10 @@ public sealed class PostgresServerTests
     }
 
     [Theory]
-    [InlineData("pg_dump (PostgreSQL) 18.7", "18.7")]
-    [InlineData("pg_dump (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)", "16.16")]
+    [InlineData("pg_dump (PostgreSQL) 19.0", "19.0")]
+    [InlineData("pg_dump (PostgreSQL) 19.1 (Ubuntu 19.1-1.pgdg24.04+1)", "19.1")]
     [InlineData("pg_restore (PostgreSQL) 19beta1", "19.0")]
-    [InlineData("something else 18.7", null)]
+    [InlineData("something else 19.0", null)]
     [InlineData("", null)]
     public void The_version_of_a_tool_is_read_from_its_answer(string output, string? version)
         => Assert.Equal(version, PostgresReleases.OfTool(output)?.ToString());
@@ -54,7 +48,7 @@ public sealed class PostgresServerTests
 
         Assert.Contains("PostgreSQL 18, the server of 19", PostgresReleases.ToolRefusalOf("pg_dump", new Version(18, 7), server), StringComparison.Ordinal);
         Assert.Null(PostgresReleases.ToolRefusalOf("pg_dump", new Version(19, 0), server));
-        Assert.Null(PostgresReleases.ToolRefusalOf("pg_dump", new Version(19, 0), new Version(16, 16)));
+        Assert.Null(PostgresReleases.ToolRefusalOf("pg_dump", new Version(20, 0), server));
     }
 
     [Fact]

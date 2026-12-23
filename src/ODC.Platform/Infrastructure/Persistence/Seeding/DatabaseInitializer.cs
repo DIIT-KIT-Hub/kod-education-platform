@@ -69,9 +69,10 @@ public sealed partial class DatabaseInitializer(
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
-    /// The oldest PostgreSQL server the cabinet runs on (<c>server_version_num</c> of 16.0; review R5-N10).
+    /// The oldest PostgreSQL server the cabinet runs on (<c>server_version_num</c> of 19.0; review R5-N10): the
+    /// only major release every test runs on (the owner's decision of 2026-12-23).
     /// </summary>
-    public const int MinimumServerVersion = 160000;
+    public const int MinimumServerVersion = 190000;
 
     /// <summary>
     /// The default unit types created for an empty catalog: code, name, organization flag, icon, description.
@@ -137,16 +138,16 @@ public sealed partial class DatabaseInitializer(
     ];
 
     /// <summary>
-    /// Why a PostgreSQL server of this version cannot serve the cabinet (review R5-N10): below 16 the grants of roles —
-    /// <c>CREATEROLE</c> without a superuser, the options of a membership (<c>SET</c>, <c>INHERIT</c>, <c>ADMIN</c>) the
-    /// organizations' roles and the master's creation rely on — follow other rules.
+    /// Why a PostgreSQL server of this version cannot serve the cabinet (review R5-N10): nothing tests the cabinet on an
+    /// older one, and below 16 even the grants of roles it relies on — <c>CREATEROLE</c> without a superuser, the options of
+    /// a membership (<c>SET</c>, <c>INHERIT</c>, <c>ADMIN</c>) — follow other rules.
     /// </summary>
-    /// <param name="serverVersionNumber">The server's <c>server_version_num</c> (e.g. 160004, 180001).</param>
+    /// <param name="serverVersionNumber">The server's <c>server_version_num</c> (e.g. 180007, 190000).</param>
     /// <returns>The reason to stop, or <see langword="null"/> when the version will do.</returns>
     public static string? ServerVersionRefusal(int serverVersionNumber)
         => serverVersionNumber >= MinimumServerVersion
             ? null
-            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The PostgreSQL server is version {serverVersionNumber / 10000}.{serverVersionNumber % 10000} (server_version_num {serverVersionNumber}); the cabinet needs PostgreSQL 16 or newer (its roles, CREATEROLE without a superuser and the options of role memberships follow the rules of 16+). Upgrade the server (docs/DEPLOYMENT.md).");
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The PostgreSQL server is version {serverVersionNumber / 10000}.{serverVersionNumber % 10000} (server_version_num {serverVersionNumber}); the cabinet needs PostgreSQL 19 or newer, the release it is tested on. Upgrade the server (docs/DEPLOYMENT.md).");
 
     /// <summary>
     /// Applies migrations and seeds the data.
@@ -166,7 +167,7 @@ public sealed partial class DatabaseInitializer(
         // Several servers starting at once take turns: the start creates roles, migrates and seeds, none of which may
         // run twice at the same time. The lock is always the master's own, on a session of its own like every other
         // lock, and confirmed before the steps that change what another start may be changing (review R5-Z02).
-        // A server older than PostgreSQL 16 stops the start here, before anything is asked of it (reviews R5-N10, R5-A01).
+        // A server older than PostgreSQL 19 stops the start here, before anything is asked of it (reviews R5-N10, R5-A01).
         await using var startLock = await TakeStartLockAsync(cancellationToken);
 
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then

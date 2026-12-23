@@ -23,7 +23,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build -- --filter-class OD
 dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build -- --coverage --coverage-output-format cobertura
 ```
 
-The first run on a server also builds the test databases. A build that fails keeps the old DLL, and `dotnet test
+Every run builds its test databases and drops them at the end. A build that fails keeps the old DLL, and `dotnet test
 --no-build` then quietly runs the old tests: check the build output for `error` (analyzer ids such as `xUnit2017` are
 lower-case and easy to miss in a filtered log).
 
@@ -66,10 +66,13 @@ since nobody signs without it).
   it rents a slot of the pool of `PostgresServer` (an assembly fixture) for the class, so classes run in parallel, each
   on its own pair `odc_tests_<n>` + `odc_tests_<n>_org`; each test empties the tables of both (`Reset()`: `DELETE` in
   dependants-first order, much faster than `TRUNCATE`).
-- The slots stay on the server between runs (creating and dropping databases is slow and serialized by the server): a
-  slot is built again (`EnsureCreated`) only when the models changed — the hash of their creation scripts is the comment
-  of the master database. A run holds a session advisory lock per slot, so two runs on one server never share one. To
-  remove them, drop the `odc_tests_*` databases.
+- **Nothing stays on the server after a run** (the owner's decision of 2026-12-23): `PostgresServer.DisposeAsync` drops
+  the slots the run made, and `TestRun` drops what a run that was cut off left — every `odc_tests_*`, `odc_it_<guid>*` and
+  `odc_t_*` database and role, by `TestRun.OwnsDatabase` / `OwnsRole` (`TestRunTests`) — when the last run ends: each one
+  holds a shared advisory lock, and only who gets it alone cleans. A test that makes a database of its own names it by one
+  of these patterns. A run holds a session advisory lock per slot too, so two runs on one server never share one. Only the
+  build server (`CI=true`) keeps the slots for its next test project: one is built again there (`EnsureCreated`) when the
+  models changed — the hash of their creation scripts is the comment of the master database.
 - The server comes from `ODC_TEST_DATABASE` (a connection string, for CI) or the user secrets of ODC.Web
   (`ConnectionStrings:Administration`, the account with `CREATEDB` and `CREATEROLE` like CI's, else
   `ConnectionStrings:Database`: `PostgresServer.FromUserSecrets`); only the database names are replaced, so the

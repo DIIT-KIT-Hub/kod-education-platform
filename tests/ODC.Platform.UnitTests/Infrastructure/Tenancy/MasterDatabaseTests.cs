@@ -107,26 +107,26 @@ public sealed class MasterDatabaseTests
 
     [Theory]
     [InlineData(150012, false)]
-    [InlineData(159999, false)]
-    [InlineData(160000, true)]
-    [InlineData(160004, true)]
-    [InlineData(180001, true)]
-    public void A_server_older_than_postgresql_16_stops_the_start_and_the_commands(int version, bool served)
+    [InlineData(180007, false)]
+    [InlineData(189999, false)]
+    [InlineData(190000, true)]
+    [InlineData(200001, true)]
+    public void A_server_older_than_postgresql_19_stops_the_start_and_the_commands(int version, bool served)
     {
-        // Review R5-N10: below 16 the grants of roles the cabinet relies on follow other rules; refused in every environment.
+        // Review R5-N10: nothing tests the cabinet on an older release; refused in every environment.
         var refusal = ODC.Platform.Infrastructure.Persistence.Seeding.DatabaseInitializer.ServerVersionRefusal(version);
 
         Assert.Equal(served, refusal is null);
         if (!served)
         {
-            Assert.Contains("PostgreSQL 16 or newer", refusal, StringComparison.Ordinal);
+            Assert.Contains("PostgreSQL 19 or newer", refusal, StringComparison.Ordinal);
             Assert.Contains($"server_version_num {version}", refusal, StringComparison.Ordinal);
         }
     }
 
     [Theory]
     [InlineData("13.22", 130022)]
-    [InlineData("15.14 (Debian 15.14-1.pgdg12+1)", 150014)]
+    [InlineData("18.7 (Debian 18.7-1.pgdg12+1)", 180007)]
     public async Task An_old_server_is_refused_before_anything_is_asked_of_it(string version, int number)
     {
         // Review R5-A01: every start and command takes a lock first, and its session sets idle_session_timeout, which
@@ -135,7 +135,7 @@ public sealed class MasterDatabaseTests
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => MasterLocks.TakeAsync(server.ConnectionString, MasterLocks.Start, TimeSpan.Zero, TestContext.Current.CancellationToken));
 
-        Assert.Contains("PostgreSQL 16 or newer", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("PostgreSQL 19 or newer", refused.Message, StringComparison.Ordinal);
         Assert.Contains($"server_version_num {number}", refused.Message, StringComparison.Ordinal);
         Assert.Empty(server.Asked);
     }

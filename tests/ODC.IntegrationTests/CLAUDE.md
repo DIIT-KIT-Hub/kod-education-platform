@@ -19,7 +19,7 @@ As in every test project, a failed build keeps the old DLL and `--no-build` runs
 - Databases: `odc_it_<guid>` (master) and one per organization (`odc_it_<guid>_org_org`, `…_org_fund`) on the server of `ODC_TEST_DATABASE` (a connection string; CI) or the user secrets of
   ODC.Web (`ConnectionStrings:Administration`, else `ConnectionStrings:Database`); only the database name is replaced. Without either every test skips (and
   fails on the build server: `CI=true`, `Required.SkipWhen`). All of
-  them (the master and every `…_org_*`, including organizations a test creates) are dropped at the end (`TestDatabases`:
+  them (the master and every `…_org_*`, including organizations a test creates) are dropped at the end, and those of a run that was cut off by the last run to end (`TestRun`, `tests/CLAUDE.md`; `TestDatabases`:
   the sessions the account may end, then a plain drop — never `WITH (FORCE)`, which fails for an account that is no
   superuser on an autovacuum worker cleaning a database just migrated, of `ODC.Testing` like `Required` and `Eventually`),
   and so are their roles (`odc_it_<guid>_app`, the master's application role the host connects as, and

@@ -70,7 +70,6 @@ public sealed class AdministrationAccountTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var setup = new Setup(PostgresServer.Configured!);
         await setup.OpenAsync(cancellationToken);
-        Assert.SkipWhen(await setup.ScalarAsync<int>("SELECT current_setting('server_version_num')::int", cancellationToken) < 160000, "Before PostgreSQL 16 CREATEROLE covers every role: there is no grant to reproduce.");
         var second = await setup.CreateAccountAsync(cancellationToken);
 
         // The first account (the one the tests are configured with) creates the roles and the database.

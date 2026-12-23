@@ -3,11 +3,5 @@
 # A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationListTests
 # After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
-Master|20261222092221_InitialCreate
-Master|20261222105534_AuditChain
-Master|20261223070031_SecurityAudit
-Master|20261223091014_PostgresPractices
-Organization|20261222092250_InitialCreate
-Organization|20261222105544_AuditChain
-Organization|20261223070038_SecurityAudit
-Organization|20261223091021_PostgresPractices
+Master|20261223092806_InitialCreate
+Organization|20261223092840_InitialCreate

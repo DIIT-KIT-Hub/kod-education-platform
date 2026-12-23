@@ -8,18 +8,18 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
 /// <summary>
 /// The PostgreSQL releases with the security fixes this release of the cabinet knows of (audit finding DB-03): the
-/// oldest good minor release of every supported major one. The releases of 2026-11-12 fixed the running of foreign code
-/// in the server and in <c>pg_dump</c> / <c>pg_restore</c>; 19.0 came after them (2026-11-19). An older server is no
+/// oldest good minor release of every supported major one. 19.0 (2026-11-19) came after the releases of 2026-11-12, which
+/// fixed the running of foreign code in the server and in <c>pg_dump</c> / <c>pg_restore</c>. An older minor release is no
 /// reason to stop — the database would be down for a patch the operator can install while the cabinet works —, so the
 /// start warns and <c>/health/ready</c> is degraded until it is updated. A major release not listed here is newer than
-/// this one and will do; one older than 16 never starts (<c>DatabaseInitializer.ServerVersionRefusal</c>).
+/// this one and will do; on one older than 19 the cabinet never starts (<c>DatabaseInitializer.ServerVersionRefusal</c>).
 /// </summary>
 public static partial class PostgresReleases
 {
     /// <summary>
     /// The oldest good release of each major one.
     /// </summary>
-    private static readonly Version[] Fixed = [new(16, 16), new(17, 12), new(18, 7), new(19, 0)];
+    private static readonly Version[] Fixed = [new(19, 0)];
 
     /// <summary>
     /// The oldest good release of the major release of a version.
@@ -69,7 +69,7 @@ public static partial class PostgresReleases
     }
 
     /// <summary>
-    /// Reads the version a tool prints (<c>pg_dump (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg24.04+1)</c>, <c>… 19beta1</c>).
+    /// Reads the version a tool prints (<c>pg_dump (PostgreSQL) 19.0 (Ubuntu 19.0-1.pgdg24.04+1)</c>, <c>… 20beta1</c>).
     /// </summary>
     /// <param name="output">What <c>--version</c> printed.</param>
     /// <returns>The version, or <see langword="null"/> when there is none.</returns>

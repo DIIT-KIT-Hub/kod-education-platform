@@ -93,7 +93,7 @@ internal sealed class NewsConfiguration :
         builder.ToTable("news_reactions");
 
         // One reaction per reader and target: the article itself (no comment) or one of its comments. Two partial indexes
-        // instead of NULLS NOT DISTINCT, which needs PostgreSQL 15.
+        // instead of one with NULLS NOT DISTINCT: each holds only its own rows.
         builder.HasIndex(static r => new { r.ArticleId, r.UserId })
             .IsUnique()
             .HasFilter("comment_id IS NULL")

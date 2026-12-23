@@ -13,15 +13,16 @@ namespace ODC.Testing.Databases;
 /// <summary>
 /// The PostgreSQL server of the tests and its pool of test databases. A slot is a pair — <c>odc_tests_&lt;n&gt;</c>
 /// (master) and <c>odc_tests_&lt;n&gt;_org</c> (organizations) — lent to one test class at a time
-/// (<see cref="PostgresDatabase"/>), so classes run in parallel on as many slots as run at once. Slots stay on the
-/// server between runs: creating and dropping databases is slow and serialized by the server, so a slot is built again
-/// only when the models changed (the hash of their creation scripts is the comment of the master database, written once
-/// both are complete). A run holds a session advisory lock per slot it uses, so two runs on one server never share a
-/// slot. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's user secrets
+/// (<see cref="PostgresDatabase"/>), so classes run in parallel on as many slots as run at once. The
+/// slots are dropped when the run ends, and whatever a run that was cut off left goes with the last one to end
+/// (<see cref="TestRun"/>). Only the build server, thrown away as a whole, keeps them for its next test project: a slot found
+/// there is built again only when the models changed (the hash of their creation scripts is the comment of the master
+/// database, written once both are complete). A run holds a session advisory lock per slot it uses, so two runs on one
+/// server never share a slot. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's user secrets
 /// of ODC.Web (<see cref="FromUserSecrets"/>); only the database names are replaced, so the developer's data is never
 /// touched.
 /// </summary>
-public sealed class PostgresServer : IAsyncDisposable
+public sealed class PostgresServer : IAsyncLifetime
 {
     /// <summary>
     /// The user-secrets id of ODC.Web.
@@ -34,12 +35,17 @@ public sealed class PostgresServer : IAsyncDisposable
     private const int LockSpace = 0x0D_C7E5;
 
     /// <summary>
+    /// How many slots are dropped at once: a drop waits for a checkpoint, which drops made together share.
+    /// </summary>
+    private const int DropsAtOnce = 4;
+
+    /// <summary>
     /// The slots this run holds that no class uses.
     /// </summary>
     private static readonly ConcurrentBag<Lease> Free = [];
 
     /// <summary>
-    /// Every slot this run holds (their locks are released at its end).
+    /// Every slot this run holds (dropped at its end).
     /// </summary>
     private static readonly ConcurrentQueue<Lease> Held = [];
 
@@ -47,6 +53,11 @@ public sealed class PostgresServer : IAsyncDisposable
     /// The hash of the creation scripts of both models, computed once.
     /// </summary>
     private static readonly Lazy<string> ModelHash = new(ComputeModelHash);
+
+    /// <summary>
+    /// The run of this test project, or null without a server and on the build server.
+    /// </summary>
+    private TestRun? _run;
 
     /// <summary>
     /// Gets the configured connection string of the server, or null when none is configured.
@@ -105,11 +116,24 @@ public sealed class PostgresServer : IAsyncDisposable
     public static void Return(Lease lease) => Free.Add(lease);
 
     /// <inheritdoc />
+    public async ValueTask InitializeAsync()
+    {
+        if (Configured is not null && !Required.OnBuildServer)
+        {
+            _run = await TestRun.BeginAsync(Configured, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        while (Held.TryDequeue(out var lease))
+        // The pools of the test classes keep connections to the databases about to go.
+        NpgsqlConnection.ClearAllPools();
+        await Parallel.ForEachAsync(Held, new ParallelOptions { MaxDegreeOfParallelism = DropsAtOnce }, static (lease, _) => lease.DisposeAsync());
+        Held.Clear();
+        if (_run is not null)
         {
-            await lease.DisposeAsync();
+            await _run.DisposeAsync();
         }
     }
 
@@ -229,10 +253,33 @@ public sealed class PostgresServer : IAsyncDisposable
         }
 
         /// <summary>
-        /// Releases the slot's lock (the databases stay for the next run).
+        /// Drops the slot's databases, still under its lock (the build server keeps them for the next test project), and
+        /// releases the lock.
         /// </summary>
         /// <returns>A task that completes when the session is closed.</returns>
-        public ValueTask DisposeAsync() => _lock.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await using (_lock)
+            {
+                if (Required.OnBuildServer)
+                {
+                    return;
+                }
+
+                try
+                {
+                    foreach (var connection in new[] { OrganizationConnectionString, MasterConnectionString })
+                    {
+                        await TestDatabases.DropAsync(_lock, new NpgsqlConnectionStringBuilder(connection).Database!, CancellationToken.None);
+                    }
+                }
+                catch (NpgsqlException)
+                {
+                    // Still in use, or the server went away: no reason to fail tests that passed. The last run to end
+                    // tries again (TestRun).
+                }
+            }
+        }
 
         /// <summary>
         /// Builds the statement that deletes every row of the tables, in their order. Deleting the few rows of a test is

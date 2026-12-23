@@ -567,7 +567,7 @@ installed Edge instead of a downloaded browser).
 
 ```bash
 pnpm build
-pnpm e2e:server             # (another terminal) ODC.Web on https://localhost:7181, isolated; --fresh starts over
+pnpm e2e:server             # (another terminal) ODC.Web on https://localhost:7181, isolated; Ctrl+C removes its databases
 pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E_TRACE=1 keeps a trace of a failure
 ```
 
@@ -580,7 +580,9 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   degraded; review R7-X03), and `RateLimits:Account` and `RateLimits:AnonymousAccount` 600 instead of 20 and 120 a minute (every spec signs in from one address,
   so the limit answered 429 to a fast run: review R7-A02; the limit itself is tested by `RateLimitTests` of the
   integration tests). `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
-  newest PostgreSQL in Program Files) and `e2e/.state`. The launch configuration `odc-e2e` runs it with `--fresh`.
+  newest PostgreSQL in Program Files) and `e2e/.state`, and stopping the server (Ctrl+C) removes the same, so no run
+  leaves databases behind; `--keep` keeps them for the next start (CI does too). One killed outright cannot: the next
+  `--fresh` does it. The launch configuration `odc-e2e` runs it with `--fresh`.
 - Reading the connection string (the database a `ConnectionStrings__Database` names, the `_e2e` suffix, the psql
   environment of `--fresh`) lives in `scripts/connection-string.mjs`; `scripts/connection-string.test.mjs` runs with
   `pnpm test` (a key such as `Database` once lost its letter s there and CI never started the server).

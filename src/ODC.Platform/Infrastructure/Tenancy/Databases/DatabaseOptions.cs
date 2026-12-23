@@ -112,11 +112,11 @@ public sealed class DatabaseOptions
     public bool SeparateRole { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the oldest PostgreSQL release the operator trusts (e.g. <c>18.8</c>): it raises the minimum of its
+    /// Gets or sets the oldest PostgreSQL release the operator trusts (e.g. <c>19.1</c>): it raises the minimum of its
     /// major release (<see cref="PostgresReleases"/>) after a security bulletin newer than this release of the cabinet,
     /// for the warning of the start, the readiness and the client tools; a lower one changes nothing.
     /// </summary>
-    [RegularExpression(@"^\d{2}\.\d{1,3}$", ErrorMessage = "Database:MinimumServerVersion має бути випуском PostgreSQL, наприклад 18.8.")]
+    [RegularExpression(@"^\d{2}\.\d{1,3}$", ErrorMessage = "Database:MinimumServerVersion має бути випуском PostgreSQL, наприклад 19.1.")]
     public string? MinimumServerVersion { get; set; }
 
     /// <summary>

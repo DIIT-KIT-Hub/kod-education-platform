@@ -73,17 +73,17 @@ Secrets live in user-secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `Co
 `Seed:DemoPassword`, `Email:*`). Never print or commit them. The local accounts are those of production
 (`docs/DEVELOPMENT.md`): the master's owner `odc` without powers, `odc_admin` with `CREATEDB` and `CREATEROLE`, the
 requests as `odc_app`; `postgres` is not used by the app, and the tests (unit, integration, e2e) take the
-administration account, like CI's. There is no admin password anywhere: the first administrator (`Seed:AdminEmail`) is created without a
+administration account, like CI's, and drop their databases when a run ends (`tests/CLAUDE.md`; the e2e server when it stops). There is no admin password anywhere: the first administrator (`Seed:AdminEmail`) is created without a
 password and activates the account by e-mail like everyone else. For your own runs set `Email:PickupDirectory` so
 codes land in `.eml` files instead of real mailboxes (the user's secrets contain a real SMTP server).
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-22, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-23, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before the squash of 2026-12-22 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-23 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -509,7 +509,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `migrate` with the administration account, owned by the owner (`OrganizationDatabaseAdmin.EnsureMasterDatabaseAsync`:
   the master is opened first, the database `postgres` only when the server says it does not exist — review R5-Z03 —,
   the account takes `SET` on the owner's role for the statement and gives it back; one that may not stops the start
-  naming the `CREATE DATABASE` a superuser runs; review R5-N07), and a server older than PostgreSQL 16 stops the start
+  naming the `CREATE DATABASE` a superuser runs; review R5-N07), and a server older than PostgreSQL 19 stops the start
   and every command (`DatabaseInitializer.ServerVersionRefusal`, review R5-N10; `MasterLocks.TakeAsync` asks it by the
   version the server tells on connecting, before any query: PostgreSQL 13 does not know `idle_session_timeout`, review
   R5-A01). `Database:SeparateRole=false` or an owner's connection string without a password (or a
@@ -783,7 +783,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   start —, which the lock sessions turn off; the connections name themselves by their work (`odc`, `odc-org`, `odc-log`, `odc-lock`)
   (`application_name`). The start warns when the master's locale does not fold Ukrainian letters or a database's
   collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`), and when the server lacks known security fixes, which also degrades the
-  readiness (`PostgresReleases`: 16.16, 17.12, 18.7, 19.0; `Database:MinimumServerVersion` raises one; audit DB-03 —
+  readiness (`PostgresReleases`: 19.0, the oldest major release the cabinet starts on; `Database:MinimumServerVersion` raises it; audit DB-03 —
   raise the table with every PostgreSQL bulletin; docs/DEPLOYMENT.md, «Сервер
   PostgreSQL»).
 

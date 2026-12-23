@@ -7,7 +7,8 @@
 //
 // `--fresh` drops the tests' databases (the master `…_e2e` with its application role `…_e2e_app` and its organizations'
 // databases and roles, through psql: `PSQL`, else PATH, else the newest PostgreSQL under Program Files) and `e2e/.state`
-// first; nothing else is touched.
+// first; nothing else is touched. The same goes when the server stops (Ctrl+C), so the runs leave nothing on the
+// developer's PostgreSQL; `--keep` leaves it all for the next start, and so does CI, whose server is thrown away.
 //
 // Environment: E2E_PORT (7181), E2E_CONFIGURATION (Lead: the developer's own instance often locks bin/Debug),
 // E2E_PASSWORD, ConnectionStrings__Database (CI), PSQL.
@@ -122,7 +123,7 @@ function dropTestDatabases(connection) {
     const settings = parseConnection(connection);
     const database = databaseOf(connection);
     if (!database?.endsWith("_e2e") || !/^[A-Za-z0-9_]+$/.test(database)) {
-        throw new Error("--fresh drops only a database whose name ends with _e2e (letters, digits and _ only).");
+        throw new Error("Only a database whose name ends with _e2e (letters, digits and _ only) is dropped.");
     }
 
     // DROP DATABASE cannot run in a function or a transaction: psql runs the statements it generates (\gexec).
@@ -148,6 +149,16 @@ function dropTestDatabases(connection) {
     });
 }
 
+/**
+ * Drops the tests' databases with everything the server kept on disk: its files are encrypted with keys of that database.
+ * @param connection The connection string of the tests' master database.
+ */
+function removeTestData(connection) {
+    dropTestDatabases(connection);
+    // The server's last log line may still be on its way to the disk.
+    rmSync(state, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
 mkdirSync(join(state, "mail"), { recursive: true });
 if (!existsSync(join(client, "dist", "index.html"))) {
     throw new Error("Build the client first: pnpm build");
@@ -155,8 +166,7 @@ if (!existsSync(join(client, "dist", "index.html"))) {
 
 const database = testDatabase();
 if (process.argv.includes("--fresh")) {
-    dropTestDatabases(database);
-    rmSync(state, { recursive: true, force: true });
+    removeTestData(database);
     mkdirSync(join(state, "mail"), { recursive: true });
 }
 
@@ -197,6 +207,7 @@ const environment = {
     Signing__TrustList__CacheFolder: join(state, "eusign"),
 };
 
+const keep = process.argv.includes("--keep") || process.env.CI === "true";
 const server = spawn("dotnet", ["run", "--project", web, "-c", configuration, "--no-launch-profile", "-p:SkipClientBuild=true"], {
     cwd: repository,
     env: environment,
@@ -206,4 +217,15 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => server.kill(signal));
 }
 
-server.on("exit", (code) => process.exit(code ?? 0));
+server.on("exit", (code) => {
+    if (!keep) {
+        try {
+            removeTestData(database);
+        } catch {
+            // The message of psql is above; the error itself could name the connection.
+            console.error("The tests' databases or e2e/.state were not removed: the next start with --fresh removes them.");
+        }
+    }
+
+    process.exit(code ?? 0);
+});

@@ -47,14 +47,13 @@ internal static class MasterLocks
     /// <summary>
     /// The settings of a lock's session: no timeouts of idling, of a statement, of a wait for a lock or of a transaction,
     /// whatever the role or the server sets (the application role has its own:
-    /// <see cref="OrganizationDatabaseAdmin.ApplicationRoleSettings"/>, and a wait for a lock is one statement;
-    /// <c>transaction_timeout</c> exists since PostgreSQL 17, so it is set only where the server knows it), and the
+    /// <see cref="OrganizationDatabaseAdmin.ApplicationRoleSettings"/>, and a wait for a lock is one statement), and the
     /// server's own TCP keepalive (<c>@keepalive</c> seconds; a Unix domain socket ignores it).
     /// </summary>
     private const string Settings = """
         SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false),
                set_config('statement_timeout', '0', false), set_config('lock_timeout', '0', false),
-               (SELECT set_config(s.name, '0', false) FROM pg_settings s WHERE s.name = 'transaction_timeout'),
+               set_config('transaction_timeout', '0', false),
                set_config('tcp_keepalives_idle', @keepalive, false), set_config('tcp_keepalives_interval', @keepalive, false)
         """;
 
@@ -121,7 +120,7 @@ internal static class MasterLocks
     /// until it is free (only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The lock, or <see langword="null"/> when another one held it all the while.</returns>
-    /// <exception cref="InvalidOperationException">When the server is older than PostgreSQL 16.</exception>
+    /// <exception cref="InvalidOperationException">When the server is older than PostgreSQL 19.</exception>
     public static async Task<MasterLock?> TakeAsync(string masterConnectionString, string key, TimeSpan wait, CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(SessionOf(masterConnectionString));

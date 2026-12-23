@@ -1154,11 +1154,10 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <returns>The clauses, beginning with a space, or an empty text.</returns>
     private static Task<string> ReadLocaleAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
     {
-        // The locale of the ICU and builtin providers is daticulocale in PostgreSQL 16 and datlocale since 17.
         const string Locale = """
             WITH template AS (
                 SELECT d.datname, d.encoding, d.datcollate, d.datctype, d.datlocprovider,
-                       coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') AS locale, d.daticurules AS rules
+                       d.datlocale AS locale, d.daticurules AS rules
                 FROM pg_database d WHERE d.datname IN ('template0', 'template1'))
             SELECT coalesce((
                 SELECT format(' ENCODING %L LC_COLLATE %L LC_CTYPE %L', pg_encoding_to_char(t.encoding), t.datcollate, t.datctype)

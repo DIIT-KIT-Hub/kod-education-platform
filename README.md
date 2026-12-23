@@ -160,7 +160,7 @@ tests/
 
 ## Швидкий запуск
 
-Потрібні .NET SDK 11, PostgreSQL 16+, Node.js 24+ і pnpm (на Linux — ще LD_LIBRARY_PATH з текою модулів бібліотеки ІІТ, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). Задайте секрети `src/ODC.Web` (`ConnectionStrings:Database`,
+Потрібні .NET SDK 11, PostgreSQL 19+, Node.js 24+ і pnpm (на Linux — ще LD_LIBRARY_PATH з текою модулів бібліотеки ІІТ, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). Задайте секрети `src/ODC.Web` (`ConnectionStrings:Database`,
 `Seed:AdminEmail`, `Email:*` або `Email:PickupDirectory`), запустіть `dotnet run --project src/ODC.Web --launch-profile https`
 і відкрийте <https://localhost:7180>: міграції, засів і збірка клієнта виконуються самі. Покроково — у
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

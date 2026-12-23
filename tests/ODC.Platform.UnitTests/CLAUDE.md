@@ -76,7 +76,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 - the master's two accounts (`MasterDatabaseTests`: the application role's password derived from the owner's and the
   database, the owner's and the application's connection strings, the requests left with the owner without a password or
   with `Database:SeparateRole=false`, the role's connection limit — the pools of every server and of an operator command
-  and every lock, review R5-Y05 —, a server older than PostgreSQL 16 refused (R5-N10), what it may do with each table
+  and every lock, review R5-Y05 —, a server older than PostgreSQL 19 refused (R5-N10), what it may do with each table
   (`MasterAccessOf`), the refusals before any connection, the log's pool in the budget; `MasterRoleTests` on
   **PostgreSQL** under an owner with only `CREATEDB` and `CREATEROLE`: the role created and repaired by every start — a
   powerful one refused, a password that no longer signs in set again, a new owner's password deriving a new one —, the
@@ -115,7 +115,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   insert: audit DB-09 —; only the next number linked, an archive's or an acceptance's checkpoint only the owner's, and an
   impossible link set aside by the operator's acceptance: audit DB-08);
 - what the cabinet asks of PostgreSQL (`PostgresServerTests`: the releases with the known fixes, the versions of the
-  tools and their TLS settings: audit DB-03, DB-07);
+  tools and their TLS settings: audit DB-03, DB-07) and which databases and roles the end of a test run may drop
+  (`TestRunTests`);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`SecurityTests`: headers and CSP, the photo requirement, permission policies, the current user);
@@ -132,5 +133,5 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   role only reading its migrations' history and a suspension emptying only that organization's pools, and that only a
   refused password counts as a wrong one (`SignInWithAsync`, review R4-X07), and that the application role creates
   nothing in a database whose schema `public` belongs to another account — what `pg_upgrade` from PostgreSQL 14 leaves,
-  with an ordinary account in the superuser's place (reviews R2-A01, R2-A02). A server older than PostgreSQL 16 is
+  with an ordinary account in the superuser's place (reviews R2-A01, R2-A02). A server older than PostgreSQL 19 is
   played by `Support/OldPostgresServer` (its greeting only: review R5-A01).
