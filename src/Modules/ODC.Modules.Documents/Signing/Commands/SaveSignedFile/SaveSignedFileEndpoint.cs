@@ -26,7 +26,7 @@ internal sealed class SaveSignedFileEndpoint : IEndpoint
             .RequirePermission(Permissions.Signing.Use)
             .RequireRateLimiting(SigningRateLimitPolicies.SignedFiles)
             .LimitRequestSize(limit)
-            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = limit });
+            .WithFormOptions(multipartBodyLengthLimit: limit);
     }
 
     /// <summary>
