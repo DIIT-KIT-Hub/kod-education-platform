@@ -110,7 +110,7 @@ public sealed class ModuleArchitectureTests
 
         Assert.Empty(ServerAssemblies.Types()
             .SelectMany(static type => type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).Cast<MethodBase>()
-                .Concat(typeof(ApiControllerBase).IsAssignableFrom(type) ? type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) : []))
+                .Concat(typeof(IEndpoint).IsAssignableFrom(type) ? type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly) : []))
             .Where(method => method.GetParameters().Any(p => handlers.Contains(p.ParameterType)))
             .Select(static method => $"{method.DeclaringType!.FullName}.{method.Name}"));
     }
@@ -159,11 +159,11 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
-    public void Handlers_controllers_and_reactions_are_internal_and_sealed()
+    public void Handlers_endpoints_and_reactions_are_internal_and_sealed()
     {
         var violations =
             from type in ServerAssemblies.Modules.SelectMany(static a => a.GetTypes())
-            where (typeof(ApiControllerBase).IsAssignableFrom(type)
+            where (typeof(IEndpoint).IsAssignableFrom(type)
                    || type.GetInterfaces().Any(static i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>) || i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>))))
                   && (type.IsVisible || !type.IsSealed)
             select type.FullName;

@@ -1,8 +1,8 @@
 namespace ODC.Platform.Endpoints;
 
 /// <summary>
-/// The addresses of the REST API that the code builds itself: the <c>Location</c> of what an action created, the address of
-/// a file in an answer. The addresses an action answers at are in its route.
+/// The base of the addresses of the REST API: of the groups the features map and of what the code builds itself (the
+/// <c>Location</c> of what a request created, the address of a file in an answer).
 /// </summary>
 public static class ApiRoutes
 {

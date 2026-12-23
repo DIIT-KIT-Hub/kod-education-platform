@@ -1,8 +1,8 @@
 namespace ODC.Platform.Security;
 
 /// <summary>
-/// The names of the rate limit policies: an action names its policy (<c>[EnableRateLimiting]</c>), and the module of the
-/// action (the host for <see cref="PeopleSearch"/> and <see cref="ExpensiveReads"/>) registers it under the same name with the limits of the settings.
+/// The names of the rate limit policies: an endpoint names its policy (<c>RequireRateLimiting</c>), and the module of the
+/// endpoint (the host for <see cref="PeopleSearch"/> and <see cref="ExpensiveReads"/>) registers it under the same name with the limits of the settings.
 /// </summary>
 public static class RateLimitPolicies
 {

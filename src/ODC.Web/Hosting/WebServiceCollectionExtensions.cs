@@ -15,7 +15,6 @@ using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
-using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
@@ -33,7 +32,7 @@ namespace ODC.Web.Hosting;
 internal static class WebServiceCollectionExtensions
 {
     /// <summary>
-    /// The largest body of a request whose action names no limit of its own (audit RATE-12; Kestrel's default is 30 MB, for the
+    /// The largest body of a request whose endpoint names no limit of its own (audit RATE-12; Kestrel's default is 30 MB, for the
     /// anonymous sign-in too): the longest news article, 200 000 characters as JSON, fits.
     /// </summary>
     public const long MaxRequestSize = 1024 * 1024;
@@ -48,11 +47,10 @@ internal static class WebServiceCollectionExtensions
         /// <returns>The service collection.</returns>
         public IServiceCollection AddWebServices(IConfiguration configuration)
         {
-            // The REST API: the controllers of the modules. What they read (MVC), what they answer (typed results) and the
-            // OpenAPI document follow the same conventions, so the generated client types match the real payloads (enums as
-            // names, numbers as numbers).
-            services.AddApiControllers(ModuleCatalog.Assemblies);
-            services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(static options => ConfigureJson(options.JsonSerializerOptions));
+            // The REST API: the endpoints of the modules. What they read, what they answer and the OpenAPI document follow the
+            // same conventions, so the generated client types match the real payloads (enums as names, numbers as numbers). A
+            // request that cannot be read is an exception in every environment, so its answer is ours (ApiExceptionHandler).
+            services.Configure<RouteHandlerOptions>(static options => options.ThrowOnBadRequest = true);
             services.ConfigureHttpJsonOptions(static options => ConfigureJson(options.SerializerOptions));
 
             // Every problem answer names its request by the trace identifier (32 hexadecimal digits, as the audit entries and
@@ -82,6 +80,7 @@ internal static class WebServiceCollectionExtensions
             {
                 options.AddSchemaTransformer<NonNullableEnumSchemaTransformer>();
                 options.AddSchemaTransformer<NullableDictionaryValueSchemaTransformer>();
+                options.AddOperationTransformer<AnyMediaTypeOperationTransformer>();
             });
 
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
@@ -104,8 +103,8 @@ internal static class WebServiceCollectionExtensions
                 options.Preload = configuration.GetValue("Security:Hsts:Preload", false);
             });
 
-            // No "Server: Kestrel": the answers do not name the server software. A request is small unless its action says
-            // otherwise ([RequestSizeLimit]: the uploads, the signing relay, a confirmation with a signature).
+            // No "Server: Kestrel": the answers do not name the server software. A request is small unless its endpoint says
+            // otherwise (LimitRequestSize: the uploads, the signing relay, a confirmation with a signature).
             services.Configure<KestrelServerOptions>(static options =>
             {
                 options.AddServerHeader = false;

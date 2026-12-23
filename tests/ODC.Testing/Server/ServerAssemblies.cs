@@ -19,7 +19,7 @@ internal static class ServerAssemblies
     /// <summary>
     /// Gets the platform (<c>ODC.Platform</c>).
     /// </summary>
-    public static Assembly Platform => typeof(ApiControllerBase).Assembly;
+    public static Assembly Platform => typeof(IEndpoint).Assembly;
 
     /// <summary>
     /// Gets the host (<c>ODC.Web</c>).
@@ -48,10 +48,10 @@ internal static class ServerAssemblies
     public static IEnumerable<Type> Types() => All.SelectMany(static a => a.GetTypes());
 
     /// <summary>
-    /// Lists the controllers of the server.
+    /// Lists the endpoints of the modules: a class per address, in the folder of its use case.
     /// </summary>
-    /// <returns>The controllers.</returns>
-    public static IEnumerable<Type> Controllers() => Types().Where(static type => typeof(ApiControllerBase).IsAssignableFrom(type) && !type.IsAbstract);
+    /// <returns>The classes.</returns>
+    public static IEnumerable<Type> Endpoints() => Types().Where(static type => typeof(IEndpoint).IsAssignableFrom(type) && !type.IsInterface);
 
     /// <summary>
     /// Finds the module of a type: the namespace segment after <c>ODC.Modules</c> (a module's contracts belong to it).

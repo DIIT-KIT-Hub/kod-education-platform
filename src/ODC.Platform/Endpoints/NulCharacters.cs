@@ -9,7 +9,7 @@ namespace ODC.Platform.Endpoints;
 /// <summary>
 /// Refuses a request whose values hold the character U+0000 (ZAP D1): PostgreSQL cannot store it in text, so such a
 /// value used to fail at the database with 500 — even on the anonymous sign-in. The filter of the
-/// controllers checks every value an action binds from the request before it runs: route and query values, JSON bodies
+/// API checks every value an endpoint binds from the request before it runs: route and query values, JSON bodies
 /// and form models (their text, nested records and lists) and the names of uploaded files; services and the request's
 /// own objects are skipped. The answer is 400 with the code <see cref="ErrorCode"/>. A converter of every JSON string
 /// would do the same for bodies, but it would turn every string of the OpenAPI document into an untyped schema.

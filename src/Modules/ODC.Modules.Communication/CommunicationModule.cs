@@ -1,15 +1,21 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Endpoints;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Services;
+using ODC.Modules.Communication.Media.Endpoints;
+using ODC.Modules.Communication.Media.Services;
+using ODC.Modules.Communication.News.Discussion.Endpoints;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.News.Endpoints;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
 using ODC.Modules.Communication.PublicApi;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Endpoints;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
@@ -50,6 +56,7 @@ public sealed class CommunicationModule : IModule
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
+        services.AddScoped<ImageReader>();
         services.AddScoped<NewsService>();
         services.AddScoped<INewsImageAccess, NewsImageAccess>();
         services.AddScoped<DiscussionAccess>();
@@ -84,5 +91,16 @@ public sealed class CommunicationModule : IModule
             options.AddPolicy(RateLimitPolicies.ChatMessages, context =>
                 PersonRateLimits.Within(context, RateLimitPolicies.ChatMessages, limits.ChatMessages, minute));
         });
+    }
+
+    /// <inheritdoc />
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapChats();
+        endpoints.MapMedia();
+        endpoints.MapNewsCategories();
+        endpoints.MapNews();
+        endpoints.MapNewsDiscussion();
+        endpoints.MapTickets();
     }
 }

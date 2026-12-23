@@ -3,9 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -141,7 +139,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Assert.True(gaps.Count == 0, "The matrix has no value for these routes (add them to Value or Body, or to NotOrganizationData with the reason):" + Environment.NewLine + string.Join(Environment.NewLine, gaps));
 
         // An exemption names a route that still exists (a renamed route must not keep a stale pass).
-        var routes = endpoints.OfType<RouteEndpoint>().Select(static e => Parameter().Replace("/" + e.RoutePattern.RawText!.TrimStart('/'), "{$1}")).ToHashSet(StringComparer.Ordinal);
+        var routes = endpoints.OfType<RouteEndpoint>().Select(TemplateOf).ToHashSet(StringComparer.Ordinal);
         Assert.All(NotOrganizationData.Keys, route => Assert.True(routes.Contains(route), $"{route} is exempted from the matrix but is no route any more."));
 
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -852,7 +850,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         foreach (var endpoint in endpoints.OfType<RouteEndpoint>())
         {
-            var route = Parameter().Replace("/" + endpoint.RoutePattern.RawText!.TrimStart('/'), "{$1}");
+            var route = TemplateOf(endpoint);
             if (endpoint.RoutePattern.Parameters.Count == 0 || !(route.StartsWith("/api/v1/", StringComparison.Ordinal) || route.StartsWith("/media/", StringComparison.Ordinal)) || NotOrganizationData.ContainsKey(route))
             {
                 continue;
@@ -870,17 +868,17 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 path = path.Replace($"{{{parameter.Name}}}", Uri.EscapeDataString(value), StringComparison.Ordinal);
             }
 
-            // The permission policies of the action (its own and its controller's): each needs one of its permissions.
+            // The permission policies of the endpoint (its own and its group's): each needs one of its permissions.
             var permissions = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>().Select(static a => a.Permissions).ToList();
             foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
             {
                 Func<HttpContent>? body = null;
-                if (ReadFromBody(endpoint) is [var read, ..])
+                if (endpoint.Metadata.GetMetadata<IAcceptsMetadata>() is { } read)
                 {
                     body = Body(method, route, fund);
                     if (body is null)
                     {
-                        gaps.Add($"{method} {route}: no sample body ({read.ParameterType.Name} {read.Name})");
+                        gaps.Add($"{method} {route}: no sample body ({read.RequestType?.Name})");
                     }
                 }
 
@@ -890,16 +888,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         return attempts;
     }
-
-    /// <summary>
-    /// Lists the parameters of an endpoint's action that come from the body: JSON, a form or its files.
-    /// </summary>
-    /// <param name="endpoint">The endpoint.</param>
-    /// <returns>The parameters; none for an endpoint that is no action.</returns>
-    private static List<ParameterDescriptor> ReadFromBody(Endpoint endpoint)
-        => (endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.Parameters ?? [])
-            .Where(static p => p.BindingInfo?.BindingSource is { } source && (source == BindingSource.Body || source == BindingSource.Form || source == BindingSource.FormFile))
-            .ToList();
 
     /// <summary>
     /// The value of a route parameter: an object of the fund (a made-up identifier for one the fund has none of).

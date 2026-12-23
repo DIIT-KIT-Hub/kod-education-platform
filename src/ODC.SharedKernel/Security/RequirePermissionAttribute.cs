@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace ODC.SharedKernel.Security;
 
 /// <summary>
-/// Restricts a page, controller or action to users that have at least one of the permissions.
+/// Restricts a request, an endpoint or a hub to users that have at least one of the permissions.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
 public sealed class RequirePermissionAttribute : AuthorizeAttribute

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Localization;
 using ODC.Web.Limits;
@@ -83,7 +84,7 @@ internal static class WebApplicationExtensions
             app.UseMiddleware<LiveConnectionLimitMiddleware>();
 
             app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutSignInAttribute());
-            app.MapApiControllers();
+            app.MapModules(ModuleCatalog.All);
 
             // SignalR checks the user only when connecting: closing at the token expiry makes the client reconnect with
             // a fresh token, so a blocked user or an ended sign-in stops receiving chat messages.

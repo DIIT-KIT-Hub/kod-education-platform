@@ -1,3 +1,4 @@
+using ODC.Modules.Organizations.Organizations.Endpoints;
 using ODC.Platform.Modules;
 
 namespace ODC.Modules.Organizations;
@@ -15,4 +16,8 @@ public sealed class OrganizationsModule : IModule
     public void AddServices(IServiceCollection services)
     {
     }
+
+    /// <inheritdoc />
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+        => endpoints.MapOrganizations();
 }

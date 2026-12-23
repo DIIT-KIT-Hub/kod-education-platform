@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -6,8 +5,8 @@ namespace ODC.SharedKernel.Paging;
 
 /// <summary>
 /// Common paging, search and sorting parameters of a data grid, bound from the query string. The bound properties are
-/// nullable so one that was not sent can be told from a zero (the description of the API would give a value type no
-/// absence); code reads the normalized <see cref="CurrentPage"/>, <see cref="CurrentPageSize"/> and
+/// nullable so every parameter is optional (<c>[AsParameters]</c> takes a value type that is not nullable for a required one);
+/// code reads the normalized <see cref="CurrentPage"/>, <see cref="CurrentPageSize"/> and
 /// <see cref="IsDescending"/>.
 /// </summary>
 public record PageRequest
@@ -69,19 +68,16 @@ public record PageRequest
     /// <summary>
     /// Gets the 1-based page number (1 when not given).
     /// </summary>
-    [BindNever]
     public int CurrentPage => Page ?? 1;
 
     /// <summary>
     /// Gets the page size (<see cref="DefaultPageSize"/> when not given).
     /// </summary>
-    [BindNever]
     public int CurrentPageSize => PageSize ?? DefaultPageSize;
 
     /// <summary>
     /// Gets a value indicating whether sorting is descending (false when not given).
     /// </summary>
-    [BindNever]
     public bool IsDescending => Descending ?? false;
 
     /// <summary>

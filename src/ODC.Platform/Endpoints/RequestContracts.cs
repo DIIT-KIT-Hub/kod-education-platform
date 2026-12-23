@@ -11,13 +11,14 @@ namespace ODC.Platform.Endpoints;
 
 /// <summary>
 /// Holds every request to the data annotations of its contract (<c>[Required]</c>, <c>[MaxLength]</c>, …): the filter of
-/// the controllers checks each value an action binds — JSON bodies and form models with their nested contracts
+/// the API checks each value an endpoint binds — JSON bodies and form models with their nested contracts
 /// and lists — before the handler runs, and answers 400 <c>validation</c> with the message the domain's
-/// <see cref="SharedKernel.Domain.Guard"/> would give, in the language of the request.
+/// <see cref="SharedKernel.Domain.Guard"/> would give, in the language of the request. A number that names no value of an
+/// enum (<c>/reactions/99</c>: the framework takes any) is a request that cannot be read, 400 <c>bad_request</c>.
 /// <para>
 /// The framework's <c>AddValidation()</c> is not used: its source generator sees only the assembly that
 /// calls it, so the contracts of the modules were never checked; it also answers in English without a <c>code</c>, and
-/// before the filters of the controllers (the antiforgery token). This filter holds for every module the host takes.
+/// before the filters of the endpoints (the antiforgery token). This filter holds for every module the host takes.
 /// </para>
 /// <para>
 /// A field is named by its <c>[Display]</c> (Ukrainian, translated here). <c>ApiContractTests</c> keeps the
@@ -123,6 +124,11 @@ public static class RequestContracts
         }
 
         var type = value.GetType();
+        if (type.IsEnum)
+        {
+            return Enum.IsDefined(type, value) ? null : ApiEndpoints.UnreadableRequest();
+        }
+
         if (!BoundArguments.IsContract(type))
         {
             return null;
@@ -229,7 +235,7 @@ public static class RequestContracts
     }
 
     /// <summary>
-    /// Reads the fields of a contract: those with rules and those that may hold a nested contract.
+    /// Reads the fields of a contract: those with rules, enums and those that may hold a nested contract.
     /// </summary>
     /// <param name="type">The contract.</param>
     /// <returns>The fields.</returns>
@@ -241,8 +247,15 @@ public static class RequestContracts
                     property,
                     AnnotationsOf<DisplayAttribute>(property) is [{ Name: { } name }, ..] ? name : property.Name,
                     [.. AnnotationsOf<ValidationAttribute>(property).OrderByDescending(static rule => rule is RequiredAttribute)]))
-                .Where(static field => field.Rules.Length > 0 || MayHoldContract(field.Property.PropertyType)),
+                .Where(static field => field.Rules.Length > 0 || IsChoice(field.Property.PropertyType) || MayHoldContract(field.Property.PropertyType)),
         ];
+
+    /// <summary>
+    /// Whether a type is an enum, one that may be left out too.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The result.</returns>
+    private static bool IsChoice(Type type) => (Nullable.GetUnderlyingType(type) ?? type).IsEnum;
 
     /// <summary>
     /// Whether a value of a type may be a contract or a list that holds some.

@@ -1,4 +1,5 @@
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Endpoints;
 using ODC.Modules.Notifications.Notifications.Options;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -34,4 +35,8 @@ public sealed class NotificationsModule : IModule
         services.AddOptions<NotificationRetentionOptions>().BindConfiguration(NotificationRetentionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddHostedService<NotificationRetentionService>();
     }
+
+    /// <inheritdoc />
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+        => endpoints.MapNotifications();
 }

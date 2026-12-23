@@ -10,7 +10,7 @@ namespace ODC.ArchitectureTests.Layers;
 /// The folders of the server (docs/ARCHITECTURE.md, "Folders"): a namespace follows its folder; a module's root holds its
 /// module class, its feature folders and <c>PublicApi</c> (what implements its contracts); a feature folder holds
 /// slices (<c>Commands/&lt;UseCase&gt;</c>, <c>Queries/&lt;UseCase&gt;</c>), folders of one kind (<c>Dtos</c>,
-/// <c>Domain</c>, <c>Persistence</c>, <c>Services</c>, <c>EventHandlers</c>, <c>Controllers</c>, <c>Options</c>) and
+/// <c>Domain</c>, <c>Persistence</c>, <c>Services</c>, <c>EventHandlers</c>, <c>Endpoints</c>, <c>Options</c>) and
 /// sub-features laid out the same way, never a loose file; a contracts project groups its types into <c>Dtos</c>,
 /// <c>Events</c>, <c>Queries</c> and <c>Services</c>; every type of a module sits in the folder of its kind; and a
 /// folder of the shared kernel, the platform or the host holds files or folders, never both (<c>Program.cs</c> and a
@@ -22,7 +22,7 @@ public sealed partial class FolderLayoutTests
     /// <summary>
     /// The folders of one kind a feature may hold.
     /// </summary>
-    private static readonly HashSet<string> Kinds = ["Dtos", "Domain", "Persistence", "Services", "EventHandlers", "Controllers", "Options"];
+    private static readonly HashSet<string> Kinds = ["Dtos", "Domain", "Persistence", "Services", "EventHandlers", "Endpoints", "Options"];
 
     /// <summary>
     /// The folders of slices a feature may hold.
@@ -157,9 +157,14 @@ public sealed partial class FolderLayoutTests
             return "Domain";
         }
 
-        if (typeof(ApiControllerBase).IsAssignableFrom(type))
+        if (typeof(IEndpoint).IsAssignableFrom(type))
         {
-            return "Controllers";
+            return "Commands|Queries";
+        }
+
+        if (type.Name.EndsWith("Endpoints", StringComparison.Ordinal))
+        {
+            return "Endpoints";
         }
 
         if (type.Name.EndsWith("Options", StringComparison.Ordinal) && type.IsClass)

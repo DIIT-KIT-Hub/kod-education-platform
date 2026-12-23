@@ -4,7 +4,7 @@ namespace ODC.Platform.Modules;
 
 /// <summary>
 /// The modules the host composed (set once at startup by <c>AddApplication</c>, and by the tests' <c>TestEnvironment</c>):
-/// the platform finds their entities, handlers, controllers, integration events and translations through it without
+/// the platform finds their entities, handlers, integration events and translations through it without
 /// referencing any module.
 /// </summary>
 public static class ModuleCatalog

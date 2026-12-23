@@ -6,7 +6,7 @@ namespace ODC.IntegrationTests.Platform;
 
 /// <summary>
 /// How the API reads a request: what it cannot read answers 400 <c>bad_request</c> in the language of the person, a value left
-/// out stays left out, and a filter keeps its meaning whatever else the address names. The rules hold for every controller.
+/// out stays left out, and a filter keeps its meaning whatever else the address names. The rules hold for every endpoint of the modules.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -43,6 +43,7 @@ public sealed class RequestBindingTests(OdcApplication app)
         using var director = await app.Accounts.SignInAsync(Demo.Director);
 
         await RefusedAsync(await director.PostAsync($"/api/v1/chats/{Guid.NewGuid()}/messages/{Guid.NewGuid()}/reactions/Nonsense", null));
+        await RefusedAsync(await director.PostAsync($"/api/v1/chats/{Guid.NewGuid()}/messages/{Guid.NewGuid()}/reactions/99", null));
     }
 
     [Fact]

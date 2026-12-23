@@ -2,11 +2,14 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Modules.Identity.Auth.Activation.Endpoints;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Auth.Endpoints;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Domain;
+using ODC.Modules.Identity.Profile.Endpoints;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -63,5 +66,16 @@ public sealed class IdentityModule : IModule
                     $"{RateLimitPolicies.Activation}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(10) }));
         });
+    }
+
+    /// <inheritdoc />
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapAccountActivation();
+        endpoints.MapAuth();
+        endpoints.MapStepUp();
+        endpoints.MapAuthenticator();
+        endpoints.MapPasskeys();
+        endpoints.MapProfile();
     }
 }

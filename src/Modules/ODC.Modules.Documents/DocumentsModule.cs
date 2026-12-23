@@ -1,14 +1,17 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SavedRoutes.Domain;
+using ODC.Modules.Documents.SavedRoutes.Endpoints;
 using ODC.Modules.Documents.SavedRoutes.Services;
 using ODC.Modules.Documents.Signing.Domain;
+using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Organizations.Contracts.Services;
@@ -81,7 +84,6 @@ public sealed class DocumentsModule : IModule
             var limit = settings.Value.SignedFiles.ConcurrentSavesPerPerson;
             options.AddPolicy(RateLimitPolicies.SignedFiles, context => PersonRateLimits.AtOnce(context, RateLimitPolicies.SignedFiles, limit));
         });
-        services.AddSingleton<IConfigureOptions<MvcOptions>, SignedFileRequestLimit>();
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
         services.AddScoped<SignerTaxNumbers>();
@@ -147,5 +149,15 @@ public sealed class DocumentsModule : IModule
         services.AddScoped<DocumentFacts>();
         services.AddScoped<IDocumentFacts>(static provider => provider.GetRequiredService<DocumentFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<DocumentFacts>());
+    }
+
+    /// <inheritdoc />
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapDocuments();
+        endpoints.MapDashboard();
+        endpoints.MapSavedRoutes();
+        endpoints.MapEuSign();
+        endpoints.MapSigning();
     }
 }

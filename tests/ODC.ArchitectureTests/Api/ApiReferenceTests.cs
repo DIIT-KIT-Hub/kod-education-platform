@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Metadata;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 
 namespace ODC.ArchitectureTests.Api;
@@ -131,7 +130,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
             from method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? []
             select new
             {
-                Tag = endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags is [var tag, ..] ? tag : endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerName ?? "(none)",
+                Tag = endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags is [var tag, ..] ? tag : "(none)",
                 Address = Constrained().Replace(route[BasePath.Length..], "{$1}"),
                 Method = method,
                 Anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null,

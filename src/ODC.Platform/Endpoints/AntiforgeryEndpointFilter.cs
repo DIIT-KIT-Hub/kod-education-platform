@@ -6,7 +6,7 @@ namespace ODC.Platform.Endpoints;
 /// <summary>
 /// Requires a valid antiforgery token (header <c>X-CSRF-TOKEN</c>) on every state-changing API request: POST, PUT,
 /// PATCH and DELETE. The token comes with the authentication context and is bound to the signed-in identity. Applied to
-/// every controller (<see cref="ApiControllers.MapApiControllers"/>), so an action cannot forget it. A request the browser
+/// every address of the modules (<see cref="ApiEndpoints.MapModules"/>), so an endpoint cannot forget it. A request the browser
 /// itself marks as sent by a page of another origin (<c>Sec-Fetch-Site</c>, which no page can forge) is refused whatever
 /// token it carries: the cabinet's API has no other client in a browser.
 /// </summary>

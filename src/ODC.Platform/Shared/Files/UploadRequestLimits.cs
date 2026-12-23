@@ -1,7 +1,7 @@
 namespace ODC.Platform.Shared.Files;
 
 /// <summary>
-/// The largest requests the uploading actions take (<c>[RequestSizeLimit]</c>): the files a request may hold
+/// The largest requests the uploading endpoints take (<c>LimitRequestSize</c>): the files a request may hold
 /// (<see cref="FileRules"/>) and the rest of its form — the other fields, the part headers and the boundaries.
 /// </summary>
 public static class UploadRequestLimits

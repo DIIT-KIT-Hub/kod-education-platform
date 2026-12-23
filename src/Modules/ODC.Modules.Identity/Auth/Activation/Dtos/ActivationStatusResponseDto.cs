@@ -6,4 +6,16 @@ namespace ODC.Modules.Identity.Auth.Activation.Dtos;
 /// <param name="Stage">The stage: enter the code, choose the password, or request a new code.</param>
 /// <param name="Email">The e-mail typed at the first step.</param>
 /// <param name="ResendAfterSeconds">Seconds until another code can be requested (0 — now).</param>
-public sealed record ActivationStatusResponseDto(ActivationStage Stage, string Email, int ResendAfterSeconds);
+public sealed record ActivationStatusResponseDto(ActivationStage Stage, string Email, int ResendAfterSeconds)
+{
+    /// <summary>
+    /// Describes the state of an activation.
+    /// </summary>
+    /// <param name="status">The state.</param>
+    /// <returns>The answer.</returns>
+    public static ActivationStatusResponseDto From(ActivationStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        return new(status.Stage, status.Email, status.ResendAfterSeconds);
+    }
+}

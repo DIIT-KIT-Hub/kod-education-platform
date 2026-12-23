@@ -85,9 +85,13 @@ public sealed class NamingConventionTests : IAsyncDisposable
                 Collect(produced.Type, seen);
             }
 
-            foreach (var accepted in ActionParameters.FromBody(endpoint))
+            // A form of several parts is no contract of its own: its fields are.
+            if (endpoint.Metadata.GetMetadata<IAcceptsMetadata>() is not null)
             {
-                Collect(accepted.ParameterType, seen);
+                foreach (var parameter in EndpointParameters.FromRequest(endpoint, _pipeline.App.Services))
+                {
+                    Collect(parameter.ParameterType, seen);
+                }
             }
         }
 

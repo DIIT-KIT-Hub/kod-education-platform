@@ -24,6 +24,7 @@ using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
@@ -69,6 +70,18 @@ public sealed class RequestContractsTests
 
         var tooMany = Enumerable.Range(0, Chat.MaxMembers + 1).Select(static _ => Guid.NewGuid()).ToList();
         Assert.Equal("Кількість елементів у полі «Учасники» не може бути більшою за 250.", RequestContracts.Check(new ChatMembersRequestDto(tooMany))?.Message);
+    }
+
+    /// <summary>
+    /// The framework reads any number as an enum, in an address and in a body; the database would refuse it with 500.
+    /// </summary>
+    [Fact]
+    public void A_number_that_names_no_choice_cannot_be_read()
+    {
+        Assert.Null(RequestContracts.Check(DocumentKind.Order));
+        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check((DocumentKind)99)?.Code);
+        Assert.Null(RequestContracts.Check(new UserFilterDto { Status = null }));
+        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check(new UserFilterDto { Status = (UserStatusFilter)99 })?.Code);
     }
 
     /// <summary>
