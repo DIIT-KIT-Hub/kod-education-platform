@@ -16,9 +16,10 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   who may change the account, its absence to every administrator of the person, one number per account, refused only for
   the accounts the administrator may see and only when it changes — no oracle over other organizations, trial imports
   included, which are rate limited; the answers to a right and a wrong guess compared whole —, the import counts what an
-  account holds everywhere);
+  account holds everywhere; an account compared with the administrator where its positions are, review R2-C01);
 - the last administrator of the platform kept by every path — the card, an import, blocking, a password reset, a role —,
-  with a silent organization and a change under way (`LastAdministratorTests`, audit finding TEN-03);
+  with a silent organization and a change under way (`LastAdministratorTests`, audit finding TEN-03; an import taking
+  the lock only for an administrator and only for its save, review R2-C03);
 - an address an account of another organization has (`ForeignAddressTests`, audit finding TEN-05): the neutral answer, the
   entry in the platform's trail without the address, the day's limit after which a free and a taken one answer alike, an
   import and its trial counted the same way;
@@ -30,7 +31,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   or after a refusal — R1-A01);
 - invitations and export (by a taxpayer number only for a platform administrator), the import (`UserImportTests`: the
   file checks, every refused row with its reason, one account per address, the taxpayer number once per person in the
-  file and the database and an empty cell keeping the stored one, a blocked account losing its sessions, one it unblocks
+  file and the database and an empty cell keeping the stored one, a blocked account losing its sessions, live
+  connections closed only after the commit (review R1-C05), one it unblocks
   while it awaits activation called to it (review R1-A01), the accounts it created taken back when their positions
   cannot be written; `SheetError` makes the fake spreadsheet fail like a damaged file);
 - a platform-wide permission lost by a position, an individual permission, the import or a departure ending the person's

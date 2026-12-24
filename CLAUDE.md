@@ -90,7 +90,9 @@ before the squash of 2026-12-24 cannot be migrated: drop the master and every `<
 The migrations are pinned: `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt` names them in order
 (`MigrationListTests`); a new migration is appended with `ODC_UPDATE_MIGRATION_LIST=1` on that test class, and only a
 deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`) — before the first release only (a git tag
-`v*`; the CI gate refuses a squash after it). Databases and backups made before a squash cannot be migrated or
+`v*`; the CI gate refuses a squash after it). A new migration is appended to `MigrationOperations.txt` too:
+`ODC_UPDATE_MIGRATION_LIST=1` on `MigrationOperationsTests` (review R7-B01). Databases and backups made before a squash
+cannot be migrated or
 restored by the new version; the manual path through the intermediate builds is in `docs/DEPLOYMENT.md` («Бази,
 створені до зведення»).
 
@@ -116,7 +118,8 @@ has-pending-model-changes`); the samples job, which builds nothing beside its se
 from the server job as an artifact; audit OPS-11), unpacks the real signature samples (`tools/SigningSamples/archive.mjs`,
 `docs/signing-samples.md`) only in runs of the protected branches' own code — a push or a run by hand on them, which
 enter the GitHub environment `signing-samples` that alone holds the secret `SIGNING_SAMPLES_KEY` (review R7-V01) — and
-there their tests must pass and a missing key fails the job (R7-Q01); pull requests (also from branches of this
+there their tests must pass and a missing key fails the job (R7-Q01), and before its tests run the job gives up sudo,
+Docker and `ptrace` for good (review R7-C05); pull requests (also from branches of this
 repository) and forks skip them with a notice and fail when the key reaches them anyway (a repository secret of that
 name), and runs the client's check of the real signed PDFs (`pnpm vitest run
 src/shared/signing/pdfRealSamples.test.ts`). The server job runs the unit and integration tests
@@ -124,7 +127,9 @@ src/shared/signing/pdfRealSamples.test.ts`). The server job runs the unit and in
 (`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
 `GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 19 service with `pg_dump` 19 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
-raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2) and lists
+raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2; the
+coverage runs with `.github/coverage/coverage.settings.xml`, dynamic instrumentation only: the static one rewrites the
+assemblies the tests read, review R7-B02) and lists
 vulnerable NuGet packages — the integration tests, the coverage gate and the package list run after failed unit tests too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
 that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
@@ -132,7 +137,9 @@ and `systemd-analyze security` (audit OPS-04, OPS-05); the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
 the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests,release}/*.test.mjs`; `workflows.test.mjs` holds the workflows to their
-rules: actions pinned by commit, no build beside a secret, PostgreSQL's version and digest), then
+rules (`.github/tests/workflow-rules.mjs`, a strict reader: triggers, permissions, secrets, actions, scripts, caches and
+the exact line of every gate; a deliberate change of a gate's line or minimum changes it there too, review R7-C04):
+actions pinned by commit, no build beside a secret, PostgreSQL's version and digest), then
 `.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch as merged — `HEAD^1` of the merge commit
 checked out, review R7-W08 —, a
 push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
@@ -146,7 +153,11 @@ assembly or its PDB name another file than the one compiled — only harmless di
 `PathMap`, response file or added `<Compile>` (review R7-Z01, `compiled-sources.mjs`, like `CompiledSourceTests`; no
 record allows it), nor an interceptor (`InterceptsLocation`, or a build file that turns them on), which would replace a
 call of a released migration from another file (review R7-A01; `MigrationAssemblyTests` reads the IL of the compiled
-migrations for the same); CodeQL (C#, JavaScript/TypeScript and the workflows; `security-extended`) keeps its
+migrations for the same), nor a `global using`, a using alias or a build file's `<Using>` that is not on the short lists
+of `compiled-sources.mjs` and `CompiledSourceTests`; and `MigrationOperations.txt` holds one fingerprint of what every
+listed migration does, which never changes for a released one (review R7-B01); CodeQL (C#, JavaScript/TypeScript and the
+workflows; `security-extended`; its matrix has `fail-fast: false`, so one language never cancels another, review R7-C01)
+keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
@@ -278,7 +289,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Permissions per organization**: the access token carries the union over the person's organizations
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
   chosen organization (`OrganizationPermissions.Effective`; for a read cached for a minute in `AccessCache`, `Changed()`
-  drops it; for a change — any method but GET, HEAD, OPTIONS — read from the database: review PIPE-06): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
+  drops it; for a change — any method but GET, HEAD, OPTIONS — read from the database: review PIPE-06; a change reads the membership and the admission from the master too, and a guest or a platform administrator keeps of the token only what their organizations confirm: `KeepConfirmedAsync`, review R2-C04): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
   permission of their token in every organization they do not work in, and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents they
@@ -322,15 +333,24 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **A document opens to its signers when it is sent** (audit finding OBJ-09, the owner's decision of 2026-12-23):
   `DocumentVisibility.SentRoutes` — in signing, signed, or sent after they were put on the route
   (`Document.SubmittedAt` ≥ `DocumentSigner.AdmittedAt`: a refused document being corrected opens to nobody new), or
-  holding an annulled signature of theirs — is the one rule for the register, the card, the files and the evidence of a
+  holding a signature of theirs annulled since they were put on the route — is the one rule for the register, the card,
+  the files and the evidence of a
   participation (`RouteParticipation`). A draft that names a person of another organization only copies the profile its
   row points at (`ExternalParticipants.IntroduceAsync`); every path that sends it admits them (`Document.IsSent`,
-  `DocumentService.AdmitSignersAsync`).
+  `DocumentService.AdmitSignersAsync`). While the author corrects a document that came back (refused, or withdrawn with
+  annulled signatures), whoever sees it only as its signer, and every guest, sees what they were sent (review R2-C02):
+  `Document.SentVersion` (`document_sent_versions` with `document_sent_version_signers`), taken by the first change
+  (`KeepSentVersion`) and dropped by `Submit`; `DocumentVisibility.FindShownVersionAsync` decides it for the card and
+  the file, `GetWithheldAsync` for the register, its search, filter and sort. A new read of a document's texts, route or
+  file asks one of them. An annulled signature opens the document only when it was annulled after the signer's
+  `AdmittedAt`.
 - **A permission counts where a position grants it** (audit finding TEN-07): nested organizations share a database and a
   request's permissions are the union over its positions, so what reaches beyond one's own objects asks
   `IAccessScope.GetAdministrationScopeAsync(permission)` (organizations) or `GetUnitScopeAsync(permission)` (units),
   never `ICurrentUser.Has` alone: the documents of an organization or a unit, their management, authoring units, the
-  roles one hands out (`UserDirectory.CanAssignAsync`). The audit trail is the exception: one per database.
+  roles one hands out (`UserDirectory.CanAssignAsync`). Whether an account holds more than its administrator is decided
+  the same way, position by position (`UserDirectory.GetAccountsHoldingMoreAsync`, review R2-C01): what they hold in a
+  nested organization gives no power over the head of the upper one. The audit trail is the exception: one per database.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
@@ -469,7 +489,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   every migration, then checked: `RestrictOrganizationAppAsync`, which also refuses — the organization answers 503 — an
   application role that may create in the schema `public` (a database `pg_upgrade` brought from PostgreSQL 14 or older,
   whose schema is the superuser's; review R2-A01) or schemas in the database (a grant of another account; review R2-A02),
-  naming the SQL that repairs it); `CONNECT` is revoked from `PUBLIC`. Every database of the cabinet is created from
+  naming the SQL that repairs it); `CONNECT` is revoked from `PUBLIC`. What an application role owns in its database, or
+  `CREATE` on any schema, refuses the organization or the start before the owner's migration (`ApplicationRoleObjects`,
+  `SecureMasterAsync`, review R2-B01; nothing is dropped by the cabinet, an operator's repair refuses the objects only),
+  and every connection pins `search_path` (`DatabaseOptions.SearchPath`: `public`; the locks and that check
+  `pg_catalog`): build a connection string through `DatabaseOptions.Pooled` or `OrganizationDatabases`. Every database
+  of the cabinet is created from
   `template0` with the encoding and locale of `template1` (`DatabaseStatement`, `ReadLocaleAsync`). Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
@@ -582,7 +607,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `file_key_changed_at`, written by the master's owner; the platform's in the row `files-previous` of `platform_secrets`);
   the command adds a key, waits until every server knows it, writes every file again beside the old one, reads it back and
   replaces it, and removes the previous key only once every file reads with the new one — cut off, it goes on when run
-  again (`storage.file-key-added`, `storage.file-key-retired`). Read a file by the key its header names, never by "the" key. A rename that makes something durable (an audit archive, a backup's
+  again (`storage.file-key-added`, `storage.file-key-retired`). It ends by telling the operator to make a new `backup platform` and `backup CODE`: the master alone holds the new keys, so an earlier backup of it opens no file written since (review R5-C05). Read a file by the key its header names, never by "the" key. A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
   (`fsync` of the directory on Unix through libc's `open`/`fsync`/`close` with the system's `O_DIRECTORY` flags —
   `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, so a crash right after it cannot lose the new name; nothing on
@@ -609,8 +634,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
   answers 503 `storage_low`, while documents and signatures still use the reserve.
 - **Limits of what one person writes** (audit RATE-05): the rate limit policies of messages, comments, reactions and
-  requests are the Communication module's (`CommunicationModule`, `RateLimits:*`); `SubmissionLimits` counts how often one
-  document is sent for signing.
+  requests are the Communication module's (`CommunicationModule`, `RateLimits:*`). The chats' limits are groups created
+  (`ChatGroups`, `ChatGroupsPerDay`), changes (`ChatChanges`) and reactions (`ChatReactions`); an edit counts like a new
+  message or comment; `ChatLimitTests` holds every address that changes a chat to its limit (review R4-C04).
+  `SubmissionLimits` counts how often one document is sent for signing, how many documents one person sends and how
+  often they ask one signer, per hour and day (review R4-C04); a refused sending takes nothing from any budget.
 - **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
   refused, `PostgresTools` — and get the connection's TLS mode, root and client certificate:
   `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
@@ -631,7 +659,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **The platform's backup** (audit DB-06, `PlatformBackups`: `backup platform`, `restore platform FOLDER`): the master without
   its log and the platform's files under a random key encrypted for the Data Protection certificate and signed with it (the
   platform's own key is inside the dump); restored only into a missing or empty master, every session ended,
-  `platform.restored`. Never advise a plain `pg_dump` of the master. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled; a start, `migrate` or the same command completes one cut off. `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
   the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
@@ -645,7 +673,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Erasing a person** (audit DB-13, `AccountAnonymization`, `anonymize-account`): only a blocked account without a position
   anywhere; the copies of every organization first (a suspended one's as its owner), the account last. Signatures, the
   evidence of taxpayer numbers and the trails stay; the entry `users.anonymized` names only the identifier. A new place that
-  copies a person's name, address, phone or number belongs into it.
+  copies a person's name, address, phone or number belongs into it, and into `ErasedAccounts` (an organization's) or
+  `AccountAnonymization.EraseAgainAsync` (the master's), which erase again after a restore (review R5-C03).
 - **The server's own work** in an organization: `OrganizationScopes.RunAsync(organization, work)` (a scope with the
   organization entered); seeding, `MemberCopies` and `AccountPermissions` use it. SignalR runs hub calls in scopes of
   their own: `OrganizationHubFilter` enters the organization of the connection's request, so hubs resolve handlers
@@ -722,7 +751,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the command makes the step again with an entry of its own. A step that a command takes back or runs again in another
   way (a refusal after `Add`, the body of a transaction the execution strategy repeats) calls `IAuditLogger.Discard`
   first, like `IEmailOutbox.Discard`. Add the entry of a change before its save, never with `WriteAsync` after it
-  (review R4-W05: a process that died in between left a password reset nobody made).
+  (review R4-W05: a process that died in between left a password reset nobody made). `IAuditLogger.WriteAsync` never
+  takes the caller's token (a limit of 30 s ends it), and once an attempt of a sign-in is counted nothing of it is
+  cancelled by the client (review R1-C01): pass `CancellationToken.None` after a reservation; `CabinetUserManager` gives
+  the store none either.
 - **The chain of every trail** (tamper evidence, NIST SP 800-53 AU-9(3) and AU-10, like the digests of AWS CloudTrail;
   `Infrastructure/Auditing`: `AuditChain`, `AuditChainInterceptor`, `AuditTrails`, `AuditAnchors`): the trigger stops the
   application, not the owner of a database or a superuser; the chain makes what they change visible. Every entry of the
@@ -740,7 +772,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`audit_checkpoints`: `Genesis`, `Periodic`, `Archive`, `Accepted`; HMAC with another derived key, `AuditChain.Seal`)
   name a link and its hash, and each is copied outside the database once committed: the **anchors**, a JSON line each in
   `Organizations:BackupRoot/audit/chain/<trail>-<key id>.jsonl` (the trail is the organization's identifier or
-  `platform`). `AuditCheckpointService` verifies every trail (the platform's and every ready organization's) a minute
+  `platform`). A copy a crash cut short is cut off and written again from the database, nothing twice, and `audit-verify
+  accept` sets a damaged copies file aside (`AuditAnchors`, `DurableLines`, review R5-C01). The checkpoints are indexed
+  by their kind and number (review R5-C07). `AuditCheckpointService` verifies every trail (the platform's and every
+  ready organization's) a minute
   after the start and every `Audit:CheckpointInterval` (15 min) from the newest checkpoint, whole every
   `Audit:VerificationInterval` (a day), and seals the head of a whole one. `AuditChain.VerifyAsync`, in one read-only
   snapshot, checks the seal of every checkpoint since the operator's last acceptance, that every anchor is still in the
@@ -789,7 +824,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   and address, a document's title and number); `Contains` on a small list stays. Queues are vacuumed after 2 % of
   their rows changed (`ModelRules.AsQueue`), rows rewritten often leave room on their page (`ModelRules.UpdatedInPlace`,
   fillfactor). The application roles (`<master>_app`, every `<database>_app`) carry `statement_timeout` (2 min) and
-  `idle_in_transaction_session_timeout` (1 min) — `OrganizationDatabaseAdmin.ApplicationRoleSettings`, set by every
+  `idle_in_transaction_session_timeout` (1 min) and `search_path = public` (the organizations' owners too:
+  `OwnerRoleSettings`) — `OrganizationDatabaseAdmin.ApplicationRoleSettings`, set by every
   start —, which the lock sessions turn off; the connections name themselves by their work (`odc`, `odc-org`, `odc-log`, `odc-lock`)
   (`application_name`). The start warns when the master's locale does not fold Ukrainian letters or a database's
   collation changed since its creation (`DatabaseInitializer.ReportLocaleAsync`), and when the server lacks known security fixes, which also degrades the
@@ -839,7 +875,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
   person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
   throttle and the guards, this only by a flood), signing out never. An IPv6 client is counted by its /64, /56 (three
-  times the limit) and /48 (ten times): `ClientAddress` (audit RATE-09). An endpoint that asks nobody who they are carries
+  times the limit) and /48 (ten times): `ClientAddress` (audit RATE-09). A client meets every limit of its own first,
+  then those of its /56, then of its /48 (review R4-C02); the activation's limit is there too, the policy `activation`
+  only marks the endpoint. An endpoint that asks nobody who they are carries
   `WithoutSignInAttribute` (the client's page, static files, `/health`, `/csp-reports`): its cookies are not read and no
   token is renewed. `/health/ready` is worked out once in 5 s (`ReadinessReport`). `X-Forwarded-For` from an address that
   is no trusted proxy is a warning once an hour (`UntrustedProxyMiddleware`). A request body is at most 1 MB
@@ -894,8 +932,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
   code. The kinds: access `at+jwt` (5 min; only the claims `JwtTokenService` lists: `sub`, `sid`, `auth_time`, `amr`, language, photo and
   permissions — never a name or an address, which the handler adds to the request's identity from the database: JWT-09)
-  and `2fa+jwt` (between password and code). Keys that are only accepted, by their `kid`, are
-  `Authentication:Jwt:VerificationKeyPaths` (a rotation: docs/DEPLOYMENT.md); `Organizations:Servers` above 1 without
+  and `2fa+jwt` (between password and code). A sign-in in its last second issues no token: `SignInEndedException`, 401
+  (review R1-C03). Keys that are only accepted, by their `kid`, are
+  `Authentication:Jwt:VerificationKeyPaths` (a rotation: docs/DEPLOYMENT.md) — on Unix the start exits 2 when others may
+  write such a file or it belongs to neither the service's account nor root (`JwtKeyFile`, review R1-C04);
+  `Organizations:Servers` above 1 without
   `SigningKeyPath` or `HardwareKey` stops the start. Refresh tokens are opaque (`RefreshToken`: family id ‖ generation ‖ HMAC with the family
   key) and live in `refresh_token_families` (`RefreshTokenStore`, the only server-side auth state): every use rotates to
   the next generation, any older authentic generation revokes the family (except the previous one within
@@ -1039,7 +1080,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
   generic error. Anonymous requests hash at most as many passwords at once as the server has processors (`PasswordLane`: the sign-in and the
-  activation; no turn within 2 s answers 503 `server_busy`, taken before anything about the account shows and before the attempt is counted; audit RATE-09).
+  activation; no turn within 2 s answers 503 `server_busy`, taken before anything about the account shows and before the attempt is counted; audit RATE-09). A quarter of the turns, one at least, is kept for known devices (`EnterKnownAsync`, review R1-C06); a device that used up its allowance waits with the strangers, and a change of one's own password takes no turn.
 - **Saving an account under parallel attempts** (`AccountSaves`, review R1-V04): every reservation of an attempt gives
   the account a new concurrency stamp, so a request that loaded the account before a parallel attempt loses its own
   save of it. `AccountSaves.SaveAsync(user, change)` runs a change that ends in Identity's save and, when the save
@@ -1265,7 +1306,11 @@ when it was never activated, else the notice of the reset with its button; its w
   photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`; `FairImageProcessor` in front
   of it gives one person at most half the shared slots (one profile photo) and a short line of their own — `ImageFairness`,
   a partitioned concurrency limiter —, so a burst waits behind itself and what overflows it is refused at once) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
-  `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
+  `.thumb.avif`). An upload is read only once it holds both places (the person's, then the server's), once, into one
+  buffer of its length (`IImageProcessor` takes a stream and a length: never read it before; review R4-C01);
+  `Storage:Images` (`ImageProcessingOptions`) sets the places. An image over the pixel limit is 400 `image_too_complex`;
+  a chat or request photo that cannot be encoded again is refused (`photo_unreadable`), never kept as it came (review
+  R3-C05). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news — asked again on every showing, `no-cache`). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
@@ -1442,7 +1487,7 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); `OnceSince` tells a signer once per submission. Titles are
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -1522,7 +1567,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   limit of saves per person and a server-wide lane (`SignedFileChecks`, 503 `signing_busy`); DSTU checks of the tool
   take the IIT library only while no document signature waits (`IitGate`, `NationalSignaturePriority`); copies of
   people who left are deleted after `RetentionDaysAfterDeparture` (`SignedFileRetention`, audit
-  `signing.signed-file-expired`); audit `signing.files-signed` / `signing.signed-file-deleted` (their details give
+  `signing.signed-file-expired`); a kept file and its stored files stand or fall together (`SignedFileCleanup`, review
+  R3-C04): the save is not cancelled with its request, and after a failed one the reservation, removed in the save's own
+  transaction, tells whether it was committed; while the database does not answer the files stay; audit
+  `signing.files-signed` / `signing.signed-file-deleted` (their details give
   the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
 - **The relay** (`EuSignRelay`, called by `RelayMessageEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
@@ -1583,12 +1631,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`ReadSlots`), with only white space before the first, no free entry names an object stream as its next free object
   and the number's index there as its generation (in an update: none names an object stream at all), the catalog and the
   root of the page tree are dictionaries (`CheckCatalog`), the token pdf.js reads ahead after these two, an object stream
-  or a section is one it can read (`PdfParser.CheckReadAhead`),
+  or a section is one it can read (`PdfParser.CheckReadAhead`; by pdf.js's own lexer: a lone sign or point is 0 before a
+  space, a tab, a line break, `(`, `<` or the end of the file and is refused before anything else, review R6-B03),
   no object of the update stands at an offset that is an object stream's number, and a stream has neither
   `/F` nor `/DP`: `PdfFile.CheckGeneration`, `CheckHeld`, `PdfUpdate.CheckReferences`, `PdfStreams.Decode`,
   `PdfXrefSection`; and as a defence in depth for whatever else makes a viewer rebuild the file, an update holds
-  nothing a rebuilding would find beside its own objects and sections — `endobj`, `12 0 obj`, a `trailer` before `<<` or
-  after an `xref` as words, wherever they stand in its raw bytes, `/XRef` in an object that is no section:
+  nothing a rebuilding would find beside its own objects and sections — `endobj`, `12 0 obj`, a `trailer` before white
+  space (a NUL included) or `<<`, or after an `xref`, as words (review R3-B01), wherever they stand in its raw bytes,
+  `/XRef` in an object that is no section:
   `PdfUpdate.CheckNothingHidden`, linear in the update; what the **signed version** hides is not searched, since real
   files hold such bytes (an embedded PDF, an earlier revision's objects): there only the list above protects),
   the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
@@ -1612,11 +1662,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   /DocTimeStamp` or none) and whose byte range covers the whole file before it to the end of its update; another
   signature there is a second signer (400 `signature_signers`). A time-stamp is no signer: its RFC 3161 token is
   verified (`DocumentSignatureVerifier.CheckDocumentTimeStampAsync`: the token's signature and its message imprint over the
-  covered bytes, an authority with only the time-stamping key usage that chains to the trust list at the stamped time
+  covered bytes, an authority with the time-stamping key usage that chains to the trust list at the stamped time
   — .NET for SHA-2/ECDSA/RSA, the IIT library for the national algorithms, `INationalSignatures.VerifyTimeStampAsync`, its
   authority a certificate of the bundle or one issued by a listed CA naming the providers' servers): 400
   `signature_timestamp` when broken or not of the covered bytes, 400 `signature_timestamp_untrusted` for an authority
-  the trust list does not name. The reader
+  the trust list does not name. A time-stamp token is verified by the cabinet itself (`TimeStampTokens.Verify`), not by
+  .NET's `Rfc3161TimestampToken`, which demands a critical usage: the authority's certificate must contain the
+  time-stamping usage; one the trust list holds byte for byte (`ICertificateTrust.IsListed`) needs neither a single
+  usage nor a critical one, any other a critical one (review R3-C01). The reader
   is bounded (R3-T02, R3-Q01, R3-Q02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or
   dictionary, a million values, 64 MB of strings and names per check (by their tokens' length: R3-V01), 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
   per file in all its sections together — each section merged as it is read, an entry of 12 bytes per distinct
@@ -1781,7 +1834,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (SIG-02); a CA certificate or a namesake of one a signature carries anywhere must be in the trust list byte for byte
   (`CarriedCertificates`, `ListedCertificates.MayBeCarried`) before the IIT library gets anything, and an issuer is matched
   by its key where the signature is SHA-2 (SIG-04); CMS signed attributes exactly once, the signing certificate named
-  (`CmsSignedAttributes`, SIG-06); ASiC entries only by the names the library writes (`AsicEntries`, SIG-07); keys and
+  (`CmsSignedAttributes`, SIG-06; one named by a national digest beside an ECDSA/RSA key is compared through the IIT
+  library, `INationalSignatures.HashAsync`, review R3-C03); ASiC entries only by the names the library writes
+  (`AsicEntries`, SIG-07), and nothing unsigned in the container (`AsicMetadata`, `PackageManifest`): every signature
+  file is read, holds signatures only and ends with them, every manifest belongs to a signature and names the data files
+  exactly, `META-INF/manifest.xml` gives media types only, else 400 `signature_container` (an unreadable or incomplete
+  manifest: `signature_unreadable`; review R3-C02); keys and
   digests by `SignatureAlgorithms` (SIG-08); one signature per person under way (policy `document-signatures`) and a
   server-wide lane (`DocumentSignatureChecks`, `Signing:DocumentSignatures:*`), the turn checked before the upload is
   read, everything awaited (RATE-02). `SignatureSampleTests` holds every rule to the real samples. Error codes:
@@ -1791,7 +1849,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `tax_number_taken` (the number is bound to another account); administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one. A PDF is read in the cabinet
   (`src/ODC.Client/src/shared/pdf`, pdf.js in a worker) only from bytes that passed the same check — the signing window
-  shows the very buffer it signs —, and nothing in the file is active: no scripts, links or form fields.
+  shows the very buffer it signs —, and nothing in the file is active: no scripts, links or form fields. The viewer also
+  reads every opened file with the strict reader (`shared/pdf/pdfAgreement.ts`, `readsAlike`): pdf.js rebuilds a damaged
+  cross-reference without a word and may show another sum than PDFium, so a file that reader refuses is shown under a
+  danger alert, on the card and in the signing window alike (review R6-C01).
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES and ASiC-S stay only
   where an earlier version chose them —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
@@ -1910,7 +1971,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   password reset, a role's permissions, a suspension — takes the rule's lock before it reads what it changes
   (`HoldAsync`; 409 `administrators_busy`), asks `CheckAsync` right before its save (400 `last_administrator`; 503 when an
   organization the answer depends on is silent; read from the databases, never a cache) and holds the lock until it is
-  saved. A new path of that kind does the same. A cabinet already locked out: `grant-administrator`
+  saved. An import, whose change is whole in itself, takes the lock only right before the check and the saves, only when
+  it touches a holder of `administration.all`, and gives it back before the invitations (review R2-C03); without the
+  lock it looks again right before it writes the positions. A new path of that kind does the same. A cabinet already
+  locked out: `grant-administrator`
   (`AdministratorGrants`).
 - **An address used elsewhere tells nothing more than that it cannot be used** (audit finding TEN-05;
   `AccountAddresses` of the platform: the card, the import and one's own profile, there only after the right code of the
@@ -1953,7 +2017,9 @@ never the searched text; left out of an unfiltered list). **OpenTelemetry** (`sr
 person or an organization on a metric), a span per command and query (`LoggingDecorator`) and per outbox delivery,
 continuing the trace of the change that raised the event (`OutboxMessage.TraceParent`); ASP.NET Core (the API only),
 HttpClient and Npgsql under them; a root client span (background polling, the log's sink) is never sampled
-(`ScopedSampler`); a statement with a password loses its text (`SecretStatementRedactor`); incoming `traceparent` is
+(`ScopedSampler`); a statement with a password loses its text (`SecretStatementRedactor`), and an outgoing request's
+span keeps only the scheme, host and port (`OutgoingAddressRedactor`, review R4-C05: the breached-password check's
+address holds a part of the password's hash); incoming `traceparent` is
 ignored unless `Telemetry:TrustIncomingTraceContext` and nothing propagates out (`ClosedPropagator`). The traces exist
 without a collector; `OTEL_EXPORTER_OTLP_ENDPOINT` sends traces, metrics and (Serilog's OTLP sink) logs. A sink that
 fails reports through `SelfLog` (`LogSinkReports`, `LogSinkHealth`: the error stream, `odc.log.failures`, `/health/ready`

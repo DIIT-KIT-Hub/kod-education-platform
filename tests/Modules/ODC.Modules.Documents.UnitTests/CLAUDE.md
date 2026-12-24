@@ -34,7 +34,9 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 - access (`FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
   leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
   of the documents they see; `DocumentAccessTests` and `DraftAndNestedAccessTests`: a draft opens to its signers only when
-  it is sent, a permission counts where a position grants it — OBJ-09, TEN-07);
+  it is sent, a permission counts where a position grants it — OBJ-09, TEN-07; `CorrectedDocumentAccessTests`: a signer
+  sees the version they were sent until a corrected document is sent again, R2-C02; `SubmissionLimitsTests`: the budgets
+  of sending, set through `DocumentWorld.RateLimits`, R4-C04);
 - saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
   `documents.routes` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
   people who left, were blocked or are unknown shown as unable to sign, a person of another organization described
@@ -48,8 +50,12 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   CAdES, appended chains that keep every earlier signer whole with its unsigned attributes and the certificates, PAdES,
   ASiC-S, ASiC-E with its manifest and appended containers, RFC 3161 time stamps of a trusted or unknown authority,
   PAdES B-LTA with document time-stamps for one and two signers and the time-stamps refused — no token, a changed
-  signature, other bytes, no time-stamping key usage, an unknown authority, a change hidden in their update —, a PDF too
+  signature, other bytes, no time-stamping key usage, an unknown authority, a change hidden in their update —, an ASiC
+  container carrying anything its signatures do not cover refused, its package manifest giving media types only (review
+  R3-C02), a PDF too
   complex or broken to read, a busy server);
+- time-stamp tokens (`TimeStampTokensTests`: a token verified whatever the form of its authority's usage, never without
+  the time-stamping usage, nor of other bytes, changed or naming another certificate — review R3-C01);
 - XML signatures (`XadesSignatureTests` with real ECDSA/RSA signatures written by `Support/XadesFixture`: detached,
   enveloping objects canonicalized or base64, escaped names, several files by name, ASiC-S/E with XAdES inside and
   appended containers that keep every earlier signature whole, a changed value or signed property, properties not
@@ -91,7 +97,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   a freed number defined again only under the generation of its last definition (R6-Y02), XMP metadata compared at any
   depth — a changing property only where properties stand —, the busy gate; `PdfParityTests`: every file of
   `tests/fixtures/pdf-parity`, written by the client's `src/test/pdfParity.ts`, decided by `PdfInspection` with the
-  error its `manifest.json` names — the client's `pdfParity.test.ts` reads the same files, review R6-Y01);
+  error its `manifest.json` names — the client's `pdfParity.test.ts` reads the same files, review R6-Y01; every rule
+  against a file pdf.js would rebuild has a file there, review R6-B01);
 - the IIT library itself (`IitSignatureVerifierTests`: the shipped modules start with the trust list in a store of their
   own, a certificate of another CA or naming other servers never reaches the library, one imitating a listed CA is
   refused by it, the meaning of its errors, a time-stamp of an authority the list does not name never reaching it, a
@@ -132,7 +139,9 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   sharing `Db` share `World.Master`) and reservations started at the same moment — one person's against their quota,
   several people's against the organization's — never hold more than it, reservations that expire, the server's lane
   (`signing_busy`), the copies of a person who left deleted after the retention unless they come back, legacy unverified
-  rows not counted, owner-only access, the audit; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
+  rows not counted, owner-only access, the audit, a save cut off or failed after the commit keeping the row with its
+  files, one before the commit keeping nothing, a file the disk refuses to delete stopping neither the deletion nor the
+  other files — review R3-C04; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
   endpoint's request size and rate limit, the per-person partition; `SignedFileNameTests`);
 - the gate of the IIT library (`IitGateTests`: document signatures before the tool);
 - the signing findings of the audit of 2026-12-22: the level read from the signature, forged authorities carried in one

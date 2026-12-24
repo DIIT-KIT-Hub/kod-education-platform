@@ -73,7 +73,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     Documents -- "documents.signing-progressed<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
-    Communication -- "communication.chat-messages-posted<br/>communication.news-comment-posted<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
+    Communication -- "communication.chat-messages-posted<br/>communication.chat-message-edited<br/>communication.news-comment-posted<br/>communication.news-comment-edited<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
     People -- "people.left-organization" --> OB
     DP["платформа: Departures (запуск)"] -- "people.left-organization" --> OB
     P["платформа: ExternalParticipants"] -- "organizations.guests-admitted" --> OB
@@ -85,7 +85,8 @@ flowchart LR
 ```
 
 Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `communication.chat-messages-posted`,
-`communication.news-comment-posted`, `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
+`communication.chat-message-edited`, `communication.news-comment-posted`, `communication.news-comment-edited` (цитата
+оновлюється), `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
 піднімають Documents і Communication: `notifications.item-deleted` (сповіщення про видалене зникають),
 `notifications.content-deleted` і `notifications.item-withheld` (цитата стирається); `TicketMail` — на
 `communication.ticket-submitted`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що

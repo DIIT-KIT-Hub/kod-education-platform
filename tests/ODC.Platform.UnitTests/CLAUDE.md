@@ -92,7 +92,10 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   approvals of trust lists only added to (R2-Y05), a role that belongs to the owner or to any other role refused and
   named, `CREATE` in the schema `public` taken from everyone or refused with the SQL (R2-X04), an operator's repair
   granting what its model needs and taking nothing away, a newer version's table and a higher connection limit included
-  (R2-Y04, R5-Y02, R5-Z05), an existing master found without the database `postgres` (R5-Z03), a missing master created
+  (R2-Y04, R5-Y02, R5-Z05), an existing master found without the database `postgres` (R5-Z03), what the application role
+  created while it held `CREATE` (a function, a schema named like the owner, a large object, a default privilege)
+  refusing the master until removed, and `CREATE` on another schema refused with its SQL (review R2-B01), a missing
+  master created
   by the administration account and owned by the owner — with no membership left behind, or refused naming the statement
   for a superuser (R5-N07); it shares the collection `DatabaseAccountsCollection` with `AdministrationAccountTests`,
   which empty every pool of the process);
@@ -105,7 +108,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   rest of its batch waiting until it is delivered (never a dead one), a participation written once;
   `Tenancy/OrganizationScopesTests`: the server's own work stays the system in every scope it opens inside a request;
   `Tenancy/OrganizationMiddlewareTests`: a change reads the member's permissions from the database, a read the cache, and a
-  platform-wide permission no answering organization confirms is dropped for both: reviews PIPE-05, PIPE-06);
+  platform-wide permission no answering organization confirms is dropped for both: reviews PIPE-05, PIPE-06; a change
+  takes neither an ended admission or membership from the cache nor an unconfirmed permission from the token: review
+  R2-C04);
 - the audit writer (`AuditLoggerTests`), the operator's archive of a trail (`AuditArchiveTests`: old entries into an
   encrypted file read back, an `audit.archived` entry, the trigger refusing every other update, deletion and truncation
   and a deletion by a writer that does not own the trail even with a forged archiving entry, nothing deleted or left
@@ -145,5 +150,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   role only reading its migrations' history and a suspension emptying only that organization's pools, and that only a
   refused password counts as a wrong one (`SignInWithAsync`, review R4-X07), and that the application role creates
   nothing in a database whose schema `public` belongs to another account — what `pg_upgrade` from PostgreSQL 14 leaves,
-  with an ordinary account in the superuser's place (reviews R2-A01, R2-A02). A server older than PostgreSQL 19 is
+  with an ordinary account in the superuser's place (reviews R2-A01, R2-A02), and that what an application role created
+  while it held `CREATE` (a function, a schema named like the owner, a large object, a default privilege) refuses its
+  database until removed, like `CREATE` on another schema, refused with its SQL (review R2-B01). A server older than
+  PostgreSQL 19 is
   played by `Support/OldPostgresServer` (its greeting only: review R5-A01).

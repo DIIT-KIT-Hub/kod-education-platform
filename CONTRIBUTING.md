@@ -154,7 +154,9 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   Lingui + `pnpm i18n:extract` in the client). `LocalizationTests` and the production client build fail on a missing
   translation.
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
-  to `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
+  to `tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt` and, as the fingerprint of what it does, to
+  `MigrationOperations.txt` beside it (`ODC_UPDATE_MIGRATION_LIST=1` on `MigrationListTests` and
+  `MigrationOperationsTests`; review R7-B01). Never run `dotnet ef database update`. A merged migration
   is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte), and the migrations
   folder holds nothing but the two files of every listed migration and the two model snapshots — and the compiled
   assembly agrees: every method of a migration comes from its two files and of a snapshot from its file, read from

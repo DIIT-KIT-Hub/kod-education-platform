@@ -58,12 +58,17 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
   no source is missing from it — review R7-Z01; the IL of every migration and snapshot, read from the assembly's file,
   calls and names only .NET, EF Core, Npgsql, the type itself and what the compiler writes for it, so a call an
   interceptor replaced is found wherever the interceptor came from, with a check of the check on sample classes — review
-  R7-A01);
+  R7-A01; it reads the compiler's own output in `src/ODC.Web/obj`, checked by its MVID against the loaded assembly
+  (review R7-B02), and no server type around the migrations bears the name of a type of .NET, EF Core or Npgsql (review
+  R7-B01));
 - `CompiledSourceTests` (review R7-Z01: no C# source of the server holds a directive that could name another file in the
   PDB, `#line` and `#pragma checksum` first — only the harmless ones pass, wherever the compiler sees a line begin —,
   every one is UTF-8, no source names an interceptor (`InterceptsLocation`, its escapes decoded) — review R7-A01 —, and
   no build file changes what is compiled under which name, turns interceptors on or reaches a build file the check does
-  not read; the rules of the CI gate's `compiled-sources.mjs` on the working tree);
+  not read; the rules of the CI gate's `compiled-sources.mjs` on the working tree; no `global using`, no alias and no
+  `<Using>` item but the listed ones, review R7-B01);
+- `MigrationOperationsTests` (the SHA-256 of the operations every migration builds, up and down, against
+  `MigrationOperations.txt`; append with `ODC_UPDATE_MIGRATION_LIST=1`, after a squash `rewrite`; review R7-B01);
 - `LocalizationTests` (every `T`/`In`/`ErrorMessage`/`[Display]`/Guard literal has English; texts follow the UI culture) and
   `AuditNamesTests` (every entity and field an audit record may hold has a name in the client's
   `shared/i18n/auditNames.ts`).

@@ -52,4 +52,5 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   PIPE-07); `odc-command` as isolated as `odc.service` (`DeploymentSamplesTests`: OPS-N1);
 - the health of the log's sinks (`LogSinkHealthTests`: the PostgreSQL sink's account of its retention, in any culture,
   keeps the readiness healthy and counts nothing; a failure degrades it for 15 minutes, counts in `odc.log.failures` and
-  goes to the error stream; anything but that very account — another sentence, several lines — is a failure).
+  goes to the error stream; anything but that very account — another sentence, several lines — is a failure);
+- the spans of the telemetry (`SpanRedactionTests`: no password hash, address or secret statement in a span, R4-C05).
