@@ -30,5 +30,10 @@ internal static class DocumentsData
         /// Gets the signatures that stopped counting.
         /// </summary>
         public DbSet<AnnulledSignature> AnnulledSignatures => db.Set<AnnulledSignature>();
+
+        /// <summary>
+        /// Gets the documents as they were last sent, while their authors correct them.
+        /// </summary>
+        public DbSet<SentVersion> SentVersions => db.Set<SentVersion>();
     }
 }

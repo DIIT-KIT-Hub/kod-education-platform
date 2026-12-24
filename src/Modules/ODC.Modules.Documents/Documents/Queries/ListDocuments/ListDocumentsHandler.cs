@@ -14,7 +14,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 
 /// <summary>
-/// Filters, sorts and pages the documents.
+/// Filters, sorts and pages the documents. One that is being corrected is found, sorted and shown to its signers by what
+/// they were sent (review R2-C02).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
@@ -38,6 +39,7 @@ internal sealed class ListDocumentsHandler(
         // Every section is a part of what the user sees: a former member who came back as a guest finds none of the
         // documents they authored or signed while they worked here (review R2-T01).
         var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+        var withheld = await visibility.GetWithheldAsync(cancellationToken);
         documents = request.Scope switch
         {
             DocumentScope.AwaitingMe => documents.Where(d =>
@@ -66,7 +68,7 @@ internal sealed class ListDocumentsHandler(
 
         if (request.Kind is { } kind)
         {
-            documents = documents.Where(d => d.Kind == kind);
+            documents = documents.Where(d => (d.Kind == kind && !withheld.Contains(d.Id)) || (d.SentVersion!.Kind == kind && withheld.Contains(d.Id)));
         }
 
         if (request.SignedThisMonth == true)
@@ -78,13 +80,17 @@ internal sealed class ListDocumentsHandler(
         if (request.Search is { } search)
         {
             var pattern = SearchPattern.Containing(search);
-            documents = documents.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.RegistrationNumber, pattern));
+            documents = await visibility.SeesEverythingAsync(cancellationToken)
+                ? documents.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.RegistrationNumber, pattern))
+                : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern)
+                    || (EF.Functions.ILike(d.Title, pattern) && !withheld.Contains(d.Id))
+                    || (EF.Functions.ILike(d.SentVersion!.Title, pattern) && withheld.Contains(d.Id)));
         }
 
         documents = (request.SortBy switch
         {
             "number" => documents.OrderByDirection(static d => d.RegistrationNumber, request.IsDescending),
-            "title" => documents.OrderByDirection(static d => d.Title, request.IsDescending),
+            "title" => documents.OrderByDirection(d => withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, request.IsDescending),
             "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
             "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
             _ => documents.OrderByDescending(static d => d.CreatedAt),
@@ -95,14 +101,14 @@ internal sealed class ListDocumentsHandler(
             rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
                 d.RegistrationNumber,
-                d.Title,
-                d.Kind,
+                withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title,
+                withheld.Contains(d.Id) ? d.SentVersion!.Kind : d.Kind,
                 d.Status,
                 d.Author!.LastName + " " + d.Author.FirstName,
-                d.OrganizationUnit!.Name,
+                withheld.Contains(d.Id) ? d.SentVersion!.OrganizationUnit!.Name : d.OrganizationUnit!.Name,
                 d.CreatedAt,
-                d.Signers.Count(static s => s.Status == SignerStatus.Signed),
-                d.Signers.Count,
+                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed) : d.Signers.Count(static s => s.Status == SignerStatus.Signed),
+                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count : d.Signers.Count,
                 d.Status == DocumentStatus.InSigning
                     && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending
                         && (d.SigningMode == SigningMode.Parallel

@@ -15,14 +15,15 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 
 /// <summary>
-/// Reads the document when visible.
+/// Reads the document when visible: as it was sent to a signer while the author corrects it (review R2-C02).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="visibility">Which version of the document the user sees.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
+internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentDetailsDto>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
@@ -47,7 +48,9 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .Include(static d => d.Signers).ThenInclude(static s => s.User)
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
                 .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
-                .Include(static d => d.Refusals).ThenInclude(static r => r.User),
+                .Include(static d => d.Refusals).ThenInclude(static r => r.User)
+                .Include(static d => d.SentVersion!.OrganizationUnit)
+                .Include(static d => d.SentVersion!.Signers).ThenInclude(static s => s.User),
             d => d.Id == id,
             cancellationToken);
         if (document is null)
@@ -55,7 +58,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             return DocumentService.NotFound();
         }
 
-        var signerIds = document.Signers.Select(static s => s.UserId).ToList();
+        var sent = await visibility.FindShownVersionAsync(document, cancellationToken);
+        var signerIds = (sent is null ? document.Signers.Select(static s => s.UserId) : sent.Signers.Select(static s => s.UserId)).ToList();
         var positions = (await directory.GetPrimaryAsync(signerIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value.InUnit);
 
         // Opening the document answers the notifications about it.
@@ -75,28 +79,36 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             CanRestore: canManage && document.Status == DocumentStatus.Archived,
             CanDelete: canManage && document.CanBeDeleted);
 
+        var file = sent?.File ?? document.File;
+        var route = sent is null
+            ? document.Signers.Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId))
+            : sent.Signers.Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId));
+        var signers = route.OrderBy(static s => s.Order).ToList();
+
+        // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
+        var refusals = document.Refusals.Where(r => sent is null || !sent.Signers.Any(s => s.UserId == r.UserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt));
+
         return new DocumentDetailsDto(
             document.Id,
             document.RegistrationNumber,
-            document.Title,
-            document.Description,
-            document.Kind,
+            sent?.Title ?? document.Title,
+            sent is null ? document.Description : sent.Description,
+            sent?.Kind ?? document.Kind,
             document.Status,
-            document.SigningMode,
-            SignatureProfileDto.Of(document),
+            sent?.SigningMode ?? document.SigningMode,
+            sent is null ? SignatureProfileDto.Of(document) : SignatureProfileDto.Of(sent),
             new UserRefDto(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
-            new UnitRefDto(document.OrganizationUnitId, document.OrganizationUnit!.Name),
-            new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
+            sent is null
+                ? new UnitRefDto(document.OrganizationUnitId, document.OrganizationUnit!.Name)
+                : new UnitRefDto(sent.OrganizationUnitId, sent.OrganizationUnit!.Name),
+            new DocumentFileInfoDto(file.FileName, file.ContentType, file.Size, file.Sha256, file.IsPdf),
             document.CreatedAt,
             document.SubmittedAt,
             document.CompletedAt,
-            document.Signers
-                .OrderBy(static s => s.Order)
-                .Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId))
-                .ToList(),
+            signers,
             document.Signatures
                 .OrderBy(static s => s.SignedAt)
-                .Select(s => new DocumentSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(document.File.FileName, s.Format), s.File.Size, s.Check))
+                .Select(s => new DocumentSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check))
                 .ToList(),
             actions,
             document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
@@ -105,7 +117,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .ThenBy(static s => s.SignedAt)
                 .Select(static s => new AnnulledSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
                 .ToList(),
-            document.Refusals
+            refusals
                 .OrderByDescending(static r => r.RefusedAt)
                 .Select(static r => new DocumentRefusalItemDto(r.Id, r.UserId, r.User!.FullName, r.Reason, r.RefusedAt))
                 .ToList(),

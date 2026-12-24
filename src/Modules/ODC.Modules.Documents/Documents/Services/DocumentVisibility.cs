@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
@@ -16,7 +17,9 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <see cref="IAccessScope"/>; audit finding TEN-07). A guest — a person of
 /// another organization, or one who left this one — sees only the documents a member sent them for signing, and of a
 /// former member only since they left (<see cref="DocumentSigner.AdmittedAt"/> after <c>Member.LeftAt</c>): never what
-/// they authored or signed while they worked there (review R2-T01).
+/// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as its signer sees what
+/// they were sent: while the author corrects one that came back, its <see cref="SentVersion"/>
+/// (<see cref="FindShownVersionAsync"/>, <see cref="GetWithheldAsync"/>; review R2-C02).
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The units and organizations of the user's positions.</param>
@@ -33,8 +36,10 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     /// <summary>
     /// The places on routes whose document reached the signer: it is with its signers (<see cref="Document.IsSent"/>),
     /// or it was sent to them before (a refused document keeps the moment it was sent, so a person put on its route while
-    /// it is being corrected waits until it is sent again), or it keeps an annulled signature of theirs, whose evidence
-    /// stays theirs to see. A draft, a withdrawn document too, opens to nobody else on its route (audit finding OBJ-09).
+    /// it is being corrected waits until it is sent again), or it keeps a signature of theirs annulled since they were put
+    /// on this route, whose evidence stays theirs to see (they were on the route every time it was sent since, so its last
+    /// sent version is one they were sent; one taken off and put on again waits). A draft, a withdrawn document too, opens to
+    /// nobody else on its route (audit finding OBJ-09).
     /// </summary>
     /// <param name="db">The organization's database.</param>
     /// <returns>The places on routes.</returns>
@@ -46,7 +51,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
             && (d.Status == DocumentStatus.InSigning
                 || d.Status == DocumentStatus.Signed
                 || d.SubmittedAt >= s.AdmittedAt
-                || d.AnnulledSignatures.Any(a => a.UserId == s.UserId))));
+                || d.AnnulledSignatures.Any(a => a.UserId == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
     }
 
     /// <summary>
@@ -106,6 +111,61 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
         }
 
         return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id));
+    }
+
+    /// <summary>
+    /// The version of a visible document its texts, route and file are shown to the current user from: the one last sent to
+    /// the signers while the author corrects it, unless the user is the author or sees the documents of its unit (who read
+    /// drafts too).
+    /// </summary>
+    /// <param name="document">The document with its <see cref="Document.SentVersion"/> loaded.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The sent version, or <see langword="null"/> for the document as it is.</returns>
+    public async Task<SentVersion?> FindShownVersionAsync(Document document, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.SentVersion is not { } sent || (!IsGuest && document.AuthorId == currentUser.Id))
+        {
+            return null;
+        }
+
+        var scope = await GetUnitScopeAsync(cancellationToken);
+        return scope is null || scope.Contains(document.OrganizationUnitId) ? null : sent;
+    }
+
+    /// <summary>
+    /// Whether the current user sees every document of the organization as it is, drafts included.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether they do.</returns>
+    public async Task<bool> SeesEverythingAsync(CancellationToken cancellationToken) => await GetUnitScopeAsync(cancellationToken) is null;
+
+    /// <summary>
+    /// The documents being corrected whose current texts, route and file are not the current user's to see: a list shows
+    /// their <see cref="Document.SentVersion"/> instead (the rule of <see cref="FindShownVersionAsync"/>).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The identifiers (visible to the user or not).</returns>
+    public async Task<IQueryable<Guid>> GetWithheldAsync(CancellationToken cancellationToken)
+    {
+        var corrected = db.Documents.AsNoTracking().Where(static d => d.SentVersion != null);
+        var scope = await GetUnitScopeAsync(cancellationToken);
+        if (scope is null)
+        {
+            corrected = corrected.Where(static _ => false);
+        }
+        else if (scope.Count > 0)
+        {
+            var units = scope.ToList();
+            corrected = corrected.Where(d => !units.Contains(d.OrganizationUnitId));
+        }
+
+        if (!IsGuest && currentUser.Id is { } me)
+        {
+            corrected = corrected.Where(d => d.AuthorId != me);
+        }
+
+        return corrected.Select(static d => d.Id);
     }
 
     /// <summary>

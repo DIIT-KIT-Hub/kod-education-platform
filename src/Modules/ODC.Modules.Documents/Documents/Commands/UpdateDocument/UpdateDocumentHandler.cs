@@ -46,7 +46,7 @@ internal sealed class UpdateDocumentHandler(
         }
 
         var document = await db.FirstOrDefaultSplitAsync(
-            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures),
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion),
             d => d.Id == command.Id,
             cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
@@ -123,6 +123,7 @@ internal sealed class UpdateDocumentHandler(
         }
 
         var previousFile = document.File;
+        string[] previousKeys = document.SentVersion is { } sentVersion ? [previousFile.StorageKey, sentVersion.File.StorageKey] : [previousFile.StorageKey];
         var removed = new List<DocumentSignature>();
         var saved = false;
         try
@@ -168,11 +169,12 @@ internal sealed class UpdateDocumentHandler(
                 return Result.Success();
             });
 
-            // Only a file nothing refers to any more is deleted (a previous file nobody signed), after the database agreed.
+            // Only a file nothing refers to any more is deleted (a previous file nobody signed, nor is still shown to the
+            // signers), after the database agreed.
             saved = result.IsSuccess;
-            if (saved && newFile is not null && !document.Uses(previousFile.StorageKey))
+            if (saved)
             {
-                await fileStorage.DeleteAsync(previousFile.StorageKey, CancellationToken.None);
+                await files.DeleteUnusedAsync(document, previousKeys);
             }
 
             return result;

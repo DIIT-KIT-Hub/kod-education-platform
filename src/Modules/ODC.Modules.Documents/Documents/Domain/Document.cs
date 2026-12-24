@@ -190,6 +190,13 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<DocumentSigner> Signers => _signers;
 
     /// <summary>
+    /// Gets the document as it was last sent to its signers, while the author corrects it: set by the first change of a
+    /// document that came back from them, gone when it is sent again. <see langword="null"/> means that the signers were
+    /// sent the document as it is (or were sent nothing yet).
+    /// </summary>
+    public SentVersion? SentVersion { get; private set; }
+
+    /// <summary>
     /// Gets the collected signatures.
     /// </summary>
     public IReadOnlyCollection<DocumentSignature> Signatures => _signatures;
@@ -273,6 +280,7 @@ public sealed class Document : AuditableEntity
     public void UpdateDetails(string title, string? description, DocumentKind kind, Guid organizationUnitId)
     {
         EnsureEditable();
+        KeepSentVersion();
         Title = Guard.Text(title, TitleMaxLength, "Назва");
         Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
         Kind = kind;
@@ -294,6 +302,7 @@ public sealed class Document : AuditableEntity
         EnsureEditable();
         EnsureNobodyElseSigns(userId, moment);
 
+        KeepSentVersion();
         File = file;
         ClearSigningTurn();
         var removed = _signatures.ToList();
@@ -321,6 +330,8 @@ public sealed class Document : AuditableEntity
         {
             throw new DomainException(Texts.T("Маршрут не може містити більше {0} підписантів.", MaxSigners));
         }
+
+        KeepSentVersion();
 
         var unchanged = mode == SigningMode && _signers.OrderBy(static s => s.Order).Select(static s => s.UserId).SequenceEqual(distinct);
         if (!unchanged)
@@ -402,6 +413,7 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Оберіть розміщення підпису: окремо від даних або разом з даними."));
         }
 
+        KeepSentVersion();
         packaging = SignatureChain.PackagingOf(format, packaging);
         SignatureFormat = format;
         SignaturePackaging = packaging;
@@ -448,6 +460,7 @@ public sealed class Document : AuditableEntity
             }
         }
 
+        SentVersion = null;
         Status = DocumentStatus.InSigning;
         SubmittedAt = moment;
         CompletedAt = null;
@@ -728,13 +741,14 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Tells whether a stored file is still needed: the document's file, a signature's or one kept with an annulled
-    /// signature.
+    /// Tells whether a stored file is still needed: the document's file, the one last sent to the signers, a signature's or
+    /// one kept with an annulled signature.
     /// </summary>
     /// <param name="storageKey">The storage key.</param>
     /// <returns><see langword="true"/> when something still refers to it.</returns>
     public bool Uses(string storageKey)
         => File.StorageKey == storageKey
+            || SentVersion?.File.StorageKey == storageKey
             || _signatures.Any(s => s.File.StorageKey == storageKey)
             || _annulled.Any(s => s.File.StorageKey == storageKey || s.SignedFile.StorageKey == storageKey);
 
@@ -769,6 +783,19 @@ public sealed class Document : AuditableEntity
         if (IsSigningTurnHeldByOther(userId, moment))
         {
             throw new DomainException(Texts.T("Зараз документ підписує підписант. Зачекайте, поки він завершить."));
+        }
+    }
+
+    /// <summary>
+    /// Keeps the document as its signers were sent it, before the first change of one that came back from them: refused, or
+    /// withdrawn after an earlier version was signed (whose signers still see the document). A draft nobody was sent, or
+    /// one withdrawn and closed to everybody, has nobody to keep it for.
+    /// </summary>
+    private void KeepSentVersion()
+    {
+        if (SentVersion is null && (Status == DocumentStatus.Rejected || _annulled.Count > 0))
+        {
+            SentVersion = new SentVersion(this);
         }
     }
 

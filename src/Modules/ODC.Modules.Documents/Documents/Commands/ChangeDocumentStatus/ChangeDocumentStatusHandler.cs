@@ -13,9 +13,10 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// </summary>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="submissions">How often documents may be sent.</param>
+/// <param name="files">Deletes the file the signers were sent before, once nothing refers to it.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ChangeDocumentStatusHandler(DocumentService desk, SubmissionLimits submissions, ICurrentUser currentUser, TimeProvider timeProvider)
+internal sealed class ChangeDocumentStatusHandler(DocumentService desk, SubmissionLimits submissions, DocumentFiles files, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<ChangeDocumentStatusCommand, Result>
 {
     /// <inheritdoc />
@@ -37,13 +38,28 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// <param name="id">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
-        => desk.UpdateAsAuthorAsync(
+    private async Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Document? sent = null;
+        string? previousFile = null;
+        var result = await desk.UpdateAsAuthorAsync(
             id,
-            document => document.Submit(timeProvider.GetUtcNow()),
+            document =>
+            {
+                previousFile = document.SentVersion?.File.StorageKey;
+                document.Submit(timeProvider.GetUtcNow());
+                sent = document;
+            },
             AuditActions.DocumentSubmitted,
             document => Task.FromResult(CheckLimits(document)),
             cancellationToken);
+        if (result.IsSuccess && sent is not null && previousFile is not null)
+        {
+            await files.DeleteUnusedAsync(sent, [previousFile]);
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Counts the sending of a document that can be sent (the domain refuses another one, which reaches nobody).

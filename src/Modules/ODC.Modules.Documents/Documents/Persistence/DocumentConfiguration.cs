@@ -12,7 +12,9 @@ internal sealed class DocumentConfiguration :
     IEntityTypeConfiguration<DocumentSigner>,
     IEntityTypeConfiguration<DocumentSignature>,
     IEntityTypeConfiguration<AnnulledSignature>,
-    IEntityTypeConfiguration<DocumentRefusal>
+    IEntityTypeConfiguration<DocumentRefusal>,
+    IEntityTypeConfiguration<SentVersion>,
+    IEntityTypeConfiguration<SentVersionSigner>
 {
     /// <summary>
     /// The name of the sequence that issues document registration numbers.
@@ -74,6 +76,44 @@ internal sealed class DocumentConfiguration :
             .WithOne()
             .HasForeignKey(static r => r.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(static d => d.SentVersion)
+            .WithOne()
+            .HasForeignKey<SentVersion>(static v => v.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SentVersion> builder)
+    {
+        builder.ToTable("document_sent_versions");
+        builder.Property(static v => v.Title).HasMaxLength(Document.TitleMaxLength);
+        builder.Property(static v => v.Description).HasMaxLength(Document.DescriptionMaxLength);
+        builder.Property(static v => v.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
+        ConfigureFile(builder.ComplexProperty(static v => v.File));
+
+        builder.HasOne(static v => v.OrganizationUnit)
+            .WithMany()
+            .HasForeignKey(static v => v.OrganizationUnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(static v => v.Signers)
+            .WithOne()
+            .HasForeignKey(static s => s.SentVersionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SentVersionSigner> builder)
+    {
+        builder.ToTable("document_sent_version_signers");
+        builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
+        builder.HasIndex(static s => new { s.SentVersionId, s.Order }).IsUnique();
+
+        builder.HasOne(static s => s.User)
+            .WithMany()
+            .HasForeignKey(static s => s.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     /// <inheritdoc />

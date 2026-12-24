@@ -20,4 +20,15 @@ public sealed record SignatureProfileDto(SignatureFormat Format, SignaturePackag
         ArgumentNullException.ThrowIfNull(document);
         return new SignatureProfileDto(document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel);
     }
+
+    /// <summary>
+    /// Reads the profile of a document as it was sent.
+    /// </summary>
+    /// <param name="version">The sent version.</param>
+    /// <returns>The profile.</returns>
+    public static SignatureProfileDto Of(SentVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return new SignatureProfileDto(version.SignatureFormat, version.SignaturePackaging, version.SignatureLevel);
+    }
 }

@@ -15,7 +15,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 
 /// <summary>
-/// Deletes the document and, after the save, its file.
+/// Deletes the document and, after the save, its files.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
@@ -37,7 +37,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
         }
 
         var document = await db.FirstOrDefaultSplitAsync(
-            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures),
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion),
             d => d.Id == id,
             cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
@@ -50,6 +50,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return Error.Forbidden();
         }
 
+        var sentFile = document.SentVersion?.File.StorageKey;
         var result = await DomainErrors.RunGuardedAsync(async () =>
         {
             document.EnsureCanBeDeleted();
@@ -62,8 +63,13 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
 
         if (result.IsSuccess)
         {
-            // Only a document nobody ever signed is deleted (EnsureCanBeDeleted), so its own file is all there is.
+            // Only a document nobody ever signed is deleted (EnsureCanBeDeleted), so its own file and the one its signers
+            // were sent, while it was being corrected, are all there is.
             await fileStorage.DeleteAsync(document.File.StorageKey, CancellationToken.None);
+            if (sentFile is not null && sentFile != document.File.StorageKey)
+            {
+                await fileStorage.DeleteAsync(sentFile, CancellationToken.None);
+            }
         }
 
         return result;

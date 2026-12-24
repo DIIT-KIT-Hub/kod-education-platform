@@ -24,9 +24,9 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     public const string Category = "documents";
 
     /// <summary>
-    /// Gets how the document files are added up: the current one of every document and the versions its annulled signatures
-    /// keep, each once. Signature files are not counted: nobody chooses how many signatures a document gets, and a signer
-    /// is never refused for want of space.
+    /// Gets how the document files are added up: the current one of every document, the one its signers were sent while it is
+    /// being corrected and the versions its annulled signatures keep, each once. Signature files are not counted: nobody
+    /// chooses how many signatures a document gets, and a signer is never refused for want of space.
     /// </summary>
     private StoredSizes Kept => new(
         StorageArea.Documents,
@@ -36,10 +36,14 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
             .Union(db.AnnulledSignatures
                 .Where(s => db.Set<Document>().Any(d => d.Id == s.DocumentId && d.AuthorId == author))
                 .Select(static s => new { s.SignedFile.StorageKey, s.SignedFile.Size }))
+            .Union(db.SentVersions
+                .Where(v => db.Set<Document>().Any(d => d.Id == v.DocumentId && d.AuthorId == author))
+                .Select(static v => new { v.File.StorageKey, v.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0,
         async cancellationToken => await db.Documents
             .Select(static d => new { d.File.StorageKey, d.File.Size })
             .Union(db.AnnulledSignatures.Select(static s => new { s.SignedFile.StorageKey, s.SignedFile.Size }))
+            .Union(db.SentVersions.Select(static v => new { v.File.StorageKey, v.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0);
 
     /// <summary>
@@ -51,6 +55,21 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     /// <returns>The space (dispose it after the save), or the refusal of a quota.</returns>
     public Task<Result<StorageLease>> ReserveAsync(Guid author, FileUpload? upload, CancellationToken cancellationToken)
         => quota.ReserveAsync(db, Kept, author, upload?.Length ?? 0, cancellationToken);
+
+    /// <summary>
+    /// Deletes the files a saved change left without a use (<see cref="Document.Uses"/>), after the database agreed.
+    /// </summary>
+    /// <param name="document">The saved document, with its signatures, the annulled ones and the sent version loaded.</param>
+    /// <param name="storageKeys">The keys of the files it had before the change.</param>
+    /// <returns>A task.</returns>
+    public async Task DeleteUnusedAsync(Document document, IEnumerable<string> storageKeys)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        foreach (var storageKey in storageKeys.Distinct(StringComparer.Ordinal).Where(key => !document.Uses(key)))
+        {
+            await storage.DeleteAsync(storageKey, CancellationToken.None);
+        }
+    }
 
     /// <summary>
     /// Deletes a stored file whose save did not succeed, unless a row names it after all (a failure after the commit: an

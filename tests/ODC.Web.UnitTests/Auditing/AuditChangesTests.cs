@@ -92,6 +92,8 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
             typeof(ChatAttachment).GetProperty(nameof(ChatAttachment.FileName))!,
             typeof(Document).GetProperty(nameof(Document.Description))!,
             typeof(DocumentSigner).GetProperty(nameof(DocumentSigner.Comment))!,
+            typeof(SentVersion).GetProperty(nameof(SentVersion.Description))!,
+            typeof(SentVersionSigner).GetProperty(nameof(SentVersionSigner.Comment))!,
             typeof(SignedFile).GetProperty(nameof(SignedFile.Title))!,
             typeof(SignedFile).GetProperty(nameof(SignedFile.Signature))!,
             typeof(SignedFileOriginal).GetProperty(nameof(SignedFileOriginal.File))!,

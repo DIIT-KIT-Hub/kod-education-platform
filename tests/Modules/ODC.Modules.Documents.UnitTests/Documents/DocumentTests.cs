@@ -147,6 +147,45 @@ public sealed class DocumentTests
     }
 
     [Fact]
+    public void A_returned_document_keeps_what_its_signers_were_sent_until_it_is_sent_again()
+    {
+        var document = CreateDocument(SigningMode.Sequential);
+        document.UpdateDetails("Чернетка", null, DocumentKind.Order, Author);
+        Assert.Null(document.SentVersion);
+        document.Submit(Now);
+        document.Reject(First, "Невірна дата", Now);
+        Assert.Null(document.SentVersion);
+
+        var corrected = PdfFile();
+        document.UpdateDetails("Виправлений наказ", "Новий опис", DocumentKind.Memo, Author);
+        document.SetRoute([Third], SigningMode.Parallel, Now);
+        document.ReplaceFile(corrected, Author, Now);
+
+        var sent = document.SentVersion;
+        Assert.NotNull(sent);
+        Assert.Equal(("Чернетка", DocumentKind.Order, SigningMode.Sequential, DocumentFile()), (sent.Title, sent.Kind, sent.SigningMode, sent.File));
+        Assert.Equal([(First, SignerStatus.Rejected, "Невірна дата"), (Second, SignerStatus.Pending, null)], sent.Signers.OrderBy(static s => s.Order).Select(static s => (s.UserId, s.Status, s.Comment)));
+        Assert.True(document.Uses(DocumentFile().StorageKey));
+
+        document.Submit(Now.AddHours(1));
+        Assert.Null(document.SentVersion);
+        Assert.False(document.Uses(DocumentFile().StorageKey));
+        Assert.True(document.Uses(corrected.StorageKey));
+    }
+
+    [Fact]
+    public void A_withdrawn_draft_nobody_signed_keeps_no_sent_version()
+    {
+        var document = CreateDocument(SigningMode.Sequential);
+        document.Submit(Now);
+        document.Withdraw(Author, Now);
+
+        document.ReplaceFile(PdfFile(), Author, Now);
+
+        Assert.Null(document.SentVersion);
+    }
+
+    [Fact]
     public void Resubmitting_when_everyone_already_signed_completes_the_document()
     {
         var document = CreateDocument(SigningMode.Parallel);
