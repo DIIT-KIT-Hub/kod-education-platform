@@ -153,16 +153,24 @@ public sealed class Notification : Entity
     public static string? QuotationOf(string? text) => Cut(text, PreviewMaxLength);
 
     /// <summary>
-    /// Adds another event to an unread notification (one more message of the same chat).
+    /// Adds another event to an unread notification (one more message of the same chat, one more comment of a document).
     /// </summary>
     /// <param name="actorId">Who did it.</param>
     /// <param name="subject">The title (a chat may have been renamed).</param>
     /// <param name="preview">The start of the new text.</param>
     /// <param name="moment">The current moment.</param>
     /// <param name="originId">The outbox message whose delivery adds it, if one does.</param>
-    /// <param name="sourceId">The chat message the new text is of.</param>
-    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null)
+    /// <param name="sourceId">The chat message or comment the new text is of.</param>
+    /// <param name="link">Where the notification leads now (the newest comment of a document), or <see langword="null"/> to keep the address.</param>
+    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null, string? link = null)
     {
+        if (link is not null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(link);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(link.Length, LinkMaxLength, nameof(link));
+            Link = link;
+        }
+
         OriginId = originId;
         SourceId = sourceId;
         ActorId = actorId;

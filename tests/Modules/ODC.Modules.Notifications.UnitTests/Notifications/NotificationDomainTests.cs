@@ -52,6 +52,21 @@ public sealed class NotificationDomainTests
     }
 
     [Fact]
+    public void A_repetition_keeps_the_address_unless_it_names_a_new_one()
+    {
+        var notification = Make("Тема", null, null);
+        var first = notification.Link;
+
+        notification.Repeat(null, "Тема", null, Moment.AddMinutes(1));
+        Assert.Equal(first, notification.Link);
+
+        notification.Repeat(null, "Тема", null, Moment.AddMinutes(2), link: first + "#comment-2");
+        Assert.Equal(first + "#comment-2", notification.Link);
+        Assert.Throws<ArgumentOutOfRangeException>(() => notification.Repeat(null, "Тема", null, Moment.AddMinutes(3), link: "/" + new string('x', Notification.LinkMaxLength)));
+        Assert.Equal(3, notification.Count);
+    }
+
+    [Fact]
     public void A_notification_is_read_once()
     {
         var notification = Make("Тема", null, null);

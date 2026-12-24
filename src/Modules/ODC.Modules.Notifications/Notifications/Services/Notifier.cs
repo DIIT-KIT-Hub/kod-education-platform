@@ -328,7 +328,7 @@ internal sealed partial class Notifier(
         {
             if (collected.Find(n => n.UserId == user) is { } existing)
             {
-                existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin, draft.SourceId);
+                existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin, draft.SourceId, draft.Link);
                 touched.Add(existing);
                 changed.Add(existing.Id);
                 continue;

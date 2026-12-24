@@ -68,7 +68,7 @@ public sealed class IntegrationTests(OdcApplication app)
         using var owner = await PersonAsync("key.writer@odc.local");
         var key = await owner.PostAsync<CreatedApiKeyDto>(Keys, new ApiKeyRequestDto("Облік", [Permissions.Documents.View, Permissions.Documents.Create], 30));
         using var program = Program(key.Token);
-        var route = new SavedRouteRequestDto("Маршрут програми", false, SigningMode.Parallel, null, null, null, [owner.Context!.User!.Id]);
+        var route = new SavedRouteRequestDto("Маршрут програми", false, null, null, null, [new() { Participants = [new() { UserId = owner.Context!.User!.Id, Role = ParticipantRole.Sign }] }]);
 
         using (var created = await program.SendJsonAsync(HttpMethod.Post, "/api/v1/saved-routes", route, antiforgery: false))
         {
