@@ -25,6 +25,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         awaitedRole: null,
         authorPhotoId: null,
         archivedFrom: null,
+        dueAt: null,
         ...overrides,
     };
 }
@@ -112,6 +113,42 @@ describe("DocumentsPage", () => {
         expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.getByRole("heading", { name: "Документи" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Очікують на мене/ })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("shows the overdue documents alone and all of them again", async () => {
+        const calls = mockList();
+        const { user } = renderList({ url: "/documents?scope=Accessible" });
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        const toggle = screen.getByRole("button", { name: "Прострочені" });
+        expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+        await user.click(toggle);
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", Overdue: "true" }));
+        expect(screen.getByRole("button", { name: "Прострочені" })).toHaveAttribute("aria-pressed", "true");
+
+        await user.click(screen.getByRole("button", { name: "Прострочені" }));
+        await waitFor(() => expect(lastQuery(calls)).not.toHaveProperty("Overdue"));
+    });
+
+    it("has a column of the deadlines only where there are any, and sorts by it", async () => {
+        const calls = mockList([makeItem(), makeItem({ id: "doc-2", title: "Договір", dueAt: "2020-01-12T21:59:59Z" })]);
+        const { user } = renderList();
+
+        const row = (await screen.findByRole("link", { name: "Договір" })).closest("tr") as HTMLElement;
+        expect(within(row).getByText(/^Прострочено на/)).toBeInTheDocument();
+        await user.click(within(screen.getByRole("columnheader", { name: "Строк" })).getByRole("link"));
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "due", Descending: "false" }));
+    });
+
+    it("does not offer the overdue filter in the archive", async () => {
+        mockList([makeItem()]);
+        renderList({ url: "/documents?scope=Archive&overdue=true" });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(screen.queryByRole("button", { name: "Прострочені" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: "Строк" })).not.toBeInTheDocument();
     });
 
     it("shows a skeleton while the registry loads", async () => {

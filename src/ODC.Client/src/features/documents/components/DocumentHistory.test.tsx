@@ -18,6 +18,8 @@ function makeEvent(overrides: Partial<Schemas["DocumentHistoryEventDto"]> = {}):
         position: "Начальник відділу",
         reason: null,
         signaturesCount: null,
+        dueAt: null,
+        note: null,
         ...overrides,
     };
 }
@@ -39,6 +41,19 @@ describe("DocumentHistory", () => {
         expect(screen.getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
         expect(screen.getAllByText("01.11.2026, 11:30")).toHaveLength(2);
         expect(screen.getByRole("heading", { name: "Історія" })).toBeInTheDocument();
+    });
+
+    it("tells the new deadline and why it was changed", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [makeEvent({ type: "DeadlineMoved", dueAt: "2027-01-12T21:59:59Z", note: "Підписант у відпустці" })],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Строк змінено")).toBeInTheDocument();
+        expect(screen.getByText("Новий строк: до 12.01.2027")).toBeInTheDocument();
+        expect(screen.getByText("Причина: Підписант у відпустці")).toBeInTheDocument();
     });
 
     it("folds a long history and says that the earliest events are left out", async () => {

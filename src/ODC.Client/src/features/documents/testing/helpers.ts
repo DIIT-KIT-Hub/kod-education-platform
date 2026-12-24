@@ -19,12 +19,12 @@ export function makeRouteMember(
 }
 
 /**
- * Stages of one person each: they act one after another.
+ * Stages of one person each without deadlines: they act one after another.
  * @param people The people in order.
  * @returns The stages.
  */
-export function inTurn<T>(...people: T[]): { participants: T[] }[] {
-    return people.map((person) => ({ participants: [person] }));
+export function inTurn<T>(...people: T[]): { participants: T[]; daysLimit: null }[] {
+    return people.map((person) => ({ participants: [person], daysLimit: null }));
 }
 
 /**

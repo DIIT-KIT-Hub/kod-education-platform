@@ -26,6 +26,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
@@ -174,7 +175,12 @@ export function HomePage() {
                                                         ? [nameOf(organizationCode)]
                                                         : []),
                                                 ].join(" · ")}
-                                                end={<Icon icon={ChevronRight} className={layout.muted} />}
+                                                end={
+                                                    <span className={styles.end}>
+                                                        {document.dueAt && <DeadlineBadge dueAt={document.dueAt} />}
+                                                        <Icon icon={ChevronRight} className={layout.muted} />
+                                                    </span>
+                                                }
                                             />
                                         ))}
                                     </List>

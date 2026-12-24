@@ -51,6 +51,11 @@ describe("navigationFor", () => {
         expect(menuOf(permission)).toContain("/integrations");
     });
 
+    it("adds the overview of the documents for whoever manages them", () => {
+        expect(menuOf(Permissions.documentsView)).not.toContain("/documents/overview");
+        expect(menuOf(Permissions.documentsView, Permissions.documentsManage)).toContain("/documents/overview");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 
@@ -115,6 +120,14 @@ describe("AppShell", () => {
         expect(within(menu).getByRole("link", { name: /Новини/ })).toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Документи/ })).not.toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Адміністрування/ })).not.toBeInTheDocument();
+    });
+
+    it("marks the overview of the documents alone, not the register above it", async () => {
+        renderShell("/documents/overview", [Permissions.documentsView, Permissions.documentsManage]);
+
+        const menu = await screen.findByRole("complementary", { name: "Головне меню" });
+        expect(within(menu).getByRole("link", { name: "Огляд документів" })).toHaveAttribute("aria-current", "page");
+        expect(within(menu).getByRole("link", { name: "Документи" })).not.toHaveAttribute("aria-current");
     });
 
     it("remembers the page the user is on, for the manual's way back", async () => {

@@ -75,6 +75,22 @@ export function formatNumber(value: number): string {
 }
 
 /**
+ * Formats a length of time in its largest fitting unit («2,5 дня», «7 годин», «12 хвилин»).
+ * @param seconds The length in seconds.
+ * @returns The text.
+ */
+export function formatDuration(seconds: number): string {
+    const minutes = seconds / 60;
+    const [value, unit] = minutes >= 24 * 60 ? [minutes / (24 * 60), "day"] : minutes >= 60 ? [minutes / 60, "hour"] : [minutes, "minute"];
+    return new Intl.NumberFormat(formattingLocale(), {
+        style: "unit",
+        unit,
+        unitDisplay: "long",
+        maximumFractionDigits: unit === "day" ? 1 : 0,
+    }).format(value);
+}
+
+/**
  * The hour of a moment in Kyiv time (greetings).
  * @param moment The moment.
  * @returns The hour, 0–23.

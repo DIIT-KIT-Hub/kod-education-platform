@@ -1,0 +1,8 @@
+.field {
+    min-width: 0;
+}
+
+/* Three digits need no more. */
+.input {
+    max-width: 7rem;
+}

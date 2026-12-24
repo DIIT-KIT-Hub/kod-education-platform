@@ -1,0 +1,107 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { makeUserRef, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
+import { DocumentsOverviewPage } from "./DocumentsOverviewPage";
+
+/** Two days in seconds. */
+const twoDays = 172_800;
+
+/**
+ * The overview as the server returns it.
+ * @param overrides Changed fields.
+ * @returns The overview.
+ */
+function makeOverview(overrides: Partial<Schemas["DocumentsOverviewDto"]> = {}): Schemas["DocumentsOverviewDto"] {
+    return {
+        days: 30,
+        inWork: 12,
+        overdue: 3,
+        finished: 40,
+        averageSeconds: twoDays,
+        medianSeconds: 7200,
+        longestWaiting: [
+            {
+                id: "doc-1",
+                registrationNumber: "2027/0001",
+                title: "Наказ про відпустки",
+                waitingSince: "2027-01-08T09:00:00Z",
+                dueAt: "2020-01-12T21:59:59Z",
+                waitingFor: [makeUserRef({ id: "u-2", fullName: "Бондар Олег" }), makeUserRef({ id: "u-3", fullName: "Шевчук Петро" })],
+            },
+        ],
+        mostOverdue: [
+            {
+                person: makeUserRef({ id: "u-2", fullName: "Бондар Олег" }),
+                position: "Інженер · Відділ розробки",
+                count: 3,
+                earliestDueAt: "2027-01-02T21:59:59Z",
+            },
+        ],
+        ...overrides,
+    };
+}
+
+/**
+ * Renders the page.
+ * @param url The address.
+ * @returns The rendered page.
+ */
+function renderOverview(url = "/documents/overview") {
+    return renderPage(<DocumentsOverviewPage />, { path: "/documents/overview", url });
+}
+
+describe("DocumentsOverviewPage", () => {
+    it("shows the figures, the times and both lists", async () => {
+        const calls = mockApi("get", "/api/v1/documents/overview", makeOverview());
+        renderOverview();
+
+        const figures = within(await screen.findByRole("region", { name: "Показники" }));
+        expect(figures.getByText("12")).toBeInTheDocument();
+        expect(figures.getByText("Завершено за 30 днів")).toBeInTheDocument();
+        expect(calls[0]?.query.get("days")).toBe("30");
+        expect(screen.getByText("2 дні")).toBeInTheDocument();
+        expect(screen.getByText("2 години")).toBeInTheDocument();
+
+        const waiting = within(screen.getByRole("table", { name: "Чекають найдовше" }));
+        expect(waiting.getByRole("link", { name: "Наказ про відпустки" })).toHaveAttribute("href", "/documents/doc-1");
+        expect(waiting.getByText("Бондар Олег")).toBeInTheDocument();
+        expect(waiting.getByText("Шевчук Петро")).toBeInTheDocument();
+        expect(waiting.getByText(/^Прострочено на/)).toBeInTheDocument();
+
+        const people = within(screen.getByRole("table", { name: "Прострочені документи за людьми" }));
+        expect(people.getByText("Інженер · Відділ розробки")).toBeInTheDocument();
+        expect(people.getByText("02.01.2027")).toBeInTheDocument();
+    });
+
+    it("asks for another period", async () => {
+        const calls = mockApi("get", "/api/v1/documents/overview", makeOverview());
+        const { user } = renderOverview();
+
+        await user.click(await screen.findByRole("radio", { name: "90 днів" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.get("days")).toBe("90"));
+        expect(screen.getByRole("radio", { name: "90 днів" })).toBeChecked();
+    });
+
+    it("says so when nothing waits and nothing was finished", async () => {
+        mockApi(
+            "get",
+            "/api/v1/documents/overview",
+            makeOverview({ inWork: 0, overdue: 0, finished: 0, averageSeconds: null, medianSeconds: null, longestWaiting: [], mostOverdue: [] }),
+        );
+        renderOverview();
+
+        expect(await screen.findByText("За цей період документів не завершено")).toBeInTheDocument();
+        expect(screen.getByText("Жоден документ не чекає")).toBeInTheDocument();
+        expect(screen.getByText("Прострочених документів немає")).toBeInTheDocument();
+    });
+
+    it("shows a skeleton while it loads", async () => {
+        mockApi("get", "/api/v1/documents/overview", () => new Promise(() => undefined));
+        renderOverview();
+
+        expect((await screen.findAllByRole("status", { name: "Завантаження" })).length).toBeGreaterThan(0);
+    });
+});

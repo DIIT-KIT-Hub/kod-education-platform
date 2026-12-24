@@ -39,6 +39,7 @@ export function stagesOf(route: SavedRouteDto): RouteStages {
                 .map(({ id, fullName, email, position, photoId, role }) => ({
                     person: { id, fullName: fullName ?? "", email: email ?? "", position, photoId },
                     role,
+                    daysLimit: stage.daysLimit ?? undefined,
                 })),
         )
         .filter((stage) => stage.length > 0);

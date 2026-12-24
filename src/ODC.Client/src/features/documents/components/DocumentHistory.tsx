@@ -6,6 +6,7 @@ import {
     Archive,
     ArchiveRestore,
     Ban,
+    CalendarClock,
     CircleCheck,
     Eraser,
     FilePlus,
@@ -20,7 +21,7 @@ import {
 import { useState } from "react";
 import type { DocumentHistoryEventDto, DocumentHistoryEventType } from "@/shared/api/schema";
 import { annulmentReasonNames } from "@/shared/i18n/display";
-import { formatAgo, formatDateTime } from "@/shared/i18n/format";
+import { formatAgo, formatDateTime, formatDay } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -48,6 +49,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Completed: { title: msg({ message: "Усі підписи зібрано", context: "document-history" }), icon: CircleCheck },
     Archived: { title: msg({ message: "Переміщено в архів", context: "document-history" }), icon: Archive },
     Restored: { title: msg({ message: "Повернуто з архіву", context: "document-history" }), icon: ArchiveRestore },
+    DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
 };
 
 /**
@@ -108,12 +110,14 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
     const { t } = useLingui();
     const { title, icon } = events[event.type];
     const annulled = event.signaturesCount;
-    const reason = event.reason ? t(annulmentReasonNames[event.reason]) : null;
+    const reason = event.reason ? t(annulmentReasonNames[event.reason]) : event.note;
+    const day = event.dueAt ? formatDay(event.dueAt) : null;
 
     return (
         <TimelineItem state={event.type === "Refused" ? "failed" : "done"} marker={<Icon icon={icon} size="sm" />}>
             <div className={layout.stackSm}>
                 <span className={layout.strong}>{annulled ? `${t(title)}: ${annulled}` : t(title)}</span>
+                {day && <span className={layout.textSm}>{t`Новий строк: до ${day}`}</span>}
                 {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
                 {event.actor && <PersonName name={event.actor.fullName} photoId={event.actor.photoId} meta={event.position} />}
                 <Moment value={event.moment} />

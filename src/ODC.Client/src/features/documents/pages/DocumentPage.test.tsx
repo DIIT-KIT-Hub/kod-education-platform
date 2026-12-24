@@ -84,6 +84,7 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canArchive: false,
     canRestore: false,
     canDelete: false,
+    canMoveDeadline: false,
 };
 
 /**
@@ -148,6 +149,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
         decidedAt: null,
         comment: null,
         photoId: null,
+        waitingSince: null,
         ...overrides,
     };
 }
@@ -159,7 +161,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
  * @returns The stages.
  */
 function makeStages(current: number, ...stages: Schemas["DocumentParticipantDto"][][]): Schemas["DocumentStageDto"][] {
-    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants }));
+    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null }));
 }
 
 /**

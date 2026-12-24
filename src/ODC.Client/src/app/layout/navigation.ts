@@ -4,6 +4,7 @@ import {
     BookOpen,
     Briefcase,
     Building2,
+    ChartNoAxesColumn,
     FileText,
     House,
     LifeBuoy,
@@ -96,6 +97,13 @@ const groups: readonly NavigationGroup[] = [
         icon: Briefcase,
         items: [
             { to: "/documents", text: msg`Документи`, icon: FileText, permissions: [Permissions.documentsView], tabBar: true },
+            {
+                to: "/documents/overview",
+                text: msg`Огляд документів`,
+                icon: ChartNoAxesColumn,
+                permissions: [Permissions.documentsManage],
+                tabBar: false,
+            },
             { to: "/signing", text: msg`Підписати файл`, icon: Signature, permissions: [Permissions.signingUse], tabBar: false },
         ],
     },

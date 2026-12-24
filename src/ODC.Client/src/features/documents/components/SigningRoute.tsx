@@ -17,6 +17,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { isBlocking } from "@/features/documents/lib/route";
+import { StageDeadline, WaitingDays } from "./StageDeadline";
 import styles from "./SigningRoute.module.css";
 
 /** How many people the route shows at once. */
@@ -238,6 +239,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                         {stageBadge(stage)}
                                     </div>
                                 )}
+                                <StageDeadline document={document} stage={stage} />
                                 <Timeline unordered>
                                     {people.map((step) => {
                                         const { participant } = step;
@@ -254,6 +256,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                                 />
                                                 <span className={[layout.textSm, layout.muted].join(" ")}>
                                                     {`${t(participantRoleNames[participant.role])} · ${statusOf(step)}`}
+                                                    <WaitingDays since={participant.waitingSince} />
                                                     {participant.decidedAt && ` · ${formatDateTime(participant.decidedAt)}`}
                                                 </span>
                                                 {/* While the document is rejected, the reason stands at the top of the card. */}

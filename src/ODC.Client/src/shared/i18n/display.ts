@@ -297,6 +297,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.comment-added": msg({ message: "Коментар до документа додано", context: "audit" }),
     "documents.comment-edited": msg({ message: "Коментар до документа змінено", context: "audit" }),
     "documents.comment-deleted": msg({ message: "Коментар до документа видалено", context: "audit" }),
+    "documents.deadline-moved": msg({ message: "Строк документа змінено", context: "audit" }),
     "news.changed": msg({ message: "Новину збережено", context: "audit" }),
     "news.deleted": msg({ message: "Новину видалено", context: "audit" }),
     "news.comment-deleted": msg({ message: "Коментар видалено", context: "audit" }),
