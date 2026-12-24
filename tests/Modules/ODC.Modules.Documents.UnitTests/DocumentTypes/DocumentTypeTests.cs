@@ -5,13 +5,11 @@ using ODC.Modules.Documents.DocumentTypes.Commands.DeleteDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Commands.UpdateDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
-using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Queries.ListDocumentTypes;
 using ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.SavedRoutes.Commands.CreateSavedRoute;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.DocumentTypes;
