@@ -25,7 +25,10 @@ function makeEvent(overrides: Partial<Schemas["DocumentHistoryEventDto"]> = {}):
 describe("DocumentHistory", () => {
     it("tells what happened, who did it and when", async () => {
         mockApi("get", "/api/v1/documents/{id}/history", {
-            events: [makeEvent({ type: "SignaturesAnnulled", reason: "FileReplaced", signaturesCount: 2 }), makeEvent({ type: "Completed", actor: null })],
+            events: [
+                makeEvent({ type: "SignaturesAnnulled", reason: "FileReplaced", signaturesCount: 2 }),
+                makeEvent({ type: "Completed", actor: null }),
+            ],
             isWhole: true,
             isTruncated: false,
         });

@@ -31,6 +31,27 @@
     min-width: 0;
 }
 
+/* The person a filter is set to: the name with the button that clears it. */
+.chosen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    animation: var(--ds-anim-scale-in);
+}
+
+/* The name keeps a readable width: the button takes a line of its own where it would squeeze it. */
+.chosenBody {
+    display: grid;
+    gap: 0.1rem;
+    flex: 1 1 9rem;
+    min-width: 0;
+    justify-items: start;
+}
+
 /* The filters that are on, each with a button that takes it off. */
 .chips {
     display: flex;

@@ -94,7 +94,9 @@ export function MemberKeysTab() {
     return (
         keys.data && (
             <div className={layout.stack}>
-                <p className={layout.muted}>{t`Ключі, які працюють у цій організації. Самих ключів не бачить ніхто, але їх можна відкликати.`}</p>
+                <p
+                    className={layout.muted}
+                >{t`Ключі, які працюють у цій організації. Самих ключів не бачить ніхто, але їх можна відкликати.`}</p>
                 <ApiKeyTable keys={keys.data} members emptyText={t`Працівники цієї організації не створювали ключів.`} />
             </div>
         )

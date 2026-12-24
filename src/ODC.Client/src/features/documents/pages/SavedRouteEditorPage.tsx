@@ -307,7 +307,9 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                             {t`Зберегти маршрут`}
                         </Button>
                         {!asksSomebody(stages) && (
-                            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється.`}</p>
+                            <p
+                                className={[layout.textSm, layout.muted].join(" ")}
+                            >{t`Додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється.`}</p>
                         )}
                         <ButtonLink to={list} variant="ghost" block icon={ArrowLeft}>
                             {t`Скасувати`}

@@ -1,4 +1,16 @@
-import { FileText, History, LifeBuoy, MessagesSquare, Network, Newspaper, Shield, Signature, Users, Webhook, type LucideIcon } from "lucide-react";
+import {
+    FileText,
+    History,
+    LifeBuoy,
+    MessagesSquare,
+    Network,
+    Newspaper,
+    Shield,
+    Signature,
+    Users,
+    Webhook,
+    type LucideIcon,
+} from "lucide-react";
 import type { AppModule } from "@/shared/api/schema";
 
 /**

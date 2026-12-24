@@ -66,7 +66,15 @@ const hours = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), la
  * @param settings The settings.
  * @returns The choice.
  */
-function choiceOf({ emailEnabled, digestHour, documentsAction, documentsProgress, chats, news, requests }: NotificationSettingsDto): Choice {
+function choiceOf({
+    emailEnabled,
+    digestHour,
+    documentsAction,
+    documentsProgress,
+    chats,
+    news,
+    requests,
+}: NotificationSettingsDto): Choice {
     return { emailEnabled, digestHour, documentsAction, documentsProgress, chats, news, requests };
 }
 

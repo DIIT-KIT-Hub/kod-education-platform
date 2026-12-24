@@ -8,13 +8,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type {
-    DocumentEditModelDto,
-    DocumentKind,
-    SavedRouteDto,
-    SignatureProfileDto,
-    UnitOptionDto,
-} from "@/shared/api/schema";
+import type { DocumentEditModelDto, DocumentKind, SavedRouteDto, SignatureProfileDto, UnitOptionDto } from "@/shared/api/schema";
 import { documentKindNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -268,10 +262,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route
     // annuls the whole chain (the server's Document.SetRoute); XAdES and ASiC-S keep the signatures of the others.
     const chainBroken = existing !== null && offRoute > 0 && isCumulative(existing.signature.format);
-    const kept =
-        file === null && existing && !reformatted && !chainBroken
-            ? signerIds.filter((userId) => signedBy.has(userId))
-            : [];
+    const kept = file === null && existing && !reformatted && !chainBroken ? signerIds.filter((userId) => signedBy.has(userId)) : [];
 
     const dirty =
         formState.isDirty ||

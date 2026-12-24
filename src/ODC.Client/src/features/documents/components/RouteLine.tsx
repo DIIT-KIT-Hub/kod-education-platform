@@ -115,9 +115,7 @@ export function RouteStops({ stages }: RouteLineProps) {
                                                 {person.fullName ? shortName(person.fullName) : t`Недоступний`}
                                             </span>
                                             <span className={styles.role}>{t(participantRoleNames[person.role])}</span>
-                                            {closed && person.fullName && (
-                                                <span className={styles.closed}>{t`не може взяти участь`}</span>
-                                            )}
+                                            {closed && person.fullName && <span className={styles.closed}>{t`не може взяти участь`}</span>}
                                         </span>
                                     </li>
                                 );

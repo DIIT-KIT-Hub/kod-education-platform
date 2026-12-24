@@ -27,7 +27,10 @@ describe("saved routes", () => {
             ),
         });
 
-        expect(stagesOf(route).map((stage) => stage.map(({ person, role }) => [person.id, role]))).toEqual([[["a", "Approve"]], [["c", "Sign"]]]);
+        expect(stagesOf(route).map((stage) => stage.map(({ person, role }) => [person.id, role]))).toEqual([
+            [["a", "Approve"]],
+            [["c", "Sign"]],
+        ]);
         expect(missingOf(route).map((person) => person.id)).toEqual(["b"]);
     });
 

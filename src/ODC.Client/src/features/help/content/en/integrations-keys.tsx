@@ -34,8 +34,8 @@ export function Content() {
             </Warning>
             <h2>What a key cannot do</h2>
             <p>
-                A key works only in the organization where it was created. It signs no documents, opens no chats, news or profile, and manages
-                no users. If you lose a permission, the key loses it too.
+                A key works only in the organization where it was created. It signs no documents, opens no chats, news or profile, and
+                manages no users. If you lose a permission, the key loses it too.
             </p>
             <h2>When a key stops working</h2>
             <Table caption="Why a key no longer works" columns={["Status", "What happened"]}>

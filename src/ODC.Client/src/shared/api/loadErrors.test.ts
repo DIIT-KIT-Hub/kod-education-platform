@@ -44,9 +44,12 @@ describe("a failure that is not a network failure", () => {
         expect(isNetworkFailure(new DOMException("Aborted", "AbortError"))).toBe(false);
     });
 
-    it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "fetch failed"])("knows the rejection of fetch: %s", (message) => {
-        expect(isNetworkFailure(new TypeError(message))).toBe(true);
-    });
+    it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "fetch failed"])(
+        "knows the rejection of fetch: %s",
+        (message) => {
+            expect(isNetworkFailure(new TypeError(message))).toBe(true);
+        },
+    );
 });
 
 describe("isRefusal", () => {

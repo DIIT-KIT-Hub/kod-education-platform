@@ -8,7 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                You see the status in the document list and at the top of the document's page. It determines which buttons the author and the participants of the route have.
+                You see the status in the document list and at the top of the document's page. It determines which buttons the author and
+                the participants of the route have.
             </p>
             <Table caption="Document statuses" columns={["Status", "What it means", "What you can do"]}>
                 <tr>
@@ -54,7 +55,8 @@ export function Content() {
                 </li>
                 <li>the last participant did their part — “Signed” or, if the route has no signers, “Approved”;</li>
                 <li>
-                    someone <Ref to="documents-reject">declined to sign</Ref> or <Ref to="documents-decide">declined to approve</Ref> — “Rejected”;
+                    someone <Ref to="documents-reject">declined to sign</Ref> or <Ref to="documents-decide">declined to approve</Ref> —
+                    “Rejected”;
                 </li>
                 <li>the author withdrew the document — “Draft” again;</li>
                 <li>

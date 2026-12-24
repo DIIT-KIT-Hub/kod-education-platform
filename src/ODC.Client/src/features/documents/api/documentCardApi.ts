@@ -50,8 +50,7 @@ export function documentViewsQuery(id: string) {
 export function documentCommentsQuery(id: string, page: number) {
     return queryOptions({
         queryKey: [...documentCardKeys.comments(id), page],
-        queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/documents/{id}/comments", { signal, params: { path: { id }, query: { page } } })),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/comments", { signal, params: { path: { id }, query: { page } } })),
         placeholderData: (previous) => previous,
         staleTime: 0,
         refetchOnWindowFocus: true,

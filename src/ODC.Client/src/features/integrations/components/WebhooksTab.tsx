@@ -62,7 +62,9 @@ export function WebhooksTab() {
             ) : (
                 <>
                     <div className={layout.rowBetween}>
-                        <p className={layout.muted}>{t`Кабінет надсилає подію, щойно вона сталася. Назв і змісту документів у ній немає.`}</p>
+                        <p
+                            className={layout.muted}
+                        >{t`Кабінет надсилає подію, щойно вона сталася. Назв і змісту документів у ній немає.`}</p>
                         {create}
                     </div>
                     <ul className={styles.webhooks}>

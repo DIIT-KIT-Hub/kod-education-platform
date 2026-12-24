@@ -374,9 +374,7 @@ test.describe.serial("documents", () => {
                 await expect(viewer.getByText(shown)).toBeVisible();
 
                 const warning = viewer.getByRole("alert");
-                await (damaged
-                    ? expect(warning).toContainText("інші програми можуть показати його інакше")
-                    : expect(warning).toBeHidden());
+                await (damaged ? expect(warning).toContainText("інші програми можуть показати його інакше") : expect(warning).toBeHidden());
             });
         }
     });

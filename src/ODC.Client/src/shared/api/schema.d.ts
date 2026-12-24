@@ -5708,476 +5708,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integrations/api-keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiKeyDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ApiKeyRequestDto"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedApiKeyDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/api-keys/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiKeyOptionsDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/api-keys/all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiKeyDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/api-keys/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/api-keys/all/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WebhookDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["WebhookRequestDto"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WebhookSecretDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["WebhookRequestDto"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks/{id}/secret": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WebhookSecretDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks/{id}/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks/{id}/deliveries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfWebhookDeliveryDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    deliveryId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/saved-routes": {
         parameters: {
             query?: never;
@@ -6692,7 +6222,6 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/documents/filter-units": {
-    "/api/v1/notifications/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -6715,7 +6244,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["UnitOptionDto"][];
-                        "application/json": components["schemas"]["NotificationSettingsDto"];
                     };
                 };
             };
@@ -6938,13 +6466,11 @@ export interface paths {
                     id: string;
                     commentId: string;
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["DocumentCommentRequestDto"];
-                    "application/json": components["schemas"]["NotificationSettingsRequestDto"];
                 };
             };
             responses: {
@@ -6966,6 +6492,74 @@ export interface paths {
                     id: string;
                     commentId: string;
                 };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationSettingsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6982,7 +6576,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description The token of the e-mail's link. */
+                    /** @description The token of the e-mail. */
                     Token?: string;
                 };
                 header?: never;
@@ -6991,8 +6585,6 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description No Content */
-                204: {
                 /** @description OK */
                 200: {
                     headers: {
@@ -7006,7 +6598,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: {
-                    /** @description The token of the e-mail's link. */
+                    /** @description The token of the e-mail. */
                     Token?: string;
                 };
                 header?: never;
@@ -7235,6 +6827,476 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiKeyDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApiKeyRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedApiKeyDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/api-keys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiKeyOptionsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/api-keys/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiKeyDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/api-keys/all/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WebhookDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WebhookSecretDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{id}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WebhookSecretDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfWebhookDeliveryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7426,10 +7488,7 @@ export interface components {
             endedAt: null | string;
             endReason: null | components["schemas"]["ApiKeyEnd"];
         };
-        /**
-         * @description Why an API key ended.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         ApiKeyEnd: "Revoked" | "RevokedByAdministrator" | "Expired" | "AccountChanged" | "Restored";
         /** @description What the form of a new API key offers. */
         ApiKeyOptionsDto: {
@@ -7478,7 +7537,7 @@ export interface components {
          * @description Functional module of the cabinet. A module is visible to a user when the user has at least one of its permissions.
          * @enum {unknown}
          */
-        AppModule: "Documents" | "Signing" | "News" | "Structure" | "Users" | "Administration" | "Audit" | "Chats" | "Tickets";
+        AppModule: "Documents" | "Signing" | "News" | "Structure" | "Users" | "Administration" | "Audit" | "Chats" | "Tickets" | "Integrations";
         /** @description Body of `POST /api/v1/documents/{id}/approval-refusal`. */
         ApprovalRefusalRequestDto: {
             /**
@@ -7499,7 +7558,6 @@ export interface components {
             /** @description What the approver adds. */
             comment: null | string;
         };
-        AppModule: "Documents" | "Signing" | "News" | "Structure" | "Users" | "Administration" | "Audit" | "Chats" | "Tickets" | "Integrations";
         /** @description One entity an audited action added, changed or removed, with the entity before and after. */
         AuditChangeDto: {
             /** @description The entity (its class; "Owner.Class" for an owned one). */
@@ -8146,7 +8204,7 @@ export interface components {
             organizations: components["schemas"]["DashboardOrganizationDto"][];
         };
         /**
-         * @description How notifications of a category reach a person through a channel.
+         * @description When a channel tells a person of a category of notifications.
          * @enum {unknown}
          */
         DeliveryMode: "Off" | "Immediately" | "Digest";
@@ -8184,7 +8242,7 @@ export interface components {
             author: components["schemas"]["UserRefDto"];
             /** @description The primary position of the author, if they hold one here. */
             position: null | string;
-            /** @description The plain text; null once deleted. */
+            /** @description The plain text; `null` once deleted. */
             body: null | string;
             /**
              * Format: date-time
@@ -8364,7 +8422,10 @@ export interface components {
         DocumentHistoryDto: {
             /** @description The events, the newest first. */
             events: components["schemas"]["DocumentHistoryEventDto"][];
-            /** @description Whether these are all the kinds of events; a participant reads only the sending, the signatures, the refusals and the completion since they were put on the route. */
+            /**
+             * @description Whether these are all the kinds of events; a participant reads only the sending, the signatures, the
+             *                 refusals and the completion since they were put on the route.
+             */
             isWhole: boolean;
             /** @description Whether earlier events were left out because there are too many. */
             isTruncated: boolean;
@@ -8468,7 +8529,6 @@ export interface components {
              */
             photoId: null | string;
         };
-        /** @description A refusal to sign or approve that no longer stands on the route. */
         /** @description A person the register may be filtered by. */
         DocumentPersonDto: {
             /**
@@ -8486,7 +8546,7 @@ export interface components {
              */
             photoId: null | string;
         };
-        /** @description A refusal to sign that no longer stands on the route. */
+        /** @description A refusal to sign or approve that no longer stands on the route. */
         DocumentRefusalItemDto: {
             /**
              * Format: uuid
@@ -8581,7 +8641,7 @@ export interface components {
             position: null | string;
             /**
              * Format: date-time
-             * @description When they opened the card first (null when only a file).
+             * @description When they opened the card first (`null` when only a file).
              */
             firstViewedAt: null | string;
             /**
@@ -8972,10 +9032,7 @@ export interface components {
              */
             viewCount: number;
         };
-        /**
-         * @description The categories of notifications a person sets apart.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests";
         /** @description A notification for display. */
         NotificationDto: {
@@ -9028,35 +9085,38 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved";
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentComment";
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned";
-        /** @description How a person wants to be told of notifications outside the cabinet. */
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment";
+        /** @description How the person is told of notifications outside the cabinet. */
         NotificationSettingsDto: {
-            /** @description Whether e-mails about notifications are sent at all. */
+            /** @description Whether e-mails about notifications are sent (the master switch). */
             emailEnabled: boolean;
             /**
              * Format: int32
-             * @description The hour of the digest in Kyiv (0–23).
+             * @description The hour of the digest, 0 to 23 in Kyiv.
              */
             digestHour: number;
+            /** @description Documents that wait for the person. */
             documentsAction: components["schemas"]["DeliveryMode"];
+            /** @description What happens to the person's documents. */
             documentsProgress: components["schemas"]["DeliveryMode"];
+            /** @description New messages. */
             chats: components["schemas"]["DeliveryMode"];
+            /** @description Answers under the news. */
             news: components["schemas"]["DeliveryMode"];
+            /** @description Requests to the support. */
             requests: components["schemas"]["DeliveryMode"];
-            /** @description Whether the owner proved the account's address: no e-mail goes to another one. */
+            /** @description Whether the owner proved the address: until then nothing is sent to it. */
             emailConfirmed: boolean;
             /** @description Whether the server sends e-mails. */
             emailAvailable: boolean;
         };
-        /** @description Body of `PUT /api/v1/notifications/settings`. */
+        /** @description The new settings, all of them. */
         NotificationSettingsRequestDto: {
-            /** @description Whether e-mails about notifications are sent at all. */
+            /** @description Whether e-mails about notifications are sent (the master switch). */
             emailEnabled: null | boolean;
             /**
              * Format: int32
-             * @description The hour of the digest in Kyiv (0–23).
+             * @description The hour of the digest, 0 to 23 in Kyiv.
              */
             digestHour: null | number;
             documentsAction: null | components["schemas"]["DeliveryMode"];
@@ -9830,10 +9890,7 @@ export interface components {
             /** @description The colour of the text. */
             text: string;
         };
-        /**
-         * @description What a route asks of one of its participants.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         ParticipantRole: "Sign" | "Approve" | "Acknowledge" | "Inform";
         /** @description A passkey of the person's account. */
         PasskeyDto: {
@@ -10070,10 +10127,7 @@ export interface components {
             /** @description The codes. */
             codes: string[];
         };
-        /**
-         * @description The file format of an export of the document register.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         RegisterFormat: "Xlsx" | "Csv";
         /** @description Body of `POST /api/v1/documents/{id}/rejections`. */
         RejectionRequestDto: {
@@ -11045,7 +11099,7 @@ export interface components {
              */
             count: number;
         };
-        /** @description What an unsubscribe link stopped. */
+        /** @description Answer of `POST /api/v1/notifications/unsubscribe`: what the link stops, and nothing of the account. */
         UnsubscribedDto: {
             category: null | components["schemas"]["NotificationCategory"];
         };
@@ -11396,6 +11450,7 @@ export interface components {
             id: string;
             /** @description The name of the event. */
             eventType: string;
+            /** @description Where it stands. */
             status: components["schemas"]["WebhookDeliveryStatus"];
             /**
              * Format: int32
@@ -11434,10 +11489,7 @@ export interface components {
          * @enum {unknown}
          */
         WebhookDeliveryStatus: "Pending" | "Delivered" | "Dead";
-        /**
-         * @description Why the cabinet switched a webhook off by itself.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         WebhookDisabling: "TooManyFailures" | "Gone";
         /** @description A webhook of the organization; its signing secret is never shown again. */
         WebhookDto: {
@@ -11473,10 +11525,7 @@ export interface components {
             /** @description Who set it up, if the organization still knows the person. */
             createdByName: null | string;
         };
-        /**
-         * @description Why an attempt of a delivery failed. A reason, never the text of the other server or of an exception.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         WebhookFailure: "Status" | "Timeout" | "Connection" | "AddressRefused" | "SecretUnreadable";
         /** @description Body of `POST /api/v1/integrations/webhooks` and `PUT /api/v1/integrations/webhooks/{id}`. */
         WebhookRequestDto: {

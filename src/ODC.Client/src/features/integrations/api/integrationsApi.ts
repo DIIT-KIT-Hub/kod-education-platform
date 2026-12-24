@@ -123,7 +123,5 @@ export const integrationsApi = {
         (await unwrap(api.POST("/api/v1/integrations/webhooks/{id}/secret", { params: { path: { id } } }))).secret,
     testWebhook: (id: string) => unwrap(api.POST("/api/v1/integrations/webhooks/{id}/test", { params: { path: { id } } })),
     retryDelivery: (id: string, deliveryId: string) =>
-        unwrap(
-            api.POST("/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/retry", { params: { path: { id, deliveryId } } }),
-        ),
+        unwrap(api.POST("/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/retry", { params: { path: { id, deliveryId } } })),
 };

@@ -1,6 +1,13 @@
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
-import type { ApiKeyDto, ApiKeyEnd, WebhookDeliveryDto, WebhookDeliveryStatus, WebhookDisabling, WebhookFailure } from "@/shared/api/schema";
+import type {
+    ApiKeyDto,
+    ApiKeyEnd,
+    WebhookDeliveryDto,
+    WebhookDeliveryStatus,
+    WebhookDisabling,
+    WebhookFailure,
+} from "@/shared/api/schema";
 import type { BadgeTone } from "@/shared/ui/Badge";
 
 /**

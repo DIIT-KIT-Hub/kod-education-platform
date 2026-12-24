@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContextQuery } from "@/shared/session/session";
+import { captureDownloads } from "@/test/downloads";
 import { makeAuthContext, makeOrganization } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
@@ -94,6 +95,7 @@ describe("RegisterFilters", () => {
     });
 
     it("exports what the filters find", async () => {
+        const saved = captureDownloads();
         const calls = mockApi("post", "/api/v1/document-exports", () => file("documents-20261109-1200.csv"));
         const { user } = renderFilters({ createdTo: "2026-11-05", status: "Signed", search: "наказ" });
 
@@ -109,6 +111,7 @@ describe("RegisterFilters", () => {
             descending: false,
         });
         expect(await screen.findByText(/Експорт завершено/)).toBeInTheDocument();
+        expect(saved.map((item) => item.name)).toEqual(["documents-20261109-1200.csv"]);
     });
 
     it("says why an export was refused and offers it again", async () => {
@@ -124,7 +127,10 @@ describe("RegisterFilters", () => {
     it("offers a guest the days alone and no export", async () => {
         const { user, queryClient } = renderFilters();
         act(() => {
-            queryClient.setQueryData(authContextQuery.queryKey, { ...makeAuthContext(), organization: makeOrganization({ access: "Guest" }) });
+            queryClient.setQueryData(authContextQuery.queryKey, {
+                ...makeAuthContext(),
+                organization: makeOrganization({ access: "Guest" }),
+            });
         });
 
         await waitFor(() => expect(screen.queryByRole("button", { name: "Експорт CSV" })).not.toBeInTheDocument());

@@ -626,8 +626,7 @@ describe("DocumentPage", () => {
         const { user } = renderDocument();
 
         await loaded();
-        const orders = () =>
-            routeRows("Підписант").map((item) => /Номер(\d+)/.exec(item.textContent ?? "")?.[1]);
+        const orders = () => routeRows("Підписант").map((item) => /Номер(\d+)/.exec(item.textContent ?? "")?.[1]);
         expect(screen.getByText("45 етапів · виконано 23 з 45")).toBeInTheDocument();
         expect(orders()).toEqual(["21", "22", "23", "24", "25", "26", "27", "28", "29", "30"]);
         expect(screen.getByText(/Очікується підпис/)).toBeInTheDocument();
@@ -722,7 +721,13 @@ describe("DocumentPage", () => {
                 stages: makeStages(
                     2,
                     [
-                        makeSigner({ userId: "u1", fullName: "Учасник Перший", role: "Approve", status: "Approved", comment: "Без зауважень." }),
+                        makeSigner({
+                            userId: "u1",
+                            fullName: "Учасник Перший",
+                            role: "Approve",
+                            status: "Approved",
+                            comment: "Без зауважень.",
+                        }),
                         makeSigner({ userId: "u2", fullName: "Учасник Другий", role: "Inform", status: "Informed" }),
                     ],
                     [
@@ -987,7 +992,9 @@ describe("DocumentPage", () => {
             await user.click(screen.getByRole("button", { name: "Відкликати" }));
             const question = await dialog("Відкликати документ?");
             expect(
-                question.getByText("Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову."),
+                question.getByText(
+                    "Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.",
+                ),
             ).toBeInTheDocument();
             await user.click(question.getByRole("button", { name: "Відкликати" }));
 
@@ -1161,15 +1168,27 @@ describe("DocumentPage", () => {
         });
 
         it("reports a failed refusal and keeps the dialog open", async () => {
-            mockApi("post", "/api/v1/documents/{id}/rejections", () => problem(409, "not_your_turn", "Зараз не Ваша черга."));
+            mockApi("post", "/api/v1/documents/{id}/rejections", () => problem(503, "database_busy", "Сервер зайнятий. Спробуйте ще раз."));
             const { user, form } = await openRejection();
 
             await user.type(form.getByLabelText(/Причина/), "Причина");
             await user.click(form.getByRole("button", { name: "Відмовити" }));
 
-            expect(await screen.findByRole("alert")).toHaveTextContent("Зараз не Ваша черга.");
+            expect(await screen.findByRole("alert")).toHaveTextContent("Сервер зайнятий. Спробуйте ще раз.");
             expect(screen.getByRole("heading", { name: "Відмовити в підписанні?" })).toBeInTheDocument();
             expect(form.getByLabelText(/Причина/)).toHaveValue("Причина");
+        });
+
+        it("closes the dialog and shows the document anew when the refusal no longer applies", async () => {
+            mockApi("post", "/api/v1/documents/{id}/rejections", () => problem(409, "not_your_turn", "Зараз не Ваша черга."));
+            const { user, form, loads } = await openRejection();
+
+            await user.type(form.getByLabelText(/Причина/), "Причина");
+            await user.click(form.getByRole("button", { name: "Відмовити" }));
+
+            expect(await screen.findByText("Зараз не Ваша черга.")).toBeInTheDocument();
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Відмовити в підписанні?" })).not.toBeInTheDocument());
+            await waitFor(() => expect(loads).toHaveLength(2));
         });
 
         it("closes the dialog with «Скасувати»", async () => {

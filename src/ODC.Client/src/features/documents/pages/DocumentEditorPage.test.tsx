@@ -149,7 +149,9 @@ describe("DocumentEditorPage", () => {
 
         expect(await screen.findByRole("heading", { name: "Новий документ" })).toBeInTheDocument();
         expect(
-            screen.getByText("Щоб надіслати документ, додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється. Чернетку можна зберегти й без нього."),
+            screen.getByText(
+                "Щоб надіслати документ, додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється. Чернетку можна зберегти й без нього.",
+            ),
         ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Створити й надіслати на підпис" })).toBeDisabled();
 

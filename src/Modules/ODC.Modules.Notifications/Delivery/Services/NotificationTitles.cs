@@ -28,6 +28,12 @@ internal static class NotificationTitles
         NotificationKind.TicketReply => Texts.T("Нова відповідь у зверненні"),
         NotificationKind.TicketAssigned => Texts.T("Вам призначено звернення"),
         NotificationKind.TicketStatusChanged => Texts.T("Статус звернення змінено"),
+        NotificationKind.DocumentToApprove => Texts.T("Документ очікує Вашого погодження"),
+        NotificationKind.DocumentToAcknowledge => Texts.T("Ознайомтеся з документом"),
+        NotificationKind.DocumentForInformation => Texts.T("Документ надіслано Вам до відома"),
+        NotificationKind.DocumentApproved => Texts.T("Документ погоджено"),
+        NotificationKind.DocumentComment when count > 1 => Texts.T("Нові коментарі до документа: {0}", count),
+        NotificationKind.DocumentComment => Texts.T("Новий коментар до документа"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

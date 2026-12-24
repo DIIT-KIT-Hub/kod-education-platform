@@ -83,7 +83,11 @@ describe("showSectionsOnly", () => {
         const kind = vi.spyOn(performance, "getEntriesByType");
         try {
             kind.mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
-            window.history.replaceState({ usr: null, key: "a", idx: 1, masked: { pathname: "/documents/42", search: "", hash: "" } }, "", "/documents");
+            window.history.replaceState(
+                { usr: null, key: "a", idx: 1, masked: { pathname: "/documents/42", search: "", hash: "" } },
+                "",
+                "/documents",
+            );
             showSectionsOnly(routes, "");
             expect(window.history.state.masked.pathname).toBe("/documents/42");
 

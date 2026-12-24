@@ -259,9 +259,7 @@ export const documentsApi = {
     reject: (id: string, reason: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/rejections", { params: { path: { id } }, body: { reason } })),
     approve: (id: string, submittedAt: string | null, comment: string) =>
-        unwrap(
-            api.POST("/api/v1/documents/{id}/approval", { params: { path: { id } }, body: { submittedAt, comment: comment || null } }),
-        ),
+        unwrap(api.POST("/api/v1/documents/{id}/approval", { params: { path: { id } }, body: { submittedAt, comment: comment || null } })),
     declineApproval: (id: string, submittedAt: string | null, reason: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/approval-refusal", { params: { path: { id } }, body: { submittedAt, reason } })),
     acknowledge: (id: string, submittedAt: string | null) =>

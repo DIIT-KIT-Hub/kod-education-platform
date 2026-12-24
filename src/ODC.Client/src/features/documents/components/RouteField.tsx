@@ -132,13 +132,20 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
     return (
         <div ref={root} className={layout.stack}>
             {full ? (
-                <p className={[layout.textSm, layout.muted].join(" ")}>{t`У маршруті вже найбільша кількість учасників: ${maxParticipants}.`}</p>
+                <p
+                    className={[layout.textSm, layout.muted].join(" ")}
+                >{t`У маршруті вже найбільша кількість учасників: ${maxParticipants}.`}</p>
             ) : (
                 <>
                     <div className={styles.how}>
                         <Field label={t`Що має зробити`}>
                             {(ids) => (
-                                <Select {...ids} value={role} onChange={(value) => setRole(value as ParticipantRole)} options={roleOptions} />
+                                <Select
+                                    {...ids}
+                                    value={role}
+                                    onChange={(value) => setRole(value as ParticipantRole)}
+                                    options={roleOptions}
+                                />
                             )}
                         </Field>
                         {stages.length > 0 && (

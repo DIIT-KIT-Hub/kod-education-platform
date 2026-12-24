@@ -8,9 +8,9 @@ export function Content() {
     return (
         <>
             <p>
-                A webhook is an address of another system which the cabinet notifies of the events of the organization's documents. The system
-                then need not keep asking whether a document has been signed. The messages hold no titles or contents of documents, only the
-                number, the status and identifiers.
+                A webhook is an address of another system which the cabinet notifies of the events of the organization's documents. The
+                system then need not keep asking whether a document has been signed. The messages hold no titles or contents of documents,
+                only the number, the status and identifiers.
             </p>
             <h2>Add a webhook</h2>
             <Steps>
@@ -55,8 +55,8 @@ export function Content() {
                 enter the new one in your system right away.
             </p>
             <Tip>
-                Give the developer of your system the “Integrations” document supplied with the cabinet: it has examples of the events and of
-                checking the signature.
+                Give the developer of your system the “Integrations” document supplied with the cabinet: it has examples of the events and
+                of checking the signature.
             </Tip>
             <Related topics={["integrations-keys", "documents-lifecycle"]} />
         </>

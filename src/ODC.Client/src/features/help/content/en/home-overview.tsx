@@ -17,9 +17,9 @@ export function Content() {
             <p>You see only what you have permission for. If documents aren't open to you, the page shows only the news.</p>
             <h2>Documents waiting for you</h2>
             <p>
-                The <Ui>Waiting for me</Ui> card shows up to five of the newest documents where it's your turn. They come
-                from all your organizations. A mark next to a document shows what is asked of you: a signature, an approval or an
-                acknowledgement. Click a document to open it.
+                The <Ui>Waiting for me</Ui> card shows up to five of the newest documents where it's your turn. They come from all your
+                organizations. A mark next to a document shows what is asked of you: a signature, an approval or an acknowledgement. Click a
+                document to open it.
             </p>
             <p>
                 The <Ui>All documents</Ui> button shows the rest. If there are none, the card says “No documents are waiting for you”.

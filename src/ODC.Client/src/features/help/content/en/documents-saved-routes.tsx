@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Save a route if your documents regularly go through the same people. It remembers the stages, the participants, their roles and, if
-                needed, the signature format.
+                Save a route if your documents regularly go through the same people. It remembers the stages, the participants, their roles
+                and, if needed, the signature format.
             </p>
 
             <h2>Choose a route for a document</h2>
@@ -23,7 +23,8 @@ export function Content() {
                 <li>Check the stages and participants and change them if needed.</li>
             </Steps>
             <p>
-                If the document already has participants, click <Ui>Choose a saved route</Ui>. The new route replaces them. To bring the former route back, click <Ui>Undo choice</Ui>.
+                If the document already has participants, click <Ui>Choose a saved route</Ui>. The new route replaces them. To bring the
+                former route back, click <Ui>Undo choice</Ui>.
             </p>
             <p>The cabinet doesn't add people who can't take their role now. It names them in the “Not everyone was added” message.</p>
 

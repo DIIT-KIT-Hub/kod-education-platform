@@ -57,8 +57,8 @@ export function Content() {
             </p>
             <h2>How to involve someone from another organization</h2>
             <p>
-                A person from another organization can be on a document's route or join a chat. Enter their full email address in the search: the
-                cabinet won't find them by name or by a part of the address.
+                A person from another organization can be on a document's route or join a chat. Enter their full email address in the
+                search: the cabinet won't find them by name or by a part of the address.
             </p>
             <p>In your organization this person works as a guest. A guest can't invite anyone else.</p>
             <Related topics={["documents-route", "chats-start", "structure-organizations"]} />

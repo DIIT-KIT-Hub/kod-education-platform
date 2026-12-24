@@ -45,8 +45,8 @@ export function Content() {
 
             <h2>Remove filters</h2>
             <p>
-                The active filters are shown above the list. Click a filter to remove only that one, or <Ui>Clear filters</Ui> to remove them
-                all.
+                The active filters are shown above the list. Click a filter to remove only that one, or <Ui>Clear filters</Ui> to remove
+                them all.
             </p>
 
             <h2>Save the list to a file</h2>
@@ -55,7 +55,9 @@ export function Content() {
                 not only the current page: the number, title, type, status, author, unit, dates and participants. The documents themselves
                 aren't in it.
             </p>
-            <p>One file holds up to 10,000 documents. If there are more, narrow the list down, for example by dates, and save it in parts.</p>
+            <p>
+                One file holds up to 10,000 documents. If there are more, narrow the list down, for example by dates, and save it in parts.
+            </p>
             <Note>Every export is recorded in the audit log.</Note>
 
             <h2>If there are no filters or no export</h2>

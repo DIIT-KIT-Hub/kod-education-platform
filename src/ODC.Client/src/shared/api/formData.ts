@@ -43,7 +43,9 @@ export function toFormData<T extends { [K in keyof T]: FormValue }>(fields: T): 
 function appendFields(form: FormData, prefix: string, fields: { readonly [field: string]: FormValue }): void {
     for (const [field, value] of Object.entries<FormValue>(fields)) {
         const name = prefix + field;
-        const items = (Array.isArray(value) ? value : [value]) as readonly (string | number | boolean | Blob | FormGroup | null | undefined)[];
+        const items = (Array.isArray(value) ? value : [value]) as readonly (
+            string | number | boolean | Blob | FormGroup | null | undefined
+        )[];
         items.forEach((item, index) => {
             if (item === null || item === undefined) {
                 return;

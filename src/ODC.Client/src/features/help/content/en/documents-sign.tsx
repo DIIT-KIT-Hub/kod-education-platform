@@ -31,7 +31,8 @@ export function Content() {
             </Steps>
             <p>
                 The message “Document signed” means that your signature has been saved. To go on to the next document, click{" "}
-                <Ui>To the documents waiting for me</Ui>. Once the last person completes the route, the document becomes “Signed” and the author is notified.
+                <Ui>To the documents waiting for me</Ui>. Once the last person completes the route, the document becomes “Signed” and the
+                author is notified.
             </p>
             <Figure
                 name="documents-sign"

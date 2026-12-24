@@ -106,9 +106,7 @@ export function signatureToSave(chosen: SignatureProfileDto, pdf: boolean, sourc
  */
 export function followsRoute(route: SavedRouteDto, stages: RouteStages, signature: SignatureProfileDto, pdf: boolean): boolean {
     return (
-        missingOf(route).length === 0 &&
-        sameStages(stagesOf(route), stages) &&
-        sameSignature(signature, signatureFor(route.signature, pdf))
+        missingOf(route).length === 0 && sameStages(stagesOf(route), stages) && sameSignature(signature, signatureFor(route.signature, pdf))
     );
 }
 

@@ -191,7 +191,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-filters",
                 title: msg({ message: "Фільтри та експорт реєстру", context: "help" }),
-                summary: msg({ message: "Як відібрати документи за датою, автором, підрозділом чи людиною та зберегти список у файл.", context: "help" }),
+                summary: msg({
+                    message: "Як відібрати документи за датою, автором, підрозділом чи людиною та зберегти список у файл.",
+                    context: "help",
+                }),
                 permissions: [],
             },
             {

@@ -86,8 +86,8 @@ export function Content() {
             <h2>How many notifications come</h2>
             <ul>
                 <li>
-                    You are told about a document waiting for you once each time it is sent. If your stage isn't the first, the notification comes
-                    when the earlier ones are complete.
+                    You are told about a document waiting for you once each time it is sent. If your stage isn't the first, the notification
+                    comes when the earlier ones are complete.
                 </li>
                 <li>Unread messages of one chat are gathered into one notification with their number.</li>
                 <li>Unread comments on one document are gathered into one notification too.</li>

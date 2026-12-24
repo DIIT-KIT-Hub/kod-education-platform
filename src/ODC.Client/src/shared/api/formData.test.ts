@@ -13,7 +13,15 @@ describe("toFormData", () => {
 
     it("names the fields of nested items by their place", () => {
         const form = toFormData({
-            stages: [{ participants: [{ userId: "a", role: "Sign" }] }, { participants: [{ userId: "b", role: null }, { userId: "c", role: "Inform" }] }],
+            stages: [
+                { participants: [{ userId: "a", role: "Sign" }] },
+                {
+                    participants: [
+                        { userId: "b", role: null },
+                        { userId: "c", role: "Inform" },
+                    ],
+                },
+            ],
         });
 
         expect([...form.entries()]).toEqual([

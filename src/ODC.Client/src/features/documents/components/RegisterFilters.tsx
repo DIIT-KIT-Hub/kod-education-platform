@@ -76,12 +76,22 @@ export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
                     <div className={styles.panel}>
                         <Field label={t`Створено від`}>
                             {(ids) => (
-                                <DatePicker {...ids} value={createdFrom ?? ""} max={createdTo} onChange={(value) => onFilter("from", value)} />
+                                <DatePicker
+                                    {...ids}
+                                    value={createdFrom ?? ""}
+                                    max={createdTo}
+                                    onChange={(value) => onFilter("from", value)}
+                                />
                             )}
                         </Field>
                         <Field label={t`Створено до`}>
                             {(ids) => (
-                                <DatePicker {...ids} value={createdTo ?? ""} min={createdFrom} onChange={(value) => onFilter("to", value)} />
+                                <DatePicker
+                                    {...ids}
+                                    value={createdTo ?? ""}
+                                    min={createdFrom}
+                                    onChange={(value) => onFilter("to", value)}
+                                />
                             )}
                         </Field>
                         {!guest && (

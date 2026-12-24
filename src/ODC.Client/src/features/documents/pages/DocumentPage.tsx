@@ -521,10 +521,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         <Disclosure title={t`Технічні відомості`}>
                             <DescriptionList
                                 items={[
-                                    [
-                                        t`Підпис`,
-                                        isSigned ? signatureText : null,
-                                    ],
+                                    [t`Підпис`, isSigned ? signatureText : null],
                                     [
                                         "SHA-256",
                                         <span key="hash" className={[layout.mono, styles.hash].join(" ")}>

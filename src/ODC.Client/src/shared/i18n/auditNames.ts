@@ -106,6 +106,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     DatabaseName: msg({ message: "База даних", context: "audit-field" }),
     DecidedAt: msg({ message: "Час рішення", context: "audit-field" }),
     DeleteAfter: msg({ message: "Час видалення", context: "audit-field" }),
+    DeletedAt: msg({ message: "Час видалення", context: "audit-field" }),
     DeletionError: msg({ message: "Помилка видалення", context: "audit-field" }),
     DeletionFailedAt: msg({ message: "Час невдалого видалення", context: "audit-field" }),
     DeletionTicket: msg({ message: "Рішення про видалення", context: "audit-field" }),

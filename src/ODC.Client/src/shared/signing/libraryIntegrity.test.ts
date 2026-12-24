@@ -64,7 +64,9 @@ describe("the integrity of the signing library (review I10)", () => {
         expect(Object.keys(libraryHashes).sort()).toEqual(scripts.sort());
         expect(Object.keys(libraryHashes).sort()).toEqual(["euscp.ex.js", "euscpm.js", "euscpt.js"]);
         for (const name of scripts) {
-            const onDisk = createHash("sha256").update(readFileSync(join(libraryFolder, name))).digest("hex");
+            const onDisk = createHash("sha256")
+                .update(readFileSync(join(libraryFolder, name)))
+                .digest("hex");
             expect(libraryHashes[name], name).toBe(onDisk);
         }
     });
@@ -82,7 +84,9 @@ describe("the integrity of the signing library (review I10)", () => {
     });
 
     it("accepts a hash written in capitals", async () => {
-        const script = await verifiedScript("https://localhost/lib/eusign/a.js?v=2", bytes("first()"), { "a.js": hashes["a.js"].toUpperCase() });
+        const script = await verifiedScript("https://localhost/lib/eusign/a.js?v=2", bytes("first()"), {
+            "a.js": hashes["a.js"].toUpperCase(),
+        });
 
         expect(await script.text()).toBe("first()");
     });

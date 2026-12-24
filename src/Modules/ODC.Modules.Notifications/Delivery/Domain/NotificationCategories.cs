@@ -23,6 +23,11 @@ internal static class NotificationCategories
         [NotificationKind.TicketReply] = NotificationCategory.Requests,
         [NotificationKind.TicketStatusChanged] = NotificationCategory.Requests,
         [NotificationKind.TicketAssigned] = NotificationCategory.Requests,
+        [NotificationKind.DocumentToApprove] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentToAcknowledge] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentForInformation] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.DocumentApproved] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.DocumentComment] = NotificationCategory.DocumentsProgress,
     };
 
     /// <summary>

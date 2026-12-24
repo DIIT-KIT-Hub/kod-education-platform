@@ -81,8 +81,9 @@ export function Content() {
 
             <h2>Signature format</h2>
             <p>
-                If the route has signers, you can choose the format of their signatures. Usually you don't need to change it. The cabinet chooses PAdES for a PDF and CAdES for other files. Everyone signs
-                in the format set by the author, and the signatures gather in one file.
+                If the route has signers, you can choose the format of their signatures. Usually you don't need to change it. The cabinet
+                chooses PAdES for a PDF and CAdES for other files. Everyone signs in the format set by the author, and the signatures gather
+                in one file.
             </p>
             <p>
                 If the recipient of the document requires something else, expand <Ui>Signature format for all signers</Ui> and change the
@@ -122,7 +123,10 @@ export function Content() {
                     whole address.
                 </li>
                 <li>“Everyone found is already on the route” — the person is already on the route.</li>
-                <li>If everything is typed correctly, the person may lack a permission they need: to sign documents or to view them. Contact the administrator.</li>
+                <li>
+                    If everything is typed correctly, the person may lack a permission they need: to sign documents or to view them. Contact
+                    the administrator.
+                </li>
             </ul>
 
             <Related topics={["documents-saved-routes", "documents-author", "signing-formats"]} />

@@ -167,7 +167,9 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
             );
         }
 
-        const done = document.status !== "Draft" && stage.participants.every((participant) => participant.status !== "Pending" && participant.status !== "Rejected");
+        const done =
+            document.status !== "Draft" &&
+            stage.participants.every((participant) => participant.status !== "Pending" && participant.status !== "Rejected");
         return done && <Badge tone="outline">{t`Завершено`}</Badge>;
     };
 

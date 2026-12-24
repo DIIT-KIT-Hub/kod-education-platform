@@ -51,7 +51,9 @@ export function Content() {
             </Question>
             <Question title="My document was rejected. What now?">
                 <p>
-                    Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who have already signed don't sign twice, but approvals and acknowledgements have to be given again. Learn more: <Ref to="documents-edit" />.
+                    Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who
+                    have already signed don't sign twice, but approvals and acknowledgements have to be given again. Learn more:{" "}
+                    <Ref to="documents-edit" />.
                 </p>
             </Question>
             <Question title="Can I change a document I've already sent?">

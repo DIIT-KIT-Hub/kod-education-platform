@@ -29,5 +29,11 @@
   "Ви отримали цей лист, бо в налаштуваннях сповіщень увімкнено зведення раз на день. Лист надіслано автоматично, відповідати на нього не потрібно.": "You received this e-mail because the daily digest of notifications is turned on. It was sent automatically; there is no need to reply.",
   "Змінити налаштування сповіщень": "Change the notification settings",
   "Більше не надсилати листів про сповіщення": "Stop all e-mails about notifications",
-  "Більше не надсилати таких листів": "Stop e-mails of this kind"
+  "Більше не надсилати таких листів": "Stop e-mails of this kind",
+  "Документ очікує Вашого погодження": "The document is waiting for your approval",
+  "Ознайомтеся з документом": "Please read the document",
+  "Документ надіслано Вам до відома": "A document has been sent to you for information",
+  "Документ погоджено": "The document has been approved",
+  "Нові коментарі до документа: {0}": "New comments on a document: {0}",
+  "Новий коментар до документа": "New comment on a document"
 }

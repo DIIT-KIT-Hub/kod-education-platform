@@ -23,8 +23,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                The participants of the route get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the document's status
-                stays the same.
+                The participants of the route get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the
+                document's status stays the same.
             </p>
 
             <h2>What happens to the signatures</h2>
@@ -81,7 +81,8 @@ export function Content() {
 
             <h2>If the document can't be changed</h2>
             <p>
-                The page “The document cannot be changed” appears when the document has been sent, signed, approved or moved to the archive. Until someone signs, you can withdraw the document. A signed or approved document can't be changed: create a new one.
+                The page “The document cannot be changed” appears when the document has been sent, signed, approved or moved to the archive.
+                Until someone signs, you can withdraw the document. A signed or approved document can't be changed: create a new one.
             </p>
 
             <Related topics={["documents-author", "documents-route", "documents-reject"]} />

@@ -155,7 +155,12 @@ describe("SavedRouteEditorPage", () => {
 
         expect(await screen.findByText("Маршрут збережено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/documents/routes");
-        expect(created[0]?.body).toMatchObject({ name: "накази 2", isShared: false, signatureFormat: null, stages: [{ participants: [{ userId: "u-7", role: "Sign" }] }] });
+        expect(created[0]?.body).toMatchObject({
+            name: "накази 2",
+            isShared: false,
+            signatureFormat: null,
+            stages: [{ participants: [{ userId: "u-7", role: "Sign" }] }],
+        });
     });
 
     it("changes a route, its scope and its format", async () => {
@@ -197,6 +202,7 @@ describe("SavedRouteEditorPage", () => {
     it("keeps no format of the signature with a route nobody signs", async () => {
         const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
         const page = renderEditor("/documents/routes/r-1/edit");
+        expect(await screen.findByRole("textbox", { name: /Назва маршруту/ })).toHaveValue("Накази");
         await chooseOption(page.user, "Що має зробити Коваль Ірина Петрівна", "Погоджує");
         expect(screen.getByText("Формат підпису для всіх підписантів")).toBeInTheDocument();
         await chooseOption(page.user, "Що має зробити Шевчук Петро", "Отримує копію");

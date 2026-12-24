@@ -53,20 +53,30 @@
 
 | Адреса | Методи |
 | --- | --- |
+| `/document-exports` | `POST` |
 | `/documents` | `GET`, `POST` |
 | `/documents/author-units` | `GET` |
+| `/documents/filter-people` | `GET` |
+| `/documents/filter-units` | `GET` |
 | `/documents/signers` | `GET` |
 | `/documents/{id}` | `GET`, `PUT`, `DELETE` |
+| `/documents/{id}/acknowledgement` | `POST` |
 | `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
 | `/documents/{id}/annulled-signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/approval` | `POST` |
+| `/documents/{id}/approval-refusal` | `POST` |
+| `/documents/{id}/comments` | `GET`, `POST` |
+| `/documents/{id}/comments/{commentId}` | `PUT`, `DELETE` |
 | `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/file` | `GET` |
+| `/documents/{id}/history` | `GET` |
 | `/documents/{id}/rejections` | `POST` |
 | `/documents/{id}/restore` | `POST` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
 | `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
 | `/documents/{id}/status` | `PUT` |
+| `/documents/{id}/views` | `GET`, `POST` |
 
 ## Збережені маршрути
 
@@ -162,7 +172,9 @@
 | --- | --- |
 | `/notifications` | `GET` |
 | `/notifications/read` | `PUT`, `DELETE` |
+| `/notifications/settings` | `GET`, `PUT` |
 | `/notifications/unread-count` | `GET` |
+| `/notifications/unsubscribe` | `GET` (без входу), `POST` (без входу) |
 | `/notifications/{id}` | `DELETE` |
 | `/notifications/{id}/read` | `PUT` |
 
@@ -263,6 +275,27 @@
 | Адреса | Методи |
 | --- | --- |
 | `/audit-entries` | `GET` |
+
+## Ключі доступу до API
+
+| Адреса | Методи |
+| --- | --- |
+| `/integrations/api-keys` | `GET`, `POST` |
+| `/integrations/api-keys/all` | `GET` |
+| `/integrations/api-keys/all/{id}` | `DELETE` |
+| `/integrations/api-keys/options` | `GET` |
+| `/integrations/api-keys/{id}` | `DELETE` |
+
+## Вебхуки
+
+| Адреса | Методи |
+| --- | --- |
+| `/integrations/webhooks` | `GET`, `POST` |
+| `/integrations/webhooks/{id}` | `PUT`, `DELETE` |
+| `/integrations/webhooks/{id}/deliveries` | `GET` |
+| `/integrations/webhooks/{id}/deliveries/{deliveryId}/retry` | `POST` |
+| `/integrations/webhooks/{id}/secret` | `POST` |
+| `/integrations/webhooks/{id}/test` | `POST` |
 
 <!-- api-table:end -->
 

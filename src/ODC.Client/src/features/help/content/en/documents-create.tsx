@@ -7,7 +7,10 @@ import { Figure, Ref, Related, Steps, Table, Tip, Ui } from "@/features/help/com
 export function Content() {
     return (
         <>
-            <p>A document consists of a file, its details and a route — the people who will approve, sign or read it. Start with a finished file.</p>
+            <p>
+                A document consists of a file, its details and a route — the people who will approve, sign or read it. Start with a finished
+                file.
+            </p>
             <Steps>
                 <li>
                     Open <Ui>Document workflow</Ui> → <Ui>Documents</Ui> and click <Ui>New document</Ui>. The home page has the same button.
@@ -15,7 +18,8 @@ export function Content() {
                 <li>Drag the file into the field at the top of the form, or click the field and choose a file.</li>
                 <li>Fill in the details: title, document type, unit and, if needed, a description.</li>
                 <li>
-                    Add <Ref to="documents-route">participants of the route</Ref> or choose a <Ref to="documents-saved-routes">saved route</Ref>.
+                    Add <Ref to="documents-route">participants of the route</Ref> or choose a{" "}
+                    <Ref to="documents-saved-routes">saved route</Ref>.
                 </li>
                 <li>
                     Click <Ui>Create and send for signing</Ui>. If the route has no signers, the button says{" "}
@@ -40,7 +44,10 @@ export function Content() {
                 <li>other documents and texts: ODT, ODS, RTF, TXT, XML;</li>
                 <li>JPG, JPEG and PNG images, and ZIP archives.</li>
             </ul>
-            <Tip>Choose a PDF if you can. The participants of the route can read it in the cabinet, while they have to download any other file.</Tip>
+            <Tip>
+                Choose a PDF if you can. The participants of the route can read it in the cabinet, while they have to download any other
+                file.
+            </Tip>
 
             <h2>Details</h2>
             <p>All fields except the description are required.</p>

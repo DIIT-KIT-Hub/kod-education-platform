@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                In the <Ui>Comments</Ui> card on the <Ref to="documents-card">document's page</Ref> you can ask the author a question or agree
-                on changes. Comments don't change the document and aren't part of the signed file.
+                In the <Ui>Comments</Ui> card on the <Ref to="documents-card">document's page</Ref> you can ask the author a question or
+                agree on changes. Comments don't change the document and aren't part of the signed file.
             </p>
 
             <h2>Write a comment</h2>

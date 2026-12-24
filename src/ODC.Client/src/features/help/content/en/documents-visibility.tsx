@@ -30,7 +30,8 @@ export function Content() {
             </Table>
             <p>
                 If you hold several positions, each permission works only where the position grants it. Suppose you head one organization
-                and are a regular employee of another. In the second one, you see only your own documents and those sent to you along a route.
+                and are a regular employee of another. In the second one, you see only your own documents and those sent to you along a
+                route.
             </p>
 
             <h2>Who will see your document</h2>
@@ -42,7 +43,8 @@ export function Content() {
                 <li>system administrators.</li>
             </ul>
             <p>
-                Heads and records clerks can see the document while it's still a draft. If you withdraw the document, the participants no longer see it.
+                Heads and records clerks can see the document while it's still a draft. If you withdraw the document, the participants no
+                longer see it.
             </p>
 
             <h2>Participants from other organizations</h2>
