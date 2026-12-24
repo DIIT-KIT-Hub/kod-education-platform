@@ -68,6 +68,19 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     public const string PdfPath = "/assets/pdf";
 
     /// <summary>
+    /// The policy of the worker that shows the notifications of the browser (<see cref="PushWorkerPath"/>): it draws the
+    /// cabinet's icon and neither calls anything nor loads code.
+    /// </summary>
+    public const string PushWorkerContentSecurityPolicy =
+        "default-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " + Reporting;
+
+    /// <summary>
+    /// The service worker of the notifications (the client's <c>public/push-worker.js</c>). It lies at the root, since a
+    /// service worker opens only pages under its own folder.
+    /// </summary>
+    public const string PushWorkerPath = "/push-worker.js";
+
+    /// <summary>
     /// The end of every policy: where its violations go. A browser that knows <c>report-to</c> ignores <c>report-uri</c>.
     /// </summary>
     private const string Reporting = "report-uri " + ReportPath + "; report-to csp";
@@ -130,6 +143,11 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         if (path.StartsWithSegments(WorkersPath, StringComparison.OrdinalIgnoreCase))
         {
             return WorkerContentSecurityPolicy;
+        }
+
+        if (path.Equals(PushWorkerPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return PushWorkerContentSecurityPolicy;
         }
 
         return path.StartsWithSegments(PdfPath, StringComparison.OrdinalIgnoreCase) ? PdfWorkerContentSecurityPolicy : ContentSecurityPolicy;

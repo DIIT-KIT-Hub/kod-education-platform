@@ -154,6 +154,25 @@ public sealed class SecurityTests
     }
 
     [Theory]
+    [InlineData("/push-worker.js")]
+    [InlineData("/Push-Worker.js")]
+    public async Task The_worker_of_the_notifications_reaches_nothing_and_loads_no_script(string path)
+    {
+        var context = Context(path, https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(static _ => Task.CompletedTask).InvokeAsync(context);
+        await StartResponse(context);
+
+        var csp = context.Response.Headers.ContentSecurityPolicy.ToString();
+        Assert.Equal(SecurityHeadersMiddleware.PushWorkerContentSecurityPolicy, csp);
+        Assert.Contains("default-src 'none';", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("connect-src", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("script-src", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe", csp, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/push-worker.js.map")]
     [InlineData("/assets/index-AbC123.js")]
     [InlineData("/assets/workersx/a.js")]
     [InlineData("/assets/pdfx/a.js")]
