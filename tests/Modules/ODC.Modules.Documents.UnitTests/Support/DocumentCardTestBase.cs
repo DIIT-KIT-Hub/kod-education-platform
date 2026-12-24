@@ -41,7 +41,8 @@ public abstract class DocumentCardTestBase : DocumentTestBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Dated.DisposeAsync();
-        Dispose();
+        World.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
