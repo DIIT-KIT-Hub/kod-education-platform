@@ -51,6 +51,21 @@ public sealed class SpanRedactionTests
     }
 
     [Theory]
+    [InlineData("url.path")]
+    [InlineData("http.target")]
+    public void The_code_of_a_printed_copy_is_no_part_of_a_served_request(string tag)
+    {
+        using var redactor = new IncomingAddressRedactor();
+        using var span = new Activity("GET");
+        span.Start();
+        span.SetTag(tag, "/api/v1/verification/ORG-0123-4567");
+
+        redactor.OnEnd(span);
+
+        Assert.Equal("/api/v1/verification/***", span.GetTagItem(tag));
+    }
+
+    [Theory]
     [InlineData("ALTER ROLE odc_app PASSWORD 'SCRAM-SHA-256$4096:x'")]
     [InlineData("UPDATE users SET password_hash = $1, security_stamp = $2 WHERE id = $3")]
     [InlineData("UPDATE users SET security_stamp = $1 WHERE id = $2")]

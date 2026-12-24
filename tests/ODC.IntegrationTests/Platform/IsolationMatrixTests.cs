@@ -140,6 +140,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
         ["/api/v1/integrations/api-keys/{id}"] = "the person's own keys, the same in every organization (IntegrationTests: nobody revokes another's)",
         ["/api/v1/profile/sessions/{id}"] = "the person's own sign-ins, the same in every organization (SessionTests: nobody ends another's)",
+        ["/api/v1/verification/{code}"] = "public on purpose: the code itself opens the few facts of its document to anybody (DocumentVerificationTests)",
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
