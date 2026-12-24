@@ -10,6 +10,8 @@ using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Modules.Notifications.Push.Options;
+using ODC.Modules.Notifications.Telegram.Options;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -313,6 +315,10 @@ internal sealed class TwoOrganizations : IDisposable
         // The default signing settings (their validation in production needs the host's environment): a departure
         // reaches the life of the signing tool's copies too.
         services.AddSingleton(Options.Create(new SigningOptions()));
+
+        // Every notification asks its channels whether they are on: these two are not until a test turns them on.
+        services.AddSingleton(Options.Create(new PushOptions()));
+        services.AddSingleton(Options.Create(new TelegramOptions()));
         configure?.Invoke(services);
 
         var provider = services.BuildServiceProvider();

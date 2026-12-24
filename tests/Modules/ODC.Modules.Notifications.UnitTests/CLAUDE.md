@@ -17,4 +17,7 @@ dotnet test tests/Modules/ODC.Modules.Notifications.UnitTests -c Lead --no-build
 - the retention of read and unread notifications and its settings, its first round at the start (review R4-Q07).
 - the delivery outside the cabinet (`Delivery/`, on `DeliveryCabinet`: a still clock at noon in Kyiv): the category of every
   kind and the defaults, the immediate e-mails (who gets one, folding, the limits, a delivery repeated after a crash), the
-  digest (its hour, one a day, another server's claim), the settings, the unsubscribe tokens and an erased account.
+  digest (its hour, one a day, another server's claim), the settings, the unsubscribe tokens and an erased account;
+- the browsers (`Push/`: the vector of RFC 8291 and the VAPID token, which subscriptions are taken, whose they are, what the
+  answers of a push service do) and Telegram (`Telegram/`: the one-time code, the bot's commands, whose turn it is to read
+  them, what a message may say), on `DeliveryCabinet` with `OutsideServers` in place of every server outside.
