@@ -407,6 +407,50 @@ describe("DocumentsPage", () => {
         await waitFor(() => expect(lastQuery(calls).Kind).toBe("Contract"));
     });
 
+    it("sends the further filters to the server and resets them with the others", async () => {
+        const calls = mockList();
+        mockApi("get", "/api/v1/documents/filter-people", []);
+        mockApi("get", "/api/v1/documents/filter-units", []);
+        const { user } = renderList({
+            state: { view: "scope=Accessible&from=2026-11-01&to=2026-11-05&author=u-1&unit=unit-1&participant=u-2&page=2" },
+        });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls)).toEqual({
+            Scope: "Accessible",
+            CreatedFrom: "2026-11-01",
+            CreatedTo: "2026-11-05",
+            AuthorId: "u-1",
+            UnitId: "unit-1",
+            ParticipantId: "u-2",
+            Page: "2",
+            PageSize: "10",
+            Descending: "false",
+        });
+
+        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toEqual({ Scope: "Accessible", Page: "1", PageSize: "10", Descending: "false" }));
+    });
+
+    it("takes one of the further filters off and returns to the first page", async () => {
+        const calls = mockList();
+        const { user } = renderList({ state: { view: "from=2026-11-01&to=2026-11-05&page=3" } });
+
+        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Створено від 01.11.2026" }));
+
+        await waitFor(() => expect(lastQuery(calls).CreatedFrom).toBeUndefined());
+        expect(lastQuery(calls)).toMatchObject({ CreatedTo: "2026-11-05", Page: "1" });
+    });
+
+    it("ignores a day that is no day", async () => {
+        const calls = mockList();
+        renderList({ state: { view: "from=yesterday" } });
+
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls).CreatedFrom).toBeUndefined();
+    });
+
     it("removes the kind filter with «Усі види»", async () => {
         const calls = mockList();
         const { user } = renderList({ state: { view: "kind=Act" } });

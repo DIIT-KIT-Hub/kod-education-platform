@@ -87,6 +87,14 @@ describe("NotificationItem", () => {
         expect(screen.getByText("Статус звернення: Вирішено")).toBeInTheDocument();
     });
 
+    it("titles the comments of a document by their count", () => {
+        renderItem(makeNotification({ kind: "DocumentComment", count: 1 }));
+        renderItem(makeNotification({ id: "n-2", kind: "DocumentComment", count: 4 }));
+
+        expect(screen.getByText("Новий коментар до документа")).toBeInTheDocument();
+        expect(screen.getByText("Нові коментарі до документа: 4")).toBeInTheDocument();
+    });
+
     it("shows the actor with the preview and no unread mark for a read item", () => {
         renderItem(makeNotification({ kind: "ChatMessage", preview: "Привіт усім", readAt: "2026-11-09T09:00:00Z" }));
 

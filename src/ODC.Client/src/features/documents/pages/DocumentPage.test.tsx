@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SigningWizardProps } from "@/shared/signing/SigningWizard";
 import { Permissions } from "@/shared/session/session";
 import { sha256 } from "@/shared/signing/formats";
@@ -56,6 +56,15 @@ vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
         return new Promise(() => undefined);
     },
 }));
+
+// The sections under the card read data of their own and have their own tests.
+vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentComments: () => null }));
+vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
+vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews: () => null }));
+
+beforeEach(() => {
+    mockApi("post", "/api/v1/documents/{id}/views", 204);
+});
 
 afterEach(() => {
     viewed.length = 0;
@@ -210,6 +219,26 @@ async function dialog(title: string) {
 }
 
 describe("DocumentPage", () => {
+    it("tells the server once that the card was opened", async () => {
+        mockDocument(makeDocument());
+        const views = mockApi("post", "/api/v1/documents/{id}/views", 204);
+        renderDocument();
+        await loaded();
+
+        await waitFor(() => expect(views).toHaveLength(1));
+        expect(views[0]?.path).toMatch(/\/documents\/doc-1\/views$/);
+    });
+
+    it("does not count the author's own opening", async () => {
+        const reader = makeUser();
+        mockDocument(makeDocument({ author: makeUserRef({ id: reader.id }) }));
+        const views = mockApi("post", "/api/v1/documents/{id}/views", 204);
+        renderDocument(reader);
+        await loaded();
+
+        expect(views).toHaveLength(0);
+    });
+
     it("shows a PDF in a window over the card after comparing its checksum with the registered one", async () => {
         const content = "%PDF-1.7 наказ";
         const digest = await sha256(new TextEncoder().encode(content).buffer);

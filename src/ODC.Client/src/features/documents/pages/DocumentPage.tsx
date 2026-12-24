@@ -54,6 +54,10 @@ import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/f
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
+import { DocumentComments } from "@/features/documents/components/DocumentComments";
+import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
+import { DocumentViews } from "@/features/documents/components/DocumentViews";
+import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import styles from "./documents.module.css";
 
 /**
@@ -117,6 +121,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const user = useCurrentUser();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    useRecordedView(document.id, document.author.id === user.id);
     const [reading, setReading] = useState(false);
     const [signing, setSigning] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
@@ -458,6 +463,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         {document.refusals.length > 0 && <DocumentRefusals document={document} />}
                     </div>
                 )}
+
+                <div className={[styles.cardWide, layout.stackLg].join(" ")}>
+                    <DocumentComments documentId={document.id} />
+                    <DocumentHistory documentId={document.id} />
+                    <DocumentViews documentId={document.id} />
+                </div>
             </div>
 
             {/* The window outlives the right to sign, which the signature ends: its result stays until it is closed. */}
