@@ -38,6 +38,11 @@ public sealed class OdcMetrics
     private readonly Counter<long> _emailsDead;
 
     /// <summary>
+    /// The attempts to deliver a webhook by their outcome.
+    /// </summary>
+    private readonly Counter<long> _webhooks;
+
+    /// <summary>
     /// The audit entries written by the saves of the request.
     /// </summary>
     private readonly Counter<long> _auditEntries;
@@ -63,6 +68,7 @@ public sealed class OdcMetrics
         _deliveries = meter.CreateCounter<long>("odc.outbox.deliveries", unit: "{delivery}", description: "The deliveries of integration events by their outcome.");
         _emailsSent = meter.CreateCounter<long>("odc.email.sent", unit: "{email}", description: "The e-mails the mail server accepted.");
         _emailsDead = meter.CreateCounter<long>("odc.email.dead", unit: "{email}", description: "The e-mails that cannot be sent and wait for the operator.");
+        _webhooks = meter.CreateCounter<long>("odc.webhook.deliveries", unit: "{delivery}", description: "The attempts to deliver a webhook by their outcome.");
         _auditEntries = meter.CreateCounter<long>("odc.audit.entries", unit: "{entry}", description: "The audit entries written, by trail.");
         _logFailures = meter.CreateCounter<long>("odc.log.failures", unit: "{failure}", description: "The failures of the log's own sinks (a database or a collector that does not answer).");
     }
@@ -115,6 +121,12 @@ public sealed class OdcMetrics
     /// Records an e-mail that cannot be sent.
     /// </summary>
     public void RecordEmailDead() => _emailsDead.Add(1);
+
+    /// <summary>
+    /// Records an attempt to deliver a webhook.
+    /// </summary>
+    /// <param name="outcome"><c>delivered</c>, <c>retried</c> or <c>dead</c>.</param>
+    public void RecordWebhook(string outcome) => _webhooks.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
 
     /// <summary>
     /// Records audit entries written to a trail.

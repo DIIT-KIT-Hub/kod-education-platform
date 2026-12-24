@@ -33,6 +33,8 @@ public static class Permissions
         new(Users.Security, AppModule.Users, "Безпека облікових записів", "Скидання паролів, автентифікаторів і завершення сесій користувачів."),
         new(Roles.Manage, AppModule.Administration, "Керування ролями", "Створення ролей та налаштування їхніх дозволів."),
         new(Administration.AllOrganizations, AppModule.Administration, "Адміністрування всіх організацій", "Дозволи керування користувачами та структурою діють в усіх організаціях кабінету, а не лише в організаціях власних посад; створення організацій верхнього рівня та керування каталогом типів підрозділів."),
+        new(Integrations.Use, AppModule.Integrations, "Ключі API", "Створення власних ключів API, з якими інші програми працюють з кабінетом від імені користувача в межах обраних дозволів."),
+        new(Integrations.Manage, AppModule.Integrations, "Вебхуки організації", "Налаштування адрес інших систем, яким кабінет повідомляє про події з документами організації, і перегляд журналу доставки."),
         new(Audit.View, AppModule.Audit, "Журнал аудиту", "Перегляд журналу дій користувачів і подій безпеки."),
     ];
 
@@ -159,6 +161,18 @@ public static class Permissions
         /// instead of only the organizations of own positions; create top-level organizations and edit the unit type catalog.
         /// </summary>
         public const string AllOrganizations = "administration.all";
+    }
+
+    /// <summary>
+    /// Permissions of the integrations with other systems.
+    /// </summary>
+    public static class Integrations
+    {
+        /// <summary>Create personal API keys and work with them.</summary>
+        public const string Use = "integrations.use";
+
+        /// <summary>Set up the organization's webhooks and read their deliveries.</summary>
+        public const string Manage = "integrations.manage";
     }
 
     /// <summary>

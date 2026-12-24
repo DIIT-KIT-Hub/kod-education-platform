@@ -18,7 +18,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// (review R5-C06) is finished by the next start, before it serves a request, or by the same command run again; every other
 /// command of the operator refuses meanwhile.
 /// <list type="number">
-/// <item>Every sign-in of the copy ends: one revoked since would work again.</item>
+/// <item>Every sign-in of the copy ends, and whatever else a module lets somebody in with (<see cref="ICredentialCopies"/>:
+/// the API keys): one revoked since would work again.</item>
 /// <item>Accounts erased since the copy are erased again (review R5-C03, <see cref="ErasureLedger"/>).</item>
 /// <item>An organization the copy holds as being deleted is suspended again (review R5-C02): the decision is of the past —
 /// it may have been cancelled since, or the organization restored from its own backup — and would drop a database at the
@@ -149,6 +150,11 @@ public sealed partial class PlatformRestoreCompletion(
 
         // First: a copy of a sign-in is the only part of this somebody may use without anybody's help.
         await context.RefreshTokenFamilies.ExecuteDeleteAsync(cancellationToken);
+        foreach (var credentials in scope.ServiceProvider.GetServices<ICredentialCopies>())
+        {
+            await credentials.EndAsync(cancellationToken);
+        }
+
         var erasures = await ledger.ReadAsync(cancellationToken);
         var erased = await accounts.EraseAgainAsync([.. erasures.Accounts], cancellationToken);
         var cancelled = new List<string>();

@@ -79,6 +79,7 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
             // notification, a member's copy), which a client that went away must not cancel halfway (review M10). The
             // work itself takes the token its caller gives it.
             var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, OrganizationMiddleware.Changes(request.Request), CancellationToken.None);
+            ApiKeyDefaults.Narrow(request.User, organization.Id, permissions);
             current.Use(OrganizationMiddleware.WithPermissions(request.User, permissions));
         }
         else

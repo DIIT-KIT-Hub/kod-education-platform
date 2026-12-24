@@ -181,6 +181,13 @@ public sealed partial class JwtAuthenticationHandler(
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        // A request with an API key is authenticated by the key alone: its cookies are neither read nor renewed. The scheme
+        // forwards such requests to the key's one, but the middleware asks this handler first (HandleRequestAsync).
+        if (ApiKeyDefaults.IsPresented(Request))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         // The client's page, its files and the health words answer everybody alike: no token is read or renewed for them, nor
         // for an address nothing answers at (GET /x.png: review PIPE-03). The routing runs before the authentication.
         if (Context.GetEndpoint() is not { } endpoint || endpoint.Metadata.GetMetadata<WithoutSignInAttribute>() is not null)

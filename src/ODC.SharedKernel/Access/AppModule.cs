@@ -49,4 +49,9 @@ public enum AppModule
     /// Requests of users: bugs, suggestions, questions.
     /// </summary>
     Tickets = 8,
+
+    /// <summary>
+    /// Integrations with other systems: personal API keys and the organization's webhooks.
+    /// </summary>
+    Integrations = 9,
 }

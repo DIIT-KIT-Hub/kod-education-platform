@@ -24,7 +24,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 /// away is gone before the token is. A changing request takes nothing else from the token or the cache either (review
 /// R2-C04): the membership and the admission are read now, and a guest or a platform administrator keeps only what the
 /// databases still confirm. An unknown or suspended organization answers 404 — to someone who is signed in;
-/// anybody else gets the answer of an existing one.
+/// anybody else gets the answer of an existing one. A request of an API key works in the key's organization alone (another
+/// address answers 404 too), as the member its owner is there, with the key's scopes of the owner's permissions
+/// (<see cref="ApiKeyDefaults.Narrow"/>).
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class OrganizationMiddleware(RequestDelegate next)
@@ -67,6 +69,12 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         if (context.Items[OrganizationPathMiddleware.CodeItem] is string code)
         {
             chosen = await registry.FindByCodeAsync(code, cancellationToken);
+            if (user.ApiKeyId is not null && chosen?.Id != ApiKeyDefaults.OrganizationOf(user))
+            {
+                await NotFoundAsync(context);
+                return;
+            }
+
             if (user.UserId is null && (chosen is not { IsActive: true } || !schema.IsCurrent(chosen)))
             {
                 // Nobody signed in learns which codes exist (audit TEN-09): the request goes on as at the address of an
@@ -77,8 +85,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
             if (chosen is not { IsActive: true })
             {
-                await Results.Problem(Texts.T("Організацію не знайдено."), statusCode: StatusCodes.Status404NotFound, extensions: new Dictionary<string, object?> { ["code"] = "organization_not_found" })
-                    .ExecuteAsync(context);
+                await NotFoundAsync(context);
                 return;
             }
 
@@ -112,6 +119,17 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             await DropLostPlatformWideAsync(context, userId, token, cache);
         }
 
+        if (chosen is null && ApiKeyDefaults.OrganizationOf(user) is { } own)
+        {
+            // The handler of the key checked a moment ago that the organization works.
+            chosen = await registry.FindAsync(own, cancellationToken);
+            if (chosen is not { IsActive: true } || !schema.IsCurrent(chosen))
+            {
+                await UnavailableAsync(context);
+                return;
+            }
+        }
+
         var platform = OrganizationPermissions.IsPlatformAdministrator(token);
         if (chosen is null)
         {
@@ -131,6 +149,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         else
         {
             effective = await EnterAsync(context.RequestServices, chosen, userId, token, changes, cancellationToken);
+            ApiKeyDefaults.Narrow(user, chosen.Id, effective);
             if (organization.Access == OrganizationAccess.Platform)
             {
                 // What a platform administrator creates there points at their profile copy.
@@ -295,6 +314,15 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             return (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
         }
     }
+
+    /// <summary>
+    /// Answers that there is no such organization.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns>A task.</returns>
+    private static Task NotFoundAsync(HttpContext context)
+        => Results.Problem(Texts.T("Організацію не знайдено."), statusCode: StatusCodes.Status404NotFound, extensions: new Dictionary<string, object?> { ["code"] = "organization_not_found" })
+            .ExecuteAsync(context);
 
     /// <summary>
     /// Answers that the organization is unavailable for now (its database is not up to date).
