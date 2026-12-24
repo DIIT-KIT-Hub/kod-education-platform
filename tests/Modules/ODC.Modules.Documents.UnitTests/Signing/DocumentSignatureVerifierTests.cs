@@ -763,6 +763,113 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void An_asic_s_container_carries_nothing_its_signature_does_not_cover()
+    {
+        // Review R3-C02: a signature file without a signature stood in the container under a trusted name, signed by nobody.
+        var signature = Cades(Document, _signer);
+        var empty = Changed(signature, static cms => cms.RemoveSignature(0));
+        string? Refusal(byte[] signed, params (string, byte[])[] more) => Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, Asic([("наказ.txt", Document), ("META-INF/signature.p7s", signed), .. more]))));
+
+        Assert.Null(Refusal(signature));
+        Assert.Equal("signature_container", Refusal(signature, ("META-INF/signature2.p7s", empty)));
+        Assert.Equal("signature_container", Refusal(signature, ("META-INF/signatures9.xml", XadesFixture.SignaturesFile())));
+        Assert.Equal("signature_container", Refusal(signature, ("META-INF/signatures9.xml", Encoding.UTF8.GetBytes("<наказ>Звільнити</наказ>"))));
+        Assert.Equal("signature_unreadable", Refusal(signature, ("META-INF/signatures9.xml", Garbage)));
+
+        // Bytes after the signature. The file itself held inside it is what it signs.
+        Assert.Contains(Refusal([.. signature, .. Garbage]), new[] { "signature_container", "signature_unreadable" });
+        Assert.Null(Refusal(Cades(Document, _signer, detached: false)));
+    }
+
+    [Fact]
+    public void An_asic_e_container_carries_nothing_its_signatures_do_not_cover()
+    {
+        // Review R3-C02.
+        var digest = SHA256.HashData(Document);
+        var manifest = Manifest("наказ.txt", Sha256, digest);
+        var signature = Cades(manifest, _signer);
+        var empty = Changed(signature, static cms => cms.RemoveSignature(0), manifest);
+        string? Refusal(byte[] own, byte[] signed, params (string, byte[])[] more)
+            => Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic([("наказ.txt", Document), ("META-INF/ASiCManifest001.xml", own), ("META-INF/signature001.p7s", signed), .. more]))));
+
+        Assert.Null(Refusal(manifest, signature));
+        Assert.Equal("signature_container", Refusal(manifest, signature, ("META-INF/signature2.p7s", empty)));
+        Assert.Equal("signature_container", Refusal(manifest, signature, ("META-INF/signature2.p7s", empty), ("META-INF/ASiCManifest002.xml", Manifest("наказ.txt", Sha256, digest, "META-INF/signature2.p7s"))));
+        Assert.Equal("signature_container", Refusal(manifest, signature, ("META-INF/signatures9.xml", XadesFixture.SignaturesFile())));
+
+        // A manifest of a signature that is not there, of no CAdES signature, one that cannot be read whole.
+        Assert.Equal("signature_container", Refusal(manifest, signature, ("META-INF/ASiCManifest002.xml", Manifest("наказ.txt", Sha256, digest, "META-INF/signature002.p7s"))));
+        Assert.Equal("signature_container", Refusal(manifest, signature, ("META-INF/ASiCManifest002.xml", Manifest("наказ.txt", Sha256, digest, "наказ.txt"))));
+        Assert.Equal("signature_unreadable", Refusal(manifest, signature, ("META-INF/ASiCManifest002.xml", Encoding.UTF8.GetBytes("<текст>Звільнити</текст>"))));
+
+        // The signed manifest itself: a file named twice, one without its digest, the digest of another entry wrong.
+        var text = Encoding.UTF8.GetString(manifest);
+        string Reference(string uri, byte[]? value) => $"<asic:DataObjectReference URI=\"{uri}\"><ds:DigestMethod Algorithm=\"{Sha256}\"/>{(value is null ? string.Empty : $"<ds:DigestValue>{Convert.ToBase64String(value)}</ds:DigestValue>")}</asic:DataObjectReference></asic:ASiCManifest>";
+        string? With(string reference)
+        {
+            var other = Encoding.UTF8.GetBytes(text.Replace("</asic:ASiCManifest>", reference, StringComparison.Ordinal));
+            return Refusal(other, Cades(other, _signer), ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")));
+        }
+
+        Assert.Null(With(Reference("mimetype", SHA256.HashData(Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")))));
+        Assert.Equal("signature_container", With(Reference("mimetype", digest)));
+        Assert.Equal("signature_container", With(Reference("наказ.txt", digest)));
+        Assert.Equal("signature_unreadable", With(Reference("mimetype", null)));
+
+        // The manifest held inside its signature is what it signs; another content in the signature is not.
+        Assert.Null(Refusal(manifest, Cades(manifest, _signer, detached: false)));
+        Assert.Equal("signature_container", Refusal(manifest, Cades(Document, _signer, detached: false)));
+    }
+
+    [Fact]
+    public void The_manifest_of_the_package_gives_media_types_and_nothing_else()
+    {
+        // Review R3-C02: the provider's library writes it beside a XAdES signature, and no signature covers it.
+        static string Entry(string path, string type, string more = "") => $"<manifest:file-entry manifest:full-path=\"{path}\" manifest:media-type=\"{type}\"{more}/>";
+        static byte[] Package(string inside, string more = "") => Encoding.UTF8.GetBytes(
+            $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"{more}>{inside}</manifest:manifest>");
+        const string Type = "application/vnd.etsi.asic-e+zip";
+        var signatures = XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)]));
+        var manifest = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
+        string? Xades(byte[] package) => Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("mimetype", Encoding.ASCII.GetBytes(Type)), ("наказ.txt", Document), ("META-INF/manifest.xml", package), ("META-INF/signatures001.xml", signatures)))));
+        string? Cms(byte[] package) => Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("наказ.txt", Document), ("META-INF/manifest.xml", package), ("META-INF/ASiCManifest001.xml", manifest), ("META-INF/signature001.p7s", Cades(manifest, _signer))))));
+
+        var whole = Entry("/", Type) + "\n\t" + Entry("наказ.txt", "application/octet-stream") + "\r\n";
+        foreach (var sound in new[] { Package(whole), Package(whole, " manifest:version=\"1.2\""), Package(Entry("наказ.txt", "text/plain")) })
+        {
+            Assert.Null(Xades(sound));
+            Assert.Null(Cms(sound));
+        }
+
+        byte[][] unsound =
+        [
+            Garbage,
+            Encoding.UTF8.GetBytes("<наказ>Звільнити</наказ>"),
+            Package(whole + "Звільнити"),
+            Package(whole + "<![CDATA[ ]]>"),
+            Package(whole + "<!-- Звільнити -->"),
+            Package(whole + "<?note Звільнити?>"),
+            [.. Package(whole), .. Encoding.UTF8.GetBytes("<!-- Звільнити -->")],
+            Package(whole + "<note xmlns=\"\"/>"),
+            Package(whole.Replace("/>", ">Звільнити</manifest:file-entry>", StringComparison.Ordinal)),
+            Package(whole, " note=\"Звільнити\""),
+            Package(whole, " xmlns:note=\"Звільнити\""),
+            Package(whole, " manifest:version=\"Звільнити\""),
+            Package(Entry("/", Type, " note=\"Звільнити\"")),
+            Package(Entry("/", "application/pdf")),
+            Package(Entry("наказ.txt", "Звільнити")),
+            Package(Entry("інше.txt", "text/plain")),
+            Package(Entry("META-INF/signatures001.xml", "text/xml")),
+            Package(whole + Entry("наказ.txt", "text/plain")),
+        ];
+        foreach (var refused in unsound)
+        {
+            Assert.Equal("signature_container", Xades(refused));
+            Assert.Equal("signature_container", Cms(refused));
+        }
+    }
+
+    [Fact]
     public void A_weak_key_or_digest_is_refused()
     {
         // Audit SIG-08.

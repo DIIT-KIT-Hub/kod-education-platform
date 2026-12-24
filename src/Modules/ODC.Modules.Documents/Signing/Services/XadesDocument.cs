@@ -250,6 +250,32 @@ internal sealed class XadesDocument
     }
 
     /// <summary>
+    /// Whether the document is a signatures file of an ASiC container that holds signatures and nothing else: at least one,
+    /// each a child of the root element, with only white space around them. Any text, comment or element beside them would be
+    /// signed by nobody (review R3-C02).
+    /// </summary>
+    /// <returns>Whether it is.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public bool HoldsOnlySignatures()
+    {
+        var signatures = 0;
+        foreach (var node in Xml.ChildNodes.Cast<XmlNode>().Concat(Xml.DocumentElement!.ChildNodes.Cast<XmlNode>()))
+        {
+            Budget.Step();
+            if (node is XmlElement { LocalName: "Signature", NamespaceURI: XadesSignature.Ds } && node.ParentNode == Xml.DocumentElement)
+            {
+                signatures++;
+            }
+            else if (node != Xml.DocumentElement && node is not (XmlDeclaration or XmlWhitespace or XmlSignificantWhitespace))
+            {
+                return false;
+            }
+        }
+
+        return signatures > 0;
+    }
+
+    /// <summary>
     /// Whether every identifier an element and its descendants carry is theirs alone in the document. A signature
     /// inserted into the signatures file of an earlier one must not take an identifier the earlier one's references
     /// point at: the reference would then name nothing (signature wrapping), and the earlier signature would stop

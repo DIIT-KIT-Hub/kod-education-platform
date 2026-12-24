@@ -13,6 +13,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal static partial class AsicEntries
 {
     /// <summary>
+    /// The manifest of the package (<see cref="Services.PackageManifest"/>).
+    /// </summary>
+    public const string PackageManifest = Folder + "manifest.xml";
+
+    /// <summary>
     /// The entry of the media type.
     /// </summary>
     private const string MediaType = "mimetype";
@@ -83,7 +88,7 @@ internal static partial class AsicEntries
     /// <param name="format">The format.</param>
     /// <returns>Whether it is.</returns>
     private static bool IsKnown(string name, SignatureFormat format)
-        => IsCadesSignature(name) || IsXadesSignatures(name) || (format == SignatureFormat.AsicE && (IsManifest(name) || name == Folder + "manifest.xml"));
+        => IsCadesSignature(name) || IsXadesSignatures(name) || (format == SignatureFormat.AsicE && (IsManifest(name) || name == PackageManifest));
 
     /// <summary>
     /// Whether a name may be a signed file's: it takes no name of the metadata in other letters and leads nowhere outside the folder

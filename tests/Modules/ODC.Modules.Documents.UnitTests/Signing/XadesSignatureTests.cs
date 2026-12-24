@@ -588,14 +588,57 @@ public sealed class XadesSignatureTests : IDisposable
             }
         }
 
-        // In a new signatures file a certificate beside the signature counts too.
+        // Beside the signatures a signatures file holds nothing, a certificate neither (review R3-C02).
         var beside = Encoding.UTF8.GetString(XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)])))
             .Replace("</asic:XAdESSignatures>", $"<ds:X509Certificate>{Convert.ToBase64String(impostor.Root.RawData)}</ds:X509Certificate></asic:XAdESSignatures>", StringComparison.Ordinal);
-        Assert.Equal("certificate_untrusted", Code(verifier.Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", Encoding.UTF8.GetBytes(beside))), SignatureFormat.AsicS))));
+        Assert.Equal("signature_container", Code(verifier.Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", Encoding.UTF8.GetBytes(beside))), SignatureFormat.AsicS))));
         Assert.Empty(library.Calls);
 
         // The listed authority itself may be carried.
         Assert.True(verifier.Verify(Evidence(Xml(_signer, new XadesOptions { Carried = [_authority.Root] }))).IsSuccess);
+    }
+
+    [Fact]
+    public void Every_signature_file_of_a_container_is_read_before_the_library_gets_it()
+    {
+        // Review R3-C02: the library builds chains from the whole container, but only the new signature's certificates were
+        // looked at: a forged authority could stand in an earlier signature file.
+        using var impostor = _authority.Impostor();
+        const string Dstu = "http://www.w3.org/2001/04/xmldsig-more#dstu4145-dstu7564-256";
+        var mine = XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S2", Method = Dstu }));
+        foreach (var (carried, code, calls) in new[] { (_authority.Root, "signature_unverifiable", 1), (impostor.Root, "certificate_untrusted", 0) })
+        {
+            var library = new NoNationalLibrary();
+            var verifier = new DocumentSignatureVerifier(_authority.Trust, library, _pdf, _xml);
+            (string, byte[])[] earlier = [("наказ.txt", Document), ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Carried = [carried] })))];
+            var appended = Asic([.. earlier, ("META-INF/signatures002.xml", mine)]);
+
+            Assert.Equal(code, Code(verifier.Verify(Evidence(appended, SignatureFormat.AsicE, Asic(earlier)))));
+            Assert.Equal(calls, library.Calls.Count);
+        }
+    }
+
+    [Fact]
+    public void A_signatures_file_holds_signatures_only()
+    {
+        // Review R3-C02: text, a comment, an instruction or an element beside the signatures is signed by nobody.
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
+        string? Refusal(string file) => Code(Verifier().Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", Encoding.UTF8.GetBytes(file))), SignatureFormat.AsicS)));
+        string Holding(string inside, string after = "") => $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\">{inside}</asic:XAdESSignatures>{after}";
+
+        Assert.Null(Refusal(Holding($"\n\t{signature}\n", "\n")));
+        foreach (var file in new[]
+        {
+            Holding(signature + "Звільнити"),
+            Holding(signature + "<!-- Звільнити -->"),
+            Holding(signature + "<?note Звільнити?>"),
+            Holding(signature + "<note>Звільнити</note>"),
+            Holding($"<note>{signature}</note>"),
+            Holding(signature, "<!-- Звільнити -->"),
+        })
+        {
+            Assert.Equal("signature_container", Refusal(file));
+        }
     }
 
     [Fact]

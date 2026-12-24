@@ -71,16 +71,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     };
 
     /// <summary>
-    /// The SHA-2 digests of XML signatures and ASiC manifests, by algorithm URI.
-    /// </summary>
-    private static readonly Dictionary<string, Func<byte[], byte[]>> XmlSha2 = new(StringComparer.Ordinal)
-    {
-        ["http://www.w3.org/2001/04/xmlenc#sha256"] = SHA256.HashData,
-        ["http://www.w3.org/2001/04/xmldsig-more#sha384"] = SHA384.HashData,
-        ["http://www.w3.org/2001/04/xmlenc#sha512"] = SHA512.HashData,
-    };
-
-    /// <summary>
     /// The national digests (ГОСТ 34.311, ДСТУ 7564 of 256, 384 and 512 bits) left to the provider's library.
     /// </summary>
     private static readonly HashSet<string> National = new(StringComparer.Ordinal)
@@ -314,8 +304,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// an appended one keeps every earlier signature and manifest; the new CAdES signature signs the document (ASiC-S) or
     /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E); a new XAdES signature (one
     /// inserted into a signatures file the previous version holds whole, or in a file of its own; <see cref="XadesDocument.Inserted"/>) signs the data files themselves. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
-    /// exactly those files, and the manifest names each of them with its digest. Its XML is read within the check's
-    /// budget (<see cref="XadesInspection"/>).
+    /// exactly those files, and the manifest names each of them with its digest. Beside its signatures the metadata holds nothing
+    /// (<see cref="AsicMetadata"/>, review R3-C02). Its XML is read within the check's budget (<see cref="XadesInspection"/>).
     /// </summary>
     /// <param name="evidence">The evidence.</param>
     /// <param name="budget">The budget of the check.</param>
@@ -365,6 +355,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             }
         }
 
+        // Every certificate any signature file of the container carries: the provider's library reads the container whole.
+        List<byte[]>? carried = [];
+        var cades = new Dictionary<string, SignedCms>(StringComparer.Ordinal);
         var added = new List<(string Name, byte[] Bytes, int Index)>();
         foreach (var (name, bytes) in entries.Where(static e => AsicEntries.IsCadesSignature(e.Key)))
         {
@@ -373,6 +366,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 return Unreadable();
             }
 
+            cades.Add(name, cms);
+            carried = With(carried, CarriedCertificates.OfCms(bytes));
             if (before?.TryGetValue(name, out var earlier) == true)
             {
                 if (Added(earlier, bytes) is not { } indexes)
@@ -393,19 +388,23 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // changed — not an earlier signature (its value, its unsigned properties: a time-stamp, validation data), not the
         // root, its attributes and namespace declarations, the order or the text between the signatures, which the earlier
         // ones' canonical forms depend on (XadesDocument.Inserted, within the budget) —, and the inserted signature takes
-        // no identifier of the file's. A file the previous version holds as it is adds nothing and is not read again.
+        // no identifier of the file's. A file the previous version holds as it is adds nothing, but is read like the others:
+        // for what else it holds and for the certificates the provider's library would find in it (review R3-C02).
+        var xades = new List<XadesDocument>();
         var xmlAdded = new List<(byte[] Bytes, XadesDocument Document, XmlElement Signature, int Index, XmlElement Scope)>();
         foreach (var (name, bytes) in entries.Where(static e => AsicEntries.IsXadesSignatures(e.Key)))
         {
+            if (XadesDocument.Load(bytes, budget) is not { } signaturesFile)
+            {
+                return Unreadable();
+            }
+
+            xades.Add(signaturesFile);
+            carried = With(carried, XadesSignature.CertificatesWithin(signaturesFile.Xml.DocumentElement!, budget));
             byte[]? was = null;
             if (before?.TryGetValue(name, out was) == true && was.AsSpan().SequenceEqual(bytes))
             {
                 continue;
-            }
-
-            if (XadesDocument.Load(bytes, budget) is not { } signaturesFile)
-            {
-                return Unreadable();
             }
 
             var signatures = signaturesFile.Signatures;
@@ -442,45 +441,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
         }
 
+        var (fault, manifests) = AsicMetadata.Check(entries, cades, xades, added is [var newest] ? newest.Name : null, evidence.Format == SignatureFormat.AsicE, budget);
+        if (fault != AsicFault.None)
+        {
+            return fault == AsicFault.Unreadable ? Unreadable() : ForeignContainer();
+        }
+
         if (xmlAdded is [var (xmlBytes, xmlDocument, xmlSignature, xmlIndex, xmlScope)])
         {
             // A XAdES signature of a container references its data files by their names in it.
-            return ReadXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, xmlScope, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
+            var read = ReadXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, xmlScope, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
+            return read.IsSuccess ? read.Value with { Xml = read.Value.Xml! with { ContainerCarried = carried } } : read;
         }
 
         var (signatureName, signature, index) = added[0];
 
         if (evidence.Format == SignatureFormat.AsicS)
         {
-            return Reading.Of(FromCms(signature, index, document.Value, dataChecked: true));
+            return Reading.Of(FromCms(signature, index, document.Value, dataChecked: true), carried);
         }
 
-        var manifests = new List<(byte[] Bytes, AsicManifest Parsed)>();
-        foreach (var (_, bytes) in entries.Where(static e => AsicEntries.IsManifest(e.Key)))
-        {
-            if (Manifest(bytes, budget) is not { } parsed)
-            {
-                return Unreadable();
-            }
-
-            manifests.Add((bytes, parsed));
-        }
-
-        // Each signature has one manifest, and every manifest speaks of what the container holds (audit SIG-07).
-        if (manifests.DistinctBy(static m => m.Parsed.Signature, StringComparer.Ordinal).Count() != manifests.Count
-            || manifests.Exists(m => !entries.ContainsKey(m.Parsed.Signature) || m.Parsed.References.Any(r => !entries.ContainsKey(r.Uri))))
-        {
-            return ForeignContainer();
-        }
-
-        if (manifests.FirstOrDefault(m => string.Equals(m.Parsed.Signature, signatureName, StringComparison.Ordinal)) is not { Parsed: { } own, Bytes: { } manifest })
-        {
-            return Unreadable();
-        }
-
+        var own = manifests.First(m => string.Equals(m.Signature, signatureName, StringComparison.Ordinal));
         if (evidence.Files is not null)
         {
-            return Reading.Of(FromManifest(signature, index, manifest, own, data));
+            return Reading.Of(FromManifest(signature, index, own, data), carried);
         }
 
         if (own.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
@@ -488,14 +472,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return OtherDocument();
         }
 
-        var checkedHere = XmlSha2.TryGetValue(reference.Algorithm, out var hash);
-        if (checkedHere && !CryptographicOperations.FixedTimeEquals(hash!(document.Value), reference.Digest))
+        var hash = AsicMetadata.DigestOf(reference.Algorithm);
+        if (hash is not null && !CryptographicOperations.FixedTimeEquals(hash(document.Value), reference.Digest))
         {
             return OtherDocument();
         }
 
-        return Reading.Of(FromCms(signature, index, manifest, dataChecked: checkedHere));
+        return Reading.Of(FromCms(signature, index, own.Bytes, dataChecked: hash is not null), carried);
     }
+
+    /// <summary>
+    /// Adds the certificates of one signature file to those of the others.
+    /// </summary>
+    /// <param name="all">The certificates so far, or <see langword="null"/> when a file's could not be read.</param>
+    /// <param name="more">The certificates of the file, or <see langword="null"/> when they cannot be read.</param>
+    /// <returns>All of them, or <see langword="null"/>.</returns>
+    private static List<byte[]>? With(List<byte[]>? all, IReadOnlyList<byte[]>? more) => all is null || more is null ? null : [.. all, .. more];
 
     /// <summary>
     /// Whether the data files of a container are exactly the signed files, compared by content (each file matches one
@@ -533,13 +525,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     /// <param name="signature">The CMS bytes.</param>
     /// <param name="index">The new signer.</param>
-    /// <param name="manifest">The manifest's bytes (what the signature signs).</param>
-    /// <param name="parsed">The manifest.</param>
+    /// <param name="manifest">The manifest (what the signature signs).</param>
     /// <param name="data">The data files of the container.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromManifest(byte[] signature, int index, byte[] manifest, AsicManifest parsed, List<KeyValuePair<string, byte[]>> data)
+    private static Result<Found> FromManifest(byte[] signature, int index, AsicManifest manifest, List<KeyValuePair<string, byte[]>> data)
     {
-        if (parsed.References.Count != data.Count)
+        if (manifest.References.Count != data.Count)
         {
             return OtherDocument();
         }
@@ -547,12 +538,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         var checkedHere = true;
         foreach (var (name, bytes) in data)
         {
-            if (parsed.References.FirstOrDefault(r => string.Equals(r.Uri, name, StringComparison.Ordinal)) is not { } reference)
+            if (manifest.References.FirstOrDefault(r => string.Equals(r.Uri, name, StringComparison.Ordinal)) is not { } reference)
             {
                 return OtherDocument();
             }
 
-            if (!XmlSha2.TryGetValue(reference.Algorithm, out var hash))
+            if (AsicMetadata.DigestOf(reference.Algorithm) is not { } hash)
             {
                 checkedHere = false;
             }
@@ -562,7 +553,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             }
         }
 
-        return FromCms(signature, index, manifest, dataChecked: checkedHere);
+        return FromCms(signature, index, manifest.Bytes, dataChecked: checkedHere);
     }
 
     /// <summary>
@@ -683,6 +674,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             Stamp = read.Stamp,
             NationalStamp = read.NationalStamp,
             Carried = read.Carried,
+            ContainerCarried = read.ContainerCarried,
             Validation = read.Validation,
         };
     }
@@ -933,58 +925,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Reads an ASiC manifest: the signature it belongs to and its references with their digests.
-    /// </summary>
-    /// <param name="xml">The manifest.</param>
-    /// <param name="budget">The budget of the check: the manifest is read within it.</param>
-    /// <returns>The manifest, or <see langword="null"/> when it cannot be read.</returns>
-    /// <exception cref="XadesLimitException">The manifest goes beyond a limit.</exception>
-    private static AsicManifest? Manifest(byte[] xml, XadesBudget budget)
-    {
-        if (XadesDocument.LoadPlain(xml, budget) is not { } root)
-        {
-            return null;
-        }
-
-        var signature = (string?)root.Descendants().FirstOrDefault(static e => e.Name.LocalName == "SigReference")?.Attribute("URI");
-        var references = new List<AsicReference>();
-        foreach (var reference in root.Descendants().Where(static e => e.Name.LocalName == "DataObjectReference"))
-        {
-            budget.Step();
-            var algorithm = (string?)reference.Descendants().FirstOrDefault(static e => e.Name.LocalName == "DigestMethod")?.Attribute("Algorithm");
-            var digest = Base64(reference.Descendants().FirstOrDefault(static e => e.Name.LocalName == "DigestValue")?.Value);
-            if ((string?)reference.Attribute("URI") is { } uri && algorithm is not null && digest is not null)
-            {
-                references.Add(new AsicReference(uri, algorithm, digest));
-            }
-        }
-
-        return signature is null ? null : new AsicManifest(signature, references);
-    }
-
-    /// <summary>
-    /// Decodes Base64 text (with any white space).
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The bytes, or <see langword="null"/>.</returns>
-    private static byte[]? Base64(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Convert.FromBase64String(string.Concat(text.Where(static c => !char.IsWhiteSpace(c))));
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
     /// Reads the document hash of a signed attribute <c>messageDigest</c>.
     /// </summary>
     /// <param name="value">The attribute's value.</param>
@@ -1187,8 +1127,10 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return read.Value.Cms is { } cms ? cms : Unreadable();
         }
 
-        // Before the provider's library sees anything of it: the library builds the signer's chain itself.
-        return CheckCarried(xml.Carried) is { } refusal ? refusal : await FromXadesAsync(xml, national, evidence.Priority, cancellationToken);
+        // Before the provider's library sees anything of it: the library builds the signer's chain itself, from the whole
+        // container (review R3-C02).
+        var refusal = CheckCarried(xml.Carried) ?? (xml.Signature.IsNational ? CheckCarried(xml.ContainerCarried) : null);
+        return refusal is not null ? refusal : await FromXadesAsync(xml, national, evidence.Priority, cancellationToken);
     }
 
     /// <summary>
@@ -1336,12 +1278,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <returns>The verified signature, or the refusal.</returns>
     private async Task<Result<VerifiedSignature>> CheckAsync(Found found, SignatureEvidence evidence, CancellationToken cancellationToken)
     {
-        if (CheckCarried(found.Carried) is { } foreign)
+        // The library verifies a container of the national algorithms whole, so whatever any signature file of it carries counts
+        // (review R3-C02).
+        var certificate = found.Certificate;
+        if ((CheckCarried(found.Carried) ?? (IsNational(certificate) ? CheckCarried(found.ContainerCarried) : null)) is { } foreign)
         {
             return foreign;
         }
 
-        var certificate = found.Certificate;
         if (Unqualified(certificate) is { } unqualified)
         {
             return unqualified;
@@ -1694,6 +1638,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         public IReadOnlyList<byte[]>? Carried { get; init; }
 
         /// <summary>
+        /// Gets every certificate the signature files of its container carry together (none without a container), or
+        /// <see langword="null"/> when they cannot be read.
+        /// </summary>
+        public IReadOnlyList<byte[]>? ContainerCarried { get; init; } = [];
+
+        /// <summary>
         /// Gets the validation data of the signature.
         /// </summary>
         public ValidationData Validation { get; init; } = new();
@@ -1721,11 +1671,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private sealed record Reading(Found? Cms, XmlRead? Xml)
     {
         /// <summary>
-        /// The reading of a CMS signature found (or its refusal).
+        /// The reading of a CMS signature found in a container (or its refusal).
         /// </summary>
         /// <param name="found">The signature found, or the refusal.</param>
+        /// <param name="carried">Every certificate the container's signature files carry.</param>
         /// <returns>The reading, or the refusal.</returns>
-        public static Result<Reading> Of(Result<Found> found) => found.IsSuccess ? new Reading(found.Value, null) : found.Error;
+        public static Result<Reading> Of(Result<Found> found, IReadOnlyList<byte[]>? carried)
+            => found.IsSuccess ? new Reading(found.Value with { ContainerCarried = carried }, null) : found.Error;
     }
 
     /// <summary>
@@ -1746,6 +1698,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         /// Gets every certificate the signature carries anywhere, or <see langword="null"/> when they cannot be read.
         /// </summary>
         public IReadOnlyList<byte[]>? Carried { get; init; }
+
+        /// <summary>
+        /// Gets every certificate the signature files of its container carry together (none without a container), or
+        /// <see langword="null"/> when they cannot be read.
+        /// </summary>
+        public IReadOnlyList<byte[]>? ContainerCarried { get; init; } = [];
 
         /// <summary>
         /// Gets its validation data.
@@ -1781,19 +1739,4 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="DataChecked">Whether the bytes are known to stand for the document.</param>
     /// <param name="Named">The digest of the signer's certificate nobody compared yet (of the national algorithms), or <see langword="null"/>.</param>
     private sealed record SignedBytes(byte[] Detached, byte[] Data, string DigestAlgorithm, byte[]? MessageDigest, bool DataChecked, CertificateDigest? Named);
-
-    /// <summary>
-    /// An ASiC manifest.
-    /// </summary>
-    /// <param name="Signature">The signature file it belongs to.</param>
-    /// <param name="References">The files it names.</param>
-    private sealed record AsicManifest(string Signature, IReadOnlyList<AsicReference> References);
-
-    /// <summary>
-    /// A file an ASiC manifest names.
-    /// </summary>
-    /// <param name="Uri">The file.</param>
-    /// <param name="Algorithm">The digest algorithm.</param>
-    /// <param name="Digest">The digest.</param>
-    private sealed record AsicReference(string Uri, string Algorithm, byte[] Digest);
 }
