@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Files, Save, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -179,8 +180,9 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
      * Shows what is wrong with the fields and leads to the first of them.
      */
     function showProblems(): void {
-        setChecked(true);
-        requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+        // The marks must be on the page before the focus looks for them: a frame may come before React draws them.
+        flushSync(() => setChecked(true));
+        form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
 
     /**

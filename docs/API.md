@@ -58,7 +58,9 @@
 | `/documents/author-units` | `GET` |
 | `/documents/filter-people` | `GET` |
 | `/documents/filter-units` | `GET` |
+| `/documents/overview` | `GET` |
 | `/documents/signers` | `GET` |
+| `/documents/tags` | `GET` |
 | `/documents/{id}` | `GET`, `PUT`, `DELETE` |
 | `/documents/{id}/acknowledgement` | `POST` |
 | `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
@@ -67,16 +69,31 @@
 | `/documents/{id}/approval-refusal` | `POST` |
 | `/documents/{id}/comments` | `GET`, `POST` |
 | `/documents/{id}/comments/{commentId}` | `PUT`, `DELETE` |
+| `/documents/{id}/deadline` | `PUT` |
 | `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/file` | `GET` |
 | `/documents/{id}/history` | `GET` |
+| `/documents/{id}/links` | `GET`, `POST` |
+| `/documents/{id}/links/{linkId}` | `DELETE` |
 | `/documents/{id}/rejections` | `POST` |
 | `/documents/{id}/restore` | `POST` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
 | `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
 | `/documents/{id}/status` | `PUT` |
+| `/documents/{id}/verification` | `GET` |
+| `/documents/{id}/verification-code` | `GET`, `POST`, `DELETE` |
+| `/documents/{id}/verification-code/qr` | `GET` |
 | `/documents/{id}/views` | `GET`, `POST` |
+| `/verification/{code}` | `GET` (без входу) |
+
+## Види документів
+
+| Адреса | Методи |
+| --- | --- |
+| `/document-types` | `GET`, `POST` |
+| `/document-types/all` | `GET` |
+| `/document-types/{id}` | `PUT`, `DELETE` |
 
 ## Збережені маршрути
 

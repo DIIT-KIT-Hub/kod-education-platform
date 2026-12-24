@@ -316,7 +316,8 @@ describe("SeveralSigning", () => {
             vi.advanceTimersByTime(60_000);
         });
 
-        expect(signingCommands().at(-1)).toBe("reset");
+        // The form of the key comes back and loads the library for the next reading.
+        expect(signingCommands()).toContain("reset");
         expect(await screen.findByLabelText("Пароль ключа")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
     });

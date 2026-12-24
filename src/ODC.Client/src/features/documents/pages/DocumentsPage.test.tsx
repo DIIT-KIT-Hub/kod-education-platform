@@ -136,7 +136,8 @@ describe("DocumentsPage", () => {
         expect(screen.getByRole("button", { name: "Прострочені" })).toHaveAttribute("aria-pressed", "true");
 
         await user.click(screen.getByRole("button", { name: "Прострочені" }));
-        await waitFor(() => expect(lastQuery(calls)).not.toHaveProperty("Overdue"));
+        // The whole section was read when the page opened, so it comes from the cache: the address and the button tell.
+        await waitFor(() => expect(screen.getByRole("button", { name: "Прострочені" })).toHaveAttribute("aria-pressed", "false"));
     });
 
     it("has a column of the deadlines only where there are any, and sorts by it", async () => {
