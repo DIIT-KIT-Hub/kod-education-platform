@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
@@ -108,6 +109,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         DemoPassword = $"Demo-{Guid.NewGuid():N}"[..20] + "Aa7";
         Mailbox = new Mailbox(Path.Combine(_folder, "mail"));
         Accounts = new Accounts(this);
+        IdentityProvider = new FakeIdentityProvider(Clock);
     }
 
     /// <summary>
@@ -134,6 +136,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     /// Gets the sign-in helpers (authenticator keys, activation, photos).
     /// </summary>
     public Accounts Accounts { get; }
+
+    /// <summary>
+    /// Gets the provider organizations sign their people in with.
+    /// </summary>
+    public FakeIdentityProvider IdentityProvider { get; }
 
     /// <summary>
     /// Gets the password of the demo accounts (<c>Seed:DemoPassword</c>), different on every run.
@@ -291,6 +298,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     {
         await base.DisposeAsync();
         Authority.Dispose();
+        IdentityProvider.Dispose();
         if (_connectionString is null)
         {
             return;
@@ -385,6 +393,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
             // The relay's own connection rules (public addresses only) are bypassed: its requests reach the fake servers.
             services.AddHttpClient(EuSignRelay.HttpClientName).ConfigurePrimaryHttpMessageHandler(CaServers.Handler);
+
+            // So are those of the sign-in providers.
+            services.AddHttpClient(SsoClient.ClientName).ConfigurePrimaryHttpMessageHandler(IdentityProvider.Handler);
         });
     }
 

@@ -144,6 +144,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
         ["/api/v1/integrations/api-keys/{id}"] = "the person's own keys, the same in every organization (IntegrationTests: nobody revokes another's)",
+        ["/api/v1/profile/sign-in-links/{provider}"] = "the person's own account, the same in every organization (SsoTests: nobody detaches another's)",
+        ["/api/v1/auth/sso/{id}/start"] = "a step of the sign-in before anybody is signed in: the providers belong to the platform",
+        ["/api/v1/sign-in-providers/{id}"] = "the providers belong to the platform (administration.all alone: SsoTests)",
         ["/api/v1/profile/sessions/{id}"] = "the person's own sign-ins, the same in every organization (SessionTests: nobody ends another's)",
         ["/api/v1/verification/{code}"] = "public on purpose: the code itself opens the few facts of its document to anybody (DocumentVerificationTests)",
     };
@@ -936,6 +939,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("chats", "kind") => nameof(ReactionKind.Like),
             ("organization-units", "id") => fund.UnitId.ToString(),
             ("users", "id") => fund.EmployeeId.ToString(),
+            ("users", "provider") => Guid.NewGuid().ToString(),
             ("notifications", "id") => fund.NotificationId.ToString(),
             ("tickets", "id") => fund.TicketId.ToString(),
             ("tickets", "attachmentId") => Guid.NewGuid().ToString(),
