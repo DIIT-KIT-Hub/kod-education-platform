@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224090239_InitialCreate";
+    public override string LastMigrationId => "20261224125832_SentVersionsAndCheckpointsByKind";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1000,6 +1000,166 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("description");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id");
+
+                b.Property<string>("SignatureFormat")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_format");
+
+                b.Property<string>("SignatureLevel")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("signature_level");
+
+                b.Property<string>("SignaturePackaging")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_packaging");
+
+                b.Property<string>("SigningMode")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signing_mode");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("title");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Domain.SentVersion.File#StoredFile", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("ContentType")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("file_content_type");
+
+                        b1.Property<string>("FileName")
+                            .IsRequired()
+                            .HasMaxLength(255)
+                            .HasColumnType("character varying(255)")
+                            .HasColumnName("file_name");
+
+                        b1.Property<string>("Sha256")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character(64)")
+                            .HasColumnName("file_sha256")
+                            .IsFixedLength();
+
+                        b1.Property<long>("Size")
+                            .HasColumnType("bigint")
+                            .HasColumnName("file_size");
+
+                        b1.Property<string>("StorageKey")
+                            .IsRequired()
+                            .HasMaxLength(512)
+                            .HasColumnType("character varying(512)")
+                            .HasColumnName("file_storage_key");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_document_sent_versions");
+
+                b.HasIndex("DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_sent_versions_document_id");
+
+                b.HasIndex("OrganizationUnitId")
+                    .HasDatabaseName("ix_document_sent_versions_organization_unit_id");
+
+                b.ToTable("document_sent_versions", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_sent_versions_kind", "\"kind\" IN ('Order', 'Directive', 'Memo', 'Application', 'Report', 'Minutes', 'Contract', 'Certificate', 'Regulation', 'Letter', 'Act', 'Other')");
+
+                        t.HasCheckConstraint("ck_document_sent_versions_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+
+                        t.HasCheckConstraint("ck_document_sent_versions_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_document_sent_versions_signing_mode", "\"signing_mode\" IN ('Parallel', 'Sequential')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersionSigner", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("comment");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<Guid>("SentVersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sent_version_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_sent_version_signers");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_document_sent_version_signers_user_id");
+
+                b.HasIndex("SentVersionId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_sent_version_signers_sent_version_id_order");
+
+                b.ToTable("document_sent_version_signers", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_sent_version_signers_status", "\"status\" IN ('Pending', 'Signed', 'Rejected')");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
             {
                 b.Property<Guid>("Id")
@@ -1505,8 +1665,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_audit_checkpoints");
 
-                b.HasIndex("Sequence")
-                    .HasDatabaseName("ix_audit_checkpoints_sequence");
+                b.HasIndex("Kind", "Sequence")
+                    .HasDatabaseName("ix_audit_checkpoints_kind_sequence");
 
                 b.ToTable("audit_checkpoints", t =>
                     {
@@ -2260,6 +2420,44 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithOne("SentVersion")
+                    .HasForeignKey("ODC.Modules.Documents.Documents.Domain.SentVersion", "DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_versions_documents_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
+                    .WithMany()
+                    .HasForeignKey("OrganizationUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_versions_organization_units_organization_unit");
+
+                b.Navigation("OrganizationUnit");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersionSigner", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.SentVersion", null)
+                    .WithMany("Signers")
+                    .HasForeignKey("SentVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_version_signers_document_sent_versions_sent_v");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_version_signers_members_user_id");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Owner")
@@ -2388,8 +2586,15 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Refusals");
 
+                b.Navigation("SentVersion");
+
                 b.Navigation("Signatures");
 
+                b.Navigation("Signers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
+            {
                 b.Navigation("Signers");
             });
 

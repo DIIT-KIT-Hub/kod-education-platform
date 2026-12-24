@@ -1,0 +1,8 @@
+# What the migrations of MigrationList.txt do, one "<context>|<migration id>|<SHA-256 of its operations>" per line, in the
+# same order (MigrationOperationsTests). The fingerprint of a released migration never changes: the CI gate compares it.
+# A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationOperationsTests
+# After a deliberate squash: ODC_UPDATE_MIGRATION_LIST=rewrite with the same command.
+Master|20261224090204_InitialCreate|6137f1a45397f50709427c59e3659715e834134c752e071fa1d79b509e864c03
+Master|20261224125759_AuditCheckpointsByKind|1972fa406ca9417c914e176c4d6005f0f69f29697610b04208745f23df2fa1fa
+Organization|20261224090239_InitialCreate|97a82b75d1f0567dd2ce42c86eb815ca0b5505be91fb1be4572d92b7721f48d4
+Organization|20261224125832_SentVersionsAndCheckpointsByKind|4237227e51bb8d06d4d03fb888e34127de614d713ab84a7ca145957fa54612e6

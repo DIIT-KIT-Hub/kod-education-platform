@@ -4,4 +4,6 @@
 # After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
 Master|20261224090204_InitialCreate
+Master|20261224125759_AuditCheckpointsByKind
 Organization|20261224090239_InitialCreate
+Organization|20261224125832_SentVersionsAndCheckpointsByKind

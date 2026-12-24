@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224090204_InitialCreate";
+    public override string LastMigrationId => "20261224125759_AuditCheckpointsByKind";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -957,8 +957,8 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_audit_checkpoints");
 
-                b.HasIndex("Sequence")
-                    .HasDatabaseName("ix_audit_checkpoints_sequence");
+                b.HasIndex("Kind", "Sequence")
+                    .HasDatabaseName("ix_audit_checkpoints_kind_sequence");
 
                 b.ToTable("audit_checkpoints", t =>
                     {
