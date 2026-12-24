@@ -60,6 +60,23 @@ function testDatabase() {
 }
 
 /**
+ * Writes a file of the state only when it is not there yet, in one step: the file is created exclusively, so nothing
+ * stands between asking whether it exists and writing it. Only this account reads it (the server refuses a signing key
+ * the group or others can read).
+ * @param {string} file The path.
+ * @param {() => string | Buffer} content Makes the content of a new file.
+ */
+function writeOnce(file, content) {
+    try {
+        writeFileSync(file, content(), { flag: "wx", mode: 0o600 });
+    } catch (error) {
+        if (error?.code !== "EEXIST") {
+            throw error;
+        }
+    }
+}
+
+/**
  * The demo password of the tests' database: `E2E_PASSWORD`, else one generated once.
  * @returns The password.
  */
@@ -69,10 +86,7 @@ function demoPassword() {
     }
 
     const file = join(state, "password.txt");
-    if (!existsSync(file)) {
-        writeFileSync(file, `E2e-${randomBytes(12).toString("base64url")}-9a`);
-    }
-
+    writeOnce(file, () => `E2e-${randomBytes(12).toString("base64url")}-9a`);
     return readFileSync(file, "utf8").trim();
 }
 
@@ -82,12 +96,7 @@ function demoPassword() {
  */
 function signingKey() {
     const file = join(state, "jwt-signing-key.pem");
-    if (!existsSync(file)) {
-        const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-        // Only this account reads it: the server refuses a signing key the group or others can read.
-        writeFileSync(file, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
-    }
-
+    writeOnce(file, () => generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }));
     return file;
 }
 

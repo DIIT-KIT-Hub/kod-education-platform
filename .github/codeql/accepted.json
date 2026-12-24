@@ -12,5 +12,12 @@
         "line": 141,
         "code": "src={image.src}",
         "reason": "The viewer's <img src> takes a gallery tile's data-full only through ownImageAddress (a /media/ path of this origin, else the tile's own src); the article HTML is sanitized by the server's allow-list (images only from /media), and an <img> runs no script."
+    },
+    {
+        "rule": "js/xss-through-dom",
+        "path": "src/ODC.Client/src/features/news/pages/NewsEditorPage.tsx",
+        "line": 396,
+        "code": "<img className={styles.editorCover} src={cover.url} alt=\"\" />",
+        "reason": "The cover preview's src is always URL.createObjectURL of the chosen image file (a blob: URL of this page, set in one place); the file name the query traces from the input never reaches it, and an <img> runs no script."
     }
 ]

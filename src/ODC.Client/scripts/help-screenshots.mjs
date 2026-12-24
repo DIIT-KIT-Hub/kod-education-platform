@@ -614,10 +614,26 @@ async function takeAll(page, language, list) {
 }
 
 /**
+ * Reads the sizes the manifest holds.
+ * @returns {Record<string, number[]>} The sizes by screenshot; none when there is no manifest yet.
+ */
+function savedSizes() {
+    try {
+        return JSON.parse(readFileSync(sizesFile, "utf8"));
+    } catch (error) {
+        if (error?.code === "ENOENT") {
+            return {};
+        }
+
+        throw error;
+    }
+}
+
+/**
  * Writes the sizes of the new screenshots into the manifest, sorted; those of the others stay.
  */
 function saveSizes() {
-    const all = { ...(existsSync(sizesFile) ? JSON.parse(readFileSync(sizesFile, "utf8")) : {}), ...Object.fromEntries(sizes) };
+    const all = { ...savedSizes(), ...Object.fromEntries(sizes) };
     const lines = Object.keys(all)
         .sort()
         .map((key) => `  ${JSON.stringify(key)}: [${all[key].join(", ")}]`);

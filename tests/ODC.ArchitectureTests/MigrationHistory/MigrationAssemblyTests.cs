@@ -4,6 +4,7 @@ using System.Reflection.Emit;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -33,6 +34,8 @@ namespace ODC.ArchitectureTests.MigrationHistory;
 /// <c>migrationBuilder.Sql(…)</c>, and the migration's files, the documents of the PDB and the text of the build files stay
 /// as they were. So the IL of every migration and snapshot is read too: whatever it calls, reads or names belongs to .NET,
 /// EF Core or Npgsql, to the type itself, or to what the compiler writes for it (anonymous types, constant data).
+/// All of it is read from ODC.Web as its project built it (<see cref="HostAsBuilt"/>): the coverage of CI rewrites the copy
+/// in the tests' folder.
 /// </summary>
 public sealed partial class MigrationAssemblyTests
 {
@@ -80,10 +83,19 @@ public sealed partial class MigrationAssemblyTests
         Bound,
     }
 
+    /// <summary>
+    /// Gets ODC.Web as the compiler wrote it. The tests load the copy in their own folder, and measuring the coverage on Linux
+    /// (CI: Microsoft.CodeCoverage instruments the files, there is no profiler) rewrites that copy in place: every method
+    /// then begins with a call of the tracker and the PDB is written anew, without the files that hold no method. The
+    /// output of the host's own project, of the same build, stays as the compiler wrote it, so a copy that differs from it
+    /// is read there. Where the project's output is not on the disk (tests run from an artifact) the loaded copy is read.
+    /// </summary>
+    private static Assembly HostAsBuilt => field ??= AsBuilt(ServerAssemblies.Host);
+
     [Fact]
     public void Every_method_of_a_migration_and_a_snapshot_comes_from_its_own_files()
     {
-        var types = Compiled(ServerAssemblies.Host);
+        var types = Compiled(HostAsBuilt);
         var elsewhere = ServerAssemblies.All
             .Where(static a => a != ServerAssemblies.Host)
             .SelectMany(static a => a.GetTypes())
@@ -141,7 +153,7 @@ public sealed partial class MigrationAssemblyTests
         var sources = ServerAssemblies.SourceFiles(Path.Combine(root, "src", "ODC.Web"))
             .ToDictionary(f => Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'), static f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))), StringComparer.Ordinal);
 
-        var problems = DocumentProblems(Documents(ServerAssemblies.Host), sources);
+        var problems = DocumentProblems(Documents(HostAsBuilt), sources);
 
         Assert.True(problems.Count == 0, "ODC.Web was not built from the sources of this disk (build the tests again if they changed since): " + string.Join("; ", problems));
     }
@@ -169,9 +181,9 @@ public sealed partial class MigrationAssemblyTests
     [Fact]
     public void Every_call_of_a_migration_goes_to_dotnet_ef_core_npgsql_or_the_migration_itself()
     {
-        var types = ServerAssemblies.Host.GetTypes().Where(static t => RoleOf(t) is not null).ToList();
+        var types = HostAsBuilt.GetTypes().Where(static t => RoleOf(t) is not null).ToList();
 
-        var (used, problems) = Uses(ServerAssemblies.Host, types);
+        var (used, problems) = Uses(HostAsBuilt, types);
 
         // The check read the code: the migrations call EF Core's builder, hundreds of times.
         Assert.Contains("Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", used);
@@ -414,7 +426,7 @@ public sealed partial class MigrationAssemblyTests
     /// <summary>
     /// What the code of types uses: every method, field and type the IL of their methods names (nested and
     /// compiler-generated types included). The IL is read from the assembly's file, not from the loaded module, whose
-    /// methods a profiler (the coverage of CI) may have rewritten.
+    /// methods a profiler may have rewritten.
     /// </summary>
     /// <param name="assembly">The assembly.</param>
     /// <param name="types">Its types.</param>
@@ -580,6 +592,26 @@ public sealed partial class MigrationAssemblyTests
     /// <returns>The pattern.</returns>
     [GeneratedRegex(@"^(?:<PrivateImplementationDetails>|<>[a-z]__)", RegexOptions.CultureInvariant)]
     private static partial Regex CompilerTypePattern();
+
+    /// <summary>
+    /// Finds an assembly as its project built it: the file in the project's own output folder of this configuration,
+    /// loaded beside the copy the tests run (its references are the tests' own), when the two differ.
+    /// </summary>
+    /// <param name="loaded">The copy the tests loaded, of the project <c>src/&lt;name&gt;</c>.</param>
+    /// <returns>The assembly to read.</returns>
+    private static Assembly AsBuilt(Assembly loaded)
+    {
+        // …/tests/ODC.ArchitectureTests/bin/<configuration>/<framework>/
+        var folder = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var name = loaded.GetName().Name!;
+        var built = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", name, "bin", folder.Parent!.Name, folder.Name, name + ".dll");
+        if (!File.Exists(built) || File.ReadAllBytes(built).AsSpan().SequenceEqual(File.ReadAllBytes(loaded.Location)))
+        {
+            return loaded;
+        }
+
+        return new AssemblyLoadContext(name + " as built").LoadFromAssemblyPath(built);
+    }
 
     /// <summary>
     /// Opens the portable PDB of an assembly, embedded or next to it.

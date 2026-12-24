@@ -19,7 +19,7 @@ function sources(folder: string): string[] {
             return entry.name === "locales" || entry.name === "test" ? [] : sources(path);
         }
 
-        return /\.tsx?$/.test(entry.name) && !/\.test\.|\.d\.ts$/.test(entry.name) ? [path] : [];
+        return /\.tsx?$/.test(entry.name) && !entry.name.includes(".test.") && !entry.name.endsWith(".d.ts") ? [path] : [];
     });
 }
 
