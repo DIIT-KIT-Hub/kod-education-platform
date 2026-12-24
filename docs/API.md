@@ -29,6 +29,8 @@
 | `/auth/password` | `POST` |
 | `/auth/session` | `GET` |
 | `/auth/session/activity` | `PUT` |
+| `/auth/session/binding` | `POST` |
+| `/auth/session/renewal` | `POST` (без входу) |
 | `/auth/step-up` | `POST` |
 | `/auth/step-up/passkey` | `POST` |
 | `/auth/step-up/passkey/options` | `POST` |

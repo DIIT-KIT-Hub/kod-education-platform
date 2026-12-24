@@ -79,11 +79,11 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-23, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before the squash of 2026-12-23 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -885,7 +885,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`Authentication:Jwt:HardwareKey`: `JwtHardwareKey` — an OpenSSL provider on Linux, whose own library context reads no
   `openssl.cnf`, a CNG provider on Windows; both sources at once stop the start): it signs once at the start, then one
   signature at a time (`JwtHardwareLane`), its public half checks the tokens in memory, and `JwtKeyHealthCheck` degrades
-  the readiness while it does not sign (docs/DEPLOYMENT.md; not tried on a real device yet). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
+  the readiness while it does not sign (docs/DEPLOYMENT.md; not tried on a real device yet). A key that made no signature is
+  `SigningKeyUnavailableException` → 503 `signing_unavailable`, never a lost sign-in: a renewal that already rotated still
+  hands the browser the rotated refresh token (`SignInCookies.Keep`), and a new sign-in whose access token could not be
+  issued is taken back while the browser's previous one stands (`JwtAuthenticationHandler.HandleSignInAsync`). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
   read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), its key is the one whose
   identifier is exactly that `kid` (`IssuerSigningKeyResolver`: left to itself the library accepted a token whose `kid` did not match exactly, `JwtForgeryTests`), and its claims are
   required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
@@ -940,7 +943,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   stay; 503 `session_renewal_skipped` when the browser says `Secure-Session-Skipped`), and re-issued tokens of such a
   family end no later than the one presented. An older generation is a reuse with or without a proof. Every renewal goes
   through `SignInRenewal`, every token cookie through `SignInCookies` (the access cookie goes `CookieMargin` before its
-  token). Tests use `SoftwareDevice`.
+  token). An EC key must lie on P-256 (`DeviceKey.IsOnP256`: CNG throws
+  `PlatformNotSupportedException` otherwise), and after 5 refused proofs of one sign-in in a minute per server
+  (`RenewalLimiter.MaxRefusedProofs`) the renewal answers 429 before it reads or audits another. Tests use `SoftwareDevice`.
   **The list of one's sign-ins** (review JWT-N1, OWASP ASVS 5.0 §7.5.2; `ListSessions`, `EndSession` of the profile):
   `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
   `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),
