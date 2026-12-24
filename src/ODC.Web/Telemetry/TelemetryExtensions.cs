@@ -44,7 +44,8 @@ internal static class TelemetryExtensions
                     .AddAspNetCoreInstrumentation(static aspNetCore => aspNetCore.Filter = static context => IsTraced(context.Request.Path))
                     .AddHttpClientInstrumentation()
                     .AddNpgsql()
-                    .AddProcessor(new SecretStatementRedactor()));
+                    .AddProcessor(new SecretStatementRedactor())
+                    .AddProcessor(new OutgoingAddressRedactor()));
 
             if (OtlpSettings.Read(builder.Configuration) is not null)
             {

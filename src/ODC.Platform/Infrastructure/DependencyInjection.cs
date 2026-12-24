@@ -175,13 +175,16 @@ public static class DependencyInjection
 
             services.Configure<PasswordSecurityOptions>(configuration.GetSection(PasswordSecurityOptions.SectionName));
             services.Configure<AccountLockoutOptions>(configuration.GetSection(AccountLockoutOptions.SectionName));
+
+            // Without the factory's own log lines: they name the whole address, which ends with the beginning of the new
+            // password's hash, beside the person of the request (review R4-C05).
             services.AddHttpClient(PwnedPasswordValidator.HttpClientName, static client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(5);
 
                 // The service asks for any name: one that does not tell which system stands behind the address (audit AUTH-11).
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("password-check");
-            });
+            }).RemoveAllLoggers();
 
             services.Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName));
             services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
