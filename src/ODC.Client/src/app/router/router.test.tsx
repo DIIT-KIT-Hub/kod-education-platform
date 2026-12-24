@@ -141,6 +141,11 @@ describe("pages of the cabinet", () => {
         "/documents/5/edit",
         "/documents/5/sheet",
         "/documents/5/protocol",
+        "/counterparties",
+        "/counterparties/new",
+        "/counterparties/import",
+        "/counterparties/7",
+        "/counterparties/7/edit",
         "/chats",
         "/chats/7",
         "/news",
@@ -308,6 +313,11 @@ describe("guards in the table", () => {
         "/documents/5/edit",
         "/documents/5/sheet",
         "/documents/5/protocol",
+        "/counterparties",
+        "/counterparties/new",
+        "/counterparties/import",
+        "/counterparties/7",
+        "/counterparties/7/edit",
         "/chats",
         "/news/manage",
         "/signing",
@@ -347,6 +357,16 @@ describe("guards in the table", () => {
         expect(refusal(await open("/admin/users/9"))).toBeNull();
         expect(refusal(await open("/admin/users/new"))).toBe(403);
         expect(refusal(await open("/admin/roles"))).toBe(403);
+    });
+
+    it("lets an author read the counterparties and only their keeper change them", async () => {
+        signedIn(makeUser({ permissions: [Permissions.documentsCreate] }));
+
+        expect(refusal(await open("/counterparties"))).toBeNull();
+        expect(refusal(await open("/counterparties/7"))).toBeNull();
+        expect(refusal(await open("/counterparties/new"))).toBe(403);
+        expect(refusal(await open("/counterparties/7/edit"))).toBe(403);
+        expect(refusal(await open("/counterparties/import"))).toBe(403);
     });
 
     it("opens the import page for a holder of the export permission alone", async () => {

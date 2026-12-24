@@ -3,6 +3,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import type {
     AnnulmentReason,
     AppModule,
+    CounterpartyKind,
     DocumentFieldKind,
     DocumentLinkKind,
     DocumentStatus,
@@ -45,6 +46,15 @@ export const notificationCategoryNames: Record<NotificationCategory, MessageDesc
     Chats: msg`Чати`,
     News: msg`Відповіді в новинах`,
     Requests: msg`Звернення до підтримки`,
+};
+
+/**
+ * The kinds of counterparties.
+ */
+export const counterpartyKindNames: Record<CounterpartyKind, MessageDescriptor> = {
+    LegalEntity: msg({ message: "Юридична особа", context: "counterparty" }),
+    Entrepreneur: msg({ message: "ФОП", context: "counterparty" }),
+    Individual: msg({ message: "Фізична особа", context: "counterparty" }),
 };
 
 /**
@@ -204,6 +214,7 @@ export const userStatusNames: Record<UserStatusFilter, MessageDescriptor> = {
 export const auditCategories: readonly { readonly prefix: string; readonly name: MessageDescriptor; readonly platform?: true }[] = [
     { prefix: "auth.", platform: true, name: msg`Автентифікація` },
     { prefix: "documents.", name: msg`Документи` },
+    { prefix: "counterparties.", name: msg`Контрагенти` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
     { prefix: "structure.", name: msg`Структура` },
@@ -312,6 +323,13 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
     "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
     "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
+    "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
+    "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),
+    "counterparties.activated": msg({ message: "Контрагента знову зроблено активним", context: "audit" }),
+    "counterparties.deleted": msg({ message: "Контрагента видалено", context: "audit" }),
+    "counterparties.imported": msg({ message: "Контрагентів імпортовано", context: "audit" }),
+    "counterparties.exported": msg({ message: "Контрагентів експортовано", context: "audit" }),
     "documents.linked": msg({ message: "Документи пов'язано", context: "audit" }),
     "documents.unlinked": msg({ message: "Зв'язок документів видалено", context: "audit" }),
     "documents.exported": msg({ message: "Реєстр документів експортовано", context: "audit" }),

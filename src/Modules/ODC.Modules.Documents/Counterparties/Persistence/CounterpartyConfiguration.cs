@@ -67,7 +67,7 @@ internal sealed class CounterpartyConfiguration :
     {
         builder.ToTable("counterparty_contacts", static table => table.HasCheckConstraint("ck_counterparty_contacts_order", "\"order\" >= 1"));
         builder.Property(static c => c.FullName).HasMaxLength(CounterpartyContact.FullNameMaxLength);
-        builder.Property(static c => c.Position).HasMaxLength(CounterpartyContact.PositionMaxLength);
+        builder.Property(static c => c.JobTitle).HasMaxLength(CounterpartyContact.PositionMaxLength);
         builder.Property(static c => c.Email).HasMaxLength(CounterpartyContact.EmailMaxLength);
         builder.Property(static c => c.Phone).HasMaxLength(CounterpartyContact.PhoneMaxLength);
         builder.Property(static c => c.Note).HasMaxLength(CounterpartyContact.NoteMaxLength);

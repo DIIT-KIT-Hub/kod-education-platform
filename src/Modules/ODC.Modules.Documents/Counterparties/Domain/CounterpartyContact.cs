@@ -45,7 +45,7 @@ public sealed class CounterpartyContact : Entity
         CounterpartyId = counterpartyId;
         Order = order;
         FullName = data.FullName ?? string.Empty;
-        Position = data.Position;
+        JobTitle = data.Position;
         Email = data.Email;
         Phone = data.Phone;
         Note = data.Note;
@@ -72,9 +72,9 @@ public sealed class CounterpartyContact : Entity
     public string FullName { get; private set; }
 
     /// <summary>
-    /// Gets the position.
+    /// Gets the position the person holds there.
     /// </summary>
-    public string? Position { get; private set; }
+    public string? JobTitle { get; private set; }
 
     /// <summary>
     /// Gets the e-mail address.
@@ -113,5 +113,5 @@ public sealed class CounterpartyContact : Entity
     /// The contact as data.
     /// </summary>
     /// <returns>The data.</returns>
-    public CounterpartyContactData ToData() => new(FullName, Position, Email, Phone, Note);
+    public CounterpartyContactData ToData() => new(FullName, JobTitle, Email, Phone, Note);
 }

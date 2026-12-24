@@ -46,7 +46,7 @@ internal sealed class CounterpartyDirectory(OrganizationDbContext db)
             .ThenBy(static p => p.Contact.CounterpartyId)
             .ThenBy(static p => p.Contact.Order)
             .Take(MaxContacts)
-            .Select(static p => new CounterpartyContactOptionDto(p.Contact.Id, p.Contact.CounterpartyId, p.Counterparty.Name, p.Contact.FullName, p.Contact.Position, p.Contact.Email!))
+            .Select(static p => new CounterpartyContactOptionDto(p.Contact.Id, p.Contact.CounterpartyId, p.Counterparty.Name, p.Contact.FullName, p.Contact.JobTitle, p.Contact.Email!))
             .ToListAsync(cancellationToken);
     }
 }

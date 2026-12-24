@@ -70,6 +70,6 @@ internal sealed class ExportCounterpartiesHandler(OrganizationDbContext db, IAud
             null);
         return counterparty.Contacts.Count == 0
             ? [row]
-            : counterparty.Contacts.OrderBy(static c => c.Order).Select(c => row with { ContactName = c.FullName, Position = c.Position, Email = c.Email, Phone = c.Phone });
+            : counterparty.Contacts.OrderBy(static c => c.Order).Select(c => row with { ContactName = c.FullName, Position = c.JobTitle, Email = c.Email, Phone = c.Phone });
     }
 }

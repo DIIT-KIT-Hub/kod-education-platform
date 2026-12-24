@@ -39,7 +39,7 @@ internal sealed class GetCounterpartyHandler(OrganizationDbContext db, Counterpa
             counterparty.IsActive,
             counterparty.CreatedAt,
             counterparty.UpdatedAt,
-            [.. counterparty.Contacts.OrderBy(static c => c.Order).Select(static c => new CounterpartyContactDto(c.Id, c.FullName, c.Position, c.Email, c.Phone, c.Note))],
+            [.. counterparty.Contacts.OrderBy(static c => c.Order).Select(static c => new CounterpartyContactDto(c.Id, c.FullName, c.JobTitle, c.Email, c.Phone, c.Note))],
             CanManage: keeps,
             CanDelete: !isUsed);
     }
