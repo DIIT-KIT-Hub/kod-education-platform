@@ -21,7 +21,7 @@ identifiers signs everyone out or makes stored keys unreadable — acceptable du
 
 ODC.Web is an ASP.NET Core Web API (REST under `/api/v1`, a SignalR hub, image and signing endpoints) that also serves
 the React single-page application (`src/ODC.Client`) at the root of the site. It is the host of a modular monolith: the
-platform and six modules, each an assembly of its own, in one process. There are no server-rendered pages.
+platform and seven modules, each an assembly of its own, in one process. There are no server-rendered pages.
 
 ## Commands
 
@@ -80,7 +80,9 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
 the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
-migrations added since); the start migrates
+migrations added since: the master's `NotificationDeliveryAndApiKeys`, the organizations'
+`RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
+sequential one a stage per person, a parallel one a single stage, everybody a signer); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
 before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
@@ -179,7 +181,7 @@ Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Window
 
 ## Architecture (modular monolith, vertical slices, .NET 11 / C# 15 + React)
 
-The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, six modules — business
+The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, seven modules — business
 capabilities, each an assembly of its own with a contracts assembly —, the platform and the host. Inside every project
 the code is organized by feature (vertical slices with CQRS): a use case is a folder `Commands/<UseCase>/` or
 `Queries/<UseCase>/` with its request and handler, a file each (and the DTOs only it uses); its address is
@@ -201,7 +203,8 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
                         transactional outbox). Knows no module.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page),
-                        Communication (chats, news + discussion, requests, news images), Notifications. The root holds
+                        Communication (chats, news + discussion, requests, news images), Notifications (in the
+                        cabinet and by e-mail), Integrations (API keys, webhooks). The root holds
                         <Module>Module.cs, feature folders (the main one too: Documents/Documents) and PublicApi/ (the
                         implementations of its contracts). References the platform and contracts.
 src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind: Dtos/, Events/ (integration
@@ -216,12 +219,12 @@ tests/ODC.ArchitectureTests   The rules of the whole server: project references,
 tests/ODC.Testing       The support the test projects share (databases, a cabinet with two organizations); no tests.
 tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a throwaway PostgreSQL database: sign-in
                         with the authenticator, activation by e-mail, sessions, administration, documents, chats,
-                        requests, and what one organization must not see of another.
+                        requests, API keys and webhooks, and what one organization must not see of another.
 ```
 
 - A module reaches another only through its contracts (`ModuleArchitectureTests`: project and assembly references,
   the host taking a module only through its module class, internals visible only to the tests); side effects in other
-  modules go through **events** (e.g. notifications react to `DocumentSigningProgressed`, `TicketSubmitted`,
+  modules go through **events** (e.g. notifications and webhooks react to `DocumentSigningProgressed`, notifications to `DocumentCommentPosted`, `TicketSubmitted`,
   `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`), delivered after the request succeeded.
 - Pragmatic DDD: aggregates with invariants and domain events; no repositories (slices use `MasterDbContext` and
   `OrganizationDbContext`; a module reads its own entities with `Set<T>()`). Events other modules react to are integration
@@ -291,9 +294,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   chosen organization (`OrganizationPermissions.Effective`; for a read cached for a minute in `AccessCache`, `Changed()`
   drops it; for a change — any method but GET, HEAD, OPTIONS — read from the database: review PIPE-06; a change reads the membership and the admission from the master too, and a guest or a platform administrator keeps of the token only what their organizations confirm: `KeepConfirmedAsync`, review R2-C04): a member gets their positions' permissions there; a platform administrator (`administration.all`) has every
   permission of their token in every organization they do not work in, and the platform-wide ones (`roles.manage`, `tickets.manage`, `news.manage`) follow the person;
-  anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
-  `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents they
-  sign, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail
+  anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a participant of a route, a chat member) at most
+  `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents whose
+  route names them, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail
   address: `SearchChatPeople`) plus the platform-wide ones, otherwise — someone who lost their positions there — only
   the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
@@ -324,21 +327,22 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   memberships; a start or a resume announces departures before it ends the memberships it announced. A former member
   let in again is a guest: they see only the routes a member put them on after they left (`DocumentSigner.AdmittedAt`
   after `LeftAt`; `DocumentVisibility`), never what they authored or signed as a member — not to read, archive, delete,
-  take the signing turn of or sign — and they are told of nothing else either (`DocumentFacts`: the awaited signers
+  take the signing turn of or sign — and they are told of nothing else either (`DocumentFacts`: the awaited participants
   and the author only while they see it, `DocumentSigningFactsDto.AuthorSeesIt`; review R2-T02). Only putting a
   person on a route (again) admits them: saving a draft whose route still names a person who left keeps their
   `AdmittedAt` and admits nobody (`Document.SetRoute`, `DocumentService.AdmitSignersAsync`; review R2-Q02); taking
   them off and putting them on again does. Archiving and deleting a document need `documents.create` (one's own) or
   `documents.manage` (any), submitting and withdrawing `documents.create`: a guest holds neither.
-- **A document opens to its signers when it is sent** (audit finding OBJ-09, the owner's decision of 2026-12-23):
-  `DocumentVisibility.SentRoutes` — in signing, signed, or sent after they were put on the route
+- **A document opens to the participants of its route when it is sent** (audit finding OBJ-09, the owner's decision of
+  2026-12-23), whatever their role and stage (a stage decides only whom the document waits for and who is told):
+  `DocumentVisibility.SentRoutes` — in signing, signed, approved, or sent after they were put on the route
   (`Document.SubmittedAt` ≥ `DocumentSigner.AdmittedAt`: a refused document being corrected opens to nobody new), or
   holding a signature of theirs annulled since they were put on the route — is the one rule for the register, the card,
   the files and the evidence of a
   participation (`RouteParticipation`). A draft that names a person of another organization only copies the profile its
   row points at (`ExternalParticipants.IntroduceAsync`); every path that sends it admits them (`Document.IsSent`,
   `DocumentService.AdmitSignersAsync`). While the author corrects a document that came back (refused, or withdrawn with
-  annulled signatures), whoever sees it only as its signer, and every guest, sees what they were sent (review R2-C02):
+  annulled signatures), whoever sees it only as a participant, and every guest, sees what they were sent (review R2-C02):
   `Document.SentVersion` (`document_sent_versions` with `document_sent_version_signers`), taken by the first change
   (`KeepSentVersion`) and dropped by `Submit`; `DocumentVisibility.FindShownVersionAsync` decides it for the card and
   the file, `GetWithheldAsync` for the register, its search, filter and sort. A new read of a document's texts, route or
@@ -659,7 +663,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **The platform's backup** (audit DB-06, `PlatformBackups`: `backup platform`, `restore platform FOLDER`): the master without
   its log and the platform's files under a random key encrypted for the Data Protection certificate and signed with it (the
   platform's own key is inside the dump); restored only into a missing or empty master, every session ended,
-  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled; a start, `migrate` or the same command completes one cut off. The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled, every API key ended (`ICredentialCopies`: one revoked after the backup would work again); a start, `migrate` or the same command completes one cut off. The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
   the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
@@ -686,10 +690,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     `user_claims`), refresh token families, activation challenges, Data Protection keys, the registry of organizations
     with memberships and participations, the catalogs every organization shares (roles with their permissions, unit types), images
     (`media_files`), the cabinet's news with their discussions, requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`),
-    the operator's approvals of trust lists (`trust_list_approvals`).
+    the operator's approvals of trust lists (`trust_list_approvals`), the API keys (`api_keys`), the settings and the
+    bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
+    `notification_emails`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
-    permissions, documents, chats, notifications, the organization's audit trail, the document
-    number sequence.
+    permissions, documents with their comments and views (`document_comments`, `document_views`), chats, notifications
+    with the e-mails planned for them (`notification_deliveries`), webhooks and their deliveries
+    (`webhook_subscriptions`, `webhook_deliveries`), the organization's audit trail, the document number sequence.
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
@@ -871,7 +878,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `AddressPerSecond` 100 with a burst of `AddressBurst` 2000, so an office behind one address never meets it. Then
   `GeneralRateLimits`, by the person (the address before the sign-in): `ApiAtOnce` 20 requests under way with a line of
   five times as many — not the live connection nor an address with `WithLongAnswer` (downloads, the relay) —, `Api` 300 a
-  minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, the audit log, the
+  minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, that of the document register too, the audit log, the
   search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
   person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
   throttle and the guards, this only by a flood), signing out never. An IPv6 client is counted by its /64, /56 (three
@@ -1149,7 +1156,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `AuthorizationDecorator` after the permission; else 403 `step_up_required` (`StepUpRefusal`). The person confirms at
   `/api/v1/auth/step-up` with the authenticator's code (counted by `AccountLockout`) or a passkey, audited as
   `auth.step-up`. Marked: accounts (create, change, status, both resets, import), roles, an organization's life and
-  passwords, lifting the locks of a sign-in, one's own new password, removing a passkey, ending another sign-in of one's own. Creating or changing a **root unit** (a whole
+  passwords, lifting the locks of a sign-in, one's own new password, removing a passkey, ending another sign-in of one's own, creating an API key, creating or changing a webhook and replacing its secret. Creating or changing a **root unit** (a whole
   organization) asks in its handler (`IStepUp.RefusalAsync`, review SF-2), an ordinary unit does not. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
   list and the reasons of the commands on people, roles, organizations, the structure and the profile left out: a new one goes into either. The profile's own
   `step_up_required` (400, the e-mail change) is another answer: the code travels with that request.
@@ -1487,12 +1494,51 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a signer once per submission. Titles are
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
   for chats). The bell (`NotificationTrigger`) opens `NotificationPanel` (a `popover="auto"` inside the shell, so it
   reads `--_sidebar-current`). News reply links end with `#comment-{id}` (`Discussion` scrolls there, `:target` marks it).
+- **Notifications by e-mail** (`Notifications/Delivery`): every kind belongs to a category (`NotificationCategories`; its
+  numbers are part of the unsubscribe links and never change), and a person chooses per category `Immediately`, `Digest`
+  or `Off` (`GET`/`PUT /api/v1/notifications/settings`, page `/profile/notifications`; audited as
+  `notifications.settings-changed`). Without a choice: what asks something of the person in a document and the requests at
+  once, the progress of documents in the digest (9:00 Kyiv time), the chats and the news never. `TicketCreated` is not
+  carried: `TicketMail` writes that e-mail. `DeliveryPlanner` adds the planned e-mail (`notification_deliveries`) in the
+  save of the notification; `NotificationDeliveryService` sends it after `Notifications:Email:Delay` (2 min), and
+  everything is asked again then: still unread, still chosen, still a member or an admitted guest, an active account with
+  a **proven** address. One e-mail per item within `ItemInterval` (10 min) and `MaxPerHour` (20) per person; what is
+  beyond them, or waited longer than a day, goes into the digest (`NotificationDigestService`, one a day, only with
+  something new). A row of `notification_emails`, written under an advisory lock of the person, keeps a repeated delivery
+  from sending twice. An e-mail names the item (`NotificationTitles`) and never quotes a message or a comment. Every one
+  carries `List-Unsubscribe` with the one-click `POST /api/v1/notifications/unsubscribe` (RFC 8058): anonymous, without
+  antiforgery, a Data Protection token of 90 days that can only stop e-mails; its `GET` changes nothing (mail programs
+  open links by themselves) and leads to `/unsubscribe`, where only the button does it; an account that is gone answers
+  like any other. Another channel is an `INotificationChannel`, a value of `NotificationChannel` and a column of the
+  preferences.
+- **API keys** (`ODC.Modules.Integrations/ApiKeys`, ADR 0008, `docs/INTEGRATIONS.md`): `Authorization: Bearer
+  odc_pat_…`, a second authentication scheme (`ApiKeyAuthenticationHandler`), chosen by the header alone
+  (`ForwardDefaultSelector`): the cookies beside it are not read or renewed, and a wrong key never falls back to them. The
+  master keeps the SHA-256 of a 256-bit secret, shown once. A key belongs to a person with `integrations.use`, one
+  organization they work in, chosen scopes, an end (`Integrations:ApiKeys:*`: 90 days offered, 365 at most) and the
+  fingerprint of the owner's security stamp, so a new password, a block or all sessions ended stops it. Its permissions
+  are the scopes the owner holds there at that moment (`ApiKeyDefaults.Narrow`, in `OrganizationMiddleware` and
+  `OrganizationScopes`), nothing without `integrations.use`; another organization's address is 404. **It reaches only the
+  addresses of `ApiKeySurface`** (else 403 `api_key_not_allowed`): the register, a document with its files, drafts,
+  sending, the catalogs they need, never signing, approving, acknowledging, comments, history, views, the export,
+  administration or the keys themselves. A new address is closed until it is added there with its scope
+  (`ApiKeySurfaceTests`). Every refusal of a key is one 401, an unknown one compared in the same time. Creating one asks
+  for the step-up and tells the owner by e-mail; one's own is revoked on `/integrations`, those of the organization's
+  people by `users.manage`. The audit entries of its work begin their user agent with `odc-api-key/<id>`; a client that
+  only calls itself so is marked `(unverified)`.
+- **Webhooks** (`ODC.Modules.Integrations/Webhooks`, `integrations.manage`): `DocumentWebhooks` reacts to
+  `DocumentSigningProgressed` and only queues rows (`webhook_deliveries`); `WebhookDeliveryService` and `WebhookSender`
+  send them: at least once, 10 attempts with pauses from a minute to 6 hours, a 10 s deadline, 410 or
+  `Integrations:Webhooks:DisableAfterFailures` (50) failures in a row switch the webhook off
+  (`integrations.webhook-disabled`). A webhook belongs to the organization and outlives whoever made it. The body holds
+  identifiers, the number and the state, never a title or a name; `ODC-Signature` is the HMAC-SHA256 of the time and the
+  body with the webhook's secret (Data Protection, shown once).
 
 ## React client (`src/ODC.Client`)
 
@@ -1914,6 +1960,33 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   verification shows «Будову PDF не вдалося перевірити» (`structureUnchecked`) instead of «Підписи дійсні». The server
   accepts only "previous version + exactly one signature + its long-term data" (`DocumentSignatureVerifier`). Removing
   a signer from the route drops the whole cumulative chain.
+- **The route: stages and roles** (`RouteRules`, `ParticipantRole`): a route is a list of stages; the people of one stage
+  act in any order, the next opens once everybody the stage waits for has acted. A participant signs (`Sign`), approves
+  (`Approve`), acknowledges (`Acknowledge`) or is told (`Inform`, never waited for: `Informed` as their stage opens). At
+  most 50 people, nobody twice; a role left out is refused, never taken for a signer. **Only a `Sign` participant** takes
+  the signing turn, needs `documents.sign`, a taxpayer number and a key; the others need `documents.view`
+  (`DocumentService.PermissionOf`). Ask `Document.IsAwaiting(userId, role)` with the role, or an approver would be let to
+  the signing turn. A route ends `Signed` when it has a signer, else `Approved` (a status that promises no signature); a
+  document is sent only when somebody is waited for. Sent again, it keeps the signatures of an unchanged file and asks
+  every approval and acknowledgement anew; a signature of a person who is no `Sign` participant any more is annulled (the
+  whole cumulative chain). The entities keep their former names (`DocumentSigner`, `SavedRouteSigner`,
+  `SentVersionSigner`) with `Role` and `Stage`.
+- **Decisions without a signature** (`RouteDecisions`: `POST /api/v1/documents/{id}/approval`, `/approval-refusal`,
+  `/acknowledgement`; `documents.view`): nothing binds them to the bytes of the file, so the request carries `submittedAt`,
+  the sending the person was shown: another one is 409 `document_changed`, not awaited in that role 409, not seen 404. A
+  refused approval returns the document like a refused signature. Audited as `documents.approved`,
+  `documents.approval-declined`, `documents.acknowledged`.
+- **What stands around a document** (`Documents/Register`, `History`, `Views`, `Comments`): a read of it asks
+  `DocumentAccess.FindAsync`, which answers the document and since when the person may read about it: the author and whoever
+  sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`
+  alone filters and sorts the register (it honours the version sent, so a filter tells nothing of a correction); a guest
+  filters by days alone and exports nothing. The export (`POST /api/v1/document-exports`, at most 10 000 rows, formulas
+  neutralized) is audited with its filters, of a search only that there was one. The history is worked out from the document
+  and its audit entries (`HistoryTimeline.Actions`; a participant is told only the sending, signatures, refusals and the
+  end). Who opened a document is shown to its author and whoever manages it; a download is audited once an hour per person
+  and kind of file, and a record that fails never spoils it. Comments are plain text, taken while a document is in signing,
+  signed or refused (else 409 `comments_closed`), changed by their author, deleted by them or whoever manages the document,
+  masked in the audit trail; `DocumentCommentPosted` carries identifiers only.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
   ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
@@ -1923,7 +1996,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   An archived document is only on the list's «Архів» tab (`DocumentScope.Archive`; no other scope shows it) and
   remembers the status it had (`Document.ArchivedFrom`), which `RestoreDocument` gives back to whoever may archive it.
 - **Saved routes** (`SavedRoute`, `ODC.Modules.Documents/SavedRoutes`, `/api/v1/saved-routes`, all with
-  `documents.create`): signers in order, the mode and optionally the signature (format, packaging and level together, or
+  `documents.create`): the stages with their participants and roles, and optionally the signature (format, packaging and level together, or
   none: the file's type decides) under a name, in the organization's database. Applying one is the client's work: a
   document keeps a route of its own and nothing links the two. A personal route is its owner's alone (404 to anyone
   else, whatever their permissions); a shared one — a base route of the organization in the interface (`IsShared`) — is
@@ -1932,8 +2005,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   indexes; 409 `saved_route_name_taken`), at most 50 personal and 100 shared (400 `saved_route_limit`).
   `SavedRouteSigner.UserId` is deliberately no foreign key: a person of another organization may have no copy here yet,
   and saving or listing a route copies and admits nobody (`ExternalParticipants.DescribeEligibleAsync`); only a
-  document's route does. Who may sign is one rule for both (`DocumentService.GetPossibleSignersAsync`): the list marks
-  the others (`CanSign`), a save refuses them.
+  document's route does. Who may take part, and in which role, is one rule for both
+  (`DocumentService.GetPossibleParticipantsAsync`, `CheckParticipantsAsync`): the list marks the others (`CanTakePart`), a save
+  refuses them. Unlike a draft, a saved route always asks somebody for something.
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an
@@ -1951,7 +2025,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `SignInManager.RefreshSignInAsync(user)` (password, language, photo, sign-out elsewhere) — it keeps `auth_time`, so it
   never extends the absolute lifetime.
 - State-changing API requests need the `X-CSRF-TOKEN` header (`AntiforgeryEndpointFilter`, which `ApiEndpoints.MapModules` puts on every address; the token comes with the auth
-  context and is bound to the identity).
+  context and is bound to the identity). Exempt are only a request whose identity is of the scheme `ApiKey` — never one that
+  merely carries the header — and the addresses marked `WithoutAntiforgeryAttribute` with their reason.
+- **What a person types as an address the server calls** (a webhook's) is https to a public DNS name on
+  `Integrations:Webhooks:AllowedPorts`, connected through `PublicAddresses.ConnectAsync` without a proxy, redirects or
+  cookies; only the status of the answer is kept and only the host is logged or audited (an address may carry a token).
 - Private files (documents, signatures) live outside `wwwroot` (`App_Data/storage`) and are served only through the API
   after an access check.
 - Administration is scoped to the organizations of the administrator's positions (`AdministrationScope`); `roles.manage`
@@ -2061,7 +2139,7 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   integration tests run every query on PostgreSQL, so a query that cannot be translated fails its test.
 - PAdES has no signing-time attribute; verification shows the signature time-stamp, else the PDF `/M` time.
 - Cumulative signing could only be checked structurally here: producing real signatures needs a qualified key, so test
-  append flows with the user (CAdES detached/enveloped, PAdES, ASiC-S/E, sequential and parallel routes).
+  append flows with the user (CAdES detached/enveloped, PAdES, ASiC-S/E, signers in one stage and in several).
   A PDF without `/ByteRange` has no signatures (the library would report "damaged data").
 - The audit log category filter uses the address parameter `category` (the API's `Action` prefix), not `action`; the
   trail filter uses `trail` (`platform` or an organization's code: its trail and the platform's entries about it).
