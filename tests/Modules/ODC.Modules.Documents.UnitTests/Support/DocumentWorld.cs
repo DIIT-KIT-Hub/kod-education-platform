@@ -84,7 +84,7 @@ internal sealed class DocumentWorld : IDisposable
         _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
-        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes);
+        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Counterparties.Manage);
         UnitViewer = Role("unit-viewer", Permissions.Documents.View, Permissions.Documents.ViewUnit);
         Auditor = Role("auditor", Permissions.Documents.View, Permissions.Documents.ViewAll);
         Reader = Role("reader", Permissions.Documents.View);
