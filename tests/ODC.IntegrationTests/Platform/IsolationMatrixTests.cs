@@ -27,6 +27,7 @@ using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Comments.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
@@ -911,6 +912,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         {
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
+            ("documents", "commentId") => Guid.NewGuid().ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
@@ -960,6 +962,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
+            ("POST", "/api/v1/documents/{id}/comments") => Json(new DocumentCommentRequestDto(Taken)),
+            ("PUT", "/api/v1/documents/{id}/comments/{commentId}") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, SigningMode.Parallel, null, null, null, [fund.EmployeeId])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
