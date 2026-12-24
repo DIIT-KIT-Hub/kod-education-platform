@@ -145,6 +145,32 @@ export function routeOf(form: FormData): string[][] {
 }
 
 /**
+ * An annex of a document that waits for the person's signature.
+ * @param id The annex.
+ * @param changes What differs.
+ * @returns The annex.
+ */
+export function makeAnnex(id: string, changes: Partial<Schemas["AnnexDto"]> = {}): Schemas["AnnexDto"] {
+    return {
+        id,
+        registrationNumber: `2026/${id}`,
+        title: `Наказ ${id}`,
+        description: null,
+        type: { id: typeIds.order, name: "Наказ" },
+        file: { fileName: `${id}.pdf`, contentType: "application/pdf", size: 2048, sha256: "cd".repeat(32), isPdf: true },
+        fields: [],
+        status: "InSigning",
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        signedCount: 0,
+        signersCount: 2,
+        canSign: true,
+        combinedSignatureId: null,
+        canBeDeleted: true,
+        ...changes,
+    };
+}
+
+/**
  * A row of the register that waits for the person's signature.
  * @param id The document.
  * @param changes What differs.
@@ -169,6 +195,8 @@ export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentLi
         archivedFrom: null,
         dueAt: null,
         tags: [],
+        annexCount: 0,
+        packageId: null,
         ...changes,
     };
 }

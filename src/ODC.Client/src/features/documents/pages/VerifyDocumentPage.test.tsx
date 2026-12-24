@@ -50,6 +50,8 @@ function makeVerified(overrides: Partial<Schemas["VerifiedDocumentDto"]> = {}): 
             },
         ],
         annulledSignatures: 0,
+        annexes: [],
+        mainDocumentNumber: null,
         ...overrides,
     };
 }
@@ -183,5 +185,21 @@ describe("VerifyDocumentPage", () => {
 
         await waitFor(() => expect(router.state.location.pathname).toBe("/verify/ORG-01234567"));
         expect(await screen.findByRole("heading", { name: "Документ № 2026/0001" })).toBeInTheDocument();
+    });
+
+    it("lists the annexes by number and checksum, each with a page of its own", async () => {
+        const annex = {
+            registrationNumber: "2026/0001/1",
+            fileSha256: "cd".repeat(32),
+            fileSize: 10,
+            signatureCount: 1,
+            verificationAddress: "https://odc.test/verify/ORG-ANNEX",
+        };
+        mockApi("get", "/api/v1/verification/{code}", makeVerified({ annexes: [annex] }));
+        renderCode();
+
+        expect(await screen.findByRole("heading", { name: "Додаток № 2026/0001/1" })).toBeInTheDocument();
+        expect(screen.getByText("cd".repeat(32))).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Перевірити додаток № 2026/0001/1" })).toHaveAttribute("href", annex.verificationAddress);
     });
 });

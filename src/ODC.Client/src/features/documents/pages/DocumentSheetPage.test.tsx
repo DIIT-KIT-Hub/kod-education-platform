@@ -104,6 +104,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         combinedSignatureId: "sig-1",
         annulledSignatures: [],
         refusals: [],
+        annexCount: 0,
+        mainDocument: null,
         ...overrides,
     } as Schemas["DocumentDetailsDto"];
 }
@@ -222,5 +224,34 @@ describe("DocumentSheetPage", () => {
 
         expect(await screen.findByText("Документ не знайдено")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Друкувати" })).not.toBeInTheDocument();
+    });
+
+    it("names the annexes with their files and the addresses they are verified at", async () => {
+        mockApi("get", "/api/v1/documents/{id}", makeDocument({ annexCount: 1 }));
+        mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
+        mockApi("get", "/api/v1/documents/{id}/verification", {
+            registrationNumber: "2026/0001",
+            title: "Договір",
+            file: { fileName: "order.pdf", contentType: "application/pdf", size: 2048, sha256: "ab".repeat(32), isPdf: true },
+            signatures: [],
+            annulledSignatures: [],
+            preparedAt: "2026-11-05T08:00:00Z",
+            annexes: [
+                {
+                    id: "a",
+                    registrationNumber: "2026/0001/1",
+                    title: "Кошторис",
+                    file: { fileName: "k.pdf", contentType: "application/pdf", size: 10, sha256: "cd".repeat(32), isPdf: true },
+                    signatureCount: 1,
+                    verificationAddress: "https://odc.test/verify/ORG-ANNEX",
+                },
+            ],
+            mainDocumentNumber: null,
+        });
+        renderSheet();
+
+        expect(await screen.findByRole("heading", { name: "Кошторис" })).toBeInTheDocument();
+        expect(screen.getByText("cd".repeat(32))).toBeInTheDocument();
+        expect(screen.getByText("https://odc.test/verify/ORG-ANNEX")).toBeInTheDocument();
     });
 });

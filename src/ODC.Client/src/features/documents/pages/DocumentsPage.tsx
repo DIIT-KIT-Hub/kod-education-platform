@@ -24,6 +24,8 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
+import { AnnexesFilter } from "@/features/documents/components/AnnexesFilter";
+import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { DocumentTags } from "@/features/documents/components/DocumentTags";
 import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
@@ -125,6 +127,7 @@ export function DocumentsPage() {
         unitId: params.get("unit") ?? undefined,
         participantId: params.get("participant") ?? undefined,
         overdue: (!archive && params.get("overdue") === "true") || undefined,
+        showAnnexes: params.get("annexes") === "true" || undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
         pageSize: pageSizeOf(params),
@@ -205,6 +208,8 @@ export function DocumentsPage() {
                     <GridPrimary to={`/documents/${item.id}`} secondary={`${item.type.name} · ${item.unitName}`}>
                         {item.title}
                     </GridPrimary>
+                    <AnnexCountBadge count={item.annexCount} />
+                    {item.packageId && <Badge tone="outline">{t`Додаток`}</Badge>}
                     <DocumentTags tags={item.tags} />
                 </>
             ),
@@ -357,6 +362,7 @@ export function DocumentsPage() {
                     />
                 )}
                 {!archive && <OverdueFilter on={filters.overdue === true} onChange={(on) => filter("overdue", on ? "true" : "")} />}
+                <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
                 {/* An empty list offers the same itself. */}
                 {narrowed && !nothingFound && (
                     <Button variant="ghost" size="sm" icon={X} onClick={reset}>

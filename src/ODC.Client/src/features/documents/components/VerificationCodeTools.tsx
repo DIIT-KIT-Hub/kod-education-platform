@@ -47,7 +47,11 @@ export function VerificationCodeTools({ documentId, code }: VerificationCodeTool
             toast(describeError(failure, failed), { tone: "error" });
         } finally {
             // After a refusal too: somebody else may have created or revoked the code meanwhile.
-            await queryClient.invalidateQueries({ queryKey: documentVerificationKeys.code(documentId) });
+            // The annexes get and lose their codes with the document: the protocol names their addresses.
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: documentVerificationKeys.code(documentId) }),
+                queryClient.invalidateQueries({ queryKey: documentVerificationKeys.protocol(documentId) }),
+            ]);
             setBusy(false);
         }
     }

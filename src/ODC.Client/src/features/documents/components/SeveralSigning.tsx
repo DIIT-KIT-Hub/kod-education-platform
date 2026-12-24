@@ -3,7 +3,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Signature, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError, describeError } from "@/shared/api/problem";
-import type { DocumentListItemDto } from "@/shared/api/schema";
 import { revealTop } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import { SigningCancelledError, SigningClient, SigningError, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
@@ -20,7 +19,7 @@ import { DialogActions } from "@/shared/ui/Dialog";
 import { toast } from "@/shared/ui/Toast";
 import { Wizard } from "@/shared/ui/Wizard";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
-import { reviewedDocumentQuery, reviewedKeys } from "@/features/documents/api/severalDocumentsApi";
+import { reviewedDocumentQuery, reviewedKeys, type DocumentOnList } from "@/features/documents/api/severalDocumentsApi";
 import { inTurn, isRefusalOfOne, type Progress } from "@/features/documents/lib/inTurn";
 import { ProgressList } from "./ProgressList";
 import styles from "./SeveralDocuments.module.css";
@@ -33,8 +32,10 @@ export const keyIdleLimit = 5 * 60_000;
  * Props of {@link SeveralSigning}.
  */
 export interface SeveralSigningProps {
-    /** The documents chosen in the register. */
-    readonly items: readonly DocumentListItemDto[];
+    /** The documents, each main one followed by its annexes. */
+    readonly items: readonly DocumentOnList[];
+    /** Whether they are one document with its annexes: none may be taken off. */
+    readonly fixed: boolean;
     /** Told when the window must not be closed, and when it may be again. */
     readonly onBusyChange: (busy: boolean) => void;
     /** Told of the documents that were signed. */
@@ -51,7 +52,7 @@ export interface SeveralSigningProps {
  * @param props The props.
  * @returns The content of the window.
  */
-export function SeveralSigning({ items, onBusyChange, onDone, onClose }: SeveralSigningProps) {
+export function SeveralSigning({ items, fixed, onBusyChange, onDone, onClose }: SeveralSigningProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [client] = useState(() => new SigningClient());
@@ -373,7 +374,7 @@ export function SeveralSigning({ items, onBusyChange, onDone, onClose }: Several
                 <>
                     <TaxNumberStatus target="document" />
                     <Wizard
-                        label={t`Підписання кількох документів`}
+                        label={fixed ? t`Підписання документа з додатками` : t`Підписання кількох документів`}
                         finish={{ text: t`Підписати`, icon: Signature, run: begin }}
                         steps={[
                             {
@@ -384,7 +385,9 @@ export function SeveralSigning({ items, onBusyChange, onDone, onClose }: Several
                                         documents={reviewed}
                                         agreed={agreed}
                                         onAgree={setAgreed}
-                                        onRemove={(id) => setDocuments(documents.filter((item) => item.id !== id))}
+                                        onRemove={
+                                            fixed ? undefined : (id) => setDocuments(documents.filter((item) => item.chosenId !== id))
+                                        }
                                     />
                                 ),
                                 complete: allReady && agreed && !numberMissing,

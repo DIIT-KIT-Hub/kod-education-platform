@@ -30,6 +30,8 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         authorPhotoId: null,
         archivedFrom: null,
         dueAt: null,
+        annexCount: 0,
+        packageId: null,
         ...overrides,
     };
 }
@@ -638,5 +640,15 @@ describe("DocumentsPage", () => {
         await user.click(await screen.findByRole("link", { name: "Про затвердження графіка відпусток" }));
 
         expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+
+    it("counts the annexes in the row of their document and shows them apart on request", async () => {
+        const calls = mockList([makeItem({ annexCount: 3 })]);
+        const { user } = renderList();
+
+        expect(await screen.findByText("+3 додатки")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Показувати додатки окремо" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("ShowAnnexes")).toBe("true"));
+        expect(screen.getByRole("button", { name: "Показувати додатки окремо" })).toHaveAttribute("aria-pressed", "true");
     });
 });

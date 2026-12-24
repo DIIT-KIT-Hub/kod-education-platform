@@ -39,6 +39,8 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     submittedAt: "2026-11-01T09:00:00Z",
                     authorPhotoId: null,
                     dueAt: null,
+                    annexCount: 0,
+                    packageId: null,
                 },
             },
         ],

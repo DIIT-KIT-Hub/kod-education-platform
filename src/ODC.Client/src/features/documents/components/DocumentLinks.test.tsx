@@ -50,6 +50,8 @@ function makeFound(id: string, title: string): Schemas["DocumentListItemDto"] {
         authorPhotoId: null,
         archivedFrom: null,
         dueAt: null,
+        annexCount: 0,
+        packageId: null,
     };
 }
 

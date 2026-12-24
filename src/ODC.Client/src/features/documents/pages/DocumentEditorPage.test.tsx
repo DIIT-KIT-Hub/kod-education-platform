@@ -138,6 +138,7 @@ async function openSignature(page: ReturnType<typeof renderPage>): Promise<void>
 
 beforeEach(() => {
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
+    mockApi("get", "/api/v1/documents/{id}/annexes", []);
 });
 
 describe("DocumentEditorPage", () => {
@@ -851,5 +852,53 @@ describe("saved routes in the editor", () => {
         const form = updated[0]?.body as FormData;
         expect(form.get("signatureFormat")).toBe("PAdES");
         expect(routeOf(form)).toEqual([["u-1 Sign"], ["u-2 Sign"], ["u-3 Sign"]]);
+    });
+
+    describe("with annexes", () => {
+        /**
+         * Fills in a new document with two annexes and sends it.
+         * @returns The page.
+         */
+        async function sendWithAnnexes(): Promise<void> {
+            mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
+            const page = renderNew();
+            await screen.findByRole("heading", { name: "Новий документ" });
+            await page.user.upload(fileInput(), new File(["%PDF"], "Договір.pdf", { type: "application/pdf" }));
+            const annexes = screen.getByText("Додати додатки").closest("label")?.querySelector('input[type="file"]');
+            fireEvent.change(annexes as HTMLInputElement, {
+                target: { files: [new File(["%PDF"], "Кошторис.pdf"), new File(["%PDF"], "Графік.pdf")] },
+            });
+            expect(screen.getByRole("textbox", { name: /Назва додатка 1/ })).toHaveValue("Кошторис");
+            await addSigner(page, "Ірина Коваль");
+            await page.user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
+        }
+
+        it("creates a draft, adds the annexes and only then sends the document", async () => {
+            const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+            const added = mockApi("post", "/api/v1/documents/{id}/annexes", { id: "a-1" });
+            const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
+            await sendWithAnnexes();
+
+            expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
+            expect(await navigatedTo()).toBe("/documents/doc-9");
+            expect((created[0]?.body as FormData).get("submit")).toBe("false");
+            expect(added.map(({ body }) => (body as FormData).get("title"))).toEqual(["Кошторис", "Графік"]);
+            expect(sent[0]?.body).toEqual({ status: "InSigning" });
+        });
+
+        it("keeps the draft and opens it when an annex is refused", async () => {
+            mockApi("post", "/api/v1/documents", { id: "doc-9" });
+            mockApi("post", "/api/v1/documents/{id}/annexes", problem(400, "file_content_mismatch", "Вміст файлу не відповідає типу."));
+            const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
+            await sendWithAnnexes();
+
+            expect(
+                await screen.findByText(
+                    "Документ збережено як чернетку, але додано не всі додатки (0 з 2). Вміст файлу не відповідає типу.",
+                ),
+            ).toBeInTheDocument();
+            expect(await navigatedTo()).toBe("/documents/doc-9/edit");
+            expect(sent).toHaveLength(0);
+        });
     });
 });
