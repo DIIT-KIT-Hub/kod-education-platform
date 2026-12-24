@@ -47,6 +47,10 @@ describe("navigationFor", () => {
         },
     );
 
+    it.each([Permissions.integrationsUse, Permissions.integrationsManage])("adds the integrations with %s", (permission) => {
+        expect(menuOf(permission)).toContain("/integrations");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 

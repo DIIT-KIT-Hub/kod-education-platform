@@ -149,6 +149,7 @@ describe("pages of the cabinet", () => {
         "/signing/verify",
         "/structure",
         "/structure/2",
+        "/integrations",
         "/requests",
         "/requests/new",
         "/requests/4",
@@ -279,6 +280,7 @@ describe("guards in the table", () => {
         "/news/manage",
         "/signing",
         "/structure",
+        "/integrations",
         "/admin",
         "/admin/users",
         "/admin/users/new",
@@ -332,6 +334,7 @@ describe("guards in the table", () => {
         ["signing", ["/signing"]],
         ["chats", ["/chats"]],
         ["structure", ["/structure", "/admin/units"]],
+        ["integrations", ["/integrations"]],
         ["admin", ["/admin"]],
     ])("opens the pages of the manual's chapter %s for each of its permissions and no one else", async (id, paths) => {
         const chapter = helpChapters.find((item) => item.id === id);

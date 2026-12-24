@@ -221,6 +221,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   sequential route). A document may have many signers: its signatures are paged grids over the whole width of the card
   (`DocumentSignatures`, `AnnulledSignatures`: the view parameters `signatures`, `signer`, `annulled`), the route
   (`SigningRoute`) shows ten at a time from the one the document waits for.
+- **Integrations** (`/integrations`; `features/integrations`; `integrations.use` or `integrations.manage`): a tab each for one's own API
+  keys, the webhooks and, with `users.manage`, the keys of the organization's people. They are «Ключі API», since «Ключі доступу»
+  are the passkeys. A new key or secret lives only in the state of its tab (`SecretDialog`, closed by its button alone), never in
+  the query cache.
 - **Saved routes** (`/documents/routes`; `features/documents/lib/savedRoutes.ts`): signers, their order and optionally a
   signature format, kept to be chosen again; a document copies them and never follows the route later. `SignersField` is
   the one editor of signers (the document's form and the route's page), `RouteLine` / `RouteStops` the one drawing of a
