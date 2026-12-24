@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, UserPlus, X } from "lucide-react";
@@ -28,6 +29,26 @@ import {
 } from "@/features/documents/lib/route";
 import { StageLimitField } from "./StageLimitField";
 import styles from "./RouteField.module.css";
+
+/**
+ * The texts that name a stage by its number, built outside the component: the React Compiler renames a variable whose name
+ * another one of the component has (number_1), which changes the identifier of the message, and the page then shows the
+ * identifier instead of the text.
+ */
+const texts = {
+    /** The title of a stage. */
+    stage: (number: number) => msg`Етап ${number}`,
+    /** The button that moves a stage up. */
+    moveUp: (number: number) => msg`Перемістити етап ${number} вище`,
+    /** The button that moves a stage down. */
+    moveDown: (number: number) => msg`Перемістити етап ${number} нижче`,
+    /** The button that adds a participant to a stage. */
+    addTo: (number: number) => msg`Додати учасника до етапу ${number}`,
+    /** What is announced when a person joins a stage. */
+    added: (name: string, number: number) => msg`${name}: додано до етапу ${number}`,
+    /** What is announced when a person moves to another stage. */
+    moved: (name: string, number: number, count: number) => msg`${name}: етап ${number} з ${count}`,
+};
 
 /** The roles, in the order of the list. */
 const roles: readonly ParticipantRole[] = ["Sign", "Approve", "Acknowledge", "Inform"];
@@ -75,10 +96,9 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
      * @param person The person.
      */
     function add(person: UserLookupItemDto): void {
-        const number = target + 1;
         onChange(addMember(stages, { person, role }, target));
         setTerm("");
-        setAnnounced(t`${person.fullName}: додано до етапу ${number}`);
+        setAnnounced(t(texts.added(person.fullName, target + 1)));
     }
 
     /**
@@ -103,10 +123,9 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
      */
     function shiftMember(member: RouteMember, offset: -1 | 1): void {
         const next = moveMember(stages, member.person.id, offset);
-        const number = next.findIndex((stage) => stage.some((item) => item.person.id === member.person.id)) + 1;
-        const count = next.length;
+        const place = next.findIndex((stage) => stage.some((item) => item.person.id === member.person.id)) + 1;
         onChange(next);
-        setAnnounced(t`${member.person.fullName}: етап ${number} з ${count}`);
+        setAnnounced(t(texts.moved(member.person.fullName, place, next.length)));
         follow(member.person.id, offset);
     }
 
@@ -160,10 +179,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                         onChange={setStage}
                                         options={[
                                             { value: newStage, label: t`Новий етап` },
-                                            ...stages.map((_, index) => {
-                                                const number = index + 1;
-                                                return { value: String(index), label: t`Етап ${number}` };
-                                            }),
+                                            ...stages.map((_, index) => ({ value: String(index), label: t(texts.stage(index + 1)) })),
                                         ]}
                                     />
                                 )}
@@ -205,7 +221,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                         {number}
                                     </span>
                                     <div className={styles.stageText}>
-                                        <h3 className={styles.stageTitle}>{t`Етап ${number}`}</h3>
+                                        <h3 className={styles.stageTitle}>{t(texts.stage(number))}</h3>
                                         {stage.length > 1 && (
                                             <span className={[layout.textSm, layout.muted].join(" ")}>{t`у будь-якому порядку`}</span>
                                         )}
@@ -223,7 +239,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                                     disabled={index === 0}
                                                     onClick={() => shiftStage(index, -1)}
                                                 >
-                                                    {t`Перемістити етап ${number} вище`}
+                                                    {t(texts.moveUp(number))}
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
@@ -235,13 +251,13 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                                     disabled={index === stages.length - 1}
                                                     onClick={() => shiftStage(index, 1)}
                                                 >
-                                                    {t`Перемістити етап ${number} нижче`}
+                                                    {t(texts.moveDown(number))}
                                                 </Button>
                                             </>
                                         )}
                                         {!full && (
                                             <Button variant="ghost" size="sm" iconOnly icon={UserPlus} onClick={() => addTo(index)}>
-                                                {t`Додати учасника до етапу ${number}`}
+                                                {t(texts.addTo(number))}
                                             </Button>
                                         )}
                                     </span>

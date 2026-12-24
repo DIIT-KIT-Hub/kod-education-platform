@@ -1,4 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { KeyRound } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
@@ -56,6 +58,16 @@ export function ApiKeyDialog({ open, options, onClose, onCreated }: ApiKeyDialog
 }
 
 /**
+ * Names a lifetime in days. Built outside the component: the React Compiler renames a variable whose name another one
+ * of the component has, which changes the identifier of the message.
+ * @param days The days.
+ * @returns The text.
+ */
+function lifetimeOf(days: number): MessageDescriptor {
+    return msg`Днів: ${days}`;
+}
+
+/**
  * The form of a new API key.
  * @param props What a key may be given, and what to call at the end.
  * @returns The form.
@@ -71,7 +83,7 @@ function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "op
     ].filter(({ days }) => days <= longest);
     for (const days of new Set([options.defaultLifetimeDays, longest])) {
         if (!lifetimes.some((item) => item.days === days)) {
-            lifetimes.push({ days, label: t`Днів: ${days}` });
+            lifetimes.push({ days, label: t(lifetimeOf(days)) });
         }
     }
 

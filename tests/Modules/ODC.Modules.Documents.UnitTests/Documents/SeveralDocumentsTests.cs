@@ -1,8 +1,8 @@
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
@@ -13,7 +13,6 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Security;
-using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;

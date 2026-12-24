@@ -752,7 +752,8 @@
           "ODC.Modules.Documents.Contracts": "[1.0.0, )",
           "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
           "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
-          "ODC.Platform": "[1.0.0, )"
+          "ODC.Platform": "[1.0.0, )",
+          "QRCoder": "[1.10.0, )"
         }
       },
       "odc.modules.documents.contracts": {

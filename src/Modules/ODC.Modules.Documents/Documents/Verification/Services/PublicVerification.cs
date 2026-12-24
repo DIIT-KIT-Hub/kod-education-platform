@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Verification.Dtos;
 using ODC.Modules.Documents.Documents.Verification.Persistence;
 using ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 using ODC.Platform.Infrastructure.Persistence.Contexts;

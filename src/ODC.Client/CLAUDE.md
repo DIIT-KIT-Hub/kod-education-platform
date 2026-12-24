@@ -674,6 +674,13 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
 - **React Compiler runs before the Lingui macro**: a static element inside `<Trans>` (`<strong>Microsoft
 Authenticator</strong>`) can be hoisted into a memoized value; the runtime message id then misses the catalog and the
   page shows an id like `OFoRj4`. Keep `<Trans>` children dynamic (`<strong>{email}</strong>`, `<Link to>`) or use `t`.
+  The same happens to a **placeholder**: the compiler renames a variable whose name another scope of the same component
+  uses (`number` in two callbacks becomes `number_1`), the macro then makes the message `Етап {number_1}` with another
+  identifier, and the page shows `ZXZBAV` — in every language, since the extractor reads the sources, where the name is
+  unchanged. A message with a value whose name repeats in the component is built by a function outside it
+  (`const texts = { stage: (number: number) => msg\`Етап ${number}\` }`, shown with `t(texts.stage(number))`:
+  `RouteField.tsx`). `pnpm build` ends with `scripts/check-messages.mjs`, which fails when a built script asks for a
+  message the catalog does not have or passes a renamed placeholder.
 - `react-hooks/purity` flags `Date.now()` even inside async handlers of a component; read the clock through a small
   module-level helper called only from handlers (see `answeredAt` in `ActivationPage`).
 - An element whose size is measured (`clientWidth` in `PhotoPicker.place`) must not be hidden with `hidden` /
