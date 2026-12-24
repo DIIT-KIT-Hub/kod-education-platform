@@ -26,11 +26,12 @@ Rules of this project:
   (`EndpointConventionsTests`): `ApiRoutes.Root`, `CachePolicies`, `RateLimitPolicies` (`Security`) and
   `UploadRequestLimits` (`Shared/Files`) here hold only what several modules use; a limit, a policy or a file rule of one
   module is that module's (`src/Modules/CLAUDE.md`). `PersonRateLimits` (`Security`) makes the per-person limits of the modules, each server its share of those over time (`RateLimitShare`: a limit of a window made elsewhere takes its share there too). Marks an endpoint may carry
-  (`Security`): `LongAnswerAttribute` (a download: `WithLongAnswer`), `WithoutSignInAttribute` (its cookies are not read), `WithoutAntiforgeryAttribute` (called by the browser itself, which knows no token; the reason in it, listed in `EndpointSecurityTests`). `AddMessaging` throws for a
+  (`Security`): `LongAnswerAttribute` (a download: `WithLongAnswer`), `WithoutSignInAttribute` (its cookies are not read), `WithoutAntiforgeryAttribute` (called by the browser itself or by a mail program's one-click unsubscribe, which know no token; the reason in it, listed in `EndpointSecurityTests`). `AddMessaging` throws for a
   request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news), `IPlatformFileReferences` (Communication: the files of the requests),
-  `IParticipationEvidence` (what a guest still takes part in). A port nobody in the platform calls is no port: it belongs to the
+  `IParticipationEvidence` (what a guest still takes part in), `IAccountTraces` (Notifications: what it keeps of an account
+  that is erased), `ICredentialCopies` (Integrations: the API keys a restored master brings back, which must end). A port nobody in the platform calls is no port: it belongs to the
   module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it) and `ILiveSignIns` (the connections of an ended sign-in closed;
   called by `SignInStandings`).

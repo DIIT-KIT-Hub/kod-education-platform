@@ -63,7 +63,8 @@ Folders (`src/test/architecture.test.ts`):
 authenticator reset), `ActivationPage` (the activation wizard), `PhotoPage`, `ChangePasswordPage` (voluntary, from
 Profile → Security), `LockoutPage`; shared pieces in `components/`: `AuthenticatorEnrollment.tsx`
 (`LinkAuthenticator`, `RecoveryCodes`, `AuthenticatorCodeForm`), `MailboxCode` (the e-mailed code that comes before the QR
-code after an administrator's reset: `email_code_required`), `PhotoForm`, `AuthHeader`, `AuthLayout`.
+code after an administrator's reset: `email_code_required`), `PhotoForm`, `AuthHeader`, `AuthLayout`. `UnsubscribePage`
+(`/unsubscribe#token=…`, for anybody, signed in or not): opening it changes nothing, only its button stops the e-mails.
 
 ## Organizations (`/o/:code/…`)
 
@@ -110,8 +111,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   Inverse surfaces set `data-inverse`, buttons read it for the ink colours.
 - **Data**: `shared/api/client.ts` (`api`, typed by `schema.d.ts`) adds `X-CSRF-TOKEN` to state-changing requests and
   reports 401s (`reportEndedSignIn`, also used by `downloadFile`); multipart bodies are typed by the schema and sent
-  with `bodySerializer: toFormData` (`shared/api/formData.ts`: lists once per item, files with their names, empty values
-  left out; the server binds the names regardless of case), never `body: {} as never`; `unwrap()` turns a failed
+  with `bodySerializer: toFormData` (`shared/api/formData.ts`: lists once per item, items with fields of their own by their place —
+  `stages[0].participants[1].userId` —, files with their names, empty values left out; the server binds the names regardless of case), never `body: {} as never`; `unwrap()` turns a failed
   call into `ApiError(status, code, detail, path)` (`detail` is already translated, empty without a problem body);
   `describeError(error, fallback)` for messages. The JWTs stay in HttpOnly cookies — scripts never see them.
 - **A confirmation with the second factor** (`shared/api/stepUp.ts`, dialog `shared/session/StepUpHost` in the root layout):
@@ -216,22 +217,27 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Documents**: sending, archiving and restoring run at once (busy button, toast); withdrawing and deleting ask. The
   signing window stays open with the wizard's result until «Готово». The home page's figures count every organization of
   the person (`dashboardQuery` in `shared/api/dashboard.ts`, `organizations` says what each adds), so a card leads to this
-  organization when it holds some of what is counted, else to the first one that does; the tab «Очікують мого підпису»
-  names the others. The route's order and its numbers show only where they mean something (two signers or more, a
-  sequential route). A document may have many signers: its signatures are paged grids over the whole width of the card
+  organization when it holds some of what is counted, else to the first one that does; the tab «Очікують на мене»
+  names the others. Words follow the role: «підписати» only of a signature, else «погодити» and «ознайомитися»; the
+  status `InSigning` reads «На розгляді». `RouteField` edits the route by stages and roles with buttons and selects alone, no
+  dragging, and announces every move. A decision without a signature (`DecisionDialog`, the acknowledgement) sends the
+  `submittedAt` of the card: a 409 closes the dialog, shows the server's message and reads the document again (`decide` in
+  `DocumentPage`). `useRecordedView` tells the server once per opened card, never for the author. The register's filters
+  are `RegisterFilters`, its files `RegisterExport`; history, views and comments have components and queries of their own
+  (`api/documentCardApi.ts`). A document may have many signers: its signatures are paged grids over the whole width of the card
   (`DocumentSignatures`, `AnnulledSignatures`: the view parameters `signatures`, `signer`, `annulled`), the route
   (`SigningRoute`) shows ten at a time from the one the document waits for.
 - **Integrations** (`/integrations`; `features/integrations`; `integrations.use` or `integrations.manage`): a tab each for one's own API
   keys, the webhooks and, with `users.manage`, the keys of the organization's people. They are «Ключі API», since «Ключі доступу»
   are the passkeys. A new key or secret lives only in the state of its tab (`SecretDialog`, closed by its button alone), never in
   the query cache.
-- **Saved routes** (`/documents/routes`; `features/documents/lib/savedRoutes.ts`): signers, their order and optionally a
-  signature format, kept to be chosen again; a document copies them and never follows the route later. `SignersField` is
-  the one editor of signers (the document's form and the route's page), `RouteLine` / `RouteStops` the one drawing of a
-  route: photos joined by a line sign in turn, photos laid over each other in any order. In the document's form four
+- **Saved routes** (`/documents/routes`; `features/documents/lib/savedRoutes.ts`): stages, participants with their roles and optionally a
+  signature format, kept to be chosen again; a document copies them and never follows the route later. `RouteField` is
+  the one editor of a route (the document's form and the route's page), `RouteLine` / `RouteStops` the one drawing of it: a
+  line joins the stages, photos laid over each other act at the same time. In the document's form four
   routes stand in the empty card (`quickOf`: the base ones of the organization first, then the person's own), the rest open
-  in a dialog; choosing one replaces the signers at once, without a question, and «Скасувати вибір» brings the former
-  ones back until the form is changed by hand. People who may not sign are left out and named. The format is kept with a route only when it differs from the usual one of the file's type
+  in a dialog; choosing one replaces the route at once, without a question, and «Скасувати вибір» brings the former
+  ones back until the form is changed by hand. People who may not take part are left out and named. The format is kept with a route only when it differs from the usual one of the file's type
   (`signatureToSave`), and a route never changes the format of a document that has signatures (it would annul them). A
   document starts from a route with the view parameter `route` of `/documents/new`; a copy with `copy` of
   `/documents/routes/new`. Shared ones are called base routes of the organization («Базові маршрути»): only holders of
@@ -654,7 +660,7 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   `e2e/.state` while the global setup would already write there.
 - The specs (~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
   `smoke` (public pages, headers, every route of the administrator, the organizations' addresses), `auth` (sign-in and
-  out, a wrong password, ending other sessions, activation of a new account), `documents` (a parallel route, the
+  out, a wrong password, ending other sessions, activation of a new account), `documents` (a route sent for signing, the
   signer's list, the download, reading the PDF on the card and in the signing window at 320–1920 px, rejection, a saved route, drafts, filters, a draft without signers), `chats` (one-to-one across
   organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),

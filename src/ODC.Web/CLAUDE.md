@@ -171,7 +171,8 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
 - Reactions (`EventHandlers/` of their feature): `ODC.Modules.Notifications/Notifications/EventHandlers/*` (notifications), `TicketMail` (e-mail to the handlers of
   requests), `ChatOffboarding` (a person who left the organization leaves its group chats) and the platform's
   `GuestAdmission` (the participations of people of other organizations, written only after the change that admitted
-  them was saved).
+  them was saved), `DocumentCommentNotifications` (a comment, never its text) and `DocumentWebhooks` of Integrations (queues
+  the deliveries of the organization's webhooks; the sending is a background service's).
 
 ## Persistence
 
@@ -214,9 +215,13 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   log) per person in `AddRateLimiting()`; an endpoint that streams a file says `WithLongAnswer()` (not counted among the
   requests under way at once), one that takes more than 1 MB `LimitRequestSize(…)`; a module adds the named policies of its own endpoints in `AddServices`
   (`activation` — Identity, `eusign-proxy` — Documents, `user-imports` — People: imports and trial imports per person,
-  `RateLimits:UserImports`) and applies them with `RequireRateLimiting`. Its numbers are an options class of the feature
+  `RateLimits:UserImports`; the comments and views of a document — Documents; the settings and the unsubscribe link of
+  notifications — Notifications; `integration-changes` — Integrations) and applies them with `RequireRateLimiting`. Its numbers are an options class of the feature
   (`Options/<Feature>RateLimitOptions`, bound to the same section `RateLimits`), its policy names stand beside its services
   (`Services/<Feature>RateLimitPolicies`).
+- API keys: `WebServiceCollectionExtensions` forwards a request that presents one (`ApiKeyDefaults.IsPresented`) to the
+  scheme `ApiKey` of the module Integrations. A new address is closed to keys; opening it is a line of `ApiKeySurface` with
+  its scope, and needs a reason (root `CLAUDE.md`, "API keys").
 - Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is
   registered — the platform's and the host's in `Hosting/SettingsValidation`, a module's in its `AddServices`
   (`ActivationOptions`, `SigningOptions`) — and an `IValidateOptions<T>` when a value is unsafe outside Development;
