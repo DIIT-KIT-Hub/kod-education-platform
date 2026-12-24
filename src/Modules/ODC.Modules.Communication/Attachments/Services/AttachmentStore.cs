@@ -1,3 +1,5 @@
+using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
@@ -16,13 +18,15 @@ namespace ODC.Modules.Communication.Attachments.Services;
 /// <param name="images">Optimizes photos.</param>
 /// <param name="files">The private file storage.</param>
 /// <param name="space">Whether the disk has room for attachments.</param>
-internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files, IStorageSpace space)
+/// <param name="scan">Looks for malware in the files.</param>
+internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files, IStorageSpace space, UploadScan scan)
 {
     /// <summary>
     /// Checks and stores the files of a message.
     /// </summary>
     /// <param name="uploads">The uploaded files.</param>
     /// <param name="category">The storage folder.</param>
+    /// <param name="trail">The audit trail of the place the message goes to.</param>
     /// <param name="maxCount">The largest number of files of one message.</param>
     /// <param name="notAllowed">The error text of a file type that is not allowed (the extension is its value).</param>
     /// <param name="stored">Collects the keys of the stored files (deleted again when the message is not saved).</param>
@@ -31,6 +35,7 @@ internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files
     public async Task<Result<IReadOnlyList<StoredAttachment>>> StoreAsync(
         IReadOnlyList<FileUpload> uploads,
         string category,
+        AuditTrail trail,
         int maxCount,
         Func<string, string> notAllowed,
         List<string> stored,
@@ -72,6 +77,11 @@ internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files
             if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
             {
                 return FileSignatures.Mismatch(upload.FileName);
+            }
+
+            if (await scan.RefuseAsync(upload, category, trail, cancellationToken) is { } refused)
+            {
+                return refused;
             }
 
             // A photo of any size a message takes is encoded again, which also drops where and when it was taken (audit WEB-10).

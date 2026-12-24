@@ -1,6 +1,9 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -21,6 +24,7 @@ namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 /// <param name="currentUser">The current user.</param>
 /// <param name="taxNumbers">The taxpayer numbers of the accounts.</param>
 /// <param name="challenges">Reads the challenges.</param>
+/// <param name="scan">Looks for malware in the signature, which is kept as evidence.</param>
 /// <param name="verifier">Verifies the signature.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -28,6 +32,7 @@ internal sealed class ConfirmTaxNumberHandler(
     ICurrentUser currentUser,
     SignerTaxNumbers taxNumbers,
     TaxNumberChallenges challenges,
+    UploadScan scan,
     ISignatureVerifier verifier,
     DocumentSignatureChecks checks,
     TimeProvider timeProvider) : IRequestHandler<ConfirmTaxNumberCommand, Result>
@@ -72,15 +77,22 @@ internal sealed class ConfirmTaxNumberHandler(
             return SignerTaxNumbers.EmailUnconfirmed();
         }
 
+        if (Decode(request.Signature) is not { } signature)
+        {
+            return Error.Validation(Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."), "signature_unreadable");
+        }
+
+        // Before the lane: a slow scanner keeps no turn of the signatures.
+        var upload = new FileUpload(new MemoryStream(signature, writable: false), string.Empty, string.Empty, signature.Length);
+        if (await scan.RefuseAsync(upload, "tax-number-signature", AuditTrail.Platform, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         using var turn = await checks.EnterAsync(cancellationToken);
         if (turn is null)
         {
             return new Error(SigningLane.BusyCode, Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте підписати трохи пізніше."), ErrorType.Unavailable);
-        }
-
-        if (Decode(request.Signature) is not { } signature)
-        {
-            return Error.Validation(Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."), "signature_unreadable");
         }
 
         var now = timeProvider.GetUtcNow();

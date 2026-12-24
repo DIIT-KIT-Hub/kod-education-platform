@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
+/// <param name="scan">Looks for malware in a new file.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
@@ -36,6 +38,7 @@ internal sealed class UpdateDocumentHandler(
     DocumentFiles files,
     SubmissionLimits submissions,
     IFileStorage fileStorage,
+    UploadScan scan,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
 {
@@ -127,6 +130,11 @@ internal sealed class UpdateDocumentHandler(
             if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
             {
                 return FileSignatures.Mismatch(upload.FileName);
+            }
+
+            if (await scan.RefuseAsync(upload, "document", AuditTrail.Organization, cancellationToken) is { } refused)
+            {
+                return refused;
             }
 
             var blob = await fileStorage.SaveAsync(upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);

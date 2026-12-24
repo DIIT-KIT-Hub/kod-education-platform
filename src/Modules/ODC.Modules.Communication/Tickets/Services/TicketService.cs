@@ -9,6 +9,7 @@ using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
@@ -221,6 +222,7 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
         var result = await attachmentStore.StoreAsync(
             uploads,
             StorageCategory,
+            AuditTrail.Platform,
             TicketMessage.MaxAttachments,
             static extension => Texts.T("Файли типу «{0}» не можна додати до звернення.", extension),
             stored,
