@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.SharedKernel.Events;
 
 namespace ODC.Modules.Documents.Contracts.Events;
@@ -9,5 +10,6 @@ namespace ODC.Modules.Documents.Contracts.Events;
 /// </summary>
 /// <param name="DocumentId">The document.</param>
 /// <param name="ActorId">Who moved it on (the author who sent or withdrew it, the participant who acted).</param>
+/// <param name="Step">What they did; <see langword="null"/> in a message written before the step was recorded.</param>
 [IntegrationEvent("documents.signing-progressed")]
-public sealed record DocumentSigningProgressed(Guid DocumentId, Guid ActorId) : IIntegrationEvent;
+public sealed record DocumentSigningProgressed(Guid DocumentId, Guid ActorId, DocumentProgressStep? Step = null) : IIntegrationEvent;

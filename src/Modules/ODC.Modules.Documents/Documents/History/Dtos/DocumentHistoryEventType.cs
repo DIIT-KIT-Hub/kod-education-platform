@@ -32,7 +32,7 @@ public enum DocumentHistoryEventType
     /// <summary>The author withdrew it.</summary>
     Withdrawn = 8,
 
-    /// <summary>Everyone on its route signed it.</summary>
+    /// <summary>Everyone on its route did what it asked of them: it is signed or approved.</summary>
     Completed = 9,
 
     /// <summary>It was moved to the archive.</summary>
@@ -40,4 +40,10 @@ public enum DocumentHistoryEventType
 
     /// <summary>It was taken back from the archive.</summary>
     Restored = 11,
+
+    /// <summary>A participant approved it.</summary>
+    Approved = 12,
+
+    /// <summary>A participant confirmed that they have read it.</summary>
+    Acknowledged = 13,
 }

@@ -23,11 +23,15 @@
   "document-kind|Акт": "Act",
   "document-kind|Інший документ": "Other document",
   "document-status|Чернетка": "Draft",
-  "document-status|На підписанні": "Being signed",
+  "document-status|На розгляді": "Under review",
+  "document-status|Погоджено": "Approved",
   "document-status|Підписано": "Signed",
   "document-status|Відхилено": "Rejected",
   "document-status|В архіві": "Archived",
   "signer-status|підписано": "signed",
+  "signer-status|погоджено": "approved",
+  "signer-status|ознайомлено": "acknowledged",
+  "signer-status|копію надіслано": "copy sent",
   "signer-status|відмова": "refused",
   "signer-status|очікується": "awaited"
 }

@@ -44,7 +44,7 @@ internal sealed class DocumentWebhooks(
         var now = time.GetUtcNow();
         var eventId = message.Id ?? Guid.CreateVersion7();
         var occurredAt = await db.Set<OutboxMessage>().Where(m => m.Id == eventId).Select(static m => (DateTimeOffset?)m.OccurredAt).FirstOrDefaultAsync(cancellationToken) ?? now;
-        var events = DocumentEvents.Of(document, domainEvent.ActorId, occurredAt);
+        var events = DocumentEvents.Of(document, domainEvent.ActorId, occurredAt, domainEvent.Step);
         var queued = await db.WebhookDeliveries.Where(d => d.EventId == eventId).Select(static d => new { d.SubscriptionId, d.EventType }).ToListAsync(cancellationToken);
         var added = false;
         foreach (var subscription in subscriptions)

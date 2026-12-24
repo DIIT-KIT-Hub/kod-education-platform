@@ -8,12 +8,14 @@ import {
     Ban,
     CircleCheck,
     Eraser,
+    Eye,
     FilePlus,
     FileUp,
     Pencil,
     Route,
     Send,
     Signature,
+    ThumbsUp,
     Undo2,
     type LucideIcon,
 } from "lucide-react";
@@ -41,13 +43,15 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     FileReplaced: { title: msg({ message: "Файл замінено", context: "document-history" }), icon: FileUp },
     RouteChanged: { title: msg({ message: "Маршрут змінено", context: "document-history" }), icon: Route },
     SignaturesAnnulled: { title: msg({ message: "Підписи анульовано", context: "document-history" }), icon: Eraser },
-    Sent: { title: msg({ message: "Надіслано на підпис", context: "document-history" }), icon: Send },
+    Sent: { title: msg({ message: "Надіслано за маршрутом", context: "document-history" }), icon: Send },
     Signed: { title: msg({ message: "Підписано", context: "document-history" }), icon: Signature },
-    Refused: { title: msg({ message: "Відмовлено в підписанні", context: "document-history" }), icon: Ban },
+    Refused: { title: msg({ message: "Відмовлено", context: "document-history" }), icon: Ban },
     Withdrawn: { title: msg({ message: "Документ відкликано", context: "document-history" }), icon: Undo2 },
-    Completed: { title: msg({ message: "Усі підписи зібрано", context: "document-history" }), icon: CircleCheck },
+    Completed: { title: msg({ message: "Маршрут завершено", context: "document-history" }), icon: CircleCheck },
     Archived: { title: msg({ message: "Переміщено в архів", context: "document-history" }), icon: Archive },
     Restored: { title: msg({ message: "Повернуто з архіву", context: "document-history" }), icon: ArchiveRestore },
+    Approved: { title: msg({ message: "Погоджено", context: "document-history" }), icon: ThumbsUp },
+    Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
 };
 
 /**

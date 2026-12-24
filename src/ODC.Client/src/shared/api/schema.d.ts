@@ -8453,7 +8453,7 @@ export interface components {
          * @description What happened to a document, in the order things that share a moment are told.
          * @enum {unknown}
          */
-        DocumentHistoryEventType: "Created" | "DetailsChanged" | "FileReplaced" | "RouteChanged" | "SignaturesAnnulled" | "Sent" | "Signed" | "Refused" | "Withdrawn" | "Completed" | "Archived" | "Restored";
+        DocumentHistoryEventType: "Created" | "DetailsChanged" | "FileReplaced" | "RouteChanged" | "SignaturesAnnulled" | "Sent" | "Signed" | "Refused" | "Withdrawn" | "Completed" | "Archived" | "Restored" | "Approved" | "Acknowledged";
         /**
          * @description Kind of an organizational and administrative document (the common set of Ukrainian office work, DSTU 4163).
          * @enum {unknown}

@@ -141,15 +141,16 @@ Accept: application/json
 | Подія | Коли | `data.status` |
 | --- | --- | --- |
 | `document.submitted` | Автор надіслав документ за маршрутом | `InSigning` |
-| `document.signed` | Учасник маршруту виконав свою дію: підписав, погодив або ознайомився | `InSigning`, `Signed` або `Approved` |
-| `document.completed` | Завершено маршрут, у якому є підписант | `Signed` |
+| `document.signed` | Підписант підписав документ | `InSigning` або `Signed` |
+| `document.approved` | Учасник погодив документ | `InSigning`, `Signed` або `Approved` |
+| `document.acknowledged` | Учасник підтвердив, що ознайомився | `InSigning`, `Signed` або `Approved` |
+| `document.completed` | Маршрут завершено: усі зробили своє | `Signed` (у маршруті є підписант) або `Approved` (лише погодження й ознайомлення) |
 | `document.refused` | Учасник відмовився підписати або погодити | `Rejected` |
 | `document.withdrawn` | Автор відкликав документ | `Other` |
 | `ping` | Хтось натиснув «Перевірити» | — |
 
-Остання дія маршруту з підписантом породжує дві події: `document.signed` і `document.completed`. Маршрут **без підписантів**
-(лише погодження чи ознайомлення) завершується самою `document.signed` зі статусом `Approved`: `document.completed` для нього
-не надходить. Чи це справді підпис, з події не видно: `GET /api/v1/documents/{id}` показує маршрут із діями учасників. Подія
+Остання дія маршруту породжує дві події: саму дію (`document.signed`, `document.approved` або `document.acknowledged`) і
+`document.completed`. Маршрут без підписантів (лише погодження чи ознайомлення) завершується зі статусом `Approved`. Подія
 описує стан документа на мить, коли кабінет готував її до надсилання. Якщо документ за цей час надіслали знову, застаріла
 подія не надходить.
 

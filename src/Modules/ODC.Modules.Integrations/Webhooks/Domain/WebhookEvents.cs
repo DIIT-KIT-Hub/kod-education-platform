@@ -15,6 +15,16 @@ public static class WebhookEvents
     /// <summary>A document got every signature of its route.</summary>
     public const string Completed = "document.completed";
 
+    /// <summary>
+    /// A participant approved the document.
+    /// </summary>
+    public const string Approved = "document.approved";
+
+    /// <summary>
+    /// A participant confirmed that they have read the document.
+    /// </summary>
+    public const string Acknowledged = "document.acknowledged";
+
     /// <summary>A signer declined a document.</summary>
     public const string Refused = "document.refused";
 
@@ -27,5 +37,5 @@ public static class WebhookEvents
     /// <summary>
     /// Gets the events a subscription chooses from.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Completed, Refused, Withdrawn];
+    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn];
 }

@@ -20,6 +20,8 @@ internal static class HistoryTimeline
         AuditActions.DocumentUpdated,
         AuditActions.DocumentSubmitted,
         AuditActions.DocumentWithdrawn,
+        AuditActions.DocumentApproved,
+        AuditActions.DocumentAcknowledged,
         AuditActions.DocumentArchived,
         AuditActions.DocumentRestored,
     ];
@@ -54,7 +56,7 @@ internal static class HistoryTimeline
     /// <param name="document">The document with its route, signatures, annulled signatures and refusals.</param>
     /// <param name="entries">The audit entries about it of <see cref="Actions"/>.</param>
     /// <param name="since">
-    /// The admission of a participant, who reads only the sending, the signatures, the refusals and the completion since
+    /// The admission of a participant, who reads only the sending, the signatures, the other decisions, the refusals and the completion since
     /// then; <see langword="null"/> for everything.
     /// </param>
     /// <returns>The events.</returns>
@@ -71,7 +73,16 @@ internal static class HistoryTimeline
             events.Add(new HistoryEvent(DocumentHistoryEventType.Sent, submitted, document.AuthorId));
         }
 
-        if (document.CompletedAt is { } completed && (document.Status == DocumentStatus.Signed || document.ArchivedFrom == DocumentStatus.Signed))
+        // The route knows the decisions that stand: the trail may have been archived.
+        foreach (var decision in OfDecisions(document))
+        {
+            if (!events.Exists(e => e.Type == decision.Type && e.ActorId == decision.ActorId && (e.Moment - decision.Moment).Duration() < SameMoment))
+            {
+                events.Add(decision);
+            }
+        }
+
+        if (document.CompletedAt is { } completed && (IsComplete(document.Status) || (document.ArchivedFrom is { } before && IsComplete(before))))
         {
             events.Add(new HistoryEvent(DocumentHistoryEventType.Completed, completed, null));
         }
@@ -133,7 +144,28 @@ internal static class HistoryTimeline
     /// <param name="type">The event.</param>
     /// <returns>Whether they are.</returns>
     private static bool IsForParticipants(DocumentHistoryEventType type)
-        => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed;
+        => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
+            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed;
+
+    /// <summary>
+    /// Whether a status is that of a route that came to its end: signed or approved.
+    /// </summary>
+    /// <param name="status">The status.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsComplete(DocumentStatus status) => status is DocumentStatus.Signed or DocumentStatus.Approved;
+
+    /// <summary>
+    /// The approvals and acknowledgements that stand on the route.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The events.</returns>
+    private static IEnumerable<HistoryEvent> OfDecisions(Document document)
+        => document.Signers
+            .Where(static s => s is { Status: SignerStatus.Approved or SignerStatus.Acknowledged, DecidedAt: not null })
+            .Select(static s => new HistoryEvent(
+                s.Status == SignerStatus.Approved ? DocumentHistoryEventType.Approved : DocumentHistoryEventType.Acknowledged,
+                s.DecidedAt!.Value,
+                s.UserId));
 
     /// <summary>
     /// The events the audit trail tells of.
@@ -161,6 +193,12 @@ internal static class HistoryTimeline
                     break;
                 case AuditActions.DocumentWithdrawn:
                     yield return new HistoryEvent(DocumentHistoryEventType.Withdrawn, entry.OccurredAt, entry.UserId);
+                    break;
+                case AuditActions.DocumentApproved:
+                    yield return new HistoryEvent(DocumentHistoryEventType.Approved, entry.OccurredAt, entry.UserId);
+                    break;
+                case AuditActions.DocumentAcknowledged:
+                    yield return new HistoryEvent(DocumentHistoryEventType.Acknowledged, entry.OccurredAt, entry.UserId);
                     break;
                 case AuditActions.DocumentArchived:
                     yield return new HistoryEvent(DocumentHistoryEventType.Archived, entry.OccurredAt, entry.UserId);

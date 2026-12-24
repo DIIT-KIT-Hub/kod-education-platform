@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Organization;
@@ -460,7 +461,7 @@ public sealed class Document : AuditableEntity
         CompletedAt = null;
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, AuthorId));
+        Raise(new DocumentSigningProgressed(Id, AuthorId, DocumentProgressStep.Sent));
     }
 
     /// <summary>
@@ -482,7 +483,7 @@ public sealed class Document : AuditableEntity
         _signers.ForEach(static s => s.Reset());
         Status = DocumentStatus.Draft;
         SubmittedAt = null;
-        Raise(new DocumentSigningProgressed(Id, AuthorId));
+        Raise(new DocumentSigningProgressed(Id, AuthorId, DocumentProgressStep.Withdrawn));
     }
 
     /// <summary>
@@ -652,7 +653,7 @@ public sealed class Document : AuditableEntity
         UpdatedAt = moment;
         StepOf(userId).MarkSigned(moment);
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId));
+        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Signed));
         return signature;
     }
 
@@ -690,7 +691,7 @@ public sealed class Document : AuditableEntity
         // Touching the root makes concurrent decisions collide on the optimistic concurrency token, like signatures do.
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId));
+        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Approved));
     }
 
     /// <summary>
@@ -724,7 +725,7 @@ public sealed class Document : AuditableEntity
         StepOf(userId).MarkAcknowledged(moment);
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId));
+        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Acknowledged));
     }
 
     /// <summary>
@@ -845,7 +846,7 @@ public sealed class Document : AuditableEntity
         UpdatedAt = moment;
         Status = DocumentStatus.Rejected;
         CompletedAt = moment;
-        Raise(new DocumentSigningProgressed(Id, userId));
+        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Refused));
     }
 
     /// <summary>

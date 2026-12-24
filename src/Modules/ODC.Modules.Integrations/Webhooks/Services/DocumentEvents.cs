@@ -24,8 +24,10 @@ internal static class DocumentEvents
     /// <param name="document">Where the document stands now.</param>
     /// <param name="actorId">Who acted.</param>
     /// <param name="occurredAt">When.</param>
+    /// <param name="step">What they did, when the message says so (one written before the step was recorded does not: it is
+    /// read from where the document stands, and an approval or an acknowledgement is told as a signature).</param>
     /// <returns>The names, in the order they are told.</returns>
-    public static IReadOnlyList<string> Of(DocumentSigningFactsDto document, Guid actorId, DateTimeOffset occurredAt)
+    public static IReadOnlyList<string> Of(DocumentSigningFactsDto document, Guid actorId, DateTimeOffset occurredAt, DocumentProgressStep? step = null)
     {
         var byAuthor = actorId == document.AuthorId;
         if (document.SubmittedAt is not { } submittedAt)
@@ -39,17 +41,25 @@ internal static class DocumentEvents
         }
 
         var completed = document.CompletedAt is { } completedAt && completedAt <= occurredAt + SameRequest;
-        if (byAuthor && occurredAt - submittedAt <= SameRequest)
+        var finished = completed && document.Stage is DocumentSigningStage.Signed or DocumentSigningStage.Approved;
+        var sending = step is null ? byAuthor && occurredAt - submittedAt <= SameRequest : step == DocumentProgressStep.Sent;
+        if (sending)
         {
             // A corrected document whose signatures all still stand is signed the moment it is sent.
-            return completed && document.Stage == DocumentSigningStage.Signed ? [WebhookEvents.Submitted, WebhookEvents.Completed] : [WebhookEvents.Submitted];
+            return finished ? [WebhookEvents.Submitted, WebhookEvents.Completed] : [WebhookEvents.Submitted];
         }
 
-        return document.Stage switch
+        if (completed && document.Stage == DocumentSigningStage.Rejected)
         {
-            DocumentSigningStage.Rejected when completed => [WebhookEvents.Refused],
-            DocumentSigningStage.Signed when completed => [WebhookEvents.Signed, WebhookEvents.Completed],
-            _ => [WebhookEvents.Signed],
+            return [WebhookEvents.Refused];
+        }
+
+        var action = step switch
+        {
+            DocumentProgressStep.Approved => WebhookEvents.Approved,
+            DocumentProgressStep.Acknowledged => WebhookEvents.Acknowledged,
+            _ => WebhookEvents.Signed,
         };
+        return finished ? [action, WebhookEvents.Completed] : [action];
     }
 }

@@ -1533,7 +1533,9 @@ when it was never activated, else the notice of the reset with its button; its w
   people by `users.manage`. The audit entries of its work begin their user agent with `odc-api-key/<id>`; a client that
   only calls itself so is marked `(unverified)`.
 - **Webhooks** (`ODC.Modules.Integrations/Webhooks`, `integrations.manage`): `DocumentWebhooks` reacts to
-  `DocumentSigningProgressed` and only queues rows (`webhook_deliveries`); `WebhookDeliveryService` and `WebhookSender`
+  `DocumentSigningProgressed` and only queues rows (`webhook_deliveries`), naming the public events by the step the event
+  carries (`DocumentProgressStep`: a signature, an approval and an acknowledgement are three events, and the last one of a
+  route also tells `document.completed`, for an approved route too: `DocumentEvents`); `WebhookDeliveryService` and `WebhookSender`
   send them: at least once, 10 attempts with pauses from a minute to 6 hours, a 10 s deadline, 410 or
   `Integrations:Webhooks:DisableAfterFailures` (50) failures in a row switch the webhook off
   (`integrations.webhook-disabled`). A webhook belongs to the organization and outlives whoever made it. The body holds
@@ -1982,10 +1984,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   alone filters and sorts the register (it honours the version sent, so a filter tells nothing of a correction); a guest
   filters by days alone and exports nothing. The export (`POST /api/v1/document-exports`, at most 10 000 rows, formulas
   neutralized) is audited with its filters, of a search only that there was one. The history is worked out from the document
-  and its audit entries (`HistoryTimeline.Actions`; a participant is told only the sending, signatures, refusals and the
-  end). Who opened a document is shown to its author and whoever manages it; a download is audited once an hour per person
+  and its audit entries (`HistoryTimeline.Actions`, and the approvals and acknowledgements that stand on the route; a participant is told only the
+  sending, the signatures and other decisions, the refusals and the end — of a signed route and an approved one alike). Who opened a document is shown to its author and whoever manages it; a download is audited once an hour per person
   and kind of file, and a record that fails never spoils it. Comments are plain text, taken while a document is in signing,
-  signed or refused (else 409 `comments_closed`), changed by their author, deleted by them or whoever manages the document,
+  signed, approved or refused (else 409 `comments_closed`), changed by their author, deleted by them or whoever manages the document,
   masked in the audit trail; `DocumentCommentPosted` carries identifiers only.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them

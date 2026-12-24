@@ -35,7 +35,7 @@ describe("DocumentHistory", () => {
         renderPage(<DocumentHistory documentId="doc-1" />);
 
         expect(await screen.findByText("Підписи анульовано: 2")).toBeInTheDocument();
-        expect(screen.getByText("Усі підписи зібрано")).toBeInTheDocument();
+        expect(screen.getByText("Маршрут завершено")).toBeInTheDocument();
         expect(screen.getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
         expect(screen.getAllByText("01.11.2026, 11:30")).toHaveLength(2);
         expect(screen.getByRole("heading", { name: "Історія" })).toBeInTheDocument();
@@ -49,12 +49,12 @@ describe("DocumentHistory", () => {
         });
         const { user } = renderPage(<DocumentHistory documentId="doc-1" />);
 
-        expect(await screen.findAllByText("Надіслано на підпис")).toHaveLength(5);
+        expect(await screen.findAllByText("Надіслано за маршрутом")).toHaveLength(5);
         expect(screen.queryByText(/Ранні зміни не показано/)).not.toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Показати всю історію (9)" }));
 
-        expect(screen.getAllByText("Надіслано на підпис")).toHaveLength(9);
+        expect(screen.getAllByText("Надіслано за маршрутом")).toHaveLength(9);
         expect(screen.getByText(/Ранні зміни не показано/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Показати лише останні події" })).toHaveAttribute("aria-expanded", "true");
     });

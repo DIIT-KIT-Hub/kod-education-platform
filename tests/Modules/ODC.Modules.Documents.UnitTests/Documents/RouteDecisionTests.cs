@@ -5,8 +5,11 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
+using ODC.Modules.Documents.Documents.Comments.Commands.AddDocumentComment;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.History.Dtos;
+using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
@@ -60,6 +63,27 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
         var row = Assert.Single((await World.As(World.AuthorA).SendAsync(new ListDocumentsQuery { Status = DocumentStatus.Approved })).Ok().Items);
         Assert.Equal((id, 2, 2), (row.Id, row.SignedCount, row.SignersCount));
         Assert.Equal(1, Told().Count(t => t.UserId == World.SignerA2.Id));
+    }
+
+    [Fact]
+    public async Task An_approved_document_tells_its_decisions_in_the_history_and_is_still_discussed()
+    {
+        var id = await SendAsync(RouteOf.Stage((World.SignerA.Id, Approve)), RouteOf.Stage((World.ReaderA.Id, Acknowledge)));
+        var sent = (await GetAsync(World.SignerA, id)).SubmittedAt!.Value;
+        Assert.True((await World.As(World.SignerA).SendAsync(new ApproveDocumentCommand(id, sent, null))).IsSuccess);
+        Assert.True((await World.As(World.ReaderA).SendAsync(new AcknowledgeDocumentCommand(id, sent))).IsSuccess);
+        Assert.Equal(DocumentStatus.Approved, (await GetAsync(World.AuthorA, id)).Status);
+
+        var history = (await World.As(World.AuthorA).SendAsync(new GetDocumentHistoryQuery(id))).Ok();
+        Assert.Equal(World.SignerA.Id, Assert.Single(history.Events, static e => e.Type == DocumentHistoryEventType.Approved).Actor?.Id);
+        Assert.Equal(World.ReaderA.Id, Assert.Single(history.Events, static e => e.Type == DocumentHistoryEventType.Acknowledged).Actor?.Id);
+        Assert.Single(history.Events, static e => e.Type == DocumentHistoryEventType.Completed);
+        Assert.DoesNotContain(history.Events, static e => e.Type == DocumentHistoryEventType.Signed);
+
+        // A participant reads the decisions too, and the finished document takes comments like a signed one.
+        var theirs = (await World.As(World.ReaderA).SendAsync(new GetDocumentHistoryQuery(id))).Ok();
+        Assert.Contains(theirs.Events, static e => e.Type == DocumentHistoryEventType.Acknowledged);
+        Assert.True((await World.As(World.ReaderA).SendAsync(new AddDocumentCommentCommand(id, "Ознайомлено, дякую"))).IsSuccess);
     }
 
     [Fact]

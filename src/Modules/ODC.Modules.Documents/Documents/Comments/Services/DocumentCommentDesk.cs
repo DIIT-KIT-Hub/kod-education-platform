@@ -31,7 +31,7 @@ internal sealed class DocumentCommentDesk(OrganizationDbContext db, DocumentAcce
     public static bool IsOpen(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return document.Status is DocumentStatus.InSigning or DocumentStatus.Signed or DocumentStatus.Rejected;
+        return document.Status is DocumentStatus.InSigning or DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected;
     }
 
     /// <summary>

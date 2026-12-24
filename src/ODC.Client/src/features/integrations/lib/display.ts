@@ -14,10 +14,12 @@ import type { BadgeTone } from "@/shared/ui/Badge";
  * The events a webhook tells of, by their public names in the order of a document's life (WebhookEvents on the server).
  */
 export const webhookEvents: readonly { readonly name: string; readonly title: MessageDescriptor }[] = [
-    { name: "document.submitted", title: msg`Документ надіслано на підпис` },
+    { name: "document.submitted", title: msg`Документ надіслано за маршрутом` },
     { name: "document.signed", title: msg`Підписант підписав документ` },
-    { name: "document.completed", title: msg`Документ підписали всі` },
-    { name: "document.refused", title: msg`Підписант відмовився підписати` },
+    { name: "document.approved", title: msg`Учасник погодив документ` },
+    { name: "document.acknowledged", title: msg`Учасник ознайомився з документом` },
+    { name: "document.completed", title: msg`Маршрут документа завершено` },
+    { name: "document.refused", title: msg`Учасник відмовився підписати чи погодити` },
     { name: "document.withdrawn", title: msg`Автор відкликав документ` },
 ];
 

@@ -205,8 +205,9 @@ internal sealed class ExportDocumentsHandler(
     private static string NameOf(DocumentStatus status) => status switch
     {
         DocumentStatus.Draft => Texts.In("document-status", "Чернетка"),
-        DocumentStatus.InSigning => Texts.In("document-status", "На підписанні"),
+        DocumentStatus.InSigning => Texts.In("document-status", "На розгляді"),
         DocumentStatus.Signed => Texts.In("document-status", "Підписано"),
+        DocumentStatus.Approved => Texts.In("document-status", "Погоджено"),
         DocumentStatus.Rejected => Texts.In("document-status", "Відхилено"),
         _ => Texts.In("document-status", "В архіві"),
     };
@@ -219,6 +220,9 @@ internal sealed class ExportDocumentsHandler(
     private static string NameOf(SignerStatus status) => status switch
     {
         SignerStatus.Signed => Texts.In("signer-status", "підписано"),
+        SignerStatus.Approved => Texts.In("signer-status", "погоджено"),
+        SignerStatus.Acknowledged => Texts.In("signer-status", "ознайомлено"),
+        SignerStatus.Informed => Texts.In("signer-status", "копію надіслано"),
         SignerStatus.Rejected => Texts.In("signer-status", "відмова"),
         _ => Texts.In("signer-status", "очікується"),
     };

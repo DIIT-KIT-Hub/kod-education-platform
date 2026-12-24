@@ -84,6 +84,27 @@ public sealed class WebhookDomainTests
     }
 
     [Fact]
+    public void A_progress_is_named_by_what_was_done_when_the_message_says_so()
+    {
+        var sent = Now.AddHours(-1);
+
+        // An approval and an acknowledgement are no signatures; the last one completes the route, an approved one too.
+        Assert.Equal([WebhookEvents.Approved], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, sent, null), Signer, Now, DocumentProgressStep.Approved));
+        Assert.Equal([WebhookEvents.Acknowledged], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, sent, null), Signer, Now, DocumentProgressStep.Acknowledged));
+        Assert.Equal([WebhookEvents.Approved, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Approved, sent, Now), Signer, Now, DocumentProgressStep.Approved));
+        Assert.Equal([WebhookEvents.Acknowledged, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Signed, sent, Now), Signer, Now, DocumentProgressStep.Acknowledged));
+        Assert.Equal([WebhookEvents.Signed, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Signed, sent, Now), Signer, Now, DocumentProgressStep.Signed));
+        Assert.Equal([WebhookEvents.Refused], DocumentEvents.Of(Document(DocumentSigningStage.Rejected, sent, Now), Signer, Now, DocumentProgressStep.Refused));
+
+        // The author who signs at once after sending: the step tells the two apart, the moments do not.
+        Assert.Equal([WebhookEvents.Submitted], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, Now, null), Author, Now, DocumentProgressStep.Sent));
+        Assert.Equal([WebhookEvents.Signed], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, Now, null), Author, Now, DocumentProgressStep.Signed));
+
+        // A message written before the step was recorded completes an approved route as well.
+        Assert.Equal([WebhookEvents.Signed, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Approved, sent, Now), Signer, Now));
+    }
+
+    [Fact]
     public void A_late_message_tells_nothing_the_document_left_behind()
     {
         // Signed, then withdrawn; signed, then sent again.

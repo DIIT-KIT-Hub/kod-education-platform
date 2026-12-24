@@ -1540,8 +1540,8 @@ msgstr "Відмовити в підписанні?"
 
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
-msgid "Відмовлено в підписанні"
-msgstr "Відмовлено в підписанні"
+msgid "Відмовлено"
+msgstr "Відмовлено"
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Відновити"
@@ -2471,11 +2471,11 @@ msgid "Документ надіслано Вам до відома"
 msgstr "Документ надіслано Вам до відома"
 
 #: src/features/documents/pages/DocumentPage.tsx
+#: src/features/integrations/lib/display.ts
 msgid "Документ надіслано за маршрутом"
 msgstr "Документ надіслано за маршрутом"
 
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/integrations/lib/display.ts
 msgid "Документ надіслано на підпис"
 msgstr "Документ надіслано на підпис"
 
@@ -2506,10 +2506,6 @@ msgstr "Документ очікує Вашого підпису"
 #: src/features/notifications/lib/display.ts
 msgid "Документ очікує Вашого погодження"
 msgstr "Документ очікує Вашого погодження"
-
-#: src/features/integrations/lib/display.ts
-msgid "Документ підписали всі"
-msgstr "Документ підписали всі"
 
 #: src/features/notifications/lib/display.ts
 msgid "Документ підписали всі підписанти"
@@ -4919,6 +4915,15 @@ msgctxt "help"
 msgid "Маршрут документа"
 msgstr "Маршрут документа"
 
+#: src/features/integrations/lib/display.ts
+msgid "Маршрут документа завершено"
+msgstr "Маршрут документа завершено"
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Маршрут завершено"
+msgstr "Маршрут завершено"
+
 #: src/features/documents/components/SavedRoutes.tsx
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "Маршрут збережено"
@@ -5202,8 +5207,8 @@ msgstr "Надіслано"
 
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
-msgid "Надіслано на підпис"
-msgstr "Надіслано на підпис"
+msgid "Надіслано за маршрутом"
+msgstr "Надіслано за маршрутом"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/documents/components/DocumentComments.tsx
@@ -6768,6 +6773,11 @@ msgstr "Ознайомлення підтверджено"
 msgid "Ознайомлено"
 msgstr "Ознайомлено"
 
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Ознайомлено"
+msgstr "Ознайомлено"
+
 #: src/shared/i18n/display.ts
 msgctxt "participant-role"
 msgid "Ознайомлюється"
@@ -7820,10 +7830,6 @@ msgid "Підписант"
 msgstr "Підписант"
 
 #: src/features/integrations/lib/display.ts
-msgid "Підписант відмовився підписати"
-msgstr "Підписант відмовився підписати"
-
-#: src/features/integrations/lib/display.ts
 msgid "Підписант підписав документ"
 msgstr "Підписант підписав документ"
 
@@ -8259,6 +8265,11 @@ msgid "Погодження та ознайомлення потрібно бу�
 msgstr "Погодження та ознайомлення потрібно буде підтвердити ще раз."
 
 #: src/shared/i18n/display.ts
+msgid "Погоджено"
+msgstr "Погоджено"
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
 msgid "Погоджено"
 msgstr "Погоджено"
 
@@ -10644,11 +10655,6 @@ msgstr "Усі організації кабінету та їхні підро�
 msgid "Усі підписи буде анульовано"
 msgstr "Усі підписи буде анульовано"
 
-#: src/features/documents/components/DocumentHistory.tsx
-msgctxt "document-history"
-msgid "Усі підписи зібрано"
-msgstr "Усі підписи зібрано"
-
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання."
 msgstr "Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання."
@@ -10705,6 +10711,10 @@ msgstr "Усіх кваліфікованих надавачів із Довір
 msgid "Усього працівників"
 msgstr "Усього працівників"
 
+#: src/features/integrations/lib/display.ts
+msgid "Учасник відмовився підписати чи погодити"
+msgstr "Учасник відмовився підписати чи погодити"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Учасник збереженого маршруту"
@@ -10719,6 +10729,14 @@ msgstr "Учасник маршруту"
 msgctxt "audit-entity"
 msgid "Учасник маршруту надісланої версії документа"
 msgstr "Учасник маршруту надісланої версії документа"
+
+#: src/features/integrations/lib/display.ts
+msgid "Учасник ознайомився з документом"
+msgstr "Учасник ознайомився з документом"
+
+#: src/features/integrations/lib/display.ts
+msgid "Учасник погодив документ"
+msgstr "Учасник погодив документ"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
