@@ -21,7 +21,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 /// <c>ICurrentUser</c> work per organization. The platform-wide permissions of the access token are held to the database
 /// first, never taken from the token because a database does not answer, and a member's permissions in the organization
 /// are the database's too: a changing request reads both, a read uses what was read within a minute, so a power taken
-/// away is gone before the token is. An unknown or suspended organization answers 404 — to someone who is signed in;
+/// away is gone before the token is. A changing request takes nothing else from the token or the cache either (review
+/// R2-C04): the membership and the admission are read now, and a guest or a platform administrator keeps only what the
+/// databases still confirm. An unknown or suspended organization answers 404 — to someone who is signed in;
 /// anybody else gets the answer of an existing one.
 /// </summary>
 /// <param name="next">The next middleware.</param>
@@ -99,9 +101,18 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         }
 
         var token = user.FindAll(AppClaimTypes.Permission).Select(static c => c.Value).ToHashSet(StringComparer.Ordinal);
-        await DropLostPlatformWideAsync(context, userId, token, cache);
+        var changes = Changes(context.Request);
+        var mine = changes ? await memberships.ReadMembershipsAsync(userId, cancellationToken) : await memberships.GetMembershipsAsync(userId, cancellationToken);
+        if (changes)
+        {
+            await KeepConfirmedAsync(context, userId, token, mine, memberships);
+        }
+        else
+        {
+            await DropLostPlatformWideAsync(context, userId, token, cache);
+        }
+
         var platform = OrganizationPermissions.IsPlatformAdministrator(token);
-        var mine = await memberships.GetMembershipsAsync(userId, cancellationToken);
         if (chosen is null)
         {
             var all = await registry.GetAllAsync(cancellationToken);
@@ -119,7 +130,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         }
         else
         {
-            effective = await EnterAsync(context.RequestServices, chosen, userId, token, Changes(context.Request), cancellationToken);
+            effective = await EnterAsync(context.RequestServices, chosen, userId, token, changes, cancellationToken);
             if (organization.Access == OrganizationAccess.Platform)
             {
                 // What a platform administrator creates there points at their profile copy.
@@ -138,9 +149,11 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     /// <param name="services">The services of the scope.</param>
     /// <param name="chosen">The organization.</param>
     /// <param name="userId">The person.</param>
-    /// <param name="token">The permissions of their access token (every organization).</param>
-    /// <param name="fresh">Whether a member's permissions are read from the database now (<see cref="Changes"/>), not taken
-    /// from the cache of a minute, which another server's change does not reach (review PIPE-06).</param>
+    /// <param name="token">The permissions of their access token (every organization), for a change only what the databases
+    /// confirm.</param>
+    /// <param name="fresh">Whether the membership, a member's permissions and a guest's admission are read from the database
+    /// now (<see cref="Changes"/>), not taken from the cache of a minute, which another server's change does not reach
+    /// (reviews PIPE-06, R2-C04).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Their permissions there.</returns>
     internal static async Task<HashSet<string>> EnterAsync(IServiceProvider services, Organization chosen, Guid userId, IReadOnlySet<string> token, bool fresh, CancellationToken cancellationToken)
@@ -150,7 +163,8 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         // A platform administrator holds every permission everywhere; where they also work they are a member (their
         // work there is the organization's own), elsewhere they use the platform's powers (audited twice).
-        var access = (await memberships.GetMembershipsAsync(userId, cancellationToken)).Contains(chosen.Id)
+        var mine = fresh ? await memberships.ReadMembershipsAsync(userId, cancellationToken) : await memberships.GetMembershipsAsync(userId, cancellationToken);
+        var access = mine.Contains(chosen.Id)
             ? OrganizationAccess.Member
             : platform ? OrganizationAccess.Platform : OrganizationAccess.Guest;
         services.GetRequiredService<OrganizationContext>().Enter(chosen, access);
@@ -168,7 +182,13 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         // A guest takes part only where a member let them in (a signer, a chat member); someone who merely lost their
         // positions there keeps none of a participant's powers.
-        var participant = access != OrganizationAccess.Guest || (await memberships.GetAdmissionsAsync(userId, cancellationToken)).Contains(chosen.Id);
+        var participant = access != OrganizationAccess.Guest;
+        if (!participant)
+        {
+            var admissions = fresh ? await memberships.ReadAdmissionsAsync(userId, cancellationToken) : await memberships.GetAdmissionsAsync(userId, cancellationToken);
+            participant = admissions.Contains(chosen.Id);
+        }
+
         return OrganizationPermissions.Effective(platform ? OrganizationAccess.Platform : access, token, here, participant);
     }
 
@@ -211,10 +231,32 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     }
 
     /// <summary>
-    /// Takes from the token's permissions the platform-wide ones the person no longer holds anywhere. Few people hold any,
-    /// so an ordinary request reads nothing. When one of their organizations does not answer, only what the others confirm
-    /// is left, for a read and a change alike (review PIPE-05): an administrator whose rights come from that organization
-    /// alone is without them until it answers again.
+    /// Leaves of the token's permissions, for a request that changes something, only those the person's organizations
+    /// confirm now (review R2-C04): a platform administrator uses every one of them in organizations they do not work in, a
+    /// guest what a participant needs. A person with neither — nothing platform-wide, let in nowhere else — uses nothing of
+    /// the token (a member's permissions are read where they are used), so their request asks no other organization. One
+    /// that does not answer confirms nothing, like for the platform-wide ones (review PIPE-05).
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <param name="userId">The person.</param>
+    /// <param name="token">The permissions of the access token; the unconfirmed ones are removed.</param>
+    /// <param name="mine">The organizations the person works in.</param>
+    /// <param name="memberships">The memberships of people.</param>
+    /// <returns>A task.</returns>
+    private static async Task KeepConfirmedAsync(HttpContext context, Guid userId, HashSet<string> token, List<Guid> mine, Memberships memberships)
+    {
+        if (token.Overlaps(OrganizationPermissions.PlatformWide)
+            || (token.Overlaps(OrganizationPermissions.Participant) && (await memberships.ReadAdmissionsAsync(userId, context.RequestAborted)).Exists(id => !mine.Contains(id))))
+        {
+            token.IntersectWith(await ReadHeldAsync(context, userId));
+        }
+    }
+
+    /// <summary>
+    /// Takes from the token's permissions the platform-wide ones the person no longer holds anywhere, for a read. Few
+    /// people hold any, so an ordinary request reads nothing. When one of their organizations does not answer, only what the
+    /// others confirm is left, for a read and a change alike (review PIPE-05): an administrator whose rights come from that
+    /// organization alone is without them until it answers again.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
     /// <param name="userId">The person.</param>
@@ -228,23 +270,30 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             return;
         }
 
-        var permissions = context.RequestServices.GetRequiredService<IAccountPermissions>();
-        async Task<IReadOnlySet<string>> ReadAsync()
-        {
-            try
-            {
-                return (await permissions.GetCompleteUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
-            }
-            catch (OrganizationUnavailableException)
-            {
-                // What the answering organizations confirm, as the next token will say (its renewal reads the same).
-                return (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
-            }
-        }
-
         // A read keeps the answer for a minute, a partial one too: an organization that is down is not asked at every one.
-        var held = Changes(context.Request) ? await ReadAsync() : await cache.GetAsync($"platform-wide:{userId}", ReadAsync);
+        var held = await cache.GetAsync($"platform-wide:{userId}", () => ReadHeldAsync(context, userId));
         token.RemoveWhere(p => OrganizationPermissions.PlatformWide.Contains(p) && !held.Contains(p));
+    }
+
+    /// <summary>
+    /// Reads what the person holds in any of their organizations. Called before the request's token is known to
+    /// <see cref="OrganizationScopes"/>, so the organizations are read as the server.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <param name="userId">The person.</param>
+    /// <returns>The permissions: of every organization, or of those that answer.</returns>
+    private static async Task<IReadOnlySet<string>> ReadHeldAsync(HttpContext context, Guid userId)
+    {
+        var permissions = context.RequestServices.GetRequiredService<IAccountPermissions>();
+        try
+        {
+            return (await permissions.GetCompleteUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (OrganizationUnavailableException)
+        {
+            // What the answering organizations confirm, as the next token will say (its renewal reads the same).
+            return (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
+        }
     }
 
     /// <summary>

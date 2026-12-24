@@ -26,12 +26,22 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization identifiers.</returns>
     public Task<List<Guid>> GetMembershipsAsync(Guid userId, CancellationToken cancellationToken)
-        => cache.GetAsync($"memberships:{userId}", () => master.Memberships
+        => cache.GetAsync($"memberships:{userId}", () => ReadMembershipsAsync(userId, cancellationToken));
+
+    /// <summary>
+    /// The organizations of a person as <see cref="GetMembershipsAsync"/> gives them, read from the database, not the
+    /// cache: for a request that changes something (review R2-C04).
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization identifiers.</returns>
+    public Task<List<Guid>> ReadMembershipsAsync(Guid userId, CancellationToken cancellationToken)
+        => master.Memberships
             .AsNoTracking()
             .Where(m => m.UserId == userId)
             .OrderBy(static m => m.CreatedAt)
             .Select(static m => m.OrganizationId)
-            .ToListAsync(cancellationToken));
+            .ToListAsync(cancellationToken);
 
     /// <summary>
     /// The organizations a person takes part in as a guest (their participations: a document to sign, a chat).
@@ -95,11 +105,21 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization identifiers.</returns>
     public Task<List<Guid>> GetAdmissionsAsync(Guid userId, CancellationToken cancellationToken)
-        => cache.GetAsync($"admissions:{userId}", () => master.Participations
+        => cache.GetAsync($"admissions:{userId}", () => ReadAdmissionsAsync(userId, cancellationToken));
+
+    /// <summary>
+    /// The organizations whose members let a person in as a guest, as <see cref="GetAdmissionsAsync"/> gives them, read from
+    /// the database, not the cache: for a request that changes something (review R2-C04).
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization identifiers.</returns>
+    public Task<List<Guid>> ReadAdmissionsAsync(Guid userId, CancellationToken cancellationToken)
+        => master.Participations
             .AsNoTracking()
             .Where(p => p.UserId == userId && p.Admitted)
             .Select(static p => p.OrganizationId)
-            .ToListAsync(cancellationToken));
+            .ToListAsync(cancellationToken);
 
     /// <summary>
     /// Records who works in an organization after their positions there changed: a person with a position is a member,
