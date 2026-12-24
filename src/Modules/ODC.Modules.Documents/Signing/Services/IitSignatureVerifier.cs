@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Platform.Infrastructure.Net;
 
 namespace ODC.Modules.Documents.Signing.Services;
 

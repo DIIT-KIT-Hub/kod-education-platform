@@ -1,25 +1,28 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace ODC.Modules.Integrations.Webhooks.Services;
+namespace ODC.Platform.Infrastructure.Net;
 
 /// <summary>
-/// Connects the webhooks only to public addresses: a name that resolves (or is made to resolve) to the server's own machine,
-/// its private networks, link-local or carrier-grade NAT space would otherwise turn a webhook into a way into the internal
+/// Connects the server only to public addresses, wherever it calls a host somebody else named (the signing relay's
+/// providers, a webhook's address): a name that resolves (or is made to resolve) to the server's own machine, its
+/// private networks, link-local or carrier-grade NAT space would otherwise turn the call into a way into the internal
 /// network (SSRF). The check is made on the address actually connected to, after the name was resolved, so a name that
-/// changes its answer between checks gains nothing. The same rules as those of the signing relay (the module Documents, whose
-/// class no other module may use).
+/// changes its answer between checks gains nothing. Every HTTP client that calls such a host takes
+/// <see cref="ConnectAsync"/> as its connect callback, without a proxy.
 /// </summary>
-internal static class PublicAddresses
+public static class PublicAddresses
 {
     /// <summary>
-    /// The global unicast addresses of IPv6: the only ones the Internet routes.
+    /// The global unicast addresses of IPv6: the only ones the Internet routes. Whatever lies outside is never public,
+    /// known or not (loopback, unique local, link-local and site-local addresses, multicast, IPv4 in the forms
+    /// <c>::a.b.c.d</c> and <c>64:ff9b::a.b.c.d</c>, segment routing), so a network reserved later is refused already.
     /// </summary>
     private static readonly IPNetwork GlobalUnicast = IPNetwork.Parse("2000::/3");
 
     /// <summary>
     /// Networks that are never public: of IPv4, and of the global unicast space of IPv6 those of protocols (Teredo and
-    /// 6to4 carry any IPv4 address inside) and of documentation.
+    /// 6to4 carry any IPv4 address inside, a private one too) and of documentation.
     /// </summary>
     private static readonly IPNetwork[] Internal =
     [
@@ -47,7 +50,7 @@ internal static class PublicAddresses
     /// Whether an address is public.
     /// </summary>
     /// <param name="address">The address.</param>
-    /// <returns><see langword="true"/> when a webhook may connect to it.</returns>
+    /// <returns><see langword="true"/> when the server may connect to it.</returns>
     public static bool IsPublic(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -57,7 +60,7 @@ internal static class PublicAddresses
     }
 
     /// <summary>
-    /// Resolves the host and connects to its first public address (the connect callback of the webhooks' client).
+    /// Resolves the host and connects to its first public address (the connect callback of an HTTP client).
     /// </summary>
     /// <param name="context">The connection.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -70,7 +73,7 @@ internal static class PublicAddresses
         var allowed = addresses.Where(IsPublic).ToList();
         if (allowed.Count == 0)
         {
-            throw new AddressRefusedException();
+            throw new AddressRefusedException(context.DnsEndPoint.Host);
         }
 
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

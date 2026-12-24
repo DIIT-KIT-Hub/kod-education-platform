@@ -1,11 +1,11 @@
 using System.Net;
-using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Net;
 
-namespace ODC.Modules.Documents.UnitTests.Signing;
+namespace ODC.Platform.UnitTests.Infrastructure.Net;
 
 /// <summary>
-/// The addresses the signing relay may connect to: only public ones, checked after the name is resolved, so a name of a
-/// trusted provider that points inside the network reaches nothing.
+/// The addresses the server may connect to when it calls a host somebody else named (the signing relay, a webhook): only
+/// public ones, checked after the name is resolved, so a name that points inside the network reaches nothing.
 /// </summary>
 public sealed class PublicAddressesTests
 {
@@ -58,6 +58,7 @@ public sealed class PublicAddressesTests
 
         var refused = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync(new Uri("http://localhost:9/"), TestContext.Current.CancellationToken));
 
+        Assert.IsType<AddressRefusedException>(refused.InnerException);
         Assert.Contains("has no public address", refused.ToString(), StringComparison.Ordinal);
     }
 }
