@@ -569,6 +569,12 @@ export const parityCases: readonly ParityCase[] = [
         "R6-A01",
     ),
     refused(
+        "hidden-trailer-nul",
+        "validation data whose certificate hides a trailer, a NUL between the word and its dictionary: white space for a PDF, not for a regular expression (the reviewer's file of R3-B01)",
+        () => payDocument().sign().validationData("", "\ntrailer \u0000<< /Root 1 0 R >>\n", false),
+        "R6-A01",
+    ),
+    refused(
         "hidden-in-a-comment",
         "validation data with the header of an object in a comment after their last object",
         () => payDocument().sign().validationData("% 4 0 obj\n"),

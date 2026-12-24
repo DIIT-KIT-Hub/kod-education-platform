@@ -335,13 +335,16 @@ internal sealed class PdfUpdate
     /// <list type="bullet">
     /// <item><c>endobj</c> and <c>12 0 obj</c> as words, alternatives of the expression pdf.js 6.5 looks for while it
     /// rebuilds, <c>\b(endobj|\d+\s+\d+\s+obj|xref|trailer\s*&lt;&lt;)\b</c>;</item>
-    /// <item><c>trailer</c> before <c>&lt;&lt;</c>, and any <c>trailer</c> after an <c>xref</c>. An <c>xref</c> alone is
-    /// let through: it only makes pdf.js look for the next <c>trailer</c>, which is the update's own, and four bytes do
+    /// <item><c>trailer</c> before white space or <c>&lt;&lt;</c>, and any <c>trailer</c> after an <c>xref</c>. What follows
+    /// the white space does not matter: pdf.js takes the word at the beginning of a line for a trailer and only then reads
+    /// a dictionary after it, by its own idea of white space and comments (review R3-B01: a NUL before the <c>&lt;&lt;</c>
+    /// passed). An <c>xref</c> alone is let through: it only makes pdf.js look for the next <c>trailer</c>, which is the update's own, and four bytes do
     /// occur by chance — once in some four billion bytes of random data, so in one of a few thousand large revocation
     /// lists, which every later signature would meet;</item>
     /// <item><c>/XRef</c> in an object that is no cross-reference stream of the update.</item>
     /// </list>
-    /// In compressed or DER data <c>12 0 obj</c>, the likeliest of these, occurs by chance about four times in 10^14 bytes.
+    /// White space is every byte either pdf.js's expressions or the PDF syntax take for it (<see cref="IsSpace"/>).
+    /// In compressed or DER data <c>12 0 obj</c>, the likeliest of these, occurs by chance about five times in 10^14 bytes.
     /// The time is linear in the update: no byte is looked at more than a few times.
     /// </summary>
     /// <param name="pdf">The whole file.</param>
@@ -375,12 +378,7 @@ internal sealed class PdfUpdate
             else if (part[at] == 't' && part[at..].StartsWith("trailer"u8) && !own.Contains(at))
             {
                 var next = at + "trailer".Length;
-                while (IsSpace(pdf, next))
-                {
-                    next++;
-                }
-
-                hidden = table || (next < end && part[next..].StartsWith("<<"u8));
+                hidden = table || (next < end && (IsSpace(pdf, next) || part[next..].StartsWith("<<"u8)));
             }
 
             if (hidden)
@@ -446,7 +444,7 @@ internal sealed class PdfUpdate
 
     /// <summary>
     /// Where the header <c>12 0 obj</c> whose keyword stands at a position begins, as the expression
-    /// <c>\b\d+\s+\d+\s+obj</c> finds it. The bytes gone over hold no keyword, so looking back from every one of them
+    /// <c>\b\d+\s+\d+\s+obj</c> finds it, a NUL being white space too (<see cref="IsSpace"/>). The bytes gone over hold no keyword, so looking back from every one of them
     /// takes time linear in the file.
     /// </summary>
     /// <param name="pdf">The file.</param>
@@ -482,14 +480,15 @@ internal sealed class PdfUpdate
         => at >= 0 && at < pdf.Length && (char.IsAsciiLetterOrDigit((char)pdf[at]) || pdf[at] == '_');
 
     /// <summary>
-    /// Tells whether a byte of the file is white space of a regular expression: tab to carriage return, space, no-break
-    /// space.
+    /// Tells whether a byte of the file is white space for anything that searches its text: tab to carriage return, space
+    /// and no-break space, as a regular expression has it, and NUL, which the PDF syntax counts as white space (ISO
+    /// 32000-2 §7.2.3) and a regular expression does not (review R3-B01).
     /// </summary>
     /// <param name="pdf">The file.</param>
     /// <param name="at">The position, perhaps outside the file.</param>
     /// <returns>Whether it is.</returns>
     private static bool IsSpace(byte[] pdf, int at)
-        => at >= 0 && at < pdf.Length && pdf[at] is (>= 9 and <= 13) or 0x20 or 0xa0;
+        => at >= 0 && at < pdf.Length && pdf[at] is 0 or (>= 9 and <= 13) or 0x20 or 0xa0;
 
     /// <summary>
     /// Moves past white space.

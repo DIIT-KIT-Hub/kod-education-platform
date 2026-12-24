@@ -3097,12 +3097,14 @@ function isWord(b: number | undefined): boolean {
 }
 
 /**
- * Tells whether a byte is white space of a regular expression: tab to carriage return, space, no-break space.
+ * Tells whether a byte is white space for anything that searches the text of a file: tab to carriage return, space and
+ * no-break space, as a regular expression has it, and NUL, which the PDF syntax counts as white space (ISO 32000-2
+ * §7.2.3) and a regular expression does not (review R3-B01).
  * @param b The byte, or undefined outside the file.
  * @returns Whether it is.
  */
 function isSpace(b: number | undefined): boolean {
-    return b !== undefined && ((b >= 9 && b <= 13) || b === 0x20 || b === 0xa0);
+    return b !== undefined && (b === 0 || (b >= 9 && b <= 13) || b === 0x20 || b === 0xa0);
 }
 
 /**
@@ -3115,8 +3117,9 @@ function isDigit(b: number | undefined): boolean {
 }
 
 /**
- * Where the header `12 0 obj` whose keyword stands at a position begins, as the expression `\b\d+\s+\d+\s+obj` finds it.
- * The bytes gone over hold no keyword, so looking back from every one of them takes time linear in the file.
+ * Where the header `12 0 obj` whose keyword stands at a position begins, as the expression `\b\d+\s+\d+\s+obj` finds it,
+ * a NUL being white space too ({@link isSpace}). The bytes gone over hold no keyword, so looking back from every one of
+ * them takes time linear in the file.
  * @param pdf The file.
  * @param keyword Where `obj` stands.
  * @returns The offset of its first digit, or -1 when the keyword ends no such header.
@@ -3187,12 +3190,16 @@ function structureOf(pdf: Uint8Array, revisions: readonly PdfRevision[], budget:
  *
  * - `endobj` and `12 0 obj` as words, alternatives of the expression pdf.js 6.5 looks for while it rebuilds,
  *   `\b(endobj|\d+\s+\d+\s+obj|xref|trailer\s*<<)\b`;
- * - `trailer` before `<<`, and any `trailer` after an `xref`. An `xref` alone is let through: it only makes pdf.js look
- *   for the next `trailer`, which is the update's own, and four bytes do occur by chance — once in some four billion
- *   bytes of random data, so in one of a few thousand large revocation lists, which every later signature would meet;
+ * - `trailer` before white space or `<<`, and any `trailer` after an `xref`. What follows the white space does not
+ *   matter: pdf.js takes the word at the beginning of a line for a trailer and only then reads a dictionary after it, by
+ *   its own idea of white space and comments (review R3-B01: a NUL before the `<<` passed). An `xref` alone is let
+ *   through: it only makes pdf.js look for the next `trailer`, which is the update's own, and four bytes do occur by
+ *   chance — once in some four billion bytes of random data, so in one of a few thousand large revocation lists, which
+ *   every later signature would meet;
  * - `/XRef` in an object that is no cross-reference stream of the update.
  *
- * In compressed or DER data `12 0 obj`, the likeliest of these, occurs by chance about four times in 10^14 bytes.
+ * White space is every byte either pdf.js's expressions or the PDF syntax take for it ({@link isSpace}). In compressed or
+ * DER data `12 0 obj`, the likeliest of these, occurs by chance about five times in 10^14 bytes.
  * @param pdf The whole file.
  * @param from Where the update starts.
  * @param end Where the part read ends.
@@ -3217,12 +3224,8 @@ function checkNothingHidden(pdf: Uint8Array, from: number, end: number, revision
         } else if (b === 0x78 && holds("xref", at)) {
             table ||= !own.has(at);
         } else if (b === 0x74 && holds("trailer", at) && !own.has(at)) {
-            let next = at + "trailer".length;
-            while (isSpace(pdf[next])) {
-                next++;
-            }
-
-            hidden = table || holds("<<", next);
+            const next = at + "trailer".length;
+            hidden = table || (next < end && (isSpace(pdf[next]) || holds("<<", next)));
         }
 
         if (hidden) {

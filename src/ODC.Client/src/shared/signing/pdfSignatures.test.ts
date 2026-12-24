@@ -1253,6 +1253,22 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
             "trailer<</Root 1 0 R>>",
             "trailer \n\u00a0<< ",
             "xref 0 0 trailer%\n<< >>",
+            // White space after the word is enough, and a NUL is white space in every one of these (R3-B01).
+            "trailer << /Root 1 0 R >>",
+            "trailer \u0000<< /Root 1 0 R >>",
+            "trailer \u0000\u0000<< /Root 1 0 R >>",
+            "trailer\u0000<< /Root 1 0 R >>",
+            "trailer\f<<",
+            "trailer\r% a comment\n<< /Root 1 0 R >>",
+            "trailer",
+            "trailer < <",
+            "trailer xref",
+            "4\u0000 0 obj",
+            "4 0\u0000obj",
+            "4\u00000\u0000\u0000obj\u0000",
+            "\u00004 0 obj",
+            "endobj\u0000",
+            "\u0000endobj",
         ]) {
             expect(await hiding(`CERT ${hidden} DATA`), JSON.stringify(hidden)).toBe("unreadable");
         }
@@ -1265,11 +1281,15 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
             "40 obj",
             "endobjx",
             "xendobj",
-            "trailer",
-            "trailer < <",
+            "trailers",
+            "trailer-",
+            "trailer<x>",
+            "trailer/Root",
             "xref",
+            "xref\u0000",
             "startxre",
-            "trailer xref",
+            "4\u00000obj",
+            "\u0000obj",
         ]) {
             expect(await hiding(`CERT ${harmless} DATA`), JSON.stringify(harmless)).toBe("signed");
         }

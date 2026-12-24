@@ -946,20 +946,25 @@ public sealed class PdfIncrementTests
         [
             "4 0 obj", "\r4\t0\n\fobj<<", "x-12\u00a0345 obj(", "endobj", "/endobj", "trailer<</Root 1 0 R>>",
             "trailer \n\u00a0<< ", "xref 0 0 trailer%\n<< >>",
+
+            // Review R3-B01: white space after the word is enough, and a NUL is white space in every one of these.
+            "trailer << /Root 1 0 R >>", "trailer \u0000<< /Root 1 0 R >>", "trailer \u0000\u0000<< /Root 1 0 R >>",
+            "trailer\u0000<< /Root 1 0 R >>", "trailer\f<<", "trailer\r% a comment\n<< /Root 1 0 R >>", "trailer", "trailer < <",
+            "trailer xref", "4\u0000 0 obj", "4 0\u0000obj", "4\u00000\u0000\u0000obj\u0000", "\u00004 0 obj", "endobj\u0000", "\u0000endobj",
         ];
         foreach (var data in hidden)
         {
-            Assert.True(Certificate(data) == PdfCheck.Malformed, $"hidden: {data}");
+            Assert.True(Certificate(data) == PdfCheck.Malformed, $"hidden: {Uri.EscapeDataString(data)}");
         }
 
         string[] harmless =
         [
-            "4 0 object", "x4 0 obj", "4 x0 obj", "4 0obj", "40 obj", "endobjx", "xendobj", "trailer", "trailer < <", "xref",
-            "startxre", "trailer xref",
+            "4 0 object", "x4 0 obj", "4 x0 obj", "4 0obj", "40 obj", "endobjx", "xendobj", "trailers", "trailer-", "trailer<x>",
+            "trailer/Root", "xref", "xref\u0000", "startxre", "4\u00000obj", "\u0000obj",
         ];
         foreach (var data in harmless)
         {
-            Assert.True(Certificate(data) == PdfCheck.Accepted, $"harmless: {data}");
+            Assert.True(Certificate(data) == PdfCheck.Accepted, $"harmless: {Uri.EscapeDataString(data)}");
         }
 
         // In a string, a comment and a name of the update's objects.
