@@ -5,6 +5,7 @@ using ODC.SharedKernel.Localization;
 using ODC.Web.Composition;
 using ODC.Web.Hosting;
 using ODC.Web.Logging;
+using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
 using Serilog;
 
@@ -93,6 +94,7 @@ try
     }
 
     DataFolders.WarnOpen(app.Services);
+    BackplaneExtensions.ReportBackplane(app.Services);
     await app.InitializeDatabaseAsync();
     app.UseWebPipeline();
     await app.RunAsync();

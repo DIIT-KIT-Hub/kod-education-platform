@@ -16,6 +16,7 @@ using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
 using ODC.Web.Logging;
+using ODC.Web.Realtime;
 using ODC.Web.Spa;
 
 namespace ODC.Web.Hosting;
@@ -47,6 +48,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<HostFilteringOptions>, HostSettings>();
         services.AddSingleton<IValidateOptions<HstsOptions>, HstsSettings>();
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
+        services.AddSingleton<IValidateOptions<RealtimeOptions>, RealtimeSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -64,6 +66,7 @@ public static class SettingsValidation
         services.AddOptions<ImageProcessingOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RealtimeOptions>().BindConfiguration(RealtimeOptions.SectionName).ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
         services.AddOptions<HstsOptions>().ValidateOnStart();
         return services;
