@@ -36,12 +36,12 @@ internal sealed class ListDocumentTagsHandler(OrganizationDbContext db, Document
         var visible = (await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken)).Select(static d => d.Id);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
         var current = db.DocumentTags.AsNoTracking()
-            .Where(t => visible.Contains(t.DocumentId) && !withheld.Contains(t.DocumentId) && EF.Functions.ILike(t.Tag, pattern))
+            .Where(t => visible.Contains(t.DocumentId) && !withheld.Contains(t.DocumentId) && EF.Functions.ILike(t.Tag, pattern, SearchPattern.Escape))
             .Select(static t => t.Tag);
         var sent = db.SentVersions.AsNoTracking()
             .Where(v => visible.Contains(v.DocumentId) && withheld.Contains(v.DocumentId))
             .SelectMany(static v => v.Tags)
-            .Where(t => EF.Functions.ILike(t.Tag, pattern))
+            .Where(t => EF.Functions.ILike(t.Tag, pattern, SearchPattern.Escape))
             .Select(static t => t.Tag);
         return await current.Concat(sent)
             .GroupBy(static t => t)

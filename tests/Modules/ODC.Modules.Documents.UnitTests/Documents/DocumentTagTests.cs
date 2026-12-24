@@ -71,7 +71,7 @@ public sealed class DocumentTagTests(PostgresDatabase database) : DocumentCardTe
         await TaggedAsync(submit: true, World.SignerA2, "орієнтир");
 
         Assert.Equal(["оренда", "організація"], await SuggestAsync(World.SignerA, "ОР"));
-        Assert.Equal(["оренда", "організація", "орієнтир"], (await SuggestAsync(World.AuthorA, "ор")).Order(StringComparer.Ordinal));
+        Assert.Equal(["організація", "оренда", "орієнтир"], (await SuggestAsync(World.AuthorA, "ор")).Order(StringComparer.Ordinal));
         Assert.Equal("оренда", (await SuggestAsync(World.AuthorA, null))[0]);
         Assert.Empty(await SuggestAsync(World.AuthorA, "%"));
         Assert.Equal(["50%"], await SuggestAsync(World.AuthorA, "50%"));

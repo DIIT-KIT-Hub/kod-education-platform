@@ -144,10 +144,10 @@ public sealed class DeadlineReminderTests(PostgresDatabase database) : DocumentC
             Told());
 
         // Whoever acted is reminded of nothing any more; the author still waits for the other one.
-        Assert.True((await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(id, await ShownAsync(id), null))).IsSuccess);
+        Assert.True((await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(id, await ShownAsync(id, World.SignerA), null))).IsSuccess);
         Assert.Equal(Sorted((World.SignerA2.Id, NotificationKind.DocumentOverdue), (World.AuthorA.Id, NotificationKind.DocumentOverdueForAuthor)), Told());
 
-        Assert.True((await Member(World.SignerA2).SendAsync(new ApproveDocumentCommand(id, await ShownAsync(id), null))).IsSuccess);
+        Assert.True((await Member(World.SignerA2).SendAsync(new ApproveDocumentCommand(id, await ShownAsync(id, World.SignerA2), null))).IsSuccess);
         Assert.Empty(Told());
     }
 
@@ -190,8 +190,10 @@ public sealed class DeadlineReminderTests(PostgresDatabase database) : DocumentC
     /// When a document was sent.
     /// </summary>
     /// <param name="id">The document.</param>
+    /// <param name="reader">Who opens it: opening a document marks the reader's notifications about it read, so whoever acts next
+    /// reads it, not the author whose notifications a test counts.</param>
     /// <returns>The moment.</returns>
-    private async Task<DateTimeOffset> ShownAsync(Guid id) => (await GetAsync(World.AuthorA, id)).SubmittedAt!.Value;
+    private async Task<DateTimeOffset> ShownAsync(Guid id, User? reader = null) => (await GetAsync(reader ?? World.AuthorA, id)).SubmittedAt!.Value;
 
     /// <summary>
     /// Runs a round on a context of its own.

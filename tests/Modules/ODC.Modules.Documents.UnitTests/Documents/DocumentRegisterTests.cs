@@ -41,6 +41,19 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
+    public async Task A_search_takes_its_percent_sign_underscore_and_backslash_as_they_are()
+    {
+        var plain = await RegisterAsync();
+        var marked = (await Member(World.AuthorA).SendAsync(Create([World.SignerA]) with { Title = @"Знижка 50%_до\кінця" })).Ok();
+
+        Assert.Equal([marked], await FindAsync(new ListDocumentsQuery { Search = "50%" }));
+        Assert.Equal([marked], await FindAsync(new ListDocumentsQuery { Search = "%_ДО" }));
+        Assert.Equal([marked], await FindAsync(new ListDocumentsQuery { Search = @"до\к" }));
+        Assert.Empty(await FindAsync(new ListDocumentsQuery { Search = "5_%" }));
+        Assert.DoesNotContain(plain, await FindAsync(new ListDocumentsQuery { Search = "%" }));
+    }
+
+    [Fact]
     public async Task The_author_the_unit_with_those_under_it_and_the_participant_narrow_the_register_alone_and_together()
     {
         var ofA = await RegisterAsync(submit: true, World.SignerA);

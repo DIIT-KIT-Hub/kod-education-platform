@@ -274,9 +274,9 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
             var pattern = SearchPattern.Containing(search);
             var trace = TraceIdOf(search);
             entries = entries.Where(e =>
-                (e.UserName != null && EF.Functions.ILike(e.UserName, pattern))
-                || (e.Details != null && EF.Functions.ILike(e.Details, pattern))
-                || (e.IpAddress != null && EF.Functions.ILike(e.IpAddress, pattern))
+                (e.UserName != null && EF.Functions.ILike(e.UserName, pattern, SearchPattern.Escape))
+                || (e.Details != null && EF.Functions.ILike(e.Details, pattern, SearchPattern.Escape))
+                || (e.IpAddress != null && EF.Functions.ILike(e.IpAddress, pattern, SearchPattern.Escape))
                 || (trace != null && e.TraceId == trace));
         }
 

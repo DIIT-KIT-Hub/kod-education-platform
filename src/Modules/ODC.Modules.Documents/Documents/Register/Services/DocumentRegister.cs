@@ -115,10 +115,10 @@ internal sealed class DocumentRegister(
         {
             var pattern = SearchPattern.Containing(search);
             documents = await visibility.SeesEverythingAsync(cancellationToken)
-                ? documents.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.RegistrationNumber, pattern))
-                : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern)
-                    || (EF.Functions.ILike(d.Title, pattern) && !withheld.Contains(d.Id))
-                    || (EF.Functions.ILike(d.SentVersion!.Title, pattern) && withheld.Contains(d.Id)));
+                ? documents.Where(d => EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape))
+                : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                    || (EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) && !withheld.Contains(d.Id))
+                    || (EF.Functions.ILike(d.SentVersion!.Title, pattern, SearchPattern.Escape) && withheld.Contains(d.Id)));
         }
 
         var sorted = (request.SortBy switch
