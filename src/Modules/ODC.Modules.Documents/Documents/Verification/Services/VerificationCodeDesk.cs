@@ -42,6 +42,50 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
         => db.DocumentVerificationCodes.FirstOrDefaultAsync(c => c.DocumentId == documentId && c.RevokedAt == null, cancellationToken);
 
     /// <summary>
+    /// Finds the codes in force of the annexes of a document (tracked).
+    /// </summary>
+    /// <param name="main">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Every such annex with its number and code.</returns>
+    public async Task<IReadOnlyList<(Guid AnnexId, string RegistrationNumber, DocumentVerificationCode Code)>> FindOfAnnexesAsync(Document main, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(main);
+        if (main.AnnexCount == 0)
+        {
+            return [];
+        }
+
+        var numbers = await db.Documents.AsNoTracking().Where(d => d.PackageId == main.Id).ToDictionaryAsync(static d => d.Id, static d => d.RegistrationNumber, cancellationToken);
+        var ids = numbers.Keys.ToList();
+        var found = await db.DocumentVerificationCodes.Where(c => ids.Contains(c.DocumentId) && c.RevokedAt == null).ToListAsync(cancellationToken);
+        return found.ConvertAll(c => (c.DocumentId, numbers[c.DocumentId], c));
+    }
+
+    /// <summary>
+    /// Finds the signed annexes of a document that have no code in force yet.
+    /// </summary>
+    /// <param name="main">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their identifiers and numbers.</returns>
+    public async Task<IReadOnlyList<(Guid AnnexId, string RegistrationNumber)>> FindAnnexesWithoutCodeAsync(Document main, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(main);
+        if (main.AnnexCount == 0)
+        {
+            return [];
+        }
+
+        var inForce = db.DocumentVerificationCodes;
+        var rows = await db.Documents
+            .AsNoTracking()
+            .Where(d => d.PackageId == main.Id && d.Signatures.Any() && !inForce.Any(c => c.DocumentId == d.Id && c.RevokedAt == null))
+            .OrderBy(static d => d.PackageOrder)
+            .Select(static d => new { d.Id, d.RegistrationNumber })
+            .ToListAsync(cancellationToken);
+        return rows.ConvertAll(static r => (r.Id, r.RegistrationNumber));
+    }
+
+    /// <summary>
     /// Whether the current user may create the code of a document they see: a guest only reads the one there is, and a
     /// document nobody signed has nothing to verify.
     /// </summary>

@@ -239,6 +239,18 @@ public static class AuditActions
     /// <summary>Link between documents removed.</summary>
     public const string DocumentUnlinked = "documents.unlinked";
 
+    /// <summary>Annex added to a document.</summary>
+    public const string DocumentAnnexAdded = "documents.annex-added";
+
+    /// <summary>Annex of a document changed.</summary>
+    public const string DocumentAnnexChanged = "documents.annex-changed";
+
+    /// <summary>Annex taken off a document.</summary>
+    public const string DocumentAnnexRemoved = "documents.annex-removed";
+
+    /// <summary>Annexes of a document put in another order.</summary>
+    public const string DocumentAnnexesReordered = "documents.annexes-reordered";
+
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 

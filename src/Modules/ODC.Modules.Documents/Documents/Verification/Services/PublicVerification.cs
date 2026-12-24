@@ -17,7 +17,8 @@ namespace ODC.Modules.Documents.Documents.Verification.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="organization">The organization.</param>
-internal sealed class PublicVerification(OrganizationDbContext db, OrganizationContext organization)
+/// <param name="codes">Addresses the codes of the annexes.</param>
+internal sealed class PublicVerification(OrganizationDbContext db, OrganizationContext organization, VerificationCodes codes)
 {
     /// <summary>
     /// Finds a document by the hash of its code in force.
@@ -47,7 +48,16 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
                 .Include(static d => d.SentVersion).ThenInclude(static v => v!.DocumentType),
             d => d.Id == documentId,
             cancellationToken);
-        return document is null ? null : Describe(document, organization.Require().Name);
+        if (document is null)
+        {
+            return null;
+        }
+
+        var annexes = document.AnnexCount == 0 ? [] : await ListAnnexesAsync(document.Id, cancellationToken);
+        var mainNumber = document.PackageId is { } mainId
+            ? await db.Documents.AsNoTracking().Where(d => d.Id == mainId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return Describe(document, organization.Require().Name, annexes, mainNumber);
     }
 
     /// <summary>
@@ -75,8 +85,10 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="organizationName">The organization's name.</param>
+    /// <param name="annexes">Its annexes.</param>
+    /// <param name="mainNumber">The number of the document it is an annex of, if it is one.</param>
     /// <returns>The description.</returns>
-    private static VerifiedDocumentDto Describe(Document document, string organizationName)
+    private static VerifiedDocumentDto Describe(Document document, string organizationName, IReadOnlyList<VerifiedAnnexDto> annexes, string? mainNumber)
     {
         var file = document.SentVersion?.File ?? document.File;
         var type = document.SentVersion is { } sent ? sent.DocumentType : document.DocumentType;
@@ -100,6 +112,39 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             file.Sha256,
             file.Size,
             signatures,
-            document.AnnulledSignatures.Count);
+            document.AnnulledSignatures.Count,
+            annexes,
+            mainNumber);
+    }
+
+    /// <summary>
+    /// Lists the annexes that were sent with a document, by the files they were sent with while the author corrects them.
+    /// </summary>
+    /// <param name="mainId">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The annexes in their order.</returns>
+    private async Task<IReadOnlyList<VerifiedAnnexDto>> ListAnnexesAsync(Guid mainId, CancellationToken cancellationToken)
+    {
+        var inForce = db.DocumentVerificationCodes;
+        var rows = await db.Documents
+            .AsNoTracking()
+            .Where(d => d.PackageId == mainId && d.SubmittedAt != null)
+            .OrderBy(static d => d.PackageOrder)
+            .Select(d => new
+            {
+                d.RegistrationNumber,
+                Sha256 = d.SentVersion != null ? d.SentVersion.File.Sha256 : d.File.Sha256,
+                Size = d.SentVersion != null ? d.SentVersion.File.Size : d.File.Size,
+                Signatures = d.Signatures.Count,
+                Code = inForce.Where(c => c.DocumentId == d.Id && c.RevokedAt == null).Select(static c => c.EncryptedCode).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        var organizationCode = organization.Require().Code;
+        return rows.ConvertAll(r => new VerifiedAnnexDto(
+            r.RegistrationNumber,
+            r.Sha256,
+            r.Size,
+            r.Signatures,
+            r.Code is { } encrypted && codes.Unprotect(encrypted) is { } code ? codes.AddressOf(organizationCode, code) : null));
     }
 }

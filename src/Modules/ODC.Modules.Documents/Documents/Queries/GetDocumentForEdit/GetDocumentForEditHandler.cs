@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
@@ -52,6 +53,11 @@ internal sealed class GetDocumentForEditHandler(
         if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
         {
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
+        }
+
+        if (document.IsAnnex)
+        {
+            return DocumentPackages.InPackage();
         }
 
         if (!document.IsEditable)

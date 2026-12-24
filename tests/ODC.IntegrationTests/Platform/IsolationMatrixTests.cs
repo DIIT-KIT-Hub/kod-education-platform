@@ -36,6 +36,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
+using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
@@ -927,6 +928,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
             ("documents", "commentId") => Guid.NewGuid().ToString(),
             ("documents", "linkId") => fund.LinkId.ToString(),
+            ("documents", "annexId") => fund.AnnexId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
@@ -988,6 +990,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/comments/{commentId}") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/documents/{id}/deadline") => Json(new DeadlineRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, DateTimeOffset.UnixEpoch, 1)),
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
+            ("POST", "/api/v1/documents/{id}/annexes") => Form([("Title", Taken)], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
+            ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
@@ -1136,7 +1141,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             "/api/v1/documents",
             [("Title", "Чернетка фонду"), ("TypeId", documentType.Id.ToString()), ("OrganizationUnitId", (await head.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0].Id.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "draft.txt", "Чернетка"));
-        var link = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{(await ApiClient.ReadAsync<CreatedIdDto>(drafted)).Id}/links", new DocumentLinkRequestDto(document, DocumentLinkKind.Related));
+        var draft = (await ApiClient.ReadAsync<CreatedIdDto>(drafted)).Id;
+        var link = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{draft}/links", new DocumentLinkRequestDto(document, DocumentLinkKind.Related));
+        using var annexed = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/documents/{draft}/annexes", [("Title", "Додаток фонду")], UploadedFile.Text("file", "annex.txt", "Додаток"));
+        var annex = (await ApiClient.ReadAsync<CreatedIdDto>(annexed)).Id;
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
@@ -1191,7 +1199,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             savedRoute.Id,
             webhook.Id,
             documentType.Id,
-            link.Id);
+            link.Id,
+            annex);
     }
 
     /// <summary>
@@ -1268,6 +1277,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="WebhookId">A webhook of the fund, switched off.</param>
     /// <param name="DocumentTypeId">A document type of the fund's own.</param>
     /// <param name="LinkId">A link between two documents of the fund.</param>
+    /// <param name="AnnexId">An annex of the fund's draft.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1285,5 +1295,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SavedRouteId,
         Guid WebhookId,
         Guid DocumentTypeId,
-        Guid LinkId);
+        Guid LinkId,
+        Guid AnnexId);
 }
