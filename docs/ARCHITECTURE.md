@@ -5,7 +5,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 ## 1. Одним абзацом
 
-Кабінет — **один процес**. Сервер поділено на **6 модулів** (бізнес-можливостей), **платформу** й **хост**, і кожен
+Кабінет — **один процес**. Сервер поділено на **7 модулів** (бізнес-можливостей), **платформу** й **хост**, і кожен
 модуль — окрема збірка. Межі тримає компілятор:
 - модуль посилається лише на платформу й `Contracts` модулів, тож чужих типів, сутностей і наборів просто не бачить;
 - платформа не посилається на жоден модуль: модулі приносять свої сутності, служби, засів і кінцеві точки через
@@ -20,9 +20,9 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | Проєкт | Що в ньому | На що посилається |
 | --- | --- | --- |
 | `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute`) |
-| `src/Modules/ODC.Modules.<Module>.Contracts` (6) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
+| `src/Modules/ODC.Modules.<Module>.Contracts` (7) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
 | `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро |
-| `src/Modules/ODC.Modules.<Module>` (6) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується |
+| `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується |
 | `src/ODC.Web` | хост: `Program`, конвеєр ASP.NET Core і SPA (`Hosting`), SignalR (`Realtime`), склад модулів (`Composition/ApplicationModules` — у порядку залежностей), міграції обох баз, нативні модулі IIT, бібліотека підпису в `wwwroot` | платформа й усі модулі |
 | `src/ODC.Client` | React SPA, розрізана за функціями так само | — |
 
@@ -32,7 +32,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
 автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (наприклад,
-`activation`, `eusign-proxy`, `user-imports`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів;
+`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів;
 хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
 
 ## 3. Модулі
@@ -42,9 +42,10 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
 | **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptionsQuery` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, ключі доступу, повторне підтвердження (step-up), профіль, фото, коди відновлення, кольори інтерфейсу | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
-| **Documents** | документи, маршрути підпису й збережені маршрути, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), подія `documents.signing-progressed` |
+| **Documents** | документи, маршрути з етапами й ролями та збережені маршрути, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed` і `documents.comment-posted` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNewsQuery`, `GetChatMemberIdsQuery`, події `communication.*` |
-| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень | org | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
+| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень; доставка поза кабінет (`Delivery`): налаштування людини, негайні листи й щоденний дайджест, відписка | org (сповіщення й черга доставки) + master (налаштування, дайджести, облік листів) | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
+| **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес) і вебхуки організації (черга доставок і відправник); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
 
 ```mermaid
 flowchart TB
@@ -53,13 +54,15 @@ flowchart TB
     Identity["Identity<br/>вхід, 2FA, активація,<br/>профіль"]
     Documents["Documents<br/>документи, підписи,<br/>головна"]
     Communication["Communication<br/>чати, новини, звернення"]
-    Notifications["Notifications<br/>сповіщення"]
+    Notifications["Notifications<br/>сповіщення, листи"]
+    Integrations["Integrations<br/>ключі API, вебхуки"]
 
     Communication -->|ItemSeen, ItemDeleted, ContentDeleted| Notifications
     Documents -->|ListNewsQuery| Communication
     Documents -->|ItemSeen, ItemDeleted, ItemWithheld| Notifications
     Notifications -->|ICommunicationFacts, INewsFacts, ITicketFacts| Communication
     Notifications -->|IDocumentFacts| Documents
+    Integrations -->|IDocumentFacts| Documents
     Documents -.->|IOrganizationContent| Organizations
     Communication -.->|IOrganizationContent| Organizations
 ```
@@ -72,7 +75,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Documents -- "documents.signing-progressed<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
+    Documents -- "documents.signing-progressed<br/>documents.comment-posted<br/>notifications.content-deleted<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
     Communication -- "communication.chat-messages-posted<br/>communication.chat-message-edited<br/>communication.news-comment-posted<br/>communication.news-comment-edited<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
     People -- "people.left-organization" --> OB
     DP["платформа: Departures (запуск)"] -- "people.left-organization" --> OB
@@ -81,15 +84,17 @@ flowchart LR
     D --> Notifications
     D --> TM["Communication: TicketMail,<br/>ChatOffboarding"]
     D --> SF["Documents: SignedFileOffboarding"]
+    D --> WH["Integrations: DocumentWebhooks"]
     D --> GA["платформа: GuestAdmission"]
 ```
 
-Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `communication.chat-messages-posted`,
+Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `documents.comment-posted`, `communication.chat-messages-posted`,
 `communication.chat-message-edited`, `communication.news-comment-posted`, `communication.news-comment-edited` (цитата
 оновлюється), `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
 піднімають Documents і Communication: `notifications.item-deleted` (сповіщення про видалене зникають),
 `notifications.content-deleted` і `notifications.item-withheld` (цитата стирається); `TicketMail` — на
-`communication.ticket-submitted`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
+`communication.ticket-submitted`; `DocumentWebhooks` (Integrations: доставки вебхукам організації) — на
+`documents.signing-progressed`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
 пішла) — на `people.left-organization`; `GuestAdmission` — на `organizations.guests-admitted`.
 
 - **Запис.** Подія, на яку реагує інший модуль, — інтеграційна (`IIntegrationEvent` +
@@ -141,6 +146,14 @@ flowchart LR
   читання позицій і участей на організацію); відповіді під новинами кабінету й звернення до платформи — усі
   адресати, кожен у своїй організації. Видалену новину забувають сповіщення всіх активних організацій. Сповіщення зберігаються `Notifications:Retention` (прочитані 180 днів, непрочитані 365), далі їх видаляє
   `NotificationRetentionService` у кожній готовій організації — одразу після старту й далі кожні 6 годин (R4-Q07).
+- **Сповіщення поза кабінетом** (`Notifications/Delivery`): обробники подій нічого про це не знають. `DeliveryPlanner` додає рядок
+  `notification_deliveries` у те саме збереження, що й сповіщення; `NotificationDeliveryService` щохвилини бере їх на
+  оренду, ще раз перевіряє (непрочитане, вибір людини, підтверджена адреса) і ставить лист у `email_outbox` разом із
+  ключем `notification_emails`, тож повтор після збою не дає другого листа; `NotificationDigestService` збирає щоденний
+  дайджест. Новий канал — реалізація `INotificationChannel`.
+- **Вебхуки** (`Integrations/Webhooks`): `DocumentWebhooks` перетворює `documents.signing-progressed` на рядки
+  `webhook_deliveries` бази організації, `WebhookDeliveryService` надсилає їх із власними повторами (10 спроб): приймач,
+  що не відповідає, не затримує outbox.
 - **Пошта** (`IEmailOutbox`): лист потрапляє в `email_outbox` (зашифрований) у збереженні master разом зі зміною
   (`Enqueue`: код активації, повідомлення про зміну адреси чи скидання пароля, блокування другого фактора; `Discard`
   забирає листи відхиленої зміни) або окремим збереженням до відповіді запиту (`SendAsync`: запрошення, лист служби
@@ -198,7 +211,9 @@ flowchart LR
   Сутності модуля чужий модуль навіть не може назвати.
 - **Порти платформи, які реалізують модулі:** засів демоданих (`IModuleSeed`: новини — Communication), підстави участі
   гостя (`IParticipationEvidence`: Documents, Communication, Notifications), посилання на файли платформи
-  (`IPlatformFileReferences`: звернення — Communication). У `ModuleData` модуль називає ще таблиці, які лише
+  (`IPlatformFileReferences`: звернення — Communication), сліди стертого облікового запису в майстер-базі
+  (`IAccountTraces`: Notifications), допуски без входу, які завершує відновлення майстер-бази (`ICredentialCopies`: ключі
+  API — Integrations). У `ModuleData` модуль називає ще таблиці, які лише
   доповнюються (`AppendOnly`), сутності, що є роботою людей (`Work`), і теки своїх файлів платформи
   (`PlatformFileCategories`).
 - **Старт.** `DatabaseInitializer` платформи мігрує master і кожну організацію, створює дані платформи (ролі, типи
@@ -208,7 +223,8 @@ flowchart LR
 
 Рішення — [ADR 0003](adr/0003-cqrs-layout-and-naming.md), [ADR 0004](adr/0004-audit-change-record.md) і
 [ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки у слайсах —
-[ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)).
+[ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)); модуль інтеграцій —
+[ADR 0008](adr/0008-integrations-and-api-keys.md).
 
 ```
 ODC.Modules.<Module>/
@@ -303,7 +319,8 @@ ODC.Modules.<Module>.Contracts/
   Organizations веде сторінки адміністрування й кличе `OrganizationProvisioning`; People створює організацію разом із
   кореневим підрозділом через `IOrganizationProvisioning`.
 - **Автентифікація запитів** (JWT, токени оновлення, антифорджері, дозволи на організацію) — платформа; модуль
-  Identity веде вхід, активацію й профіль.
+  Identity веде вхід, активацію й профіль. Виняток — ключі API: схему `ApiKey` реєструє модуль Integrations, а
+  платформа знає лише, як ключ пред'являють і як він звужує дозволи (`ApiKeyDefaults`).
 
 ## 9. Чого не робимо
 

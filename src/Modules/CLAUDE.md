@@ -75,8 +75,8 @@ Holds what other modules may use, and nothing else:
   through the outbox; a change of shape is a new name) and the in-process `ItemSeen` of Notifications (its `ItemDeleted`, `ContentDeleted` and `ItemWithheld`, raised by the module that deletes or withholds something, go
   through the outbox).
 
-`ODC.Modules.Identity.Contracts` is empty: no other module needs anything of Identity (the current user is the
-platform's). Keep it: a new contract of Identity goes there.
+`ODC.Modules.Identity.Contracts` and `ODC.Modules.Integrations.Contracts` are empty: no other module needs anything of
+Identity (the current user is the platform's) or of Integrations. Keep them: a new contract of either goes there.
 
 Rules:
 

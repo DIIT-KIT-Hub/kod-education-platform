@@ -37,6 +37,11 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   it is sent, a permission counts where a position grants it — OBJ-09, TEN-07; `CorrectedDocumentAccessTests`: a signer
   sees the version they were sent until a corrected document is sent again, R2-C02; `SubmissionLimitsTests`: the budgets
   of sending, set through `DocumentWorld.RateLimits`, R4-C04);
+- routes with stages and roles (`DocumentRouteTests`, `RouteDecisionTests`: a route of approvals alone ends approved, a
+  refusal returns the document, nobody decides out of turn, in another role, on another sending or on what they do not see);
+- what stands around a document (`DocumentRegisterTests`: the filters, the people and units offered, the export and its
+  audit entry; `DocumentHistoryTests`, `DocumentCommentTests`, `DocumentViewTests`: a participant reads only what happened
+  since they were put on the route, the views are the author's and the managers'; `DocumentCardTestBase`);
 - saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
   `documents.routes` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,
   people who left, were blocked or are unknown shown as unable to sign, a person of another organization described
