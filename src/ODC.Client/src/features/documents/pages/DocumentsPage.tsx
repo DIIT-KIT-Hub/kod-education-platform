@@ -2,10 +2,10 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, FilePlus, FileText, Route, Search, Signature, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FilePlus, FileText, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
-import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
+import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
@@ -39,7 +39,26 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
 };
 
 /** The states, in the order of the filter (the archived documents have a section of their own). */
-const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected"];
+const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected"];
+
+/** What a document asks of the person now: the badge beside its state, and the button that leads to it. */
+const awaited: Record<
+    Exclude<ParticipantRole, "Inform">,
+    { readonly icon: LucideIcon; readonly badge: MessageDescriptor; readonly action: MessageDescriptor }
+> = {
+    Sign: { icon: Signature, badge: msg`Ваш підпис`, action: msg`Підписати` },
+    Approve: { icon: Stamp, badge: msg`Ваше погодження`, action: msg`Погодити` },
+    Acknowledge: { icon: BookOpenCheck, badge: msg`Ваше ознайомлення`, action: msg`Ознайомитися` },
+};
+
+/**
+ * What a document asks of the person now.
+ * @param item The document.
+ * @returns The words and the icon, or null when it waits for nothing of theirs.
+ */
+function awaitedOf(item: DocumentListItemDto) {
+    return item.awaitedRole && item.awaitedRole !== "Inform" ? awaited[item.awaitedRole] : null;
+}
 
 /** The kinds, in the order of the filter. */
 const kinds = Object.keys(documentKindNames) as DocumentKind[];
@@ -75,7 +94,7 @@ export function DocumentsPage() {
     const [params, setParams] = useViewParams();
     const scope = oneOf(params.get("scope"), scopes) ?? "AwaitingMe";
     const archive = scope === "Archive";
-    // Every document waiting for a signature is on a route now, and the archived ones have the archive's state.
+    // Every document waiting for somebody is on a route now, and the archived ones have the archive's state.
     const oneStatus = archive || scope === "AwaitingMe";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
     const filters: DocumentFilters = {
@@ -142,18 +161,21 @@ export function DocumentsPage() {
             key: "status",
             title: archive ? t`Статус до архіву` : t`Статус`,
             sortKey: archive ? undefined : "status",
-            render: (item) => (
-                <div className={layout.cluster}>
-                    <DocumentStatusBadge status={archive ? (item.archivedFrom ?? item.status) : item.status} />
-                    {item.awaitingMe && scope !== "AwaitingMe" && (
-                        <Badge tone="inverse" icon={Signature}>
-                            {t`Ваш підпис`}
-                        </Badge>
-                    )}
-                </div>
-            ),
+            render: (item) => {
+                const asked = scope === "AwaitingMe" ? null : awaitedOf(item);
+                return (
+                    <div className={layout.cluster}>
+                        <DocumentStatusBadge status={archive ? (item.archivedFrom ?? item.status) : item.status} />
+                        {asked && (
+                            <Badge tone="inverse" icon={asked.icon}>
+                                {t(asked.badge)}
+                            </Badge>
+                        )}
+                    </div>
+                );
+            },
         },
-        { key: "signatures", title: t`Підписи`, nowrap: true, render: (item) => `${item.signedCount} / ${item.signersCount}` },
+        { key: "signatures", title: t`Виконано`, nowrap: true, render: (item) => `${item.signedCount} / ${item.signersCount}` },
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
         {
             key: "created",
@@ -165,17 +187,21 @@ export function DocumentsPage() {
     ];
 
     // The title opens a document; a button of its own has only what waits for the person.
-    if (result.data?.items.some((item) => item.awaitingMe)) {
+    if (result.data?.items.some((item) => awaitedOf(item) !== null)) {
         columns.push({
             key: "actions",
             title: t`Дії`,
             actions: true,
-            render: (item) =>
-                item.awaitingMe ? (
-                    <ButtonLink to={`/documents/${item.id}`} variant="secondary" size="sm" iconEnd={ArrowRight}>
-                        {t`Підписати`}
-                    </ButtonLink>
-                ) : null,
+            render: (item) => {
+                const asked = awaitedOf(item);
+                return (
+                    asked && (
+                        <ButtonLink to={`/documents/${item.id}`} variant="secondary" size="sm" iconEnd={ArrowRight}>
+                            {t(asked.action)}
+                        </ButtonLink>
+                    )
+                );
+            },
         });
     }
 
@@ -183,7 +209,7 @@ export function DocumentsPage() {
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Підписуйте документи й стежте, хто ще має підписати.`}
+                subtitle={t`Погоджуйте й підписуйте документи та стежте, на кому вони зараз.`}
                 actions={
                     canCreate && (
                         <>
@@ -200,7 +226,7 @@ export function DocumentsPage() {
 
             <Tabs label={t`Розділи документів`}>
                 <Tab to={scopeHref("AwaitingMe")} active={filters.scope === "AwaitingMe"}>
-                    {t`Очікують мого підпису`}
+                    {t`Очікують на мене`}
                 </Tab>
                 <Tab to={scopeHref("Authored")} active={filters.scope === "Authored"}>
                     {t`Створені мною`}
@@ -279,7 +305,7 @@ export function DocumentsPage() {
                     emptyIcon={FileText}
                     emptyTitle={
                         nothingToSign
-                            ? t`Немає документів на підпис`
+                            ? t`Немає документів, що очікують на Вас`
                             : !unfiltered
                               ? t`Документів не знайдено`
                               : archive
@@ -324,7 +350,7 @@ export function DocumentsPage() {
 }
 
 /**
- * The person's other organizations where documents wait for their signature: the registry holds the documents of one
+ * The person's other organizations where documents wait for them: the registry holds the documents of one
  * organization, while the figure of the home page and the notifications count them all.
  * @returns A line with a link per organization, or nothing.
  */
@@ -343,14 +369,14 @@ function AwaitingElsewhere() {
     }
 
     return (
-        <Alert tone="outline" icon={Signature} className={styles.elsewhere}>
+        <Alert tone="outline" icon={FileText} className={styles.elsewhere}>
             {others.map((item) => {
                 const name = nameOf(item.organizationCode);
                 const count = item.awaitingMyDecision;
                 return (
                     <p key={item.organizationId}>
                         <a className={layout.link} href={`/o/${item.organizationCode}/documents?scope=AwaitingMe`}>
-                            {t`Ще чекають на Ваш підпис в іншій організації: ${name} (${count})`}
+                            {t`Ще очікують на Вас в іншій організації: ${name} (${count})`}
                         </a>
                     </p>
                 );

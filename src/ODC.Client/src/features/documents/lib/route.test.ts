@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { ParticipantRole } from "@/shared/api/schema";
+import {
+    addMember,
+    asksSomebody,
+    canMoveMember,
+    changeRole,
+    hasSigner,
+    moveMember,
+    moveStage,
+    removeMember,
+    sameStages,
+    stagesBody,
+    type RouteMember,
+    type RouteStages,
+} from "./route";
+
+/**
+ * A person on a route.
+ * @param id The identifier.
+ * @param role The role.
+ * @returns The person.
+ */
+function member(id: string, role: ParticipantRole = "Sign"): RouteMember {
+    return { person: { id, fullName: id, email: "", position: null, photoId: null }, role };
+}
+
+/**
+ * The people of a route by stage.
+ * @param stages The stages.
+ * @returns The identifiers.
+ */
+const ids = (stages: RouteStages) => stages.map((stage) => stage.map((item) => item.person.id).join("+"));
+
+/** Two people at once, then one. */
+const route: RouteStages = [[member("a"), member("b", "Approve")], [member("c")]];
+
+describe("the stages of a route", () => {
+    it("adds a person to a stage or to a new one", () => {
+        expect(ids(addMember(route, member("d"), 1))).toEqual(["a+b", "c+d"]);
+        expect(ids(addMember(route, member("d"), 2))).toEqual(["a+b", "c", "d"]);
+        expect(ids(addMember([], member("d"), 0))).toEqual(["d"]);
+    });
+
+    it("takes a person off, with the stage they were alone in", () => {
+        expect(ids(removeMember(route, "a"))).toEqual(["b", "c"]);
+        expect(ids(removeMember(route, "c"))).toEqual(["a+b"]);
+    });
+
+    it("moves a person to the neighbouring stage and makes one beyond the ends", () => {
+        expect(ids(moveMember(route, "a", 1))).toEqual(["b", "c+a"]);
+        expect(ids(moveMember(route, "a", -1))).toEqual(["a", "b", "c"]);
+        expect(ids(moveMember(route, "c", -1))).toEqual(["a+b+c"]);
+        // Alone in the last stage: another one after it would change nothing.
+        expect(canMoveMember(route, 1, 1)).toBe(false);
+        expect(moveMember(route, "c", 1)).toBe(route);
+        expect(ids(moveMember([[member("a"), member("b")]], "a", 1))).toEqual(["b", "a"]);
+        expect(moveMember(route, "nobody", 1)).toBe(route);
+    });
+
+    it("swaps stages within the route only", () => {
+        expect(ids(moveStage(route, 0, 1))).toEqual(["c", "a+b"]);
+        expect(ids(moveStage(route, 1, -1))).toEqual(["c", "a+b"]);
+        expect(moveStage(route, 0, -1)).toBe(route);
+    });
+
+    it("tells what a route asks", () => {
+        expect(asksSomebody([[member("a", "Inform")]])).toBe(false);
+        expect(asksSomebody([[member("a", "Inform")], [member("b", "Acknowledge")]])).toBe(true);
+        expect(hasSigner([[member("b", "Approve")]])).toBe(false);
+        expect(hasSigner(route)).toBe(true);
+    });
+
+    it("compares people, roles and stages", () => {
+        expect(sameStages(route, [...route])).toBe(true);
+        expect(sameStages(route, changeRole(route, "c", "Approve"))).toBe(false);
+        expect(sameStages(route, moveMember(route, "a", 1))).toBe(false);
+        expect(sameStages(route, route.slice(1))).toBe(false);
+    });
+
+    it("sends the people with their roles", () => {
+        expect(stagesBody(route)).toEqual([
+            {
+                participants: [
+                    { userId: "a", role: "Sign" },
+                    { userId: "b", role: "Approve" },
+                ],
+            },
+            { participants: [{ userId: "c", role: "Sign" }] },
+        ]);
+    });
+});

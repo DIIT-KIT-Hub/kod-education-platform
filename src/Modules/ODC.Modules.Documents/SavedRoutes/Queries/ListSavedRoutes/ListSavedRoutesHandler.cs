@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
@@ -9,7 +10,6 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
@@ -20,7 +20,7 @@ namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="routes">The shared rules of the saved routes.</param>
-/// <param name="desk">The shared document rules (who may sign).</param>
+/// <param name="desk">The shared document rules (who may take part).</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="external">Describes people of other organizations.</param>
 internal sealed class ListSavedRoutesHandler(
@@ -45,9 +45,9 @@ internal sealed class ListSavedRoutesHandler(
             return [];
         }
 
-        var ids = saved.SelectMany(static r => r.Signers).Select(static s => s.UserId).Distinct().ToList();
-        var signing = await desk.GetPossibleSignersAsync(ids, cancellationToken);
-        var people = await FindPeopleAsync(ids, signing, cancellationToken);
+        var named = saved.SelectMany(static r => r.Signers).Select(static s => new RouteParticipant(s.UserId, s.Role)).ToHashSet();
+        var possible = await desk.GetPossibleParticipantsAsync(named, cancellationToken);
+        var people = await FindPeopleAsync([.. named.Select(static p => p.UserId).Distinct()], possible, cancellationToken);
         return
         [
             .. saved
@@ -58,9 +58,13 @@ internal sealed class ListSavedRoutesHandler(
                     r.Id,
                     r.Name,
                     r.IsShared,
-                    r.SigningMode,
                     SignatureOf(r),
-                    [.. r.Signers.OrderBy(static s => s.Order).Select(s => Describe(s.UserId, people, signing))],
+                    [
+                        .. r.Signers
+                            .OrderBy(static s => s.Order)
+                            .GroupBy(static s => s.Stage)
+                            .Select(stage => new SavedRouteStageDto([.. stage.Select(s => Describe(new RouteParticipant(s.UserId, s.Role), people, possible))])),
+                    ],
                     !r.IsShared || routes.MayShare)),
         ];
     }
@@ -78,38 +82,42 @@ internal sealed class ListSavedRoutesHandler(
     /// <summary>
     /// Describes a person of a route.
     /// </summary>
-    /// <param name="id">The person.</param>
+    /// <param name="participant">The person and their role.</param>
     /// <param name="people">The people found.</param>
-    /// <param name="signing">Who may sign.</param>
+    /// <param name="possible">Who may take part in which role.</param>
     /// <returns>What the route shows of them.</returns>
-    private static SavedRouteSignerDto Describe(Guid id, Dictionary<Guid, UserLookupItemDto> people, IReadOnlySet<Guid> signing)
+    private static SavedRouteParticipantDto Describe(RouteParticipant participant, Dictionary<Guid, UserLookupItemDto> people, IReadOnlySet<RouteParticipant> possible)
     {
-        var person = people.GetValueOrDefault(id);
-        return new SavedRouteSignerDto(
-            id,
+        var person = people.GetValueOrDefault(participant.UserId);
+        return new SavedRouteParticipantDto(
+            participant.UserId,
             person?.FullName,
             string.IsNullOrEmpty(person?.Email) ? null : person.Email,
             string.IsNullOrEmpty(person?.Position) ? null : person.Position,
             person?.PhotoId,
-            signing.Contains(id));
+            participant.Role,
+            possible.Contains(participant));
     }
 
     /// <summary>
-    /// Finds the people: those the organization knows, then the signers of other organizations it has no copy of.
+    /// Finds the people: those the organization knows, then the participants of other organizations it has no copy of.
     /// Whoever has no position here is described without the e-mail, like the search of people does.
     /// </summary>
     /// <param name="ids">The people.</param>
-    /// <param name="signing">Who of them may sign.</param>
+    /// <param name="possible">Who of them may take part in which role.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people found.</returns>
-    private async Task<Dictionary<Guid, UserLookupItemDto>> FindPeopleAsync(List<Guid> ids, IReadOnlySet<Guid> signing, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, UserLookupItemDto>> FindPeopleAsync(List<Guid> ids, IReadOnlySet<RouteParticipant> possible, CancellationToken cancellationToken)
     {
         var known = await directory.FindAsync(db.Members.Where(m => ids.Contains(m.Id)), cancellationToken);
         var people = (await external.DescribeGuestsAsync(known, cancellationToken)).ToDictionary(static p => p.Id);
-        var unknown = signing.Where(id => !people.ContainsKey(id)).ToList();
-        foreach (var person in await external.DescribeEligibleAsync(unknown, Permissions.Documents.Sign, cancellationToken))
+        var unknown = possible.Where(p => !people.ContainsKey(p.UserId)).GroupBy(static p => DocumentService.PermissionOf(p.Role), static p => p.UserId).ToList();
+        foreach (var group in unknown)
         {
-            people[person.Id] = person;
+            foreach (var person in await external.DescribeEligibleAsync([.. group], group.Key, cancellationToken))
+            {
+                people[person.Id] = person;
+            }
         }
 
         return people;

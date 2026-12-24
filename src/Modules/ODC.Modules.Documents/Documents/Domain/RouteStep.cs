@@ -1,0 +1,10 @@
+namespace ODC.Modules.Documents.Documents.Domain;
+
+/// <summary>
+/// A participant's place on a route (<see cref="RouteRules.Lay"/>).
+/// </summary>
+/// <param name="UserId">The person.</param>
+/// <param name="Role">What is asked of them.</param>
+/// <param name="Stage">The 1-based stage.</param>
+/// <param name="Order">The 1-based position on the whole route.</param>
+internal sealed record RouteStep(Guid UserId, ParticipantRole Role, int Stage, int Order);

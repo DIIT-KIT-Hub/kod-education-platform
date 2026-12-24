@@ -4,7 +4,7 @@ import { ArrowLeft, Route, Save, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate, useParams, type NavigateOptions, type To } from "react-router";
 import { ApiError, describeError } from "@/shared/api/problem";
-import type { SavedRouteDto, SigningMode, UserLookupItemDto } from "@/shared/api/schema";
+import type { SavedRouteDto } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams, viewTarget } from "@/shared/lib/viewParams";
@@ -25,9 +25,10 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { RouteField } from "@/features/documents/components/RouteField";
 import { RouteScope } from "@/features/documents/components/RouteScope";
-import { SignersField } from "@/features/documents/components/SignersField";
-import { maxRouteNameLength, missingOf, routeNamed, signersOf } from "@/features/documents/lib/savedRoutes";
+import { asksSomebody, hasSigner, type RouteStages } from "@/features/documents/lib/route";
+import { maxRouteNameLength, missingOf, routeNamed, stagesOf } from "@/features/documents/lib/savedRoutes";
 
 /**
  * The tab of the list a route stands on.
@@ -135,15 +136,16 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const [name, setName] = useState(() => (existing ? existing.name : source ? copyName(source.name, t`копія`, routes) : ""));
     const [nameError, setNameError] = useState<string | null>(null);
     const [shared, setShared] = useState(existing?.isShared ?? (base && canShare));
-    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(() => (source ? signersOf(source) : []));
-    const [mode, setMode] = useState<SigningMode>(source?.signingMode ?? "Sequential");
+    const [stages, setStages] = useState<RouteStages>(() => (source ? stagesOf(source) : []));
     // Nothing chosen: a PDF is signed as a PDF, anything else gets CAdES, as in a document without a saved route.
     const [fixed, setFixed] = useState(Boolean(source?.signature));
     const [format, setFormat] = useState<SignFormat>(source?.signature?.format ?? "AsicE");
     const [packaging, setPackaging] = useState<SignPackaging>(source?.signature?.packaging ?? "Enveloped");
     const [chosenLevel, setLevel] = useState<string | null>(source?.signature?.level ?? null);
     const level: SignLevel = asLevel(format, chosenLevel);
-    const signature = fixed ? { format, packaging: effectivePackaging(format, packaging), level } : null;
+    // A route nobody signs has no format to keep.
+    const signed = stages.length === 0 || hasSigner(stages);
+    const signature = fixed && signed ? { format, packaging: effectivePackaging(format, packaging), level } : null;
     const missing = source ? missingOf(source) : [];
     useUnsavedChanges(() => changed && !saved.current);
 
@@ -186,7 +188,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
 
         setBusy(true);
         try {
-            const form = { name: wanted, isShared: shared, signers, mode, signature };
+            const form = { name: wanted, isShared: shared, stages, signature };
             await (existing ? savedRoutesApi.update(existing.id, form) : savedRoutesApi.create(form));
             saved.current = true;
             await refreshSavedRoutes(queryClient);
@@ -208,7 +210,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     // Back to the tab this form was opened from.
     const list = listOf(source?.isShared ?? (base && canShare));
     const nobodyKnown = t`обліковий запис недоступний`;
-    const missingNames = missing.map((signer) => signer.fullName ?? nobodyKnown).join(", ");
+    const missingNames = missing.map((person) => person.fullName ?? nobodyKnown).join(", ");
 
     return (
         <>
@@ -219,7 +221,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                         ? t`Зміни стосуватимуться лише нових документів: у вже створених маршрут лишиться таким, як є.`
                         : shared
                           ? t`Його побачать у новому документі всі, хто створює документи в організації.`
-                          : t`Додайте підписантів один раз, а потім обирайте їх усіх одним натисканням.`
+                          : t`Складіть маршрут один раз, а потім обирайте його одним натисканням.`
                 }
                 breadcrumbs={[
                     { text: t`Документи`, to: "/documents" },
@@ -229,48 +231,50 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
             />
             <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
                 <div className={layout.stackLg}>
-                    <Card title={t`Підписанти`}>
+                    <Card title={t`Етапи та учасники`}>
                         {missing.length > 0 && (
                             <Alert tone="outline" icon={TriangleAlert} title={t`Додано не всіх`}>
-                                {t`Зараз не можуть підписувати документи: ${missingNames}. Після збереження їх не буде в маршруті.`}
+                                {t`Зараз не можуть взяти участь у маршруті: ${missingNames}. Після збереження їх не буде в маршруті.`}
                             </Alert>
                         )}
-                        <SignersField signers={signers} onSigners={marking(setSigners)} mode={mode} onMode={marking(setMode)} />
+                        <RouteField stages={stages} onChange={marking(setStages)} />
                     </Card>
-                    <Disclosure
-                        icon={Signature}
-                        title={t`Формат підпису для всіх підписантів`}
-                        hint={fixed ? signatureName(format, level) : t`за типом файлу`}
-                    >
-                        <div className={layout.stack}>
-                            <Segmented
-                                label={t`Формат підпису для всіх підписантів`}
-                                value={fixed ? "fixed" : "auto"}
-                                onChange={(value) => marking(setFixed)(value === "fixed")}
-                                options={[
-                                    { value: "auto", label: t`За типом файлу`, hint: t`PAdES для PDF, CAdES для решти` },
-                                    { value: "fixed", label: t`Обрати формат`, hint: t`той самий для кожного документа` },
-                                ]}
-                            />
-                            {fixed && (
-                                <SignatureChoice
-                                    offered={routeFormats(true)}
-                                    format={format}
-                                    packaging={effectivePackaging(format, packaging)}
-                                    level={level}
-                                    recommend={false}
-                                    onFormatChange={marking(setFormat)}
-                                    onPackagingChange={marking(setPackaging)}
-                                    onLevelChange={marking<SignLevel>(setLevel)}
+                    {signed && (
+                        <Disclosure
+                            icon={Signature}
+                            title={t`Формат підпису для всіх підписантів`}
+                            hint={fixed ? signatureName(format, level) : t`за типом файлу`}
+                        >
+                            <div className={layout.stack}>
+                                <Segmented
+                                    label={t`Формат підпису для всіх підписантів`}
+                                    value={fixed ? "fixed" : "auto"}
+                                    onChange={(value) => marking(setFixed)(value === "fixed")}
+                                    options={[
+                                        { value: "auto", label: t`За типом файлу`, hint: t`PAdES для PDF, CAdES для решти` },
+                                        { value: "fixed", label: t`Обрати формат`, hint: t`той самий для кожного документа` },
+                                    ]}
                                 />
-                            )}
-                            {fixed && format === "PAdES" && (
-                                <p className={[layout.textSm, layout.muted].join(" ")}>
-                                    {t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES.`}
-                                </p>
-                            )}
-                        </div>
-                    </Disclosure>
+                                {fixed && (
+                                    <SignatureChoice
+                                        offered={routeFormats(true)}
+                                        format={format}
+                                        packaging={effectivePackaging(format, packaging)}
+                                        level={level}
+                                        recommend={false}
+                                        onFormatChange={marking(setFormat)}
+                                        onPackagingChange={marking(setPackaging)}
+                                        onLevelChange={marking<SignLevel>(setLevel)}
+                                    />
+                                )}
+                                {fixed && format === "PAdES" && (
+                                    <p className={[layout.textSm, layout.muted].join(" ")}>
+                                        {t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES.`}
+                                    </p>
+                                )}
+                            </div>
+                        </Disclosure>
+                    )}
                 </div>
 
                 <div className={layout.stackLg}>
@@ -299,11 +303,11 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                                 }}
                             />
                         )}
-                        <Button block icon={Save} busy={busy} disabled={signers.length === 0} onClick={() => void save()}>
+                        <Button block icon={Save} busy={busy} disabled={!asksSomebody(stages)} onClick={() => void save()}>
                             {t`Зберегти маршрут`}
                         </Button>
-                        {signers.length === 0 && (
-                            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додайте хоча б одного підписанта.`}</p>
+                        {!asksSomebody(stages) && (
+                            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється.`}</p>
                         )}
                         <ButtonLink to={list} variant="ghost" block icon={ArrowLeft}>
                             {t`Скасувати`}

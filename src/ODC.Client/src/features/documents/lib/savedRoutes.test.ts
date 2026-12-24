@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SignatureProfileDto } from "@/shared/api/schema";
-import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
+import { inTurn, makeRoute, makeRouteMember } from "@/features/documents/testing/helpers";
 import {
     findRoutes,
     followsRoute,
@@ -10,25 +10,34 @@ import {
     shortName,
     signatureFor,
     signatureToSave,
-    signersOf,
+    stagesOf,
 } from "./savedRoutes";
+import { changeRole, membersOf } from "./route";
 
 const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT" };
 const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT" };
 
 describe("saved routes", () => {
-    it("parts those who may sign from those who may not", () => {
-        const route = makeRoute({ signers: [makeRouteSigner("a", "Коваль Ірина"), makeRouteSigner("b", "Шевчук Петро", false)] });
+    it("parts those who may take part from those who may not, and drops a stage left empty", () => {
+        const route = makeRoute({
+            stages: inTurn(
+                makeRouteMember("a", "Коваль Ірина", true, "Approve"),
+                makeRouteMember("b", "Шевчук Петро", false),
+                makeRouteMember("c", "Бондар Олег"),
+            ),
+        });
 
-        expect(signersOf(route).map((signer) => signer.id)).toEqual(["a"]);
-        expect(missingOf(route).map((signer) => signer.id)).toEqual(["b"]);
+        expect(stagesOf(route).map((stage) => stage.map(({ person, role }) => [person.id, role]))).toEqual([[["a", "Approve"]], [["c", "Sign"]]]);
+        expect(missingOf(route).map((person) => person.id)).toEqual(["b"]);
     });
 
-    it("keeps a signer whose name or address the server did not tell", () => {
-        const unnamed = { ...makeRouteSigner("c", "x"), fullName: null, email: null };
-        const route = makeRoute({ id: "9", name: "Накази", signers: [unnamed] });
+    it("keeps a person whose name or address the server did not tell", () => {
+        const unnamed = { ...makeRouteMember("c", "x"), fullName: null, email: null };
+        const route = makeRoute({ id: "9", name: "Накази", stages: inTurn(unnamed) });
 
-        expect(signersOf(route)).toEqual([{ id: "c", fullName: "", email: "", position: unnamed.position, photoId: unnamed.photoId }]);
+        expect(membersOf(stagesOf(route)).map((member) => member.person)).toEqual([
+            { id: "c", fullName: "", email: "", position: unnamed.position, photoId: unnamed.photoId },
+        ]);
         expect(findRoutes([route], "накази").map((found) => found.id)).toEqual(["9"]);
         expect(findRoutes([route], "коваль")).toEqual([]);
     });
@@ -51,19 +60,20 @@ describe("saved routes", () => {
     });
 
     it("notices every difference between a form and its route", () => {
-        const route = makeRoute({ signers: [makeRouteSigner("a", "Коваль Ірина"), makeRouteSigner("b", "Шевчук Петро")] });
-        const signers = signersOf(route);
+        const route = makeRoute({ stages: inTurn(makeRouteMember("a", "Коваль Ірина"), makeRouteMember("b", "Шевчук Петро")) });
+        const stages = stagesOf(route);
 
-        expect(followsRoute(route, signers, "Sequential", pades, true)).toBe(true);
-        expect(followsRoute(route, signers, "Parallel", pades, true)).toBe(false);
-        expect(followsRoute(route, signers.toReversed(), "Sequential", pades, true)).toBe(false);
-        expect(followsRoute(route, signers.slice(1), "Sequential", pades, true)).toBe(false);
-        expect(followsRoute(route, signers, "Sequential", container, true)).toBe(false);
+        expect(followsRoute(route, stages, pades, true)).toBe(true);
+        expect(followsRoute(route, [stages.flat()], pades, true)).toBe(false);
+        expect(followsRoute(route, stages.toReversed(), pades, true)).toBe(false);
+        expect(followsRoute(route, stages.slice(1), pades, true)).toBe(false);
+        expect(followsRoute(route, changeRole(stages, "a", "Approve"), pades, true)).toBe(false);
+        expect(followsRoute(route, stages, container, true)).toBe(false);
     });
 
     it("finds routes by the name or by a person, and a taken name whatever its case", () => {
         const own = makeRoute({ id: "1", name: "Накази" });
-        const shared = makeRoute({ id: "2", name: "Накази", isShared: true, signers: [makeRouteSigner("c", "Бондар Олег")] });
+        const shared = makeRoute({ id: "2", name: "Накази", isShared: true, stages: inTurn(makeRouteMember("c", "Бондар Олег")) });
 
         expect(findRoutes([own, shared], "")).toHaveLength(2);
         expect(findRoutes([own, shared], "бондар").map((route) => route.id)).toEqual(["2"]);

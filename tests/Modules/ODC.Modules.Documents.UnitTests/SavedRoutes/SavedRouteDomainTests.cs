@@ -10,7 +10,7 @@ namespace ODC.Modules.Documents.UnitTests.SavedRoutes;
 public sealed class SavedRouteDomainTests
 {
     /// <summary>
-    /// The people keep the order they were given in, once each.
+    /// The people keep the order they were given in, on stages numbered without gaps, and nobody is named twice.
     /// </summary>
     [Fact]
     public void SignersKeepTheirOrder()
@@ -18,10 +18,10 @@ public sealed class SavedRouteDomainTests
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         var route = Route();
 
-        route.SetSigners([second, first, second], SigningMode.Sequential);
+        route.SetStages([RouteOf.Stage((second, ParticipantRole.Approve)), RouteOf.Stage(), RouteOf.Stage((first, ParticipantRole.Sign))]);
 
-        Assert.Equal([(second, 1), (first, 2)], route.Signers.Select(static s => (s.UserId, s.Order)));
-        Assert.Equal(SigningMode.Sequential, route.SigningMode);
+        Assert.Equal([(second, ParticipantRole.Approve, 1, 1), (first, ParticipantRole.Sign, 2, 2)], route.Signers.Select(static s => (s.UserId, s.Role, s.Stage, s.Order)));
+        Assert.Throws<DomainException>(() => route.SetStages(RouteOf.Sequence(second, first, second)));
     }
 
     /// <summary>
@@ -32,9 +32,9 @@ public sealed class SavedRouteDomainTests
     {
         var route = Route();
 
-        Assert.Throws<DomainException>(() => route.SetSigners([], SigningMode.Parallel));
-        Assert.Throws<DomainException>(() => route.SetSigners(People(Document.MaxSigners + 1), SigningMode.Parallel));
-        route.SetSigners(People(Document.MaxSigners), SigningMode.Parallel);
+        Assert.Throws<DomainException>(() => route.SetStages([]));
+        Assert.Throws<DomainException>(() => route.SetStages(RouteOf.Parallel(People(Document.MaxSigners + 1))));
+        route.SetStages(RouteOf.Parallel(People(Document.MaxSigners)));
         Assert.Equal(Document.MaxSigners, route.Signers.Count);
     }
 
@@ -101,5 +101,5 @@ public sealed class SavedRouteDomainTests
     /// </summary>
     /// <param name="count">How many.</param>
     /// <returns>Their identifiers.</returns>
-    private static List<Guid> People(int count) => [.. Enumerable.Range(0, count).Select(static _ => Guid.NewGuid())];
+    private static Guid[] People(int count) => [.. Enumerable.Range(0, count).Select(static _ => Guid.NewGuid())];
 }

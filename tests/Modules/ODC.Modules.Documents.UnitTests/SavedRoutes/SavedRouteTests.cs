@@ -38,12 +38,12 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         var id = (await World.As(World.AuthorA).SendAsync(Create("Накази", World.SignerA2, World.SignerA) with { Signature = Cades })).Ok();
 
         var route = Assert.Single(await ListAsync(World.AuthorA));
-        Assert.Equal((id, "Накази", false, SigningMode.Sequential, true), (route.Id, route.Name, route.IsShared, route.SigningMode, route.CanEdit));
+        Assert.Equal((id, "Накази", false, 2, true), (route.Id, route.Name, route.IsShared, route.Stages.Count, route.CanEdit));
         Assert.Equal(new SignatureProfileDto(SignatureFormat.CAdES, SignaturePackaging.Detached, SignatureChain.DefaultLevelOf(SignatureFormat.CAdES)), route.Signature);
-        Assert.Equal([World.SignerA2.Id, World.SignerA.Id], route.Signers.Select(static s => s.Id));
-        Assert.All(route.Signers, static s => Assert.True(s.CanSign));
-        Assert.Equal((World.SignerA2.FullName, World.SignerA2.Email), (route.Signers[0].FullName, route.Signers[0].Email));
-        Assert.False(string.IsNullOrEmpty(route.Signers[0].Position));
+        Assert.Equal([World.SignerA2.Id, World.SignerA.Id], People(route).Select(static s => s.Id));
+        Assert.All(People(route), static s => Assert.True(s.CanTakePart));
+        Assert.Equal((World.SignerA2.FullName, World.SignerA2.Email), (People(route)[0].FullName, People(route)[0].Email));
+        Assert.False(string.IsNullOrEmpty(People(route)[0].Position));
         Assert.Contains((AuditActions.SavedRouteCreated, nameof(SavedRoute), id.ToString(), "«Накази»"), World.Audit.Entries);
     }
 
@@ -57,12 +57,12 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         var author = World.As(World.AuthorA);
         var id = (await author.SendAsync(Create("Накази", World.SignerA, World.SignerA2) with { Signature = Cades })).Ok();
 
-        Assert.Null((await author.SendAsync(Update(id, "Довідки", World.SignerS, World.SignerA2, World.SignerA) with { SigningMode = SigningMode.Parallel })).Error);
+        Assert.Null((await author.SendAsync(Update(id, "Довідки", World.SignerS, World.SignerA2, World.SignerA) with { Stages = RouteOf.Parallel(World.SignerS.Id, World.SignerA2.Id, World.SignerA.Id) })).Error);
 
         var route = Assert.Single(await ListAsync(World.AuthorA));
-        Assert.Equal(("Довідки", SigningMode.Parallel), (route.Name, route.SigningMode));
+        Assert.Equal(("Довідки", 1), (route.Name, route.Stages.Count));
         Assert.Null(route.Signature);
-        Assert.Equal([World.SignerS.Id, World.SignerA2.Id, World.SignerA.Id], route.Signers.Select(static s => s.Id));
+        Assert.Equal([World.SignerS.Id, World.SignerA2.Id, World.SignerA.Id], People(route).Select(static s => s.Id));
         Assert.Contains((AuditActions.SavedRouteUpdated, nameof(SavedRoute), id.ToString(), "«Довідки»"), World.Audit.Entries);
 
         Assert.Null((await author.SendAsync(new DeleteSavedRouteCommand(id))).Error);
@@ -246,8 +246,8 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
 
         Assert.Equal(
             [(World.SignerA.FullName, true), (World.SignerA2.FullName, false), (World.SignerS.FullName, false)],
-            routes[0].Signers.Select(static s => (s.FullName!, s.CanSign)));
-        Assert.Equal(new SavedRouteSignerDto(unknown, null, null, null, null, false), Assert.Single(routes[1].Signers));
+            People(routes[0]).Select(static s => (s.FullName!, s.CanTakePart)));
+        Assert.Equal(new SavedRouteParticipantDto(unknown, null, null, null, null, ParticipantRole.Sign, false), Assert.Single(People(routes[1])));
 
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(Update(id, "Накази", World.SignerA, World.SignerA2))).Failure());
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(Create("Нові", World.SignerS))).Failure());
@@ -266,16 +266,16 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         var guest = await PersonElsewhereAsync();
 
         (await World.As(World.AuthorA).SendAsync(Create("Договори", World.SignerA, guest))).Ok();
-        var signer = Assert.Single(await ListAsync(World.AuthorA)).Signers[1];
+        var signer = People(Assert.Single(await ListAsync(World.AuthorA)))[1];
 
-        Assert.Equal(new SavedRouteSignerDto(guest.Id, guest.FullName, null, World.World.B.Name, null, true), signer);
+        Assert.Equal(new SavedRouteParticipantDto(guest.Id, guest.FullName, null, World.World.B.Name, null, ParticipantRole.Sign, true), signer);
         Assert.False(await World.Db.Members.AsNoTracking().AnyAsync(m => m.Id == guest.Id, TestContext.Current.CancellationToken));
         Assert.False(await World.World.Master.Participations.AsNoTracking().AnyAsync(p => p.UserId == guest.Id, TestContext.Current.CancellationToken));
 
         // Known here already (a signer of an earlier document): the same words, still no e-mail.
         World.Db.Members.Add(new Member(MemberProfile.Of(guest)));
         await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(signer, Assert.Single(await ListAsync(World.AuthorA)).Signers[1]);
+        Assert.Equal(signer, People(Assert.Single(await ListAsync(World.AuthorA)))[1]);
     }
 
     /// <summary>
@@ -290,7 +290,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         World.Db.SavedRoutes.Add(Route(World.AuthorA.Id, "Старий", isShared: false, guest.Id));
         await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(new SavedRouteSignerDto(guest.Id, null, null, null, null, false), Assert.Single(Assert.Single(await ListAsync(World.AuthorA)).Signers));
+        Assert.Equal(new SavedRouteParticipantDto(guest.Id, null, null, null, null, ParticipantRole.Sign, false), Assert.Single(People(Assert.Single(await ListAsync(World.AuthorA)))));
         Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(Create("Новий", guest))).Failure());
     }
 
@@ -350,13 +350,20 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     private static void AssertLimit(Error? error) => Assert.Equal((ErrorType.Validation, "saved_route_limit"), (error!.Type, error.Code));
 
     /// <summary>
+    /// The people of a route, stage by stage.
+    /// </summary>
+    /// <param name="route">The route.</param>
+    /// <returns>The people.</returns>
+    private static List<SavedRouteParticipantDto> People(SavedRouteDto route) => [.. route.Stages.SelectMany(static s => s.Participants)];
+
+    /// <summary>
     /// The command that keeps a personal sequential route without a signature of its own.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="signers">The people in signing order.</param>
     /// <returns>The command.</returns>
     private static CreateSavedRouteCommand Create(string name, params User[] signers)
-        => new(name, false, SigningMode.Sequential, ByFile, [.. signers.Select(static s => s.Id)]);
+        => new(name, false, ByFile, RouteOf.Sequence([.. signers.Select(static s => s.Id)]));
 
     /// <summary>
     /// The command that changes a route into a personal sequential one without a signature of its own.
@@ -366,7 +373,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     /// <param name="signers">The people in signing order.</param>
     /// <returns>The command.</returns>
     private static UpdateSavedRouteCommand Update(Guid id, string name, params User[] signers)
-        => new(id, name, false, SigningMode.Sequential, ByFile, [.. signers.Select(static s => s.Id)]);
+        => new(id, name, false, ByFile, RouteOf.Sequence([.. signers.Select(static s => s.Id)]));
 
     /// <summary>
     /// A route written past the slices.
@@ -379,7 +386,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     private static SavedRoute Route(Guid owner, string name, bool isShared, params Guid[] signers)
     {
         var route = new SavedRoute(owner, name, isShared);
-        route.SetSigners(signers, SigningMode.Sequential);
+        route.SetStages(RouteOf.Sequence(signers));
         return route;
     }
 

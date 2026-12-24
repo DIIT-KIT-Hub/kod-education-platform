@@ -22,7 +22,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         createdAt: "2026-11-01T09:30:00Z",
         signedCount: 1,
         signersCount: 3,
-        awaitingMe: false,
+        awaitedRole: null,
         authorPhotoId: null,
         archivedFrom: null,
         ...overrides,
@@ -111,7 +111,7 @@ describe("DocumentsPage", () => {
         expect(await screen.findByRole("link", { name: "Про затвердження графіка відпусток" })).toBeInTheDocument();
         expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.getByRole("heading", { name: "Документи" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: /Очікують мого підпису/ })).toHaveAttribute("aria-current", "page");
+        expect(screen.getByRole("link", { name: /Очікують на мене/ })).toHaveAttribute("aria-current", "page");
     });
 
     it("shows a skeleton while the registry loads", async () => {
@@ -132,7 +132,7 @@ describe("DocumentsPage", () => {
         const cells = within(row as HTMLElement);
         expect(cells.getByText("Наказ · Відділ кадрів")).toBeInTheDocument();
         expect(cells.getByText("2026/0001")).toBeInTheDocument();
-        expect(cells.getByText("На підписанні")).toBeInTheDocument();
+        expect(cells.getByText("На розгляді")).toBeInTheDocument();
         expect(cells.getByText("1 / 3")).toBeInTheDocument();
         expect(cells.getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
         // The day; the moment is in the tooltip.
@@ -144,7 +144,7 @@ describe("DocumentsPage", () => {
     });
 
     it("marks a document awaiting my signature and offers to sign it", async () => {
-        mockList([makeItem({ awaitingMe: true }), makeItem({ id: "doc-2", title: "Договір оренди" })]);
+        mockList([makeItem({ awaitedRole: "Sign" }), makeItem({ id: "doc-2", title: "Договір оренди" })]);
         const { unmount } = renderList({ state: { view: "scope=Involved" } });
 
         const link = await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
@@ -160,15 +160,27 @@ describe("DocumentsPage", () => {
         expect(screen.queryByText("Ваш підпис")).not.toBeInTheDocument();
     });
 
+    it.each([
+        ["Approve", "Ваше погодження", "Погодити"],
+        ["Acknowledge", "Ваше ознайомлення", "Ознайомитися"],
+    ] as const)("names what a document asks of a person whose role is %s", async (awaitedRole, badge, action) => {
+        mockList([makeItem({ awaitedRole })]);
+        renderList({ state: { view: "scope=Involved" } });
+
+        expect(await screen.findByRole("link", { name: action })).toHaveAttribute("href", "/documents/doc-1");
+        expect(screen.getByText(badge)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Підписати" })).not.toBeInTheDocument();
+    });
+
     it("says what waits for the signature in the other organizations", async () => {
         mockList([]);
         renderList({ organizations: [awaiting("ORG", 2), awaiting("FUND", 3), awaiting("LAB", 0)] });
 
-        expect(await screen.findByRole("link", { name: "Ще чекають на Ваш підпис в іншій організації: FUND (3)" })).toHaveAttribute(
+        expect(await screen.findByRole("link", { name: "Ще очікують на Вас в іншій організації: FUND (3)" })).toHaveAttribute(
             "href",
             "/o/FUND/documents?scope=AwaitingMe",
         );
-        expect(screen.getAllByRole("link", { name: /Ще чекають на Ваш підпис/ })).toHaveLength(1);
+        expect(screen.getAllByRole("link", { name: /Ще очікують на Вас/ })).toHaveLength(1);
     });
 
     it("asks about the other organizations only in the section of documents to sign", async () => {
@@ -177,12 +189,13 @@ describe("DocumentsPage", () => {
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(dashboard).toHaveLength(0);
-        expect(screen.queryByText(/Ще чекають на Ваш підпис/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Ще очікують на Вас/)).not.toBeInTheDocument();
     });
 
     it.each([
         ["Draft", "Чернетка"],
         ["Signed", "Підписано"],
+        ["Approved", "Погоджено"],
         ["Rejected", "Відхилено"],
         // Among the documents signed this month.
         ["Archived", "В архіві"],
@@ -215,7 +228,7 @@ describe("DocumentsPage", () => {
         ["Підписані мною", "SignedByMe"],
         ["Усі доступні", "Accessible"],
         ["Архів", "Archive"],
-        ["Очікують мого підпису", "AwaitingMe"],
+        ["Очікують на мене", "AwaitingMe"],
     ] as const)("switches to the section «%s»", async (name, scope) => {
         const calls = mockList();
         const { user, router } = renderList({ state: { view: "scope=Involved&status=Draft&page=3" } });
@@ -366,7 +379,7 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Статус" }));
         const options = screen.getAllByRole("option").map((option) => option.textContent);
-        expect(options).toEqual(["Усі статуси", "Чернетка", "На підписанні", "Підписано", "Відхилено"]);
+        expect(options).toEqual(["Усі статуси", "Чернетка", "На розгляді", "Підписано", "Погоджено", "Відхилено"]);
         await user.click(screen.getByRole("option", { name: "Підписано" }));
 
         await waitFor(() => expect(lastQuery(calls).Status).toBe("Signed"));
@@ -457,7 +470,7 @@ describe("DocumentsPage", () => {
         mockList([]);
         renderList();
 
-        expect(await screen.findByText("Немає документів на підпис")).toBeInTheDocument();
+        expect(await screen.findByText("Немає документів, що очікують на Вас")).toBeInTheDocument();
         expect(screen.getByText("Коли надійде Ваша черга, документ з'явиться тут, а Ви отримаєте сповіщення.")).toBeInTheDocument();
     });
 

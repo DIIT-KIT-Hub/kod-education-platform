@@ -14,7 +14,7 @@ public enum NotificationKind
     /// <summary>A document of the user got every signature of its route.</summary>
     DocumentSigned = 2,
 
-    /// <summary>A signer declined to sign a document of the user.</summary>
+    /// <summary>A signer or an approver declined a document of the user.</summary>
     DocumentRejected = 3,
 
     /// <summary>New messages in a chat (one notification per chat until it is read).</summary>
@@ -31,4 +31,16 @@ public enum NotificationKind
 
     /// <summary>A request was assigned to the user.</summary>
     TicketAssigned = 8,
+
+    /// <summary>A document waits for the user's approval.</summary>
+    DocumentToApprove = 9,
+
+    /// <summary>A document waits for the user to confirm that they have read it.</summary>
+    DocumentToAcknowledge = 10,
+
+    /// <summary>A document was sent to the user for information.</summary>
+    DocumentForInformation = 11,
+
+    /// <summary>A document of the user went through a route without signers: everyone asked approved or acknowledged it.</summary>
+    DocumentApproved = 12,
 }

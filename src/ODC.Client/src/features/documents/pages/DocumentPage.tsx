@@ -1,4 +1,3 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import { apiUrl } from "@/shared/api/organization";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +7,7 @@ import {
     ArrowLeft,
     BadgeCheck,
     Ban,
+    BookOpenCheck,
     Download,
     Eye,
     FileText,
@@ -15,15 +15,14 @@ import {
     Pencil,
     Send,
     Signature,
+    Stamp,
     Trash2,
     Undo2,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
-import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
-import { describeError } from "@/shared/api/problem";
+import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
@@ -40,18 +39,17 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
-import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { Dialog } from "@/shared/ui/Dialog";
 import { Disclosure } from "@/shared/ui/Disclosure";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
-import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
+import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import styles from "./documents.module.css";
@@ -66,11 +64,11 @@ function fileKind(fileName: string): string {
 }
 
 /** A change of the document that is under way: its button is busy and the others wait. */
-type RunningAction = "submit" | "withdraw" | "archive" | "restore" | "delete";
+type RunningAction = "submit" | "withdraw" | "archive" | "restore" | "delete" | "acknowledge";
 
 /**
- * A document: its file and signed versions, details, signatures and the signing route, with the actions the user may
- * take (sign, reject, edit, submit, withdraw, archive, restore, delete).
+ * A document: its file and signed versions, details, signatures and the route, with the actions the user may take (sign,
+ * reject, approve, decline, acknowledge, edit, submit, withdraw, archive, restore, delete).
  * @returns The page.
  */
 export function DocumentPage() {
@@ -123,7 +121,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const [signingRound, setSigningRound] = useState(0);
     // The signature was stored: the window stays with the wizard's result until the person closes it.
     const [signed, setSigned] = useState(false);
-    const [rejecting, setRejecting] = useState(false);
+    // The decision whose words are being asked for.
+    const [deciding, setDeciding] = useState<"reject" | "approve" | "decline" | null>(null);
     const [running, setRunning] = useState<RunningAction | null>(null);
     // The same at once: a second click may come before the buttons are drawn as disabled.
     const underWay = useRef(false);
@@ -132,7 +131,15 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const number = document.registrationNumber;
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const rejected = document.status === "Rejected";
-    const refusal = document.signers.find((signer) => signer.status === "Rejected");
+    const participants = document.stages.flatMap((stage) => stage.participants);
+    const refusal = participants.find((participant) => participant.status === "Rejected");
+    // A route without a signer asks for approvals and acknowledgements only: nothing about it is called signing.
+    const isSigned = participants.length === 0 || participants.some((participant) => participant.role === "Sign");
+    const signatureText =
+        document.signature.format === "CAdES"
+            ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
+            : signatureName(document.signature.format, document.signature.level);
+    const othersDecide = participants.some((participant) => participant.role === "Approve" || participant.role === "Acknowledge");
 
     /**
      * Runs a change unless one is under way, and reports its failure.
@@ -171,12 +178,51 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
-     * Takes the document back from its signers after a confirmation.
+     * Sends a decision with its words, closes its dialog and reads the document again. A refusal of the server that says the
+     * document has changed meanwhile shows it as it is now.
+     * @param call The call.
+     * @param done The notification.
+     */
+    async function decide(call: () => Promise<unknown>, done: string): Promise<void> {
+        try {
+            await call();
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.status === 409) {
+                setDeciding(null);
+                void refreshDocuments(queryClient);
+            }
+
+            throw failure;
+        }
+
+        setDeciding(null);
+        toast(done);
+        await refreshDocuments(queryClient);
+    }
+
+    /**
+     * Confirms that the person has read the document, after a question.
+     */
+    async function acknowledge(): Promise<void> {
+        const agreed = await confirm({
+            title: t`Підтвердити ознайомлення?`,
+            text: t`Автор побачить, що Ви ознайомилися з документом. Скасувати підтвердження не можна.`,
+            confirmText: t`Ознайомлений(а)`,
+        });
+        if (agreed) {
+            await run("acknowledge", () =>
+                decide(() => documentsApi.acknowledge(document.id, document.submittedAt), t`Ознайомлення підтверджено`),
+            );
+        }
+    }
+
+    /**
+     * Takes the document back from its route after a confirmation.
      */
     async function withdraw(): Promise<void> {
         const agreed = await confirm({
             title: t`Відкликати документ?`,
-            text: t`Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову.`,
+            text: t`Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.`,
             confirmText: t`Відкликати`,
         });
         if (agreed) {
@@ -238,8 +284,28 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             </Button>
                         )}
                         {actions.canReject && (
-                            <Button variant="secondary" icon={Ban} disabled={running !== null} onClick={() => setRejecting(true)}>
+                            <Button variant="secondary" icon={Ban} disabled={running !== null} onClick={() => setDeciding("reject")}>
                                 {t`Відмовити`}
+                            </Button>
+                        )}
+                        {actions.canApprove && (
+                            <>
+                                <Button icon={Stamp} disabled={running !== null} onClick={() => setDeciding("approve")}>
+                                    {t`Погодити`}
+                                </Button>
+                                <Button variant="secondary" icon={Ban} disabled={running !== null} onClick={() => setDeciding("decline")}>
+                                    {t`Відхилити`}
+                                </Button>
+                            </>
+                        )}
+                        {actions.canAcknowledge && (
+                            <Button
+                                icon={BookOpenCheck}
+                                busy={running === "acknowledge"}
+                                disabled={running !== null}
+                                onClick={() => void acknowledge()}
+                            >
+                                {t`Ознайомлений(а)`}
                             </Button>
                         )}
                         {/* The next step leads: a draft is sent, a refused document is corrected first (the same file again is the second choice). */}
@@ -254,11 +320,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                     void change(
                                         "submit",
                                         () => documentsApi.setStatus(document.id, "InSigning"),
-                                        t`Документ надіслано на підпис`,
+                                        isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
                                     )
                                 }
                             >
-                                {t`Надіслати на підпис`}
+                                {isSigned ? t`Надіслати на підпис` : t`Надіслати за маршрутом`}
                             </Button>
                         )}
                         {!rejected && editButton}
@@ -331,6 +397,18 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Alert>
                     )}
 
+                    {actions.canApprove && (
+                        <Alert tone="inverse" icon={Stamp} title={t`Документ очікує Вашого погодження`}>
+                            {t`Перегляньте файл і натисніть «Погодити» або «Відхилити». Підпис і ключ для цього не потрібні.`}
+                        </Alert>
+                    )}
+
+                    {actions.canAcknowledge && (
+                        <Alert tone="inverse" icon={BookOpenCheck} title={t`Ознайомтеся з документом`}>
+                            {t`Прочитайте файл і натисніть «Ознайомлений(а)». Підпис і ключ для цього не потрібні.`}
+                        </Alert>
+                    )}
+
                     {rejected && (
                         <Alert tone="danger" icon={Ban} title={t`Документ відхилено`}>
                             {refusal && (
@@ -339,7 +417,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 </p>
                             )}
                             {actions.canEdit && (
-                                <p>{t`Виправте документ або надішліть його без змін. Хто вже підписав цей файл, не підписуватиме знову.`}</p>
+                                <p>
+                                    {isSigned
+                                        ? t`Виправте документ або надішліть його без змін. Хто вже підписав цей файл, не підписуватиме знову.`
+                                        : t`Виправте документ або надішліть його без змін.`}
+                                    {othersDecide && ` ${t`Погодження та ознайомлення потрібно буде підтвердити ще раз.`}`}
+                                </p>
                             )}
                         </Alert>
                     )}
@@ -424,7 +507,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 ],
                                 [t`Автор`, <PersonName key="author" name={document.author.fullName} photoId={document.author.photoId} />],
                                 [t`Створено`, formatDateTime(document.createdAt)],
-                                [t`Надіслано на підпис`, document.submittedAt && formatDateTime(document.submittedAt)],
+                                [t`Надіслано`, document.submittedAt && formatDateTime(document.submittedAt)],
                                 [rejected ? t`Відхилено` : t`Завершено`, document.completedAt && formatDateTime(document.completedAt)],
                                 [t`Статус до архіву`, formerStatus],
                             ]}
@@ -435,9 +518,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 items={[
                                     [
                                         t`Підпис`,
-                                        document.signature.format === "CAdES"
-                                            ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
-                                            : signatureName(document.signature.format, document.signature.level),
+                                        isSigned ? signatureText : null,
                                     ],
                                     [
                                         "SHA-256",
@@ -473,7 +554,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         signed && (
                             <>
                                 <ButtonLink to="/documents?scope=AwaitingMe" variant="secondary">
-                                    {t`До документів на підпис`}
+                                    {t`До документів, що очікують на мене`}
                                 </ButtonLink>
                                 <Button onClick={closeSigning}>{t`Готово`}</Button>
                             </>
@@ -501,81 +582,45 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             )}
 
             {actions.canReject && (
-                <RejectDialog
-                    open={rejecting}
-                    documentId={document.id}
-                    onClose={() => setRejecting(false)}
-                    onRejected={async () => {
-                        setRejecting(false);
-                        await refreshDocuments(queryClient);
-                        toast(t`Документ відхилено`);
-                    }}
+                <DecisionDialog
+                    refusal
+                    open={deciding === "reject"}
+                    title={t`Відмовити в підписанні?`}
+                    description={t`Автор побачить причину й зможе виправити документ.`}
+                    action={t`Відмовити`}
+                    icon={Ban}
+                    onClose={() => setDeciding(null)}
+                    onDecide={(reason) => decide(() => documentsApi.reject(document.id, reason), t`Документ відхилено`)}
                 />
             )}
+
+            {actions.canApprove && (
+                <>
+                    <DecisionDialog
+                        open={deciding === "approve"}
+                        title={t`Погодити документ?`}
+                        description={t`Рішення побачать усі, кому доступний документ. Скасувати його не можна.`}
+                        action={t`Погодити`}
+                        icon={Stamp}
+                        onClose={() => setDeciding(null)}
+                        onDecide={(comment) =>
+                            decide(() => documentsApi.approve(document.id, document.submittedAt, comment), t`Документ погоджено`)
+                        }
+                    />
+                    <DecisionDialog
+                        refusal
+                        open={deciding === "decline"}
+                        title={t`Відхилити документ?`}
+                        description={t`Документ повернеться до автора. Він побачить причину й зможе виправити документ.`}
+                        action={t`Відхилити`}
+                        icon={Ban}
+                        onClose={() => setDeciding(null)}
+                        onDecide={(reason) =>
+                            decide(() => documentsApi.declineApproval(document.id, document.submittedAt, reason), t`Документ відхилено`)
+                        }
+                    />
+                </>
+            )}
         </>
-    );
-}
-
-/**
- * Props of {@link RejectDialog}.
- */
-interface RejectDialogProps {
-    readonly open: boolean;
-    readonly documentId: string;
-    readonly onClose: () => void;
-    readonly onRejected: () => Promise<void>;
-}
-
-/**
- * Asks for the reason of a refusal to sign.
- * @param props The props.
- * @returns The dialog.
- */
-function RejectDialog({ open, documentId, onClose, onRejected }: RejectDialogProps) {
-    const { t } = useLingui();
-    const schema = z.object({
-        reason: z
-            .string()
-            .trim()
-            .min(1, t`Вкажіть причину відмови.`)
-            .max(1000, t`Причина не може бути довшою за 1000 символів.`),
-    });
-    const { register, handleSubmit, formState, reset } = useForm({ resolver: zodResolver(schema), defaultValues: { reason: "" } });
-
-    /**
-     * Sends the refusal.
-     * @param values The form values.
-     */
-    async function reject(values: z.infer<typeof schema>): Promise<void> {
-        try {
-            await documentsApi.reject(documentId, values.reason);
-            reset();
-            await onRejected();
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
-        }
-    }
-
-    return (
-        <Dialog
-            open={open}
-            onClose={onClose}
-            title={t`Відмовити в підписанні?`}
-            description={t`Автор побачить причину й зможе виправити документ.`}
-        >
-            <form className={layout.stack} noValidate onSubmit={handleSubmit(reject)}>
-                <Field label={t`Причина`} required error={formState.errors.reason?.message}>
-                    {(control) => <Textarea {...control} {...register("reason")} maxLength={1000} />}
-                </Field>
-                <DialogActions>
-                    <Button variant="secondary" onClick={onClose}>
-                        {t`Скасувати`}
-                    </Button>
-                    <Button type="submit" variant="danger" icon={Ban} busy={formState.isSubmitting}>
-                        {t`Відмовити`}
-                    </Button>
-                </DialogActions>
-            </form>
-        </Dialog>
     );
 }

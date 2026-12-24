@@ -96,6 +96,12 @@ export function Content() {
                     <td>A set of permissions an administrator assigns together with a position.</td>
                 </tr>
                 <tr>
+                    <th scope="row">Route</th>
+                    <td>
+                        The people who approve, sign or read a document, and the <Ref to="documents-route">stages</Ref> in which they do it.
+                    </td>
+                </tr>
+                <tr>
                     <th scope="row">Signature format</th>
                     <td>
                         How a signature is stored: inside the PDF, in a separate file or in an archive with the document. More on this:{" "}
@@ -105,12 +111,6 @@ export function Content() {
                 <tr>
                     <th scope="row">Signer</th>
                     <td>A person the author added to the route to sign the document.</td>
-                </tr>
-                <tr>
-                    <th scope="row">Signing route</th>
-                    <td>
-                        The list of a document's signers and the <Ref to="documents-route">order</Ref> in which they sign.
-                    </td>
                 </tr>
                 <tr>
                     <th scope="row">Taxpayer ID</th>

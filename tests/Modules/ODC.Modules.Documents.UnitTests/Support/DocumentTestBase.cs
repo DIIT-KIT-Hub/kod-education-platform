@@ -70,7 +70,7 @@ public abstract class DocumentTestBase : IDisposable
     /// </summary>
     /// <param name="signers">The signers in route order.</param>
     /// <param name="submit">Whether to send it for signing at once.</param>
-    /// <param name="mode">The signing mode.</param>
+    /// <param name="parallel">Whether everyone signs on one stage (else one after another).</param>
     /// <param name="file">The file (a PDF by default).</param>
     /// <param name="unit">The unit (the HR division of A by default).</param>
     /// <param name="title">The title.</param>
@@ -79,25 +79,25 @@ public abstract class DocumentTestBase : IDisposable
     internal CreateDocumentCommand Create(
         IReadOnlyList<User> signers,
         bool submit = false,
-        SigningMode mode = SigningMode.Sequential,
+        bool parallel = false,
         FileUpload? file = null,
         Guid? unit = null,
         string title = "Наказ про відпустки",
         SignatureFormat format = SignatureFormat.CAdES)
-        => new(title, "Опис", DocumentKind.Order, unit ?? World.World.AHr.Id, mode, [.. signers.Select(static s => s.Id)], Profile(format), submit, file ?? Upload());
+        => new(title, "Опис", DocumentKind.Order, unit ?? World.World.AHr.Id, RouteOf.Signers(parallel, [.. signers.Select(static s => s.Id)]), Profile(format), submit, file ?? Upload());
 
     /// <summary>
     /// Creates a document as the author of A and returns it.
     /// </summary>
     /// <param name="submit">Whether to send it for signing at once.</param>
-    /// <param name="mode">The signing mode.</param>
+    /// <param name="parallel">Whether everyone signs on one stage (else one after another).</param>
     /// <param name="format">The signature format of the route.</param>
     /// <param name="signers">The signers (SignerA, then SignerA2, by default).</param>
     /// <returns>The identifier.</returns>
-    internal async Task<Guid> CreateAsync(bool submit = true, SigningMode mode = SigningMode.Sequential, SignatureFormat format = SignatureFormat.CAdES, params User[] signers)
+    internal async Task<Guid> CreateAsync(bool submit = true, bool parallel = false, SignatureFormat format = SignatureFormat.CAdES, params User[] signers)
     {
         var route = signers.Length > 0 ? signers : [World.SignerA, World.SignerA2];
-        return (await World.As(World.AuthorA).SendAsync(Create(route, submit, mode, format: format))).Ok();
+        return (await World.As(World.AuthorA).SendAsync(Create(route, submit, parallel, format: format))).Ok();
     }
 
     /// <summary>

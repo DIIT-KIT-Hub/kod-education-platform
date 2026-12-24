@@ -7,6 +7,7 @@ import {
     ChevronRight,
     CircleCheck,
     FilePlus,
+    FileClock,
     FileSignature,
     Hourglass,
     Newspaper,
@@ -37,7 +38,7 @@ import styles from "./HomePage.module.css";
 const greetings = { morning: msg`Доброго ранку`, day: msg`Добрий день`, evening: msg`Добрий вечір` } as const;
 
 /**
- * The home page: greeting, key figures, documents awaiting the user's signature and the latest news
+ * The home page: greeting, key figures, documents awaiting the user and the latest news
  * of the cabinet (everyone reads them; a person without documents sees them alone, over the whole width).
  * @returns The page.
  */
@@ -105,9 +106,9 @@ export function HomePage() {
                     {canDocuments && (
                         <section className={[layout.colsStats, styles.stats, layout.stagger].join(" ")} aria-label={t`Показники`}>
                             <StatCard
-                                label={t`Очікують мого підпису`}
+                                label={t`Очікують на мене`}
                                 value={formatNumber(summary.data.awaitingMyDecision)}
-                                icon={Signature}
+                                icon={FileClock}
                                 {...awaitingTarget}
                                 inverse={summary.data.awaitingMyDecision > 0}
                             />
@@ -118,7 +119,7 @@ export function HomePage() {
                                 {...target((item) => item.myDrafts, "/documents?scope=Authored&status=Draft")}
                             />
                             <StatCard
-                                label={t`Мої документи на підписанні`}
+                                label={t`Мої документи на розгляді`}
                                 value={formatNumber(summary.data.myInSigning)}
                                 icon={Hourglass}
                                 {...target((item) => item.myInSigning, "/documents?scope=Authored&status=InSigning")}
@@ -143,7 +144,7 @@ export function HomePage() {
                     <div className={canDocuments ? layout.split : undefined}>
                         {canDocuments && (
                             <Card
-                                title={t`Очікують мого підпису`}
+                                title={t`Очікують на мене`}
                                 subtitle={t`Документи, де зараз Ваша черга`}
                                 actions={
                                     <ButtonLink {...awaitingTarget} variant="ghost" size="sm" iconEnd={ArrowRight}>
@@ -154,7 +155,7 @@ export function HomePage() {
                                 {summary.data.awaiting.length === 0 ? (
                                     <EmptyState
                                         icon={CircleCheck}
-                                        title={t`Немає документів на підпис`}
+                                        title={t`Немає документів, що очікують на Вас`}
                                         text={t`Коли надійде Ваша черга, документ з'явиться тут.`}
                                     />
                                 ) : (

@@ -14,12 +14,12 @@ export function Content() {
             <Table caption="Differences between archiving and deleting" columns={["Action", "For which documents", "Can it be undone"]}>
                 <tr>
                     <th scope="row">Archiving</th>
-                    <td>Signed and rejected documents, and drafts with annulled signatures.</td>
+                    <td>Signed, approved and rejected documents, and drafts with annulled signatures.</td>
                     <td>Yes, at any time. The files and signatures are kept.</td>
                 </tr>
                 <tr>
                     <th scope="row">Deleting</th>
-                    <td>Only documents that nobody has ever signed.</td>
+                    <td>Documents that nobody has ever signed, except approved ones.</td>
                     <td>No. The document and its file are gone for good.</td>
                 </tr>
             </Table>
@@ -58,14 +58,14 @@ export function Content() {
             <p>The buttons depend on the document and your permissions:</p>
             <ul>
                 <li>
-                    There's no <Ui>Delete</Ui> button — someone has signed the document before, or it's in the archive.
+                    There's no <Ui>Delete</Ui> button — someone has signed the document before, it's approved, or it's in the archive.
                 </li>
                 <li>
-                    There's no <Ui>Move to the archive</Ui> button — the document is still being signed, or it's a draft without signatures.
+                    There's no <Ui>Move to the archive</Ui> button — the document is still in progress, or it's a draft without signatures.
                     Delete such a draft.
                 </li>
                 <li>
-                    Both are missing — the document is still being signed or someone else created it. Wait until it's signed or contact its
+                    Both are missing — the document is still in progress or someone else created it. Wait until it's complete or contact its
                     author.
                 </li>
             </ul>

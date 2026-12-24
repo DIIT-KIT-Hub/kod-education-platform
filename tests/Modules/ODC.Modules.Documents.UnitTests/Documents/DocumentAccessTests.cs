@@ -86,9 +86,9 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
 
         Assert.Equal("Автор Анна", document.Author.FullName);
         Assert.Equal(World.World.AHr.Id, document.Unit.Id);
-        Assert.Equal([1, 2], document.Signers.Select(static s => s.Order));
-        Assert.NotNull(document.Signers[0].Position);
-        Assert.Equal(SignerStatus.Signed, document.Signers[0].Status);
+        Assert.Equal([(1, 1), (2, 1)], document.Stages.Select(static s => (s.Number, s.Participants.Count)));
+        Assert.NotNull(document.Participants()[0].Position);
+        Assert.Equal(SignerStatus.Signed, document.Participants()[0].Status);
         var signature = Assert.Single(document.Signatures);
         Assert.Equal(World.SignerA.Id, signature.UserId);
         Assert.Equal(SignatureFormat.CAdES, signature.Format);
@@ -115,7 +115,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.Equal(4, (await IdsAsync(World.As(World.AuditorB), new ListDocumentsQuery())).Count);
 
         var item = (await signer.SendAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe })).Ok().Items.Single();
-        Assert.True(item.AwaitingMe);
+        Assert.Equal(ParticipantRole.Sign, item.AwaitedRole);
         Assert.Equal("Автор Анна", item.AuthorName);
         Assert.Equal(0, item.SignedCount);
         Assert.Equal(1, item.SignersCount);
@@ -155,7 +155,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var first = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], title: "Положення про архів"))).Ok();
         var second = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "Наказ про премію"))).Ok();
-        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, false, Upload()));
+        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, Upload()));
         var author = World.As(World.AuthorA);
 
         Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Status = DocumentStatus.InSigning }));
@@ -247,7 +247,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         await world.Db.SaveChangesAsync(token);
         var author = World.As(World.AuthorA);
 
-        var signers = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Signers;
+        var signers = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Stages.SelectMany(static s => s.Participants).Select(static p => p.Person).ToList();
         var guest = signers.Single(s => s.Id == World.SignerA.Id);
         Assert.Equal((string.Empty, world.B.Name), (guest.Email, guest.Position));
         Assert.Equal(World.SignerA2.Email, signers.Single(s => s.Id == World.SignerA2.Id).Email);

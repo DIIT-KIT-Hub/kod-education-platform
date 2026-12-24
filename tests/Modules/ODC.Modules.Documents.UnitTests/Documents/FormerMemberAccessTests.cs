@@ -245,5 +245,5 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
     /// <returns>The result.</returns>
     private Task<Result> Save(Guid draft, IReadOnlyList<ODC.Platform.Shared.Domain.Users.User> signers, bool submit)
         => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [.. signers.Select(static s => s.Id)], Cades, submit, null));
+            draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
 }

@@ -63,9 +63,9 @@ export function Content() {
                     </td>
                 </tr>
                 <tr>
-                    <th scope="row">Маршрут підписання</th>
+                    <th scope="row">Маршрут документа</th>
                     <td>
-                        Список підписантів документа й <Ref to="documents-route">порядок</Ref>, у якому вони підписують.
+                        Люди, які погоджують, підписують або читають документ, і <Ref to="documents-route">етапи</Ref>, у яких вони це роблять.
                     </td>
                 </tr>
                 <tr>

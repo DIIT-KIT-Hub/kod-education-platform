@@ -11,12 +11,32 @@ export function Content() {
             <Table caption="Events you are notified about" columns={["Notification", "Who gets it", "Where it leads"]}>
                 <tr>
                     <th scope="row">The document is awaiting your signature</th>
-                    <td>A signer, when their turn comes</td>
+                    <td>A signer, when their stage opens</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">The document is waiting for your approval</th>
+                    <td>A person asked to approve, when their stage opens</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">Please read the document</th>
+                    <td>A person asked to read it, when their stage opens</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">A document has been sent to you for information</th>
+                    <td>A person who gets a copy, when their stage opens</td>
                     <td>To the document</td>
                 </tr>
                 <tr>
                     <th scope="row">All signers signed the document</th>
                     <td>The author of the document</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">The document has been approved</th>
+                    <td>The author of a document whose route has no signers</td>
                     <td>To the document</td>
                 </tr>
                 <tr>
@@ -61,8 +81,8 @@ export function Content() {
             <h2>How many notifications come</h2>
             <ul>
                 <li>
-                    You are told about a document to sign once each time it is sent. If people sign in turn, the notification comes after
-                    the previous signer.
+                    You are told about a document waiting for you once each time it is sent. If your stage isn't the first, the notification comes
+                    when the earlier ones are complete.
                 </li>
                 <li>Unread messages of one chat are gathered into one notification with their number.</li>
             </ul>

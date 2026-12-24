@@ -8,17 +8,15 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Documents.SavedRoutes.Commands.CreateSavedRoute;
 
 /// <summary>
-/// Keeps a signing route under a name.
+/// Keeps a route under a name.
 /// </summary>
 /// <param name="Name">The name.</param>
 /// <param name="IsShared">Whether every author of the organization uses it.</param>
-/// <param name="SigningMode">The signing order.</param>
 /// <param name="Signature">The signature every signer makes (nothing chosen: each document takes the one of its file).</param>
-/// <param name="SignerIds">The signers in signing order.</param>
+/// <param name="Stages">The stages in order.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record CreateSavedRouteCommand(
     string Name,
     bool IsShared,
-    SigningMode SigningMode,
     SignatureChoiceDto Signature,
-    IReadOnlyList<Guid> SignerIds) : ICommand<Result<Guid>>;
+    IReadOnlyList<RouteStage> Stages) : ICommand<Result<Guid>>;

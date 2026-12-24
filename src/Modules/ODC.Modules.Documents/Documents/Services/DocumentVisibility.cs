@@ -17,7 +17,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <see cref="IAccessScope"/>; audit finding TEN-07). A guest — a person of
 /// another organization, or one who left this one — sees only the documents a member sent them for signing, and of a
 /// former member only since they left (<see cref="DocumentSigner.AdmittedAt"/> after <c>Member.LeftAt</c>): never what
-/// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as its signer sees what
+/// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as a participant of its route sees what
 /// they were sent: while the author corrects one that came back, its <see cref="SentVersion"/>
 /// (<see cref="FindShownVersionAsync"/>, <see cref="GetWithheldAsync"/>; review R2-C02).
 /// </summary>
@@ -34,7 +34,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     public bool IsGuest => organization.Access == OrganizationAccess.Guest;
 
     /// <summary>
-    /// The places on routes whose document reached the signer: it is with its signers (<see cref="Document.IsSent"/>),
+    /// The places on routes whose document reached the participant, whatever their role and stage: it is with its participants (<see cref="Document.IsSent"/>),
     /// or it was sent to them before (a refused document keeps the moment it was sent, so a person put on its route while
     /// it is being corrected waits until it is sent again), or it keeps a signature of theirs annulled since they were put
     /// on this route, whose evidence stays theirs to see (they were on the route every time it was sent since, so its last
@@ -50,6 +50,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
         return db.Set<DocumentSigner>().AsNoTracking().Where(s => documents.Any(d => d.Id == s.DocumentId
             && (d.Status == DocumentStatus.InSigning
                 || d.Status == DocumentStatus.Signed
+                || d.Status == DocumentStatus.Approved
                 || d.SubmittedAt >= s.AdmittedAt
                 || d.AnnulledSignatures.Any(a => a.UserId == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
     }

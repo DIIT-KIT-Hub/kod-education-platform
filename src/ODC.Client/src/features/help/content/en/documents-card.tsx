@@ -13,8 +13,8 @@ export function Content() {
             </p>
             <Figure
                 name="documents-card"
-                alt="A document's page: title, status, action buttons, the file, the details, and the signing route with each person's status."
-                caption="The route shows who has signed and whom the document is waiting for."
+                alt="A document's page: title, status, action buttons, the file, the details, and the route with each person's status."
+                caption="The route shows who has done their part and whom the document is waiting for."
             />
 
             <h2>Cards on the page</h2>
@@ -28,8 +28,8 @@ export function Content() {
                     </td>
                 </tr>
                 <tr>
-                    <th scope="row">Signing route</th>
-                    <td>The signing order and each person's position, status and signing date.</td>
+                    <th scope="row">Document route</th>
+                    <td>The stages with each person's position, role, status and date of decision. “Now” marks the current stage.</td>
                 </tr>
                 <tr>
                     <th scope="row">Details</th>
@@ -57,8 +57,12 @@ export function Content() {
                     <Ref to="documents-reject">decline</Ref>;
                 </li>
                 <li>
+                    a person asked to approve or acknowledge can{" "}
+                    <Ref to="documents-decide">approve or decline the document, or confirm that they have read it</Ref>;
+                </li>
+                <li>
                     the author can <Ref to="documents-edit">edit the document</Ref> and{" "}
-                    <Ref to="documents-author">send it for signing or withdraw it</Ref>;
+                    <Ref to="documents-author">send it along its route or withdraw it</Ref>;
                 </li>
                 <li>
                     the author and people who manage the organization's documents can{" "}
@@ -73,7 +77,7 @@ export function Content() {
                 <Ref to="signing-verify">verify it</Ref>.
             </p>
 
-            <h2>If there are many signers</h2>
+            <h2>If there are many participants</h2>
             <p>
                 The route and the signatures are shown ten at a time. To find a person on the route, type their name or position. Among the
                 signatures, type a last name, first name or taxpayer ID.

@@ -6,7 +6,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// </summary>
 /// <param name="OrganizationId">The organization.</param>
 /// <param name="OrganizationCode">Its code (its pages are at <c>/o/{code}/…</c>).</param>
-/// <param name="AwaitingMyDecision">The number of documents waiting for the user's signature there.</param>
+/// <param name="AwaitingMyDecision">The number of documents waiting for the user's signature, approval or acknowledgement there.</param>
 /// <param name="MyDrafts">The number of the user's drafts there.</param>
 /// <param name="MyInSigning">The number of the user's documents on signing routes there.</param>
 /// <param name="SignedThisMonth">The number of documents the user signed there this month.</param>

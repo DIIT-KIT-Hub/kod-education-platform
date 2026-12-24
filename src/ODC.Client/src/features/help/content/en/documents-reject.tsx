@@ -29,10 +29,10 @@ export function Content() {
             />
 
             <h2>What happens after you decline</h2>
-            <p>One refusal stops the signing for everyone:</p>
+            <p>One refusal stops the route for everyone:</p>
             <ul>
                 <li>the author is notified and sees the reason at the top of the document's page;</li>
-                <li>the other signers can no longer sign this document;</li>
+                <li>the other participants can no longer sign or approve this document;</li>
                 <li>signatures that were already added stay in the document.</li>
             </ul>
             <p>
@@ -46,7 +46,7 @@ export function Content() {
                 notification.
             </p>
 
-            <Related topics={["documents-sign", "documents-lifecycle", "documents-edit"]} />
+            <Related topics={["documents-sign", "documents-decide", "documents-edit"]} />
         </>
     );
 }

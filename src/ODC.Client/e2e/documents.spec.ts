@@ -102,15 +102,15 @@ async function createDocument(
     const names: string[] = [];
     for (const email of details.signers) {
         const name = await fullNameOf(page, email);
+        // Everyone else joins the first person's stage; otherwise each gets a stage of their own.
+        if (details.parallel && names.length > 0) {
+            await page.getByRole("button", { name: "Додати учасника до етапу 1" }).click();
+        }
+
         names.push(name);
         await page.getByPlaceholder("Прізвище, ім'я або електронна пошта").fill(email);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await expect(page.getByRole("list").getByText(name).first()).toBeVisible();
-    }
-
-    // The order is asked once there are two signers.
-    if (details.parallel) {
-        await page.getByRole("radio", { name: /Паралельно/ }).check({ force: true });
     }
 
     await page.getByRole("button", { name: details.submit ? "Створити й надіслати на підпис" : "Зберегти чернетку" }).click();
@@ -203,15 +203,15 @@ test.describe.serial("documents", () => {
         cardUrl = await placeOf(page);
 
         await expect(page.getByRole("heading", { name: title })).toBeVisible();
-        await expect(page.getByText("На підписанні").first()).toBeVisible();
-        const route = page.getByRole("heading", { name: "Маршрут підписання" }).locator("xpath=ancestor::section[1] | ancestor::div[1]");
+        await expect(page.getByText("На розгляді").first()).toBeVisible();
+        const route = page.getByRole("heading", { name: "Маршрут документа" }).locator("xpath=ancestor::section[1] | ancestor::div[1]");
         await expect(route.first()).toBeVisible();
         for (const name of names) {
             await expect(page.getByText(name).first()).toBeVisible();
         }
 
-        await expect(page.getByText("Паралельно").first()).toBeVisible();
-        await expect(page.getByText("Очікується підпис")).toHaveCount(2);
+        await expect(page.getByText(/у будь-якому порядку/).first()).toBeVisible();
+        await expect(page.getByText(/Очікується підпис/)).toHaveCount(2);
         // The author is not a signer: no signing buttons, but the file is the registered one.
         await expect(page.getByRole("button", { name: "Підписати" })).toHaveCount(0);
         await expect(page.getByText(`${title}.pdf`).first()).toBeVisible();

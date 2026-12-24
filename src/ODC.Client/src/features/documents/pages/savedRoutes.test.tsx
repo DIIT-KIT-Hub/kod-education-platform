@@ -1,9 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
+import { makeRoute, makeRouteMember } from "@/features/documents/testing/helpers";
 import { makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
+import { chooseOption } from "@/test/signing";
 import { SavedRouteEditorPage } from "./SavedRouteEditorPage";
 import { SavedRoutesPage } from "./SavedRoutesPage";
 
@@ -16,8 +17,7 @@ const shared = makeRoute({
     name: "Комісія",
     isShared: true,
     canEdit: false,
-    signingMode: "Parallel",
-    signers: [makeRouteSigner("u-4", "Мельник Анна"), makeRouteSigner("u-5", "Савченко Іван", false)],
+    stages: [{ participants: [makeRouteMember("u-4", "Мельник Анна", true, "Approve"), makeRouteMember("u-5", "Савченко Іван", false)] }],
 });
 
 /** An author who does not keep the base routes of the organization. */
@@ -63,15 +63,17 @@ describe("SavedRoutesPage", () => {
         const page = renderList([own, shared]);
         await page.user.click(await screen.findByRole("link", { name: "Мої (1)" }));
         const mine = await cardOf("Накази");
-        expect(mine).toHaveTextContent("2 підписанти · Послідовно");
+        expect(mine).toHaveTextContent("2 учасники · 2 етапи");
         expect(within(mine).getByText("Коваль І.")).toBeInTheDocument();
         expect(within(mine).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/documents/routes/r-1/edit");
         expect(within(mine).getByRole("link", { name: "Створити документ" })).toHaveAttribute("href", "/documents/new");
 
         await page.user.click(screen.getByRole("link", { name: "Базові (1)" }));
         const theirs = await cardOf("Комісія");
+        expect(theirs).toHaveTextContent("2 учасники · у будь-якому порядку");
+        expect(within(theirs).getByText("Погоджує")).toBeInTheDocument();
         expect(screen.queryByRole("heading", { name: "Накази" })).not.toBeInTheDocument();
-        expect(within(theirs).getByText("не може підписувати")).toBeInTheDocument();
+        expect(within(theirs).getByText("не може взяти участь")).toBeInTheDocument();
         expect(within(theirs).queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
         expect(within(theirs).queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
         expect(within(theirs).getByRole("link", { name: "Створити копію" })).toBeInTheDocument();
@@ -129,7 +131,7 @@ describe("SavedRoutesPage", () => {
 });
 
 describe("SavedRouteEditorPage", () => {
-    it("creates a route after its name and signers are given", async () => {
+    it("creates a route after its name and people are given", async () => {
         const created = mockApi("post", "/api/v1/saved-routes", { id: "r-9" });
         mockApi("get", "/api/v1/documents/signers", [
             { id: "u-7", fullName: "Бондар Олег", email: "u-7@example.com", position: null, photoId: null },
@@ -153,7 +155,7 @@ describe("SavedRouteEditorPage", () => {
 
         expect(await screen.findByText("Маршрут збережено")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/documents/routes");
-        expect(created[0]?.body).toMatchObject({ name: "накази 2", isShared: false, signatureFormat: null, signerIds: ["u-7"] });
+        expect(created[0]?.body).toMatchObject({ name: "накази 2", isShared: false, signatureFormat: null, stages: [{ participants: [{ userId: "u-7", role: "Sign" }] }] });
     });
 
     it("changes a route, its scope and its format", async () => {
@@ -184,12 +186,28 @@ describe("SavedRouteEditorPage", () => {
         expect(await screen.findByRole("heading", { name: "Новий маршрут" })).toBeInTheDocument();
     });
 
-    it("starts a copy with a free name and without those who may not sign", async () => {
+    it("starts a copy with a free name and without those who may not take part", async () => {
         renderEditor("/documents/routes/new?copy=r-2");
 
         expect(await screen.findByRole("textbox", { name: /Назва маршруту/ })).toHaveValue("Комісія (копія)");
-        expect(screen.getByText(/Зараз не можуть підписувати документи: Савченко Іван/)).toBeInTheDocument();
+        expect(screen.getByText(/Зараз не можуть взяти участь у маршруті: Савченко Іван/)).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: "Прибрати" })).toHaveLength(1);
+    });
+
+    it("keeps no format of the signature with a route nobody signs", async () => {
+        const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
+        const page = renderEditor("/documents/routes/r-1/edit");
+        await chooseOption(page.user, "Що має зробити Коваль Ірина Петрівна", "Погоджує");
+        expect(screen.getByText("Формат підпису для всіх підписантів")).toBeInTheDocument();
+        await chooseOption(page.user, "Що має зробити Шевчук Петро", "Отримує копію");
+        expect(screen.queryByText("Формат підпису для всіх підписантів")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти маршрут" }));
+
+        expect(await screen.findByText("Маршрут оновлено")).toBeInTheDocument();
+        expect(updated[0]?.body).toMatchObject({
+            signatureFormat: null,
+            stages: [{ participants: [{ userId: "u-1", role: "Approve" }] }, { participants: [{ userId: "u-2", role: "Inform" }] }],
+        });
     });
 
     it("shows the server's refusal of a name under the field", async () => {

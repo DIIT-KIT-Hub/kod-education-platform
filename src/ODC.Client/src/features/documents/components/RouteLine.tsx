@@ -1,68 +1,85 @@
 import { Plural, useLingui } from "@lingui/react/macro";
-import type { SavedRouteDto, SigningMode } from "@/shared/api/schema";
-import { signingModeNames } from "@/shared/i18n/display";
+import type { ParticipantRole, SavedRouteDto } from "@/shared/api/schema";
+import { participantRoleNames } from "@/shared/i18n/display";
 import { Avatar } from "@/shared/ui/Avatar";
-import { shortName } from "@/features/documents/lib/savedRoutes";
+import { peopleOf, shortName } from "@/features/documents/lib/savedRoutes";
 import styles from "./RouteLine.module.css";
 
 /**
  * A person on the line.
  */
-interface Stop {
+export interface Stop {
     /** The person. */
     readonly id: string;
     /** The full name; null when nothing is known of the account any more. */
     readonly fullName: string | null;
     /** The profile photo. */
     readonly photoId: string | null;
-    /** False for a person who may not sign now. */
-    readonly canSign?: boolean;
+    /** What the route asks of them. */
+    readonly role: ParticipantRole;
+    /** False for a person who may not take part now. */
+    readonly canTakePart?: boolean;
 }
 
 /**
  * Props of {@link RouteLine} and {@link RouteStops}.
  */
 export interface RouteLineProps {
-    /** The people, in signing order. */
-    readonly signers: readonly Stop[];
-    /** The signing order: a sequential route is one line, the people of a parallel one stand together. */
-    readonly mode: SigningMode;
+    /** The stages in order: the people of one stage stand together, a line leads to the next stage. */
+    readonly stages: readonly (readonly Stop[])[];
 }
 
 /** How many people the small line shows before the rest becomes a number. */
 const maxStops = 4;
 
-/** How many stops the large line shows before the rest becomes a number. */
+/** How many people the large line shows before the rest becomes a number. */
 const maxNamedStops = 8;
 
 /**
- * How many people to show: everyone while they fit, else one fewer than the limit, so the number takes the last place.
- * @param count The number of people.
+ * The stages as far as there is room: everyone while they fit, else one fewer than the limit, so the number of the others
+ * takes the last place.
+ * @param stages The stages.
  * @param limit The most places.
- * @returns The number of people to show.
+ * @returns The stages to show and the people left out.
  */
-function shownOf(count: number, limit: number): number {
-    return count > limit ? limit - 1 : count;
+function cut(stages: RouteLineProps["stages"], limit: number): { readonly shown: Stop[][]; readonly rest: Stop[] } {
+    const people = stages.flat();
+    const count = people.length > limit ? limit - 1 : people.length;
+    const shown: Stop[][] = [];
+    let room = count;
+    for (const stage of stages) {
+        const part = stage.slice(0, room);
+        room -= part.length;
+        if (part.length > 0) {
+            shown.push(part);
+        }
+    }
+
+    return { shown, rest: people.slice(count) };
 }
 
 /**
- * A route at a glance, like a line of the underground: photos joined by a line sign one after another, photos laid over
- * each other sign in any order. A picture beside a text that says the same, so it is hidden from assistive technology.
+ * A route at a glance, like a line of the underground: a line joins the stages, photos laid over each other act at the
+ * same time. A picture beside a text that says the same, so it is hidden from assistive technology.
  * @param props The props.
  * @returns The line.
  */
-export function RouteLine({ signers, mode }: RouteLineProps) {
-    const shown = shownOf(signers.length, maxStops);
+export function RouteLine({ stages }: RouteLineProps) {
+    const { shown, rest } = cut(stages, maxStops);
     return (
-        <span className={styles.line} data-mode={mode} aria-hidden="true">
-            {signers.slice(0, shown).map((signer) => (
-                <span key={signer.id} className={styles.stop} data-closed={signer.canSign === false || undefined}>
-                    <Avatar name={signer.fullName ?? ""} photoId={signer.photoId} size="sm" decorative />
+        <span className={styles.line} aria-hidden="true">
+            {shown.map((stage) => (
+                <span key={stage[0]?.id} className={styles.station}>
+                    {stage.map((person) => (
+                        <span key={person.id} className={styles.stop} data-closed={person.canTakePart === false || undefined}>
+                            <Avatar name={person.fullName ?? ""} photoId={person.photoId} size="sm" decorative />
+                        </span>
+                    ))}
                 </span>
             ))}
-            {signers.length > shown && (
-                <span className={styles.stop}>
-                    <span className={styles.more}>+{signers.length - shown}</span>
+            {rest.length > 0 && (
+                <span className={styles.station}>
+                    <span className={styles.more}>+{rest.length}</span>
                 </span>
             )}
         </span>
@@ -70,32 +87,47 @@ export function RouteLine({ signers, mode }: RouteLineProps) {
 }
 
 /**
- * The whole route with a name under every photo: the stops of a line for a sequential route, separate people for a
- * parallel one.
+ * The whole route by stages, with a name and a role beside every photo.
  * @param props The props.
- * @returns The list of the people.
+ * @returns The list of the stages.
  */
-export function RouteStops({ signers, mode }: RouteLineProps) {
+export function RouteStops({ stages }: RouteLineProps) {
     const { t } = useLingui();
-    const shown = shownOf(signers.length, maxNamedStops);
-    const rest = signers.slice(shown);
-    const names = rest.map((signer) => signer.fullName ?? t`Обліковий запис недоступний`).join(", ");
+    const { shown, rest } = cut(stages, maxNamedStops);
+    const nobodyKnown = t`Обліковий запис недоступний`;
+    const names = rest.map((person) => person.fullName ?? nobodyKnown).join(", ");
     return (
-        <ol className={styles.stops} data-mode={mode}>
-            {signers.slice(0, shown).map((signer) => {
-                const closed = signer.canSign === false;
+        <ol className={styles.stages}>
+            {shown.map((stage, index) => {
+                const number = index + 1;
                 return (
-                    <li key={signer.id} className={styles.named} data-closed={closed || undefined}>
-                        <Avatar name={signer.fullName ?? ""} photoId={signer.photoId} decorative />
-                        <span className={styles.name} title={signer.fullName ?? undefined}>
-                            {signer.fullName ? shortName(signer.fullName) : t`Недоступний`}
-                        </span>
-                        {closed && signer.fullName && <span className={styles.closed}>{t`не може підписувати`}</span>}
+                    <li key={number} className={styles.stage}>
+                        {/* A single stage has no order to tell. */}
+                        {stages.length > 1 && <span className={styles.stageName}>{t`Етап ${number}`}</span>}
+                        <ul className={styles.people}>
+                            {stage.map((person) => {
+                                const closed = person.canTakePart === false;
+                                return (
+                                    <li key={person.id} className={styles.named} data-closed={closed || undefined}>
+                                        <Avatar name={person.fullName ?? ""} photoId={person.photoId} decorative />
+                                        <span className={styles.about}>
+                                            <span className={styles.name} title={person.fullName ?? undefined}>
+                                                {person.fullName ? shortName(person.fullName) : t`Недоступний`}
+                                            </span>
+                                            <span className={styles.role}>{t(participantRoleNames[person.role])}</span>
+                                            {closed && person.fullName && (
+                                                <span className={styles.closed}>{t`не може взяти участь`}</span>
+                                            )}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </li>
                 );
             })}
             {rest.length > 0 && (
-                <li className={styles.named} title={names}>
+                <li className={styles.others} title={names}>
                     <span className={styles.more}>+{rest.length}</span>
                     <span className={styles.name}>{t`ще`}</span>
                 </li>
@@ -105,19 +137,26 @@ export function RouteStops({ signers, mode }: RouteLineProps) {
 }
 
 /**
- * How many people a saved route holds and in which order they sign.
+ * How many people a saved route holds and in how many stages they act.
  * @param props The props.
  * @param props.route The route.
  * @returns The text.
  */
 export function RouteSummary({ route }: { readonly route: SavedRouteDto }) {
     const { t } = useLingui();
-    const count = route.signers.length;
+    const count = peopleOf(route).length;
+    const stages = route.stages.length;
     return (
         <>
-            <Plural value={count} one="# підписант" few="# підписанти" many="# підписантів" other="# підписанта" />
-            {/* One signer has no order. */}
-            {count > 1 && ` · ${t(signingModeNames[route.signingMode])}`}
+            <Plural value={count} one="# учасник" few="# учасники" many="# учасників" other="# учасника" />
+            {/* One person has no order. */}
+            {count > 1 && " · "}
+            {count > 1 &&
+                (stages > 1 ? (
+                    <Plural value={stages} one="# етап" few="# етапи" many="# етапів" other="# етапу" />
+                ) : (
+                    t`у будь-якому порядку`
+                ))}
         </>
     );
 }

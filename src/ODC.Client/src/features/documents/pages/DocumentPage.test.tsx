@@ -70,6 +70,8 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canWithdraw: false,
     canSign: false,
     canReject: false,
+    canApprove: false,
+    canAcknowledge: false,
     canArchive: false,
     canRestore: false,
     canDelete: false,
@@ -123,22 +125,41 @@ function signatureRows(caption: string): (string | null)[][] {
 }
 
 /**
- * A signer of the route.
+ * A participant of the route, a signer by default.
  * @param overrides Changed fields.
- * @returns The signer.
+ * @returns The participant.
  */
-function makeSigner(overrides: Partial<Schemas["DocumentSignerItemDto"]> = {}): Schemas["DocumentSignerItemDto"] {
+function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}): Schemas["DocumentParticipantDto"] {
     return {
         userId: "user-2",
         fullName: "Коваленко Марія Андріївна",
         position: "Начальник відділу",
-        order: 1,
+        role: "Sign",
         status: "Pending",
         decidedAt: null,
         comment: null,
         photoId: null,
         ...overrides,
     };
+}
+
+/**
+ * The stages of a route.
+ * @param current The number of the stage the document is on (0 for none).
+ * @param stages The people of every stage.
+ * @returns The stages.
+ */
+function makeStages(current: number, ...stages: Schemas["DocumentParticipantDto"][][]): Schemas["DocumentStageDto"][] {
+    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants }));
+}
+
+/**
+ * The people the route of the card shows, each by their own row.
+ * @param text A part of every name.
+ * @returns The rows.
+ */
+function routeRows(text: string): HTMLElement[] {
+    return screen.getAllByRole("listitem").filter((item) => item.textContent?.includes(text) && !item.querySelector("li"));
 }
 
 /**
@@ -156,14 +177,13 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Draft",
         archivedFrom: null,
-        signingMode: "Sequential",
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
         unit: { id: "unit-1", name: "Відділ кадрів" },
         file: { fileName: "order.pdf", contentType: "application/pdf", size: 2048, sha256: "ab".repeat(32), isPdf: true },
         createdAt: "2026-11-01T09:30:00Z",
         submittedAt: null,
         completedAt: null,
-        signers: [],
+        stages: [],
         signatures: [],
         actions: noActions,
         combinedSignatureId: null,
@@ -312,7 +332,6 @@ describe("DocumentPage", () => {
         mockDocument(
             makeDocument({
                 kind: "Memo",
-                signingMode: "Parallel",
                 submittedAt: "2026-11-02T08:00:00Z",
                 description: "Графік на 2027 рік.",
             }),
@@ -327,7 +346,7 @@ describe("DocumentPage", () => {
         expect(screen.getByRole("link", { name: "Відділ кадрів" })).toHaveAttribute("href", "/structure/unit-1");
         expect(screen.getByText("Автор").nextElementSibling).toHaveTextContent("Шевченко Тарас Григорович");
         expect(screen.getByText("Створено").nextElementSibling).toHaveTextContent("01.11.2026, 11:30");
-        expect(screen.getByText("Надіслано на підпис").nextElementSibling).toHaveTextContent("02.11.2026, 10:00");
+        expect(screen.getByText("Надіслано").nextElementSibling).toHaveTextContent("02.11.2026, 10:00");
         // What has not happened has no row.
         expect(screen.queryByText("Завершено")).not.toBeInTheDocument();
         expect(screen.getByText("Графік на 2027 рік.")).toBeInTheDocument();
@@ -343,14 +362,14 @@ describe("DocumentPage", () => {
         expect(screen.queryByRole("link", { name: "«Перевірка підпису»" })).not.toBeInTheDocument();
     });
 
-    it("says there are no signers yet and shows no empty card of signatures", async () => {
+    it("says there is nobody on the route yet and shows no empty card of signatures", async () => {
         mockDocument(makeDocument());
         renderDocument();
 
         await loaded();
         expect(screen.queryByRole("heading", { name: "Підписи" })).not.toBeInTheDocument();
-        expect(screen.queryByText("Надіслано на підпис")).not.toBeInTheDocument();
-        expect(screen.getByText("Підписантів не додано")).toBeInTheDocument();
+        expect(screen.queryByText("Надіслано")).not.toBeInTheDocument();
+        expect(screen.getByText("Учасників не додано")).toBeInTheDocument();
         expect(screen.queryByText(/Це оригінал без підписів/)).not.toBeInTheDocument();
         expect(screen.queryByText("Документ з усіма підписами")).not.toBeInTheDocument();
     });
@@ -562,14 +581,16 @@ describe("DocumentPage", () => {
         mockDocument(
             makeDocument({
                 status: "InSigning",
-                signers: Array.from({ length: 45 }, (_, index) =>
-                    makeSigner({
-                        userId: `u${index + 1}`,
-                        order: index + 1,
-                        fullName: `Підписант Номер${index + 1}`,
-                        position: index === 44 ? "Головний бухгалтер" : "Інженер",
-                        status: index < 23 ? "Signed" : "Pending",
-                    }),
+                stages: makeStages(
+                    24,
+                    ...Array.from({ length: 45 }, (_, index) => [
+                        makeSigner({
+                            userId: `u${index + 1}`,
+                            fullName: `Підписант Номер${index + 1}`,
+                            position: index === 44 ? "Головний бухгалтер" : "Інженер",
+                            status: index < 23 ? "Signed" : "Pending",
+                        }),
+                    ]),
                 ),
             }),
         );
@@ -577,13 +598,10 @@ describe("DocumentPage", () => {
 
         await loaded();
         const orders = () =>
-            screen
-                .getAllByRole("listitem")
-                .filter((item) => item.textContent?.includes("Підписант"))
-                .map((item) => /Номер(\d+)/.exec(item.textContent ?? "")?.[1]);
-        expect(screen.getByText("Послідовно · підписали 23 з 45")).toBeInTheDocument();
+            routeRows("Підписант").map((item) => /Номер(\d+)/.exec(item.textContent ?? "")?.[1]);
+        expect(screen.getByText("45 етапів · виконано 23 з 45")).toBeInTheDocument();
         expect(orders()).toEqual(["21", "22", "23", "24", "25", "26", "27", "28", "29", "30"]);
-        expect(screen.getByText("Очікується підпис")).toBeInTheDocument();
+        expect(screen.getByText(/Очікується підпис/)).toBeInTheDocument();
         expect(screen.getByText("21–30 з 45")).toBeInTheDocument();
 
         const next = screen.getByRole("button", { name: "Наступна сторінка" });
@@ -604,66 +622,104 @@ describe("DocumentPage", () => {
         await waitFor(() => expect(orders()[0]).toBe("21"));
     });
 
-    it("shows the signing route with every signer's state", async () => {
+    it("shows the route with every signer's state", async () => {
         mockDocument(
             makeDocument({
                 status: "Rejected",
-                signers: [
-                    makeSigner({ userId: "u1", fullName: "Перший Підписант", status: "Signed", decidedAt: "2026-11-03T10:00:00Z" }),
-                    makeSigner({
-                        userId: "u2",
-                        order: 2,
-                        fullName: "Другий Підписант",
-                        position: null,
-                        status: "Rejected",
-                        decidedAt: "2026-11-04T10:00:00Z",
-                        comment: "Невірна дата в пункті 2.",
-                    }),
-                    makeSigner({ userId: "u3", order: 3, fullName: "Третій Підписант" }),
-                ],
+                stages: makeStages(
+                    0,
+                    [makeSigner({ userId: "u1", fullName: "Перший Підписант", status: "Signed", decidedAt: "2026-11-03T10:00:00Z" })],
+                    [
+                        makeSigner({
+                            userId: "u2",
+                            fullName: "Другий Підписант",
+                            position: null,
+                            status: "Rejected",
+                            decidedAt: "2026-11-04T10:00:00Z",
+                            comment: "Невірна дата в пункті 2.",
+                        }),
+                    ],
+                    [makeSigner({ userId: "u3", fullName: "Третій Підписант" })],
+                ),
             }),
         );
         renderDocument();
 
         await loaded();
         expect(screen.getByText("Перший Підписант")).toBeInTheDocument();
-        expect(screen.getByText("Підписано · 03.11.2026, 12:00")).toBeInTheDocument();
-        expect(screen.getByText("Відмова · 04.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("Підписує · Підписано · 03.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("Підписує · Відмова · 04.11.2026, 12:00")).toBeInTheDocument();
         // The reason stands once, at the top of the card with the name of who refused.
         expect(screen.getByText("Другий Підписант: Невірна дата в пункті 2.")).toBeInTheDocument();
         expect(screen.getAllByText(/Невірна дата в пункті 2\./)).toHaveLength(1);
-        expect(screen.getByText("Послідовно · підписали 1 з 3")).toBeInTheDocument();
+        expect(screen.getByText("3 етапи · виконано 1 з 3")).toBeInTheDocument();
         expect(screen.getByText("Третій Підписант")).toBeInTheDocument();
         // A rejected document waits for nobody.
-        expect(screen.getByText("Не підписано")).toBeInTheDocument();
-        expect(screen.queryByText("Очікується підпис")).not.toBeInTheDocument();
+        expect(screen.getByText("Підписує · Не підписано")).toBeInTheDocument();
+        expect(screen.queryByText(/Очікується підпис/)).not.toBeInTheDocument();
         expect(screen.getAllByText("Начальник відділу")).toHaveLength(2);
     });
 
     it.each([
-        { status: "InSigning", signingMode: "Sequential", states: ["Очікується підпис", "Очікує своєї черги"] },
-        { status: "InSigning", signingMode: "Parallel", states: ["Очікується підпис", "Очікується підпис"] },
-        { status: "Draft", signingMode: "Sequential", states: ["Ще не надіслано", "Ще не надіслано"] },
-    ] as const)("says whom a document ($status, $signingMode) waits for", async ({ status, signingMode, states }) => {
+        { status: "InSigning", order: "in turn", states: ["Очікується підпис", "Очікує своєї черги"] },
+        { status: "InSigning", order: "at once", states: ["Очікується підпис", "Очікується підпис"] },
+        { status: "Draft", order: "in turn", states: ["Ще не надіслано", "Ще не надіслано"] },
+    ] as const)("says whom a document ($status, $order) waits for", async ({ status, order, states }) => {
+        const people = [
+            makeSigner({ userId: "u1", fullName: "Перший Підписант" }),
+            makeSigner({ userId: "u2", fullName: "Другий Підписант" }),
+        ];
         mockDocument(
             makeDocument({
                 status,
-                signingMode,
-                signers: [
-                    makeSigner({ userId: "u1", fullName: "Перший Підписант" }),
-                    makeSigner({ userId: "u2", order: 2, fullName: "Другий Підписант" }),
-                ],
+                stages: makeStages(status === "Draft" ? 0 : 1, ...(order === "at once" ? [people] : people.map((person) => [person]))),
             }),
         );
         renderDocument();
 
         await loaded();
-        const route = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("Підписант"));
+        const route = routeRows("Підписант");
         expect(route).toHaveLength(2);
         states.forEach((state, index) => expect(route[index]).toHaveTextContent(state));
-        // Only a route signed in turn is a numbered list.
-        expect(route[0]?.parentElement?.tagName).toBe(signingMode === "Parallel" ? "UL" : "OL");
-        expect(route[1]?.textContent?.startsWith("2")).toBe(signingMode === "Sequential");
+        // Only a route of several stages names them, and marks the one the document is on.
+        expect(screen.queryAllByRole("heading", { name: /^Етап \d$/ })).toHaveLength(order === "at once" ? 0 : 2);
+        expect(screen.queryAllByText("Зараз")).toHaveLength(status === "InSigning" && order === "in turn" ? 1 : 0);
+    });
+
+    it("tells what the route asks of everyone and what they answered", async () => {
+        mockDocument(
+            makeDocument({
+                status: "InSigning",
+                stages: makeStages(
+                    2,
+                    [
+                        makeSigner({ userId: "u1", fullName: "Учасник Перший", role: "Approve", status: "Approved", comment: "Без зауважень." }),
+                        makeSigner({ userId: "u2", fullName: "Учасник Другий", role: "Inform", status: "Informed" }),
+                    ],
+                    [
+                        makeSigner({ userId: "u3", fullName: "Учасник Третій", role: "Acknowledge" }),
+                        makeSigner({ userId: "u4", fullName: "Учасник Четвертий", role: "Approve" }),
+                    ],
+                    [makeSigner({ userId: "u5", fullName: "Учасник П'ятий", role: "Inform" })],
+                ),
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        // Those who only get a copy are not counted: nothing is asked of them.
+        expect(screen.getByText("3 етапи · виконано 1 з 3")).toBeInTheDocument();
+        const rows = routeRows("Учасник");
+        [
+            "Погоджує · Погоджено",
+            "Отримує копію · Копію надіслано",
+            "Ознайомлюється · Очікується ознайомлення",
+            "Погоджує · Очікується погодження",
+            "Отримує копію · Отримає копію, коли відкриється етап",
+        ].forEach((text, index) => expect(rows[index]).toHaveTextContent(text));
+        expect(rows[0]).toHaveTextContent("Без зауважень.");
+        // The format of a signature says nothing of a document nobody signs.
+        expect(screen.queryByText("Підпис")).not.toBeInTheDocument();
     });
 
     it("keeps the reason of a refusal in the route of an archived document", async () => {
@@ -671,7 +727,9 @@ describe("DocumentPage", () => {
             makeDocument({
                 status: "Archived",
                 archivedFrom: "Rejected",
-                signers: [makeSigner({ status: "Rejected", decidedAt: "2026-11-04T10:00:00Z", comment: "Невірна дата в пункті 2." })],
+                stages: makeStages(0, [
+                    makeSigner({ status: "Rejected", decidedAt: "2026-11-04T10:00:00Z", comment: "Невірна дата в пункті 2." }),
+                ]),
             }),
         );
         renderDocument();
@@ -689,6 +747,9 @@ describe("DocumentPage", () => {
         for (const name of [
             "Підписати",
             "Відмовити",
+            "Погодити",
+            "Відхилити",
+            "Ознайомлений(а)",
             "Надіслати на підпис",
             "Відкликати",
             "Перемістити в архів",
@@ -711,6 +772,8 @@ describe("DocumentPage", () => {
                     canWithdraw: true,
                     canSign: true,
                     canReject: true,
+                    canApprove: true,
+                    canAcknowledge: true,
                     canArchive: true,
                     canRestore: true,
                     canDelete: true,
@@ -723,6 +786,9 @@ describe("DocumentPage", () => {
         for (const name of [
             "Підписати",
             "Відмовити",
+            "Погодити",
+            "Відхилити",
+            "Ознайомлений(а)",
             "Надіслати на підпис",
             "Відкликати",
             "Перемістити в архів",
@@ -739,7 +805,7 @@ describe("DocumentPage", () => {
         mockDocument(
             makeDocument({
                 status: "Rejected",
-                signers: [makeSigner({ status: "Rejected", comment: "Невірна дата." })],
+                stages: makeStages(0, [makeSigner({ status: "Rejected", comment: "Невірна дата." })]),
                 actions: { ...noActions, canEdit: true, canSubmit: true },
             }),
         );
@@ -757,13 +823,84 @@ describe("DocumentPage", () => {
     });
 
     it("tells the reason, but no way to fix, to someone who cannot edit the rejected document", async () => {
-        mockDocument(makeDocument({ status: "Rejected", signers: [makeSigner({ status: "Rejected", comment: "Невірна дата." })] }));
+        mockDocument(
+            makeDocument({ status: "Rejected", stages: makeStages(0, [makeSigner({ status: "Rejected", comment: "Невірна дата." })]) }),
+        );
         renderDocument();
 
         await loaded();
         const alert = screen.getByRole("alert");
         expect(alert).toHaveTextContent("Коваленко Марія Андріївна: Невірна дата.");
         expect(alert).not.toHaveTextContent("Виправте документ");
+    });
+
+    describe("decisions", () => {
+        const sent = "2026-11-02T08:00:00Z";
+
+        it("approves the document as it was sent, with a comment", async () => {
+            const loads = mockDocument(
+                makeDocument({ status: "InSigning", submittedAt: sent, actions: { ...noActions, canApprove: true } }),
+            );
+            const calls = mockApi("post", "/api/v1/documents/{id}/approval", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            expect(screen.getByText("Документ очікує Вашого погодження")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Погодити" }));
+            const question = await dialog("Погодити документ?");
+            await user.type(question.getByRole("textbox", { name: /Коментар/ }), "Без зауважень.");
+            await user.click(question.getByRole("button", { name: "Погодити" }));
+
+            expect(await screen.findByText("Документ погоджено")).toBeInTheDocument();
+            expect(calls.map((call) => call.body)).toEqual([{ submittedAt: sent, comment: "Без зауважень." }]);
+            expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+            await waitFor(() => expect(loads).toHaveLength(2));
+        });
+
+        it("declines an approval only with a reason", async () => {
+            mockDocument(makeDocument({ status: "InSigning", submittedAt: sent, actions: { ...noActions, canApprove: true } }));
+            const calls = mockApi("post", "/api/v1/documents/{id}/approval-refusal", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            await user.click(screen.getByRole("button", { name: "Відхилити" }));
+            const question = await dialog("Відхилити документ?");
+            await user.click(question.getByRole("button", { name: "Відхилити" }));
+            expect(await question.findByText("Вкажіть причину відмови.")).toBeInTheDocument();
+            expect(calls).toHaveLength(0);
+            await user.type(question.getByRole("textbox", { name: /Причина/ }), "Невірна дата.");
+            await user.click(question.getByRole("button", { name: "Відхилити" }));
+
+            await waitFor(() => expect(calls.map((call) => call.body)).toEqual([{ submittedAt: sent, reason: "Невірна дата." }]));
+        });
+
+        it("confirms the acknowledgement after a question", async () => {
+            mockDocument(makeDocument({ status: "InSigning", submittedAt: sent, actions: { ...noActions, canAcknowledge: true } }));
+            const calls = mockApi("post", "/api/v1/documents/{id}/acknowledgement", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            await user.click(screen.getByRole("button", { name: "Ознайомлений(а)" }));
+            await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Ознайомлений(а)" }));
+
+            expect(await screen.findByText("Ознайомлення підтверджено")).toBeInTheDocument();
+            expect(calls.map((call) => call.body)).toEqual([{ submittedAt: sent }]);
+        });
+
+        it("shows the document anew when it has changed since it was opened", async () => {
+            const loads = mockDocument(
+                makeDocument({ status: "InSigning", submittedAt: sent, actions: { ...noActions, canApprove: true } }),
+            );
+            mockApi("post", "/api/v1/documents/{id}/approval", () => problem(409, "document_changed", "Документ змінено."));
+            const { user } = renderDocument();
+
+            await loaded();
+            await user.click(screen.getByRole("button", { name: "Погодити" }));
+            await user.click((await dialog("Погодити документ?")).getByRole("button", { name: "Погодити" }));
+
+            expect(await screen.findByText("Документ змінено.")).toBeInTheDocument();
+            await waitFor(() => expect(loads).toHaveLength(2));
+        });
     });
 
     describe("status changes", () => {
@@ -821,7 +958,7 @@ describe("DocumentPage", () => {
             await user.click(screen.getByRole("button", { name: "Відкликати" }));
             const question = await dialog("Відкликати документ?");
             expect(
-                question.getByText("Підписанти більше не бачитимуть його серед документів на підпис. Після змін надішліть документ знову."),
+                question.getByText("Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову."),
             ).toBeInTheDocument();
             await user.click(question.getByRole("button", { name: "Відкликати" }));
 
@@ -1109,7 +1246,7 @@ describe("DocumentPage", () => {
             await user.click(screen.getByRole("button", { name: "Підписати" }));
             const signing = await dialog("Підписання документа");
             await user.click(signing.getByRole("button", { name: "wizard signed" }));
-            await user.click(await signing.findByRole("link", { name: "До документів на підпис" }));
+            await user.click(await signing.findByRole("link", { name: "До документів, що очікують на мене" }));
 
             expect(await navigatedTo()).toBe("/documents");
             expect(router.state.location.state).toMatchObject({ view: "scope=AwaitingMe" });

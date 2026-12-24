@@ -2,3 +2,49 @@
 .search {
     display: flex;
 }
+
+.stages {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stage {
+    min-width: 0;
+}
+
+/* A sheet for every stage; the one the document stands on is outlined. */
+.stage[data-framed] {
+    padding: var(--ds-space-4) var(--ds-space-4) 0;
+    border: 1.5px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+}
+
+.stage[data-current] {
+    border-color: var(--ds-color-text);
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-2);
+    margin-bottom: var(--ds-space-3);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
+}
+
+/* What an approver wrote, as they wrote it. */
+.comment {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}

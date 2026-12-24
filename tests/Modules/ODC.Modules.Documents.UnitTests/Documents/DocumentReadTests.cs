@@ -26,7 +26,7 @@ public sealed class DocumentReadTests(PostgresDatabase database) : DocumentTestB
 
         var details = (await World.As(World.AuthorA, db).SendAsync(new GetDocumentQuery(id))).Ok();
 
-        Assert.Equal(2, details.Signers.Count);
+        Assert.Equal(2, details.Participants().Count);
 
         // The check of the access answers one value and joins no collection: its sub-queries multiply nothing.
         var reads = sql.Executions

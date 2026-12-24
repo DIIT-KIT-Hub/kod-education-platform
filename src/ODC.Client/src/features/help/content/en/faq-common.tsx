@@ -45,20 +45,19 @@ export function Content() {
             </Question>
             <Question title="Why can't I see a document I was told about?">
                 <p>
-                    Signers see a document only after its author sends it for signing. Seeing the documents of a unit or the whole
+                    The participants of a route see a document only after its author sends it. Seeing the documents of a unit or the whole
                     organization takes a separate permission. Learn more: <Ref to="documents-visibility" />.
                 </p>
             </Question>
             <Question title="My document was rejected. What now?">
                 <p>
-                    Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who
-                    have already signed don't sign twice. Learn more: <Ref to="documents-edit" />.
+                    Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who have already signed don't sign twice, but approvals and acknowledgements have to be given again. Learn more: <Ref to="documents-edit" />.
                 </p>
             </Question>
-            <Question title="Can I change a document already sent for signing?">
+            <Question title="Can I change a document I've already sent?">
                 <p>
                     Yes, as long as nobody has signed it: the author clicks <Ui>Withdraw</Ui> and edits the document. After the first
-                    signature it can be changed only if one of the signers declines. Learn more: <Ref to="documents-author" />.
+                    signature it can be changed only if someone it is waiting for declines it. Learn more: <Ref to="documents-author" />.
                 </p>
             </Question>
             <Question title="Does my key or its password reach the server?">

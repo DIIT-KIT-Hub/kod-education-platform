@@ -13,9 +13,9 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="AuthorName">The author's name.</param>
 /// <param name="UnitName">The unit name.</param>
 /// <param name="CreatedAt">The creation moment.</param>
-/// <param name="SignedCount">The number of collected signatures.</param>
-/// <param name="SignersCount">The number of signers on the route.</param>
-/// <param name="AwaitingMe">Whether the document waits for the current user's signature.</param>
+/// <param name="SignedCount">How many participants have done what the route asks of them (signed, approved, acknowledged).</param>
+/// <param name="SignersCount">How many participants the route asks for something (those who are only told of the document are not counted).</param>
+/// <param name="AwaitedRole">What the document waits for from the current user now, or <see langword="null"/>.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 public sealed record DocumentListItemDto(
@@ -29,6 +29,6 @@ public sealed record DocumentListItemDto(
     DateTimeOffset CreatedAt,
     int SignedCount,
     int SignersCount,
-    bool AwaitingMe,
+    ParticipantRole? AwaitedRole,
     Guid? AuthorPhotoId,
     DocumentStatus? ArchivedFrom);

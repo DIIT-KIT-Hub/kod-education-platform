@@ -1,7 +1,7 @@
 namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 
 /// <summary>
-/// A refusal to sign that no longer stands on the route.
+/// A refusal to sign or approve that no longer stands on the route.
 /// </summary>
 /// <param name="Id">The refusal.</param>
 /// <param name="UserId">Who refused.</param>

@@ -6,7 +6,7 @@ using ODC.Modules.Documents.SavedRoutes.Domain;
 namespace ODC.Modules.Documents.SavedRoutes.Persistence;
 
 /// <summary>
-/// Maps the saved signing routes.
+/// Maps the saved routes.
 /// </summary>
 internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRoute>, IEntityTypeConfiguration<SavedRouteSigner>
 {
@@ -48,8 +48,8 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
     public void Configure(EntityTypeBuilder<SavedRouteSigner> builder)
     {
         // The person is no foreign key on purpose (SavedRouteSigner).
-        builder.ToTable("saved_route_signers");
+        builder.ToTable("saved_route_signers", static table => table.HasCheckConstraint("ck_saved_route_signers_stage", "stage >= 1"));
         builder.HasIndex(static s => new { s.RouteId, s.Order }).IsUnique();
-        builder.Property(static s => s.UserId).HasComment("The signer's account; no foreign key: a person of another organization may have no copy in members yet.");
+        builder.Property(static s => s.UserId).HasComment("The participant's account; no foreign key: a person of another organization may have no copy in members yet.");
     }
 }

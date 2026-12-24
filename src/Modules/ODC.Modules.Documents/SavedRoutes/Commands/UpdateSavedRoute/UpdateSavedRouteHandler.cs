@@ -40,7 +40,7 @@ internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRou
             var joins = route.IsShared != request.IsShared;
             route.Rename(request.Name);
             route.Share(request.IsShared, me);
-            route.SetSigners(request.SignerIds, request.SigningMode);
+            route.SetStages(request.Stages);
             route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level);
             return await routes.CheckAsync(route, joins, cancellationToken) is { } refused
                 ? refused

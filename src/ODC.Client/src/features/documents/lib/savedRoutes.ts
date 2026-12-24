@@ -1,6 +1,7 @@
-import type { SavedRouteDto, SavedRouteSignerDto, SignatureProfileDto, SigningMode, UserLookupItemDto } from "@/shared/api/schema";
+import type { SavedRouteDto, SavedRouteParticipantDto, SignatureProfileDto } from "@/shared/api/schema";
 import { matchesWords } from "@/shared/lib/pagedList";
 import { asLevel, effectivePackaging, routeFormats } from "@/shared/signing/formats";
+import { sameStages, type RouteStages } from "./route";
 
 /** The longest name of a saved route (matches SavedRoute.NameMaxLength). */
 export const maxRouteNameLength = 100;
@@ -9,32 +10,47 @@ export const maxRouteNameLength = 100;
  * What a route holds, in a document's form or in the form of the saved route.
  */
 export interface RouteDraft {
-    /** The signers in signing order. */
-    readonly signers: readonly UserLookupItemDto[];
-    /** The signing order mode. */
-    readonly mode: SigningMode;
+    /** The stages in order. */
+    readonly stages: RouteStages;
     /** The signature every signer makes; null leaves it to the type of the file. */
     readonly signature: SignatureProfileDto | null;
 }
 
 /**
- * The people of a saved route who may sign now, as the form of a document keeps them.
+ * Everyone on a saved route.
  * @param route The saved route.
- * @returns The signers in signing order.
+ * @returns The people in route order.
  */
-export function signersOf(route: SavedRouteDto): UserLookupItemDto[] {
-    return route.signers
-        .filter((signer) => signer.canSign)
-        .map(({ id, fullName, email, position, photoId }) => ({ id, fullName: fullName ?? "", email: email ?? "", position, photoId }));
+export function peopleOf(route: SavedRouteDto): SavedRouteParticipantDto[] {
+    return route.stages.flatMap((stage) => stage.participants);
 }
 
 /**
- * The people of a saved route who may not sign now (blocked, without a position in the organization any more).
+ * The stages of a saved route with the people who may take part now, as the form of a document keeps them; a stage nobody
+ * is left in goes.
+ * @param route The saved route.
+ * @returns The stages in order.
+ */
+export function stagesOf(route: SavedRouteDto): RouteStages {
+    return route.stages
+        .map((stage) =>
+            stage.participants
+                .filter((participant) => participant.canTakePart)
+                .map(({ id, fullName, email, position, photoId, role }) => ({
+                    person: { id, fullName: fullName ?? "", email: email ?? "", position, photoId },
+                    role,
+                })),
+        )
+        .filter((stage) => stage.length > 0);
+}
+
+/**
+ * The people of a saved route who may not take part now (blocked, without a position in the organization any more).
  * @param route The saved route.
  * @returns The people, in the order of the route.
  */
-export function missingOf(route: SavedRouteDto): SavedRouteSignerDto[] {
-    return route.signers.filter((signer) => !signer.canSign);
+export function missingOf(route: SavedRouteDto): SavedRouteParticipantDto[] {
+    return peopleOf(route).filter((participant) => !participant.canTakePart);
 }
 
 /**
@@ -83,23 +99,15 @@ export function signatureToSave(chosen: SignatureProfileDto, pdf: boolean, sourc
 /**
  * Whether the form of a document still holds a saved route unchanged.
  * @param route The saved route.
- * @param signers The signers of the form.
- * @param mode The signing order mode of the form.
+ * @param stages The stages of the form.
  * @param signature The signature of the form.
  * @param pdf Whether the document is a PDF.
  * @returns True while nothing differs (a person the route names but the form lacks is a difference).
  */
-export function followsRoute(
-    route: SavedRouteDto,
-    signers: readonly UserLookupItemDto[],
-    mode: SigningMode,
-    signature: SignatureProfileDto,
-    pdf: boolean,
-): boolean {
+export function followsRoute(route: SavedRouteDto, stages: RouteStages, signature: SignatureProfileDto, pdf: boolean): boolean {
     return (
-        route.signingMode === mode &&
-        route.signers.length === signers.length &&
-        route.signers.every((signer, index) => signer.id === signers[index]?.id) &&
+        missingOf(route).length === 0 &&
+        sameStages(stagesOf(route), stages) &&
         sameSignature(signature, signatureFor(route.signature, pdf))
     );
 }
@@ -112,7 +120,7 @@ export function followsRoute(
  */
 export function findRoutes(routes: readonly SavedRouteDto[], term: string): readonly SavedRouteDto[] {
     return term
-        ? routes.filter((route) => matchesWords([route.name, ...route.signers.map((signer) => signer.fullName ?? "")].join(" "), term))
+        ? routes.filter((route) => matchesWords([route.name, ...peopleOf(route).map((person) => person.fullName ?? "")].join(" "), term))
         : routes;
 }
 

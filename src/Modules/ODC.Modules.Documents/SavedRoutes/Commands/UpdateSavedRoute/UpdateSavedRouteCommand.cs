@@ -13,14 +13,12 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 /// <param name="Id">The saved route.</param>
 /// <param name="Name">The name.</param>
 /// <param name="IsShared">Whether every author of the organization uses it.</param>
-/// <param name="SigningMode">The signing order.</param>
 /// <param name="Signature">The signature every signer makes (nothing chosen: each document takes the one of its file).</param>
-/// <param name="SignerIds">The signers in signing order.</param>
+/// <param name="Stages">The stages in order.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateSavedRouteCommand(
     Guid Id,
     string Name,
     bool IsShared,
-    SigningMode SigningMode,
     SignatureChoiceDto Signature,
-    IReadOnlyList<Guid> SignerIds) : ICommand<Result>;
+    IReadOnlyList<RouteStage> Stages) : ICommand<Result>;

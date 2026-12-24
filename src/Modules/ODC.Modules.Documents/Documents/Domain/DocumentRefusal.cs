@@ -5,7 +5,7 @@ using ODC.SharedKernel.Domain;
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
-/// A refusal to sign that no longer stands on the route: the author took the signer off it or sent the document again. It
+/// A refusal to sign or approve that no longer stands on the route: the author took the person off it or sent the document again. It
 /// is kept beside the annulled signatures, so a document signed by the others still shows that someone refused (audit
 /// OBJ-10).
 /// </summary>

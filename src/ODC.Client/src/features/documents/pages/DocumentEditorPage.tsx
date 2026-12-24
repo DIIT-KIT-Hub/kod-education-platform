@@ -3,7 +3,7 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BadgeCheck, BookmarkPlus, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
@@ -13,9 +13,7 @@ import type {
     DocumentKind,
     SavedRouteDto,
     SignatureProfileDto,
-    SigningMode,
     UnitOptionDto,
-    UserLookupItemDto,
 } from "@/shared/api/schema";
 import { documentKindNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
@@ -64,9 +62,10 @@ import {
     savedRoutesApi,
     savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
+import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
-import { SignersField } from "@/features/documents/components/SignersField";
-import { followsRoute, signatureToSave, signersOf } from "@/features/documents/lib/savedRoutes";
+import { asksSomebody, hasSigner, membersOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
+import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
 
 /** The accepted document types (matches FileRules.DocumentTypes). */
@@ -76,7 +75,7 @@ const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf,.txt,.
 const kinds = Object.keys(documentKindNames) as DocumentKind[];
 
 /**
- * Creates a document or changes a draft / rejected one: file, details and the signing route.
+ * Creates a document or changes a draft / rejected one: file, details and the route.
  * @returns The page.
  */
 export function DocumentEditorPage() {
@@ -133,23 +132,11 @@ export function DocumentEditorPage() {
 }
 
 /**
- * Whether two routes name the same people in the same order.
- * @param route A route.
- * @param other The other one.
- * @returns True for equal routes.
- */
-function sameSigners(route: readonly UserLookupItemDto[], other: readonly UserLookupItemDto[]): boolean {
-    return route.length === other.length && route.every((signer, index) => signer.id === other[index]?.id);
-}
-
-/**
  * What the form held before a saved route was chosen.
  */
 interface RouteBefore {
-    /** The signers. */
-    readonly signers: readonly UserLookupItemDto[];
-    /** The signing order mode. */
-    readonly mode: SigningMode;
+    /** The stages of the route. */
+    readonly stages: RouteStages;
     /** The chosen format of the signature, or null for the one of the file's type. */
     readonly format: SignFormat | null;
     /** The chosen packaging. */
@@ -206,14 +193,13 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         const signature = existing?.signature ?? route?.signature;
         return {
             routeId: route?.id ?? null,
-            signers: existing?.signers ?? (route ? signersOf(route) : []),
-            mode: existing?.signingMode ?? route?.signingMode ?? "Sequential",
+            stages: existing ? stagesOfDocument(existing.stages) : route ? stagesOf(route) : [],
             format: signature?.format ?? null,
             packaging: signature?.packaging ?? "Enveloped",
             level: signature?.level ?? null,
         };
     });
-    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(start.signers);
+    const [stages, setStages] = useState<RouteStages>(start.stages);
     const [applied, setApplied] = useState<Applied | null>(start.routeId ? { routeId: start.routeId, before: null, turn: 0 } : null);
     const [savingRoute, setSavingRoute] = useState(false);
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
@@ -237,7 +223,6 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         description: z.string().max(4000, t`Опис не може бути довшим за 4000 символів.`),
         kind: z.string(),
         unitId: z.string().min(1, t`Оберіть підрозділ.`),
-        mode: z.enum(["Sequential", "Parallel"]),
     });
 
     const { register, control, handleSubmit, formState, getValues, setValue } = useForm({
@@ -248,11 +233,13 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             kind: existing?.kind ?? "Memo",
             unitId:
                 existing?.unit.id ?? units.find((unit) => unit.id === mainUnitId)?.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
-            mode: start.mode,
         },
     });
 
-    const mode = useWatch({ control, name: "mode" });
+    const people = membersOf(stages);
+    // A route nobody signs has no signature to set up, and nothing about it is called signing.
+    const signed = stages.length === 0 || hasSigner(stages);
+    const canSubmit = asksSomebody(stages);
 
     const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
     // XAdES puts the signature inside the document (enveloped) only for an XML file: another one is refused, not
@@ -266,7 +253,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     const packagingIssue = packagingProblem(format, signature.packaging, file || existing ? 1 : 0, xml);
     // A route deleted meanwhile leaves the form as it is, on its own.
     const appliedRoute = savedRoutes.find((route) => route.id === applied?.routeId) ?? null;
-    const followed = appliedRoute !== null && followsRoute(appliedRoute, signers, mode, signature, pdf);
+    const followed = appliedRoute !== null && followsRoute(appliedRoute, stages, signature, pdf);
     // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
     // chain is annulled. Another level of the same kind keeps them.
     const reformatted =
@@ -275,19 +262,21 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         breaksChain(existing.signature, { format, packaging: signature.packaging, level });
 
     const signedBy = new Set(existing?.signedBy ?? []);
-    const offRoute = existing ? existing.signedBy.filter((userId) => !signers.some((signer) => signer.id === userId)).length : 0;
+    const signerIds = people.filter((member) => member.role === "Sign").map((member) => member.person.id);
+    // A person who signed and now has another role is no signer of the route any more either.
+    const offRoute = existing ? existing.signedBy.filter((userId) => !signerIds.includes(userId)).length : 0;
     // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route
     // annuls the whole chain (the server's Document.SetRoute); XAdES and ASiC-S keep the signatures of the others.
     const chainBroken = existing !== null && offRoute > 0 && isCumulative(existing.signature.format);
     const kept =
         file === null && existing && !reformatted && !chainBroken
-            ? signers.filter((signer) => signedBy.has(signer.id)).map((signer) => signer.id)
+            ? signerIds.filter((userId) => signedBy.has(userId))
             : [];
 
     const dirty =
         formState.isDirty ||
         file !== null ||
-        !sameSigners(signers, start.signers) ||
+        !sameStages(stages, start.stages) ||
         chosenFormat !== start.format ||
         packaging !== start.packaging ||
         chosenLevel !== start.level;
@@ -323,11 +312,11 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     }
 
     /**
-     * Changes the signers by hand: what a saved route replaced can no longer be brought back whole.
-     * @param next The new list.
+     * Changes the route by hand: what a saved route replaced can no longer be brought back whole.
+     * @param next The new stages.
      */
-    function changeSigners(next: readonly UserLookupItemDto[]): void {
-        setSigners(next);
+    function changeStages(next: RouteStages): void {
+        setStages(next);
         if (next.length === 0) {
             setApplied(null);
         } else {
@@ -350,11 +339,10 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     function applyRoute(route: SavedRouteDto): void {
         setApplied({
             routeId: route.id,
-            before: { signers, mode, format: chosenFormat, packaging, level: chosenLevel, routeId: applied?.routeId ?? null },
+            before: { stages, format: chosenFormat, packaging, level: chosenLevel, routeId: applied?.routeId ?? null },
             turn: (applied?.turn ?? 0) + 1,
         });
-        setSigners(signersOf(route));
-        setValue("mode", route.signingMode, { shouldDirty: true });
+        setStages(stagesOf(route));
         if (!existing?.signedBy.length) {
             setFormat(route.signature?.format ?? null);
             setPackaging(route.signature?.packaging ?? "Enveloped");
@@ -371,8 +359,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             return;
         }
 
-        setSigners(before.signers);
-        setValue("mode", before.mode, { shouldDirty: true });
+        setStages(before.stages);
         setFormat(before.format);
         setPackaging(before.packaging);
         setLevel(before.level);
@@ -405,8 +392,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             await savedRoutesApi.update(route.id, {
                 name: route.name,
                 isShared: route.isShared,
-                signers,
-                mode,
+                stages,
                 signature: signatureToSave(signature, pdf, route),
             });
             await refreshSavedRoutes(queryClient);
@@ -418,9 +404,9 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     }
 
     /**
-     * Saves the document, optionally sending it to signing.
+     * Saves the document, optionally sending it along its route.
      * @param values The form values.
-     * @param submit Whether to send it to signing.
+     * @param submit Whether to send it.
      */
     async function save(values: z.infer<typeof schema>, submit: boolean): Promise<void> {
         if (!existing && !file) {
@@ -435,31 +421,51 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             description: values.description,
             kind: values.kind as DocumentKind,
             unitId: values.unitId,
-            mode: values.mode,
-            signerIds: signers.map((signer) => signer.id),
+            stages,
             signature,
-            submit: submit && signers.length > 0,
+            submit: submit && canSubmit,
             file,
         };
         try {
             const documentId = existing ? (await documentsApi.update(existing.id, form), existing.id) : await documentsApi.create(form);
             saved.current = true;
             await refreshDocuments(queryClient);
-            toast(
-                existing
-                    ? form.submit
-                        ? t`Зміни збережено, документ надіслано на підпис`
-                        : t`Зміни збережено`
-                    : form.submit
-                      ? t`Документ створено й надіслано на підпис`
-                      : t`Чернетку збережено`,
-            );
+            toast(savedText(form.submit));
             await navigate(`/documents/${documentId}`, { replace: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setSubmitting(null);
         }
+    }
+
+    /**
+     * Tells what was saved.
+     * @param sent Whether the document went along its route.
+     * @returns The notification.
+     */
+    function savedText(sent: boolean): string {
+        if (!sent) {
+            return existing ? t`Зміни збережено` : t`Чернетку збережено`;
+        }
+
+        if (signed) {
+            return existing ? t`Зміни збережено, документ надіслано на підпис` : t`Документ створено й надіслано на підпис`;
+        }
+
+        return existing ? t`Зміни збережено, документ надіслано за маршрутом` : t`Документ створено й надіслано за маршрутом`;
+    }
+
+    /**
+     * The words of the button that saves and sends.
+     * @returns The text.
+     */
+    function sendText(): string {
+        if (signed) {
+            return existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`;
+        }
+
+        return existing ? t`Зберегти й надіслати за маршрутом` : t`Створити й надіслати за маршрутом`;
     }
 
     /**
@@ -490,7 +496,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             {existing ? (
                 <PageHeader
                     title={t`Редагування документа`}
-                    subtitle={t`Змініть файл, реквізити чи маршрут, а тоді збережіть документ або надішліть його на підпис.`}
+                    subtitle={t`Змініть файл, реквізити чи маршрут, а тоді збережіть документ або надішліть його за маршрутом.`}
                     breadcrumbs={[
                         { text: t`Документи`, to: "/documents" },
                         { text: t`№ ${number}`, to: `/documents/${existing.id}` },
@@ -500,7 +506,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             ) : (
                 <PageHeader
                     title={t`Новий документ`}
-                    subtitle={t`Завантажте файл, вкажіть реквізити й додайте підписантів.`}
+                    subtitle={t`Завантажте файл, вкажіть реквізити й складіть маршрут.`}
                     breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Новий документ` }]}
                 />
             )}
@@ -509,7 +515,9 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                 <div className={layout.stackLg}>
                     {existing?.status === "Rejected" && (
                         <Alert tone="outline" icon={Info} title={t`Документ відхилено`}>
-                            {t`Виправте його та надішліть на підпис повторно. Підписи, накладені на поточний файл, збережуться — ці підписанти не підписуватимуть знову, якщо Ви не заміните файл і не приберете їх із маршруту.`}
+                            {signed
+                                ? t`Виправте його та надішліть повторно. Підписи, накладені на поточний файл, збережуться — ці підписанти не підписуватимуть знову, якщо Ви не заміните файл і не приберете їх із маршруту. Погодження та ознайомлення потрібно буде підтвердити ще раз.`
+                                : t`Виправте його та надішліть повторно. Погодження та ознайомлення потрібно буде підтвердити ще раз.`}
                         </Alert>
                     )}
 
@@ -591,7 +599,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                             <Field
                                 label={t`Підрозділ`}
                                 required
-                                hint={t`Від чийого імені документ. Його керівництво бачитиме документ, але на підпис він піде лише доданим підписантам.`}
+                                hint={t`Від чийого імені документ. Його керівництво бачитиме документ, але рішення щодо нього ухвалюватимуть лише додані учасники маршруту.`}
                                 error={formState.errors.unitId?.message}
                             >
                                 {(ids) => (
@@ -618,7 +626,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                             </Field>
                             <Field
                                 label={t`Опис`}
-                                hint={t`Короткий зміст або коментар для підписантів.`}
+                                hint={t`Короткий зміст або коментар для учасників маршруту.`}
                                 error={formState.errors.description?.message}
                                 className={styles.full}
                             >
@@ -628,44 +636,46 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                     </Card>
 
                     {/* The defaults suit nearly every document; the panel unfolds itself when the choice needs attention. */}
-                    <Disclosure
-                        icon={Signature}
-                        title={t`Формат підпису для всіх підписантів`}
-                        hint={signatureName(format, level)}
-                        open={packagingIssue !== null || reformatted}
-                    >
-                        <div className={layout.stack}>
-                            <p
-                                className={[layout.textSm, layout.muted].join(" ")}
-                            >{t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}</p>
-                            <SignatureChoice
-                                offered={offered}
-                                format={format}
-                                packaging={signature.packaging}
-                                packagingError={packagingIssue ? t(packagingIssue) : null}
-                                level={level}
-                                recommend={false}
-                                onFormatChange={setFormat}
-                                onPackagingChange={setPackaging}
-                                onLevelChange={setLevel}
-                            />
-                            <p className={[layout.textSm, layout.muted].join(" ")}>{formatHint(format)}</p>
-                            {reformatted && (
-                                <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
-                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
-                                </Alert>
-                            )}
-                        </div>
-                    </Disclosure>
+                    {(signed || packagingIssue !== null || reformatted) && (
+                        <Disclosure
+                            icon={Signature}
+                            title={t`Формат підпису для всіх підписантів`}
+                            hint={signatureName(format, level)}
+                            open={packagingIssue !== null || reformatted}
+                        >
+                            <div className={layout.stack}>
+                                <p
+                                    className={[layout.textSm, layout.muted].join(" ")}
+                                >{t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}</p>
+                                <SignatureChoice
+                                    offered={offered}
+                                    format={format}
+                                    packaging={signature.packaging}
+                                    packagingError={packagingIssue ? t(packagingIssue) : null}
+                                    level={level}
+                                    recommend={false}
+                                    onFormatChange={setFormat}
+                                    onPackagingChange={setPackaging}
+                                    onLevelChange={setLevel}
+                                />
+                                <p className={[layout.textSm, layout.muted].join(" ")}>{formatHint(format)}</p>
+                                {reformatted && (
+                                    <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
+                                        {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
+                                    </Alert>
+                                )}
+                            </div>
+                        </Disclosure>
+                    )}
                 </div>
 
                 <div className={layout.stackLg}>
                     <Card
                         ref={routeCard}
-                        title={t`Маршрут підписання`}
-                        subtitle={t`Додайте тих, хто має підписати документ. Без підписантів його можна лише зберегти як чернетку.`}
+                        title={t`Маршрут документа`}
+                        subtitle={t`Додайте тих, хто має погодити чи підписати документ, ознайомитися з ним або отримати копію. Наступний етап відкривається, коли завершено попередній.`}
                     >
-                        {signers.length === 0 && <SavedRouteChoice routes={savedRoutes} compact={false} onApply={applyRoute} />}
+                        {stages.length === 0 && <SavedRouteChoice routes={savedRoutes} compact={false} onApply={applyRoute} />}
                         {appliedRoute && applied && (
                             <AppliedRoute
                                 key={applied.turn}
@@ -673,29 +683,24 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                                 changed={!followed}
                                 focus={applied.turn > 0}
                                 onUndo={applied.before ? undoRoute : undefined}
-                                onUpdate={appliedRoute.canEdit && signers.length > 0 ? updateRoute : undefined}
+                                onUpdate={appliedRoute.canEdit && canSubmit ? updateRoute : undefined}
                             />
                         )}
-                        <SignersField
-                            signers={signers}
-                            onSigners={changeSigners}
-                            mode={mode}
-                            onMode={(next) => {
-                                setValue("mode", next, { shouldDirty: true });
-                                keepRoute();
-                            }}
-                            noteOf={(signer) =>
-                                kept.includes(signer.id) && (
+                        <RouteField
+                            stages={stages}
+                            onChange={changeStages}
+                            noteOf={({ person }) =>
+                                kept.includes(person.id) && (
                                     <Badge tone="inverse" icon={BadgeCheck}>
                                         {t`Підпис збережеться`}
                                     </Badge>
                                 )
                             }
                         />
-                        {signers.length > 0 && (
+                        {stages.length > 0 && (
                             <div className={layout.cluster}>
                                 <SavedRouteChoice routes={savedRoutes} compact onApply={applyRoute} />
-                                {!followed && (
+                                {!followed && canSubmit && (
                                     <Button variant="ghost" size="sm" icon={BookmarkPlus} onClick={() => setSavingRoute(true)}>
                                         {t`Зберегти як маршрут`}
                                     </Button>
@@ -705,12 +710,12 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                         {/* Where the signer was taken off, not at the top of the page. */}
                         {chainBroken && !file && !reformatted && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Усі підписи буде анульовано`}>
-                                {t`Ви прибрали з маршруту людину, яка вже підписала, а підписи цього документа зібрано в одному файлі. Після збереження їх усі буде анульовано (вони лишаться в картці), а всі підписанти маршруту підписуватимуть знову.`}
+                                {t`У маршруті вже не підписує людина, яка поставила підпис, а підписи цього документа зібрано в одному файлі. Після збереження їх усі буде анульовано (вони лишаться в картці), а всі підписанти маршруту підписуватимуть знову.`}
                             </Alert>
                         )}
                         {offRoute > 0 && !chainBroken && !file && !reformatted && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
-                                {t`Підписи тих, кого Ви прибрали з маршруту (${offRoute}), буде анульовано після збереження (вони лишаться в картці).`}
+                                {t`Підписи тих, хто вже не підписує за маршрутом (${offRoute}), буде анульовано після збереження (вони лишаться в картці).`}
                             </Alert>
                         )}
                     </Card>
@@ -721,15 +726,15 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                                 block
                                 icon={Send}
                                 busy={submitting === "submit"}
-                                disabled={busy || signers.length === 0 || packagingIssue !== null}
+                                disabled={busy || !canSubmit || packagingIssue !== null}
                                 onClick={(event) => void handleSubmit((values) => save(values, true))(event)}
                             >
-                                {existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`}
+                                {sendText()}
                             </Button>
-                            {signers.length === 0 && (
+                            {!canSubmit && (
                                 <p
                                     className={[layout.textSm, layout.muted].join(" ")}
-                                >{t`Щоб надіслати документ, додайте хоча б одного підписанта. Чернетку можна зберегти й без нього.`}</p>
+                                >{t`Щоб надіслати документ, додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється. Чернетку можна зберегти й без нього.`}</p>
                             )}
                             <Button
                                 variant="secondary"
@@ -756,7 +761,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             <SaveRouteDialog
                 open={savingRoute}
                 onClose={() => setSavingRoute(false)}
-                draft={{ signers, mode, signature: signatureToSave(signature, pdf, appliedRoute) }}
+                draft={{ stages, signature: signatureToSave(signature, pdf, appliedRoute) }}
                 routes={savedRoutes}
                 onSaved={(routeId) => setApplied({ routeId, before: null, turn: (applied?.turn ?? 0) + 1 })}
             />

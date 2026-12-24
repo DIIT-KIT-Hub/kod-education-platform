@@ -29,7 +29,7 @@ public sealed class DocumentTests(OdcApplication app)
 
         var awaiting = await director.GetAsync<PagedResult<DocumentListItemDto>>("/api/v1/documents?scope=AwaitingMe&pageSize=100");
         var item = Assert.Single(awaiting.Items, d => d.Id == id);
-        Assert.True(item.AwaitingMe);
+        Assert.Equal(ParticipantRole.Sign, item.AwaitedRole);
         Assert.Equal(DocumentStatus.InSigning, item.Status);
 
         using var file = await engineer.GetAsync($"/api/v1/documents/{id}/file");
@@ -55,7 +55,7 @@ public sealed class DocumentTests(OdcApplication app)
 
         var details = await engineer.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}");
         Assert.Equal(DocumentStatus.Rejected, details.Status);
-        Assert.Contains(details.Signers, s => s.Comment == "Немає бюджету");
+        Assert.Contains(details.Stages.SelectMany(static s => s.Participants), static s => s.Comment == "Немає бюджету");
     }
 
     [Fact]
@@ -80,11 +80,11 @@ public sealed class DocumentTests(OdcApplication app)
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         var unit = (await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
 
-        // The client leaves an empty list out of the form, so the server binds no signer list at all.
+        // The client leaves an empty route out of the form, so the server binds no stages at all.
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Чернетка без підписантів"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
+            [("Title", "Чернетка без підписантів"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", unit.Id.ToString())],
             UploadedFile.Text("file", "draft.txt", "Чернетка"));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -99,7 +99,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Скрипт"), ("Kind", nameof(DocumentKind.Other)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
+            [("Title", "Скрипт"), ("Kind", nameof(DocumentKind.Other)), ("OrganizationUnitId", unit.Id.ToString())],
             new UploadedFile("file", "run.exe", [0x4D, 0x5A], "application/octet-stream"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -114,7 +114,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
+            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString())],
             new UploadedFile("file", "order.pdf", [0x4D, 0x5A, 0x90, 0x00], "application/pdf"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

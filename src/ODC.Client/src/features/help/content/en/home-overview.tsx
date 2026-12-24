@@ -12,16 +12,17 @@ export function Content() {
             </p>
             <Figure
                 name="home"
-                alt="The home page: a greeting, quick action buttons, figures, documents waiting for a signature and the latest news"
+                alt="The home page: a greeting, quick action buttons, figures, documents waiting for you and the latest news"
             />
             <p>You see only what you have permission for. If documents aren't open to you, the page shows only the news.</p>
-            <h2>Documents waiting for your signature</h2>
+            <h2>Documents waiting for you</h2>
             <p>
-                The <Ui>Awaiting my signature</Ui> card shows up to five of the newest documents where it's your turn to sign. They come
-                from all your organizations. Click a document to open and sign it.
+                The <Ui>Waiting for me</Ui> card shows up to five of the newest documents where it's your turn. They come
+                from all your organizations. A mark next to a document shows what is asked of you: a signature, an approval or an
+                acknowledgement. Click a document to open it.
             </p>
             <p>
-                The <Ui>All documents</Ui> button shows the rest. If there is nothing to sign, the card says “No documents to sign”.
+                The <Ui>All documents</Ui> button shows the rest. If there are none, the card says “No documents are waiting for you”.
             </p>
             <p>
                 Above the card are figures: how many documents are waiting for you, and how many you have created and signed. They are

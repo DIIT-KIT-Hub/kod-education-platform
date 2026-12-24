@@ -8,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>
-                You always see documents you created and documents sent to you for signing. Whether you see others depends on the
+                You always see documents you created and documents sent to you along a route. Whether you see others depends on the
                 permissions of your position.
             </p>
             <Table caption="Permissions to view documents" columns={["Permission", "Documents it opens", "Who usually has it"]}>
@@ -30,25 +30,24 @@ export function Content() {
             </Table>
             <p>
                 If you hold several positions, each permission works only where the position grants it. Suppose you head one organization
-                and are a regular employee of another. In the second one, you see only your own documents and those sent to you for signing.
+                and are a regular employee of another. In the second one, you see only your own documents and those sent to you along a route.
             </p>
 
             <h2>Who will see your document</h2>
             <p>It depends on the route and on the “Unit” field:</p>
             <ul>
-                <li>signers — from the moment you send the document for signing;</li>
+                <li>every participant of the route, those of later stages too — from the moment you send the document;</li>
                 <li>heads of the chosen unit and of the units it belongs to;</li>
                 <li>the management of the organization and records clerks;</li>
                 <li>system administrators.</li>
             </ul>
             <p>
-                Heads and records clerks can see the document while it's still a draft. If you withdraw the document, the signers no longer
-                see it.
+                Heads and records clerks can see the document while it's still a draft. If you withdraw the document, the participants no longer see it.
             </p>
 
-            <h2>Signers from other organizations</h2>
+            <h2>Participants from other organizations</h2>
             <p>
-                A person from another organization sees only the documents sent to them for signing in yours. Your other documents, even
+                A person from another organization sees only the documents sent to them along a route in yours. Your other documents, even
                 those of the same unit, stay closed to them.
             </p>
 

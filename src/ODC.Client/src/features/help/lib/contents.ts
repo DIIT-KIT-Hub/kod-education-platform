@@ -196,19 +196,19 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-create",
                 title: msg({ message: "Створення документа", context: "help" }),
-                summary: msg({ message: "Як додати файл, заповнити реквізити й надіслати документ на підпис.", context: "help" }),
+                summary: msg({ message: "Як додати файл, заповнити реквізити й надіслати документ за маршрутом.", context: "help" }),
                 permissions: ["documents.create"],
             },
             {
                 id: "documents-route",
-                title: msg({ message: "Маршрут підписання", context: "help" }),
-                summary: msg({ message: "Хто підписує, у якому порядку та в якому форматі.", context: "help" }),
+                title: msg({ message: "Маршрут документа", context: "help" }),
+                summary: msg({ message: "Хто погоджує, підписує й читає документ і в якій послідовності.", context: "help" }),
                 permissions: ["documents.create"],
             },
             {
                 id: "documents-saved-routes",
                 title: msg({ message: "Збережені маршрути", context: "help" }),
-                summary: msg({ message: "Як зберегти список підписантів і використати його знову.", context: "help" }),
+                summary: msg({ message: "Як зберегти етапи та учасників і використати їх знову.", context: "help" }),
                 permissions: ["documents.create"],
             },
             {
@@ -236,10 +236,16 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.sign"],
             },
             {
+                id: "documents-decide",
+                title: msg({ message: "Погодження та ознайомлення", context: "help" }),
+                summary: msg({ message: "Як погодити або відхилити документ чи підтвердити, що Ви його прочитали.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-author",
                 title: msg({ message: "Надсилання та відкликання", context: "help" }),
                 summary: msg({
-                    message: "Як надіслати чернетку на підпис, відкликати документ або надіслати його знову.",
+                    message: "Як надіслати чернетку за маршрутом, відкликати документ або надіслати його знову.",
                     context: "help",
                 }),
                 permissions: ["documents.create"],

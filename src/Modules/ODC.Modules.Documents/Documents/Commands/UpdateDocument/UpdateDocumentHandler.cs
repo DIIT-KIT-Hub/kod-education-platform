@@ -75,18 +75,18 @@ internal sealed class UpdateDocumentHandler(
             }
         }
 
-        var signerIds = command.SignerIds.Distinct().ToList();
-        if (await desk.CheckSignersAsync(signerIds, cancellationToken) is { } invalidSigners)
+        var route = command.Stages.SelectMany(static s => s.Participants).ToList();
+        if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
         {
-            return invalidSigners;
+            return invalidRoute;
         }
 
-        if (command.Submit && signerIds.Count == 0)
+        if (command.Submit && !route.Exists(static p => RouteRules.IsBlocking(p.Role)))
         {
-            return Error.Validation(Texts.T("Додайте щонайменше одного підписанта."));
+            return Error.Validation(RouteRules.NobodyActsMessage());
         }
 
-        if (command.Submit && submissions.Count(me, document.Id, signerIds) is { IsSuccess: false } tooOften)
+        if (command.Submit && submissions.Count(me, document.Id, route.Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }
@@ -133,7 +133,7 @@ internal sealed class UpdateDocumentHandler(
                 // Signatures that stop counting are kept as annulled with the file they were made on.
                 var now = timeProvider.GetUtcNow();
                 document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
-                var offRoute = document.SetRoute(signerIds, command.SigningMode, now);
+                var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);
                 if (newFile is not null)

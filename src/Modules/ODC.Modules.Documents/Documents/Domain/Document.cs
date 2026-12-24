@@ -9,7 +9,7 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
-/// An electronic document with its signing route and collected signatures (aggregate root).
+/// An electronic document with its route and collected signatures (aggregate root).
 /// </summary>
 public sealed class Document : AuditableEntity
 {
@@ -29,12 +29,12 @@ public sealed class Document : AuditableEntity
     public const int DescriptionMaxLength = 4000;
 
     /// <summary>
-    /// Maximum number of signers on a route.
+    /// Maximum number of participants on a route, whatever is asked of them.
     /// </summary>
     public const int MaxSigners = 50;
 
     /// <summary>
-    /// The signing route.
+    /// The route: signers, approvers, those who acknowledge the document and those who are told of it.
     /// </summary>
     private readonly List<DocumentSigner> _signers = [];
 
@@ -62,7 +62,6 @@ public sealed class Document : AuditableEntity
     /// <param name="kind">The document kind.</param>
     /// <param name="authorId">The author's user identifier.</param>
     /// <param name="organizationUnitId">The unit the document belongs to.</param>
-    /// <param name="signingMode">The signing order.</param>
     /// <param name="file">The document file.</param>
     public Document(
         string registrationNumber,
@@ -71,7 +70,6 @@ public sealed class Document : AuditableEntity
         DocumentKind kind,
         Guid authorId,
         Guid organizationUnitId,
-        SigningMode signingMode,
         StoredFile file)
     {
         RegistrationNumber = Guard.Text(registrationNumber, RegistrationNumberMaxLength, "Реєстраційний номер");
@@ -80,7 +78,6 @@ public sealed class Document : AuditableEntity
         Kind = kind;
         AuthorId = authorId;
         OrganizationUnitId = organizationUnitId;
-        SigningMode = signingMode;
         File = file ?? throw new ArgumentNullException(nameof(file));
         Status = DocumentStatus.Draft;
     }
@@ -120,11 +117,6 @@ public sealed class Document : AuditableEntity
     /// Gets the life-cycle state.
     /// </summary>
     public DocumentStatus Status { get; private set; }
-
-    /// <summary>
-    /// Gets the signing order.
-    /// </summary>
-    public SigningMode SigningMode { get; private set; }
 
     /// <summary>
     /// Gets the signature format the author chose for the route: every signer signs in it, and in a cumulative format
@@ -175,17 +167,17 @@ public sealed class Document : AuditableEntity
     public DocumentStatus? ArchivedFrom { get; private set; }
 
     /// <summary>
-    /// Gets the moment the document was sent for signing.
+    /// Gets the moment the document was sent along its route.
     /// </summary>
     public DateTimeOffset? SubmittedAt { get; private set; }
 
     /// <summary>
-    /// Gets the moment the route was completed (signed or rejected).
+    /// Gets the moment the route was completed (signed, approved or rejected).
     /// </summary>
     public DateTimeOffset? CompletedAt { get; private set; }
 
     /// <summary>
-    /// Gets the signing route ordered by <see cref="DocumentSigner.Order"/>.
+    /// Gets the participants of the route; <see cref="DocumentSigner.Order"/> says their places.
     /// </summary>
     public IReadOnlyCollection<DocumentSigner> Signers => _signers;
 
@@ -207,21 +199,22 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<AnnulledSignature> AnnulledSignatures => _annulled;
 
     /// <summary>
-    /// Gets the refusals to sign that no longer stand on the route (the signer taken off it, the document sent again).
+    /// Gets the refusals that no longer stand on the route (the participant taken off it, the document sent again).
     /// </summary>
     public IReadOnlyCollection<DocumentRefusal> Refusals => _refusals;
 
     /// <summary>
-    /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it. A draft
-    /// whose signatures were annulled keeps them as evidence, so it is archived instead (review M7).
+    /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it, and its route
+    /// did not end with an approval. A draft whose signatures were annulled keeps them as evidence, so it is archived
+    /// instead (review M7).
     /// </summary>
-    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && Status != DocumentStatus.Archived;
+    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
 
     /// <summary>
-    /// Gets a value indicating whether the document may be archived: signed, rejected, or a draft that keeps annulled
+    /// Gets a value indicating whether the document may be archived: signed, approved, rejected, or a draft that keeps annulled
     /// signatures (it can no longer be deleted).
     /// </summary>
-    public bool CanBeArchived => Status is DocumentStatus.Signed or DocumentStatus.Rejected
+    public bool CanBeArchived => Status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected
         || (Status == DocumentStatus.Draft && _annulled.Count > 0);
 
     /// <summary>
@@ -258,10 +251,16 @@ public sealed class Document : AuditableEntity
     public bool IsEditable => Status is DocumentStatus.Draft or DocumentStatus.Rejected;
 
     /// <summary>
-    /// Gets a value indicating whether the document is with its signers now: sent for signing or signed by all of them.
-    /// Everyone on its route sees it then; a route being written or corrected opens the document to nobody new.
+    /// Gets a value indicating whether the document is with its participants now: on its route or at the end of it.
+    /// Everyone on its route sees it then, whatever their stage; a route being written or corrected opens the document to nobody new.
     /// </summary>
-    public bool IsSent => Status is DocumentStatus.InSigning or DocumentStatus.Signed;
+    public bool IsSent => Status is DocumentStatus.InSigning or DocumentStatus.Signed or DocumentStatus.Approved;
+
+    /// <summary>
+    /// Gets the stage of the route the document is on: the first one that still waits for somebody.
+    /// <see langword="null"/> while the document is not on its route.
+    /// </summary>
+    public int? CurrentStage => Status == DocumentStatus.InSigning ? FirstWaitingStage() : null;
 
     /// <summary>
     /// What a signer hears whose signature is of a file the document no longer has.
@@ -311,33 +310,26 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Replaces the signing route of a draft or a rejected document. Signatures of users who are no longer on the route
-    /// are removed (the caller keeps them with <see cref="Annul"/>); signatures of the remaining signers are kept.
+    /// Replaces the route of a draft or a rejected document. Signatures of users who are no longer its signers are
+    /// removed (the caller keeps them with <see cref="Annul"/>); signatures of the remaining signers are kept.
     /// </summary>
-    /// <param name="signerIds">The signers in signing order.</param>
-    /// <param name="mode">The signing order mode.</param>
-    /// <param name="moment">When the author saves the route: a signer the route did not name yet is admitted from then
+    /// <param name="stages">The stages in order, each with its participants.</param>
+    /// <param name="moment">When the author saves the route: a person the route did not name yet is admitted from then
     /// on (<see cref="DocumentSigner.AdmittedAt"/>); one it named keeps their admission, so saving a draft for any
     /// other reason lets nobody who left the organization back in (review R2-Q02).</param>
     /// <returns>The removed signatures.</returns>
-    public IReadOnlyList<DocumentSignature> SetRoute(IReadOnlyList<Guid> signerIds, SigningMode mode, DateTimeOffset moment)
+    public IReadOnlyList<DocumentSignature> SetRoute(IReadOnlyList<RouteStage> stages, DateTimeOffset moment)
     {
-        ArgumentNullException.ThrowIfNull(signerIds);
+        ArgumentNullException.ThrowIfNull(stages);
         EnsureEditable();
-
-        var distinct = signerIds.Distinct().ToList();
-        if (distinct.Count > MaxSigners)
-        {
-            throw new DomainException(Texts.T("Маршрут не може містити більше {0} підписантів.", MaxSigners));
-        }
-
+        var steps = RouteRules.Lay(stages);
         KeepSentVersion();
 
-        var unchanged = mode == SigningMode && _signers.OrderBy(static s => s.Order).Select(static s => s.UserId).SequenceEqual(distinct);
-        if (!unchanged)
+        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order));
+        if (!current.SequenceEqual(steps))
         {
             // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
-            var withheld = _signers.Select(static s => s.UserId).Except(distinct).Where(id => id != AuthorId).ToList();
+            var withheld = _signers.Select(static s => s.UserId).Except(steps.Select(static s => s.UserId)).Where(id => id != AuthorId).ToList();
             if (withheld.Count > 0)
             {
                 Raise(new ItemWithheld(Id, withheld));
@@ -346,11 +338,12 @@ public sealed class Document : AuditableEntity
             KeepRefusals();
             var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
             _signers.Clear();
-            _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1, admitted.GetValueOrDefault(userId, moment))));
-            SigningMode = mode;
+            _signers.AddRange(steps.Select(step => new DocumentSigner(Id, step, admitted.GetValueOrDefault(step.UserId, moment))));
         }
 
-        var removed = _signatures.Where(s => !distinct.Contains(s.UserId)).ToList();
+        // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
+        var signing = steps.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
+        var removed = _signatures.Where(s => !signing.Contains(s.UserId)).ToList();
 
         // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
         if (removed.Count > 0 && FirstSignature is { } first && SignatureChain.IsCumulative(first.Format))
@@ -430,8 +423,9 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Sends the draft (or a corrected rejected document) for signing. Signers who already signed the current file keep
-    /// their signatures and are not asked again; everyone else signs (again). When nobody is left, the document is signed.
+    /// Sends the draft (or a corrected rejected document) along its route. Signers who already signed the current file keep
+    /// their signatures and are not asked again; everyone else acts (again), so an approval or an acknowledgement of an
+    /// earlier sending counts for nothing. When nobody is left, the route is complete.
     /// </summary>
     /// <param name="moment">The current moment.</param>
     public void Submit(DateTimeOffset moment)
@@ -441,15 +435,15 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Надіслати на підпис можна лише чернетку або відхилений документ."));
         }
 
-        if (_signers.Count == 0)
+        if (!_signers.Exists(static s => RouteRules.IsBlocking(s.Role)))
         {
-            throw new DomainException(Texts.T("Додайте щонайменше одного підписанта."));
+            throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
         KeepRefusals();
         foreach (var signer in _signers)
         {
-            var signature = _signatures.Where(s => s.UserId == signer.UserId).MaxBy(static s => s.SignedAt);
+            var signature = signer.Role == ParticipantRole.Sign ? _signatures.Where(s => s.UserId == signer.UserId).MaxBy(static s => s.SignedAt) : null;
             if (signature is null)
             {
                 signer.Reset();
@@ -465,19 +459,13 @@ public sealed class Document : AuditableEntity
         SubmittedAt = moment;
         CompletedAt = null;
         UpdatedAt = moment;
-
-        if (_signers.TrueForAll(static s => s.Status == SignerStatus.Signed))
-        {
-            Status = DocumentStatus.Signed;
-            CompletedAt = moment;
-        }
-
+        Advance(moment);
         Raise(new DocumentSigningProgressed(Id, AuthorId));
     }
 
     /// <summary>
-    /// Returns a document from signing back to the draft state (only before anyone signed it, and not while a signer
-    /// holds the signing turn).
+    /// Returns a document from its route back to the draft state (only before anyone signed it, and not while a signer
+    /// holds the signing turn). The approvals and acknowledgements made so far go: the next sending asks for them again.
     /// </summary>
     /// <param name="userId">Who withdraws it.</param>
     /// <param name="moment">The current moment.</param>
@@ -491,6 +479,7 @@ public sealed class Document : AuditableEntity
 
         EnsureNobodyElseSigns(userId, moment);
         ClearSigningTurn();
+        _signers.ForEach(static s => s.Reset());
         Status = DocumentStatus.Draft;
         SubmittedAt = null;
         Raise(new DocumentSigningProgressed(Id, AuthorId));
@@ -501,22 +490,19 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="userId">The user identifier.</param>
     /// <returns><see langword="true"/> when the user may sign or reject the document now.</returns>
-    public bool IsAwaitingSignatureFrom(Guid userId)
-    {
-        if (Status != DocumentStatus.InSigning)
-        {
-            return false;
-        }
+    public bool IsAwaitingSignatureFrom(Guid userId) => IsAwaiting(userId, ParticipantRole.Sign);
 
-        var step = _signers.Find(s => s.UserId == userId && s.Status == SignerStatus.Pending);
-        if (step is null)
-        {
-            return false;
-        }
-
-        return SigningMode == SigningMode.Parallel
-            || _signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.Order) == step.Order;
-    }
+    /// <summary>
+    /// Determines whether the document waits now for this person to act in this role: they are on the current stage and
+    /// have not acted yet.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="role">What would be asked of them.</param>
+    /// <returns><see langword="true"/> when it does; never for those who are only told of the document.</returns>
+    public bool IsAwaiting(Guid userId, ParticipantRole role)
+        => RouteRules.IsBlocking(role)
+            && CurrentStage is { } stage
+            && _signers.Exists(s => s.UserId == userId && s.Role == role && s.Stage == stage && s.Status == SignerStatus.Pending);
 
     /// <summary>
     /// Determines whether another signer holds the signing turn right now.
@@ -664,14 +650,8 @@ public sealed class Document : AuditableEntity
 
         // Touching the root makes concurrent signers collide on the optimistic concurrency token.
         UpdatedAt = moment;
-        _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending).MarkSigned(moment);
-
-        if (_signers.TrueForAll(static s => s.Status == SignerStatus.Signed))
-        {
-            Status = DocumentStatus.Signed;
-            CompletedAt = moment;
-        }
-
+        StepOf(userId).MarkSigned(moment);
+        Advance(moment);
         Raise(new DocumentSigningProgressed(Id, userId));
         return signature;
     }
@@ -689,11 +669,61 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого рішення."));
         }
 
-        _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending).MarkRejected(reason, moment);
-        EndSigning(userId);
+        Refuse(userId, reason, moment);
+    }
+
+    /// <summary>
+    /// Agrees with the document without a signature and advances the route.
+    /// </summary>
+    /// <param name="userId">The approver.</param>
+    /// <param name="comment">What they add, if anything.</param>
+    /// <param name="moment">The current moment.</param>
+    public void Approve(Guid userId, string? comment, DateTimeOffset moment)
+    {
+        if (!IsAwaiting(userId, ParticipantRole.Approve))
+        {
+            throw new DomainException(Texts.T("Документ зараз не очікує Вашого погодження."));
+        }
+
+        StepOf(userId).MarkApproved(comment, moment);
+
+        // Touching the root makes concurrent decisions collide on the optimistic concurrency token, like signatures do.
         UpdatedAt = moment;
-        Status = DocumentStatus.Rejected;
-        CompletedAt = moment;
+        Advance(moment);
+        Raise(new DocumentSigningProgressed(Id, userId));
+    }
+
+    /// <summary>
+    /// Declines to approve the document: it is refused like by a signer.
+    /// </summary>
+    /// <param name="userId">The approver.</param>
+    /// <param name="reason">The reason.</param>
+    /// <param name="moment">The current moment.</param>
+    public void DeclineApproval(Guid userId, string reason, DateTimeOffset moment)
+    {
+        if (!IsAwaiting(userId, ParticipantRole.Approve))
+        {
+            throw new DomainException(Texts.T("Документ зараз не очікує Вашого погодження."));
+        }
+
+        Refuse(userId, reason, moment);
+    }
+
+    /// <summary>
+    /// Confirms that a participant has read the document and advances the route.
+    /// </summary>
+    /// <param name="userId">The participant.</param>
+    /// <param name="moment">The current moment.</param>
+    public void Acknowledge(Guid userId, DateTimeOffset moment)
+    {
+        if (!IsAwaiting(userId, ParticipantRole.Acknowledge))
+        {
+            throw new DomainException(Texts.T("Документ зараз не очікує Вашого ознайомлення."));
+        }
+
+        StepOf(userId).MarkAcknowledged(moment);
+        UpdatedAt = moment;
+        Advance(moment);
         Raise(new DocumentSigningProgressed(Id, userId));
     }
 
@@ -704,7 +734,7 @@ public sealed class Document : AuditableEntity
     {
         if (!CanBeArchived)
         {
-            throw new DomainException(Texts.T("Архівувати можна лише підписаний або відхилений документ."));
+            throw new DomainException(Texts.T("Архівувати можна лише підписаний, погоджений або відхилений документ."));
         }
 
         ArchivedFrom = Status;
@@ -757,10 +787,65 @@ public sealed class Document : AuditableEntity
     /// </summary>
     public void EnsureCanBeDeleted()
     {
+        if (Status == DocumentStatus.Approved)
+        {
+            throw new DomainException(Texts.T("Погоджений документ не можна видалити — його можна лише архівувати."));
+        }
+
         if (!CanBeDeleted)
         {
             throw new DomainException(Texts.T("Документ із підписами не можна видалити — його можна лише архівувати."));
         }
+    }
+
+    /// <summary>
+    /// The first stage that still waits for somebody.
+    /// </summary>
+    /// <returns>The stage, or <see langword="null"/> when everyone acted.</returns>
+    private int? FirstWaitingStage()
+        => _signers.Where(static s => s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).Min(static s => (int?)s.Stage);
+
+    /// <summary>
+    /// The step of a participant the document waits for (a person is on a route once).
+    /// </summary>
+    /// <param name="userId">The participant.</param>
+    /// <returns>The step.</returns>
+    private DocumentSigner StepOf(Guid userId) => _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending);
+
+    /// <summary>
+    /// Opens the stages the route has reached — whoever is only told of the document is told as their stage opens — and
+    /// completes the route when nobody is left to act: signed when it has signers, else approved.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    private void Advance(DateTimeOffset moment)
+    {
+        var current = FirstWaitingStage();
+        foreach (var step in _signers.Where(s => s.Role == ParticipantRole.Inform && s.Status == SignerStatus.Pending && (current is null || s.Stage <= current)))
+        {
+            step.MarkInformed(moment);
+        }
+
+        if (current is null)
+        {
+            Status = _signers.Exists(static s => s.Role == ParticipantRole.Sign) ? DocumentStatus.Signed : DocumentStatus.Approved;
+            CompletedAt = moment;
+        }
+    }
+
+    /// <summary>
+    /// Stops the route on a participant's refusal.
+    /// </summary>
+    /// <param name="userId">Who refuses.</param>
+    /// <param name="reason">The reason.</param>
+    /// <param name="moment">The current moment.</param>
+    private void Refuse(Guid userId, string reason, DateTimeOffset moment)
+    {
+        StepOf(userId).MarkRejected(reason, moment);
+        EndSigning(userId);
+        UpdatedAt = moment;
+        Status = DocumentStatus.Rejected;
+        CompletedAt = moment;
+        Raise(new DocumentSigningProgressed(Id, userId));
     }
 
     /// <summary>

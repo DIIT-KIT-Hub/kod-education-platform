@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="db">The database context.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="external">Finds signers of other organizations.</param>
+/// <param name="external">Finds participants of other organizations.</param>
 internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
@@ -47,10 +48,10 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         var own = await directory.FindAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(10), cancellationToken);
         own = await external.DescribeGuestsAsync(own, cancellationToken);
 
-        // A person of another organization who signs documents in theirs is found by the exact e-mail.
+        // A person of another organization who may do in theirs what the route would ask of them is found by the exact e-mail.
         if (own.Count < 10)
         {
-            own.AddRange((await external.SearchAsync(term, Permissions.Documents.Sign, currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
+            own.AddRange((await external.SearchAsync(term, DocumentService.PermissionOf(request.Role), currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
         }
 
         return own;

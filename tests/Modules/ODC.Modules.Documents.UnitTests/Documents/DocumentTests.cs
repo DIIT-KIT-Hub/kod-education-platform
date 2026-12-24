@@ -14,7 +14,7 @@ public sealed class DocumentTests
     [Fact]
     public void Sequential_route_only_allows_the_current_signer()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
 
         Assert.True(document.IsAwaitingSignatureFrom(First));
@@ -28,7 +28,7 @@ public sealed class DocumentTests
     [Fact]
     public void Parallel_route_allows_any_pending_signer()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
 
         Assert.True(document.IsAwaitingSignatureFrom(First));
@@ -38,7 +38,7 @@ public sealed class DocumentTests
     [Fact]
     public void Document_becomes_signed_when_every_signer_signed()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
 
         Sign(document, Second);
@@ -53,7 +53,7 @@ public sealed class DocumentTests
     [Fact]
     public void Rejection_stops_the_route_and_requires_a_reason()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
 
         Assert.Throws<DomainException>(() => document.Reject(First, "  ", Now));
@@ -66,7 +66,7 @@ public sealed class DocumentTests
     [Fact]
     public void Rejected_document_without_signatures_restarts_the_whole_route()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
         document.Reject(First, "Виправити", Now);
 
@@ -80,13 +80,13 @@ public sealed class DocumentTests
     public void A_refusal_is_kept_when_the_document_is_sent_again_or_the_route_changes()
     {
         // Audit OBJ-10: a new route or a new submission erased that someone had refused, and why.
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
         document.Reject(First, "Виправити дату", Now);
         document.Submit(Now.AddHours(1));
         document.Reject(First, "Дата досі хибна", Now.AddHours(2));
 
-        document.SetRoute([Second], SigningMode.Sequential, Now.AddHours(3));
+        document.SetRoute(RouteOf.Sequence(Second), Now.AddHours(3));
         document.Submit(Now.AddHours(3));
 
         Assert.Equal(
@@ -98,7 +98,7 @@ public sealed class DocumentTests
     [Fact]
     public void Resubmission_keeps_signatures_on_the_unchanged_file()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
         Sign(document, First);
         document.Reject(Second, "Додати підпис директора", Now);
@@ -115,7 +115,7 @@ public sealed class DocumentTests
     [Fact]
     public void Replacing_the_file_removes_every_signature()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
         Sign(document, First);
         document.Reject(Second, "Неправильний файл", Now);
@@ -133,15 +133,15 @@ public sealed class DocumentTests
     public void Route_changes_remove_only_signatures_of_removed_signers()
     {
         var third = Guid.CreateVersion7();
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
         Sign(document, First);
         document.Reject(Second, "Потрібен ще один підписант", Now);
 
-        Assert.Empty(document.SetRoute([First, Second, third], SigningMode.Parallel, DateTimeOffset.UtcNow));
+        Assert.Empty(document.SetRoute(RouteOf.Parallel(First, Second, third), DateTimeOffset.UtcNow));
         Assert.Single(document.Signatures);
 
-        var removed = document.SetRoute([Second, third], SigningMode.Parallel, DateTimeOffset.UtcNow);
+        var removed = document.SetRoute(RouteOf.Parallel(Second, third), DateTimeOffset.UtcNow);
         Assert.Single(removed);
         Assert.Empty(document.Signatures);
     }
@@ -149,7 +149,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_returned_document_keeps_what_its_signers_were_sent_until_it_is_sent_again()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.UpdateDetails("Чернетка", null, DocumentKind.Order, Author);
         Assert.Null(document.SentVersion);
         document.Submit(Now);
@@ -158,13 +158,13 @@ public sealed class DocumentTests
 
         var corrected = PdfFile();
         document.UpdateDetails("Виправлений наказ", "Новий опис", DocumentKind.Memo, Author);
-        document.SetRoute([Third], SigningMode.Parallel, Now);
+        document.SetRoute(RouteOf.Parallel(Third), Now);
         document.ReplaceFile(corrected, Author, Now);
 
         var sent = document.SentVersion;
         Assert.NotNull(sent);
-        Assert.Equal(("Чернетка", DocumentKind.Order, SigningMode.Sequential, DocumentFile()), (sent.Title, sent.Kind, sent.SigningMode, sent.File));
-        Assert.Equal([(First, SignerStatus.Rejected, "Невірна дата"), (Second, SignerStatus.Pending, null)], sent.Signers.OrderBy(static s => s.Order).Select(static s => (s.UserId, s.Status, s.Comment)));
+        Assert.Equal(("Чернетка", DocumentKind.Order, DocumentFile()), (sent.Title, sent.Kind, sent.File));
+        Assert.Equal([(First, 1, SignerStatus.Rejected, "Невірна дата"), (Second, 2, SignerStatus.Pending, null)], sent.Signers.OrderBy(static s => s.Order).Select(static s => (s.UserId, s.Stage, s.Status, s.Comment)));
         Assert.True(document.Uses(DocumentFile().StorageKey));
 
         document.Submit(Now.AddHours(1));
@@ -176,7 +176,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_withdrawn_draft_nobody_signed_keeps_no_sent_version()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.Submit(Now);
         document.Withdraw(Author, Now);
 
@@ -188,12 +188,12 @@ public sealed class DocumentTests
     [Fact]
     public void Resubmitting_when_everyone_already_signed_completes_the_document()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
         Sign(document, First);
         document.Reject(Second, "Підписант не потрібен", Now);
 
-        document.SetRoute([First], SigningMode.Parallel, DateTimeOffset.UtcNow);
+        document.SetRoute(RouteOf.Parallel(First), DateTimeOffset.UtcNow);
         document.Submit(Now.AddHours(1));
 
         Assert.Equal(DocumentStatus.Signed, document.Status);
@@ -203,7 +203,7 @@ public sealed class DocumentTests
     [Fact]
     public void Only_drafts_and_rejected_documents_can_be_edited()
     {
-        var document = CreateDocument(SigningMode.Sequential);
+        var document = CreateDocument(RouteOf.Sequence(First, Second));
         document.UpdateDetails("Нова назва", "Опис", DocumentKind.Memo, Guid.CreateVersion7());
         Assert.Equal("Нова назва", document.Title);
 
@@ -211,13 +211,13 @@ public sealed class DocumentTests
         Assert.False(document.IsEditable);
         Assert.Throws<DomainException>(() => document.UpdateDetails("Інша", null, DocumentKind.Order, document.OrganizationUnitId));
         Assert.Throws<DomainException>(() => document.ReplaceFile(DocumentFile(), Author, Now));
-        Assert.Throws<DomainException>(() => document.SetRoute([First], SigningMode.Sequential, DateTimeOffset.UtcNow));
+        Assert.Throws<DomainException>(() => document.SetRoute(RouteOf.Sequence(First), DateTimeOffset.UtcNow));
     }
 
     [Fact]
     public void Pades_is_rejected_for_non_pdf_files()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
 
         var error = Assert.Throws<DomainException>(() => document.AddSignature(
@@ -228,7 +228,7 @@ public sealed class DocumentTests
     [Fact]
     public void Draft_without_signers_cannot_be_submitted()
     {
-        var document = new Document("2026/000001", "Наказ", null, DocumentKind.Order, Author, Guid.CreateVersion7(), SigningMode.Sequential, DocumentFile());
+        var document = new Document("2026/000001", "Наказ", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
 
         Assert.Throws<DomainException>(() => document.Submit(Now));
     }
@@ -236,7 +236,7 @@ public sealed class DocumentTests
     [Fact]
     public void Signed_document_cannot_be_deleted_or_withdrawn()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
         Sign(document, First);
 
@@ -247,7 +247,7 @@ public sealed class DocumentTests
     [Fact]
     public void Cumulative_signature_is_added_to_the_newest_version()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
         var first = Sign(document, First);
 
@@ -264,7 +264,7 @@ public sealed class DocumentTests
     [Fact]
     public void Every_signer_signs_with_the_profile_of_the_route()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
 
         Assert.Throws<DomainException>(() => Sign(document, First, SignatureFormat.AsicS));
@@ -276,7 +276,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_route_takes_only_a_format_that_gathers_every_signature()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
 
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LT"));
 
@@ -299,7 +299,7 @@ public sealed class DocumentTests
     [Fact]
     public void Another_format_removes_the_chain_and_another_level_keeps_it()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
         Sign(document, First);
         document.Reject(Second, "Інший формат", Now);
@@ -313,7 +313,7 @@ public sealed class DocumentTests
     [Fact]
     public void Another_signature_inside_an_asic_container_removes_the_chain()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT");
         document.Submit(Now);
         Sign(document, First, SignatureFormat.AsicE);
@@ -351,7 +351,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_new_document_begins_with_the_default_of_cades()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
 
         Assert.Equal((SignatureFormat.CAdES, "XL-CSK"), (document.SignatureFormat, document.SignatureLevel));
     }
@@ -359,7 +359,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_corrected_route_keeps_what_the_author_left_out_of_the_signature()
     {
-        var document = new Document("2026/000002", "Про графік", null, DocumentKind.Order, Author, Guid.CreateVersion7(), SigningMode.Parallel, PdfFile());
+        var document = new Document("2026/000002", "Про графік", null, DocumentKind.Order, Author, Guid.CreateVersion7(), PdfFile());
         document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA");
 
         document.ChooseSignature(null, null, "B-T");
@@ -380,7 +380,7 @@ public sealed class DocumentTests
     [Fact]
     public void Signing_turn_keeps_parallel_signers_in_order()
     {
-        var document = CreateDocument(SigningMode.Parallel);
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
         document.Submit(Now);
 
         var expiresAt = document.BeginSigning(First, Now);
@@ -394,7 +394,7 @@ public sealed class DocumentTests
         Assert.False(document.IsSigningTurnHeldByOther(Second, Now));
         document.BeginSigning(Second, Now);
 
-        var other = CreateDocument(SigningMode.Parallel);
+        var other = CreateDocument(RouteOf.Parallel(First, Second));
         other.Submit(Now);
         other.BeginSigning(First, Now);
         Assert.False(other.IsSigningTurnHeldByOther(Second, expiresAt.AddSeconds(1)));
@@ -403,24 +403,24 @@ public sealed class DocumentTests
     [Fact]
     public void Removing_a_signer_restarts_a_cumulative_chain()
     {
-        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), SigningMode.Parallel, DocumentFile());
-        document.SetRoute([First, Second, Third], SigningMode.Parallel, DateTimeOffset.UtcNow);
+        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        document.SetRoute(RouteOf.Parallel(First, Second, Third), DateTimeOffset.UtcNow);
         document.Submit(Now);
         Sign(document, First);
         Sign(document, Second);
         document.Reject(Third, "Потрібні правки", Now);
 
         // The first signature lives inside the second signer's file too, so removing the second signer drops both.
-        var removed = document.SetRoute([First, Third], SigningMode.Parallel, DateTimeOffset.UtcNow);
+        var removed = document.SetRoute(RouteOf.Parallel(First, Third), DateTimeOffset.UtcNow);
 
         Assert.Equal(2, removed.Count);
         Assert.Empty(document.Signatures);
     }
 
-    private static Document CreateDocument(SigningMode mode)
+    private static Document CreateDocument(IReadOnlyList<RouteStage> stages)
     {
-        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), mode, DocumentFile());
-        document.SetRoute([First, Second, First], mode, DateTimeOffset.UtcNow);
+        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        document.SetRoute(stages, DateTimeOffset.UtcNow);
         return document;
     }
 

@@ -5207,6 +5207,7 @@ export interface paths {
             parameters: {
                 query?: {
                     term?: string;
+                    role?: components["schemas"]["ParticipantRole"];
                 };
                 header?: never;
                 path?: never;
@@ -5389,6 +5390,123 @@ export interface paths {
             responses: {
                 /** @description Created */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/approval-refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApprovalRefusalRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcknowledgementRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6262,6 +6380,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Body of `POST /api/v1/documents/{id}/acknowledgement`. */
+        AcknowledgementRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the document the person was shown had been sent (`submittedAt` of its card).
+             */
+            submittedAt: null | string;
+        };
         /** @description The one-time code from the activation e-mail. */
         ActivationCodeRequestDto: {
             /**
@@ -6398,6 +6524,26 @@ export interface components {
          * @enum {unknown}
          */
         AppModule: "Documents" | "Signing" | "News" | "Structure" | "Users" | "Administration" | "Audit" | "Chats" | "Tickets";
+        /** @description Body of `POST /api/v1/documents/{id}/approval-refusal`. */
+        ApprovalRefusalRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the document the person was shown had been sent (`submittedAt` of its card).
+             */
+            submittedAt: null | string;
+            /** @description The reason of the refusal. */
+            reason: string;
+        };
+        /** @description Body of `POST /api/v1/documents/{id}/approval`. */
+        ApprovalRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the document the person was shown had been sent (`submittedAt` of its card).
+             */
+            submittedAt: null | string;
+            /** @description What the approver adds. */
+            comment: null | string;
+        };
         /** @description One entity an audited action added, changed or removed, with the entity before and after. */
         AuditChangeDto: {
             /** @description The entity (its class; "Owner.Class" for an owned one). */
@@ -6898,13 +7044,12 @@ export interface components {
              * @description Gets or sets the unit the document belongs to.
              */
             organizationUnitId: string;
-            signingMode: null | components["schemas"]["SigningMode"];
             signatureFormat?: null | components["schemas"]["SignatureFormat"];
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: B-LT). */
             signatureLevel?: null | string;
-            /** @description Gets or sets the signers in signing order. */
-            signerIds?: string[];
+            /** @description Gets or sets the stages of the route in order. */
+            stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing immediately. */
             submit?: boolean;
         };
@@ -6967,7 +7112,7 @@ export interface components {
             organizationCode: string;
             /**
              * Format: int32
-             * @description The number of documents waiting for the user's signature there.
+             * @description The number of documents waiting for the user's signature, approval or acknowledgement there.
              */
             awaitingMyDecision: number;
             /**
@@ -6998,7 +7143,7 @@ export interface components {
         DashboardSummaryDto: {
             /**
              * Format: int32
-             * @description The number of documents waiting for the user's signature.
+             * @description The number of documents waiting for the user's signature, approval or acknowledgement.
              */
             awaitingMyDecision: number;
             /**
@@ -7022,7 +7167,7 @@ export interface components {
              *     what was signed and only downloaded is not known to the server).
              */
             filesSignedThisMonth: number;
-            /** @description The newest documents waiting for the user's signature. */
+            /** @description The newest documents waiting for the user's signature, approval or acknowledgement. */
             awaiting: components["schemas"]["DashboardDocumentDto"][];
             /** @description The latest published news. */
             latestNews: components["schemas"]["NewsListItemDto"][];
@@ -7033,7 +7178,7 @@ export interface components {
         DocumentActionsDto: {
             /** @description Change the details, the route or the file (author; draft or rejected). */
             canEdit: boolean;
-            /** @description Send for signing. */
+            /** @description Send along the route. */
             canSubmit: boolean;
             /** @description Return to drafts. */
             canWithdraw: boolean;
@@ -7041,6 +7186,10 @@ export interface components {
             canSign: boolean;
             /** @description Decline to sign now. */
             canReject: boolean;
+            /** @description Approve, or decline to approve, now. */
+            canApprove: boolean;
+            /** @description Confirm now that they have read the document. */
+            canAcknowledge: boolean;
             /** @description Move to the archive. */
             canArchive: boolean;
             /** @description Take back from the archive. */
@@ -7065,8 +7214,6 @@ export interface components {
             kind: components["schemas"]["DocumentKind"];
             /** @description The life-cycle state. */
             status: components["schemas"]["DocumentStatus"];
-            /** @description The signing order. */
-            signingMode: components["schemas"]["SigningMode"];
             /** @description The signature every signer makes. */
             signature: components["schemas"]["SignatureProfileDto"];
             /** @description The author. */
@@ -7082,7 +7229,7 @@ export interface components {
             createdAt: string;
             /**
              * Format: date-time
-             * @description The moment it was sent for signing.
+             * @description The moment it was sent along its route (a decision without a signature names it).
              */
             submittedAt: null | string;
             /**
@@ -7090,8 +7237,8 @@ export interface components {
              * @description The moment the route completed.
              */
             completedAt: null | string;
-            /** @description The signing route. */
-            signers: components["schemas"]["DocumentSignerItemDto"][];
+            /** @description The stages of the route in order. */
+            stages: components["schemas"]["DocumentStageDto"][];
             /** @description The collected signatures. */
             signatures: components["schemas"]["DocumentSignatureItemDto"][];
             /** @description The actions available to the current user. */
@@ -7127,12 +7274,10 @@ export interface components {
             status: components["schemas"]["DocumentStatus"];
             /** @description The unit (shown even when it is no longer among the author's units). */
             unit: components["schemas"]["UnitOptionDto"];
-            /** @description The signing order. */
-            signingMode: components["schemas"]["SigningMode"];
             /** @description The signature every signer makes. */
             signature: components["schemas"]["SignatureProfileDto"];
-            /** @description The signers in signing order. */
-            signers: components["schemas"]["UserLookupItemDto"][];
+            /** @description The stages of the route in order. */
+            stages: components["schemas"]["RouteStageEditDto"][];
             /** @description The current file. */
             file: components["schemas"]["DocumentFileInfoDto"];
             /** @description The signers whose signatures on the current file are kept while the file is not replaced. */
@@ -7185,16 +7330,15 @@ export interface components {
             createdAt: string;
             /**
              * Format: int32
-             * @description The number of collected signatures.
+             * @description How many participants have done what the route asks of them (signed, approved, acknowledged).
              */
             signedCount: number;
             /**
              * Format: int32
-             * @description The number of signers on the route.
+             * @description How many participants the route asks for something (those who are only told of the document are not counted).
              */
             signersCount: number;
-            /** @description Whether the document waits for the current user's signature. */
-            awaitingMe: boolean;
+            awaitedRole: null | components["schemas"]["ParticipantRole"];
             /**
              * Format: uuid
              * @description The author's profile photo.
@@ -7202,7 +7346,35 @@ export interface components {
             authorPhotoId: null | string;
             archivedFrom: null | components["schemas"]["DocumentStatus"];
         };
-        /** @description A refusal to sign that no longer stands on the route. */
+        /** @description A participant of a document's route. */
+        DocumentParticipantDto: {
+            /**
+             * Format: uuid
+             * @description The participant's user identifier.
+             */
+            userId: string;
+            /** @description The full name. */
+            fullName: string;
+            /** @description The primary position. */
+            position: null | string;
+            /** @description What the route asks of them. */
+            role: components["schemas"]["ParticipantRole"];
+            /** @description The decision state. */
+            status: components["schemas"]["SignerStatus"];
+            /**
+             * Format: date-time
+             * @description The decision moment (of someone who is only told of the document: when they were).
+             */
+            decidedAt: null | string;
+            /** @description The comment (the reason of a refusal, or what an approver added). */
+            comment: null | string;
+            /**
+             * Format: uuid
+             * @description The profile photo.
+             */
+            photoId: null | string;
+        };
+        /** @description A refusal to sign or approve that no longer stands on the route. */
         DocumentRefusalItemDto: {
             /**
              * Format: uuid
@@ -7265,42 +7437,23 @@ export interface components {
             /** @description Who verified the signature when it was received: the server, or only the signer's browser. */
             check: components["schemas"]["SignatureCheck"];
         };
-        /** @description A step of the signing route. */
-        DocumentSignerItemDto: {
-            /**
-             * Format: uuid
-             * @description The signer's user identifier.
-             */
-            userId: string;
-            /** @description The signer's full name. */
-            fullName: string;
-            /** @description The signer's primary position. */
-            position: null | string;
+        /** @description A stage of a document's route: its participants act in parallel. */
+        DocumentStageDto: {
             /**
              * Format: int32
-             * @description The 1-based position in the route.
+             * @description The 1-based number.
              */
-            order: number;
-            /** @description The decision state. */
-            status: components["schemas"]["SignerStatus"];
-            /**
-             * Format: date-time
-             * @description The decision moment.
-             */
-            decidedAt: null | string;
-            /** @description The comment (rejection reason). */
-            comment: null | string;
-            /**
-             * Format: uuid
-             * @description The signer's profile photo.
-             */
-            photoId: null | string;
+            number: number;
+            /** @description Whether the document is on this stage now. */
+            isCurrent: boolean;
+            /** @description The participants in the author's order. */
+            participants: components["schemas"]["DocumentParticipantDto"][];
         };
         /**
          * @description Life-cycle state of a document.
          * @enum {unknown}
          */
-        DocumentStatus: "Draft" | "InSigning" | "Signed" | "Rejected" | "Archived";
+        DocumentStatus: "Draft" | "InSigning" | "Signed" | "Rejected" | "Archived" | "Approved";
         /**
          * @description Body of `PUT /api/v1/documents/{id}/status`: the target life-cycle state.
          *     Allowed transitions: Draft/Rejected → InSigning (submit), InSigning → Draft (withdraw), Signed/Rejected → Archived.
@@ -7714,7 +7867,7 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned";
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved";
         /** @description Body of `POST /api/v1/chats/direct`. */
         OpenDirectChatRequestDto: {
             /**
@@ -8402,6 +8555,11 @@ export interface components {
             /** @description The colour of the text. */
             text: string;
         };
+        /**
+         * @description What a route asks of one of its participants.
+         * @enum {unknown}
+         */
+        ParticipantRole: "Sign" | "Approve" | "Acknowledge" | "Inform";
         /** @description A passkey of the person's account. */
         PasskeyDto: {
             /**
@@ -8722,7 +8880,33 @@ export interface components {
             /** @description The name. */
             name: string;
         };
-        /** @description A saved signing route. */
+        /** @description A person of a route opened in the editor. */
+        RouteParticipantEditDto: {
+            /** @description The person as the pickers show them. */
+            person: components["schemas"]["UserLookupItemDto"];
+            /** @description What the route asks of them. */
+            role: components["schemas"]["ParticipantRole"];
+        };
+        /** @description A person of a route as an author sends it. */
+        RouteParticipantInputDto: {
+            /**
+             * Format: uuid
+             * @description Gets or sets the person's account.
+             */
+            userId: string;
+            role: null | components["schemas"]["ParticipantRole"];
+        };
+        /** @description A stage of a route opened in the editor. */
+        RouteStageEditDto: {
+            /** @description The people of the stage in the author's order. */
+            participants: components["schemas"]["RouteParticipantEditDto"][];
+        };
+        /** @description A stage of a route as an author sends it: a form names its fields `Stages[0].Participants[0].UserId`. */
+        RouteStageInputDto: {
+            /** @description Gets or sets the people who act at the same time. */
+            participants: components["schemas"]["RouteParticipantInputDto"][];
+        };
+        /** @description A saved route. */
         SavedRouteDto: {
             /**
              * Format: uuid
@@ -8733,30 +8917,14 @@ export interface components {
             name: string;
             /** @description Whether every author of the organization uses it. */
             isShared: boolean;
-            /** @description The signing order. */
-            signingMode: components["schemas"]["SigningMode"];
             signature: null | components["schemas"]["SignatureProfileDto"];
-            /** @description The people in signing order. */
-            signers: components["schemas"]["SavedRouteSignerDto"][];
+            /** @description The stages in order. */
+            stages: components["schemas"]["SavedRouteStageDto"][];
             /** @description Whether the user may change, share and delete it. */
             canEdit: boolean;
         };
-        /** @description Body of `POST /api/v1/saved-routes` and `PUT /api/v1/saved-routes/{id}`. */
-        SavedRouteRequestDto: {
-            /** @description The name. */
-            name: string;
-            /** @description Whether it is a base route of the organization, offered to every author (needs `documents.routes`). */
-            isShared: boolean;
-            signingMode: null | components["schemas"]["SigningMode"];
-            signatureFormat: null | components["schemas"]["SignatureFormat"];
-            signaturePackaging: null | components["schemas"]["SignaturePackaging"];
-            /** @description The signature level (none: the default of the format). */
-            signatureLevel: null | string;
-            /** @description The signers in signing order. */
-            signerIds: string[];
-        };
         /** @description A person of a saved route as they are now. */
-        SavedRouteSignerDto: {
+        SavedRouteParticipantDto: {
             /**
              * Format: uuid
              * @description The account.
@@ -8773,8 +8941,28 @@ export interface components {
              * @description The profile photo, if uploaded.
              */
             photoId: null | string;
-            /** @description Whether a document may name them now: a blocked person or one who left may not. */
-            canSign: boolean;
+            /** @description What the route asks of them. */
+            role: components["schemas"]["ParticipantRole"];
+            /** @description Whether a document may name them in this role now: a blocked person or one who left may not. */
+            canTakePart: boolean;
+        };
+        /** @description Body of `POST /api/v1/saved-routes` and `PUT /api/v1/saved-routes/{id}`. */
+        SavedRouteRequestDto: {
+            /** @description The name. */
+            name: string;
+            /** @description Whether it is a base route of the organization, offered to every author (needs `documents.routes`). */
+            isShared: boolean;
+            signatureFormat: null | components["schemas"]["SignatureFormat"];
+            signaturePackaging: null | components["schemas"]["SignaturePackaging"];
+            /** @description The signature level (none: the default of the format). */
+            signatureLevel: null | string;
+            /** @description The stages in order. */
+            stages: components["schemas"]["RouteStageInputDto"][];
+        };
+        /** @description A stage of a saved route. */
+        SavedRouteStageDto: {
+            /** @description The people who act at the same time. */
+            participants: components["schemas"]["SavedRouteParticipantDto"][];
         };
         /** @description Multipart form of `POST /api/v1/chats/{id}/messages`. */
         SendChatMessageFormDto: {
@@ -9010,12 +9198,10 @@ export interface components {
             validTo: null | string;
         };
         /**
-         * @description Decision state of a single signer.
+         * @description Decision state of a single participant of a route.
          * @enum {unknown}
          */
-        SignerStatus: "Pending" | "Signed" | "Rejected";
-        /** @enum {unknown} */
-        SigningMode: "Parallel" | "Sequential";
+        SignerStatus: "Pending" | "Signed" | "Rejected" | "Approved" | "Acknowledged" | "Informed";
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {
             /**
@@ -9591,13 +9777,12 @@ export interface components {
              * @description Gets or sets the unit the document belongs to.
              */
             organizationUnitId: string;
-            signingMode: null | components["schemas"]["SigningMode"];
             signatureFormat?: null | components["schemas"]["SignatureFormat"];
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: kept). */
             signatureLevel?: null | string;
-            /** @description Gets or sets the signers in signing order. */
-            signerIds?: string[];
+            /** @description Gets or sets the stages of the route in order. */
+            stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing after saving. */
             submit?: boolean;
         };
@@ -9925,6 +10110,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AcknowledgementRequestDto = components['schemas']['AcknowledgementRequestDto'];
 export type ActivationCodeRequestDto = components['schemas']['ActivationCodeRequestDto'];
 export type ActivationStage = components['schemas']['ActivationStage'];
 export type ActivationStartRequestDto = components['schemas']['ActivationStartRequestDto'];
@@ -9935,6 +10121,8 @@ export type ActivityRequestDto = components['schemas']['ActivityRequestDto'];
 export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
+export type ApprovalRefusalRequestDto = components['schemas']['ApprovalRefusalRequestDto'];
+export type ApprovalRequestDto = components['schemas']['ApprovalRequestDto'];
 export type AuditChangeDto = components['schemas']['AuditChangeDto'];
 export type AuditChangeState = components['schemas']['AuditChangeState'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
@@ -9983,10 +10171,11 @@ export type DocumentEditModelDto = components['schemas']['DocumentEditModelDto']
 export type DocumentFileInfoDto = components['schemas']['DocumentFileInfoDto'];
 export type DocumentKind = components['schemas']['DocumentKind'];
 export type DocumentListItemDto = components['schemas']['DocumentListItemDto'];
+export type DocumentParticipantDto = components['schemas']['DocumentParticipantDto'];
 export type DocumentRefusalItemDto = components['schemas']['DocumentRefusalItemDto'];
 export type DocumentScope = components['schemas']['DocumentScope'];
 export type DocumentSignatureItemDto = components['schemas']['DocumentSignatureItemDto'];
-export type DocumentSignerItemDto = components['schemas']['DocumentSignerItemDto'];
+export type DocumentStageDto = components['schemas']['DocumentStageDto'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
 export type DocumentStatusRequestDto = components['schemas']['DocumentStatusRequestDto'];
 export type EmailConfirmationDto = components['schemas']['EmailConfirmationDto'];
@@ -10036,6 +10225,7 @@ export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfU
 export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
 export type PagedResultOfUserListItemDto = components['schemas']['PagedResultOfUserListItemDto'];
 export type PaletteDto = components['schemas']['PaletteDto'];
+export type ParticipantRole = components['schemas']['ParticipantRole'];
 export type PasskeyDto = components['schemas']['PasskeyDto'];
 export type PasskeyOptionsDto = components['schemas']['PasskeyOptionsDto'];
 export type PasskeySignInRequestDto = components['schemas']['PasskeySignInRequestDto'];
@@ -10056,9 +10246,14 @@ export type RoleDetailsDto = components['schemas']['RoleDetailsDto'];
 export type RoleFormDto = components['schemas']['RoleFormDto'];
 export type RoleListItemDto = components['schemas']['RoleListItemDto'];
 export type RoleOptionDto = components['schemas']['RoleOptionDto'];
+export type RouteParticipantEditDto = components['schemas']['RouteParticipantEditDto'];
+export type RouteParticipantInputDto = components['schemas']['RouteParticipantInputDto'];
+export type RouteStageEditDto = components['schemas']['RouteStageEditDto'];
+export type RouteStageInputDto = components['schemas']['RouteStageInputDto'];
 export type SavedRouteDto = components['schemas']['SavedRouteDto'];
+export type SavedRouteParticipantDto = components['schemas']['SavedRouteParticipantDto'];
 export type SavedRouteRequestDto = components['schemas']['SavedRouteRequestDto'];
-export type SavedRouteSignerDto = components['schemas']['SavedRouteSignerDto'];
+export type SavedRouteStageDto = components['schemas']['SavedRouteStageDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
 export type SessionCredentialDto = components['schemas']['SessionCredentialDto'];
@@ -10078,7 +10273,6 @@ export type SignedFileOriginalDto = components['schemas']['SignedFileOriginalDto
 export type SignedFilesDto = components['schemas']['SignedFilesDto'];
 export type SignerCertificateDto = components['schemas']['SignerCertificateDto'];
 export type SignerStatus = components['schemas']['SignerStatus'];
-export type SigningMode = components['schemas']['SigningMode'];
 export type SigningSessionDto = components['schemas']['SigningSessionDto'];
 export type SignInStep = components['schemas']['SignInStep'];
 export type SpreadsheetFormat = components['schemas']['SpreadsheetFormat'];
