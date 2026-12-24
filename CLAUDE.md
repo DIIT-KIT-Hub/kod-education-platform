@@ -849,7 +849,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   start they refuse exits 2, which systemd does not repeat):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
   not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`), `Security:Hsts:Preload` needs `IncludeSubDomains` (in every environment),
-  `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` (audit OPS-09; in every environment), PostgreSQL on
+  `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` or `HardwareKey` (audit OPS-09; in every environment), PostgreSQL on
   another machine needs `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail
   server TLS. Production needs a Data Protection
   certificate on every OS. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
@@ -881,7 +881,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`JwtKeyFile`: on Unix the start exits 2 when the group or others may read or write it), or a P-256 key generated into
   `App_Data/keys` encrypted with Data Protection; one it cannot read is replaced, logged as critical and audited as
   `auth.signing-key-replaced` by `JwtKeyMonitor`, which also warns of a file older than `SigningKeyLongestAge`, a year, and
-  of no `SigningKeyPath` outside Development). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
+  of no configured key outside Development). Instead of a file the key may stay in an HSM, a TPM or a KMS
+  (`Authentication:Jwt:HardwareKey`: `JwtHardwareKey` — an OpenSSL provider on Linux, whose own library context reads no
+  `openssl.cnf`, a CNG provider on Windows; both sources at once stop the start): it signs once at the start, then one
+  signature at a time (`JwtHardwareLane`), its public half checks the tokens in memory, and `JwtKeyHealthCheck` degrades
+  the readiness while it does not sign (docs/DEPLOYMENT.md; not tried on a real device yet). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
   read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), its key is the one whose
   identifier is exactly that `kid` (`IssuerSigningKeyResolver`: left to itself the library accepted a token whose `kid` did not match exactly, `JwtForgeryTests`), and its claims are
   required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
@@ -889,7 +893,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   permissions — never a name or an address, which the handler adds to the request's identity from the database: JWT-09)
   and `2fa+jwt` (between password and code). Keys that are only accepted, by their `kid`, are
   `Authentication:Jwt:VerificationKeyPaths` (a rotation: docs/DEPLOYMENT.md); `Organizations:Servers` above 1 without
-  `SigningKeyPath` stops the start. Refresh tokens are opaque (`RefreshToken`: family id ‖ generation ‖ HMAC with the family
+  `SigningKeyPath` or `HardwareKey` stops the start. Refresh tokens are opaque (`RefreshToken`: family id ‖ generation ‖ HMAC with the family
   key) and live in `refresh_token_families` (`RefreshTokenStore`, the only server-side auth state): every use rotates to
   the next generation, any older authentic generation revokes the family (except the previous one within
   `RefreshTokenReuseInterval` = 10 s, for parallel requests: it gets the current token, no rotation; one from another

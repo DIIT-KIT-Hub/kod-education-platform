@@ -22,6 +22,7 @@
 | форма | `src/ODC.Platform/Infrastructure/Identity/Tokens/JwtCompactForm.cs` |
 | ключ | `src/ODC.Platform/Infrastructure/Identity/Tokens/JwtSigningKey.cs` |
 | файл ключа | `src/ODC.Platform/Infrastructure/Identity/Tokens/JwtKeyFile.cs` |
+| апаратний ключ | `src/ODC.Platform/Infrastructure/Identity/Tokens/JwtHardwareKey.cs`, `JwtHardwareLane.cs`, `JwtHardwareECDsa.cs`, `JwtHardwareRsa.cs` |
 | нагляд | `src/ODC.Platform/Infrastructure/Identity/Tokens/JwtKeyMonitor.cs` |
 | налаштування | `src/ODC.Web/Hosting/SettingsValidation.cs` (`JwtSettings`) |
 | обробник | `src/ODC.Platform/Infrastructure/Identity/Authentication/JwtAuthenticationHandler.cs` |
@@ -64,7 +65,7 @@
 | Вимога | Джерело | Стан |
 | --- | --- | --- |
 | Підпис обов'язковий, не `none`, бажано асиметричний | §2.1, MUST / RECOMMENDED | Так: ES256 або RS256 |
-| RS256 серед підтримуваних | §2.1, MUST | Так: ключ RSA у `SigningKeyPath` чи `VerificationKeyPaths`. Без налаштування — P-256 |
+| RS256 серед підтримуваних | §2.1, MUST | Так: ключ RSA у `SigningKeyPath`, `HardwareKey` чи `VerificationKeyPaths`. Без налаштування — P-256 |
 | `typ` — `at+jwt`, без `application/` | §2.1, MUST / SHOULD | Так: сервіс, `Create` |
 | `iss`, `exp`, `aud`, `sub`, `client_id`, `iat`, `jti` | §2.2, REQUIRED | Так: видає `Create`, вимагає `ValidateAsync` (`FindAccessClaimProblem`); `client_id` завжди `odc-web` |
 | `auth_time`, `amr` | §2.2.1, OPTIONAL | Так: `auth_time` обов'язковий; `amr` — масив, якщо спосіб входу відомий (зараз завжди `mfa`) |
@@ -121,7 +122,14 @@
 
 ## Ключ підпису (JWT-N2)
 
-Ключ — **файл**. HSM чи KMS немає: хто прочитає файл (і пароль, якщо він зашифрований), той випускатиме токени.
+Ключ — **файл** або **ключ у пристрої** (HSM, TPM, KMS). Хто прочитає файл (і пароль, якщо він зашифрований), той
+випускатиме токени; ключ із пристрою не виходить.
+
+- `Authentication:Jwt:HardwareKey` (апаратний ключ): на Linux провайдер OpenSSL 3, на Windows постачальник ключів CNG. Під
+  час старту ключ один раз підписує, і підпис перевіряє його відкрита частина; ключ іншого виду, недоступний, заданий разом
+  із `SigningKeyPath` чи наполовину зупиняє старт з кодом 2. PIN у налаштуваннях (`pin-value`) — теж. `kid` той самий, що
+  в цього ключа у файлі. Підписи йдуть по одному, перевірка — у пам'яті. `/health/ready` показує `Degraded`, коли
+  пристрій не підписує. На справжньому HSM чи TPM це ще не перевірено.
 
 - На Unix старт зупиняється з кодом 2, якщо група чи інші читають або пишуть файл `SigningKeyPath`, у будь-якому
   середовищі (файл ключа, `FindProblem`). На Windows права не перевіряються. Так само зупиняє ключ, який не підходить чи не читається.
@@ -129,7 +137,8 @@
   критичний рядок логу й подію `auth.signing-key-replaced` у журнал платформи (ключ, нагляд).
 - Файл, старший за `Authentication:Jwt:SigningKeyLongestAge` (365 днів), — попередження під час кожного старту. Вік — за
   часом зміни файла, тож копія зі збереженням часу лишається старою, а `touch` обманює перевірку.
-- Поза Development попередження є й тоді, коли `SigningKeyPath` не названо.
+  Ключ у пристрої віку не має: строк заміни веде оператор.
+- Поза Development попередження є й тоді, коли не названо ні `SigningKeyPath`, ні `HardwareKey`.
 
 **`iss` і `aud` однакові в усіх середовищах (JWT-N7).** Вони сталі (`urn:odc`, `urn:odc:web`), і це безпечно, доки
 кожне середовище має власний ключ: токен чужого середовища називає `kid`, якого сервер не знає. Навіть зі спільним
