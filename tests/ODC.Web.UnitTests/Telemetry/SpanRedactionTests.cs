@@ -71,7 +71,7 @@ public sealed class SpanRedactionTests
         redactor.OnEnd(span);
 
         Assert.Null(span.GetTagItem("db.query.text"));
-        Assert.Equal(true, span.GetTagItem("odc.db.statement_redacted"));
+        Assert.True(span.GetTagItem("odc.db.statement_redacted") is true);
         Assert.Equal(ActivityStatusCode.Error, span.Status);
         Assert.Null(span.StatusDescription);
     }
@@ -96,8 +96,14 @@ public sealed class SpanRedactionTests
     /// <returns>The span.</returns>
     private static Activity Client()
     {
-        var span = new Activity("outgoing");
-        span.SetKind(ActivityKind.Client);
-        return span.Start();
+        // Only a source gives a span its kind, and only while somebody listens to it.
+        using var source = new ActivitySource("ODC.Web.UnitTests.SpanRedaction");
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = heard => ReferenceEquals(heard, source),
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+        };
+        ActivitySource.AddActivityListener(listener);
+        return source.StartActivity("outgoing", ActivityKind.Client) ?? throw new InvalidOperationException("The span was not started.");
     }
 }

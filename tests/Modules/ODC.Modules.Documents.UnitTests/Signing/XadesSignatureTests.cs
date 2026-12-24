@@ -624,7 +624,7 @@ public sealed class XadesSignatureTests : IDisposable
         // Review R3-C02: text, a comment, an instruction or an element beside the signatures is signed by nobody.
         var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
         string? Refusal(string file) => Code(Verifier().Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", Encoding.UTF8.GetBytes(file))), SignatureFormat.AsicS)));
-        string Holding(string inside, string after = "") => $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\">{inside}</asic:XAdESSignatures>{after}";
+        static string Holding(string inside, string after = "") => $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\">{inside}</asic:XAdESSignatures>{after}";
 
         Assert.Null(Refusal(Holding($"\n\t{signature}\n", "\n")));
         foreach (var file in new[]

@@ -83,7 +83,7 @@ public sealed class ErasureLedger(string file, AuditChainKeys keys, IServiceScop
     {
         if (!System.IO.File.Exists(File))
         {
-            return new ErasureRecord(false, [], 0);
+            return new ErasureRecord(false, new HashSet<Guid>(), 0);
         }
 
         var key = (await keys.GetAsync(cancellationToken)).Erasures;

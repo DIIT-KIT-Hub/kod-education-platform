@@ -30,7 +30,7 @@ public sealed class TrustListTests
         // Review R3-C01: 23 services in force (monobank, ПРАВЕКС БАНК, СЕНС БАНК and others) name a second usage or leave the
         // extension uncritical, and the valid signatures of their clients were refused.
         Assert.True(TrustList.TryCreate(Bundled("CAs.json"), Bundled("CACertificates.p7b"), Now, out var list, out var error), error);
-        var listed = ListedCertificates.Of(list!);
+        var listed = ListedCertificates.Of(list);
         byte[] timeStamping = [0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x08];
         var services = listed.All
             .Where(static c => c.NotBefore.ToUniversalTime() <= Now.UtcDateTime && c.NotAfter.ToUniversalTime() >= Now.UtcDateTime)

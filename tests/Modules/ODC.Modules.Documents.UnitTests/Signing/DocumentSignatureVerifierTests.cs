@@ -777,7 +777,8 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal("signature_unreadable", Refusal(signature, ("META-INF/signatures9.xml", Garbage)));
 
         // Bytes after the signature. The file itself held inside it is what it signs.
-        Assert.Contains(Refusal([.. signature, .. Garbage]), new[] { "signature_container", "signature_unreadable" });
+        var trailing = Refusal([.. signature, .. Garbage]);
+        Assert.True(trailing is "signature_container" or "signature_unreadable", trailing);
         Assert.Null(Refusal(Cades(Document, _signer, detached: false)));
     }
 
@@ -804,7 +805,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         // The signed manifest itself: a file named twice, one without its digest, the digest of another entry wrong.
         var text = Encoding.UTF8.GetString(manifest);
-        string Reference(string uri, byte[]? value) => $"<asic:DataObjectReference URI=\"{uri}\"><ds:DigestMethod Algorithm=\"{Sha256}\"/>{(value is null ? string.Empty : $"<ds:DigestValue>{Convert.ToBase64String(value)}</ds:DigestValue>")}</asic:DataObjectReference></asic:ASiCManifest>";
+        static string Reference(string uri, byte[]? value) => $"<asic:DataObjectReference URI=\"{uri}\"><ds:DigestMethod Algorithm=\"{Sha256}\"/>{(value is null ? string.Empty : $"<ds:DigestValue>{Convert.ToBase64String(value)}</ds:DigestValue>")}</asic:DataObjectReference></asic:ASiCManifest>";
         string? With(string reference)
         {
             var other = Encoding.UTF8.GetBytes(text.Replace("</asic:ASiCManifest>", reference, StringComparison.Ordinal));

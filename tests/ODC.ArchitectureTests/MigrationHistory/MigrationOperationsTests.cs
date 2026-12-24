@@ -116,9 +116,9 @@ public sealed class MigrationOperationsTests
             static b => Table(b, NpgsqlValueGenerationStrategy.IdentityByDefaultColumn, ReferentialAction.Restrict, "a"),
             static b => Table(b, NpgsqlValueGenerationStrategy.IdentityByDefaultColumn, ReferentialAction.Cascade, "b"),
             static b => Table(b, NpgsqlValueGenerationStrategy.IdentityByDefaultColumn, ReferentialAction.Cascade, null),
-            static b => b.InsertData("a", Columns, new object[,] { { 1, "1" }, { 2, "2" } }),
-            static b => b.InsertData("a", Columns, new object[,] { { 1L, "1" }, { 2, "2" } }),
-            static b => b.InsertData("a", Columns, new object[,] { { 1, "1" }, { 2, "3" } }),
+            static b => b.InsertData("a", Columns, Rows(1, "1", 2, "2")),
+            static b => b.InsertData("a", Columns, Rows(1L, "1", 2, "2")),
+            static b => b.InsertData("a", Columns, Rows(1, "1", 2, "3")),
         ];
 
         var up = different.Select(static o => Fingerprint(new Sample(o, static _ => { }))).ToList();
@@ -227,8 +227,8 @@ public sealed class MigrationOperationsTests
             case byte[] bytes:
                 text.Append("0x").Append(Convert.ToHexString(bytes));
                 break;
-            case DateTime or DateTimeOffset or DateOnly or TimeOnly:
-                text.Append(value.GetType().Name).Append(' ').Append(((IFormattable)value).ToString("O", CultureInfo.InvariantCulture));
+            case IFormattable moment when value is DateTime or DateTimeOffset or DateOnly or TimeOnly:
+                text.Append(value.GetType().Name).Append(' ').Append(moment.ToString("O", CultureInfo.InvariantCulture));
                 break;
             case IEnumerable items:
                 WriteItems(text, items);
@@ -330,6 +330,24 @@ public sealed class MigrationOperationsTests
             .Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("\"", "\\\"", StringComparison.Ordinal)
             .Replace("\n", "\\n", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Two rows of the samples' table.
+    /// </summary>
+    /// <param name="first">The number of the first row.</param>
+    /// <param name="firstText">The text of the first row.</param>
+    /// <param name="second">The number of the second row.</param>
+    /// <param name="secondText">The text of the second row.</param>
+    /// <returns>The rows.</returns>
+    private static object[,] Rows(object first, string firstText, object second, string secondText)
+    {
+        var rows = new object[2, 2];
+        rows[0, 0] = first;
+        rows[0, 1] = firstText;
+        rows[1, 0] = second;
+        rows[1, 1] = secondText;
+        return rows;
+    }
 
     /// <summary>
     /// Two statements in their order.

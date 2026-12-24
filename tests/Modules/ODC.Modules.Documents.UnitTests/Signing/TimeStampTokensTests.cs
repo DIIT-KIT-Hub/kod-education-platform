@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Modules.Documents.UnitTests.Support;
 
 namespace ODC.Modules.Documents.UnitTests.Signing;
 

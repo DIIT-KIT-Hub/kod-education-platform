@@ -281,7 +281,7 @@ public sealed partial class MigrationAssemblyTests
     /// <param name="types">The types: their namespace and their name in the metadata (with its arity).</param>
     /// <param name="theirs">The names of the types the migrations could import.</param>
     /// <returns>The full names of those types.</returns>
-    private static List<string> Shadowing(IEnumerable<(string? Namespace, string Name)> types, IReadOnlySet<string> theirs)
+    private static List<string> Shadowing(IEnumerable<(string? Namespace, string Name)> types, HashSet<string> theirs)
     {
         var around = Databases
             .SelectMany(static d => new[] { string.Empty, "ODC", "ODC.Web", "ODC.Web.Migrations", $"ODC.Web.Migrations.{d}" })
