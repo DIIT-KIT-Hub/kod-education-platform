@@ -28,6 +28,10 @@ internal static class NotificationCategories
         [NotificationKind.DocumentForInformation] = NotificationCategory.DocumentsProgress,
         [NotificationKind.DocumentApproved] = NotificationCategory.DocumentsProgress,
         [NotificationKind.DocumentComment] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.DocumentDeadlineSoon] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentOverdue] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentOverdueForAuthor] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.DocumentDeadlineMoved] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

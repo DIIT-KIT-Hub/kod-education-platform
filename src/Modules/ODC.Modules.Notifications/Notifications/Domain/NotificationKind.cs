@@ -46,4 +46,16 @@ public enum NotificationKind
 
     /// <summary>New comments to a document (one notification per document until it is read).</summary>
     DocumentComment = 13,
+
+    /// <summary>The deadline of a document that waits for the user comes soon or is today.</summary>
+    DocumentDeadlineSoon = 14,
+
+    /// <summary>The deadline of a document that waits for the user has passed.</summary>
+    DocumentOverdue = 15,
+
+    /// <summary>A participant of a document of the user is past the deadline.</summary>
+    DocumentOverdueForAuthor = 16,
+
+    /// <summary>The deadline of a document that waits for the user, or of their own document, was moved.</summary>
+    DocumentDeadlineMoved = 17,
 }
