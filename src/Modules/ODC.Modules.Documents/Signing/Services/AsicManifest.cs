@@ -1,5 +1,3 @@
-using System.Xml.Linq;
-
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>

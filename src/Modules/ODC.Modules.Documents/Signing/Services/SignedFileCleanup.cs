@@ -1,7 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.Logging;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -86,10 +85,10 @@ internal sealed partial class SignedFileCleanup(OrganizationDbContext db, Signed
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="exception">The failure.</param>
-    /// <param name="id">The identifier the kept file would have.</param>
+    /// <param name="signedFileId">The identifier the kept file would have.</param>
     /// <param name="count">How many stored files stay.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Whether the signed file {SignedFileId} was saved is unknown; its {Count} stored files stay")]
-    private static partial void LogUndecided(ILogger logger, Exception exception, Guid id, int count);
+    private static partial void LogUndecided(ILogger logger, Exception exception, Guid signedFileId, int count);
 
     /// <summary>
     /// Logs a reservation that stays until it expires.
@@ -104,7 +103,7 @@ internal sealed partial class SignedFileCleanup(OrganizationDbContext db, Signed
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="exception">The failure.</param>
-    /// <param name="key">Its storage key.</param>
+    /// <param name="storageKey">Its storage key.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The stored file {StorageKey} of the signing tool, which no row names, could not be removed")]
-    private static partial void LogNotDeleted(ILogger logger, Exception exception, string key);
+    private static partial void LogNotDeleted(ILogger logger, Exception exception, string storageKey);
 }

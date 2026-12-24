@@ -65,13 +65,6 @@ public sealed class PasswordLane : IDisposable
         => new(BusyCode, Texts.T("Сервер зараз обробляє багато запитів. Спробуйте ще раз за кілька секунд."), ErrorType.Unavailable) { RetryAfter = TimeSpan.FromSeconds(5) };
 
     /// <summary>
-    /// How many of a server's turns are kept for the known devices: a quarter, and one at least.
-    /// </summary>
-    /// <param name="processors">The processors.</param>
-    /// <returns>The turns.</returns>
-    internal static int ReservedOf(int processors) => Math.Max(1, processors / 4);
-
-    /// <summary>
     /// Waits for a turn.
     /// </summary>
     /// <param name="cancellationToken">Ends the wait.</param>
@@ -100,6 +93,13 @@ public sealed class PasswordLane : IDisposable
         _turns.Dispose();
         _reserved.Dispose();
     }
+
+    /// <summary>
+    /// How many of a server's turns are kept for the known devices: a quarter, and one at least.
+    /// </summary>
+    /// <param name="processors">The processors.</param>
+    /// <returns>The turns.</returns>
+    internal static int ReservedOf(int processors) => Math.Max(1, processors / 4);
 
     /// <summary>
     /// A turn.
