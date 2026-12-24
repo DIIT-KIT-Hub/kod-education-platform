@@ -497,6 +497,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 summary: msg({ message: "Які сповіщення надходять на пошту, коли саме та як від них відмовитися.", context: "help" }),
                 permissions: [],
             },
+            {
+                id: "notifications-devices",
+                title: msg({ message: "Сповіщення на екрані й у Telegram", context: "help" }),
+                summary: msg({ message: "Як дізнаватися про завдання, не відкриваючи кабінету, і що при цьому видно.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {

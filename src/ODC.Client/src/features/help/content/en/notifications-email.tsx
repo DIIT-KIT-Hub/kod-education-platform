@@ -80,7 +80,7 @@ export function Content() {
                 E-mails about the security of your account always come. So do e-mails about new requests to everyone who handles them: these
                 settings do not change them.
             </p>
-            <Related topics={["notifications-kinds", "notifications-panel", "profile-overview"]} />
+            <Related topics={["notifications-devices", "notifications-kinds", "notifications-panel"]} />
         </>
     );
 }

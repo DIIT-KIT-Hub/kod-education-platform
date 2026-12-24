@@ -280,7 +280,8 @@ const ukrainianGroups: readonly SynonymGroup[] = [
         typed: ["лист", "повідомлення", "email", "мейл", "імейл", "пошта", "електронна пошта"],
         used: ["електронна пошта", "лист", "повідомлення"],
     },
-    { typed: ["нагадування", "оповіщення", "дзвіночок"], used: ["сповіщення"] },
+    { typed: ["нагадування", "оповіщення", "дзвіночок", "пуш"], used: ["сповіщення"] },
+    { typed: ["телеграм", "телеграм бот"], used: ["Telegram"] },
     { typed: ["переписка", "листування", "діалог", "месенджер"], used: ["чат"] },
     { typed: ["оголошення", "стаття"], used: ["новина"] },
     { typed: ["опублікувати"], used: ["публікація"] },
@@ -338,7 +339,7 @@ const englishGroups: readonly SynonymGroup[] = [
     { typed: ["company", "institution", "enterprise"], used: ["organization"] },
     // Messages and the support.
     { typed: ["mail", "e mail", "letter", "message"], used: ["email", "message"] },
-    { typed: ["alert", "reminder", "bell"], used: ["notification"] },
+    { typed: ["alert", "reminder", "bell", "push"], used: ["notification"] },
     { typed: ["conversation", "dialogue", "messenger", "correspondence"], used: ["chat"] },
     { typed: ["announcement", "article", "post"], used: ["news"] },
     {
