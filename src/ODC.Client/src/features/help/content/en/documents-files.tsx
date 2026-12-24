@@ -33,12 +33,23 @@ export function Content() {
             </Table>
             <p>To pass a signed document on to someone else, take the file with all signatures.</p>
 
-            <h2>Read a PDF in the cabinet</h2>
+            <h2>Read a file in the cabinet</h2>
             <p>
-                Click <Ui>View</Ui> in the “Document file” card. The pages are one under another. To go to a certain page, type its number
-                and press <Kbd>Enter</Kbd>. Links and form fields in the file don't work.
+                Click <Ui>View</Ui> in the “Document file” card. The cabinet shows PDFs, JPG and PNG images, and TXT and XML texts.
+                Download files of other formats.
             </p>
-            <p>Download the file and open it in your own program if:</p>
+            <ul>
+                <li>
+                    The pages of a PDF are one under another. To go to a certain page, type its number and press <Kbd>Enter</Kbd>. Links and
+                    form fields in the file don't work.
+                </li>
+                <li>
+                    An image fits the width of the window. Press <Kbd>+</Kbd> and <Kbd>−</Kbd> to change its size, and <Kbd>0</Kbd> to go
+                    back to the original one.
+                </li>
+                <li>Only the first 200 KB of a long text are shown. The cabinet tells you that this isn't the whole file.</li>
+            </ul>
+            <p>Download the PDF and open it in your own program if:</p>
             <ul>
                 <li>you see the message “Could not show all of the content”;</li>
                 <li>the file is protected with a password or has more than 2,000 pages.</li>

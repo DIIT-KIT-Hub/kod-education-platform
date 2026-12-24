@@ -45,8 +45,8 @@ export function Content() {
                 <li>JPG, JPEG and PNG images, and ZIP archives.</li>
             </ul>
             <Tip>
-                Choose a PDF if you can. The participants of the route can read it in the cabinet, while they have to download any other
-                file.
+                Choose a PDF if you can: people read it page by page right in the cabinet. The participants of the route have to download
+                Office, ODT, ODS, RTF and ZIP files.
             </Tip>
 
             <h2>Details</h2>
