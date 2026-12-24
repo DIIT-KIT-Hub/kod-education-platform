@@ -410,6 +410,18 @@ public static class AuditActions
     public const string FileKeyRetired = "storage.file-key-retired";
 
     /// <summary>
+    /// The malware scanner found malware in an upload, so it was refused and nothing was stored. The trail of the place it
+    /// was sent to; the details name the kind, the size, the SHA-256 and the malware, never the file's name.
+    /// </summary>
+    public const string MalwareRefused = "storage.malware-refused";
+
+    /// <summary>
+    /// An upload was let through although the malware scanner did not scan it (<c>Storage:Antivirus:WhenUnavailable</c> is
+    /// <c>Accept</c>). The trail of the place it was sent to.
+    /// </summary>
+    public const string UploadNotScanned = "storage.upload-not-scanned";
+
+    /// <summary>
     /// A person changed how they are told of notifications outside the cabinet (the profile, «Сповіщення»). The platform's
     /// trail: the settings belong to the account.
     /// </summary>
