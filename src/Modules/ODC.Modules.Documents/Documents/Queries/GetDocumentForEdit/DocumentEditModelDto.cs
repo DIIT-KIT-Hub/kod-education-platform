@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
@@ -11,22 +12,26 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="Title">The title.</param>
 /// <param name="Description">The description.</param>
-/// <param name="Kind">The kind.</param>
+/// <param name="Type">The type (shown even when it is offered no more).</param>
 /// <param name="Status">The life-cycle state (draft or rejected).</param>
 /// <param name="Unit">The unit (shown even when it is no longer among the author's units).</param>
 /// <param name="Signature">The signature every signer makes.</param>
 /// <param name="Stages">The stages of the route in order.</param>
 /// <param name="File">The current file.</param>
 /// <param name="SignedBy">The signers whose signatures on the current file are kept while the file is not replaced.</param>
+/// <param name="Fields">The values of the type's own fields.</param>
+/// <param name="Tags">The tags in the alphabetical order.</param>
 public sealed record DocumentEditModelDto(
     Guid Id,
     string RegistrationNumber,
     string Title,
     string? Description,
-    DocumentKind Kind,
+    DocumentTypeRefDto Type,
     DocumentStatus Status,
     UnitOptionDto Unit,
     SignatureProfileDto Signature,
     IReadOnlyList<RouteStageEditDto> Stages,
     DocumentFileInfoDto File,
-    IReadOnlyList<Guid> SignedBy);
+    IReadOnlyList<Guid> SignedBy,
+    IReadOnlyList<DocumentFieldValueDto> Fields,
+    IReadOnlyList<string> Tags);

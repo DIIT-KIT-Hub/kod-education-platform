@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
@@ -41,7 +43,7 @@ internal sealed class GetDocumentForEditHandler(
             return Error.Unauthorized();
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(db.Documents.AsNoTracking().Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(db.Documents.AsNoTracking().Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.Tags).Include(static d => d.DocumentType), d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();
@@ -75,7 +77,7 @@ internal sealed class GetDocumentForEditHandler(
             document.RegistrationNumber,
             document.Title,
             document.Description,
-            document.Kind,
+            new DocumentTypeRefDto(document.DocumentTypeId, DocumentTypeNames.Display(document.DocumentType!.Name, document.DocumentType.IsBuiltIn)),
             document.Status,
             unit,
             SignatureProfileDto.Of(document),
@@ -87,6 +89,8 @@ internal sealed class GetDocumentForEditHandler(
                     .Select(stage => new RouteStageEditDto([.. stage.Select(s => new RouteParticipantEditDto(people[s.UserId], s.Role))], stage.First().DaysLimit)),
             ],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
-            [.. document.Signatures.Select(static s => s.UserId).Distinct()]);
+            [.. document.Signatures.Select(static s => s.UserId).Distinct()],
+            DocumentFieldValueDto.Of(document.Fields),
+            [.. document.Tags.Select(static t => t.Tag).Order(StringComparer.CurrentCultureIgnoreCase)]);
     }
 }

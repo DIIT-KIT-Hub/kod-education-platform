@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
@@ -11,7 +12,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="Title">The title.</param>
 /// <param name="Description">The description.</param>
-/// <param name="Kind">The kind.</param>
+/// <param name="Type">The type.</param>
 /// <param name="Status">The life-cycle state.</param>
 /// <param name="Signature">The signature every signer makes.</param>
 /// <param name="Author">The author.</param>
@@ -28,12 +29,14 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="AnnulledSignatures">The signatures that no longer count because the document changed after them.</param>
 /// <param name="Refusals">The refusals of people who were taken off the route or asked again since.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
+/// <param name="Fields">The values of the type's own fields in their order.</param>
+/// <param name="Tags">The tags in the alphabetical order.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
     string Title,
     string? Description,
-    DocumentKind Kind,
+    DocumentTypeRefDto Type,
     DocumentStatus Status,
     SignatureProfileDto Signature,
     UserRefDto Author,
@@ -48,4 +51,6 @@ public sealed record DocumentDetailsDto(
     Guid? CombinedSignatureId,
     IReadOnlyList<AnnulledSignatureItemDto> AnnulledSignatures,
     IReadOnlyList<DocumentRefusalItemDto> Refusals,
-    DocumentStatus? ArchivedFrom);
+    DocumentStatus? ArchivedFrom,
+    IReadOnlyList<DocumentFieldValueDto> Fields,
+    IReadOnlyList<string> Tags);

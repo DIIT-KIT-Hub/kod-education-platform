@@ -1,0 +1,123 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { makePage, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { chooseOption } from "@/test/signing";
+import { answerQuestion } from "@/features/documents/testing/helpers";
+import { DocumentLinks } from "./DocumentLinks";
+
+/**
+ * A link of the document.
+ * @param changes What differs.
+ * @returns The link.
+ */
+function makeLink(changes: Partial<Schemas["DocumentLinkDto"]> = {}): Schemas["DocumentLinkDto"] {
+    return {
+        id: "link-1",
+        kind: "Replaces",
+        isIncoming: false,
+        documentId: "doc-2",
+        registrationNumber: "2025/000017",
+        title: "Торішній наказ",
+        status: "Signed",
+        ...changes,
+    };
+}
+
+/**
+ * A document the search finds.
+ * @param id The identifier.
+ * @param title The name.
+ * @returns The document.
+ */
+function makeFound(id: string, title: string): Schemas["DocumentListItemDto"] {
+    return {
+        id,
+        registrationNumber: "2026/000009",
+        title,
+        type: { id: "type-order", name: "Наказ" },
+        tags: [],
+        status: "Signed",
+        authorName: "Коваленко Марія",
+        unitName: "Відділ кадрів",
+        createdAt: "2026-11-01T09:30:00Z",
+        signedCount: 1,
+        signersCount: 1,
+        awaitedRole: null,
+        authorPhotoId: null,
+        archivedFrom: null,
+    };
+}
+
+describe("DocumentLinks", () => {
+    it("words a link by its direction and lets only the document that made it take it off", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", {
+            items: [makeLink(), makeLink({ id: "link-2", isIncoming: true, documentId: "doc-3", title: "Новий наказ" })],
+            canEdit: true,
+        });
+        renderPage(<DocumentLinks documentId="doc-1" />);
+
+        const older = (await screen.findByRole("link", { name: "Торішній наказ" })).closest("li") as HTMLElement;
+        expect(within(older).getByText("Замінює")).toBeInTheDocument();
+        expect(within(older).getByRole("link")).toHaveAttribute("href", "/documents/doc-2");
+        const newer = screen.getByRole("link", { name: "Новий наказ" }).closest("li") as HTMLElement;
+        expect(within(newer).getByText("Замінено документом")).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: /^Прибрати зв'язок/ })).toHaveLength(1);
+    });
+
+    it("shows nothing to a reader of a document without links", async () => {
+        const calls = mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: false });
+        renderPage(<DocumentLinks documentId="doc-1" />);
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        await waitFor(() => expect(screen.queryByText("Пов'язані документи")).not.toBeInTheDocument());
+    });
+
+    it("finds a document by two letters, never the document itself, and links it", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: true });
+        const searched = mockApi("get", "/api/v1/documents", makePage([makeFound("doc-1", "Цей наказ"), makeFound("doc-2", "Торішній наказ")]));
+        const added = mockApi("post", "/api/v1/documents/{id}/links", 204);
+        const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
+
+        await user.click(await screen.findByRole("button", { name: "Пов'язати документ" }));
+        expect(screen.getByRole("button", { name: "Пов'язати" })).toBeDisabled();
+        await chooseOption(user, "Цей документ", "Замінює");
+        await user.type(screen.getByRole("searchbox"), "на{Enter}");
+        await user.click(await screen.findByRole("button", { name: /Торішній наказ/ }));
+        expect(screen.queryByRole("button", { name: /Цей наказ/ })).not.toBeInTheDocument();
+        expect(searched.at(-1)?.query.get("Scope")).toBe("Accessible");
+        expect(searched.every((call) => (call.query.get("Search") ?? "").length >= 2)).toBe(true);
+        await user.click(screen.getByRole("button", { name: "Пов'язати" }));
+
+        expect(await screen.findByText("Документи пов'язано")).toBeInTheDocument();
+        expect(added[0]?.body).toEqual({ documentId: "doc-2", kind: "Replaces" });
+    });
+
+    it("keeps the window open when the link is refused", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: true });
+        mockApi("get", "/api/v1/documents", makePage([makeFound("doc-2", "Торішній наказ")]));
+        mockApi("post", "/api/v1/documents/{id}/links", () => problem(409, "document_link_exists", "Такий зв'язок уже є."));
+        const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
+
+        await user.click(await screen.findByRole("button", { name: "Пов'язати документ" }));
+        await user.type(screen.getByRole("searchbox"), "наказ{Enter}");
+        await user.click(await screen.findByRole("button", { name: /Торішній наказ/ }));
+        await user.click(screen.getByRole("button", { name: "Пов'язати" }));
+
+        expect(await screen.findByText("Такий зв'язок уже є.")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("button", { name: "Пов'язати" })).toBeEnabled());
+    });
+
+    it("takes a link off once it is confirmed", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [makeLink()], canEdit: true });
+        const removed = mockApi("delete", "/api/v1/documents/{id}/links/{linkId}", 204);
+        const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
+
+        await user.click(await screen.findByRole("button", { name: "Прибрати зв'язок: Торішній наказ" }));
+        await answerQuestion(user, "Прибрати зв'язок");
+
+        expect(await screen.findByText("Зв'язок прибрано")).toBeInTheDocument();
+        expect(removed[0]?.path).toBe("/api/v1/documents/doc-1/links/link-1");
+    });
+});

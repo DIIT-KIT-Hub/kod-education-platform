@@ -178,6 +178,9 @@ describe("pages of the cabinet", () => {
         "/admin/unit-types",
         "/admin/unit-types/new",
         "/admin/unit-types/3",
+        "/admin/document-types",
+        "/admin/document-types/new",
+        "/admin/document-types/3",
         "/admin/requests",
         "/admin/audit",
     ];
@@ -321,6 +324,9 @@ describe("guards in the table", () => {
         "/admin/roles/new",
         "/admin/units",
         "/admin/unit-types/3",
+        "/admin/document-types",
+        "/admin/document-types/new",
+        "/admin/document-types/3",
         "/admin/requests",
         "/admin/audit",
     ];

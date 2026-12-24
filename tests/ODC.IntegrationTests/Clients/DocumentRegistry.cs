@@ -1,5 +1,6 @@
 using System.Globalization;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Dtos;
 
@@ -28,7 +29,7 @@ public static class DocumentRegistry
             "/api/v1/documents",
             [
                 ("Title", title),
-                ("Kind", nameof(DocumentKind.Memo)),
+                ("TypeId", BuiltInDocumentTypes.Memo.ToString()),
                 ("OrganizationUnitId", unit.Id.ToString()),
                 ("Stages[0].Participants[0].UserId", signerId.ToString()),
                 ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)),

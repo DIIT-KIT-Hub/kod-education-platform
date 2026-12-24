@@ -24,7 +24,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
-import { documentKindNames, documentStatusNames, packagingNames } from "@/shared/i18n/display";
+import { documentStatusNames, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
@@ -56,6 +56,8 @@ import { DocumentStatusBadge } from "@/features/documents/components/DocumentSta
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
+import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
+import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import styles from "./documents.module.css";
@@ -108,7 +110,8 @@ export function DocumentPage() {
         );
     }
 
-    return <DocumentView document={document.data} />;
+    // A link leads from one document to another: nothing begun on the first (a comment, a window) goes along.
+    return <DocumentView key={document.data.id} document={document.data} />;
 }
 
 /**
@@ -394,7 +397,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             >
                 <div className={layout.cluster}>
                     <DocumentStatusBadge status={document.status} />
-                    <Badge>{t(documentKindNames[document.kind])}</Badge>
+                    <Badge>{document.type.name}</Badge>
                 </div>
             </PageHeader>
 
@@ -528,6 +531,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             ]}
                         />
                         {document.description && <p className={styles.description}>{document.description}</p>}
+                        <DocumentOwnDetails fields={document.fields} tags={document.tags} />
                         <Disclosure title={t`Технічні відомості`}>
                             <DescriptionList
                                 items={[
@@ -553,6 +557,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 )}
 
                 <div className={[styles.cardWide, layout.stackLg].join(" ")}>
+                    <DocumentLinks documentId={document.id} />
                     <DocumentComments documentId={document.id} />
                     <DocumentHistory documentId={document.id} />
                     <DocumentViews documentId={document.id} />

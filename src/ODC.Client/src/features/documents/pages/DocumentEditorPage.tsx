@@ -3,13 +3,12 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BadgeCheck, BookmarkPlus, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModelDto, DocumentKind, SavedRouteDto, SignatureProfileDto, UnitOptionDto } from "@/shared/api/schema";
-import { documentKindNames } from "@/shared/i18n/display";
+import type { DocumentEditModelDto, DocumentTypeOptionDto, SavedRouteDto, SignatureProfileDto, UnitOptionDto } from "@/shared/api/schema";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
@@ -56,17 +55,19 @@ import {
     savedRoutesApi,
     savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
+import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
+import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
+import { TagsField } from "@/features/documents/components/TagsField";
+import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import { asksSomebody, hasSigner, membersOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
 
 /** The accepted document types (matches FileRules.DocumentTypes). */
 const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf,.txt,.xls,.xlsx,.xml,.zip";
-
-/** The kinds, in the order of the list. */
-const kinds = Object.keys(documentKindNames) as DocumentKind[];
 
 /**
  * Creates a document or changes a draft / rejected one: file, details and the route.
@@ -80,12 +81,15 @@ export function DocumentEditorPage() {
     const startRouteId = id === undefined ? params.get("route") : null;
     const units = useQuery(authorUnitsQuery);
     const routes = useQuery(savedRoutesQuery);
+    const types = useQuery(documentTypesQuery);
     // A new document starts in the unit of the author's main position.
     const profile = useQuery({ ...profileQuery, enabled: id === undefined });
     // A document that cannot be changed (missing, not the user's) is the page's own state; other failures are a toast.
     const existing = useQuery({ ...documentEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
-    if (units.isPending || (startRouteId && routes.isPending) || (id === undefined ? profile.isPending : existing.isPending)) {
+    // A new document may start with the default route of its type, so it waits for the routes too.
+    const waits = id === undefined ? profile.isPending || routes.isPending : existing.isPending;
+    if (units.isPending || types.isPending || waits) {
         return <SkeletonPage variant="form" />;
     }
 
@@ -119,6 +123,7 @@ export function DocumentEditorPage() {
             existing={existing.data ?? null}
             units={units.data ?? []}
             mainUnitId={profile.data?.positions.find((position) => position.isPrimary)?.unitId ?? null}
+            types={types.data ?? []}
             savedRoutes={routes.data ?? []}
             startRouteId={startRouteId}
         />
@@ -163,6 +168,8 @@ interface DocumentFormProps {
     readonly units: readonly UnitOptionDto[];
     /** The unit of the author's main position: the first choice of a new document. */
     readonly mainUnitId: string | null;
+    /** The types of documents of the organization. */
+    readonly types: readonly DocumentTypeOptionDto[];
     /** The saved routes the user may use. */
     readonly savedRoutes: readonly SavedRouteDto[];
     /** The saved route a new document starts from, or null. */
@@ -174,7 +181,7 @@ interface DocumentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }: DocumentFormProps) {
+function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRouteId }: DocumentFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -183,7 +190,9 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
     const routeCard = useRef<HTMLElement>(null);
     // What the form starts with: a document, a saved route or nothing. Leaving it untouched loses nothing.
     const [start] = useState(() => {
-        const route = savedRoutes.find((item) => item.id === startRouteId);
+        const active = types.filter((type) => type.isActive);
+        const type = active.find(({ id }) => id === memoTypeId) ?? active[0];
+        const route = existing ? undefined : savedRoutes.find((item) => item.id === (startRouteId ?? type?.defaultRouteId));
         const signature = existing?.signature ?? route?.signature;
         return {
             routeId: route?.id ?? null,
@@ -191,8 +200,16 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             format: signature?.format ?? null,
             packaging: signature?.packaging ?? "Enveloped",
             level: signature?.level ?? null,
+            typeId: existing?.type.id ?? type?.id ?? "",
+            fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])) as FieldValues,
+            tags: existing?.tags ?? [],
         };
     });
+    const [fieldValues, setFieldValues] = useState<FieldValues>(start.fields);
+    const [tags, setTags] = useState<readonly string[]>(start.tags);
+    // What is wrong with the type's own fields shows once the person tried to save.
+    const [checked, setChecked] = useState(false);
+    const detailsCard = useRef<HTMLElement>(null);
     const [stages, setStages] = useState<RouteStages>(start.stages);
     const [applied, setApplied] = useState<Applied | null>(start.routeId ? { routeId: start.routeId, before: null, turn: 0 } : null);
     const [savingRoute, setSavingRoute] = useState(false);
@@ -215,7 +232,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             .min(1, t`Вкажіть назву документа.`)
             .max(300, t`Назва не може бути довшою за 300 символів.`),
         description: z.string().max(4000, t`Опис не може бути довшим за 4000 символів.`),
-        kind: z.string(),
+        typeId: z.string().min(1, t`Оберіть вид документа.`),
         unitId: z.string().min(1, t`Оберіть підрозділ.`),
     });
 
@@ -224,11 +241,22 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         defaultValues: {
             title: existing?.title ?? "",
             description: existing?.description ?? "",
-            kind: existing?.kind ?? "Memo",
+            typeId: start.typeId,
             unitId:
                 existing?.unit.id ?? units.find((unit) => unit.id === mainUnitId)?.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
         },
     });
+
+    const typeId = useWatch({ control, name: "typeId" });
+    const type = types.find((item) => item.id === typeId);
+    const typeFields = type?.fields ?? [];
+    // An inactive type is offered only to the document that has it.
+    const typeOptions = types
+        .filter((item) => item.isActive || item.id === existing?.type.id)
+        .map((item) => ({ value: item.id, label: item.name }));
+    if (existing && !typeOptions.some((option) => option.value === existing.type.id)) {
+        typeOptions.unshift({ value: existing.type.id, label: existing.type.name });
+    }
 
     const people = membersOf(stages);
     // A route nobody signs has no signature to set up, and nothing about it is called signing.
@@ -270,7 +298,9 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
         !sameStages(stages, start.stages) ||
         chosenFormat !== start.format ||
         packaging !== start.packaging ||
-        chosenLevel !== start.level;
+        chosenLevel !== start.level ||
+        fieldValues !== start.fields ||
+        tags !== start.tags;
     useUnsavedChanges(() => dirty && !saved.current);
 
     /**
@@ -320,6 +350,29 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
      */
     function keepRoute(): void {
         setApplied((current) => (current?.before ? { ...current, before: null } : current));
+    }
+
+    /**
+     * Offers a new document the default route of the type just chosen, unless the author has composed a route already: only
+     * an empty one and the untouched default of the former type give way.
+     * @param next The type.
+     */
+    function followType(next: string): void {
+        const untouched = stages.length === 0 || (followed && applied?.routeId === type?.defaultRouteId);
+        const route = savedRoutes.find((item) => item.id === types.find(({ id }) => id === next)?.defaultRouteId);
+        if (existing || !untouched || (!route && stages.length === 0)) {
+            return;
+        }
+
+        setStages(route ? stagesOf(route) : []);
+        setFormat(route?.signature?.format ?? null);
+        setPackaging(route?.signature?.packaging ?? "Enveloped");
+        setLevel(route?.signature?.level ?? null);
+        setApplied(route ? { routeId: route.id, before: null, turn: 0 } : null);
+        if (route) {
+            // The route may be out of sight: say what happened to it.
+            toast(t`Додано маршрут за замовчуванням: ${route.name}`);
+        }
     }
 
     /**
@@ -406,11 +459,18 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
             return;
         }
 
+        if (!fieldsAreRight(typeFields, fieldValues)) {
+            requestAnimationFrame(() => detailsCard.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+            return;
+        }
+
         setSubmitting(submit ? "submit" : "draft");
         const form = {
             title: values.title,
             description: values.description,
-            kind: values.kind as DocumentKind,
+            typeId: values.typeId,
+            fields: fieldsToSend(typeFields, fieldValues),
+            tags,
             unitId: values.unitId,
             stages,
             signature,
@@ -552,7 +612,7 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                         )}
                     </Card>
 
-                    <Card title={t`Реквізити`}>
+                    <Card ref={detailsCard} title={t`Реквізити`}>
                         <div className={styles.formGrid}>
                             <Field
                                 label={t({ message: "Назва", context: "document" })}
@@ -569,19 +629,28 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                                     />
                                 )}
                             </Field>
-                            <Field label={t`Вид документа`} required>
+                            <Field
+                                label={t`Вид документа`}
+                                required
+                                hint={type?.description}
+                                error={formState.errors.typeId?.message}
+                            >
                                 {(ids) => (
                                     <Controller
                                         control={control}
-                                        name="kind"
+                                        name="typeId"
                                         render={({ field }) => (
                                             <Select
                                                 {...ids}
                                                 ref={field.ref}
                                                 value={field.value}
-                                                onChange={field.onChange}
+                                                onChange={(value) => {
+                                                    field.onChange(value);
+                                                    followType(value);
+                                                }}
                                                 onBlur={field.onBlur}
-                                                options={kinds.map((kind) => ({ value: kind, label: t(documentKindNames[kind]) }))}
+                                                placeholder={t`Оберіть вид документа`}
+                                                options={typeOptions}
                                             />
                                         )}
                                     />
@@ -623,6 +692,20 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                             >
                                 {(ids) => <Textarea {...ids} {...register("description")} maxLength={4000} />}
                             </Field>
+                            <DocumentTypeFields
+                                fields={typeFields}
+                                values={fieldValues}
+                                checked={checked}
+                                onChange={setFieldValues}
+                                wideClass={styles.full}
+                            />
+                            <TagsField
+                                label={t`Теги`}
+                                hint={t`Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter.`}
+                                tags={tags}
+                                onChange={setTags}
+                                className={styles.full}
+                            />
                         </div>
                     </Card>
 
@@ -718,7 +801,10 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                                 icon={Send}
                                 busy={submitting === "submit"}
                                 disabled={busy || !canSubmit || packagingIssue !== null}
-                                onClick={(event) => void handleSubmit((values) => save(values, true))(event)}
+                                onClick={(event) => {
+                                    setChecked(true);
+                                    void handleSubmit((values) => save(values, true))(event);
+                                }}
                             >
                                 {sendText()}
                             </Button>
@@ -733,7 +819,10 @@ function DocumentForm({ existing, units, mainUnitId, savedRoutes, startRouteId }
                                 icon={Save}
                                 busy={submitting === "draft"}
                                 disabled={busy || packagingIssue !== null}
-                                onClick={(event) => void handleSubmit((values) => save(values, false))(event)}
+                                onClick={(event) => {
+                                    setChecked(true);
+                                    void handleSubmit((values) => save(values, false))(event);
+                                }}
                             >
                                 {existing ? t`Зберегти зміни` : t`Зберегти чернетку`}
                             </Button>

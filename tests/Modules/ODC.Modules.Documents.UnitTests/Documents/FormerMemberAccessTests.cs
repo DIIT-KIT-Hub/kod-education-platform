@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -245,5 +246,5 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
     /// <returns>The result.</returns>
     private Task<Result> Save(Guid draft, IReadOnlyList<ODC.Platform.Shared.Domain.Users.User> signers, bool submit)
         => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
+            draft, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
 }

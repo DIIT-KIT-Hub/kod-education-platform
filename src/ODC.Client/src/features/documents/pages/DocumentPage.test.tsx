@@ -60,6 +60,7 @@ vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
 // The sections under the card read data of their own and have their own tests.
 vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentComments: () => null }));
 vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
+vi.mock("@/features/documents/components/DocumentLinks", () => ({ DocumentLinks: () => null }));
 vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews: () => null }));
 
 beforeEach(() => {
@@ -184,7 +185,9 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         registrationNumber: "2026/0001",
         title: "Про затвердження графіка відпусток",
         description: null,
-        kind: "Order",
+        type: { id: "type-order", name: "Наказ" },
+        fields: [],
+        tags: [],
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Draft",
         archivedFrom: null,
@@ -348,8 +351,8 @@ describe("DocumentPage", () => {
         expect(calls[0]?.path).toBe("/api/v1/documents/doc-1");
     });
 
-    it("shows the header with the number, the state and the kind", async () => {
-        mockDocument(makeDocument({ status: "Signed", kind: "Contract" }));
+    it("shows the header with the number, the state and the type", async () => {
+        mockDocument(makeDocument({ status: "Signed", type: { id: "type-contract", name: "Договір" } }));
         renderDocument();
 
         await loaded();
@@ -377,10 +380,31 @@ describe("DocumentPage", () => {
         expect(download).toHaveAttribute("download", "");
     });
 
+    it("shows the own fields of the type as people read them, and the tags", async () => {
+        mockDocument(
+            makeDocument({
+                fields: [
+                    { key: "partner", label: "Контрагент", kind: "Text", value: "ТОВ «Приклад»" },
+                    { key: "sum", label: "Сума", kind: "Number", value: "1250.50" },
+                    { key: "until", label: "Діє до", kind: "Date", value: "2027-03-09" },
+                    { key: "paid", label: "Сплачено", kind: "Flag", value: "false" },
+                ],
+                tags: ["закупівлі"],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Контрагент").nextElementSibling).toHaveTextContent("ТОВ «Приклад»");
+        expect(screen.getByText("Сума").nextElementSibling).toHaveTextContent("1250,50");
+        expect(screen.getByText("Діє до").nextElementSibling).toHaveTextContent("09.03.2027");
+        expect(screen.getByText("Сплачено").nextElementSibling).toHaveTextContent("Ні");
+        expect(screen.getByRole("link", { name: /закупівлі/ })).toBeInTheDocument();
+    });
+
     it("lists the details of the document", async () => {
         mockDocument(
             makeDocument({
-                kind: "Memo",
                 submittedAt: "2026-11-02T08:00:00Z",
                 description: "Графік на 2027 рік.",
             }),
@@ -389,7 +413,7 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByText("Реєстраційний номер").nextElementSibling).toHaveTextContent("2026/0001");
-        // The kind is in the header and the order of signing in the route: neither is repeated.
+        // The type is in the header and the order of signing in the route: neither is repeated.
         expect(screen.queryByText("Вид")).not.toBeInTheDocument();
         expect(screen.queryByText("Порядок підписання")).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Відділ кадрів" })).toHaveAttribute("href", "/structure/unit-1");

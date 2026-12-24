@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Dtos;
 
@@ -147,7 +148,7 @@ public sealed class HostilePdfTests(OdcApplication app)
             "/api/v1/documents",
             [
                 ("Title", "Наказ у PDF"),
-                ("Kind", nameof(DocumentKind.Memo)),
+                ("TypeId", BuiltInDocumentTypes.Memo.ToString()),
                 ("OrganizationUnitId", unit.Id.ToString()),
                 ("Stages[0].Participants[0].UserId", director.Context!.User!.Id.ToString()),
                 ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)),

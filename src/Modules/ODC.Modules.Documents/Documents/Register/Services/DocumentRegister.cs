@@ -75,9 +75,15 @@ internal sealed class DocumentRegister(
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
         documents = InScope(documents, request, me);
         documents = CreatedWithin(documents, request.CreatedFrom, request.CreatedTo);
-        if (request.Kind is { } kind)
+        if (request.TypeId is { } type)
         {
-            documents = documents.Where(d => (d.Kind == kind && !withheld.Contains(d.Id)) || (d.SentVersion!.Kind == kind && withheld.Contains(d.Id)));
+            documents = documents.Where(d => (d.DocumentTypeId == type && !withheld.Contains(d.Id)) || (d.SentVersion!.DocumentTypeId == type && withheld.Contains(d.Id)));
+        }
+
+        // The column compares without regard to case (citext), so the parameter needs no other form.
+        foreach (var tag in (request.Tags ?? []).Where(static t => !string.IsNullOrWhiteSpace(t)).Select(static t => t.Trim()).Take(DocumentTag.MaxPerDocument))
+        {
+            documents = documents.Where(d => (d.Tags.Any(t => t.Tag == tag) && !withheld.Contains(d.Id)) || (d.SentVersion!.Tags.Any(t => t.Tag == tag) && withheld.Contains(d.Id)));
         }
 
         if (request.AuthorId is { } author)
@@ -141,6 +147,31 @@ internal sealed class DocumentRegister(
             ? dated.ThenByDescending(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))
             : dated.ThenBy(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt));
         return sorted.ThenByDescending(static d => d.CreatedAt);
+    }
+
+    /// <summary>
+    /// Reads the tags of documents the register found, as the user sees each of them.
+    /// </summary>
+    /// <param name="documentIds">The documents of a page or a file.</param>
+    /// <param name="withheld">The documents shown as they were last sent.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The tags of each document in the alphabetical order.</returns>
+    public async Task<ILookup<Guid, string>> GetTagsAsync(IReadOnlyCollection<Guid> documentIds, IQueryable<Guid> withheld, CancellationToken cancellationToken)
+    {
+        if (documentIds.Count == 0)
+        {
+            return Array.Empty<(Guid Id, string Tag)>().ToLookup(static t => t.Id, static t => t.Tag);
+        }
+
+        var tags = await db.DocumentTags.AsNoTracking()
+            .Where(t => documentIds.Contains(t.DocumentId) && !withheld.Contains(t.DocumentId))
+            .Select(static t => new { t.DocumentId, t.Tag })
+            .ToListAsync(cancellationToken);
+        tags.AddRange(await db.SentVersions.AsNoTracking()
+            .Where(v => documentIds.Contains(v.DocumentId) && withheld.Contains(v.DocumentId))
+            .SelectMany(static v => v.Tags, static (v, t) => new { v.DocumentId, t.Tag })
+            .ToListAsync(cancellationToken));
+        return tags.OrderBy(static t => t.Tag, StringComparer.CurrentCultureIgnoreCase).ToLookup(static t => t.DocumentId, static t => t.Tag);
     }
 
     /// <summary>

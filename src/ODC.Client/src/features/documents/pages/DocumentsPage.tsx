@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpenCheck, FilePlus, FileText, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
-import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
-import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
+import type { DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
+import { documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
@@ -23,12 +23,15 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
+import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
+import { DocumentTags } from "@/features/documents/components/DocumentTags";
 import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
 import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
+import { maxTags } from "@/features/documents/lib/tags";
 import styles from "./documents.module.css";
 
 /** The sections of the registry. */
@@ -65,9 +68,6 @@ const awaited: Record<
 function awaitedOf(item: DocumentListItemDto) {
     return item.awaitedRole && item.awaitedRole !== "Inform" ? awaited[item.awaitedRole] : null;
 }
-
-/** The kinds, in the order of the filter. */
-const kinds = Object.keys(documentKindNames) as DocumentKind[];
 
 /**
  * Reads an allowed value from the view state.
@@ -112,10 +112,12 @@ export function DocumentsPage() {
     // Every document waiting for somebody is on a route now, and the archived ones have the archive's state.
     const oneStatus = archive || scope === "AwaitingMe";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
+    const chosenTags = params.getAll("tag").slice(0, maxTags);
     const filters: DocumentFilters = {
         scope,
         status: oneStatus ? undefined : oneOf(params.get("status"), statuses),
-        kind: oneOf(params.get("kind"), kinds),
+        typeId: params.get("type") ?? undefined,
+        tags: chosenTags.length > 0 ? chosenTags : undefined,
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
         createdFrom: dayOf(params.get("from")),
         createdTo: dayOf(params.get("to")),
@@ -132,9 +134,11 @@ export function DocumentsPage() {
     const result = useQuery(documentListQuery(filters));
     const rows = result.data?.items ?? [];
     const selection = useDocumentSelection(rows);
+    const types = useQuery(documentTypesQuery).data ?? [];
     const narrowed = [
         filters.status,
-        filters.kind,
+        filters.typeId,
+        filters.tags,
         filters.signedThisMonth,
         filters.createdFrom,
         filters.createdTo,
@@ -165,6 +169,18 @@ export function DocumentsPage() {
     }
 
     /**
+     * Changes the tags the documents must have and returns to the first page.
+     * @param tags The tags.
+     */
+    function filterTags(tags: readonly string[]): void {
+        const next = new URLSearchParams(params);
+        next.delete("tag");
+        next.delete("page");
+        tags.forEach((tag) => next.append("tag", tag));
+        setParams(next, { replace: true });
+    }
+
+    /**
      * Shows the whole section again: no search, no filters.
      */
     function reset(): void {
@@ -185,9 +201,12 @@ export function DocumentsPage() {
             sortKey: "title",
             primary: true,
             render: (item) => (
-                <GridPrimary to={`/documents/${item.id}`} secondary={`${t(documentKindNames[item.kind])} · ${item.unitName}`}>
-                    {item.title}
-                </GridPrimary>
+                <>
+                    <GridPrimary to={`/documents/${item.id}`} secondary={`${item.type.name} · ${item.unitName}`}>
+                        {item.title}
+                    </GridPrimary>
+                    <DocumentTags tags={item.tags} />
+                </>
             ),
         },
         { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => item.registrationNumber },
@@ -318,11 +337,11 @@ export function DocumentsPage() {
                 <Select
                     compact
                     aria-label={t`Вид документа`}
-                    value={filters.kind ?? ""}
-                    onChange={(value) => filter("kind", value)}
+                    value={filters.typeId ?? ""}
+                    onChange={(value) => filter("type", value)}
                     options={[
                         { value: "", label: t`Усі види` },
-                        ...kinds.map((kind) => ({ value: kind, label: t(documentKindNames[kind]) })),
+                        ...types.map((type) => ({ value: type.id, label: type.name })),
                     ]}
                 />
                 {scope === "SignedByMe" && (
@@ -346,7 +365,7 @@ export function DocumentsPage() {
                 )}
             </div>
 
-            <RegisterFilters filters={filters} onFilter={filter} />
+            <RegisterFilters filters={filters} onFilter={filter} onTags={filterTags} />
 
             {scope === "AwaitingMe" && <SelectionBar rows={rows} selection={selection} />}
 

@@ -1,5 +1,85 @@
+import { screen, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import type { ParticipantRole } from "@/shared/api/schema";
 import type { Schemas } from "@/test/factories";
+
+/** The types of documents the tests know, by the word of the interface. */
+export const typeIds = {
+    order: "d0c70000-0000-7000-8000-000000000001",
+    memo: "d0c70000-0000-7000-8000-000000000003",
+    contract: "d0c70000-0000-7000-8000-000000000007",
+    act: "d0c70000-0000-7000-8000-00000000000b",
+} as const;
+
+/**
+ * An own field of a type: an optional line of text.
+ * @param changes What differs.
+ * @returns The field.
+ */
+export function makeField(changes: Partial<Schemas["DocumentFieldDefinitionDto"]> = {}): Schemas["DocumentFieldDefinitionDto"] {
+    return { key: "partner", label: "Контрагент", kind: "Text", isRequired: false, maxLength: null, options: [], ...changes };
+}
+
+/**
+ * A type of documents as the authors see it.
+ * @param id The identifier.
+ * @param name The name.
+ * @param changes What differs.
+ * @returns The type.
+ */
+export function makeTypeOption(
+    id: string,
+    name: string,
+    changes: Partial<Schemas["DocumentTypeOptionDto"]> = {},
+): Schemas["DocumentTypeOptionDto"] {
+    return { id, name, description: null, isActive: true, defaultRouteId: null, fields: [], ...changes };
+}
+
+/**
+ * Four types without own fields.
+ * @returns The types in their order.
+ */
+export function makeTypeOptions(): Schemas["DocumentTypeOptionDto"][] {
+    return [
+        makeTypeOption(typeIds.order, "Наказ"),
+        makeTypeOption(typeIds.memo, "Службова записка"),
+        makeTypeOption(typeIds.contract, "Договір"),
+        makeTypeOption(typeIds.act, "Акт"),
+    ];
+}
+
+/**
+ * A type of documents as its administrator sees it: an own one that no document has.
+ * @param changes What differs.
+ * @returns The type.
+ */
+export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {}): Schemas["DocumentTypeDto"] {
+    return {
+        id: "type-1",
+        code: "INVOICE",
+        name: "Рахунок",
+        description: "Рахунки постачальників",
+        sortOrder: 200,
+        isActive: true,
+        isBuiltIn: false,
+        numberTemplate: "{yyyy}/{n}",
+        hasOwnNumbers: false,
+        defaultRouteId: null,
+        fields: [],
+        documentsCount: 0,
+        canDelete: true,
+        ...changes,
+    };
+}
+
+/**
+ * Presses a button of the question that is open.
+ * @param user The simulated user.
+ * @param button The button.
+ */
+export async function answerQuestion(user: UserEvent, button: string): Promise<void> {
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: button }));
+}
 
 /**
  * A person on a saved route.

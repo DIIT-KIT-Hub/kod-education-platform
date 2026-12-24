@@ -1,0 +1,50 @@
+/* The number the template makes now. */
+.example {
+    display: grid;
+    gap: var(--ds-space-1);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    min-width: 0;
+}
+
+.number {
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-lg);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* The marks of a template with what stands in their place. */
+.tokens {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--ds-space-2) var(--ds-space-4);
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+}
+
+.tokens > div {
+    display: flex;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+.tokens dt {
+    flex: none;
+    font-family: var(--ds-font-mono);
+    font-weight: 700;
+}
+
+.tokens dd {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+}
+
+/* The save button stays in sight beside a long form. */
+@media (min-width: 1280px) and (min-height: 700px) {
+    .side {
+        position: sticky;
+        top: var(--ds-space-6);
+    }
+}

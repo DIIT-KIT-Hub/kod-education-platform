@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Dtos;
 
@@ -8,7 +9,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Id">The document identifier.</param>
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="Title">The title.</param>
-/// <param name="Kind">The kind.</param>
+/// <param name="Type">The type.</param>
 /// <param name="Status">The life-cycle state.</param>
 /// <param name="AuthorName">The author's name.</param>
 /// <param name="UnitName">The unit name.</param>
@@ -22,11 +23,12 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 /// <param name="DueAt">The deadline of those the document waits for now (<see langword="null"/> without one, and once the
 /// document is not on its route).</param>
+/// <param name="Tags">The tags in the alphabetical order.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
     string Title,
-    DocumentKind Kind,
+    DocumentTypeRefDto Type,
     DocumentStatus Status,
     string AuthorName,
     string UnitName,
@@ -38,4 +40,5 @@ public sealed record DocumentListItemDto(
     DateTimeOffset? SubmittedAt,
     Guid? AuthorPhotoId,
     DocumentStatus? ArchivedFrom,
-    DateTimeOffset? DueAt);
+    DateTimeOffset? DueAt,
+    IReadOnlyList<string> Tags);

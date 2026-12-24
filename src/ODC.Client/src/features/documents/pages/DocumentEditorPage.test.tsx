@@ -1,6 +1,15 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { inTurn, makeRoute, makeRouteMember, routeOf } from "@/features/documents/testing/helpers";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+    inTurn,
+    makeField,
+    makeRoute,
+    makeRouteMember,
+    makeTypeOption,
+    makeTypeOptions,
+    routeOf,
+    typeIds,
+} from "@/features/documents/testing/helpers";
 import { makeProfile, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -29,7 +38,9 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     registrationNumber: "2026-0007",
     title: "Наказ про відпустки",
     description: "Графік на рік",
-    kind: "Order",
+    type: { id: typeIds.order, name: "Наказ" },
+    fields: [],
+    tags: [],
     status: "Rejected",
     unit,
     signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
@@ -125,7 +136,90 @@ async function openSignature(page: ReturnType<typeof renderPage>): Promise<void>
     expect(title.closest("details")).toHaveAttribute("open");
 }
 
+beforeEach(() => {
+    mockApi("get", "/api/v1/document-types", makeTypeOptions());
+});
+
 describe("DocumentEditorPage", () => {
+    it("asks for the own fields of the chosen type and sends them with the tags", async () => {
+        mockApi("get", "/api/v1/document-types", [
+            ...makeTypeOptions(),
+            makeTypeOption("type-1", "Рахунок", {
+                fields: [makeField({ isRequired: true }), makeField({ key: "sum", label: "Сума", kind: "Number" })],
+            }),
+        ]);
+        mockApi("get", "/api/v1/documents/tags", []);
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        expect(screen.queryByRole("textbox", { name: /Контрагент/ })).not.toBeInTheDocument();
+
+        await chooseOption(page.user, "Вид документа", "Рахунок");
+        await page.user.upload(fileInput(), new File(["%PDF"], "Rahunok.pdf", { type: "application/pdf" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Заповніть це поле.")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /Контрагент/ })).toHaveFocus());
+        expect(created).toHaveLength(0);
+
+        await page.user.type(screen.getByRole("textbox", { name: /Контрагент/ }), "ТОВ «Приклад»");
+        await page.user.type(screen.getByRole("textbox", { name: "Сума" }), "1250,50");
+        await page.user.type(screen.getByRole("textbox", { name: "Теги" }), "закупівлі{Enter}");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
+        const form = created[0]?.body as FormData;
+        expect(form.get("typeId")).toBe("type-1");
+        expect(form.get("fields[0].key")).toBe("partner");
+        expect(form.get("fields[0].value")).toBe("ТОВ «Приклад»");
+        expect(form.get("fields[1].key")).toBe("sum");
+        expect(form.get("fields[1].value")).toBe("1250,50");
+        expect(form.getAll("tags")).toEqual(["закупівлі"]);
+    });
+
+    it("starts the route of a new document from the default one of its type, until the author composes their own", async () => {
+        mockApi("get", "/api/v1/document-types", [
+            makeTypeOption(typeIds.memo, "Службова записка"),
+            makeTypeOption(typeIds.order, "Наказ", { defaultRouteId: "r-1" }),
+            makeTypeOption(typeIds.contract, "Договір", { defaultRouteId: "r-2" }),
+        ]);
+        const page = renderNew([unit], [orders, committee]);
+        await screen.findByRole("heading", { name: "Новий документ" });
+        expect(onRoute()).toEqual([]);
+
+        await chooseOption(page.user, "Вид документа", "Наказ");
+        expect(await screen.findByText("Додано маршрут за замовчуванням: Кадрові накази")).toBeInTheDocument();
+        expect(onRoute()).toHaveLength(3);
+
+        // Untouched, it gives way to nothing for a type without a route.
+        await chooseOption(page.user, "Вид документа", "Службова записка");
+        expect(onRoute()).toEqual([]);
+
+        await chooseOption(page.user, "Вид документа", "Наказ");
+        await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[0] as HTMLElement);
+        expect(onRoute()).toHaveLength(2);
+        await chooseOption(page.user, "Вид документа", "Договір");
+        expect(onRoute()).toHaveLength(2);
+    });
+
+    it("keeps an inactive type, the values and the tags of a document that has them", async () => {
+        mockApi("get", "/api/v1/document-types", [
+            makeTypeOption(typeIds.order, "Наказ", { isActive: false, fields: [makeField()] }),
+            makeTypeOption(typeIds.memo, "Службова записка"),
+            makeTypeOption(typeIds.act, "Акт", { isActive: false }),
+        ]);
+        const page = renderExisting({
+            ...rejected,
+            fields: [{ key: "partner", label: "Контрагент", kind: "Text", value: "ТОВ «Приклад»" }],
+            tags: ["кадри"],
+        });
+        await screen.findByRole("heading", { name: "Редагування документа" });
+
+        expect(screen.getByRole("textbox", { name: "Контрагент" })).toHaveValue("ТОВ «Приклад»");
+        expect(screen.getByRole("button", { name: "Прибрати тег «кадри»" })).toBeInTheDocument();
+        expect(await optionsOf(page.user, "Вид документа")).toEqual(["Наказ", "Службова записка"]);
+    });
+
     it("says when the search of signers finds nobody or only people already on the route", async () => {
         mockApi("get", "/api/v1/documents/signers", (request) =>
             Response.json(request.query.get("term") === "ии" ? [] : [person("u-1", "Ірина Коваль")]),
@@ -134,7 +228,7 @@ describe("DocumentEditorPage", () => {
         const search = await screen.findByRole("searchbox", { name: "Прізвище, ім'я або електронна пошта" });
 
         await page.user.type(search, "ии");
-        expect(await screen.findByRole("status")).toHaveTextContent("Нікого не знайдено");
+        expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();
 
         await page.user.clear(search);
         await addSigner(page, "Ірина Коваль");
@@ -168,7 +262,7 @@ describe("DocumentEditorPage", () => {
         expect(await navigatedTo()).toBe("/documents/doc-9");
         const form = created[0]?.body as FormData;
         expect(form.get("title")).toBe("Grafik");
-        expect(form.get("kind")).toBe("Memo");
+        expect(form.get("typeId")).toBe(typeIds.memo);
         expect(form.get("organizationUnitId")).toBe("unit-1");
         expect(routeOf(form)).toEqual([["u-1 Sign"]]);
         expect(form.get("submit")).toBe("true");
@@ -437,7 +531,7 @@ describe("DocumentEditorPage", () => {
         expect(await navigatedTo()).toBe("/documents/doc-1");
         const form = updated[0]?.body as FormData;
         expect(routeOf(form)).toEqual([["u-2 Sign"]]);
-        expect(form.get("kind")).toBe("Order");
+        expect(form.get("typeId")).toBe(typeIds.order);
         expect(form.get("file")).toBeNull();
     });
 

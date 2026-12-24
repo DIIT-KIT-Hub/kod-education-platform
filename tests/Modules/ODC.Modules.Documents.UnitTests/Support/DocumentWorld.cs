@@ -11,6 +11,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
@@ -83,7 +84,7 @@ internal sealed class DocumentWorld : IDisposable
         _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
-        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes);
+        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes);
         UnitViewer = Role("unit-viewer", Permissions.Documents.View, Permissions.Documents.ViewUnit);
         Auditor = Role("auditor", Permissions.Documents.View, Permissions.Documents.ViewAll);
         Reader = Role("reader", Permissions.Documents.View);
@@ -191,6 +192,12 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the registration numbers.</summary>
     public CountingNumbers Numbers { get; } = new();
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the numbers come from the database, by the template of the document's type, as
+    /// in production (set it before the first request).
+    /// </summary>
+    public bool RealNumbers { get; set; }
 
     /// <summary>Gets the Data Protection keys every user's services share (the challenges of a taxpayer number).</summary>
     public IDataProtectionProvider DataProtection { get; } = new EphemeralDataProtectionProvider();
@@ -360,7 +367,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));
-        services.AddSingleton<IDocumentNumberGenerator>(Numbers);
+        services.AddSingleton<IDocumentNumberGenerator>(RealNumbers ? new DocumentNumberGenerator(db, Clock) : Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.
         var organization = new OrganizationContext();
@@ -692,7 +699,7 @@ internal sealed class DocumentWorld : IDisposable
         public bool IssueInvalid { get; set; }
 
         /// <inheritdoc />
-        public Task<string> GetNextAsync(CancellationToken cancellationToken)
+        public Task<string> GetNextAsync(DocumentType type, string unitCode, CancellationToken cancellationToken)
             => Task.FromResult(IssueInvalid ? new string('9', 40) : $"2026/{Interlocked.Increment(ref _last):D6}");
     }
 

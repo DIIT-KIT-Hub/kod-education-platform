@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
@@ -84,7 +85,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Чернетка без підписантів"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", unit.Id.ToString())],
+            [("Title", "Чернетка без підписантів"), ("TypeId", BuiltInDocumentTypes.Memo.ToString()), ("OrganizationUnitId", unit.Id.ToString())],
             UploadedFile.Text("file", "draft.txt", "Чернетка"));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -99,7 +100,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Скрипт"), ("Kind", nameof(DocumentKind.Other)), ("OrganizationUnitId", unit.Id.ToString())],
+            [("Title", "Скрипт"), ("TypeId", BuiltInDocumentTypes.Other.ToString()), ("OrganizationUnitId", unit.Id.ToString())],
             new UploadedFile("file", "run.exe", [0x4D, 0x5A], "application/octet-stream"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -114,7 +115,7 @@ public sealed class DocumentTests(OdcApplication app)
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString())],
+            [("Title", "Наказ"), ("TypeId", BuiltInDocumentTypes.Order.ToString()), ("OrganizationUnitId", unit.Id.ToString())],
             new UploadedFile("file", "order.pdf", [0x4D, 0x5A, 0x90, 0x00], "application/pdf"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

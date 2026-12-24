@@ -10,6 +10,7 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Users;
@@ -205,5 +206,5 @@ public sealed class DraftAndNestedAccessTests(PostgresDatabase database) : Docum
     /// <returns>The result.</returns>
     private Task<Result> SaveAsync(Guid id, bool submit, User[] signers, FileUpload? file)
         => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, file));
+            id, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, file));
 }

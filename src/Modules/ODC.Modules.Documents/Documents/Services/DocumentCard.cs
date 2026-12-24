@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Comments.Services;
+using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Views.Services;
@@ -23,6 +24,7 @@ internal static class DocumentCard
         services.AddScoped<DocumentAccess>();
         services.AddScoped<DocumentActivity>();
         services.AddScoped<DocumentCommentDesk>();
+        services.AddScoped<DocumentLinkDesk>();
 
         services.AddOptions<DocumentCardRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<DocumentCardRateLimitOptions>>(static (options, settings) =>
@@ -37,6 +39,16 @@ internal static class DocumentCard
                 context,
                 DocumentCardRateLimitPolicies.DocumentViews,
                 limits.DocumentViews,
+                TimeSpan.FromMinutes(1)));
+            options.AddPolicy(DocumentCardRateLimitPolicies.DocumentLinks, context => PersonRateLimits.Within(
+                context,
+                DocumentCardRateLimitPolicies.DocumentLinks,
+                limits.DocumentLinks,
+                TimeSpan.FromMinutes(1)));
+            options.AddPolicy(DocumentCardRateLimitPolicies.DocumentTypes, context => PersonRateLimits.Within(
+                context,
+                DocumentCardRateLimitPolicies.DocumentTypes,
+                limits.DocumentTypes,
                 TimeSpan.FromMinutes(1)));
         });
     }

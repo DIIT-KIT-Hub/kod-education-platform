@@ -1,0 +1,34 @@
+using ODC.Modules.Documents.DocumentTypes.Dtos;
+
+namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
+
+/// <summary>
+/// A type of documents as its administrators see it.
+/// </summary>
+/// <param name="Id">The type.</param>
+/// <param name="Code">The stable code.</param>
+/// <param name="Name">The name (of a built-in type translated, never saved back).</param>
+/// <param name="Description">What it is for.</param>
+/// <param name="SortOrder">The place in lists.</param>
+/// <param name="IsActive">Whether authors may choose it.</param>
+/// <param name="IsBuiltIn">Whether its code and name stay and it is never deleted.</param>
+/// <param name="NumberTemplate">The template of the registration numbers.</param>
+/// <param name="HasOwnNumbers">Whether it counts on its own, from one every year.</param>
+/// <param name="DefaultRouteId">The base route offered for a new document, if any.</param>
+/// <param name="Fields">The own fields in their order.</param>
+/// <param name="DocumentsCount">How many documents have it.</param>
+/// <param name="CanDelete">Whether it may be deleted now.</param>
+public sealed record DocumentTypeDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string? Description,
+    int SortOrder,
+    bool IsActive,
+    bool IsBuiltIn,
+    string NumberTemplate,
+    bool HasOwnNumbers,
+    Guid? DefaultRouteId,
+    IReadOnlyList<DocumentFieldDefinitionDto> Fields,
+    int DocumentsCount,
+    bool CanDelete);

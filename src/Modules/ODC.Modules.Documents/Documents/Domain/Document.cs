@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
@@ -56,12 +57,17 @@ public sealed class Document : AuditableEntity
     private readonly List<DocumentRefusal> _refusals = [];
 
     /// <summary>
+    /// The tags.
+    /// </summary>
+    private readonly List<DocumentTag> _tags = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Document"/> class.
     /// </summary>
     /// <param name="registrationNumber">The unique registration number.</param>
     /// <param name="title">The title.</param>
     /// <param name="description">The optional description.</param>
-    /// <param name="kind">The document kind.</param>
+    /// <param name="documentTypeId">The type of the document.</param>
     /// <param name="authorId">The author's user identifier.</param>
     /// <param name="organizationUnitId">The unit the document belongs to.</param>
     /// <param name="file">The document file.</param>
@@ -69,7 +75,7 @@ public sealed class Document : AuditableEntity
         string registrationNumber,
         string title,
         string? description,
-        DocumentKind kind,
+        Guid documentTypeId,
         Guid authorId,
         Guid organizationUnitId,
         StoredFile file)
@@ -77,7 +83,8 @@ public sealed class Document : AuditableEntity
         RegistrationNumber = Guard.Text(registrationNumber, RegistrationNumberMaxLength, "Реєстраційний номер");
         Title = Guard.Text(title, TitleMaxLength, "Назва");
         Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
-        Kind = kind;
+        DocumentTypeId = documentTypeId;
+        Fields = [];
         AuthorId = authorId;
         OrganizationUnitId = organizationUnitId;
         File = file ?? throw new ArgumentNullException(nameof(file));
@@ -91,6 +98,7 @@ public sealed class Document : AuditableEntity
     {
         RegistrationNumber = string.Empty;
         Title = string.Empty;
+        Fields = [];
         File = null!;
     }
 
@@ -111,9 +119,24 @@ public sealed class Document : AuditableEntity
     public string? Description { get; private set; }
 
     /// <summary>
-    /// Gets the document kind.
+    /// Gets the identifier of the type.
     /// </summary>
-    public DocumentKind Kind { get; private set; }
+    public Guid DocumentTypeId { get; private set; }
+
+    /// <summary>
+    /// Gets the type.
+    /// </summary>
+    public DocumentType? DocumentType { get; private set; }
+
+    /// <summary>
+    /// Gets the values of the type's own fields, as they were when the document was last saved.
+    /// </summary>
+    public IReadOnlyList<DocumentFieldValue> Fields { get; private set; }
+
+    /// <summary>
+    /// Gets the tags.
+    /// </summary>
+    public IReadOnlyCollection<DocumentTag> Tags => _tags;
 
     /// <summary>
     /// Gets the life-cycle state.
@@ -281,16 +304,39 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="title">The new title.</param>
     /// <param name="description">The new description.</param>
-    /// <param name="kind">The new kind.</param>
+    /// <param name="documentTypeId">The new type; the document keeps its number.</param>
     /// <param name="organizationUnitId">The unit the document belongs to.</param>
-    public void UpdateDetails(string title, string? description, DocumentKind kind, Guid organizationUnitId)
+    public void UpdateDetails(string title, string? description, Guid documentTypeId, Guid organizationUnitId)
     {
         EnsureEditable();
         KeepSentVersion();
         Title = Guard.Text(title, TitleMaxLength, "Назва");
         Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
-        Kind = kind;
+        DocumentTypeId = documentTypeId;
         OrganizationUnitId = organizationUnitId;
+    }
+
+    /// <summary>
+    /// Sets the values of the type's own fields and the tags of a draft or a rejected document. Like the title, they are not
+    /// part of the signed file, so existing signatures stay valid.
+    /// </summary>
+    /// <param name="fields">The values, checked against the type (<see cref="DocumentFields.Read"/>).</param>
+    /// <param name="tags">The tags (<see cref="DocumentTag.Read"/>).</param>
+    public void FillIn(IReadOnlyList<DocumentFieldValue> fields, IReadOnlyList<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        var chosen = DocumentTag.Read(tags);
+        EnsureEditable();
+        KeepSentVersion();
+        if (!fields.SequenceEqual(Fields))
+        {
+            Fields = fields;
+        }
+
+        // A tag that stays keeps its row, so only what changed is written.
+        _tags.RemoveAll(t => !chosen.Contains(t.Tag, StringComparer.OrdinalIgnoreCase));
+        var added = chosen.Where(tag => !_tags.Exists(t => string.Equals(t.Tag, tag, StringComparison.OrdinalIgnoreCase))).ToList();
+        _tags.AddRange(added.ConvertAll(tag => new DocumentTag(Id, tag)));
     }
 
     /// <summary>

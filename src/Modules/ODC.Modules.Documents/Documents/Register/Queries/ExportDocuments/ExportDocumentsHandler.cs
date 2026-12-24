@@ -5,6 +5,8 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -67,7 +69,9 @@ internal sealed class ExportDocumentsHandler(
                 d.RegistrationNumber,
                 IsWithheld = withheld.Contains(d.Id),
                 Title = withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title,
-                Kind = withheld.Contains(d.Id) ? d.SentVersion!.Kind : d.Kind,
+                TypeName = withheld.Contains(d.Id) ? d.SentVersion!.DocumentType!.Name : d.DocumentType!.Name,
+                IsBuiltInType = withheld.Contains(d.Id) ? d.SentVersion!.DocumentType!.IsBuiltIn : d.DocumentType!.IsBuiltIn,
+                d.Fields,
                 d.Status,
                 Author = d.Author!.LastName + " " + d.Author.FirstName + (d.Author.MiddleName != null ? " " + d.Author.MiddleName : string.Empty),
                 Unit = withheld.Contains(d.Id) ? d.SentVersion!.OrganizationUnit!.Name : d.OrganizationUnit!.Name,
@@ -99,6 +103,14 @@ internal sealed class ExportDocumentsHandler(
                 .ToListAsync(cancellationToken));
         }
 
+        // What the author is writing now is never exported for whoever sees the document as it was sent.
+        var sentFields = corrected.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<DocumentFieldValue>>()
+            : await db.SentVersions.AsNoTracking()
+                .Where(v => corrected.Contains(v.DocumentId))
+                .Select(static v => new { v.DocumentId, v.Fields })
+                .ToDictionaryAsync(static v => v.DocumentId, static v => v.Fields, cancellationToken);
+        var tags = await register.GetTagsAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
         var participants = routes.ToLookup(static s => s.DocumentId, static s => $"{s.Name} — {NameOf(s.Status)}");
         string[] headers =
         [
@@ -113,12 +125,14 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Завершено"),
             Texts.T("Строк"),
             Texts.T("Учасники"),
+            Texts.T("Поля"),
+            Texts.T("Теги"),
         ];
         var rows = documents.Select(IReadOnlyList<string?> (d) =>
         [
             d.RegistrationNumber,
             d.Title,
-            NameOf(d.Kind),
+            DocumentTypeNames.Display(d.TypeName, d.IsBuiltInType),
             NameOf(d.Status),
             d.Author,
             d.Unit,
@@ -127,6 +141,8 @@ internal sealed class ExportDocumentsHandler(
             Moment(d.CompletedAt),
             Moment(d.DueAt),
             string.Join("; ", participants[d.Id]),
+            FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
+            string.Join(", ", tags[d.Id]),
         ]);
 
         var content = RegisterSheet.Write(request.Format, Texts.T("Документи"), headers, rows);
@@ -152,7 +168,8 @@ internal sealed class ExportDocumentsHandler(
         List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"Експортовано документів: {count} ({request.Format})")];
         Add("розділ", filter.Scope);
         Add("стан", filter.Status);
-        Add("вид", filter.Kind);
+        Add("вид", filter.TypeId);
+        Add("тегів", filter.Tags is { Length: > 0 } wanted ? wanted.Length : (int?)null);
         Add("від", filter.CreatedFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Add("до", filter.CreatedTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Add("автор", filter.AuthorId);
@@ -181,25 +198,12 @@ internal sealed class ExportDocumentsHandler(
         => moment is { } value ? TimeZoneInfo.ConvertTime(value, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : null;
 
     /// <summary>
-    /// The name of a kind of documents in the language of the interface.
+    /// The values of the own fields in one cell: each with its label.
     /// </summary>
-    /// <param name="kind">The kind.</param>
-    /// <returns>The name.</returns>
-    private static string NameOf(DocumentKind kind) => kind switch
-    {
-        DocumentKind.Order => Texts.In("document-kind", "Наказ"),
-        DocumentKind.Directive => Texts.In("document-kind", "Розпорядження"),
-        DocumentKind.Memo => Texts.In("document-kind", "Службова записка"),
-        DocumentKind.Application => Texts.In("document-kind", "Заява"),
-        DocumentKind.Report => Texts.In("document-kind", "Звіт"),
-        DocumentKind.Minutes => Texts.In("document-kind", "Протокол"),
-        DocumentKind.Contract => Texts.In("document-kind", "Договір"),
-        DocumentKind.Certificate => Texts.In("document-kind", "Довідка"),
-        DocumentKind.Regulation => Texts.In("document-kind", "Положення / інструкція"),
-        DocumentKind.Letter => Texts.In("document-kind", "Лист"),
-        DocumentKind.Act => Texts.In("document-kind", "Акт"),
-        _ => Texts.In("document-kind", "Інший документ"),
-    };
+    /// <param name="fields">The values.</param>
+    /// <returns>The text.</returns>
+    private static string FieldsOf(IReadOnlyList<DocumentFieldValue>? fields)
+        => string.Join("; ", (fields ?? []).Select(static f => $"{f.Label}: {DocumentFields.Display(f)}"));
 
     /// <summary>
     /// The name of a state of a document in the language of the interface.

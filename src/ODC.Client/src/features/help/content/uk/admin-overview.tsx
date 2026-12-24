@@ -58,6 +58,13 @@ export function Content() {
                     <td>«Керування структурою»</td>
                 </tr>
                 <tr>
+                    <th scope="row">Види документів</th>
+                    <td>
+                        Налаштовують <Ref to="admin-document-types">поля, нумерацію та маршрут</Ref> кожного виду документа.
+                    </td>
+                    <td>«Види документів»</td>
+                </tr>
+                <tr>
                     <th scope="row">Новини</th>
                     <td>
                         Пишуть і <Ref to="news-list">публікують новини</Ref> для всього кабінету.

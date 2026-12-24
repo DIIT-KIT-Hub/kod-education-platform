@@ -17,4 +17,15 @@ internal static class DocumentCardRateLimitPolicies
     /// The views recorded: at most <see cref="DocumentCardRateLimitOptions.DocumentViews"/> per person in a minute.
     /// </summary>
     public const string DocumentViews = "document-views";
+
+    /// <summary>
+    /// The links added and removed: at most <see cref="DocumentCardRateLimitOptions.DocumentLinks"/> per person in a minute.
+    /// </summary>
+    public const string DocumentLinks = "document-links";
+
+    /// <summary>
+    /// The changes of the types of documents: at most <see cref="DocumentCardRateLimitOptions.DocumentTypes"/> per person in
+    /// a minute.
+    /// </summary>
+    public const string DocumentTypes = "document-types";
 }

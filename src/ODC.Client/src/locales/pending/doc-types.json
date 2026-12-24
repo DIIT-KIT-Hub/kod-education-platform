@@ -1,0 +1,661 @@
+[
+  {
+    "uk": "Документи пов'язано",
+    "en": "Documents linked"
+  },
+  {
+    "uk": "Не вдалося пов'язати документи. Спробуйте ще раз.",
+    "en": "Couldn't link the documents. Try again."
+  },
+  {
+    "uk": "Пов'язати документ",
+    "en": "Link a document"
+  },
+  {
+    "uk": "Пов'язати",
+    "en": "Link"
+  },
+  {
+    "uk": "Цей документ",
+    "en": "This document"
+  },
+  {
+    "uk": "Обрати інший документ",
+    "en": "Choose another document"
+  },
+  {
+    "uk": "Щонайменше два символи назви або номера. Пошук — серед документів, які Ви бачите.",
+    "en": "At least two characters of the title or number. Only the documents you can see are searched."
+  },
+  {
+    "uk": "Знайдені документи",
+    "en": "Documents found"
+  },
+  {
+    "uk": "Пов'язані документи",
+    "en": "Linked documents"
+  },
+  {
+    "uk": "Прибрати зв'язок?",
+    "en": "Remove the link?"
+  },
+  {
+    "uk": "Зв'язок із документом «{title}» зникне з обох карток. Самі документи не зміняться.",
+    "en": "The link to “{title}” will disappear from both pages. The documents themselves won't change."
+  },
+  {
+    "uk": "Прибрати зв'язок",
+    "en": "Remove the link"
+  },
+  {
+    "uk": "Зв'язок прибрано",
+    "en": "Link removed"
+  },
+  {
+    "uk": "Не вдалося прибрати зв'язок. Спробуйте ще раз.",
+    "en": "Couldn't remove the link. Try again."
+  },
+  {
+    "uk": "Зв'язків ще немає. Вкажіть, що цей документ замінює, до чого він додаток або на що відповідає.",
+    "en": "No links yet. Show what this document replaces, belongs to or answers."
+  },
+  {
+    "uk": "№ {registrationNumber}",
+    "en": "No. {registrationNumber}"
+  },
+  {
+    "uk": "Прибрати зв'язок: {title}",
+    "en": "Remove the link: {title}"
+  },
+  {
+    "uk": "Так",
+    "en": "Yes",
+    "context": "document-field"
+  },
+  {
+    "uk": "Ні",
+    "en": "No",
+    "context": "document-field"
+  },
+  {
+    "uk": "Теги",
+    "en": "Tags"
+  },
+  {
+    "uk": "Усі документи з тегом «{tag}»",
+    "en": "All documents with the tag “{tag}”"
+  },
+  {
+    "uk": "Оберіть зі списку",
+    "en": "Choose from the list"
+  },
+  {
+    "uk": "Тег: {tag}",
+    "en": "Tag: {tag}"
+  },
+  {
+    "uk": "Документи, які мають усі вказані теги",
+    "en": "Documents that have all the tags you enter"
+  },
+  {
+    "uk": "Додано: {names}",
+    "en": "Added: {names}"
+  },
+  {
+    "uk": "Прибрано: {tag}",
+    "en": "Removed: {tag}"
+  },
+  {
+    "uk": "Додано найбільшу кількість тегів: {maxTags}.",
+    "en": "You've added the maximum number of tags: {maxTags}."
+  },
+  {
+    "uk": "Додати тег",
+    "en": "Add tag"
+  },
+  {
+    "uk": "Теги, які вже є",
+    "en": "Existing tags"
+  },
+  {
+    "uk": "Прибрати тег «{tag}»",
+    "en": "Remove the tag “{tag}”"
+  },
+  {
+    "uk": "{name}: місце {place} з {count}",
+    "en": "{name}: position {place} of {count}"
+  },
+  {
+    "uk": "Прибрано: {name}",
+    "en": "Removed: {name}"
+  },
+  {
+    "uk": "Поле {number}",
+    "en": "Field {number}"
+  },
+  {
+    "uk": "Власних полів немає",
+    "en": "No custom fields"
+  },
+  {
+    "uk": "Додайте поля, які автор заповнюватиме в документах цього виду: контрагент, сума, термін дії…",
+    "en": "Add the fields authors will fill in for documents of this type: counterparty, amount, end date…"
+  },
+  {
+    "uk": "Перемістити вище: {name}",
+    "en": "Move up: {name}"
+  },
+  {
+    "uk": "Перемістити нижче: {name}",
+    "en": "Move down: {name}"
+  },
+  {
+    "uk": "Прибрати поле: {name}",
+    "en": "Remove the field: {name}"
+  },
+  {
+    "uk": "Назва поля",
+    "en": "Field name"
+  },
+  {
+    "uk": "Тип поля",
+    "en": "Field type"
+  },
+  {
+    "uk": "Найбільша довжина",
+    "en": "Maximum length"
+  },
+  {
+    "uk": "Символів, до {most}. Можна не вказувати.",
+    "en": "Characters, up to {most}. Optional."
+  },
+  {
+    "uk": "Варіанти",
+    "en": "Options"
+  },
+  {
+    "uk": "Кожен варіант — з нового рядка, до {maxOptions}.",
+    "en": "Each option on a new line, up to {maxOptions}."
+  },
+  {
+    "uk": "Документ не можна зберегти, доки позначку не поставлено.",
+    "en": "The document can't be saved until this is checked."
+  },
+  {
+    "uk": "Документ не можна зберегти без значення.",
+    "en": "The document can't be saved without a value."
+  },
+  {
+    "uk": "Обов'язкове",
+    "en": "Required"
+  },
+  {
+    "uk": "Додати поле",
+    "en": "Add field"
+  },
+  {
+    "uk": "Додано найбільшу кількість полів: {maxFields}.",
+    "en": "You've added the maximum number of fields: {maxFields}."
+  },
+  {
+    "uk": "Без цієї позначки документ не можна зберегти.",
+    "en": "The document can't be saved unless this is checked."
+  },
+  {
+    "uk": "Заповніть це поле.",
+    "en": "Fill in this field."
+  },
+  {
+    "uk": "Вкажіть число, наприклад 1250,50.",
+    "en": "Enter a number, for example 1250.50."
+  },
+  {
+    "uk": "порядковий номер (обов'язково)",
+    "en": "sequence number (required)"
+  },
+  {
+    "uk": "рік чотирма цифрами",
+    "en": "year in four digits"
+  },
+  {
+    "uk": "рік двома цифрами",
+    "en": "year in two digits"
+  },
+  {
+    "uk": "місяць",
+    "en": "month"
+  },
+  {
+    "uk": "код виду документа",
+    "en": "code of the document type"
+  },
+  {
+    "uk": "код підрозділу",
+    "en": "code of the unit"
+  },
+  {
+    "uk": "У шаблоні є невідома позначка. Використовуйте лише позначки з переліку.",
+    "en": "The template contains an unknown placeholder. Use only the placeholders listed."
+  },
+  {
+    "uk": "Шаблон має містити позначку {counter} рівно один раз.",
+    "en": "The template must contain the placeholder {counter} exactly once."
+  },
+  {
+    "uk": "Власна нумерація щороку починається з одиниці, тому додайте рік: {year} або {shortYear}.",
+    "en": "Separate numbering starts again from one every year, so add the year: {year} or {shortYear}."
+  },
+  {
+    "uk": "Номер за цим шаблоном буде довшим за {maxNumberLength} символів. Скоротіть шаблон.",
+    "en": "Numbers made from this template would be longer than {maxNumberLength} characters. Shorten the template."
+  },
+  {
+    "uk": "Вкажіть назву поля.",
+    "en": "Enter a field name."
+  },
+  {
+    "uk": "Поле з такою назвою вже є.",
+    "en": "There is already a field with this name."
+  },
+  {
+    "uk": "Вкажіть ціле число від 1 до {most}.",
+    "en": "Enter a whole number from 1 to {most}."
+  },
+  {
+    "uk": "Додайте хоча б один варіант.",
+    "en": "Add at least one option."
+  },
+  {
+    "uk": "Варіантів може бути не більше {maxOptions}.",
+    "en": "There can be at most {maxOptions} options."
+  },
+  {
+    "uk": "Варіант не може бути довшим за {maxLabelLength} символів.",
+    "en": "An option can't be longer than {maxLabelLength} characters."
+  },
+  {
+    "uk": "Варіанти повторюються.",
+    "en": "Some options are repeated."
+  },
+  {
+    "uk": "Оберіть вид документа.",
+    "en": "Choose a document type."
+  },
+  {
+    "uk": "Додано маршрут за замовчуванням: {0}",
+    "en": "Default route added: {0}"
+  },
+  {
+    "uk": "Оберіть вид документа",
+    "en": "Choose a document type"
+  },
+  {
+    "uk": "Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter.",
+    "en": "Words that make the document easy to find in the list. Press Enter after each one."
+  },
+  {
+    "uk": "Види документів",
+    "en": "Document types"
+  },
+  {
+    "uk": "Вид документа не знайдено",
+    "en": "Document type not found"
+  },
+  {
+    "uk": "До видів документів",
+    "en": "To document types"
+  },
+  {
+    "uk": "Вкажіть ціле число.",
+    "en": "Enter a whole number."
+  },
+  {
+    "uk": "Вкажіть число від 0 до 10 000.",
+    "en": "Enter a number from 0 to 10,000."
+  },
+  {
+    "uk": "Без маршруту",
+    "en": "No route"
+  },
+  {
+    "uk": "Вид документа збережено",
+    "en": "Document type saved"
+  },
+  {
+    "uk": "Не вдалося зберегти вид документа. Спробуйте ще раз.",
+    "en": "Couldn't save the document type. Try again."
+  },
+  {
+    "uk": "Видалити вид документа?",
+    "en": "Delete the document type?"
+  },
+  {
+    "uk": "Вид «{name}» зникне з переліку для всіх авторів організації.",
+    "en": "The type “{name}” will disappear from the list for all authors of the organization."
+  },
+  {
+    "uk": "Вид документа видалено",
+    "en": "Document type deleted"
+  },
+  {
+    "uk": "Не вдалося видалити вид документа. Спробуйте ще раз.",
+    "en": "Couldn't delete the document type. Try again."
+  },
+  {
+    "uk": "Новий вид документа",
+    "en": "New document type"
+  },
+  {
+    "uk": "Вбудований",
+    "en": "Built-in"
+  },
+  {
+    "uk": "Документів: {0}",
+    "en": "Documents: {0}"
+  },
+  {
+    "uk": "Основне",
+    "en": "General"
+  },
+  {
+    "uk": "Назва й код вбудованого виду не змінюються.",
+    "en": "The name and code of a built-in type can't be changed."
+  },
+  {
+    "uk": "Її бачать автори та читачі документів.",
+    "en": "Authors and readers of documents see it."
+  },
+  {
+    "uk": "Код задають лише під час створення.",
+    "en": "The code is set only when the type is created."
+  },
+  {
+    "uk": "Латиниця, цифри, «-», «_». Пізніше змінити його не можна.",
+    "en": "Latin letters, digits, “-”, “_”. It can't be changed later."
+  },
+  {
+    "uk": "Підказка авторові під час вибору виду.",
+    "en": "A hint for authors when they choose the type."
+  },
+  {
+    "uk": "Менше число — вище в переліку.",
+    "en": "A smaller number is higher in the list."
+  },
+  {
+    "uk": "Маршрут за замовчуванням",
+    "en": "Default route"
+  },
+  {
+    "uk": "Базовий маршрут організації, з якого починається новий документ. Автор може його змінити.",
+    "en": "The organization's base route a new document starts with. The author can change it."
+  },
+  {
+    "uk": "Щоб обрати інший маршрут, потрібен дозвіл на створення документів.",
+    "en": "To choose another route, you need the permission to create documents."
+  },
+  {
+    "uk": "Неактивний вид не можна обрати для нового документа. Наявні документи його зберігають.",
+    "en": "An inactive type can't be chosen for a new document. Existing documents keep it."
+  },
+  {
+    "uk": "Нумерація",
+    "en": "Numbering"
+  },
+  {
+    "uk": "Як виглядає реєстраційний номер нового документа. Уже видані номери не змінюються.",
+    "en": "What the registration number of a new document looks like. Numbers already given don't change."
+  },
+  {
+    "uk": "Шаблон номера",
+    "en": "Number template"
+  },
+  {
+    "uk": "Приклад номера",
+    "en": "Example number"
+  },
+  {
+    "uk": "Щороку з одиниці, без пропусків. Інакше номери спільні для всіх видів без власної нумерації.",
+    "en": "From one every year, without gaps. Otherwise the numbers are shared by all types without separate numbering."
+  },
+  {
+    "uk": "Власна нумерація цього виду",
+    "en": "Separate numbering for this type"
+  },
+  {
+    "uk": "Власні поля",
+    "en": "Custom fields"
+  },
+  {
+    "uk": "Автор заповнює їх у документі, а картка й експорт реєстру показують. Зміни не торкаються вже збережених значень.",
+    "en": "Authors fill them in, and the document page and the export of the list show them. Changes don't affect values already saved."
+  },
+  {
+    "uk": "Видалити вид",
+    "en": "Delete type"
+  },
+  {
+    "uk": "Вбудований вид не видаляють. Зробіть його неактивним, якщо він не потрібен.",
+    "en": "A built-in type can't be deleted. Make it inactive if you don't need it."
+  },
+  {
+    "uk": "Цей вид мають документи, тому видалити його не можна. Зробіть його неактивним, якщо він більше не потрібен.",
+    "en": "There are documents of this type, so it can't be deleted. Make it inactive if you don't need it any more."
+  },
+  {
+    "uk": "ПІДРОЗДІЛ",
+    "en": "UNIT",
+    "context": "document-number"
+  },
+  {
+    "uk": "КОД",
+    "en": "CODE",
+    "context": "document-number"
+  },
+  {
+    "uk": "Власних полів",
+    "en": "Custom fields"
+  },
+  {
+    "uk": "Документів",
+    "en": "Documents"
+  },
+  {
+    "uk": "Стан",
+    "en": "State"
+  },
+  {
+    "uk": "Що обирає автор нового документа: власні поля, нумерація та маршрут за замовчуванням для кожного виду.",
+    "en": "What the author of a new document chooses from: custom fields, numbering and a default route for each type."
+  },
+  {
+    "uk": "Новий вид",
+    "en": "New type"
+  },
+  {
+    "uk": "Видів документів ще немає",
+    "en": "No document types yet"
+  },
+  {
+    "uk": "Створіть перший вид, щоб автори могли додавати документи.",
+    "en": "Create the first type so that authors can add documents."
+  },
+  {
+    "uk": "Зв'язок документів",
+    "en": "Document link",
+    "context": "audit-entity"
+  },
+  {
+    "uk": "Тег документа",
+    "en": "Document tag",
+    "context": "audit-entity"
+  },
+  {
+    "uk": "Вид документа",
+    "en": "Document type",
+    "context": "audit-entity"
+  },
+  {
+    "uk": "Тег надісланої версії документа",
+    "en": "Tag of the sent version of a document",
+    "context": "audit-entity"
+  },
+  {
+    "uk": "Маршрут за замовчуванням",
+    "en": "Default route",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Вид документа",
+    "en": "Document type",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Власні поля",
+    "en": "Custom fields",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Документ, з якого зроблено зв'язок",
+    "en": "Document the link was made from",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Власна нумерація",
+    "en": "Separate numbering",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Вбудований",
+    "en": "Built-in",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Шаблон номера",
+    "en": "Number template",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Тег",
+    "en": "Tag",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Пов'язаний документ",
+    "en": "Linked document",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Рядок тексту",
+    "en": "Line of text",
+    "context": "document-field"
+  },
+  {
+    "uk": "Кілька рядків тексту",
+    "en": "Several lines of text",
+    "context": "document-field"
+  },
+  {
+    "uk": "Число",
+    "en": "Number",
+    "context": "document-field"
+  },
+  {
+    "uk": "Дата",
+    "en": "Date",
+    "context": "document-field"
+  },
+  {
+    "uk": "Вибір зі списку",
+    "en": "Choice from a list",
+    "context": "document-field"
+  },
+  {
+    "uk": "Позначка «так» або «ні»",
+    "en": "“Yes” or “no” mark",
+    "context": "document-field"
+  },
+  {
+    "uk": "Пов'язаний з",
+    "en": "Related to",
+    "context": "document-link"
+  },
+  {
+    "uk": "Замінює",
+    "en": "Replaces",
+    "context": "document-link"
+  },
+  {
+    "uk": "Замінено документом",
+    "en": "Replaced by",
+    "context": "document-link"
+  },
+  {
+    "uk": "Додаток до",
+    "en": "Annex to",
+    "context": "document-link"
+  },
+  {
+    "uk": "Має додаток",
+    "en": "Has an annex",
+    "context": "document-link"
+  },
+  {
+    "uk": "Відповідь на",
+    "en": "Reply to",
+    "context": "document-link"
+  },
+  {
+    "uk": "Відповідь у документі",
+    "en": "Answered in",
+    "context": "document-link"
+  },
+  {
+    "uk": "Вид документа додано",
+    "en": "Document type added",
+    "context": "audit"
+  },
+  {
+    "uk": "Вид документа змінено",
+    "en": "Document type changed",
+    "context": "audit"
+  },
+  {
+    "uk": "Вид документа видалено",
+    "en": "Document type deleted",
+    "context": "audit"
+  },
+  {
+    "uk": "Документи пов'язано",
+    "en": "Documents linked",
+    "context": "audit"
+  },
+  {
+    "uk": "Зв'язок документів видалено",
+    "en": "Document link removed",
+    "context": "audit"
+  },
+  {
+    "uk": "Власні поля, нумерація та маршрути за замовчуванням для кожного виду документа.",
+    "en": "Custom fields, numbering and default routes for each document type."
+  },
+  {
+    "uk": "Власні поля, теги та зв'язки",
+    "en": "Custom fields, tags and links",
+    "context": "help"
+  },
+  {
+    "uk": "Як заповнити поля виду документа, додати слова для пошуку й пов'язати документи.",
+    "en": "How to fill in the fields of a document type, add search words and link documents.",
+    "context": "help"
+  },
+  {
+    "uk": "Види документів",
+    "en": "Document types",
+    "context": "help"
+  },
+  {
+    "uk": "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.",
+    "en": "How to set up fields, numbers and routes for orders, contracts and other types.",
+    "context": "help"
+  }
+]

@@ -3,6 +3,8 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
@@ -49,7 +51,11 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
                 .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
                 .Include(static d => d.Refusals).ThenInclude(static r => r.User)
+                .Include(static d => d.DocumentType)
+                .Include(static d => d.Tags)
                 .Include(static d => d.SentVersion!.OrganizationUnit)
+                .Include(static d => d.SentVersion!.DocumentType)
+                .Include(static d => d.SentVersion!.Tags)
                 .Include(static d => d.SentVersion!.Signers).ThenInclude(static s => s.User),
             d => d.Id == id,
             cancellationToken);
@@ -98,12 +104,14 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
         var refusals = document.Refusals.Where(r => sent is null || !sent.Signers.Any(s => s.UserId == r.UserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt));
 
+        var type = sent?.DocumentType ?? document.DocumentType!;
+        var tags = sent is null ? document.Tags.Select(static t => t.Tag) : sent.Tags.Select(static t => t.Tag);
         return new DocumentDetailsDto(
             document.Id,
             document.RegistrationNumber,
             sent?.Title ?? document.Title,
             sent is null ? document.Description : sent.Description,
-            sent?.Kind ?? document.Kind,
+            new DocumentTypeRefDto(type.Id, DocumentTypeNames.Display(type.Name, type.IsBuiltIn)),
             document.Status,
             sent is null ? SignatureProfileDto.Of(document) : SignatureProfileDto.Of(sent),
             new UserRefDto(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
@@ -130,6 +138,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .OrderByDescending(static r => r.RefusedAt)
                 .Select(static r => new DocumentRefusalItemDto(r.Id, r.UserId, r.User!.FullName, r.Reason, r.RefusedAt))
                 .ToList(),
-            document.ArchivedFrom);
+            document.ArchivedFrom,
+            DocumentFieldValueDto.Of(sent?.Fields ?? document.Fields),
+            [.. tags.Order(StringComparer.CurrentCultureIgnoreCase)]);
     }
 }

@@ -78,8 +78,8 @@ public sealed class RequestContractsTests
     [Fact]
     public void A_number_that_names_no_choice_cannot_be_read()
     {
-        Assert.Null(RequestContracts.Check(DocumentKind.Order));
-        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check((DocumentKind)1000)?.Code);
+        Assert.Null(RequestContracts.Check(DocumentStatus.Draft));
+        Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check((DocumentStatus)1000)?.Code);
         Assert.Null(RequestContracts.Check(new UserFilterDto { Status = null }));
         Assert.Equal(ApiEndpoints.UnreadableCode, RequestContracts.Check(new UserFilterDto { Status = (UserStatusFilter)99 })?.Code);
     }
@@ -145,7 +145,7 @@ public sealed class RequestContractsTests
         Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null!, false, true, false)));
         Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false)));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid() }));
-        Assert.Equal("Поле «Роль учасника» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), Kind = DocumentKind.Order, Stages = [new() { Participants = [new() { UserId = Guid.NewGuid() }] }] }));
+        Assert.Equal("Поле «Роль учасника» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), TypeId = Guid.NewGuid(), Stages = [new() { Participants = [new() { UserId = Guid.NewGuid() }] }] }));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid() }));
         Assert.Equal("Поле «Статус» є обов'язковим.", Refusal(new DocumentStatusRequestDto(null)));
         Assert.Equal("Поле «Формат підпису» є обов'язковим.", Refusal(new SignatureUploadFormDto { Packaging = SignaturePackaging.Detached, KeyMedia = KeyMediaType.File }));

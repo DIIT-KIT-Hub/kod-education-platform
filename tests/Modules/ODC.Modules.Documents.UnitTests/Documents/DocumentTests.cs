@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
@@ -150,20 +151,20 @@ public sealed class DocumentTests
     public void A_returned_document_keeps_what_its_signers_were_sent_until_it_is_sent_again()
     {
         var document = CreateDocument(RouteOf.Sequence(First, Second));
-        document.UpdateDetails("Чернетка", null, DocumentKind.Order, Author);
+        document.UpdateDetails("Чернетка", null, BuiltInDocumentTypes.Order, Author);
         Assert.Null(document.SentVersion);
         document.Submit(Now);
         document.Reject(First, "Невірна дата", Now);
         Assert.Null(document.SentVersion);
 
         var corrected = PdfFile();
-        document.UpdateDetails("Виправлений наказ", "Новий опис", DocumentKind.Memo, Author);
+        document.UpdateDetails("Виправлений наказ", "Новий опис", BuiltInDocumentTypes.Memo, Author);
         document.SetRoute(RouteOf.Parallel(Third), Now);
         document.ReplaceFile(corrected, Author, Now);
 
         var sent = document.SentVersion;
         Assert.NotNull(sent);
-        Assert.Equal(("Чернетка", DocumentKind.Order, DocumentFile()), (sent.Title, sent.Kind, sent.File));
+        Assert.Equal(("Чернетка", BuiltInDocumentTypes.Order, DocumentFile()), (sent.Title, sent.DocumentTypeId, sent.File));
         Assert.Equal([(First, 1, SignerStatus.Rejected, "Невірна дата"), (Second, 2, SignerStatus.Pending, null)], sent.Signers.OrderBy(static s => s.Order).Select(static s => (s.UserId, s.Stage, s.Status, s.Comment)));
         Assert.True(document.Uses(DocumentFile().StorageKey));
 
@@ -204,12 +205,12 @@ public sealed class DocumentTests
     public void Only_drafts_and_rejected_documents_can_be_edited()
     {
         var document = CreateDocument(RouteOf.Sequence(First, Second));
-        document.UpdateDetails("Нова назва", "Опис", DocumentKind.Memo, Guid.CreateVersion7());
+        document.UpdateDetails("Нова назва", "Опис", BuiltInDocumentTypes.Memo, Guid.CreateVersion7());
         Assert.Equal("Нова назва", document.Title);
 
         document.Submit(Now);
         Assert.False(document.IsEditable);
-        Assert.Throws<DomainException>(() => document.UpdateDetails("Інша", null, DocumentKind.Order, document.OrganizationUnitId));
+        Assert.Throws<DomainException>(() => document.UpdateDetails("Інша", null, BuiltInDocumentTypes.Order, document.OrganizationUnitId));
         Assert.Throws<DomainException>(() => document.ReplaceFile(DocumentFile(), Author, Now));
         Assert.Throws<DomainException>(() => document.SetRoute(RouteOf.Sequence(First), DateTimeOffset.UtcNow));
     }
@@ -228,7 +229,7 @@ public sealed class DocumentTests
     [Fact]
     public void Draft_without_signers_cannot_be_submitted()
     {
-        var document = new Document("2026/000001", "Наказ", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        var document = new Document("2026/000001", "Наказ", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), DocumentFile());
 
         Assert.Throws<DomainException>(() => document.Submit(Now));
     }
@@ -359,7 +360,7 @@ public sealed class DocumentTests
     [Fact]
     public void A_corrected_route_keeps_what_the_author_left_out_of_the_signature()
     {
-        var document = new Document("2026/000002", "Про графік", null, DocumentKind.Order, Author, Guid.CreateVersion7(), PdfFile());
+        var document = new Document("2026/000002", "Про графік", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), PdfFile());
         document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA");
 
         document.ChooseSignature(null, null, "B-T");
@@ -403,7 +404,7 @@ public sealed class DocumentTests
     [Fact]
     public void Removing_a_signer_restarts_a_cumulative_chain()
     {
-        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        var document = new Document("2026/000001", "Про затвердження графіка", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), DocumentFile());
         document.SetRoute(RouteOf.Parallel(First, Second, Third), DateTimeOffset.UtcNow);
         document.Submit(Now);
         Sign(document, First);
@@ -419,7 +420,7 @@ public sealed class DocumentTests
 
     private static Document CreateDocument(IReadOnlyList<RouteStage> stages)
     {
-        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        var document = new Document("2026/000001", "Про затвердження графіка", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), DocumentFile());
         document.SetRoute(stages, DateTimeOffset.UtcNow);
         return document;
     }
