@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.SharedKernel.Access;
@@ -25,9 +26,16 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     public DocumentStatus? Status { get; init; }
 
     /// <summary>
-    /// Gets the kind filter.
+    /// Gets the type filter.
     /// </summary>
-    public DocumentKind? Kind { get; init; }
+    public Guid? TypeId { get; init; }
+
+    /// <summary>
+    /// Gets the tags filter: the documents that have every one of them.
+    /// </summary>
+    [Display(Name = "Теги")]
+    [MaxLength(DocumentTag.MaxPerDocument)]
+    public string[]? Tags { get; init; }
 
     /// <summary>
     /// Gets whether to list only the documents the user signed this month (Kyiv time), as the home page counts them: the

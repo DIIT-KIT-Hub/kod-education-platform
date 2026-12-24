@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Persistence;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
 
@@ -14,21 +15,29 @@ internal sealed class DocumentConfiguration :
     IEntityTypeConfiguration<AnnulledSignature>,
     IEntityTypeConfiguration<DocumentRefusal>,
     IEntityTypeConfiguration<SentVersion>,
-    IEntityTypeConfiguration<SentVersionSigner>
+    IEntityTypeConfiguration<SentVersionSigner>,
+    IEntityTypeConfiguration<DocumentTag>,
+    IEntityTypeConfiguration<SentVersionTag>
 {
     /// <summary>
     /// The name of the sequence that issues document registration numbers.
     /// </summary>
     public const string NumberSequence = "document_number_seq";
 
+    /// <summary>
+    /// The unique index of the registration numbers.
+    /// </summary>
+    public const string NumberIndex = "ix_documents_registration_number";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
     {
-        builder.ToTable("documents");
+        builder.ToTable("documents", static table => table.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'"));
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
+        builder.Property(static d => d.Fields).HasJsonList();
         builder.Property(static d => d.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
@@ -38,7 +47,7 @@ internal sealed class DocumentConfiguration :
 
         ConfigureFile(builder.ComplexProperty(static d => d.File));
 
-        builder.HasIndex(static d => d.RegistrationNumber).IsUnique();
+        builder.HasIndex(static d => d.RegistrationNumber).IsUnique().HasDatabaseName(NumberIndex);
 
         // The search of the list (the title or the number contains the term) reads these, not the table.
         builder.HasIndex(static d => d.Title, "ix_documents_title_trgm").HasDatabaseName("ix_documents_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
@@ -51,6 +60,17 @@ internal sealed class DocumentConfiguration :
         builder.HasIndex(static d => d.CreatedAt);
         builder.HasIndex(static d => new { d.AuthorId, d.CreatedAt });
         builder.HasIndex(static d => new { d.OrganizationUnitId, d.CreatedAt });
+        builder.HasIndex(static d => new { d.DocumentTypeId, d.CreatedAt });
+
+        builder.HasOne(static d => d.DocumentType)
+            .WithMany()
+            .HasForeignKey(static d => d.DocumentTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(static d => d.Tags)
+            .WithOne()
+            .HasForeignKey(static t => t.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(static d => d.Author)
             .WithMany()
@@ -91,9 +111,10 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SentVersion> builder)
     {
-        builder.ToTable("document_sent_versions");
+        builder.ToTable("document_sent_versions", static table => table.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'"));
         builder.Property(static v => v.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static v => v.Description).HasMaxLength(Document.DescriptionMaxLength);
+        builder.Property(static v => v.Fields).HasJsonList();
         builder.Property(static v => v.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
         ConfigureFile(builder.ComplexProperty(static v => v.File));
 
@@ -101,6 +122,16 @@ internal sealed class DocumentConfiguration :
             .WithMany()
             .HasForeignKey(static v => v.OrganizationUnitId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(static v => v.DocumentType)
+            .WithMany()
+            .HasForeignKey(static v => v.DocumentTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(static v => v.Tags)
+            .WithOne()
+            .HasForeignKey(static t => t.SentVersionId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(static v => v.Signers)
             .WithOne()
@@ -119,6 +150,25 @@ internal sealed class DocumentConfiguration :
             .WithMany()
             .HasForeignKey(static s => s.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<DocumentTag> builder)
+    {
+        builder.ToTable("document_tags", static table => table.HasCheckConstraint("ck_document_tags_tag", "btrim(tag::text) <> ''"));
+        builder.Property(static t => t.Tag).HasMaxLength(DocumentTag.MaxLength).HasColumnType("citext");
+        builder.HasIndex(static t => new { t.DocumentId, t.Tag }).IsUnique();
+
+        // The register's filter and the suggestions begin with the tag.
+        builder.HasIndex(static t => t.Tag);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SentVersionTag> builder)
+    {
+        builder.ToTable("document_sent_version_tags");
+        builder.Property(static t => t.Tag).HasMaxLength(DocumentTag.MaxLength).HasColumnType("citext");
+        builder.HasIndex(static t => new { t.SentVersionId, t.Tag }).IsUnique();
     }
 
     /// <inheritdoc />

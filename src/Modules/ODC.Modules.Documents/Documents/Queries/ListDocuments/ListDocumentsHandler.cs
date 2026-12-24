@@ -1,6 +1,8 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
@@ -34,13 +36,17 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
 
         var withheld = found.Value.Withheld;
 
-        // The counts of the participants are read for the page's rows only.
-        return await found.Value.Documents.ToPagedResultAsync(
+        // The counts of the participants, and the tags after them, are read for the page's rows only.
+        var page = await found.Value.Documents.ToPagedResultAsync(
             rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
                 d.RegistrationNumber,
                 withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title,
-                withheld.Contains(d.Id) ? d.SentVersion!.Kind : d.Kind,
+                new DocumentTypeRefDto(
+                    withheld.Contains(d.Id) ? d.SentVersion!.DocumentTypeId : d.DocumentTypeId,
+                    DocumentTypeNames.Display(
+                        withheld.Contains(d.Id) ? d.SentVersion!.DocumentType!.Name : d.DocumentType!.Name,
+                        withheld.Contains(d.Id) ? d.SentVersion!.DocumentType!.IsBuiltIn : d.DocumentType!.IsBuiltIn)),
                 d.Status,
                 d.Author!.LastName + " " + d.Author.FirstName,
                 withheld.Contains(d.Id) ? d.SentVersion!.OrganizationUnit!.Name : d.OrganizationUnit!.Name,
@@ -53,8 +59,11 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
                     .Select(static s => (ParticipantRole?)s.Role)
                     .FirstOrDefault(),
                 d.Author.PhotoId,
-                d.ArchivedFrom)),
+                d.ArchivedFrom,
+                Array.Empty<string>())),
             request,
             cancellationToken);
+        var tags = await register.GetTagsAsync([.. page.Items.Select(static d => d.Id)], withheld, cancellationToken);
+        return page with { Items = [.. page.Items.Select(d => d with { Tags = [.. tags[d.Id]] })] };
     }
 }

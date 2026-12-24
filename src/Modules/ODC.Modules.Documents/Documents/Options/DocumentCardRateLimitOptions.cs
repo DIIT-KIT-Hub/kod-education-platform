@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace ODC.Modules.Documents.Documents.Options;
 
 /// <summary>
-/// The rate limits of the document card (comments and views), in the section every rate limit shares
+/// The rate limits of the document card (comments, views and links) and of the types of documents, in the section every rate limit shares
 /// (<c>RateLimits</c>).
 /// </summary>
 public sealed class DocumentCardRateLimitOptions
@@ -25,4 +25,16 @@ public sealed class DocumentCardRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int DocumentViews { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets how many times a minute one person adds or removes links between documents.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DocumentLinks { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets how many times a minute one person adds, changes or deletes types of documents.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DocumentTypes { get; set; } = 60;
 }

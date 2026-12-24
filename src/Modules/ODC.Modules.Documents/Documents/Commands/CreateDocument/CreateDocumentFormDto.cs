@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 
 namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 
@@ -25,11 +26,25 @@ public sealed class CreateDocumentFormDto
     public string? Description { get; set; }
 
     /// <summary>
-    /// Gets or sets the document kind.
+    /// Gets or sets the type.
     /// </summary>
     [Display(Name = "Вид документа")]
     [Required]
-    public DocumentKind? Kind { get; set; }
+    public Guid TypeId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the values of the type's own fields (a field left out has no value).
+    /// </summary>
+    [Display(Name = "Власні поля")]
+    [MaxLength(DocumentFields.MaxFields)]
+    public List<DocumentFieldInputDto> Fields { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the tags.
+    /// </summary>
+    [Display(Name = "Теги")]
+    [MaxLength(DocumentTag.MaxPerDocument)]
+    public List<string> Tags { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the unit the document belongs to.

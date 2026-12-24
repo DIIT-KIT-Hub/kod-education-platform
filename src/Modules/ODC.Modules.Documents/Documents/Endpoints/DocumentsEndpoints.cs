@@ -13,6 +13,7 @@ using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Documents.Queries.ListDocumentTags;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Access;
 
@@ -32,6 +33,7 @@ internal static class DocumentsEndpoints
             .WithTags("Documents")
             .RequirePermission(Permissions.Documents.View)
             .MapEndpoint<ListDocumentsEndpoint>()
+            .MapEndpoint<ListDocumentTagsEndpoint>()
             .MapEndpoint<GetDocumentEndpoint>()
             .MapEndpoint<ListDocumentSignaturesEndpoint>()
             .MapEndpoint<GetDocumentForEditEndpoint>()

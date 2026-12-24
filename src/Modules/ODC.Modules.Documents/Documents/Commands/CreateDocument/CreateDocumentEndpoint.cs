@@ -40,12 +40,14 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
             new CreateDocumentCommand(
                 form.Title,
                 form.Description,
-                form.Kind!.Value,
+                form.TypeId,
                 form.OrganizationUnitId,
                 RouteStageInputDto.Read(form.Stages),
                 new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel),
                 form.Submit,
-                new FileUpload(content, file.FileName, file.ContentType, file.Length)),
+                new FileUpload(content, file.FileName, file.ContentType, file.Length),
+                DocumentFieldInputDto.Read(form.Fields),
+                form.Tags),
             cancellationToken);
         return result.ToCreated(static id => $"{ApiRoutes.Root}/documents/{id}");
     }

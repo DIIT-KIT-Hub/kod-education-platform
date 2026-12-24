@@ -1,6 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -20,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="types">The types of documents.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -30,6 +34,7 @@ internal sealed class CreateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    DocumentTypeService types,
     SubmissionLimits submissions,
     DocumentFiles files,
     IFileStorage fileStorage,
@@ -37,6 +42,11 @@ internal sealed class CreateDocumentHandler(
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<CreateDocumentCommand, Result<Guid>>
 {
+    /// <summary>
+    /// How many times a document is registered again when another one took its number meanwhile.
+    /// </summary>
+    private const int RegistrationAttempts = 3;
+
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(CreateDocumentCommand request, CancellationToken cancellationToken)
     {
@@ -64,9 +74,15 @@ internal sealed class CreateDocumentHandler(
         }
 
         var allowedUnits = await desk.GetAuthorUnitsAsync(cancellationToken);
-        if (!allowedUnits.Any(u => u.Id == command.OrganizationUnitId))
+        if (allowedUnits.FirstOrDefault(u => u.Id == command.OrganizationUnitId) is not { } unit)
         {
             return Error.Validation(Texts.T("Оберіть підрозділ, до якого Ви належите."));
+        }
+
+        var type = await types.FindForDocumentAsync(command.DocumentTypeId, current: null, cancellationToken);
+        if (!type.IsSuccess)
+        {
+            return type.Error;
         }
 
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
@@ -95,25 +111,8 @@ internal sealed class CreateDocumentHandler(
         {
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
-                var number = await numbers.GetNextAsync(cancellationToken);
                 var file = new StoredFile(command.File.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                var document = new Document(number, command.Title, command.Description, command.Kind, me, command.OrganizationUnitId, file);
-                document.SetRoute(command.Stages, timeProvider.GetUtcNow());
-                var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf);
-                document.SetSignatureProfile(
-                    format,
-                    command.Signature.Packaging ?? SignatureChain.DefaultPackaging,
-                    command.Signature.Level ?? SignatureChain.DefaultLevelOf(format));
-                if (command.Submit)
-                {
-                    document.Submit(timeProvider.GetUtcNow());
-                }
-
-                await desk.AdmitSignersAsync(document, cancellationToken);
-                db.Documents.Add(document);
-                audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{number} «{document.Title}»");
-                await db.SaveChangesAsync(cancellationToken);
-                return document.Id;
+                return await RegisterAsync(number => Build(command, number, me, file, type.Value), type.Value, unit.Code, cancellationToken);
             });
 
             saved = result.IsSuccess;
@@ -128,5 +127,87 @@ internal sealed class CreateDocumentHandler(
                 await files.DeleteUnsavedAsync(blob.StorageKey);
             }
         }
+    }
+
+    /// <summary>
+    /// Gives the document a number and saves it in one transaction, so a refused document leaves no gap in the numbers of its
+    /// type; again when another document took the number meanwhile.
+    /// </summary>
+    /// <param name="build">Builds the document with a number.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="unitCode">The code of the document's unit.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The identifier of the document.</returns>
+    private async Task<Guid> RegisterAsync(Func<string, Document> build, DocumentType type, string unitCode, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            // Whoever is let in is found before the transaction, which holds the counter of the type: another organization's
+            // database may answer slowly. The same document without a number meets every other rule here too.
+            var again = false;
+            await desk.AdmitSignersAsync(build(NumberTemplates.Counter), cancellationToken);
+            try
+            {
+                return await ModelRules.InTransactionAsync(
+                    db,
+                    async ct =>
+                    {
+                        // The connection failed and the strategy runs the body again: nothing of the time before counts.
+                        if (again)
+                        {
+                            Forget();
+                            await desk.AdmitSignersAsync(build(NumberTemplates.Counter), ct);
+                        }
+
+                        again = true;
+                        var document = build(await numbers.GetNextAsync(type, unitCode, ct));
+                        db.Documents.Add(document);
+                        audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber} «{document.Title}»");
+                        await db.SaveChangesAsync(ct);
+                        return document.Id;
+                    },
+                    cancellationToken);
+            }
+            catch (DbUpdateException exception) when (attempt < RegistrationAttempts && DatabaseErrors.IsUniqueViolation(exception, DocumentConfiguration.NumberIndex))
+            {
+                Forget();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Forgets a registration that failed: the document and its audit entry are made anew.
+    /// </summary>
+    private void Forget()
+    {
+        db.DiscardChanges();
+        audit.Discard();
+    }
+
+    /// <summary>
+    /// Builds the document of the request.
+    /// </summary>
+    /// <param name="command">The request.</param>
+    /// <param name="number">The registration number.</param>
+    /// <param name="author">The author.</param>
+    /// <param name="file">The stored file.</param>
+    /// <param name="type">The type.</param>
+    /// <returns>The document, sent when the request asks for it.</returns>
+    private Document Build(CreateDocumentCommand command, string number, Guid author, StoredFile file, DocumentType type)
+    {
+        var document = new Document(number, command.Title, command.Description, type.Id, author, command.OrganizationUnitId, file);
+        document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
+        document.SetRoute(command.Stages, timeProvider.GetUtcNow());
+        var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf);
+        document.SetSignatureProfile(
+            format,
+            command.Signature.Packaging ?? SignatureChain.DefaultPackaging,
+            command.Signature.Level ?? SignatureChain.DefaultLevelOf(format));
+        if (command.Submit)
+        {
+            document.Submit(timeProvider.GetUtcNow());
+        }
+
+        return document;
     }
 }

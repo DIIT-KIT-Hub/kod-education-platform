@@ -12,7 +12,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Format">The file format.</param>
 /// <param name="Scope">The section of the register (every visible document when not given).</param>
 /// <param name="Status">The status filter.</param>
-/// <param name="Kind">The kind filter.</param>
+/// <param name="TypeId">The type filter.</param>
 /// <param name="SignedThisMonth">Whether to take only the documents the user signed this month.</param>
 /// <param name="CreatedFrom">The first Kyiv day of registration.</param>
 /// <param name="CreatedTo">The last Kyiv day of registration (inclusive).</param>
@@ -22,11 +22,12 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Search">A part of the title or the number.</param>
 /// <param name="SortBy">The sort key of the register.</param>
 /// <param name="Descending">Whether the sorting is descending.</param>
+/// <param name="Tags">The tags every document must have.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
     DocumentStatus? Status = null,
-    DocumentKind? Kind = null,
+    Guid? TypeId = null,
     bool? SignedThisMonth = null,
     DateOnly? CreatedFrom = null,
     DateOnly? CreatedTo = null,
@@ -35,7 +36,8 @@ public sealed record DocumentExportRequestDto(
     Guid? ParticipantId = null,
     [Display(Name = "Пошук")][MaxLength(256)] string? Search = null,
     [Display(Name = "Сортування")][MaxLength(32)] string? SortBy = null,
-    bool? Descending = null)
+    bool? Descending = null,
+    [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -45,7 +47,8 @@ public sealed record DocumentExportRequestDto(
     {
         Scope = Scope,
         Status = Status,
-        Kind = Kind,
+        TypeId = TypeId,
+        Tags = Tags is null ? null : [.. Tags],
         SignedThisMonth = SignedThisMonth,
         CreatedFrom = CreatedFrom,
         CreatedTo = CreatedTo,

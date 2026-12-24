@@ -5,10 +5,14 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
+using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Documents.Views.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Endpoints;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SavedRoutes.Domain;
@@ -37,10 +41,10 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink)],
         static builder =>
         {
-            builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<DocumentLinkKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ParticipantRole>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignerStatus>().HaveConversion<string>().HaveMaxLength(32);
@@ -65,6 +69,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<SubmissionLimits>();
         services.AddScoped<SavedRouteService>();
         services.AddScoped<IParticipationEvidence, RouteParticipation>();
+        services.AddScoped<DocumentTypeService>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
 
         services.AddOptions<SigningRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
@@ -179,6 +184,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocuments();
         endpoints.MapDashboard();
         endpoints.MapSavedRoutes();
+        endpoints.MapDocumentTypes();
         endpoints.MapEuSign();
         endpoints.MapSigning();
         endpoints.MapDocumentRegister();

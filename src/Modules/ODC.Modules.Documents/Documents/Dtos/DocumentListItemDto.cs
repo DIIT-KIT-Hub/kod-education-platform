@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Dtos;
 
@@ -8,7 +9,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Id">The document identifier.</param>
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="Title">The title.</param>
-/// <param name="Kind">The kind.</param>
+/// <param name="Type">The type.</param>
 /// <param name="Status">The life-cycle state.</param>
 /// <param name="AuthorName">The author's name.</param>
 /// <param name="UnitName">The unit name.</param>
@@ -18,11 +19,12 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="AwaitedRole">What the document waits for from the current user now, or <see langword="null"/>.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
+/// <param name="Tags">The tags in the alphabetical order.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
     string Title,
-    DocumentKind Kind,
+    DocumentTypeRefDto Type,
     DocumentStatus Status,
     string AuthorName,
     string UnitName,
@@ -31,4 +33,5 @@ public sealed record DocumentListItemDto(
     int SignersCount,
     ParticipantRole? AwaitedRole,
     Guid? AuthorPhotoId,
-    DocumentStatus? ArchivedFrom);
+    DocumentStatus? ArchivedFrom,
+    IReadOnlyList<string> Tags);

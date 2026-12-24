@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
@@ -17,6 +18,11 @@ public sealed class SentVersion : Entity
     private readonly List<SentVersionSigner> _signers = [];
 
     /// <summary>
+    /// The tags the document had.
+    /// </summary>
+    private readonly List<SentVersionTag> _tags = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SentVersion"/> class.
     /// </summary>
     /// <param name="document">The document, not changed since it was sent.</param>
@@ -25,13 +31,15 @@ public sealed class SentVersion : Entity
         DocumentId = document.Id;
         Title = document.Title;
         Description = document.Description;
-        Kind = document.Kind;
+        DocumentTypeId = document.DocumentTypeId;
+        Fields = document.Fields;
         OrganizationUnitId = document.OrganizationUnitId;
         SignatureFormat = document.SignatureFormat;
         SignaturePackaging = document.SignaturePackaging;
         SignatureLevel = document.SignatureLevel;
         File = document.File;
         _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s)));
+        _tags.AddRange(document.Tags.Select(t => new SentVersionTag(Id, t.Tag)));
     }
 
     /// <summary>
@@ -40,6 +48,7 @@ public sealed class SentVersion : Entity
     private SentVersion()
     {
         Title = string.Empty;
+        Fields = [];
         SignatureLevel = string.Empty;
         File = null!;
     }
@@ -61,9 +70,24 @@ public sealed class SentVersion : Entity
     public string? Description { get; private set; }
 
     /// <summary>
-    /// Gets the document kind.
+    /// Gets the identifier of the type.
     /// </summary>
-    public DocumentKind Kind { get; private set; }
+    public Guid DocumentTypeId { get; private set; }
+
+    /// <summary>
+    /// Gets the type.
+    /// </summary>
+    public DocumentType? DocumentType { get; private set; }
+
+    /// <summary>
+    /// Gets the values of the type's own fields.
+    /// </summary>
+    public IReadOnlyList<DocumentFieldValue> Fields { get; private set; }
+
+    /// <summary>
+    /// Gets the tags.
+    /// </summary>
+    public IReadOnlyCollection<SentVersionTag> Tags => _tags;
 
     /// <summary>
     /// Gets the identifier of the unit the document belonged to.

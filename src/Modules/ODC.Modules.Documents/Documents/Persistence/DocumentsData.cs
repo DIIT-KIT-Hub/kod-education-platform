@@ -35,5 +35,15 @@ internal static class DocumentsData
         /// Gets the documents as they were last sent, while their authors correct them.
         /// </summary>
         public DbSet<SentVersion> SentVersions => db.Set<SentVersion>();
+
+        /// <summary>
+        /// Gets the tags of the documents.
+        /// </summary>
+        public DbSet<DocumentTag> DocumentTags => db.Set<DocumentTag>();
+
+        /// <summary>
+        /// Gets the tags of the documents as they were last sent.
+        /// </summary>
+        public DbSet<SentVersionTag> SentVersionTags => db.Set<SentVersionTag>();
     }
 }

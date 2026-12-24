@@ -1,0 +1,90 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Links.Domain;
+using ODC.Modules.Documents.Documents.Links.Persistence;
+using ODC.Modules.Documents.Documents.Links.Services;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Errors;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
+
+/// <summary>
+/// Adds the link. A document the user does not see answers like one that does not exist.
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="links">The rules of the links.</param>
+/// <param name="desk">Who sees a document.</param>
+/// <param name="audit">The audit logger.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentLinkDesk links, DocumentService desk, IAuditLogger audit, TimeProvider timeProvider)
+    : IRequestHandler<AddDocumentLinkCommand, Result<Guid>>
+{
+    /// <summary>
+    /// The error code of a link two documents have already.
+    /// </summary>
+    public const string ExistsErrorCode = "document_link_exists";
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> HandleAsync(AddDocumentLinkCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var found = await links.FindToChangeAsync(request.DocumentId, cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        var target = await desk.IsVisibleAsync(request.ToId, cancellationToken)
+            ? await db.Documents.AsNoTracking().Where(d => d.Id == request.ToId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        if (target is null)
+        {
+            return DocumentService.NotFound();
+        }
+
+        var document = found.Value;
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
+        {
+            var link = new DocumentLink(document.Id, request.ToId, request.Kind, timeProvider.GetUtcNow());
+
+            // The same link the other way round says the same of related documents and contradicts itself of the others.
+            // The refusal tells nothing new: the user sees both documents.
+            if (await db.DocumentLinks.AnyAsync(
+                l => l.Kind == link.Kind && ((l.FromId == link.FromId && l.ToId == link.ToId) || (l.FromId == link.ToId && l.ToId == link.FromId)),
+                cancellationToken))
+            {
+                return Exists();
+            }
+
+            if (await db.DocumentLinks.CountAsync(l => l.FromId == link.FromId, cancellationToken) >= DocumentLink.MaxPerDocument)
+            {
+                return Error.Validation(Texts.T("Документ може мати не більше {0} зв'язків.", DocumentLink.MaxPerDocument));
+            }
+
+            db.DocumentLinks.Add(link);
+            audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {link.Kind} → {target}");
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return link.Id;
+            }
+            catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, DocumentLinkConfiguration.UniqueIndex))
+            {
+                return Exists();
+            }
+        });
+    }
+
+    /// <summary>
+    /// The refusal of a link two documents have already.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error Exists() => Error.Conflict(Texts.T("Ці документи вже пов'язані так."), ExistsErrorCode);
+}

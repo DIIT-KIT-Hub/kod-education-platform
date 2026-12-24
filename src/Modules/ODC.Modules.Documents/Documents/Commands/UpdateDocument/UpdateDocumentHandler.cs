@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -20,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="types">The types of documents.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -29,6 +32,7 @@ internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    DocumentTypeService types,
     DocumentFiles files,
     SubmissionLimits submissions,
     IFileStorage fileStorage,
@@ -46,7 +50,7 @@ internal sealed class UpdateDocumentHandler(
         }
 
         var document = await db.FirstOrDefaultSplitAsync(
-            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion),
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion).Include(static d => d.Tags),
             d => d.Id == command.Id,
             cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
@@ -73,6 +77,13 @@ internal sealed class UpdateDocumentHandler(
             {
                 return Error.Validation(Texts.T("Оберіть підрозділ, до якого Ви належите."));
             }
+        }
+
+        // The type the document has stays allowed even if it is offered no more; its fields are checked as they are defined now.
+        var type = await types.FindForDocumentAsync(command.DocumentTypeId, document.DocumentTypeId, cancellationToken);
+        if (!type.IsSuccess)
+        {
+            return type.Error;
         }
 
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
@@ -132,7 +143,8 @@ internal sealed class UpdateDocumentHandler(
             {
                 // Signatures that stop counting are kept as annulled with the file they were made on.
                 var now = timeProvider.GetUtcNow();
-                document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
+                document.UpdateDetails(command.Title, command.Description, command.DocumentTypeId, command.OrganizationUnitId);
+                document.FillIn(DocumentFields.Read(type.Value.Fields, command.Fields ?? []), command.Tags ?? []);
                 var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);
