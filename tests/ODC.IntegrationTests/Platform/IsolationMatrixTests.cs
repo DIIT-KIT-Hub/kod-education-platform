@@ -25,9 +25,13 @@ using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
 using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
+using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
@@ -238,7 +242,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("document", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => director.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Чужий підрозділ"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("Submit", "false")],
+            [("Title", "Чужий підрозділ"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
 
         // A unit placed under a unit of the fund.
@@ -314,7 +318,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("guest: a document in a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => clerk.SendFormAsync(
             HttpMethod.Post,
             "/o/FUND/api/v1/documents",
-            [("Title", "Документ гостя"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("Submit", "false")],
+            [("Title", "Документ гостя"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
         await RefusedAsync("guest: a unit under a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/organization-units", Refusal.OutsideScope, () => clerk.PostAsync("/o/FUND/api/v1/organization-units", new UnitFormDto($"G{Guid.NewGuid():N}"[..8], "Гілка гостя", null, fund.UnitTypeId, fund.UnitId, 0, true)));
         await RefusedAsync("guest: the people of a unit of the fund", clerk, "/o/FUND", "GET", "/api/v1/users", Refusal.PermissionRequired, () => clerk.GetAsync($"/o/FUND/api/v1/users?UnitId={fund.UnitId}&PageSize=100"));
@@ -956,11 +960,14 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         return (method, route) switch
         {
             ("PUT", "/api/v1/documents/{id}") => Form(
-                [("Title", Taken), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("SignerIds", fund.EmployeeId.ToString()), ("Submit", "true")],
+                [("Title", Taken), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
-            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, SigningMode.Parallel, null, null, null, [fund.EmployeeId])),
+            ("POST", "/api/v1/documents/{id}/approval") => Json(new ApprovalRequestDto(DateTimeOffset.UnixEpoch, Taken)),
+            ("POST", "/api/v1/documents/{id}/approval-refusal") => Json(new ApprovalRefusalRequestDto(DateTimeOffset.UnixEpoch, Taken)),
+            ("POST", "/api/v1/documents/{id}/acknowledgement") => Json(new AcknowledgementRequestDto(DateTimeOffset.UnixEpoch)),
+            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
                 new UploadedFile("signature", "taken.p7s", [0x30, 0x03, 0x02, 0x01, 0x00], "application/pkcs7-signature")),
@@ -980,6 +987,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             _ => null,
         };
     }
+
+    /// <summary>
+    /// A stage of a route with one signer.
+    /// </summary>
+    /// <param name="signer">The signer.</param>
+    /// <returns>The stage.</returns>
+    private static RouteStageInputDto SignedBy(Guid signer) => new() { Participants = [new() { UserId = signer, Role = ParticipantRole.Sign }] };
 
     /// <summary>
     /// A JSON body.
@@ -1092,7 +1106,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
-        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, SigningMode.Sequential, null, null, null, [employeeId]));
+        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);

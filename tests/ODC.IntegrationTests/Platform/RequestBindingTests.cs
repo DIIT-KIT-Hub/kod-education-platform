@@ -64,7 +64,7 @@ public sealed class RequestBindingTests(OdcApplication app)
     {
         using var director = await app.Accounts.SignInAsync(Demo.Director);
 
-        await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, "/api/v1/documents", [("Title", "а"), ("Kind", "Order"), ("SigningMode", "Parallel"), ("OrganizationUnitId", Guid.NewGuid().ToString())]));
+        await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, "/api/v1/documents", [("Title", "а"), ("Kind", "Order"), ("OrganizationUnitId", Guid.NewGuid().ToString())]));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class RequestBindingTests(OdcApplication app)
         await RefusedAsync(await director.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "а"), ("Kind", "Nonsense"), ("SigningMode", "Parallel"), ("OrganizationUnitId", Guid.NewGuid().ToString())],
+            [("Title", "а"), ("Kind", "Nonsense"), ("OrganizationUnitId", Guid.NewGuid().ToString())],
             UploadedFile.Text("file", "a.txt", "a")));
     }
 

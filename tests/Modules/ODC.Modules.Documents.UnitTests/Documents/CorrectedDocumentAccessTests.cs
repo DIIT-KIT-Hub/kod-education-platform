@@ -58,8 +58,8 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
         var card = await GetAsync(World.SignerA, id);
         Assert.Equal((SentTitle, "Опис", DocumentKind.Order, DocumentStatus.Rejected), (card.Title, card.Description, card.Kind, card.Status));
         Assert.Equal(("order.pdf", SentText.Length), (card.File.FileName, (int)card.File.Size));
-        Assert.Equal([World.SignerA.Id, World.SignerA2.Id], card.Signers.Select(static s => s.UserId));
-        Assert.Equal((SignerStatus.Rejected, "Невірні дати"), (card.Signers[0].Status, card.Signers[0].Comment));
+        Assert.Equal([World.SignerA.Id, World.SignerA2.Id], card.Participants().Select(static s => s.UserId));
+        Assert.Equal((SignerStatus.Rejected, "Невірні дати"), (card.Participants()[0].Status, card.Participants()[0].Comment));
         Assert.Empty(card.Refusals);
         Assert.Equal(SentText, await ReadAsync(World.SignerA, id));
 
@@ -106,7 +106,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
     [Fact]
     public async Task Whoever_signed_a_parallel_route_another_person_refused_sees_the_version_they_signed()
     {
-        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var id = await CreateAsync(submit: true, parallel: true);
         (await SignAsync(World.SignerA, id)).Ok();
         await RefuseAsync(World.SignerA2, id);
         await CorrectAsync(id, submit: false, World.SignerA, World.SignerA2);
@@ -115,7 +115,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
         {
             var card = await GetAsync(signer, id);
             Assert.Equal((SentTitle, "order.pdf"), (card.Title, card.File.FileName));
-            Assert.Equal([SignerStatus.Signed, SignerStatus.Rejected], card.Signers.Select(static s => s.Status));
+            Assert.Equal([SignerStatus.Signed, SignerStatus.Rejected], card.Participants().Select(static s => s.Status));
             Assert.Equal(SentText, await ReadAsync(signer, id));
             var annulled = Assert.Single(card.AnnulledSignatures);
             Assert.Equal(World.SignerA.Id, annulled.UserId);
@@ -321,7 +321,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
     private async Task SaveAsync(Guid id, bool submit, string title, FileUpload? file, params User[] signers)
     {
         var saved = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, title, null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Parallel, [.. signers.Select(static s => s.Id)], Cades, submit, file));
+            id, title, null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Parallel([.. signers.Select(static s => s.Id)]), Cades, submit, file));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

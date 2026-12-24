@@ -205,5 +205,5 @@ public sealed class DraftAndNestedAccessTests(PostgresDatabase database) : Docum
     /// <returns>The result.</returns>
     private Task<Result> SaveAsync(Guid id, bool submit, User[] signers, FileUpload? file)
         => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [.. signers.Select(static s => s.Id)], Cades, submit, file));
+            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, file));
 }
