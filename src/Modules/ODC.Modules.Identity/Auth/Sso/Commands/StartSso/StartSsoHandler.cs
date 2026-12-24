@@ -39,7 +39,7 @@ internal sealed class StartSsoHandler(MasterDbContext db, SsoDirectory directory
         var query = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["response_type"] = "code",
-            ["client_id"] = provider.ClientId,
+            ["client_id"] = provider.ClientIdentifier,
             ["redirect_uri"] = providers.RedirectUri,
             ["scope"] = "openid email",
             ["state"] = ceremony.State,
