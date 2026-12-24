@@ -37,6 +37,10 @@ export function Content() {
                     <th scope="row">Person on the route</th>
                     <td>Documents this person has to sign or has already signed.</td>
                 </tr>
+                <tr>
+                    <th scope="row">Tags</th>
+                    <td>Documents that have all the tags you entered.</td>
+                </tr>
             </Table>
             <p>
                 To find a person, type at least two letters of their last or first name. The cabinet searches only among the people of the
@@ -52,8 +56,8 @@ export function Content() {
             <h2>Save the list to a file</h2>
             <p>
                 Click <Ui>Export XLSX</Ui> for Excel or <Ui>Export CSV</Ui> for other programs. The file holds everything found on the tab,
-                not only the current page: the number, title, type, status, author, unit, dates and participants. The documents themselves
-                aren't in it.
+                not only the current page: the number, title, type, status, author, unit, dates, participants, tags and custom fields. The
+                documents themselves aren't in it.
             </p>
             <p>
                 One file holds up to 10,000 documents. If there are more, narrow the list down, for example by dates, and save it in parts.
@@ -63,7 +67,7 @@ export function Content() {
             <h2>If there are no filters or no export</h2>
             <p>
                 In an organization where you only sign documents and don't work, you can filter by dates only. The export and the filters by
-                people and units are for the people who work there.
+                people, units and tags are for the people who work there.
             </p>
 
             <Related topics={["documents-list", "documents-visibility", "documents-card"]} />

@@ -33,7 +33,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Details</th>
-                    <td>The registration number, unit, author, dates and description.</td>
+                    <td>The registration number, unit, author, dates, description, the custom fields of the type and tags.</td>
                 </tr>
                 <tr>
                     <th scope="row">Signatures</th>
@@ -46,6 +46,12 @@ export function Content() {
                 <tr>
                     <th scope="row">Earlier refusals</th>
                     <td>Refusals after which the author changed the document or sent it again.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Linked documents</th>
+                    <td>
+                        What this document replaces, belongs to or answers. Learn more: <Ref to="documents-fields" />.
+                    </td>
                 </tr>
                 <tr>
                     <th scope="row">Comments</th>

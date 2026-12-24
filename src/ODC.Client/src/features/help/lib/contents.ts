@@ -210,6 +210,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
+                id: "documents-fields",
+                title: msg({ message: "Власні поля, теги та зв'язки", context: "help" }),
+                summary: msg({ message: "Як заповнити поля виду документа, додати слова для пошуку й пов'язати документи.", context: "help" }),
+                permissions: [],
+            },
+            {
                 id: "documents-route",
                 title: msg({ message: "Маршрут документа", context: "help" }),
                 summary: msg({ message: "Хто погоджує, підписує й читає документ і в якій послідовності.", context: "help" }),
@@ -573,6 +579,7 @@ export const helpChapters: readonly HelpChapter[] = [
             "users.export",
             "roles.manage",
             "structure.manage",
+            "documents.types",
             "news.manage",
             "audit.view",
             "tickets.manage",
@@ -653,6 +660,12 @@ export const helpChapters: readonly HelpChapter[] = [
                     context: "help",
                 }),
                 permissions: ["administration.all"],
+            },
+            {
+                id: "admin-document-types",
+                title: msg({ message: "Види документів", context: "help" }),
+                summary: msg({ message: "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.", context: "help" }),
+                permissions: ["documents.types"],
             },
             {
                 id: "admin-requests",

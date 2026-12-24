@@ -50,7 +50,7 @@ export function Content() {
             </Tip>
 
             <h2>Details</h2>
-            <p>All fields except the description are required.</p>
+            <p>Required fields are marked with an asterisk.</p>
             <Table caption="Details of a document" columns={["Field", "What to enter"]}>
                 <tr>
                     <th scope="row">Title</th>
@@ -58,7 +58,10 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Document type</th>
-                    <td>An order, a contract, an application or another type. “Memo” is selected at first.</td>
+                    <td>
+                        An order, a contract, an application or another type. “Memo” is selected at first. A type can add{" "}
+                        <Ref to="documents-fields">custom fields</Ref> to the form and fill in the route.
+                    </td>
                 </tr>
                 <tr>
                     <th scope="row">Unit</th>
@@ -67,6 +70,10 @@ export function Content() {
                 <tr>
                     <th scope="row">Description</th>
                     <td>An explanation for the participants of the route. Up to 4,000 characters.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Tags</th>
+                    <td>Words that make the document easy to find. Optional.</td>
                 </tr>
             </Table>
             <p>

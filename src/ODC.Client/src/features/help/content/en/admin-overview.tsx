@@ -58,6 +58,13 @@ export function Content() {
                     <td>“Manage structure”</td>
                 </tr>
                 <tr>
+                    <th scope="row">Document types</th>
+                    <td>
+                        Set up the <Ref to="admin-document-types">fields, numbering and route</Ref> of each document type.
+                    </td>
+                    <td>“Document types”</td>
+                </tr>
+                <tr>
                     <th scope="row">News</th>
                     <td>
                         Write and <Ref to="news-list">publish news</Ref> for the whole cabinet.
