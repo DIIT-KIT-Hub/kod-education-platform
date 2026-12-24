@@ -4,7 +4,7 @@ import { api } from "@/shared/api/client";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { createTestQueryClient } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { usePageHold, watchIdentity } from "./identity";
+import { messageCheckInterval, usePageHold, watchIdentity } from "./identity";
 import { authContextQuery, reloadAuthContext } from "./session";
 import { sessionChannel } from "./sessionWatch";
 import { forgetLocally } from "./signedOut";
@@ -73,9 +73,10 @@ describe("watchIdentity between the tabs", () => {
     });
 
     it.each([
-        ["somebody else", other.id],
-        ["nobody", null],
-    ])("forgets the person and leaves when the browser has the sign-in of %s", async (_, userId) => {
+        ["somebody else", other.id, other],
+        ["nobody", null, null],
+    ])("forgets the person and leaves when the server confirms the sign-in of %s", async (_, userId, user) => {
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(user));
         const { queryClient, leave } = watch(own);
 
         tab.postMessage({ userId });
@@ -88,7 +89,105 @@ describe("watchIdentity between the tabs", () => {
         expect(heard).toEqual([]);
     });
 
+    it("keeps the page and its data when the server still names its own person", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
+        const { queryClient, leave } = watch(own);
+
+        tab.postMessage({ userId: null });
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        await settle();
+
+        expect(leave).not.toHaveBeenCalled();
+        expect(queryClient.getQueryData(["chats", "list"])).toEqual([]);
+        expect(queryClient.getQueryData(authContextQuery.queryKey)?.user?.id).toBe(own.id);
+    });
+
+    it("follows the server's answer, not the message", async () => {
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
+        const { leave } = watch(own);
+
+        tab.postMessage({ userId: other.id });
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(null));
+    });
+
+    it("asks once for many messages, and once more after the pause for those that came later", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
+        const { leave } = watch(own);
+
+        for (let i = 0; i < 30; i++) {
+            tab.postMessage({ userId: other.id });
+        }
+
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        for (let i = 0; i < 30; i++) {
+            tab.postMessage({ userId: null });
+        }
+
+        await settle();
+        expect(calls).toHaveLength(1);
+
+        await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: messageCheckInterval + 1000 });
+        await settle();
+        expect(calls).toHaveLength(2);
+        expect(leave).not.toHaveBeenCalled();
+    });
+
+    it("asks for a message right after the page was shown, whose own question was answered already", async () => {
+        let user: typeof own | null = own;
+        const calls = mockApi("get", "/api/v1/auth/context", () => Response.json(makeAuthContext(user)));
+        const { leave } = watch(own);
+        show();
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        await settle();
+
+        user = null;
+        tab.postMessage({ userId: null });
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(null));
+    });
+
+    it("asks again when a message comes while the server is answering", async () => {
+        let answer: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+            answer = resolve;
+        });
+        let asked = 0;
+        const calls = mockApi("get", "/api/v1/auth/context", async () => {
+            if (asked++ > 0) {
+                return Response.json(makeAuthContext(other));
+            }
+
+            await held;
+            return Response.json(makeAuthContext(own));
+        });
+        const { leave } = watch(own);
+        show();
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+
+        tab.postMessage({ userId: other.id });
+        await settle();
+        expect(calls).toHaveLength(1);
+        answer();
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(other.id));
+    });
+
+    it("stays while the server does not answer a message", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", () => problem(503, "unavailable"));
+        const { queryClient, leave } = watch(own);
+
+        tab.postMessage({ userId: null });
+        await vi.waitFor(() => expect(calls).toHaveLength(1));
+        await settle();
+
+        expect(calls).toHaveLength(1);
+        expect(leave).not.toHaveBeenCalled();
+        expect(queryClient.getQueryData(["chats", "list"])).toEqual([]);
+    });
+
     it("stays for its own identity, for the end of the sign-in on the same channel and before its context loaded", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
         const signedIn = watch(own);
         tab.postMessage({ userId: own.id });
         tab.postMessage({ at: Date.now(), canExtend: true });
@@ -101,14 +200,17 @@ describe("watchIdentity between the tabs", () => {
         tab.postMessage({ userId: other.id });
         await settle();
         expect(loading.leave).not.toHaveBeenCalled();
+        expect(calls).toHaveLength(0);
     });
 
     it("keeps a page that would lose something for good", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
         const { leave } = watch(null);
         const page = renderHook(() => usePageHold());
         tab.postMessage({ userId: own.id });
         await settle();
         expect(leave).not.toHaveBeenCalled();
+        expect(calls).toHaveLength(0);
 
         page.unmount();
         tab.postMessage({ userId: own.id });

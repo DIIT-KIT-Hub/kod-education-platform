@@ -13,6 +13,12 @@ import { forgetLocally } from "./signedOut";
 export const identityCheckInterval = 15_000;
 
 /**
+ * How long after a question caused by another tab's message the next one may come: whatever the tabs tell each other, a
+ * page does not flood the server.
+ */
+export const messageCheckInterval = 2000;
+
+/**
  * How long the pages have to leave the screen before the application is loaded anew.
  */
 const unmountPause = 50;
@@ -75,9 +81,11 @@ async function refusesToken(answer: Response): Promise<boolean> {
 /**
  * Keeps the page to the person who is signed in in this browser. The tabs share the cookies, so a sign-out or another
  * person's sign-in in one of them changes the identity of all: every tab tells the others whose context it loaded or
- * forgot, and one that shows somebody else forgets everything and leaves. A message may be missed (a browser without the
- * channel, a frozen tab), so the server is also asked when the page is shown again and when it refused the antiforgery
- * token, which is bound to the identity.
+ * forgot. A message is only a reason to ask the server (review R6-C04): it may be late or wrong — a tab whose sign-out got
+ * no answer has forgotten the person, whose sign-in still stands —, and a page left for nothing loses the work not saved
+ * yet. A page that shows somebody else than the server names forgets everything and leaves. A message may also be missed
+ * (a browser without the channel, a frozen tab), so the server is asked as well when the page is shown again and when it
+ * refused the antiforgery token, which is bound to the identity.
  * @param queryClient The query client.
  * @param leave Loads the application anew: at the sign-in page for null, else where it stands.
  * @returns Ends the watch.
@@ -88,13 +96,19 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     let leaving = false;
     let checking = false;
     let checkedAt = 0;
+    let stopped = false;
+    /** Whether a message came while the server was answering: that answer may be older than what the message tells. */
+    let heard = false;
+    let messageTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The earliest moment of the next question caused by a message. */
+    let nextForMessage = 0;
 
     /**
      * Forgets the person of this page and leaves it to the identity the browser has now.
      * @param userId The identity.
      */
     function follow(userId: string | null): void {
-        if (leaving || held > 0) {
+        if (leaving || stopped || held > 0) {
             return;
         }
 
@@ -108,11 +122,12 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     /**
      * Asks the server who is signed in. The answer does not go into the cache: nothing of the new identity may show beside
      * the data of the former one.
+     * @returns False when the server did not answer.
      */
-    async function check(): Promise<void> {
+    async function check(): Promise<boolean> {
         const before = identityOf(queryClient);
         if (before === undefined || leaving || checking) {
-            return;
+            return true;
         }
 
         checking = true;
@@ -127,10 +142,46 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
                     follow(current);
                 }
             }
+
+            return true;
         } catch {
             // Asked again when the page is shown the next time.
+            return false;
         } finally {
             checking = false;
+            if (heard) {
+                heard = false;
+                planCheck();
+            }
+        }
+    }
+
+    /**
+     * Plans the question a message of another tab asks for: at once, or when the pause after the last such question is
+     * over. All the messages until then share it.
+     */
+    function planCheck(): void {
+        if (messageTimer !== undefined || leaving || stopped) {
+            return;
+        }
+
+        messageTimer = setTimeout(() => void checkForMessage(), Math.max(0, nextForMessage - Date.now()));
+    }
+
+    /**
+     * Asks the server because of a message. Without an answer the message still stands, so the question is repeated.
+     */
+    async function checkForMessage(): Promise<void> {
+        messageTimer = undefined;
+        if (checking) {
+            heard = true;
+            return;
+        }
+
+        nextForMessage = Date.now() + messageCheckInterval;
+        if (!(await check())) {
+            nextForMessage = Date.now() + identityCheckInterval;
+            planCheck();
         }
     }
 
@@ -144,13 +195,19 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     }
 
     /**
-     * Hears whose sign-in another tab found.
+     * Hears whose sign-in another tab found, and asks the server when it is another one than this page shows.
      * @param event The message.
      */
     function onMessage(event: MessageEvent<unknown>): void {
         const own = identityOf(queryClient);
-        if (own !== undefined && isIdentity(event.data) && event.data.userId !== own) {
-            follow(event.data.userId);
+        if (own === undefined || held > 0 || !isIdentity(event.data) || event.data.userId === own) {
+            return;
+        }
+
+        if (checking) {
+            heard = true;
+        } else {
+            planCheck();
         }
     }
 
@@ -190,6 +247,8 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     channel?.addEventListener("message", onMessage);
 
     return () => {
+        stopped = true;
+        clearTimeout(messageTimer);
         stopReading();
         api.eject(refusals);
         document.removeEventListener("visibilitychange", onVisible);
