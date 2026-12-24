@@ -13,7 +13,10 @@ namespace ODC.ArchitectureTests.MigrationHistory;
 /// compiler a response file. Nor does any source name an interceptor (<c>[InterceptsLocation]</c>, review R7-A01): from
 /// any file of ODC.Web it would replace a call of a released migration, and the OpenAPI package already turns the
 /// feature on for a namespace anyone may declare; no build file turns it on, or has the SDK import a file this check
-/// does not read. What a package brings is beyond this check; <see cref="MigrationAssemblyTests"/> reads the IL the
+/// does not read. And no source gives a name another meaning for the others (review R7-B01): a <c>global using</c>, a
+/// using alias but the listed ones, or a build file's <c>&lt;Using&gt;</c> of anything but a listed namespace could turn a
+/// constant a released migration names into another one, which leaves only its value in the IL
+/// (<see cref="MigrationOperationsTests"/> pins the result). What a package brings is beyond this check; <see cref="MigrationAssemblyTests"/> reads the IL the
 /// migrations were compiled to. The CI gate (<c>.github/migrations/compiled-sources.mjs</c>) applies the same rules to the
 /// revision it judges; keep the two alike. The check reads text: a directive inside a raw string or a comment is refused
 /// too, which is the safe side.
@@ -29,6 +32,36 @@ public sealed partial class CompiledSourceTests
     /// Reads sources strictly: what is not UTF-8 the compiler would read by guessing, where this check would not.
     /// </summary>
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>
+    /// The using aliases the server's sources use, each of its own file. A new one is added here and in the gate.
+    /// </summary>
+    private static readonly string[] AllowedAliases = ["P = ODC.SharedKernel.Access.Permissions"];
+
+    /// <summary>
+    /// The namespaces the build files import into every source of a project. A new one is added here and in the gate.
+    /// </summary>
+    private static readonly string[] AllowedUsings =
+    [
+        "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Hosting",
+        "Microsoft.AspNetCore.Http",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration",
+        "Microsoft.Extensions.DependencyInjection",
+        "Microsoft.Extensions.Hosting",
+        "Microsoft.Extensions.Logging",
+        "System.Net.Http.Json",
+        "Xunit",
+        "ODC.IntegrationTests.Clients",
+        "ODC.IntegrationTests.Hosting",
+        "ODC.Modules.Documents.UnitTests.Support",
+        "ODC.Platform.UnitTests.Support",
+        "ODC.Testing.Cabinet",
+        "ODC.Testing.Databases",
+        "ODC.Testing.Server",
+        "ODC.Testing.Tools",
+    ];
 
     [Fact]
     public void No_source_and_no_build_file_of_the_server_makes_the_assembly_name_other_files()
@@ -151,11 +184,23 @@ public sealed partial class CompiledSourceTests
     [InlineData("<Import Project=\"C:\\elsewhere\\a.props\" />")]
     [InlineData("<Import Project=\"%74ools/a.props\" />")]
     [InlineData("<Import Project=\"&#116;ools/a.props\" />")]
+    [InlineData("<Using Include=\"ODC.Web.Hidden\" />")]
+    [InlineData("<Using Include=\"ODC.Web.Hidden\" Alias=\"ReferentialAction\" />")]
+    [InlineData("<Using Include=\"Xunit\" Alias=\"ReferentialAction\" />")]
+    [InlineData("<Using Include=\"Xunit\" Static=\"true\" />")]
+    [InlineData("<Using Include=\"Xunit\"><Alias>ReferentialAction</Alias></Using>")]
+    [InlineData("<Using Include=\"Xunit;ODC.Web.Hidden\" />")]
+    [InlineData("<using Update=\"Xunit\" Alias=\"A\" />")]
+    [InlineData("<Using Remove=\"System\" />")]
+    [InlineData("<ItemDefinitionGroup><Using><Alias>A</Alias></Using></ItemDefinitionGroup>")]
+    [InlineData("<ImplicitUsings>disable</ImplicitUsings>")]
+    [InlineData("<ImplicitUsings Condition=\"'$(A)' == ''\">enable</ImplicitUsings>")]
+    [InlineData("<implicitusings>false</implicitusings>")]
     [InlineData("<Import Condition='&apos;a&apos; != &apos; Project=\"a.props\"&apos;' Project=\"x.xml\" />")]
     public void A_build_file_that_could_change_what_is_compiled_is_refused(string element)
     {
         Assert.NotEmpty(BuildFileProblems("A.props", $"<Project>\n  {element}\n</Project>"));
-        Assert.Empty(BuildFileProblems("A.props", "<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <Import Project=\"../../ODC.Server.props\" Condition=\"'$(A)' > '1'\" />\n  <Exec Command=\"pnpm build\"><Output TaskParameter=\"ExitCode\" PropertyName=\"ClientExitCode\" /></Exec>\n  <OutputType>Exe</OutputType>\n</Project>"));
+        Assert.Empty(BuildFileProblems("A.props", "<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <Import Project=\"../../ODC.Server.props\" Condition=\"'$(A)' > '1'\" />\n  <Exec Command=\"pnpm build\"><Output TaskParameter=\"ExitCode\" PropertyName=\"ClientExitCode\" /></Exec>\n  <OutputType>Exe</OutputType>\n  <ImplicitUsings>enable</ImplicitUsings>\n  <Using Include=\"Xunit\" />\n</Project>"));
         Assert.NotEmpty(BuildFileProblems("A.props", "<Project Sdk=\"Microsoft.NET.Sdk;Other.Sdk/1.0\" />"));
         Assert.Single(BuildFileProblems("Directory.Build.rsp", string.Empty));
     }
@@ -177,19 +222,63 @@ public sealed partial class CompiledSourceTests
             "[Intercepts\u00ADLocation(1, \"x\")]",
             "[Intercepts\\u200DLocation(1, \"x\")]",
             "[Inter\\U0000200Cce\\u0070tsLocation(1, \"x\")]",
-            "global using Other = System.Runtime.CompilerServices.InterceptsLocationAttribute;",
             "namespace System.Runtime.CompilerServices { sealed class InterceptsLocationAttribute(int version, string data) : Attribute; }",
         ];
         Assert.All(named, static n => Assert.Contains("interceptor", Assert.Single(SourceProblems(Utf8.GetBytes($"class A {{ }}\n{n}\n"))), StringComparison.Ordinal));
+
+        // Behind a global alias it is found too, beside the alias itself.
+        Assert.Contains(SourceProblems(Utf8.GetBytes("global using Other = System.Runtime.CompilerServices.InterceptsLocationAttribute;")), static p => p.Contains("interceptor", StringComparison.Ordinal));
 
         // EF Core's interceptors are none, and a malformed or far escape stays text.
         string[] others = ["class AuditInterceptor : SaveChangesInterceptor { }", "var a = \"\\u00\" + \"\\UFFFFFFFF\";", "// intercepts a location"];
         Assert.All(others, static o => Assert.Empty(SourceProblems(Utf8.GetBytes(o))));
     }
 
+    [Fact]
+    public void A_using_that_could_give_a_name_another_meaning_is_refused_however_it_is_written()
+    {
+        // Review R7-B01: every form the compiler reads as a global using or as an alias.
+        string[] refused =
+        [
+            "global using System.Text;",
+            "global using static System.Math;",
+            "global /* a * b */ // c\n using\tSystem.Text;",
+            "using ReferentialAction = ODC.Web.Hidden;",
+            "using @ReferentialAction=ODC.Web.Hidden;",
+            "using Referential\\u0041ction = ODC.Web.Hidden;",
+            "using Referential\u200DAction = ODC.Web.Hidden;",
+            "using unsafe Pointer = int*;",
+            "using Pair = (int A, int B);",
+            "using /* a */ ReferentialAction // b\r\n = ODC.Web.Hidden;",
+            "using\n#nullable disable\nReferentialAction = ODC.Web.Hidden;",
+            "namespace ODC.Web { using ReferentialAction = ODC.Web.Hidden; }",
+            "using P = ODC.Web.Hidden;",
+        ];
+        Assert.All(refused, static r => Assert.Contains("mean something else", Assert.Single(SourceProblems(Utf8.GetBytes($"using System;\n{r}\nclass A {{ }}\n"))), StringComparison.Ordinal));
+        Assert.Equal(2, SourceProblems("global using ReferentialAction = ODC.Web.Hidden;"u8.ToArray()).Count);
+
+        string[] harmless =
+        [
+            "using System.Text;",
+            "using static System.Math;",
+            "using P = ODC.SharedKernel.Access.Permissions;",
+            "using var stream = Open();",
+            "using Stream stream = Open();",
+            "await using var stream = Open();",
+            "using (stream = Open()) { }",
+            "using (var stream = Open()) { }",
+            "var type = global::System.Type.EmptyTypes;",
+            "// what a person is using = nothing",
+        ];
+        Assert.All(harmless, static h => Assert.Empty(SourceProblems(Utf8.GetBytes(h))));
+
+        // A comment that reads like one is refused as well: the check reads text.
+        Assert.Single(SourceProblems(Utf8.GetBytes("// " + refused[3])));
+    }
+
     /// <summary>
     /// What in a source could make the compiler record another file than the source, or a migration run other code than
-    /// its own (an interceptor, its name read as the compiler reads identifiers).
+    /// its own (an interceptor, its name read as the compiler reads identifiers) or mean another thing by a name.
     /// </summary>
     /// <param name="content">The source's bytes.</param>
     /// <returns>A description of each problem.</returns>
@@ -221,6 +310,16 @@ public sealed partial class CompiledSourceTests
             problems.Add("names InterceptsLocation: an interceptor could replace a call of a migration");
         }
 
+        if (GlobalUsingPattern().IsMatch(identifiers))
+        {
+            problems.Add("holds a global using: a name of every source of the project could mean something else");
+        }
+
+        problems.AddRange(UsingAliasPattern().Matches(identifiers)
+            .Select(static m => $"{m.Groups["alias"].Value} = {WhiteSpacePattern().Replace(m.Groups["target"].Value, " ").Trim()}")
+            .Where(static a => !AllowedAliases.Contains(a, StringComparer.Ordinal))
+            .Select(static a => $"holds the using alias \"{a}\": a name could mean something else than it says"));
+
         return problems;
     }
 
@@ -251,6 +350,14 @@ public sealed partial class CompiledSourceTests
         problems.AddRange(ImportPattern().Matches(read)
             .Where(static m => !ImportsCheckedFiles(m.Value))
             .Select(static m => $"imports a file that is no .props or .targets of the repository: {m.Value}"));
+        problems.AddRange(UsingItemPattern().Matches(read)
+            .Where(static m => !AllowedUsings.Contains(ListedUsingPattern().Match(m.Value).Groups["namespace"].Value, StringComparer.Ordinal))
+            .Select(static m => $"gives every source a using this check does not list, or an alias: {m.Value}"));
+        if (read.Replace("<ImplicitUsings>enable</ImplicitUsings>", string.Empty, StringComparison.Ordinal).Contains("ImplicitUsings", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("changes the implicit usings (ImplicitUsings)");
+        }
+
         return problems;
     }
 
@@ -323,6 +430,47 @@ public sealed partial class CompiledSourceTests
     /// <returns>The pattern.</returns>
     [GeneratedRegex(@"\p{Cf}", RegexOptions.CultureInvariant)]
     private static partial Regex FormattingPattern();
+
+    /// <summary>
+    /// A using directive for the whole project: what stands between its two words may be white space, comments and
+    /// directives.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"(?<![\p{L}\p{N}_@.])global(?:[\s\u0085\u001A]|/\*(?:[^*]|\*(?!/))*\*/|(?://|#)[^\r\n\u0085\u2028\u2029]*(?![^\r\n\u0085\u2028\u2029]))+using(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant)]
+    private static partial Regex GlobalUsingPattern();
+
+    /// <summary>
+    /// A using alias, up to its end: a <c>using</c> statement or declaration has no <c>=</c> right after one name.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{N}_@.])using(?:[\s\u0085\u001A]|/\*(?:[^*]|\*(?!/))*\*/|(?://|#)[^\r\n\u0085\u2028\u2029]*(?![^\r\n\u0085\u2028\u2029]))+"
+        + @"(?:unsafe(?:[\s\u0085\u001A]|/\*(?:[^*]|\*(?!/))*\*/|(?://|#)[^\r\n\u0085\u2028\u2029]*(?![^\r\n\u0085\u2028\u2029]))+)?"
+        + @"@?(?<alias>[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{N}\p{Mn}\p{Mc}\p{Pc}]*)"
+        + @"(?:[\s\u0085\u001A]|/\*(?:[^*]|\*(?!/))*\*/|(?://|#)[^\r\n\u0085\u2028\u2029]*(?![^\r\n\u0085\u2028\u2029]))*=(?![=>])(?<target>[^;]*)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex UsingAliasPattern();
+
+    /// <summary>
+    /// A run of white space.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhiteSpacePattern();
+
+    /// <summary>
+    /// The tag of a using a build file gives every source, up to its end.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"<\s*Using\b(?:""[^""]*""|'[^']*'|[^>""'])*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UsingItemPattern();
+
+    /// <summary>
+    /// The only form of it that passes: one namespace and nothing else, neither an alias nor metadata inside.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^<Using\s+Include\s*=\s*""(?<namespace>[\w.]+)""\s*/\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ListedUsingPattern();
 
     /// <summary>
     /// A character reference of XML.

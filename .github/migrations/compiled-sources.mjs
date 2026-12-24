@@ -13,6 +13,9 @@
 //   under its own file (the OpenAPI package already turns the feature on for a namespace anyone may declare). The name
 //   is looked for as the compiler reads it: unicode escapes decoded (`\u0049nterceptsLocation`) and the invisible
 //   formatting characters an identifier may hold left out;
+// - a name bound for more than what a file says itself (review R7-B01): a `global using`, and a using alias but the few
+//   listed here. `global using NpgsqlValueGenerationStrategy = ODC.Web.Hidden;` in any file of ODC.Web gives a name of
+//   every released migration another meaning, and a constant read through it leaves only its value in the IL;
 // - a source that is not plain UTF-8 (the compiler reads UTF-16 and UTF-32 and guesses the rest, so a directive could be
 //   written where this check would not read it), a symbolic link and a submodule (the compiled content is another file's);
 // - Razor files under src/ (their generated C# carries `#line`) and response files anywhere (`Directory.Build.rsp`,
@@ -22,7 +25,8 @@
 //   a source generator, a compiler call or a build of their own, the namespaces of interceptors or other compiler
 //   features, a property that names a build file the SDK would import (`CustomAfterMicrosoftCommonTargets`), another MSBuild
 //   SDK, a document type (its entities hide elements) and an import of anything but a .props or .targets file of the
-//   repository outside tools/, written out — a file this check reads too.
+//   repository outside tools/, written out — a file this check reads too; and the usings a build file gives every source
+//   (review R7-B01): `<Using>` only of a namespace listed here, with no alias, and `ImplicitUsings` only as `enable`.
 //
 // The check reads text, not the language: a directive or an interceptor's name inside a raw string literal or a comment
 // is refused too, which is the safe side (write it otherwise). CompiledSourceTests applies the same rules to the working
@@ -55,6 +59,27 @@ const escape = /\\(?:u([0-9A-Fa-f]{4})|U0000([0-9A-Fa-f]{4}))/gu;
 /** The name of the attribute that makes a method an interceptor. */
 const interceptor = "InterceptsLocation";
 
+/** What may stand between two words of C#: white space, comments and directives, whose
+ * lines end as C# ends them (a line is read whole or not at all, so no text makes the search slow). */
+const between = "(?:[\\s\\u0085\\u001A]|\\/\\*(?:[^*]|\\*(?!\\/))*\\*\\/|(?:\\/\\/|#)[^\\r\\n\\u0085\\u2028\\u2029]*(?![^\\r\\n\\u0085\\u2028\\u2029]))";
+
+/** A using directive for the whole project. */
+const globalUsing = new RegExp(`(?<![\\p{L}\\p{N}_@.])global${between}+using(?![\\p{L}\\p{N}_])`, "u");
+
+/** A using alias, up to its end: a `using` statement or declaration has no "=" right after one name. */
+const usingAlias = new RegExp(`(?<![\\p{L}\\p{N}_@.])using${between}+(?:unsafe${between}+)?@?([\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{N}\\p{Mn}\\p{Mc}\\p{Pc}]*)${between}*=(?![=>])([^;]*)`, "gu");
+
+/** The aliases the server's sources use, each of its own file. A new one is added here and in CompiledSourceTests. */
+const allowedAliases = ["P = ODC.SharedKernel.Access.Permissions"];
+
+/** The namespaces the build files import into every source of a project. A new one is added here and in CompiledSourceTests. */
+const allowedUsings = [
+    "Microsoft.AspNetCore.Builder", "Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Routing",
+    "Microsoft.Extensions.Configuration", "Microsoft.Extensions.DependencyInjection", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Logging",
+    "System.Net.Http.Json", "Xunit", "ODC.IntegrationTests.Clients", "ODC.IntegrationTests.Hosting", "ODC.Modules.Documents.UnitTests.Support",
+    "ODC.Platform.UnitTests.Support", "ODC.Testing.Cabinet", "ODC.Testing.Databases", "ODC.Testing.Server", "ODC.Testing.Tools",
+];
+
 /** A start tag up to its end: an attribute's value may hold ">". */
 const tagRest = "(?:\"[^\"]*\"|'[^']*'|[^>\"'])*";
 
@@ -85,13 +110,37 @@ export function refusedDirectives(text) {
 }
 
 /**
- * Whether a C# source names the attribute of interceptors, as the compiler reads identifiers: their unicode escapes
- * decoded and the formatting characters (Cf: a zero width joiner, a soft hyphen) they may hold left out, escaped ones too.
+ * A source with its identifiers as the compiler reads them: their unicode escapes decoded and the formatting characters
+ * (Cf: a zero width joiner, a soft hyphen) they may hold left out, escaped ones too.
+ * @param {string} text The source.
+ * @returns {string} The text.
+ */
+function identifiersOf(text) {
+    return text.replace(escape, (_, short, long) => String.fromCharCode(parseInt(short ?? long, 16))).replace(/\p{Cf}/gu, "");
+}
+
+/**
+ * Whether a C# source names the attribute of interceptors, as the compiler reads identifiers.
  * @param {string} text The source.
  * @returns {boolean} True when it does.
  */
 export function namesInterceptor(text) {
-    return text.replace(escape, (_, short, long) => String.fromCharCode(parseInt(short ?? long, 16))).replace(/\p{Cf}/gu, "").includes(interceptor);
+    return identifiersOf(text).includes(interceptor);
+}
+
+/**
+ * The usings of a C# source that could give a name of another file, or of this one, another meaning (review R7-B01): a
+ * `global using`, and an alias this check does not list. A using in a comment or a string counts too: the safe side.
+ * @param {string} text The source.
+ * @returns {string[]} A description of each.
+ */
+export function refusedUsings(text) {
+    const read = identifiersOf(text);
+    const aliases = [...read.matchAll(usingAlias)].map((m) => `${m[1]} = ${m[2].replace(/\s+/gu, " ").trim()}`).filter((a) => !allowedAliases.includes(a));
+    return [
+        ...(globalUsing.test(read) ? ["holds a global using: a name of every source of the project could mean something else"] : []),
+        ...aliases.map((a) => `holds the using alias "${a}": a name could mean something else than it says`),
+    ];
 }
 
 /**
@@ -122,6 +171,16 @@ export function buildFileProblems(text) {
         if (projects.length === 0 || !projects.every(importsCheckedFile)) {
             problems.push("imports a file that is no .props or .targets of the repository");
         }
+    }
+
+    for (const [element] of read.matchAll(new RegExp(`<\\s*Using\\b${tagRest}`, "giu"))) {
+        if (!allowedUsings.includes(/^<Using\s+Include\s*=\s*"([\w.]+)"\s*\/$/u.exec(element)?.[1])) {
+            problems.push("gives every source a using this check does not list, or an alias (<Using>)");
+        }
+    }
+
+    if (/ImplicitUsings/iu.test(read.replaceAll("<ImplicitUsings>enable</ImplicitUsings>", ""))) {
+        problems.push("changes the implicit usings (ImplicitUsings)");
     }
 
     return problems;
@@ -182,6 +241,8 @@ export function sourceProblems(files, read) {
             if (namesInterceptor(text)) {
                 problems.push(`${path} names ${interceptor}: an interceptor could replace a call of a migration`);
             }
+
+            problems.push(...refusedUsings(text).map((p) => `${path} ${p}`));
         } else {
             problems.push(...buildFileProblems(text).map((p) => `${path} ${p}`));
         }

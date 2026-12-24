@@ -31,7 +31,12 @@
 //    one a method stands in (review R7-Z01, compiled-sources.mjs): `#line "<id>.cs"` in the snapshot's file would pass
 //    MigrationAssemblyTests, which tells the parts of a released migration apart by the files the assembly names. Nor may
 //    any source name an interceptor (`InterceptsLocation`), which would replace a call of a released migration from any
-//    other file, or a build file turn the feature on (review R7-A01). No record allows either.
+//    other file, or a build file turn the feature on (review R7-A01), or give a name another meaning for every source: a
+//    `global using`, an alias (review R7-B01). No record allows either.
+// 6. What a released migration does stays the same too (review R7-B01): MigrationOperations.txt beside the list holds the
+//    fingerprint of the operations each migration builds (MigrationOperationsTests compares it with the compiled
+//    migrations), one for every entry of the list and no other. The fingerprint of a migration both lists name never
+//    changes, under the same rules as its files (3 and 4), and the file, once the base has it, never goes away.
 //
 // The base must be readable: a revision that cannot be resolved fails (a push whose previous head was not fetched must
 // not pass unseen), and so does a base commit whose release tags cannot be listed. A base that has no list yet passes
@@ -45,6 +50,9 @@ import { kindOf, sourceProblems } from "./compiled-sources.mjs";
 
 /** The list, relative to the repository's root. */
 export const listPath = "tests/ODC.ArchitectureTests/MigrationHistory/MigrationList.txt";
+
+/** The fingerprints of what the migrations do, relative to the repository's root. */
+export const operationsPath = "tests/ODC.ArchitectureTests/MigrationHistory/MigrationOperations.txt";
 
 /** Where the list was before the tests were split into projects (2026-12-20): a base of before still holds it there. */
 export const formerListPath = "tests/ODC.UnitTests/Architecture/MigrationList.txt";
@@ -94,6 +102,35 @@ export function listHash(entries) {
  */
 export function idOf(entry) {
     return entry.slice(entry.indexOf("|") + 1);
+}
+
+/**
+ * The fingerprints of a file of them ("<entry of the list>|<SHA-256>" per line), and what is wrong with it against the
+ * list it stands beside: a line of another form, an entry named twice, one the list does not name, one without a
+ * fingerprint.
+ * @param {string} text The file.
+ * @param {string[]} entries The entries of the list.
+ * @returns {{ fingerprints: Map<string, string>, problems: string[] }} The fingerprints by entry, and the problems.
+ */
+export function fingerprintsOf(text, entries) {
+    const fingerprints = new Map();
+    const problems = [];
+    for (const line of entriesOf(text)) {
+        const [, entry, hash] = /^([^|]+\|[^|]+)\|([0-9a-f]{64})$/u.exec(line) ?? [];
+        if (entry === undefined) {
+            problems.push(`"${line}" is no "<context>|<migration>|<SHA-256>"`);
+        } else if (fingerprints.has(entry)) {
+            problems.push(`${entry} has two fingerprints`);
+        } else {
+            fingerprints.set(entry, hash);
+            if (!entries.includes(entry)) {
+                problems.push(`${entry} is not in the list`);
+            }
+        }
+    }
+
+    problems.push(...entries.filter((entry) => !fingerprints.has(entry)).map((entry) => `${entry} has no fingerprint`));
+    return { fingerprints, problems };
 }
 
 /**
@@ -268,10 +305,12 @@ export function changedMigrations(ids, before, after) {
  * ({@link layoutProblems}).
  * @param {string[]} [input.headSources] What in the head's sources and build files could make the assembly name other
  * files than it was built from (compiled-sources.mjs).
+ * @param {string | null} [input.baseOperations] The base's fingerprints of what its migrations do, or null when it has none.
+ * @param {string | null} [input.headOperations] The head's, or null.
  * @param {string[]} [input.releases] The release tags the base holds (`git tag --merged <base> --list "v*"`).
  * @returns {{ ok: boolean, level: "notice" | "error", message: string, from: string, to: string }} The verdict.
  */
-export function judge({ baseList, headList, record, baseFiles, headFiles, headLayout = [], headSources = [], releases = [] }) {
+export function judge({ baseList, headList, record, baseFiles, headFiles, headLayout = [], headSources = [], baseOperations = null, headOperations = null, releases = [] }) {
     const was = entriesOf(baseList);
     const is = entriesOf(headList);
     const from = listHash(was);
@@ -296,9 +335,26 @@ export function judge({ baseList, headList, record, baseFiles, headFiles, headLa
         };
     }
 
+    if (headOperations === null && baseOperations !== null) {
+        return { ok: false, level: "error", message: `${operationsPath} is gone: what the released migrations do is no longer pinned. Restore it.`, from, to };
+    }
+
+    const operations = fingerprintsOf(headOperations ?? "", is);
+    if (headOperations !== null && operations.problems.length > 0) {
+        return {
+            ok: false,
+            level: "error",
+            message: `${operationsPath} does not hold one fingerprint for every migration of the list: ${operations.problems.join("; ")}. Append the new ones with ODC_UPDATE_MIGRATION_LIST=1 (MigrationOperationsTests).`,
+            from,
+            to,
+        };
+    }
+
     const broken = brokenContexts(was, is);
-    const common = was.filter((e) => is.includes(e)).map(idOf);
-    const changed = changedMigrations(common, baseFiles, headFiles);
+    const common = was.filter((e) => is.includes(e));
+    const changed = changedMigrations(common.map(idOf), baseFiles, headFiles);
+    const released = fingerprintsOf(baseOperations ?? "", was).fingerprints;
+    changed.push(...common.filter((e) => released.has(e) && released.get(e) !== operations.fingerprints.get(e)).map((e) => `the fingerprint of what ${e} does was changed`));
 
     if (broken.length === 0 && changed.length === 0) {
         const added = is.filter((e) => !was.includes(e));
@@ -480,6 +536,8 @@ function main(args) {
         headFiles: migrationFiles(headListing),
         headLayout: layoutProblems(headListing, entriesOf(headList)),
         headSources: sourceProblemsOf(head),
+        baseOperations: fileAt(base, operationsPath),
+        headOperations: fileAt(head, operationsPath),
         releases,
     });
     if (verdict.ok && verdict.level === "notice" && !verdict.message.startsWith("A deliberate")) {

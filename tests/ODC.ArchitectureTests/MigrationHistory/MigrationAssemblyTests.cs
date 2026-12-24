@@ -7,8 +7,10 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace ODC.ArchitectureTests.MigrationHistory;
 
@@ -34,6 +36,9 @@ namespace ODC.ArchitectureTests.MigrationHistory;
 /// <c>migrationBuilder.Sql(…)</c>, and the migration's files, the documents of the PDB and the text of the build files stay
 /// as they were. So the IL of every migration and snapshot is read too: whatever it calls, reads or names belongs to .NET,
 /// EF Core or Npgsql, to the type itself, or to what the compiler writes for it (anonymous types, constant data).
+/// The IL keeps no name of a constant, only its value (review R7-B01), and a type in a namespace around the migrations —
+/// <c>ODC.Web</c>, say — wins over the ones their usings import. So no type of the server there bears the name of a type
+/// of EF Core, Npgsql or .NET a migration could mean.
 /// All of it is read from ODC.Web as the compiler wrote it (<see cref="HostAsBuilt"/>), never from a copy a tool may have
 /// rewritten since.
 /// </summary>
@@ -222,6 +227,42 @@ public sealed partial class MigrationAssemblyTests
         Assert.Contains("another build", other.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void No_type_around_the_migrations_bears_a_name_they_mean_otherwise()
+    {
+        var theirs = new[] { typeof(object).Assembly, typeof(DbContext).Assembly, typeof(Migration).Assembly, typeof(NpgsqlValueGenerationStrategy).Assembly }
+            .SelectMany(static a => a.GetExportedTypes())
+            .Where(static t => !t.IsNested)
+            .Select(static t => t.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        var types = ServerAssemblies.All
+            .SelectMany(static a => a.GetTypes())
+            .Where(static t => !t.IsNested)
+            .Select(static t => (t.Namespace, t.Name))
+            .ToList();
+
+        var problems = Shadowing(types, theirs);
+
+        Assert.Contains(nameof(ReferentialAction), theirs);
+        Assert.Contains(("ODC.Web.Migrations.Master", "MasterDbContextModelSnapshot"), types);
+        Assert.True(problems.Count == 0, "A name in a released migration could mean a type of the cabinet: " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void The_check_refuses_a_type_of_the_same_name_in_every_namespace_the_compiler_asks_first()
+    {
+        var theirs = new HashSet<string>(StringComparer.Ordinal) { "ReferentialAction", "Dictionary`2" };
+
+        // The migrations' own namespaces, every one around them and the global one; elsewhere a migration would need a using.
+        foreach (var around in new[] { null, "ODC", "ODC.Web", "ODC.Web.Migrations", "ODC.Web.Migrations.Master", "ODC.Web.Migrations.Organization" })
+        {
+            Assert.Single(Shadowing([(around, "ReferentialAction")], theirs));
+            Assert.Single(Shadowing([(around, "Dictionary`2")], theirs));
+        }
+
+        Assert.Empty(Shadowing([("ODC.Web.Hosting", "ReferentialAction"), ("ODC.Web", "Dictionary"), ("ODC.Web", "Program")], theirs));
+    }
+
     [Theory]
     [InlineData("<>f__AnonymousType12`3", true)]
     [InlineData("<>y__InlineArray2`1", true)]
@@ -232,6 +273,24 @@ public sealed partial class MigrationAssemblyTests
     [InlineData("<>F0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF__Interceptors", false)]
     public void Only_a_type_the_compiler_writes_counts_as_the_migrations_own(string name, bool written)
         => Assert.Equal(written, CompilerTypePattern().IsMatch(name));
+
+    /// <summary>
+    /// The types that a name in a migration would mean instead of the type its usings import: C# asks the migration's
+    /// namespace and every one around it, the global one last, before the namespaces a file imports.
+    /// </summary>
+    /// <param name="types">The types: their namespace and their name in the metadata (with its arity).</param>
+    /// <param name="theirs">The names of the types the migrations could import.</param>
+    /// <returns>The full names of those types.</returns>
+    private static List<string> Shadowing(IEnumerable<(string? Namespace, string Name)> types, IReadOnlySet<string> theirs)
+    {
+        var around = Databases
+            .SelectMany(static d => new[] { string.Empty, "ODC", "ODC.Web", "ODC.Web.Migrations", $"ODC.Web.Migrations.{d}" })
+            .ToHashSet(StringComparer.Ordinal);
+        return types
+            .Where(t => around.Contains(t.Namespace ?? string.Empty) && theirs.Contains(t.Name))
+            .Select(static t => $"{t.Namespace}.{t.Name}")
+            .ToList();
+    }
 
     /// <summary>
     /// What differs between the documents an assembly names and the sources of its project.

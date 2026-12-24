@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildFileProblems, kindOf, namesInterceptor, refusedDirectives, sourceProblems } from "./compiled-sources.mjs";
-import { brokenContexts, changedMigrations, entriesOf, expectedFiles, formerListPath, judge, layoutProblems, listHash, listPath, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
+import { buildFileProblems, kindOf, namesInterceptor, refusedDirectives, refusedUsings, sourceProblems } from "./compiled-sources.mjs";
+import { brokenContexts, changedMigrations, entriesOf, expectedFiles, fingerprintsOf, formerListPath, judge, layoutProblems, listHash, listPath, migrationFiles, operationsPath, recordedTransitions } from "./migration-list-gate.mjs";
 
 /** The gate's script. */
 const gate = join(dirname(fileURLToPath(import.meta.url)), "migration-list-gate.mjs");
@@ -34,6 +34,13 @@ const releasedFiles = {
     "src/ODC.Web/Migrations/Organization/20260101000001_InitialCreate.Designer.cs": "b2",
     "src/ODC.Web/Migrations/Organization/OrganizationDbContextModelSnapshot.cs": "s2",
 };
+
+/**
+ * Fingerprints of the released list.
+ * @param {string} master The one digit the master's fingerprint is made of.
+ * @returns {string} The file.
+ */
+const fingerprints = (master = "a") => `# comment\nMaster|20260101000000_InitialCreate|${master.repeat(64)}\nOrganization|20260101000001_InitialCreate|${"b".repeat(64)}\n`;
 
 /**
  * A tree listing as git ls-tree -r prints it.
@@ -182,6 +189,82 @@ describe("the rules", () => {
         const edited = filesOf({ ...releasedFiles, "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.cs": "a9" });
         assert.equal(judge({ baseList: released, headList: released, record, baseFiles: files, headFiles: edited, releases: ["v1.0.0", "v1.1.0"] }).ok, false);
         assert.equal(judge({ baseList: released, headList: `${released}Master|20260102000000_Next\n`, record: "", baseFiles: files, headFiles: files, releases: ["v1.0.0"] }).ok, true);
+    });
+
+    it("pins what the released migrations do like their files (review R7-B01)", () => {
+        const entries = entriesOf(released);
+        assert.deepEqual(fingerprintsOf(fingerprints(), entries).problems, []);
+        assert.equal(fingerprintsOf(fingerprints(), entries).fingerprints.get("Master|20260101000000_InitialCreate"), "a".repeat(64));
+        assert.deepEqual(fingerprintsOf(`${fingerprints()}Master|20260101000000_InitialCreate|${"c".repeat(64)}\nMaster|2_B|${"c".repeat(64)}\nMaster|1_A|xyz\n`, [...entries, "Master|3_C"]).problems, [
+            "Master|20260101000000_InitialCreate has two fingerprints",
+            "Master|2_B is not in the list",
+            "\"Master|1_A|xyz\" is no \"<context>|<migration>|<SHA-256>\"",
+            "Master|3_C has no fingerprint",
+        ]);
+
+        const files = filesOf(releasedFiles);
+        const same = { baseList: released, headList: released, record: "", baseFiles: files, headFiles: files };
+        // The first fingerprints of all, unchanged ones, and none on either side (a base of before them).
+        assert.equal(judge({ ...same, headOperations: fingerprints() }).ok, true);
+        assert.equal(judge({ ...same, baseOperations: fingerprints(), headOperations: fingerprints() }).ok, true);
+        assert.equal(judge(same).ok, true);
+
+        // Changed under an unchanged list, gone, and a new migration without one.
+        const from = listHash(entries);
+        const changed = judge({ ...same, record: `\`${from}\` → \`${from}\``, baseOperations: fingerprints(), headOperations: fingerprints("c") });
+        assert.equal(changed.ok, false);
+        assert.match(changed.message, /what Master\|20260101000000_InitialCreate does was changed/u);
+        assert.match(judge({ ...same, baseOperations: fingerprints() }).message, /is gone/u);
+        const next = { ...same, headList: `${released}Master|20260102000000_Next\n`, baseOperations: fingerprints() };
+        assert.match(judge({ ...next, headOperations: fingerprints() }).message, /20260102000000_Next has no fingerprint/u);
+        const appended = `${fingerprints()}Master|20260102000000_Next|${"d".repeat(64)}\n`;
+        assert.equal(judge({ ...next, headOperations: appended, releases: ["v1.0.0"] }).ok, true);
+        assert.equal(judge({ ...next, headOperations: appended.replace("a".repeat(64), "c".repeat(64)), releases: ["v1.0.0"] }).ok, false);
+
+        // A squash: recorded before a release, never after one.
+        const squashed = "Master|20260105000000_InitialCreate\nOrganization|20260105000001_InitialCreate\n";
+        const squash = {
+            ...same,
+            headList: squashed,
+            record: `\`${from}\` → \`${listHash(entriesOf(squashed))}\``,
+            baseOperations: fingerprints(),
+            headOperations: entriesOf(squashed).map((e) => `${e}|${"e".repeat(64)}\n`).join(""),
+        };
+        assert.equal(judge(squash).ok, true);
+        assert.equal(judge({ ...squash, record: "" }).ok, false);
+        assert.equal(judge({ ...squash, releases: ["v1.0.0"] }).ok, false);
+    });
+
+    it("refuses usings that could give a name another meaning, however they are written (review R7-B01)", () => {
+        const refused = [
+            "global using System.Text;", "global using static System.Math;", "global /* a * b */ // c\n using\tSystem.Text;", "using ReferentialAction = ODC.Web.Hidden;",
+            "using @ReferentialAction=ODC.Web.Hidden;", "using Referential\\u0041ction = ODC.Web.Hidden;", "using Referential\u200DAction = ODC.Web.Hidden;", "using unsafe Pointer = int*;",
+            "using Pair = (int A, int B);", "using /* a */ ReferentialAction // b\r\n = ODC.Web.Hidden;", "using\n#nullable disable\nReferentialAction = ODC.Web.Hidden;",
+            "namespace ODC.Web { using ReferentialAction = ODC.Web.Hidden; }", "using P = ODC.Web.Hidden;",
+        ];
+        for (const source of refused) {
+            assert.equal(refusedUsings(`using System;\n${source}\nclass A { }\n`).length, 1, JSON.stringify(source));
+        }
+
+        assert.equal(refusedUsings("global using ReferentialAction = ODC.Web.Hidden;").length, 2);
+        const harmless = [
+            "using System.Text;", "using static System.Math;", "using P = ODC.SharedKernel.Access.Permissions;", "using var stream = Open();", "using Stream stream = Open();",
+            "await using var stream = Open();", "using (stream = Open()) { }", "using (var stream = Open()) { }", "var type = global::System.Type.EmptyTypes;", "// what a person is using = nothing",
+        ];
+        for (const source of harmless) {
+            assert.deepEqual(refusedUsings(source), [], source);
+        }
+
+        // A build file's usings reach every source as well: only the listed namespaces, with no alias.
+        for (const element of [
+            "<Using Include=\"ODC.Web.Hidden\" />", "<Using Include=\"Xunit\" Alias=\"ReferentialAction\" />", "<Using Include=\"Xunit\" Static=\"true\" />", "<Using Include=\"Xunit\"><Alias>A</Alias></Using>",
+            "<Using Include=\"Xunit;ODC.Web.Hidden\" />", "<using Update=\"Xunit\" Alias=\"A\" />", "<Using Remove=\"System\" />", "<ItemDefinitionGroup><Using><Alias>A</Alias></Using></ItemDefinitionGroup>",
+            "<ImplicitUsings>disable</ImplicitUsings>", "<ImplicitUsings Condition=\"'$(A)' == ''\">enable</ImplicitUsings>", "<implicitusings>false</implicitusings>",
+        ]) {
+            assert.ok(buildFileProblems(`<Project>\n  ${element}\n</Project>`).length > 0, element);
+        }
+
+        assert.deepEqual(buildFileProblems("<Project>\n  <ImplicitUsings>enable</ImplicitUsings>\n  <Using Include=\"Xunit\" />\n</Project>"), []);
     });
 
     it("refuses every directive that could name another file, as C# reads it (review R7-Z01)", () => {
@@ -385,6 +468,26 @@ describe("the command", () => {
             const extra = run(before, tree({ ...base, "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.Extra.cs": "partial class A {}\n" }));
             assert.equal(extra.status, 1, extra.output);
             assert.match(extra.output, /belongs to no migration of the list/u);
+        });
+    });
+
+    it("fails a released migration that does something else with every file of it unchanged (review R7-B01)", () => {
+        inRepository(({ tree, run }) => {
+            const pinned = { ...base, [operationsPath]: fingerprints() };
+            const before = tree(pinned);
+            assert.equal(run(tree(base), before).status, 0);
+            assert.equal(run(before, before).status, 0);
+            const changed = run(before, tree({ ...pinned, [operationsPath]: fingerprints("c") }));
+            assert.equal(changed.status, 1, changed.output);
+            assert.match(changed.output, /what Master\|20260101000000_InitialCreate does was changed/u);
+            const gone = run(before, tree(base));
+            assert.equal(gone.status, 1, gone.output);
+            assert.match(gone.output, /is gone/u);
+
+            // The reviewer's way there: an alias for the whole project, in a file of its own.
+            const alias = run(before, tree({ ...pinned, "src/ODC.Web/Hosting/Usings.cs": "global using ReferentialAction = ODC.Web.Hidden;\n" }));
+            assert.equal(alias.status, 1, alias.output);
+            assert.match(alias.output, /Usings\.cs holds a global using/u);
         });
     });
 
