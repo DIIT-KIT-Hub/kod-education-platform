@@ -21,6 +21,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -171,6 +172,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the private file storage.</summary>
     public HashingFileStorage Files { get; } = new();
+
+    /// <summary>Gets the malware scanner (none configured until a test turns it on).</summary>
+    public ScriptedFileScanner Scanner { get; } = new() { IsConfigured = false };
 
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
@@ -354,6 +358,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IImageProcessor>(Images);
         services.AddSingleton<IMediaStorage>(World.Storage);
         services.AddSingleton<IFileStorage>(Files);
+        services.AddSingleton<IFileScanner>(Scanner);
         services.AddSingleton<IStorageSpace>(World.Space);
         services.AddSingleton(Options.Create(StorageQuotas));
         services.AddSingleton<IChatEvents>(World.ChatEvents);

@@ -19,6 +19,7 @@ using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Email;
@@ -46,6 +47,22 @@ public sealed class SettingsValidationTests
     public void The_site_address_must_be_public_outside_development(string environment, string site, bool valid)
     {
         var result = new SettingsValidation.EmailSettings(Host(environment)).Validate(null, new EmailOptions { SiteUrl = site });
+
+        Assert.Equal(valid, result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData("", UnscannedUploads.Refuse, true)]
+    [InlineData("localhost", UnscannedUploads.Refuse, true)]
+    [InlineData("10.0.0.5", UnscannedUploads.Accept, true)]
+    [InlineData("::1", UnscannedUploads.Refuse, true)]
+    [InlineData("clamd.internal", UnscannedUploads.Refuse, true)]
+    [InlineData("clamd.internal:3310", UnscannedUploads.Refuse, false)]
+    [InlineData("tcp://clamd.internal", UnscannedUploads.Refuse, false)]
+    [InlineData("localhost", (UnscannedUploads)7, false)]
+    public void The_malware_scanner_is_named_by_its_host_alone(string host, UnscannedUploads decision, bool valid)
+    {
+        var result = new SettingsValidation.AntivirusSettings().Validate(null, new AntivirusOptions { Host = host, WhenUnavailable = decision });
 
         Assert.Equal(valid, result.Succeeded);
     }

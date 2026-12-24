@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Attachments.Services;
 using ODC.Modules.Communication.UnitTests.Support;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Results;
@@ -72,6 +73,6 @@ public sealed class AttachmentStoreTests
     /// <param name="upload">The file.</param>
     /// <returns>The result.</returns>
     private Task<Result<IReadOnlyList<StoredAttachment>>> StoreAsync(RecordingImageProcessor images, FileUpload upload)
-        => new AttachmentStore(images, _files, new TwoOrganizations.ScriptedStorageSpace())
-            .StoreAsync([upload], "chats", 10, static extension => extension, _stored, TestContext.Current.CancellationToken);
+        => new AttachmentStore(images, _files, new TwoOrganizations.ScriptedStorageSpace(), ScriptedFileScanner.Off())
+            .StoreAsync([upload], "chats", AuditTrail.Organization, 10, static extension => extension, _stored, TestContext.Current.CancellationToken);
 }
