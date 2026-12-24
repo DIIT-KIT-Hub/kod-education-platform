@@ -68,6 +68,22 @@ public sealed class GeneralRateLimitsTests
     }
 
     [Fact]
+    public async Task Fifty_decisions_one_after_another_pass_with_the_usual_settings_and_a_flood_at_once_does_not()
+    {
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions());
+        var me = Guid.NewGuid();
+
+        // As many requests as fifty documents take beside the messages to the providers: the card, the turn, the file, the
+        // signed version and the signature or the decision.
+        Assert.Equal(50 * 5, Passed(limiter, () => Post("/api/v1/documents/1/approval", me, Office), 50 * 5));
+
+        var person = Guid.NewGuid();
+        var atOnce = Enumerable.Range(0, 50).Select(_ => limiter.AttemptAcquire(Post("/api/v1/documents/1/approval", person, Office))).ToList();
+        Assert.Equal(new RateLimitOptions().ApiAtOnce, atOnce.Count(static lease => lease.IsAcquired));
+        atOnce.ForEach(static lease => lease.Dispose());
+    }
+
+    [Fact]
     public async Task An_office_behind_one_address_shares_no_limit_of_passwords_once_signed_in()
     {
         await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Account = 3, AnonymousAccount = 5 });
