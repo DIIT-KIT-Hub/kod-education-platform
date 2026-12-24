@@ -256,11 +256,13 @@ public sealed class AdministrationAccountTests
             // Refused at the preparation and before a migration, with every object and its statement, the schema last.
             var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
             var migration = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.MigrateAsync(organization, cancellationToken));
-            var remedy = $"DROP TABLE IF EXISTS {owner}.members; DROP ROUTINE IF EXISTS public.odc_probe(text); DROP SCHEMA IF EXISTS {owner};";
+
+            // PostgreSQL names a routine with the schema of every argument's type, whatever the search path is.
+            var remedy = $"DROP TABLE IF EXISTS {owner}.members; DROP ROUTINE IF EXISTS public.odc_probe(pg_catalog.text); DROP SCHEMA IF EXISTS {owner};";
             foreach (var message in new[] { refusal.Message, migration.Message })
             {
                 Assert.Contains($"{app} owns objects in the database {database} (3 in all", message, StringComparison.Ordinal);
-                Assert.Contains("function public.odc_probe(text)", message, StringComparison.Ordinal);
+                Assert.Contains("function public.odc_probe(pg_catalog.text)", message, StringComparison.Ordinal);
                 Assert.Contains($"schema {owner}", message, StringComparison.Ordinal);
                 Assert.Contains(remedy, message, StringComparison.Ordinal);
             }

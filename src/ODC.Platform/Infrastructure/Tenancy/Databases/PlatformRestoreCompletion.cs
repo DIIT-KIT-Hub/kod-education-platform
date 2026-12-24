@@ -119,6 +119,8 @@ public sealed partial class PlatformRestoreCompletion(
     /// <returns>A task.</returns>
     internal async Task WriteAsync(PlatformRestoreMarker marker, CancellationToken cancellationToken)
     {
+        // The marker stands beside the platform's folder; on a server that never stored a file its parent is new.
+        DurableMoves.CreatePrivateFolder(Path.GetDirectoryName(MarkerFile)!);
         var temporary = MarkerFile + OrganizationBackups.TemporarySuffix;
         File.Delete(temporary);
         await BackupFolder.WriteAsync(temporary, JsonSerializer.SerializeToUtf8Bytes(marker, BackupFolder.Json), cancellationToken);
