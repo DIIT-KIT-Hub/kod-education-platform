@@ -700,10 +700,11 @@ public sealed partial class OrganizationProvisioning(
     /// ended process left halfway is finished first (review R5-Z01).
     /// </summary>
     /// <param name="id">The organization.</param>
+    /// <param name="scheduled">Whether the schedule makes it (the name of its folder says so).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The folder of the backup.</returns>
     /// <exception cref="InvalidOperationException">When the organization is gone or neither active nor suspended.</exception>
-    public async Task<string> BackupAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<string> BackupAsync(Guid id, bool scheduled, CancellationToken cancellationToken)
     {
         await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), Timeout.InfiniteTimeSpan, cancellationToken);
         var organization = await ReadAsync(id, cancellationToken) ?? throw new InvalidOperationException("The organization is gone (deleted meanwhile).");
@@ -712,7 +713,7 @@ public sealed partial class OrganizationProvisioning(
             throw new InvalidOperationException($"The organization {organization.Code} is {organization.State}: only an active or suspended one is backed up.");
         }
 
-        return await backups.BackupAsync(organization, lifecycle, cancellationToken);
+        return await backups.BackupAsync(organization, scheduled, lifecycle, cancellationToken);
     }
 
     /// <summary>

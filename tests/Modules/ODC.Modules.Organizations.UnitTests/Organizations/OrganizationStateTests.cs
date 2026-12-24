@@ -588,7 +588,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         Task<string> backup;
         await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.LifecycleOf(_world.B.Id), wait: true, token))
         {
-            backup = provisioning.BackupAsync(_world.B.Id, token);
+            backup = provisioning.BackupAsync(_world.B.Id, scheduled: false, token);
             await Task.Delay(TimeSpan.FromMilliseconds(300), token);
             Assert.False(backup.IsCompleted);
 
@@ -600,7 +600,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         }
 
         Assert.Contains("Deleting", (await Assert.ThrowsAsync<InvalidOperationException>(() => backup)).Message, StringComparison.Ordinal);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.BackupAsync(Guid.NewGuid(), token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.BackupAsync(Guid.NewGuid(), scheduled: false, token));
 
         // A restore reads the state under the lock too: A is active, so nothing is read from the folder.
         await Assert.ThrowsAsync<ODC.SharedKernel.Domain.DomainException>(() => provisioning.RestoreAsync(_world.A.Id, Path.Combine(Path.GetTempPath(), "odc-no-backup"), withoutTrail: false, token));

@@ -10,6 +10,7 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 
 #pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): backs up and restores the platform's folder
@@ -81,10 +82,11 @@ public sealed class PlatformBackups(
     /// with one the dump carries is checked at the end; the backup is kept with those that do not, since they may be damaged
     /// for good, and they are named.
     /// </summary>
+    /// <param name="scheduled">Whether the schedule makes it: its folder's name says so, and the schedule may delete it later.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The folder of the backup and the files in it that do not read.</returns>
     /// <exception cref="InvalidOperationException">When no certificate is configured, or a tool failed.</exception>
-    public async Task<PlatformBackupOutcome> BackupAsync(CancellationToken cancellationToken)
+    public async Task<PlatformBackupOutcome> BackupAsync(bool scheduled, CancellationToken cancellationToken)
     {
         var certificate = KeyProtectionCertificates.Load(configuration, environment).Current ?? throw new InvalidOperationException(
             "A backup of the platform is encrypted for the certificate of DataProtection:CertificatePath, and none is configured: the backup could not be opened on another server (docs/DEPLOYMENT.md).");
@@ -100,7 +102,7 @@ public sealed class PlatformBackups(
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
-            string.Create(CultureInfo.InvariantCulture, $"{AuditArchives.PlatformTrail}-{now:yyyyMMdd-HHmmss}"));
+            string.Create(CultureInfo.InvariantCulture, $"{AuditArchives.PlatformTrail}-{now:yyyyMMdd-HHmmss}{(scheduled ? BackupSchedule.FolderSuffix : string.Empty)}"));
         if (Directory.Exists(folder))
         {
             throw new InvalidOperationException($"The backup folder {folder} exists already.");
@@ -173,6 +175,20 @@ public sealed class PlatformBackups(
         {
             CryptographicOperations.ZeroMemory(key);
         }
+    }
+
+    /// <summary>
+    /// Reads a backup of the platform whole, as a restore does before it changes anything.
+    /// </summary>
+    /// <param name="folder">The backup folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">When it is not one whole backup of this installation.</exception>
+    public async Task VerifyAsync(string folder, CancellationToken cancellationToken)
+    {
+        var (_, key, files) = await OpenAsync(folder, KeyProtectionCertificates.Load(configuration, environment), cancellationToken);
+        CryptographicOperations.ZeroMemory(key);
+        await files.DisposeAsync();
     }
 
     /// <summary>

@@ -143,10 +143,11 @@ public sealed partial class OrganizationBackups(
     /// old files would look whole. One that cannot be finished fails the backup with the reason.
     /// </summary>
     /// <param name="organization">The organization.</param>
+    /// <param name="scheduled">Whether the schedule makes it: its folder's name says so, and the schedule may delete it later.</param>
     /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The folder of the backup.</returns>
-    public async Task<string> BackupAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
+    public async Task<string> BackupAsync(Organization organization, bool scheduled, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         await tools.CheckAsync("pg_dump", cancellationToken);
@@ -154,7 +155,7 @@ public sealed partial class OrganizationBackups(
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
-            string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-{now:yyyyMMdd-HHmmss}"));
+            string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-{now:yyyyMMdd-HHmmss}{(scheduled ? BackupSchedule.FolderSuffix : string.Empty)}"));
         if (Directory.Exists(folder))
         {
             throw new InvalidOperationException($"The backup folder {folder} exists already.");
@@ -220,6 +221,22 @@ public sealed partial class OrganizationBackups(
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Reads a backup of an organization whole, as a restore does before it changes anything: the seal, every encrypted chunk of
+    /// the dump and every entry of the files.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="folder">The backup folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">When it is not one whole backup of this organization.</exception>
+    public async Task VerifyAsync(Organization organization, string folder, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        var ring = keys.RingOf(organization);
+        await using var backup = await OpenBackup.OpenAsync(folder, organization.Id, organization.Code, manifest => [.. ring.Keys, .. KeysIn(manifest)], cancellationToken);
     }
 
     /// <summary>

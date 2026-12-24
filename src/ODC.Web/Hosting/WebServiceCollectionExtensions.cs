@@ -76,7 +76,8 @@ internal static class WebServiceCollectionExtensions
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
                 .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready])
                 .AddCheck<AntivirusHealthCheck>("antivirus", tags: [HealthCheckTags.Ready])
-                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready]);
+                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready])
+                .AddCheck<BackupHealthCheck>("backups", tags: [HealthCheckTags.Ready]);
 
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>
@@ -87,7 +88,7 @@ internal static class WebServiceCollectionExtensions
             });
 
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
-            services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions));
+            services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions)).AddBackplane(configuration);
             services.AddSingleton<LiveConnections>();
             services.AddSingleton<ILiveSignIns>(static sp => sp.GetRequiredService<LiveConnections>());
             services.AddHostedService<LiveSignInCheckService>();

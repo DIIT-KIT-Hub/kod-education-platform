@@ -13,10 +13,12 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
 using ODC.Web.Logging;
+using ODC.Web.Realtime;
 using ODC.Web.Spa;
 
 namespace ODC.Web.Hosting;
@@ -49,12 +51,14 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<HstsOptions>, HstsSettings>();
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
         services.AddSingleton<IValidateOptions<AntivirusOptions>, AntivirusSettings>();
+        services.AddSingleton<IValidateOptions<RealtimeOptions>, RealtimeSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SessionLifetimeOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<OrganizationOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<BackupOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<DatabaseOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordSecurityOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AccountLockoutOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -67,6 +71,7 @@ public static class SettingsValidation
         services.AddOptions<AntivirusOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RealtimeOptions>().BindConfiguration(RealtimeOptions.SectionName).ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
         services.AddOptions<HstsOptions>().ValidateOnStart();
         return services;

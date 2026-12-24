@@ -708,6 +708,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["administration.all"],
             },
             {
+                id: "admin-backups",
+                title: msg({ message: "Резервні копії", context: "help" }),
+                summary: msg({ message: "Як перевірити, чи є свіжі копії даних, і замовити нову.", context: "help" }),
+                permissions: ["administration.all"],
+            },
+            {
                 id: "admin-document-types",
                 title: msg({ message: "Види документів", context: "help" }),
                 summary: msg({ message: "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.", context: "help" }),

@@ -1,0 +1,4 @@
+{
+  "Організація саме створюється або видаляється, тому резервну копію зараз не створити.": "The organization is being created or deleted right now, so it cannot be backed up.",
+  "Ця резервна копія вже створюється. Дочекайтеся її завершення.": "This backup is already being made. Wait until it is finished."
+}

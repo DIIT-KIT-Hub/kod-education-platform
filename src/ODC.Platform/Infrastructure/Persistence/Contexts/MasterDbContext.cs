@@ -89,6 +89,11 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     public DbSet<PlatformSecret> PlatformSecrets => Set<PlatformSecret>();
 
     /// <summary>
+    /// Gets the records of the backups.
+    /// </summary>
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
+    /// <summary>
     /// Gets the e-mails waiting to be sent (encrypted), with their attempts.
     /// </summary>
     public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();

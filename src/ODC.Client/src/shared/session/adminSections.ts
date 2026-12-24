@@ -2,6 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
     Building2,
+    DatabaseBackup,
     Files,
     FileSpreadsheet,
     History,
@@ -73,6 +74,13 @@ const sections: readonly AdminSection[] = [
         title: msg`Провайдери входу`,
         description: msg`Вхід обліковим записом організації замість пароля: Entra ID, Google Workspace, Keycloak.`,
         icon: LogIn,
+        permissions: [Permissions.administrationAll],
+    },
+    {
+        to: "/admin/backups",
+        title: msg`Резервні копії`,
+        description: msg`Чи є свіжі копії платформи й організацій, коли їх створено.`,
+        icon: DatabaseBackup,
         permissions: [Permissions.administrationAll],
     },
     {

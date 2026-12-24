@@ -57,6 +57,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | MailKit, MimeKit | MIT |
 | Markdig | BSD-2-Clause |
 | QRCoder | MIT |
+| StackExchange.Redis, Pipelines.Sockets.Unofficial (with `Microsoft.AspNetCore.SignalR.StackExchangeRedis`) | MIT |
 | Scalar.AspNetCore | MIT |
 | Serilog, Serilog.AspNetCore | Apache-2.0 |
 | Serilog.Sinks.Postgresql.Alternative | MIT |

@@ -50,6 +50,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("OrganizationUnits", "Структура"),
         ("UnitTypes", "Типи підрозділів"),
         ("Organizations", "Організації"),
+        ("Backups", "Резервні копії"),
         ("Users", "Користувачі"),
         ("UserImports", "Імпорт користувачів"),
         ("UserExports", "Експорт користувачів"),
