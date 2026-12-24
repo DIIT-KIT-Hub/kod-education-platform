@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Integrations.ApiKeys.Services;
 
 namespace ODC.Modules.Integrations.UnitTests.ApiKeys;
@@ -51,7 +50,6 @@ public sealed class ApiKeySurfaceTests : IAsyncDisposable
     /// </summary>
     /// <returns>The methods with their endpoints.</returns>
     private IEnumerable<(string Method, RouteEndpoint Endpoint)> Requests()
-        => _pipeline.App.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
+        => _pipeline.Endpoints()
             .SelectMany(static e => (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? []).Select(method => (method, e)));
 }
