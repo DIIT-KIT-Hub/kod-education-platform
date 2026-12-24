@@ -36,7 +36,10 @@ internal sealed class AuditChainConfiguration : IEntityTypeConfiguration<AuditLi
         });
         builder.Property(static c => c.Id).ValueGeneratedNever();
         builder.Property(static c => c.KeyId).HasMaxLength(AuditCheckpoint.KeyIdLength).UseCollation("C");
-        builder.HasIndex(static c => c.Sequence);
+
+        // The kind first (review R5-C07): every lookup by the number names the kind too, and there are thousands of periodic
+        // checkpoints to an archive's one. The trigger of audit_links asks for the archive's once per link it deletes.
+        builder.HasIndex(static c => new { c.Kind, c.Sequence }).HasDatabaseName("ix_audit_checkpoints_kind_sequence");
     }
 
     /// <inheritdoc />
