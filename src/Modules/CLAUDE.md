@@ -2,7 +2,7 @@
 
 Two kinds of projects (docs/ARCHITECTURE.md):
 
-- `ODC.Modules.<Module>` (6: Organizations, People, Identity, Communication, Documents, Notifications) — the
+- `ODC.Modules.<Module>` (7: Organizations, People, Identity, Communication, Documents, Notifications, Integrations) — the
   implementation of a module: `<Module>Module.cs`, its feature folders and `PublicApi/` (below). The rules of slices,
   entities and persistence are in `src/ODC.Web/CLAUDE.md`.
 - `ODC.Modules.<Module>.Contracts` (one per module) — what other modules (and the host) may use of a module.
