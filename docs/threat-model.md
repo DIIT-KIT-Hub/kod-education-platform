@@ -8,10 +8,10 @@ the code and the tests that keep them.
 ## System
 
 One ASP.NET Core application — a modular monolith ([architecture](ARCHITECTURE.md)): the host `src/ODC.Web` composes
-the platform `src/ODC.Platform` and six modules `src/Modules/ODC.Modules.*` in one process — serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
+the platform `src/ODC.Platform` and seven modules `src/Modules/ODC.Modules.*` in one process — serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
 (`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
-the registry of organizations, shared catalogs, the cabinet's news, requests to the support, the platform's audit trail, the e-mail queue) and one database per
-organization (structure, members, documents, chats, notifications, its audit trail). Private files are encrypted
+the registry of organizations, shared catalogs, the cabinet's news, requests to the support, the platform's audit trail, the e-mail queue, personal API keys) and one database per
+organization (structure, members, documents, chats, notifications, webhooks, its audit trail). Private files are encrypted
 on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
 
@@ -21,7 +21,10 @@ Worker; the server verifies every signature it stores.
 | --- | --- |
 | Signers' private keys and their passwords | a stolen key signs anything in the owner's name (legal effect) |
 | Documents, signatures, annulled signatures, the signing tool's kept files | integrity and confidentiality of an organization's records; non-repudiation |
+| Around a document: comments, who opened or downloaded it, its history, exports of the register | they tell of people's work and of what was said before a decision; an export leaves the cabinet as a file |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
+| Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
+| Webhook signing secrets and the addresses of the receivers (`webhook_subscriptions`) | a secret forges events for the receiving system; an address may carry a token of that system |
 | Taxpayer numbers (РНОКПП) on the accounts | a personal identifier: kept only in the master database (not copied to the organizations), masked in the audit trail, never exported or logged (a platform administrator's search and export by the number carry it in the body of a `POST`, never in an address a proxy logs: review R2-Z01); shown only to the person and to whoever may change the account as a whole (others see only whether there is one); the only tie of a signature to its owner: required to sign, unique per account, bound to it only by the owner's signature of the cabinet's challenge, never by a document signature (review R2-W03) (a statement the person reads whole before the key signs it, naming the cabinet and its address, the number, the account's e-mail and identifier, a one-time code and the time: reviews R2-W02, R3-W06, R6-W01; issued only for an address its owner proved, review R2-Y01; one-time indeed: the SHA-256 of every signed statement is kept unique, review R2-W03; `TaxNumberConfirmedAt`, a unique index over confirmed numbers); a key that proves a number another account bound is refused and audited in the platform's trail (`signing.tax-number-taken`, review R2-Q01); the other holders are told only at proven addresses, at most ten per confirmation (reviews R2-Y02, R2-Y03) — an oracle that remains and is accepted: whoever has the number entered into an account with a proven address learns from that notice, when it comes, that the number's owner confirmed it in another account of the cabinet, so that they have one; the notice names neither the account, the number, an organization nor a time, it answers no question asked (nothing comes while nobody confirms, or for a number confirmed earlier), the number must be known already and entered by an administrator, whose change is audited, and the real owner must learn of a stranger's key or of a second account with their number; only a platform administrator finds the holders of a number and reads the signed statements, each reading audited (review R2-V03); an administrator is refused a number only when it changes and an account they may see and manage holds it — a number they may not see counts as changed when a card or an import row repeats it (reviews R2-V02, R2-W01) —, so the card and a trial import (rate limited, `user-imports`) tell nothing of the accounts of other organizations, and an entered number nobody confirmed occupies nothing; a platform administrator enters their own in the profile |
 | The IIT signing library (browser scripts, bundled trust list, native modules) | runs where the private key is (the worker) and decides ДСТУ signatures on the server: a changed file could steal keys or accept forged signatures |
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
@@ -39,9 +42,14 @@ Worker; the server verifies every signature it stores.
 ## Actors
 
 - **Anonymous visitor** — reaches only the sign-in, the activation, the choice of the language, the client's page and files, the
-  health words and the address of the browsers' CSP reports (`/csp-reports`).
+  health words, the address of the browsers' CSP reports (`/csp-reports`) and the unsubscribe link of an e-mail
+  (`/api/v1/notifications/unsubscribe`, with its token).
+- **A program with an API key** — acts as the key's owner in one organization, at the addresses of `ApiKeySurface`, with the
+  key's scopes of what the owner may do there at that moment.
+- **A webhook's receiver** — another organization's system: it gets identifiers, numbers and states of documents and may answer
+  anything.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
-- **Guest** — a person of another organization a member admitted as a signer or a chat member; at most
+- **Guest** — a person of another organization a member admitted as a participant of a route or a chat member; at most
   `documents.view`, `documents.sign`, `chats.use` there, and data rules narrow what they see. A guest
   admits nobody and finds only the people of their chats (or one person by the whole e-mail address). A
   person who left (out of the organization's group and one-to-one chats, their admissions there ended) keeps no
@@ -66,12 +74,13 @@ Worker; the server verifies every signature it stores.
         │  ──postMessage──▶ PDF Web Worker (parses a document's file; its own CSP: no network, no scripts)
         ▼                                                           ▼
  ODC.Web ── /api/v1, /api/v1/live, /media ◀───────────── /api/v1/eusign/proxy ──▶ CA servers (allow-list, public IPs)
+   ▲ other programs: Authorization: Bearer odc_pat_… (ApiKeySurface alone, no cookies, no antiforgery token)
    │ <master>_app role       │ <org>_app role (per organization)  │ files (AES-256-GCM, key per organization)
    ▼                         ▼                                    ▼
  Master database        Organization databases             App_Data/storage (orgs/<id>/…, platform/…)
    │                                                        SMTP server ◀── e-mail outbox (encrypted rows)
    │ ODC.Web itself also calls out: the providers' OCSP / CRL servers (public IPs), the publisher of the trust list,
-   │   Have I Been Pwned (five characters of a hash)
+   │   Have I Been Pwned (five characters of a hash), the webhooks' receivers (addresses typed by people: https, public IPs)
  Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key,
    the platform's for the Data Protection certificate)
  OpenTelemetry collector ◀── OTLP (traces, metrics, logs; only when OTEL_EXPORTER_OTLP_ENDPOINT is set)
@@ -96,7 +105,7 @@ Worker; the server verifies every signature it stores.
 | A hub call or background work runs in the wrong organization | `OrganizationHubFilter` enters the organization of the connection, server work uses `OrganizationScopes.RunAsync` | `TenancyArchitectureTests`, isolation matrix (hub) |
 | One organization's database down or behind stops everyone | walks across organizations skip and log a failing one; decisions that need every organization answer 503 | `ResilienceTests` |
 | A guest uses an admission to reach other work of the organization (its directory, chats of others, objects named in a body) | data rules per guest: the documents a member put them on, the chats they are in, the people of those chats; every identifier in a body is checked against what the person takes part in where it exists | `IsolationMatrixTests` (a guest of the fund; identifiers in bodies where they exist), `CrossOrganizationTests` (the people picker of a guest over HTTP), `ChatTests` |
-| A signer reads a document its author has not sent yet, or the head of one nested organization reads and manages the documents of another where they are an ordinary employee | a signer sees a document only once it was sent to them, and a person of another organization is admitted only then; a permission opens and manages documents, and hands out roles, only in the organizations of the positions that grant it (audit findings OBJ-09, TEN-07). The audit trail of a top-level organization stays common to its nested ones | `DraftAndNestedAccessTests`, `ScopedAdministrationTests` |
+| A signer reads a document its author has not sent yet, or the head of one nested organization reads and manages the documents of another where they are an ordinary employee | a participant of a route, whatever the role or the stage, sees a document only once it was sent to them, and a person of another organization is admitted only then; a permission opens and manages documents, and hands out roles, only in the organizations of the positions that grant it (audit findings OBJ-09, TEN-07). The audit trail of a top-level organization stays common to its nested ones | `DraftAndNestedAccessTests`, `ScopedAdministrationTests` |
 | A person who left keeps reaching their former work through a new admission | the departure is recorded with its event in one save and ends the admissions of that organization; a former member sees, signs and changes only what they were admitted to after leaving; only putting them on a route (again) admits them — saving a draft that still names them does not (review R2-Q02) | `FormerMemberAccessTests`, `IsolationMatrixTests` (the former member: their documents, and no notification of them or of their former chats) |
 | A dropped browser connection leaves an organization half created, or two servers create it at once | the request only registers it; a background service finishes it step by step under an advisory lock per organization, a start finishes an interrupted one with the stored choice of the root, a failure removes everything and is audited | `OrganizationLifecycleTests`, `OrganizationDomainTests` |
 | Deleting an organization destroys the evidence of what was done in it | its audit trail is exported (encrypted with the platform's key) and the export audited before the database is dropped; the operator's earlier archives of its trail are encrypted again with the platform's key (read back first) before the organization's key goes; a deletion cut off by its client or a proxy is finished by the background work under a lock per organization | `OrganizationLifecycleTests`, `AuditArchiveTests` |
@@ -122,7 +131,11 @@ Worker; the server verifies every signature it stores.
 | A revoked sign-in keeps working | a changed security stamp stops every family, and an end deletes the family whatever rotated it meanwhile; changing requests check the family, reads at most every 5 seconds per server; platform-wide permissions are read from the databases, not the token, and losing one ends the sign-ins; SignalR closes at token expiry | `SessionTests`, `RefreshTokenRotationTests`, `LostPowersTests` |
 | A page left open keeps the sign-in for ever | the idle hour counts only what the person did (pointer, keyboard), never what the page sends by itself; 12 hours at most | `SessionTests`, `sessionWatch.test.ts` |
 | A sign-in or a request under way while an administrator resets the password, ends the sessions or blocks the account keeps or gets a session (review R1-Z01) | the pending sign-in belongs to the stamp the password was checked under, whatever the request reads later; a session begins only while the account's row still has that stamp, is active and has a password (the row locked to the end of the insert); a request re-issues its tokens only from the stamp it was authenticated under to the one its own change set, by one conditional statement, and never begins a new session instead | `SignInSessionTests`, `RefreshTokenRotationTests` |
-| CSRF | antiforgery token bound to the identity on every state-changing endpoint | `EndpointSecurityTests` |
+| CSRF | antiforgery token bound to the identity on every state-changing endpoint; without it pass only a request authenticated with an API key (a browser never adds that header by itself, and the cookies beside it count for nothing), what the browser itself calls and the one-click unsubscribe | `EndpointSecurityTests`, `IntegrationTests` |
+| A leaked API key (a repository, a log, a former employee's program) | a constant beginning `odc_pat_` for scanners of secrets; an end (90 days by default, 365 at most); one organization, chosen scopes, never more than the owner may do there now; an allow-list of addresses without signing, the profile, administration or the keys themselves; a new security stamp of the owner (a password, a block, all sessions ended) stops every key; the owner and whoever manages accounts revoke it; the last use shows in the list, and the audit trail names the key | `ApiKeySliceTests`, `ApiKeySurfaceTests`, `IntegrationTests` |
+| API keys read from the database, guessed or tried | only the SHA-256 of 256 random bits is kept; every refusal is the same 401 and an unknown key is compared like a known one; wrong keys are limited by the address | `ApiKeyTokenTests`, `IntegrationTests` |
+| A stolen session leaves itself an API key | a new key needs a second factor confirmed lately (`[RequiresStepUp]`), the owner is e-mailed | `ApiKeySliceTests`, `IntegrationTests` |
+| A master restored from a backup brings revoked keys back | the end of the restore ends every key (`ICredentialCopies`) | `ApiKeySliceTests` |
 | Phishing of the password and the code (a fake site passing both on) | optional passkeys: the browser signs for the host and the origin of `Email:SiteUrl` only, and the server accepts exactly that origin, no frame of another site, and only an answer whose device verified the person. Residual risk: the password with the code stays a way in, so a person lured to a fake site can still give them away | `PasskeySettingsTests`, `PasskeyTests` |
 | A stolen session adds a passkey to keep the access | a new passkey needs a current authenticator code; the challenge kept for that account is the proof (one of a sign-in adds nothing); it is saved only while the sign-in stands; the owner is told by e-mail in the same save; an administrator's reset of the password or the authenticator removes every passkey | `PasskeyTests` (integration) |
 | A recorded passkey answer replayed, or a copied key | a challenge is bound to the browser (encrypted cookie), lives 5 minutes and answers once on every server; a counter that does not grow is refused. Residual risk: synchronized passkeys keep no counter, so they are as safe as the password manager that holds them | `PasskeyTests` |
@@ -142,6 +155,9 @@ Worker; the server verifies every signature it stores.
 | An organization's administrator learns who has an account in another organization (typing addresses on a card, in an import, a trial import or their own profile) | the address is looked up last, in the profile only after the authenticator's code; one held outside their organizations answers only that it cannot be used, is audited in the platform's trail without the address and counts against a day's limit (`RateLimits:ForeignAddresses`), after which free and taken addresses answer alike. Residual: addresses are unique, so up to the limit a refusal still tells an account exists (not whose or where) | `ForeignAddressTests`, `ProfileTests` |
 | An organization's boundaries moved by an edit of the shared type catalog | a type's organization flag changes only while no unit of any organization, suspended ones included, has the type | `UnitTypeTests` |
 | An account shared with another organization changed by a local administrator | such an account changes as a whole only by a platform administrator; the user card offers only what the commands allow, and the import counts what an account holds in every organization; an account is compared with the administrator in the organization of each of its positions, so rights in a nested organization give none over the upper one's head (review R2-C01) | `OrganizationBoundaryTests`, `ScopedAdministrationTests` |
+| A person approves, declines or acknowledges another version than they saw, or decides in a role or a turn that is not theirs | a decision carries the sending the person was shown (409 `document_changed` for another one) and is taken only while the document waits for that person in that role; a document they do not see is 404 | `RouteDecisionTests`, `IsolationMatrixTests` |
+| A guest or a participant learns more of a document than their part (what was said before they came, who opened it, who else works there) | `DocumentAccess`: a participant and a guest read history and comments only since their admission; the views only the author and whoever manages the document; a guest filters the register by days alone, is offered no people or units and exports nothing | `DocumentHistoryTests`, `DocumentCommentTests`, `DocumentViewTests`, `DocumentRegisterTests` |
+| The register taken away as a file unnoticed | an export holds only what the person sees, at most 10 000 rows, is rate limited and audited with its filters (of a search only that there was one); a download of a document is audited, once an hour per person and kind of file | `DocumentRegisterTests`, `DocumentViewTests` |
 | Two administrators create roles of one name at the same moment | unique indexes on the role's code and normalized name; the lost race answers 409 | `RoleAndAuditTests` |
 
 ### Signing
@@ -160,7 +176,7 @@ Worker; the server verifies every signature it stores.
 | An organization's administrator learns whose a taxpayer number is in another organization (trying it on a card or in trial imports), or occupies another person's number before they sign | the user editor and the import refuse a number only for the accounts the administrator may see and manage (a platform administrator: every account); imports and their trial runs are limited per person (`user-imports`, 20 an hour); only a changed number is checked, with the same reads whoever holds it (reviews R2-V02, R2-V03), and a number the administrator may not see is never "unchanged": saving a shared account's card or importing its row with a guessed number answers alike whether the guess is right (reviews R2-V02, R2-W01); the number is bound to an account only by its owner's signature of the challenge (reviews R2-Q01, R2-V01) | `ScopedAdministrationTests`, `DocumentSigningTests` |
 | A changed IIT library (a script given to browsers that reads keys, a native module that accepts forged ДСТУ signatures) | `Native/iit/manifest.json` pins the SHA-256 of every file; the worker fetches each script, checks its hash against the one built into the client and runs it only from a `blob:` address under a worker CSP of its own (`script-src blob:`, `connect-src 'self'`); the server refuses native modules that are not exactly the release and reports changed browser files (`/health/ready` degraded) | `IitManifestTests`, `IitSignatureVerifierTests`, `libraryIntegrity.test.ts`, `SecurityTests` |
 | The native library's answer read at a wrong offset (a signer's serial taken from another field) | `EU_SIGN_INFO` mirrored by a packed struct whose size and offsets follow the vendor's binding | `IitSignInfoLayoutTests` |
-| Lost or overwritten signatures in parallel routes | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
+| Lost or overwritten signatures of people who sign in one stage | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
 | A file swapped under a signature that is being verified (audit SIG-01) | the SHA-256 of the file is fixed before the verification and compared by the aggregate (409 `document_changed`), access, turn and the bound number checked again after a lost race; no withdrawal and no new file while another person holds the turn, which ends by itself (30 min at most); the signed SHA-256 kept with the signature | `DocumentSigningTests`, `DocumentTests` |
 | A forged authority with the name and key identifier of a listed one, carried in a signature (audit SIG-04) | every CA certificate a signature carries, wherever it stands, must be in the trust list byte for byte, before the IIT library gets anything; the issuer's signature checked with the listed key where it is SHA-2 | `DocumentSignatureVerifierTests`, `XadesSignatureTests`, `IitSignatureVerifierTests` |
 | A signature of a lower level, of a seal, of a certificate revoked since the last list, or with a weak key passed as a full one (audit SIG-02, 03, 05, 08) | the level derived from the verified time-stamps and validation data (400 `signature_level`), `qcStatements` parsed, a fresh OCSP answer bound to a nonce, RSA ≥ 2048 and the NIST curves only | `DocumentSignatureVerifierTests`, `QualifiedStatementsTests`, `CertificateStatusTests`, `SignatureSampleTests` |
@@ -176,7 +192,7 @@ Worker; the server verifies every signature it stores.
 
 ### Events between modules (transactional outbox)
 
-Integration events (`documents.signing-progressed`, `communication.*`, `notifications.*`, `people.left-organization`,
+Integration events (`documents.signing-progressed`, `documents.comment-posted`, `communication.*`, `notifications.*`, `people.left-organization`,
 `organizations.guests-admitted`) are rows of `outbox_messages` in the database the change was saved to (the master or
 the organization's), delivered by the request and, for what is left, by `OutboxDispatcher`.
 
@@ -195,9 +211,22 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A text its author edited out lives on in the notifications about it (review R4-C03) | the edit raises `ChatMessageEdited` / `NewsCommentEdited`, and the previews take the present text | `NotificationTests` |
 | Files of chats, requests or drafts fill the disk, and no document can be signed | quotas per person and organization reserved under an advisory lock before the bytes are stored; a forward shares the stored file instead of copying it; below `Storage:AttachmentReserveMegabytes` attachments get 503 `storage_low` while documents and signatures go on, readiness degraded | `StorageQuotaTests`, `ChatFileTests`, `StorageHealthCheckTests` |
 | One person floods everybody with comments, requests or e-mail | rate limits per person and per document (`RateLimits:*`); a discussion and a request answer a bounded part of themselves; codes and security notices leave the e-mail queue first | `RateLimitTests`, `NewsDiscussionTests`, `EmailTests` |
+| An e-mail about a notification reaches somebody else or tells too much | only an active account with a proven address gets one, checked again as it is sent, with the membership of the organization; it names the item and never quotes a message or a comment; `Off` for the chats and the news until the person chooses otherwise | `ImmediateDeliveryTests`, `NotificationDigestTests` |
+| An unsubscribe link guessed, forged or opened by a mail program's scanner | the token is protected by Data Protection, lives 90 days and can only stop e-mails; opening it (`GET`) changes nothing; an account that is gone answers like any other; limited by the address | `NotificationSettingsTests`, `UnsubscribeHeaderTests` |
 | A photo of a chat or request opens from the browser's cache after the access ended | `private, no-cache` with an entity tag: every showing asks the server, which checks the access before it answers 304 | `ChatTests`, `TicketTests` |
 | A reaction's changes escape the audit | every save of a reaction is audited as the system, naming the event | `OutboxTests`, `AuditChangesTests` |
 
+### Webhooks (events that leave the server)
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| An address typed by a person makes the server call its own network (SSRF) | https to a public DNS name on `Integrations:Webhooks:AllowedPorts` only; the address is checked as the connection is made (`PublicAddresses.ConnectAsync`: loopback, private and link-local refused); no proxy, redirects or cookies; of the answer only the status is kept, so nothing read is shown | `WebhookDomainTests` |
+| A receiver takes a forged or an old event for the cabinet's | every attempt is signed: HMAC-SHA256 of its time and body with the webhook's secret (`docs/INTEGRATIONS.md` tells the receiver to check both) | `WebhookDomainTests`, `WebhookTests` |
+| Events tell an outside system what it should not know | only a holder of `integrations.manage` with a fresh second factor sets the address; the body has identifiers, the number and the state, never a title, a name or a file; every change is audited | `WebhookTests` |
+| A slow or dead receiver holds the server or the outbox | the outbox only queues rows; the sender has a 10 s deadline for an attempt, few at once, growing pauses, ten attempts, and switches the webhook off after `DisableAfterFailures` in a row or a 410 | `WebhookTests`, `WebhookDomainTests` |
+| The secret or a token in the address read from the database or the trail | the secret encrypted with Data Protection and shown once; the address masked in the audit trail, only the host in its details and in the log. The address itself stands in the organization's database as plain text | `WebhookTests` |
+
+### Files, images and input
 ### Files, images and input
 
 | Threat | Mitigation | Kept by |
@@ -207,7 +236,7 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A link in a message or an article that looks like the cabinet's and leads elsewhere (`//host`, `/\host`) | the sanitizer resolves the address as a browser does: another site's link is written out whole and opens in a new tab without a referrer or an opener | `RichTextSanitizerTests` |
 | A hostile PDF against the reader's browser (a fault in the viewer, a file that never ends) | the parser is a pinned pdf.js (`pdfjs-dist`, watched by `pnpm audit` and Dependabot) in a worker without network; at most 2000 pages, only the pages near the window are drawn and at most 16.7 million pixels each; closing the window ends the worker, also one that hangs | `pdfDocument.test.ts`, `PdfDialog.test.tsx` |
 | Stored XSS in news, chats, Markdown | allow-list sanitizer, no raw HTML in Markdown, strict CSP without inline scripts | `RichTextSanitizerTests`, `SecurityTests` |
-| CSV formula injection | every field quoted; a formula sign neutralized at the start of a value and after any separator inside it, so a program that splits by another separator finds none | `UserSpreadsheetTests` |
+| CSV formula injection | every field quoted; a formula sign neutralized at the start of a value and after any separator inside it, so a program that splits by another separator finds none; the export of the register does the same, and its workbook holds text cells only | `UserSpreadsheetTests`, `DocumentRegisterTests` |
 | Files read from the disk directly | private files outside `wwwroot`, encrypted per organization (AES-256-GCM, a key per file by HKDF bound to its storage key) | `FileStorageTests` |
 
 ### Operations
@@ -313,6 +342,11 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   from outside organizations at large, a requirement of a customer or of the state's authorization (КСЗІ, an authorized
   system of a public body), or one real case. Then: a scan after the upload in a queue of its own, the file unavailable
   until it passed, a scanner isolated from the application.
+- An API key is a bearer secret: whoever copies it works with it, without a second factor, until it is revoked or ends. Its
+  scopes, its end and the allow-list of addresses bound what that costs.
+- A webhook is delivered at least once and in no promised order: the receiver tells events apart by their identifier.
+- The one-click address of `List-Unsubscribe` has to carry its token in the query, so a proxy that logs whole addresses records
+  it (the sample `deploy/nginx/odc.conf` logs none); such a token can only stop e-mails.
 - Copied cookies still work where no device key protects them: in a browser without Device Bound Session Credentials (a W3C
   draft; without it only the rotation reveals a copy), between a sign-in and its first renewal with the key (some five
   minutes), and for what is left of an access token's five minutes. Malware that stays on the device can have the key sign
